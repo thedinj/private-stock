@@ -3982,6 +3982,49 @@ it.
 - **Pausing while someone is streaming.** Better in principle, and it needs a notion of active
   playback the app does not have. A clock is predictable; this would not be.
 
+### Out of the way while you are here (2026-11-28)
+
+**The rule: no expensive background work while somebody is using the site.** Quiet hours guess
+when people will be here; this knows. Measured on the NAS, the slowness people felt was mostly
+the worker on the same four disks as the web: one coined tag set off two whole-library rematches
+and a picture pass, 30–60 s of reading each time, and a cold home page then paid ~100 ms a page.
+Use comes in short bursts, so holding work for them costs little throughput, and the idle hours
+between are when the backlog drains -- at full speed, subject to quiet hours as before. Quiet
+hours stay for Plex, which shares the disks and is invisible to this.
+
+- **Who is here.** A visible tab that was touched (pointer, key, wheel, touch, scroll) pings
+  `/api/activity` at most once a minute (`ActivityBeacon`); every stream request counts too, so
+  a video playing -- on the TV, with the phone asleep -- holds work without a touch. A tab left
+  open on nobody does not. Any signed-in user counts.
+- **Recorded as a file's time, not a row** (`activityFile`, `dataDir/.activity`). The web
+  touches it at most every 30 s; the worker reads its mtime. A row would be a write, and a write
+  changes the file every reader's page cache is keyed on -- the churn this exists to stop.
+- **Held for `ACTIVE_WINDOW_MS` (10 minutes; 15 s under `pnpm dev`) after the last sign.** Then, in the worker:
+    - the claim loop takes no automatic work, beside the pause and the startup grace;
+    - background children already running -- ffmpeg, tesseract, the model child -- are frozen
+      with `SIGSTOP` and resumed with `SIGCONT` (`activity.ts`). A forty-minute encode costs
+      nothing while held, and loses nothing either;
+    - background loops in the worker's own process wait at their next `breathe`, which is a point
+      where they hold no transaction;
+    - a frozen child's time limit stops counting (`pausableTimeout`, used by `runPolitely` and
+      `execFilePolitely`), or an hour's stop would read as a hung ffmpeg and fail the job;
+    - timed tasks that do their own reading (the artifact backfill, housekeeping) skip the tick.
+      Tasks that only queue need nothing: the claim loop holds what they queue.
+- **Requested work is exempt from all of it**, as from the throttle: claimed, spawned and timed
+  as before. The model child serves both kinds, so it is frozen only while nothing requested is
+  in flight. "Scan now" is now requested work (`requestedByUserId`), so pressing it walks the
+  library at once; what it finds is processed after.
+- **What it costs, and the app says so.** A long session processes nothing; new files are found
+  only after everybody leaves (unless somebody presses Scan now); performer pictures and
+  "mentioned in" / OCR suggestions from a tagging session appear after it. The Processing card
+  carries "paused while you're here" with the time it would resume, the header's ring does not
+  turn for frozen jobs, and the Libraries card says when new files are picked up. The processing
+  poll drops from 2 s to 30 s while held, since nothing it reports can move.
+- **Heartbeats carry on.** The worker process itself is never stopped, so a frozen job keeps its
+  claim, and its memory: bounded by the jobs in flight, the model child being the large one.
+- **POSIX only.** Windows has no such signals; on the dev box children run on and the claim gate
+  alone applies.
+
 ## 7d. The queue runs in the order the library reads
 
 §7b decides **what** work is owed, §7c decides **when** it may run. This decides **which of

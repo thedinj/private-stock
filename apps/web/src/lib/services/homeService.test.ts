@@ -74,7 +74,7 @@ vi.mock("@private-stock/db", () => {
     };
 
     return {
-        read: function* (name: string, ...args: unknown[]) {
+        read: function* (name: string, ...args: unknown[]): Generator<unknown, unknown, unknown> {
             return yield { name, args };
         },
         runNow,

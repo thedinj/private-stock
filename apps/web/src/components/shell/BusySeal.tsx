@@ -49,8 +49,11 @@ export const BusySeal: React.FC<{ size: number }> = ({ size }) => {
         wasScanning.current = scanning;
     }, [admin, scanning, queryClient]);
 
+    // Jobs frozen while somebody is here stay claimed, but nothing is turning (§7c).
     const working =
-        admin && processing ? processing.scan !== null || processing.queue.claimed > 0 : false;
+        admin && processing && !processing.yielding.active
+            ? processing.scan !== null || processing.queue.claimed > 0
+            : false;
     const busy = scanning || working;
     const word = scanning || processing?.scan ? "SCANNING" : "PROCESSING";
 

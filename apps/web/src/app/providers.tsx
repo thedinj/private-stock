@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DEFAULT_DOMAIN, type DomainKind } from "@private-stock/core";
 
 import { WarmingHud } from "@/components/debug/WarmingHud";
+import { ActivityBeacon } from "@/components/shell/ActivityBeacon";
 import { CandleLight } from "@/components/shell/CandleLight";
 import { DomainGate } from "@/components/shell/DomainGate";
 import { RoomCheck } from "@/components/shell/RoomCheck";
@@ -137,6 +138,8 @@ export const Providers: React.FC<{ children: React.ReactNode }> = ({ children })
                     </ScreenLockProvider>
                     {/* Here rather than in the app shell, so it is over the tasting too. */}
                     <WarmingHud />
+                    {/* Here too: the tasting and the showcase are somebody using the site. */}
+                    <ActivityBeacon />
                     {/* Here too: the sign-in card has a gilt button to catch it. */}
                     <CandleLight />
                 </AuthProvider>

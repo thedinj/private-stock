@@ -58,7 +58,8 @@ export const LibrariesCard: React.FC<{
                         <Title order={4}>Libraries</Title>
                         <Text size="sm" c="dimmed">
                             New libraries start switched off. Moving one is a change of path —
-                            nothing is catalogued again.
+                            nothing is catalogued again. New files are picked up once nobody has
+                            used the site for ten minutes; Scan now does it at once.
                         </Text>
                     </Stack>
                     <Button variant="light" onClick={() => setAdding(true)}>

@@ -3,6 +3,7 @@ import { setPriority } from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
 
+import { holdWithBackground, pausableTimeout } from "../activity.js";
 import { POLITE_PRIORITY, isPolite } from "../throttle.js";
 
 const execFileAsync = promisify(execFile);
@@ -27,6 +28,9 @@ export const bePolite = (child: ChildProcess): void => {
     if (isPolite()) {
         lowerPriority(child);
     }
+
+    // And frozen while somebody is using the site, if nobody asked for it (§7c).
+    holdWithBackground(child);
 };
 
 /**
@@ -62,9 +66,25 @@ export const execFilePolitely: typeof execFileAsync = ((
     args: string[],
     options: Parameters<typeof execFileAsync>[2]
 ) => {
-    const promise = execFileAsync(file, args, options);
+    /*
+     * The time limit is kept here rather than handed to `execFile`, so that it stops counting
+     * while the child is frozen for somebody using the site (§7c): a sprite stopped for an hour
+     * is not a hung ffmpeg. Killed the way `execFile` kills on its own timeout, so the rejection
+     * still says `killed`, which is what `isUnreadableSource` reads to retry a timeout.
+     */
+    const { timeout, killSignal, ...rest } = (options ?? {}) as {
+        timeout?: number;
+        killSignal?: NodeJS.Signals | number;
+    } & Record<string, unknown>;
+    const promise = execFileAsync(file, args, rest as Parameters<typeof execFileAsync>[2]);
 
     bePolite(promise.child);
+
+    if (timeout && timeout > 0) {
+        const cancel = pausableTimeout(timeout, () => promise.child.kill(killSignal ?? "SIGTERM"));
+
+        promise.child.once("exit", cancel);
+    }
 
     return promise;
 }) as typeof execFileAsync;
@@ -128,18 +148,19 @@ export const runPolitely = (
             tail = (tail + chunk).slice(-STDERR_TAIL_BYTES);
         });
 
-        const timer = setTimeout(() => {
+        // Not counting time frozen for somebody using the site (§7c).
+        const cancelTimer = pausableTimeout(options.timeoutMs, () => {
             killed = true;
             child.kill("SIGTERM");
-        }, options.timeoutMs);
+        });
 
         child.on("error", (error) => {
-            clearTimeout(timer);
+            cancelTimer();
             reject(error);
         });
 
         child.on("close", (code, signal) => {
-            clearTimeout(timer);
+            cancelTimer();
 
             if (code === 0 && !killed) {
                 resolve();

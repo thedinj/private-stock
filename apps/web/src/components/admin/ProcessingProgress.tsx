@@ -41,8 +41,18 @@ import { queryKeys } from "@/lib/api/queryKeys";
  * all night on a box whose disk is the binding constraint (§17, §20). The rule lives in core
  * because the server's cache of this answer reads it too.
  */
+const YIELDING_POLL_MS = 30_000;
+
 const activeInterval = (status: ProcessingStatus | undefined): number | false =>
-    !status || processingIsActive(status) ? PROCESSING_POLL_MS : false;
+    !status
+        ? PROCESSING_POLL_MS
+        : status.yielding.active
+          ? // Held while somebody is here, so nothing moves: asking every two seconds would only
+            // be one more reader on the disk the pause is keeping quiet (§7c).
+            YIELDING_POLL_MS
+          : processingIsActive(status)
+            ? PROCESSING_POLL_MS
+            : false;
 
 const percent = (part: number, whole: number): number => (whole > 0 ? (part / whole) * 100 : 0);
 
@@ -68,6 +78,27 @@ const ThrottleNote: React.FC<{ throttle: NonNullable<ProcessingStatus["throttle"
     >
         <Badge size="xs" color={throttle.active ? "oak.6" : "brass"} variant="light">
             {throttle.active ? "throttled" : "full speed"} until {clock(throttle.changesAtHour)}
+        </Badge>
+    </Tooltip>
+);
+
+/** A clock time, as the browser's own clock shows it. */
+const timeOfDay = (iso: string): string =>
+    new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Whether background work is standing aside for somebody (§7c "Out of the way while you are
+ * here"). Held, the queue does not move and jobs in flight are frozen: without saying so it is
+ * a dead worker, which is the confusion the throttle's note exists for too.
+ */
+const YieldNote: React.FC<{ resumesAt: string | null }> = ({ resumesAt }) => (
+    <Tooltip
+        multiline
+        w={280}
+        label={`Background work waits while anyone is using the site, and picks up ten minutes after the last of them leaves${resumesAt ? ` — about ${timeOfDay(resumesAt)} if nobody comes back` : ""}. Anything you ask for by hand still runs.`}
+    >
+        <Badge size="xs" color="oak.6" variant="light">
+            paused while you&apos;re here
         </Badge>
     </Tooltip>
 );
@@ -330,6 +361,7 @@ export const ProcessingProgress: React.FC = () => {
 
             <Stack gap="sm">
                 <Group gap="xs">
+                    {data.yielding.active && <YieldNote resumesAt={data.yielding.resumesAt} />}
                     {data.throttle && <ThrottleNote throttle={data.throttle} />}
                     <ServerClock clock={data.serverClock} />
                 </Group>

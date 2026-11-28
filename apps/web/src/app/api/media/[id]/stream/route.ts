@@ -1,5 +1,6 @@
 import { createReadStream } from "node:fs";
 
+import { markActive } from "@/lib/activity";
 import { corsHeadersFor, requireMediaAuth, type MediaAuthVia } from "@/lib/auth/withAuth";
 import { parseRange, STREAM_CHUNK_BYTES } from "@/lib/byteRange";
 import { contentTypeFor, PLAYLIST_TYPE } from "@/lib/contentTypes";
@@ -108,6 +109,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     try {
         const { id } = await context.params;
         const { auth, via } = await requireMediaAuth(request, id);
+
+        // Watching is using the site, the TV included: background work stands aside (§7c).
+        markActive();
 
         const file = resolveMediaFile(id, auth, {
             requireCastReady: via === "token",

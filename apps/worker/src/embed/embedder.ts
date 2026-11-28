@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import { lowerPriority } from "../media/politeSpawn.js";
+import { holdShared } from "../activity.js";
 
 import type {
     ChildMessage,
@@ -276,6 +277,8 @@ const start = (family: ModelFamily): Running => {
     // whenever the web process is not asking for it; a request someone made pays only when the
     // two are contending, which is when the page should win anyway.
     lowerPriority(started);
+    // Frozen with background work while somebody is using the site, unless a request needs it.
+    holdShared(started);
 
     const { recycle, ceiling } = LIMITS[family];
     const running: Running = {

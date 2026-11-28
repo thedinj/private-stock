@@ -86,7 +86,14 @@ import {
 import { startWatchers, type WatcherHandle } from "./scan/watcher.js";
 import { watchSignature } from "./scan/watchSet.js";
 import { STARTUP_GRACE_MS, firstRunAfter, inStartupGrace, scheduleDeferred } from "./startup.js";
-import { claimableKinds, processingPaused, runWithPoliteness, throttleState } from "./throttle.js";
+import { requestedJob, setYielding, somebodyHere } from "./activity.js";
+import {
+    claimableKinds,
+    processingPaused,
+    runAsBackground,
+    runWithPoliteness,
+    throttleState,
+} from "./throttle.js";
 
 /**
  * The worker process.
@@ -411,6 +418,10 @@ const runJob = async (job: JobRow, throttled: boolean): Promise<void> => {
      * makes the button feel broken has optimised the wrong thing.
      */
     const polite = throttled && !job.requestedByUserId;
+    // Nobody asked: it stands aside while somebody is using the site (§7c).
+    const backgroundWork = !job.requestedByUserId;
+
+    if (!backgroundWork) requestedJob(1);
 
     // Every kind, not only the ones with progress to report. A sprite job decodes the whole
     // source file and a restore from the old bin copies it between volumes; both run well past
@@ -498,7 +509,10 @@ const runJob = async (job: JobRow, throttled: boolean): Promise<void> => {
         // The politeness travels with the async stack rather than through every media-layer
         // signature, so the ffmpeg wrapper can read it at spawn time. See ./throttle.ts for
         // why it cannot be a module-level flag.
-        const outcome = (await runWithPoliteness(polite, () => handler(job, signal))) ?? "done";
+        const outcome =
+            (await runAsBackground(backgroundWork, () =>
+                runWithPoliteness(polite, () => handler(job, signal))
+            )) ?? "done";
 
         if (signal.aborted) {
             reportLostClaim(job);
@@ -563,8 +577,21 @@ const runJob = async (job: JobRow, throttled: boolean): Promise<void> => {
     } finally {
         stop();
         inFlight.set(job.kind, (inFlight.get(job.kind) ?? 1) - 1);
+
+        if (!backgroundWork) requestedJob(-1);
     }
 };
+
+/**
+ * A timed task that does its own reading or writing rather than queueing a job, skipped while
+ * somebody is using the site (§7c). Its next tick catches up; queueing tasks need no wrapper,
+ * since the claim loop already holds what they queue.
+ */
+const unlessSomebodyHere =
+    (task: () => unknown): (() => void) =>
+    () => {
+        if (!somebodyHere()) void task();
+    };
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -996,17 +1023,25 @@ const main = async (): Promise<void> => {
             });
         }),
 
-        scheduleDeferred(firstRunAfter("sweep"), COVER_BACKFILL_INTERVAL_MS, () => {
-            const backfilled = backfillArtifacts();
+        scheduleDeferred(
+            firstRunAfter("sweep"),
+            COVER_BACKFILL_INTERVAL_MS,
+            unlessSomebodyHere(() => {
+                const backfilled = backfillArtifacts();
 
-            if (backfilled > 0) {
-                console.log(
-                    `Queued ${backfilled} artifact job(s) for items that were missing some`
-                );
-            }
-        }),
+                if (backfilled > 0) {
+                    console.log(
+                        `Queued ${backfilled} artifact job(s) for items that were missing some`
+                    );
+                }
+            })
+        ),
 
-        scheduleDeferred(firstRunAfter("housekeeping"), HOUSEKEEPING_INTERVAL_MS, housekeeping),
+        scheduleDeferred(
+            firstRunAfter("housekeeping"),
+            HOUSEKEEPING_INTERVAL_MS,
+            unlessSomebodyHere(housekeeping)
+        ),
 
         scheduleDeferred(firstRunAfter("housekeeping"), null, scheduleOcrMatch),
 
@@ -1028,6 +1063,7 @@ const main = async (): Promise<void> => {
 
     let wasPaused = false;
     let wasHolding = true;
+    let wasYielding = false;
 
     while (running) {
         // Read every pass rather than on a timer. The settings themselves are cached for
@@ -1055,7 +1091,22 @@ const main = async (): Promise<void> => {
             wasPaused = paused;
         }
 
-        const { free: open, requested } = availableKinds(throttled, paused || holding);
+        // Somebody is using the site (§7c "Out of the way while you are here"): no automatic work
+        // is taken, and what is running freezes until ten minutes after they leave.
+        const here = somebodyHere();
+
+        setYielding(here);
+
+        if (here !== wasYielding) {
+            console.log(
+                here
+                    ? "Somebody is using the site: background work stands aside"
+                    : "Nobody has used the site for a while: background work resumes"
+            );
+            wasYielding = here;
+        }
+
+        const { free: open, requested } = availableKinds(throttled, paused || holding || here);
         // Kept on the model family the child holds while it has work, so embed and faces do
         // not alternate item by item, reloading models each time (`embed/affinity.ts`).
         const held = heldFamily();

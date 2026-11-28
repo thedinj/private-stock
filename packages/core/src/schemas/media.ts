@@ -1109,6 +1109,17 @@ export const processingStatusSchema = z.object({
         })
         .nullable(),
     /**
+     * Whether background work is standing aside because somebody is using the site (§7c "Out of
+     * the way while you are here"), and when it will resume if nobody comes back. While it is,
+     * the queue does not move and jobs in flight are frozen -- which, unexplained, is the same
+     * picture as a dead worker.
+     */
+    yielding: z.object({
+        active: z.boolean(),
+        /** ISO instant, or null when work is not held. */
+        resumesAt: z.string().nullable(),
+    }),
+    /**
      * What time the server thinks it is, on the clock the schedule is read against (§7c).
      *
      * **Not nested in `throttle`, and that was the bug.** It was, so a library with quiet

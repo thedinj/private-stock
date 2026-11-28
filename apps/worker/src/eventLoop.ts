@@ -1,3 +1,5 @@
+import { waitWhileYielding } from "./activity.js";
+
 /**
  * Keeping long jobs from making the worker look dead (§7e).
  *
@@ -37,6 +39,9 @@ export const breathe = async (since: number): Promise<number> => {
     }
 
     await new Promise<void>((resolve) => setImmediate(resolve));
+    // A background loop also stops here while somebody is using the site (§7c): this is a point
+    // where it holds no transaction, which is what makes it a safe place to wait.
+    await waitWhileYielding();
 
     return Date.now();
 };

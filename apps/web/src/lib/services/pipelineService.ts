@@ -7,6 +7,7 @@ import {
     hourIn,
     isThrottled,
     processingIsActive,
+    resumesAt,
     scanDenominator,
     stageProgress,
     throttleChangesAt,
@@ -15,6 +16,7 @@ import {
     type ProcessingStatus,
     type ThrottleSettings,
 } from "@private-stock/core";
+import { lastActiveAt, loadConfig } from "@private-stock/core/server";
 import {
     db,
     jobRepo,
@@ -70,6 +72,16 @@ export const clearProcessingCache = (): void => {
  */
 const workStarted = (): boolean => scanRepo.isAnyRunning() || jobRepo.anyLive();
 
+/** Whether background work is standing aside for somebody, and until when (§7c). */
+const yieldingNow = (now: number): ProcessingStatus["yielding"] => {
+    const until = resumesAt(lastActiveAt(loadConfig()), now);
+
+    return {
+        active: until !== null,
+        resumesAt: until === null ? null : new Date(until).toISOString(),
+    };
+};
+
 /**
  * The processing view (§13c).
  *
@@ -111,6 +123,9 @@ export const getProcessingStatus = (auth: AuthContext): ProcessingStatus => {
         ...snapshot.status,
         scan: scanFor(snapshot.status.scan, auth),
         throttle: describeThrottle(snapshot.settings, hour),
+        // Read per request, like the throttle: it moves with the clock, not the database. Asking
+        // for this is itself somebody here, so on the admin's own screen it is nearly always on.
+        yielding: yieldingNow(now),
         serverClock: {
             hour,
             timeZone: zone,

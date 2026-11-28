@@ -506,3 +506,17 @@ export const runWithPoliteness = <T>(polite: boolean, fn: () => T): T => politen
 
 /** Outside a job -- a startup backfill, a test -- nothing is throttled. */
 export const isPolite = (): boolean => politeness.getStore() ?? false;
+
+/**
+ * Whether the job on this async stack is background work -- nobody asked for it (§7c "Out of the
+ * way while you are here"). Not the same question as politeness, which also depends on the clock:
+ * background work stands aside for somebody using the site at any hour, and requested work never
+ * does.
+ */
+const background = new AsyncLocalStorage<boolean>();
+
+export const runAsBackground = <T>(isBackgroundWork: boolean, fn: () => T): T =>
+    background.run(isBackgroundWork, fn);
+
+/** Outside a job -- a startup backfill, a sweep, a test -- work counts as background. */
+export const isBackground = (): boolean => background.getStore() ?? true;

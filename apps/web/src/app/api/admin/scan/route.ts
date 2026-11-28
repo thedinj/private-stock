@@ -88,11 +88,13 @@ export async function POST(request: Request) {
                 ? JSON.stringify({ rootId: body.rootId, force: body.force || undefined })
                 : null;
 
+        // Requested, so it runs while somebody is using the site -- which, pressing this, they
+        // are (§7c "Out of the way while you are here"). What it finds is processed later.
         db.prepare(
-            `INSERT INTO "Job" ("id", "kind", "payloadJson", "priority", "updatedAt")
-             VALUES (?, 'scan', ?, 5, CURRENT_TIMESTAMP)
+            `INSERT INTO "Job" ("id", "kind", "payloadJson", "priority", "requestedByUserId", "updatedAt")
+             VALUES (?, 'scan', ?, 5, ?, CURRENT_TIMESTAMP)
              ON CONFLICT DO NOTHING`
-        ).run(randomUUID(), payload);
+        ).run(randomUUID(), payload, auth.userId);
 
         clearProcessingCache();
 

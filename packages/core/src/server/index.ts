@@ -7,7 +7,7 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { access, stat, statfs } from "node:fs/promises";
 import { constants } from "node:fs";
 import * as path from "node:path";
@@ -108,6 +108,26 @@ export const resolveSecret = (config: Config): string => {
     writeFileSync(secretPath, generated, { mode: 0o600 });
 
     return generated;
+};
+
+/**
+ * The file whose modification time is the last sign of somebody using the site (§7c "Out of the
+ * way while you are here").
+ *
+ * A file rather than a row, and that is the point of it: the web touches it while people browse,
+ * and a database write would change the file every reader's page cache is keyed on -- the very
+ * churn the pause exists to stop. The worker only reads its time. Directly in `dataDir`, not in
+ * a directory of `dataPaths`: it is neither derived nor irreplaceable, it is a clock.
+ */
+export const activityFile = (config: Config): string => path.join(config.dataDir, ".activity");
+
+/** When somebody was last here, in epoch ms, or null when nobody has been since the file went. */
+export const lastActiveAt = (config: Config): number | null => {
+    try {
+        return statSync(activityFile(config)).mtimeMs;
+    } catch {
+        return null;
+    }
 };
 
 /** Absolute paths derived from `dataDir`. Created on boot so no job has to check. */

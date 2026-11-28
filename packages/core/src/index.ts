@@ -31,6 +31,7 @@ export * from "./faces.js";
 export * from "./tagNameOrder.js";
 export * from "./tagPicture.js";
 export * from "./clipTokenizer.js";
+export * from "./activity.js";
 export * from "./pipeline.js";
 export * from "./throttle.js";
 export * from "./timeZone.js";
