@@ -4,6 +4,7 @@ import * as faceRepo from "./repos/faceRepo.js";
 import * as faceSearchRepo from "./repos/faceSearchRepo.js";
 import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
+import * as pageRepo from "./repos/pageRepo.js";
 import * as playlistRepo from "./repos/playlistRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
@@ -62,6 +63,8 @@ export const reads = {
     playlistsVisibleTo: playlistRepo.listVisibleTo,
     playlistSample: playlistRepo.sampleItemIds,
     collectionPins: collectionPinRepo.pinsFor,
+    // Where the hot tables sit in the file (`warmUp.ts`), which reads every page of them to say.
+    pagesOf: pageRepo.pagesOf,
 };
 
 export type Reads = typeof reads;

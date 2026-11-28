@@ -12614,6 +12614,36 @@ under: 1,123 items) already start from `idx_UserMedia_rating` and probe each ite
 the 225 MB file. That rules out warming the tile tables (~56 MB, minutes of seeks competing with
 playback) until the file is rewritten contiguously; `VACUUM` does that, and needs the app stopped.
 
+It was run that evening, by hand: container stopped, the file copied aside, `VACUUM` (10 s),
+`integrity_check` ok, container started -- under a minute down. The file went from 236 MB to
+204 MB, and every b-tree of the tile tables is now one run of consecutive pages plus its root.
+There is no scheduled VACUUM: rows added since land at the end of the file, and fragmentation
+comes back over months, not days. Redo it when `[warm]` lines (below) say the layout has grown
+from a few dozen runs to hundreds.
+
+### The hot tables stay in memory (2026-11-28)
+
+With the file contiguous, the cache problem above has a cheap answer. While anybody is active
+(`markActive`, which the activity beacon and every video stream call), every two minutes, the
+web process reads the pages of `Media`, `UserMedia`, `MediaTag`, `Tag` and `Artifact` and all
+their indexes straight through (`warmHotTables`, `packages/db/src/warmUp.ts`): ~48 MB. Read
+repeatedly, those pages stay on the kernel's active list; a video's, read once, are evicted
+ahead of them -- which is what had been happening the other way round.
+
+- **Where the pages are** comes from `dbstat` on a reader thread (`pageRepo.pagesOf`), one
+  b-tree at a time by name -- a `dbstat` query it cannot match by name walks the whole file.
+  Asking reads every page, so finding the layout is itself a warm-up; it is redone every half
+  hour.
+- **In between**, the byte ranges are read with plain file reads, a megabyte at a time, gaps of
+  up to 16 pages read through. No reader thread is held and only one read is ever queued, so a
+  video's reads are never behind more than a megabyte of it.
+- A pass that took over 250 ms -- the pages had been evicted -- logs `[warm] … MB in … runs,
+… ms`. How often that appears, and how long it takes, is the measure of whether this works.
+
+Rejected: warming the whole file (204 MB of a ~760 MB cache that playback and the rest of the NAS
+share), and `cache_size` on the connections (per connection and per thread, and lost with each
+reader; the kernel's cache is shared by all of them and the worker).
+
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
 The app was built for one kind of collection. It now holds three, on one install: **family**

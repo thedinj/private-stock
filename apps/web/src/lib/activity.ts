@@ -1,6 +1,7 @@
 import { utimes, writeFile } from "node:fs/promises";
 
 import { activityFile, loadConfig } from "@private-stock/core/server";
+import { warmHotTables } from "@private-stock/db";
 
 /**
  * Says somebody is using the site (§7c "Out of the way while you are here").
@@ -9,6 +10,8 @@ import { activityFile, loadConfig } from "@private-stock/core/server";
  * `activeWindowMs()` after it. At most once every half minute from this process however many
  * requests arrive -- a video plays as a stream of range requests, and every one of them calls
  * this -- and never awaited by a caller: a slow disk delays the touch, not the request.
+ *
+ * Also what keeps the tiles' tables in memory while somebody is here (`warmHotTables`, §20).
  */
 const TOUCH_EVERY_MS = 30_000;
 
@@ -22,6 +25,7 @@ export const markActive = (): void => {
     }
 
     holder.privateStockActivityAt = now;
+    warmHotTables();
 
     const file = activityFile(loadConfig());
     const at = new Date(now);
