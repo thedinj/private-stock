@@ -1233,9 +1233,10 @@ const buildFilters = (
  * of every candidate the first one's index names, and reads them in that index's order: by `id`,
  * a random UUID, so one random page each. Warm that is nothing (11 ms for landscape 1080p and up on
  * the production library); cold, with video streaming having pushed the database out of the page
- * cache, it was 4-8 s for the same statement -- ~1,400 random reads of a 5.6 MB table. The table
- * read through in file order is the same pages as one sequential read (§20 "A shuffle walks the
- * table in file order"). One fact alone keeps its index, which answers it without the row.
+ * cache, it was 4-8 s for the same statement -- ~1,400 random reads of a 5.6 MB table. Read in
+ * the table's own order instead, the pages come as contiguously as the file has them, which a
+ * fragmented file limits (§20 "A shuffle walks the table in file order"): 1.2 s for the first cold
+ * walk after this. One fact alone keeps its index, which answers it without the row.
  */
 const rowFacts = (query: MediaQuery, driven: FilterGroup | null): Set<string> => {
     const facts = new Set<string>();

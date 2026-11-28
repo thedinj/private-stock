@@ -12590,8 +12590,10 @@ what the plan did with a cold one:
   `idx_Media_list_orientation` and fetched each candidate's row for its resolution: ~1,400 random
   reads of a 5.6 MB table, one per item, because `id` is a random UUID. A whole-set statement that
   tests two or more of the item's own facts (measures, orientation, animation, playback, dates --
-  `rowFacts`) now reads `"Media" m NOT INDEXED`: the same 1,429 pages as one sequential read, ~12 ms
-  warm. One fact alone keeps its index, which answers it without the row (74 pages for portrait).
+  `rowFacts`) now reads `"Media" m NOT INDEXED`, ~12 ms warm, in the table's own order rather
+  than the UUIDs' -- which is only as sequential as the file is. One fact alone keeps its index,
+  which answers it without the row (74 pages for portrait). The first cold walk after it shipped
+  was 1.2 s, against 4–8 s.
 - **"No performer" is gathered once.** The correlated `NOT EXISTS` probed `MediaTag` for every
   candidate; for a whole-set statement it is `id NOT IN` the facet's assignments, which the planner
   reads as one range of `idx_MediaTag_tagId` into a bloom-filtered list (109 → 12 ms warm). Pages
@@ -12605,6 +12607,12 @@ what the plan did with a cold one:
 What was left after those was not a plan. Covers and lists bounded by a rating (two stars and
 under: 1,123 items) already start from `idx_UserMedia_rating` and probe each item: 1–94 ms warm,
 1.4–3.2 s cold, one random page per item -- the same cache, not a different query.
+
+**The file is fragmented**, so "in file order" is not sequential yet. Read page by page from cold
+(`dbstat`, 2026-11-28), `Media`'s 1,429 pages took 19.5 s -- ~14 ms a page, a seek each -- and
+`Artifact`'s 4,041 took 55 s: years of updates and page splits have scattered each b-tree across
+the 225 MB file. That rules out warming the tile tables (~56 MB, minutes of seeks competing with
+playback) until the file is rewritten contiguously; `VACUUM` does that, and needs the app stopped.
 
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
