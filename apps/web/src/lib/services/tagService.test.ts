@@ -96,320 +96,348 @@ const takenMessage = (clash: { tag: TagFixture; via: "name" | "alias" }, typed: 
 
 vi.mock("./notThem", () => ({ notThem: vi.fn() }));
 
-vi.mock("@private-stock/db", () => ({
-    db: {
-        transaction: (fn: () => unknown) =>
-            Object.assign(() => fn(), { deferred: () => fn(), immediate: () => fn() }),
-    },
-    // The OCR match queue's hooks (§5d): nothing here reads what they do.
-    jobRepo: { enqueueKind: () => undefined },
-    // Tags' pictures (§6): none here.
-    tagPictureRepo: { effectiveFor: () => new Map() },
-    ocrTagMatchRepo: {
-        declineRules: () => undefined,
-        pairsTouching: () => [],
-        recountPending: () => 0,
-    },
-    isBusyError: () => false,
-    userTagRepo: {
-        setFavorite: (userId: string, tagId: string, favorite: boolean) => {
-            if (favorite) favorites.add(`${userId}:${tagId}`);
-            else favorites.delete(`${userId}:${tagId}`);
+vi.mock("@private-stock/db", async () => {
+    const { readPlanMock } = await import("./readPlanMock");
+    const mocked = {
+        db: {
+            transaction: (fn: () => unknown) =>
+                Object.assign(() => fn(), { deferred: () => fn(), immediate: () => fn() }),
         },
-        isFavorite: (userId: string, tagId: string) => favorites.has(`${userId}:${tagId}`),
-    },
-    tagRepo: {
-        findById: (id: string) => tags.find((row) => row.id === id),
-        listForSelection: (mediaIds: string[], _userId: string, limit: number) =>
-            mediaIds.length === 0 ? [] : selectionRows.slice(0, limit),
-        ensureTag: (
-            domain: string,
-            kind: string,
-            name: string,
-            ownerId: string | null = null,
-            createdById: string | null = null,
-            colorKey: string | null = null
-        ) => {
-            const existing = tags.find(
-                (row) =>
-                    row.domain === domain &&
-                    row.kind === kind &&
-                    row.nameNorm === norm(name) &&
-                    row.ownerId === ownerId
-            );
-
-            if (existing) return existing.id;
-
-            const row: TagFixture = {
-                id: `t${tags.length + 1}`,
-                kind,
-                name: name.trim(),
-                nameNorm: norm(name),
-                colorKey,
-                description: null,
-                ownerId,
-                createdById,
-                domain,
-            };
-            tags.push(row);
-
-            return row.id;
+        // The OCR match queue's hooks (§5d): nothing here reads what they do.
+        jobRepo: { enqueueKind: () => undefined },
+        // Tags' pictures (§6): none here.
+        tagPictureRepo: { effectiveFor: () => new Map() },
+        ocrTagMatchRepo: {
+            declineRules: () => undefined,
+            pairsTouching: () => [],
+            recountPending: () => 0,
         },
-        updateTag: (id: string, input: { name?: string; kind?: string; description?: string }) => {
-            const row = tags.find((entry) => entry.id === id);
-
-            if (!row) return;
-            if (input.kind !== undefined) row.kind = input.kind;
-            if (input.name !== undefined) {
-                row.name = input.name;
-                row.nameNorm = norm(input.name);
-            }
-            if (input.description !== undefined) row.description = input.description;
+        isBusyError: () => false,
+        userTagRepo: {
+            setFavorite: (userId: string, tagId: string, favorite: boolean) => {
+                if (favorite) favorites.add(`${userId}:${tagId}`);
+                else favorites.delete(`${userId}:${tagId}`);
+            },
+            isFavorite: (userId: string, tagId: string) => favorites.has(`${userId}:${tagId}`),
         },
-        removeTag: (id: string) => {
-            tags = tags.filter((row) => row.id !== id);
-            assignments = assignments.filter((row) => row.tagId !== id);
-        },
-        mergeTags: (sourceId: string, targetId: string, options: { keepAlias?: boolean } = {}) => {
-            const source = tags.find((row) => row.id === sourceId);
-
-            assignments = assignments.map((row) =>
-                row.tagId === sourceId ? { ...row, tagId: targetId } : row
-            );
-            aliases = aliases.map((row) =>
-                row.tagId === sourceId ? { ...row, tagId: targetId } : row
-            );
-            if (options.keepAlias && source) aliases.push({ tagId: targetId, name: source.name });
-            tags = tags.filter((row) => row.id !== sourceId);
-
-            return 1;
-        },
-        resolveName: resolve,
-        nameTakenMessage: takenMessage,
-        aliasesByTag: (tagIds: string[]) =>
-            new Map(
-                tagIds.map((id) => [
-                    id,
-                    aliases
-                        .filter((row) => row.tagId === id)
-                        .map((row) => row.name)
-                        .sort(),
-                ])
-            ),
-        setAliases: (tagId: string, names: string[]) => {
-            const tag = tags.find((row) => row.id === tagId)!;
-            const wanted = [
-                ...new Map(
-                    names
-                        .filter((name) => norm(name) !== tag.nameNorm)
-                        .map((name) => [norm(name), name.trim()])
-                ).values(),
-            ];
-
-            for (const name of wanted) {
-                const clash = resolve(tag.domain, tag.kind, name, tag.ownerId);
-
-                if (clash && clash.tag.id !== tagId) {
-                    throw new ConflictError(takenMessage(clash, name));
-                }
-            }
-
-            aliases = [
-                ...aliases.filter((row) => row.tagId !== tagId),
-                ...wanted.map((name) => ({ tagId, name })),
-            ];
-        },
-        dropClashingAliases: () => 0,
-        // One vocabulary at a time, matching the repo: the two boxes suggest separately.
-        listByKind: (domain: string, kind: string, owner: string | null) =>
-            tags
-                .filter(
-                    (row) => row.domain === domain && row.kind === kind && row.ownerId === owner
-                )
-                .map((row) => ({ ...row, mediaCount: 0 })),
-        listKinds: (domain: string, userId: string) =>
-            [
-                ...new Set(
-                    tags
-                        .filter((row) => row.domain === domain)
-                        .filter((row) => row.ownerId === null || row.ownerId === userId)
-                        .map((row) => row.kind)
-                ),
-            ].map((kind) => ({ kind, tagCount: 1 })),
-        listForMedia: (mediaId: string, userId: string | null) =>
-            assignments
-                .filter(
+        tagRepo: {
+            findById: (id: string) => tags.find((row) => row.id === id),
+            listForSelection: (mediaIds: string[], _userId: string, limit: number) =>
+                mediaIds.length === 0 ? [] : selectionRows.slice(0, limit),
+            ensureTag: (
+                domain: string,
+                kind: string,
+                name: string,
+                ownerId: string | null = null,
+                createdById: string | null = null,
+                colorKey: string | null = null
+            ) => {
+                const existing = tags.find(
                     (row) =>
-                        row.mediaId === mediaId && (row.userId === null || row.userId === userId)
-                )
-                .map((row) => {
-                    const tag = tags.find((entry) => entry.id === row.tagId)!;
+                        row.domain === domain &&
+                        row.kind === kind &&
+                        row.nameNorm === norm(name) &&
+                        row.ownerId === ownerId
+                );
 
-                    return {
-                        tagId: row.tagId,
-                        kind: tag.kind,
-                        name: tag.name,
-                        colorKey: tag.colorKey,
-                        source: row.source,
-                        confidence: null,
-                        position: null,
-                        private: row.userId === null ? null : 1,
-                    };
-                }),
-        assign: (input: {
-            mediaId: string;
-            tagId: string;
-            userId: string | null;
-            createdById: string | null;
-            source?: string;
-        }) => {
-            assignments.push({
-                mediaId: input.mediaId,
-                tagId: input.tagId,
-                userId: input.userId,
-                createdById: input.createdById,
-                source: input.source ?? "user",
-            });
-        },
-        nextPosition: () => 0,
-        unassign: (mediaId: string, tagId: string, userId: string | null) => {
-            const before = assignments.length;
+                if (existing) return existing.id;
 
-            assignments = assignments.filter(
-                (row) => !(row.mediaId === mediaId && row.tagId === tagId && row.userId === userId)
-            );
+                const row: TagFixture = {
+                    id: `t${tags.length + 1}`,
+                    kind,
+                    name: name.trim(),
+                    nameNorm: norm(name),
+                    colorKey,
+                    description: null,
+                    ownerId,
+                    createdById,
+                    domain,
+                };
+                tags.push(row);
 
-            return before - assignments.length;
-        },
-        replaceFacet: (
-            mediaId: string,
-            kind: string,
-            tagIds: string[],
-            options: { userId: string | null; createdById: string | null; source?: string }
-        ) => {
-            const userId = options.userId;
-            const inFacet = (row: (typeof assignments)[number]): boolean => {
-                const tag = tags.find((entry) => entry.id === row.tagId);
+                return row.id;
+            },
+            updateTag: (
+                id: string,
+                input: { name?: string; kind?: string; description?: string }
+            ) => {
+                const row = tags.find((entry) => entry.id === id);
 
-                return row.mediaId === mediaId && tag?.kind === kind && row.userId === userId;
-            };
-            const removed = assignments
-                .filter((row) => inFacet(row) && !tagIds.includes(row.tagId))
-                .map((row) => row.tagId);
+                if (!row) return;
+                if (input.kind !== undefined) row.kind = input.kind;
+                if (input.name !== undefined) {
+                    row.name = input.name;
+                    row.nameNorm = norm(input.name);
+                }
+                if (input.description !== undefined) row.description = input.description;
+            },
+            removeTag: (id: string) => {
+                tags = tags.filter((row) => row.id !== id);
+                assignments = assignments.filter((row) => row.tagId !== id);
+            },
+            mergeTags: (
+                sourceId: string,
+                targetId: string,
+                options: { keepAlias?: boolean } = {}
+            ) => {
+                const source = tags.find((row) => row.id === sourceId);
 
-            assignments = assignments.filter((row) => !inFacet(row));
+                assignments = assignments.map((row) =>
+                    row.tagId === sourceId ? { ...row, tagId: targetId } : row
+                );
+                aliases = aliases.map((row) =>
+                    row.tagId === sourceId ? { ...row, tagId: targetId } : row
+                );
+                if (options.keepAlias && source)
+                    aliases.push({ tagId: targetId, name: source.name });
+                tags = tags.filter((row) => row.id !== sourceId);
 
-            tagIds.forEach((tagId) =>
+                return 1;
+            },
+            resolveName: resolve,
+            nameTakenMessage: takenMessage,
+            aliasesByTag: (tagIds: string[]) =>
+                new Map(
+                    tagIds.map((id) => [
+                        id,
+                        aliases
+                            .filter((row) => row.tagId === id)
+                            .map((row) => row.name)
+                            .sort(),
+                    ])
+                ),
+            setAliases: (tagId: string, names: string[]) => {
+                const tag = tags.find((row) => row.id === tagId)!;
+                const wanted = [
+                    ...new Map(
+                        names
+                            .filter((name) => norm(name) !== tag.nameNorm)
+                            .map((name) => [norm(name), name.trim()])
+                    ).values(),
+                ];
+
+                for (const name of wanted) {
+                    const clash = resolve(tag.domain, tag.kind, name, tag.ownerId);
+
+                    if (clash && clash.tag.id !== tagId) {
+                        throw new ConflictError(takenMessage(clash, name));
+                    }
+                }
+
+                aliases = [
+                    ...aliases.filter((row) => row.tagId !== tagId),
+                    ...wanted.map((name) => ({ tagId, name })),
+                ];
+            },
+            dropClashingAliases: () => 0,
+            // One vocabulary at a time, matching the repo: the two boxes suggest separately.
+            listByKind: (domain: string, kind: string, owner: string | null) =>
+                tags
+                    .filter(
+                        (row) => row.domain === domain && row.kind === kind && row.ownerId === owner
+                    )
+                    .map((row) => ({ ...row, mediaCount: 0 })),
+            listKinds: (domain: string, userId: string) =>
+                [
+                    ...new Set(
+                        tags
+                            .filter((row) => row.domain === domain)
+                            .filter((row) => row.ownerId === null || row.ownerId === userId)
+                            .map((row) => row.kind)
+                    ),
+                ].map((kind) => ({ kind, tagCount: 1 })),
+            listForMedia: (mediaId: string, userId: string | null) =>
+                assignments
+                    .filter(
+                        (row) =>
+                            row.mediaId === mediaId &&
+                            (row.userId === null || row.userId === userId)
+                    )
+                    .map((row) => {
+                        const tag = tags.find((entry) => entry.id === row.tagId)!;
+
+                        return {
+                            tagId: row.tagId,
+                            kind: tag.kind,
+                            name: tag.name,
+                            colorKey: tag.colorKey,
+                            source: row.source,
+                            confidence: null,
+                            position: null,
+                            private: row.userId === null ? null : 1,
+                        };
+                    }),
+            assign: (input: {
+                mediaId: string;
+                tagId: string;
+                userId: string | null;
+                createdById: string | null;
+                source?: string;
+            }) => {
                 assignments.push({
-                    mediaId,
-                    tagId,
-                    userId,
-                    createdById: options.createdById,
-                    source: options.source ?? "user",
-                })
-            );
+                    mediaId: input.mediaId,
+                    tagId: input.tagId,
+                    userId: input.userId,
+                    createdById: input.createdById,
+                    source: input.source ?? "user",
+                });
+            },
+            nextPosition: () => 0,
+            unassign: (mediaId: string, tagId: string, userId: string | null) => {
+                const before = assignments.length;
 
-            return removed;
+                assignments = assignments.filter(
+                    (row) =>
+                        !(row.mediaId === mediaId && row.tagId === tagId && row.userId === userId)
+                );
+
+                return before - assignments.length;
+            },
+            replaceFacet: (
+                mediaId: string,
+                kind: string,
+                tagIds: string[],
+                options: { userId: string | null; createdById: string | null; source?: string }
+            ) => {
+                const userId = options.userId;
+                const inFacet = (row: (typeof assignments)[number]): boolean => {
+                    const tag = tags.find((entry) => entry.id === row.tagId);
+
+                    return row.mediaId === mediaId && tag?.kind === kind && row.userId === userId;
+                };
+                const removed = assignments
+                    .filter((row) => inFacet(row) && !tagIds.includes(row.tagId))
+                    .map((row) => row.tagId);
+
+                assignments = assignments.filter((row) => !inFacet(row));
+
+                tagIds.forEach((tagId) =>
+                    assignments.push({
+                        mediaId,
+                        tagId,
+                        userId,
+                        createdById: options.createdById,
+                        source: options.source ?? "user",
+                    })
+                );
+
+                return removed;
+            },
+            mediaIdsWithTag: (tagId: string) =>
+                assignments.filter((row) => row.tagId === tagId).map((row) => row.mediaId),
+            /**
+             * The filter panel reads the vocabulary rather than scanning the library (§20), so
+             * this is on the tag repo now. Empty here: what this file tests is who may
+             * write to which system, and the facet reads have their own tests against a real
+             * database, where an in-memory stub would only restate the fixture back at itself.
+             */
+            listFacetValues: () => [],
+            /** Every tag of the owner's vocabulary with an assignment, as the browse query would. */
+            browseTags: (domain: string, owner: string | null) => {
+                const rows = tags
+                    .filter((row) => row.domain === domain && row.ownerId === owner)
+                    .filter((row) => assignments.some((a) => a.tagId === row.id))
+                    .map((row) => ({
+                        ...row,
+                        videoCount: 1,
+                        imageCount: 0,
+                        aliases: aliases
+                            .filter((alias) => alias.tagId === row.id)
+                            .map((alias) => alias.name),
+                        favorite: null,
+                    }));
+
+                return { rows, total: rows.length };
+            },
+            sampleMediaIdsByTag: (tagIds: string[]) =>
+                new Map(
+                    tagIds.map((tagId) => [
+                        tagId,
+                        assignments.filter((row) => row.tagId === tagId).map((row) => row.mediaId),
+                    ])
+                ),
+            countByKind: () => ({ videoCount: 1, imageCount: 0 }),
+            companions: () => {
+                companionCalls++;
+
+                return companionRows;
+            },
+            sampleSharedMediaIds: (_tagId: string, companionIds: string[]) =>
+                new Map(companionIds.map((id) => [id, sharedSamples.get(id) ?? []])),
+            listVocabulary: (
+                domain: string,
+                owner: string | null,
+                options: { limit: number; offset: number }
+            ) => {
+                const rows = tags
+                    .filter((row) => row.domain === domain && row.ownerId === owner)
+                    .map((row) => ({ ...row, mediaCount: 0, createdBy: null }));
+
+                return {
+                    rows: rows.slice(options.offset, options.offset + options.limit),
+                    total: rows.length,
+                };
+            },
+            hasAssignmentsByOthers: (tagId: string, userId: string) =>
+                assignments.some((row) => row.tagId === tagId && row.createdById !== userId),
+            setScope: (tagId: string, owner: string | null) => {
+                const tag = tags.find((row) => row.id === tagId);
+
+                if (tag) tag.ownerId = owner;
+                assignments = assignments.map((row) =>
+                    row.tagId === tagId ? { ...row, userId: owner } : row
+                );
+
+                return assignments.filter((row) => row.tagId === tagId).map((row) => row.mediaId);
+            },
+            moveAssignments: (fromTagId: string, toTagId: string, owner: string | null) => {
+                const moved = assignments
+                    .filter((row) => row.tagId === fromTagId)
+                    .map((row) => row.mediaId);
+
+                assignments = assignments.map((row) =>
+                    row.tagId === fromTagId ? { ...row, tagId: toTagId, userId: owner } : row
+                );
+                tags = tags.filter((row) => row.id !== fromTagId);
+
+                return moved;
+            },
         },
-        mediaIdsWithTag: (tagId: string) =>
-            assignments.filter((row) => row.tagId === tagId).map((row) => row.mediaId),
-        /**
-         * The filter panel reads the vocabulary rather than scanning the library (§20), so
-         * this is on the tag repo now. Empty here: what this file tests is who may
-         * write to which system, and the facet reads have their own tests against a real
-         * database, where an in-memory stub would only restate the fixture back at itself.
-         */
-        listFacetValues: () => [],
-        /** Every tag of the owner's vocabulary with an assignment, as the browse query would. */
-        browseTags: (domain: string, owner: string | null) => {
-            const rows = tags
-                .filter((row) => row.domain === domain && row.ownerId === owner)
-                .filter((row) => assignments.some((a) => a.tagId === row.id))
-                .map((row) => ({
-                    ...row,
-                    videoCount: 1,
-                    imageCount: 0,
-                    aliases: aliases
-                        .filter((alias) => alias.tagId === row.id)
-                        .map((alias) => alias.name),
-                    favorite: null,
-                }));
-
-            return { rows, total: rows.length };
+        mediaRepo: {
+            findDetail: () => ({ id: "m1" }),
+            /** Only the ids the fixture admits exist, which is how an unreachable one is tested. */
+            listByIds: (ids: string[]) =>
+                ids.filter((id) => visibleMedia.has(id)).map((id) => ({ id })),
+            facetCountsForTags: () => [],
         },
-        sampleMediaIdsByTag: (tagIds: string[]) =>
-            new Map(
-                tagIds.map((tagId) => [
-                    tagId,
-                    assignments.filter((row) => row.tagId === tagId).map((row) => row.mediaId),
-                ])
-            ),
-        countByKind: () => ({ videoCount: 1, imageCount: 0 }),
-        companions: () => {
-            companionCalls++;
-
-            return companionRows;
+        searchRepo: {
+            requestReindex: (ids: string[]) => {
+                reindexed.push(...ids);
+            },
         },
-        sampleSharedMediaIds: (_tagId: string, companionIds: string[]) =>
-            new Map(companionIds.map((id) => [id, sharedSamples.get(id) ?? []])),
-        listVocabulary: (
-            domain: string,
-            owner: string | null,
-            options: { limit: number; offset: number }
-        ) => {
-            const rows = tags
-                .filter((row) => row.domain === domain && row.ownerId === owner)
-                .map((row) => ({ ...row, mediaCount: 0, createdBy: null }));
+        changeLogRepo: { record: () => undefined },
+    };
 
-            return {
-                rows: rows.slice(options.offset, options.offset + options.limit),
-                total: rows.length,
-            };
-        },
-        hasAssignmentsByOthers: (tagId: string, userId: string) =>
-            assignments.some((row) => row.tagId === tagId && row.createdById !== userId),
-        setScope: (tagId: string, owner: string | null) => {
-            const tag = tags.find((row) => row.id === tagId);
-
-            if (tag) tag.ownerId = owner;
-            assignments = assignments.map((row) =>
-                row.tagId === tagId ? { ...row, userId: owner } : row
-            );
-
-            return assignments.filter((row) => row.tagId === tagId).map((row) => row.mediaId);
-        },
-        moveAssignments: (fromTagId: string, toTagId: string, owner: string | null) => {
-            const moved = assignments
-                .filter((row) => row.tagId === fromTagId)
-                .map((row) => row.mediaId);
-
-            assignments = assignments.map((row) =>
-                row.tagId === fromTagId ? { ...row, tagId: toTagId, userId: owner } : row
-            );
-            tags = tags.filter((row) => row.id !== fromTagId);
-
-            return moved;
-        },
-    },
-    mediaRepo: {
-        findDetail: () => ({ id: "m1" }),
-        /** Only the ids the fixture admits exist, which is how an unreachable one is tested. */
-        listByIds: (ids: string[]) =>
-            ids.filter((id) => visibleMedia.has(id)).map((id) => ({ id })),
-        facetCountsForTags: () => [],
-    },
-    searchRepo: {
-        requestReindex: (ids: string[]) => {
-            reindexed.push(...ids);
-        },
-    },
-    changeLogRepo: { record: () => undefined },
-}));
+    return {
+        ...mocked,
+        ...(await readPlanMock({
+            mediaRepo: mocked.mediaRepo,
+            tagRepo: mocked.tagRepo,
+            tagPictureRepo: mocked.tagPictureRepo,
+            userTagRepo: mocked.userTagRepo,
+        })),
+    };
+});
 
 /** Tiles as the ids alone; what a tile looks like is `mediaService`'s business, not this. */
 vi.mock("./mediaService", () => ({
-    toListPage: (rows: { id: string }[]) => rows.map((row) => ({ id: row.id })),
-    listMedia: () => ({ items: [] }),
+    // Read plans, as the real ones are (`listPage`, `listMediaReads`), with no reads of their own.
+    listPage: function* (rows: { id: string }[]) {
+        return rows.map((row) => ({ id: row.id }));
+    },
+    listMediaReads: function* () {
+        return { items: [] };
+    },
 }));
 
 const {
@@ -469,6 +497,27 @@ beforeEach(() => {
     companionRows = [];
     companionCalls = 0;
     sharedSamples = new Map();
+});
+
+describe("the OCR rules after a tag save", () => {
+    /**
+     * A save declined every accepted rule of the facet whose tag the item lacked -- adding one
+     * performer told every other rule owed to the item that it had been turned down there, and
+     * none of them would ever apply it. Only what the save took off is declined now.
+     */
+    it("declines only what the save took off", async () => {
+        const { ocrTagMatchRepo } = await import("@private-stock/db");
+        const decline = vi.spyOn(ocrTagMatchRepo, "declineRules");
+
+        applyTags("m1", { kind: "performer", names: ["Ada"], scope: "public", mode: "add" }, ADMIN);
+        expect(decline).toHaveBeenLastCalledWith(["m1"], [], "performer");
+
+        const ada = tags.find((tag) => tag.name === "Ada")!;
+        applyTags("m1", { kind: "performer", names: [], scope: "public", mode: "replace" }, ADMIN);
+        expect(decline).toHaveBeenLastCalledWith(["m1"], [ada.id], "performer");
+
+        decline.mockRestore();
+    });
 });
 
 describe("applying a tag", () => {

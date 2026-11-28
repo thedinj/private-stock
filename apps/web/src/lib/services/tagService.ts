@@ -48,6 +48,7 @@ import {
     jobRepo,
     mediaRepo,
     read,
+    runNow,
     runOffThread,
     searchRepo,
     tagRepo,
@@ -60,11 +61,11 @@ import {
 import type { AuthContext } from "../auth/withAuth";
 import { buildFacets } from "../facets";
 import { createTtlCache } from "../ttlCache";
-import { listMedia, toListPage } from "./mediaService";
+import { listMediaReads, listPage } from "./mediaService";
 import { notThem } from "./notThem";
 import { tagsChangedOn, vocabularyChanged } from "./ocrMatchHooks";
 import { inRoom, roomOf } from "./room";
-import { picturesFor, withPictures } from "./tagPictureService";
+import { picturesFor, picturesReads, withPicturesReads } from "./tagPictureService";
 
 /**
  * Tag reads and writes, with the authorization (§5b, §6).
@@ -223,8 +224,26 @@ export const toMediaTags = (rows: tagRepo.MediaTagRow[], auth: AuthContext): Med
  * public name in the private box would suggest reuse that cannot happen -- typing it there
  * coins a private tag of the same name.
  */
+function* listTagsReads(
+    kind: string,
+    scope: TagScope,
+    auth: AuthContext,
+    limit?: number
+): ReadPlan<Tag[]> {
+    return (yield* read("listTagsByKind", roomOf(auth), kind, writesTo(scope, auth), limit)).map(
+        toTag
+    );
+}
+
 export const listTags = (kind: string, scope: TagScope, auth: AuthContext, limit?: number): Tag[] =>
-    tagRepo.listByKind(roomOf(auth), kind, writesTo(scope, auth), limit).map(toTag);
+    runNow(listTagsReads(kind, scope, auth, limit));
+
+/**
+ * `listTags` on a reader thread, for the route (§20 "Reads off the thread"). It counts every
+ * tag's items in the facet -- 657 performers -- and is asked each time a tag box opens.
+ */
+export const listTagsOffThread = (...args: Parameters<typeof listTagsReads>): Promise<Tag[]> =>
+    runOffThread(listTagsReads(...args));
 
 /**
  * How many names the server considers before ordering them. The match set for anything typed
@@ -237,14 +256,15 @@ const SEARCH_CANDIDATES = 2_000;
  * for names"): the whole vocabulary searched by the server's rule, then ordered by how well each
  * name or alias matches, the count breaking ties.
  */
-export const searchTags = (
+function* searchTagsReads(
     kind: string,
     scope: TagScope,
     typed: string,
     auth: AuthContext,
     limit: number
-): TagSearchResponse => {
-    const { rows, near } = tagRepo.searchByKind(
+): ReadPlan<TagSearchResponse> {
+    const { rows, near } = yield* read(
+        "searchTagsByKind",
         roomOf(auth),
         kind,
         writesTo(scope, auth),
@@ -255,7 +275,7 @@ export const searchTags = (
 
     if (near) {
         // Close spellings: nothing matched as typed, so there is no better match to order by.
-        return { tags: withPictures(tags.slice(0, limit), auth), near };
+        return { tags: yield* withPicturesReads(tags.slice(0, limit), auth), near };
     }
 
     const byName = new Map(tags.map((tag) => [tag.name, tag]));
@@ -266,13 +286,21 @@ export const searchTags = (
     );
 
     return {
-        tags: withPictures(
+        tags: yield* withPicturesReads(
             ordered.slice(0, limit).flatMap((name) => byName.get(name) ?? []),
             auth
         ),
         near,
     };
-};
+}
+
+export const searchTags = (...args: Parameters<typeof searchTagsReads>): TagSearchResponse =>
+    runNow(searchTagsReads(...args));
+
+/** `searchTags` on a reader thread, for the route: asked on every keystroke in a tag box. */
+export const searchTagsOffThread = (
+    ...args: Parameters<typeof searchTagsReads>
+): Promise<TagSearchResponse> => runOffThread(searchTagsReads(...args));
 
 /**
  * Facets that exist, in display order.
@@ -350,6 +378,8 @@ export const applyTags = (
     assertVisible(mediaId, auth);
 
     const scope = writesTo(input.scope, auth);
+    /** What this save took off the item, for the OCR rules (`tagsChangedOn`). */
+    const takenOff: string[] = [];
 
     const tags = db.transaction((): MediaTag[] => {
         /**
@@ -384,6 +414,8 @@ export const applyTags = (
                 source: "user",
             });
 
+            takenOff.push(...removed);
+
             // Whoever left the facet was taken off on purpose.
             if (input.notThem !== false) {
                 for (const tagId of removed) notThem([mediaId], tagId, auth.userId);
@@ -398,12 +430,12 @@ export const applyTags = (
             for (const name of input.names) {
                 const resolved = tagRepo.resolveName(roomOf(auth), input.kind, name, scope);
 
-                if (
-                    resolved &&
-                    tagRepo.unassign(mediaId, resolved.tag.id, scope) > 0 &&
-                    input.notThem !== false
-                ) {
-                    notThem([mediaId], resolved.tag.id, auth.userId);
+                if (resolved && tagRepo.unassign(mediaId, resolved.tag.id, scope) > 0) {
+                    takenOff.push(resolved.tag.id);
+
+                    if (input.notThem !== false) {
+                        notThem([mediaId], resolved.tag.id, auth.userId);
+                    }
                 }
             }
         } else {
@@ -445,8 +477,8 @@ export const applyTags = (
 
     // After the commit: the OCR queue's recount reads outside the write lock (§5d "Counts"). Every
     // pair of the item's strings rather than the tags named, because a replace does not say which
-    // tags it took off; one item's strings are a few pairs.
-    tagsChangedOn([mediaId], input.kind, scope, null);
+    // tags it moved; one item's strings are a few pairs. Only what it took off is declined.
+    tagsChangedOn([mediaId], input.kind, scope, null, takenOff);
 
     // A performer new to an item may be one with no picture yet: the pass gives them one, a
     // stand-in at least, so they are a card like every other (§6 "A tag's picture").
@@ -859,23 +891,26 @@ const SAMPLE_OVERSAMPLE = 2;
  * The shape `playlistService.coversFor` uses, for its reason: one sample for the page, one
  * access-checked read for every id in it, and nothing per row.
  */
-const stripsFor = (
+function* stripsReads(
     tagIds: string[],
     owner: string | null,
     seed: number,
     length: number,
     auth: AuthContext
-): Map<string, MediaListItem[]> =>
-    visibleStrips(
-        tagRepo.sampleMediaIdsByTag(
-            tagIds,
-            owner,
-            rowidShuffleParams(seed),
-            length * SAMPLE_OVERSAMPLE
-        ),
-        length,
-        auth
+): ReadPlan<Map<string, MediaListItem[]>> {
+    const sampled = yield* read(
+        "sampleMediaIdsByTag",
+        tagIds,
+        owner,
+        rowidShuffleParams(seed),
+        length * SAMPLE_OVERSAMPLE
     );
+
+    return yield* visibleStripsReads(sampled, length, auth);
+}
+
+const stripsFor = (...args: Parameters<typeof stripsReads>): Map<string, MediaListItem[]> =>
+    runNow(stripsReads(...args));
 
 /** Who a tag count is for: it has to match the grid this viewer would open from it. */
 const viewerOf = (auth: AuthContext): tagRepo.TagViewer => ({
@@ -884,21 +919,18 @@ const viewerOf = (auth: AuthContext): tagRepo.TagViewer => ({
 });
 
 /** Sampled ids, keyed however the sampler keys them, as the tiles the viewer may open. */
-const visibleStrips = (
+function* visibleStripsReads(
     sampled: Map<string, string[]>,
     length: number,
     auth: AuthContext
-): Map<string, MediaListItem[]> => {
-    const visible = new Map(
-        toListPage(
-            mediaRepo.listByIds(
-                [...new Set([...sampled.values()].flat())],
-                auth.userId,
-                auth.accessibleRootIds
-            ),
-            auth.userId
-        ).map((item) => [item.id, item])
+): ReadPlan<Map<string, MediaListItem[]>> {
+    const rows = yield* read(
+        "listByIds",
+        [...new Set([...sampled.values()].flat())],
+        auth.userId,
+        auth.accessibleRootIds
     );
+    const visible = new Map((yield* listPage(rows, auth.userId)).map((item) => [item.id, item]));
 
     return new Map(
         [...sampled].map(([key, ids]) => [
@@ -909,7 +941,11 @@ const visibleStrips = (
                 .slice(0, length),
         ])
     );
-};
+}
+
+const visibleStrips = (
+    ...args: Parameters<typeof visibleStripsReads>
+): Map<string, MediaListItem[]> => runNow(visibleStripsReads(...args));
 
 /**
  * Who else appears on this performer's items, the first few with a strip of what they share.
@@ -1059,11 +1095,17 @@ const visibleTag = (tagId: string, auth: AuthContext): tagRepo.TagRow => {
  *
  * Read under one snapshot, so the shelves' walks and hydrations share one warm cache.
  */
-export const getTagProfile = (tagId: string, seed: number, auth: AuthContext): TagProfile => {
-    const row = visibleTag(tagId, auth);
+function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadPlan<TagProfile> {
+    const row = yield* read("findTag", tagId);
 
-    const shelf = (query: Partial<MediaQuery>, kind: MediaKind): MediaListItem[] =>
-        listMedia(
+    if (!row || !visibleTo(row, auth)) {
+        throw new NotFoundError("Tag not found");
+    }
+
+    function* shelf(query: Partial<MediaQuery>, kind: MediaKind): ReadPlan<MediaListItem[]> {
+        // Sorted by date or rating, never shuffled, so no kept order and no `join` after this
+        // plan's first read (`join`).
+        return (yield* listMediaReads(
             {
                 page: 0,
                 direction: "desc",
@@ -1073,34 +1115,43 @@ export const getTagProfile = (tagId: string, seed: number, auth: AuthContext): T
                 limit: PROFILE_SHELF,
             } as MediaQuery,
             auth
-        ).items;
+        )).items;
+    }
 
-    return inOneSnapshot((): TagProfile => {
-        // The strip already keeps to the videos when there are any (`sampleMediaIdsByTag`).
-        const shuffled =
-            stripsFor([tagId], row.ownerId, seed, PROFILE_SHELF, auth).get(tagId) ?? [];
-        const counts = tagRepo.countByKind(tagId, viewerOf(auth));
-        const kind = tagProfileKind(counts);
+    // The strip already keeps to the videos when there are any (`sampleMediaIdsByTag`).
+    const shuffled =
+        (yield* stripsReads([tagId], row.ownerId, seed, PROFILE_SHELF, auth)).get(tagId) ?? [];
+    const counts = yield* read("tagCountByKind", tagId, viewerOf(auth));
+    const kind = tagProfileKind(counts);
+    const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
+    const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
+    const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
+    const recent = yield* shelf({ sort: "addedAt" }, kind);
+    // `minRating` for the reason the room's "Top rated" has it: unrated items would otherwise
+    // fill the row of things somebody judged.
+    const topRated = yield* shelf({ sort: "rating", minRating: 1 }, kind);
 
-        return {
-            tag: {
-                ...toTag(row),
-                aliases: tagRepo.aliasesByTag([tagId]).get(tagId) ?? [],
-                picture: picturesFor([tagId], auth).get(tagId) ?? null,
-            },
-            favorite: userTagRepo.isFavorite(auth.userId, tagId),
-            ...counts,
-            hero: shuffled[0] ?? null,
-            shelves: {
-                recent: shelf({ sort: "addedAt" }, kind),
-                // `minRating` for the reason the room's "Top rated" has it: unrated items would
-                // otherwise fill the row of things somebody judged.
-                topRated: shelf({ sort: "rating", minRating: 1 }, kind),
-                shuffled,
-            },
-        };
-    });
-};
+    return {
+        tag: { ...toTag(row), aliases, picture },
+        favorite,
+        ...counts,
+        hero: shuffled[0] ?? null,
+        shelves: { recent, topRated, shuffled },
+    };
+}
+
+export const getTagProfile = (tagId: string, seed: number, auth: AuthContext): TagProfile =>
+    inOneSnapshot(() => runNow(tagProfileReads(tagId, seed, auth)));
+
+/**
+ * `getTagProfile` on a reader thread, for the route (§20 "Reads off the thread"): opening a tag
+ * froze the whole site for 3 s on a cold NAS (2026-11-28, `[stall]`).
+ */
+export const getTagProfileOffThread = (
+    tagId: string,
+    seed: number,
+    auth: AuthContext
+): Promise<TagProfile> => runOffThread(tagProfileReads(tagId, seed, auth));
 
 /**
  * "Appears with" for one tag's page, asked for after the page has drawn (§6 "Tags", §20).

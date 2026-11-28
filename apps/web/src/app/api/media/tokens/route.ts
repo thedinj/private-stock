@@ -24,7 +24,7 @@ export async function POST(request: Request) {
         const auth = await requireAuth(request);
         const { ids } = mediaTokensRequestSchema.parse(await request.json());
 
-        return NextResponse.json(issueCastTokens(ids, auth));
+        return NextResponse.json(await issueCastTokens(ids, auth));
     } catch (error) {
         return toErrorResponse(error, request);
     }

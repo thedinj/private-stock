@@ -184,13 +184,48 @@ const refreshSuggestions = (
     queryClient: ReturnType<typeof useQueryClient>,
     kind: string,
     scope: TagScope,
-    op: EditOp
+    op: EditOp,
+    /**
+     * The tags the save put on or took off, when the caller can tell. With them, only what one
+     * item's edit can move is marked stale -- this facet's suggestions, the counts in the browse
+     * and management lists, and those tags' own pages -- rather than the whole vocabulary, which
+     * sent every tag page, face list and companion strip back to the NAS on the next visit
+     * (2026-11-28). `null` marks all of `tags.all()`, as before.
+     */
+    touched: string[] | null = null
 ): void => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.tags.all(), refetchType: "none" });
+    const stale = (queryKey: readonly unknown[]) =>
+        void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+
+    if (touched === null) {
+        stale(queryKeys.tags.all());
+    } else {
+        stale(queryKeys.tags.byKind(kind, scope));
+        stale(queryKeys.tags.browseAll());
+        stale(queryKeys.tags.listAll());
+        stale(queryKeys.tags.selectionAll());
+        for (const tagId of touched) {
+            stale(queryKeys.tags.profileOf(tagId));
+            stale(queryKeys.tags.matching(tagId));
+        }
+        if (kind === "performer") stale(queryKeys.tags.companionsAll());
+        // A removal can retire the facet's last tag (`pruneUnused`).
+        if (op === "remove") stale(queryKeys.tags.kinds());
+    }
 
     if (op === "remove") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.tags.byKind(kind, scope) });
     }
+};
+
+/** This facet's tag ids that one list has and the other does not, either way round. */
+const movedBetween = (before: MediaTag[], after: MediaTag[], kind: string): string[] => {
+    const ids = (tags: MediaTag[]) =>
+        new Set(tags.filter((tag) => tag.kind === kind).map((tag) => tag.tagId));
+    const was = ids(before);
+    const now = ids(after);
+
+    return [...[...now].filter((id) => !was.has(id)), ...[...was].filter((id) => !now.has(id))];
 };
 
 export const useItemFacetTags = (
@@ -214,17 +249,31 @@ export const useItemFacetTags = (
              * after it with the old list, so it is cancelled first.
              */
             void queryClient.cancelQueries({ queryKey: queryKeys.media.detail(mediaId) });
+            const before = queryClient.getQueryData<MediaDetail>(
+                queryKeys.media.detail(mediaId)
+            )?.tags;
             queryClient.setQueryData<MediaDetail>(queryKeys.media.detail(mediaId), (current) =>
                 current ? { ...current, tags } : current
             );
 
-            // Every filter's counts move. See docs/CACHE_KEYS.md "Tag edits on one item".
-            void queryClient.invalidateQueries({ queryKey: queryKeys.media.facets() });
+            // Every filter's counts move, but nobody is reading them while tagging: marked stale
+            // for the panel's next opening rather than refetched under every chip. See
+            // docs/CACHE_KEYS.md "Tag edits on one item".
+            void queryClient.invalidateQueries({
+                queryKey: queryKeys.media.facets(),
+                refetchType: "none",
+            });
             // A performer on or off moves who the faces say is in it (§5f "People in this item").
             if (kind === "performer") {
                 void queryClient.invalidateQueries({ queryKey: queryKeys.media.people(mediaId) });
             }
-            refreshSuggestions(queryClient, kind, scope, op);
+            refreshSuggestions(
+                queryClient,
+                kind,
+                scope,
+                op,
+                before ? movedBetween(before, tags, kind) : null
+            );
         },
     });
 };

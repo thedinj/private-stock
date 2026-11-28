@@ -1,6 +1,8 @@
 import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
+import * as tagPictureRepo from "./repos/tagPictureRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
+import * as userTagRepo from "./repos/userTagRepo.js";
 
 /**
  * The statements a request may run off the web process's thread (§20 "Reads off the thread").
@@ -34,6 +36,17 @@ export const reads = {
     // recently viewed.
     shuffledIds: mediaRepo.shuffledIds,
     listRecentlyViewed: mediaRepo.listRecentlyViewed,
+    // Tags (`tagService`): a tag box's suggestions and search, the pictures beside them, and a
+    // tag's page. Each is a handful of indexed rows, and each was 0.5-1.6 s of the web's thread
+    // on a cold NAS -- right after a tag was added, when every tag list refetches (2026-11-28).
+    listTagsByKind: tagRepo.listByKind,
+    searchTagsByKind: tagRepo.searchByKind,
+    tagPictures: tagPictureRepo.effectiveFor,
+    findTag: tagRepo.findById,
+    tagAliases: tagRepo.aliasesByTag,
+    tagCountByKind: tagRepo.countByKind,
+    sampleMediaIdsByTag: tagRepo.sampleMediaIdsByTag,
+    isFavoriteTag: userTagRepo.isFavorite,
 };
 
 export type Reads = typeof reads;

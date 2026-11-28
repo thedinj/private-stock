@@ -85,17 +85,18 @@ export const useTagSuggestions = (kind: string, scope: TagScope, enabled: boolea
             api<{ tags: Tag[] }>(`/api/tags?kind=${encodeURIComponent(kind)}&scope=${scope}`),
         enabled,
         /**
-         * Revalidated every time a box asks, and whenever the window comes back.
+         * Fresh for a minute, and revalidated whenever the window comes back, fresh or not.
          *
-         * A name coined in this tab arrives through `tags.all()`. One coined in another tab,
-         * or by somebody else, has nothing to invalidate here — and with five minutes of
-         * freshness and the app's refetch-on-focus off, the other tab went on offering the old
-         * list, so the new name was typed again by hand and the box looked broken. The cached
-         * list still shows at once; the refetch only fills in behind it, and it is one capped,
-         * count-ordered read per box opened.
+         * A name coined in this tab arrives through the tag edit's invalidation. One coined in
+         * another tab, or by somebody else, has nothing to invalidate here -- and with five
+         * minutes of freshness and the app's refetch-on-focus off, the other tab went on offering
+         * the old list, so the new name was typed again by hand and the box looked broken. Coming
+         * back to the window always asks again, which is that case. Within one tab a minute of
+         * freshness saves the read on every box opened: it counts every tag's items in the facet,
+         * and opening boxes one after another while tagging asked it each time (2026-11-28).
          */
-        staleTime: 0,
-        refetchOnWindowFocus: true,
+        staleTime: 60_000,
+        refetchOnWindowFocus: "always",
     });
 
 /**

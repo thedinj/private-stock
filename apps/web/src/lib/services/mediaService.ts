@@ -1,4 +1,5 @@
-import { statSync, type Stats } from "node:fs";
+import type { Stats } from "node:fs";
+import { stat } from "node:fs/promises";
 import * as path from "node:path";
 
 import {
@@ -617,11 +618,11 @@ export interface ResolveFileOptions {
     original?: boolean;
 }
 
-export const resolveMediaFile = (
+export const resolveMediaFile = async (
     mediaId: string,
     auth: AuthContext,
     options: ResolveFileOptions = {}
-): ResolvedFile => {
+): Promise<ResolvedFile> => {
     const row = mediaRepo.findDetail(mediaId, auth.userId, auth.accessibleRootIds);
 
     if (!row) {
@@ -653,7 +654,11 @@ export const resolveMediaFile = (
 
             if (absolutePath.startsWith(dataPaths(config).variants + path.sep)) {
                 try {
-                    const stats = statSync(absolutePath);
+                    // Asynchronous on purpose, here and below: a player's range requests come
+                    // by the dozen, and a `stat` of a cold inode on the NAS's disks is seconds
+                    // with the thread doing nothing -- `[stall]` lines with no SQL and no CPU,
+                    // only streams in flight (2026-11-28, §20).
+                    const stats = await stat(absolutePath);
                     const resolved = {
                         absolutePath,
                         sizeBytes: stats.size,
@@ -707,7 +712,7 @@ export const resolveMediaFile = (
     let stats: Stats;
 
     try {
-        stats = statSync(absolutePath);
+        stats = await stat(absolutePath);
     } catch {
         // The row exists but the file does not — an offline share, or deleted between the
         // scan and now. The scanner reconciles this; the request just fails.

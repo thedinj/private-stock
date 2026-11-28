@@ -24,7 +24,15 @@ import {
     loadConfig,
     resolveFfmpeg,
 } from "@private-stock/core/server";
-import { mediaRepo, mediaRootRepo, tagPictureRepo, tagRepo } from "@private-stock/db";
+import {
+    mediaRepo,
+    mediaRootRepo,
+    read,
+    runNow,
+    tagPictureRepo,
+    tagRepo,
+    type ReadPlan,
+} from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { inFrameSlot } from "./frameSlot";
@@ -108,30 +116,38 @@ const toPicture = (row: tagPictureRepo.TagPictureRow): TagPicture => ({
     atMs: row.atMs,
 });
 
-/** What each of these tags shows this viewer, by tag id. Tags without one are absent. */
+/**
+ * What each of these tags shows this viewer, by tag id. Tags without one are absent.
+ *
+ * A plan, so a tag list read off the thread reads its pictures there too (§20); `picturesFor`
+ * runs it here.
+ */
+export function* picturesReads(
+    tagIds: readonly string[],
+    auth: AuthContext
+): ReadPlan<Map<string, TagPicture>> {
+    const rows = yield* read("tagPictures", tagIds, auth.accessibleRootIds);
+
+    return new Map([...rows].map(([tagId, row]) => [tagId, toPicture(row)]));
+}
+
 export const picturesFor = (
     tagIds: readonly string[],
     auth: AuthContext
-): Map<string, TagPicture> =>
-    new Map(
-        [...tagPictureRepo.effectiveFor(tagIds, auth.accessibleRootIds)].map(([tagId, row]) => [
-            tagId,
-            toPicture(row),
-        ])
-    );
+): Map<string, TagPicture> => runNow(picturesReads(tagIds, auth));
 
 /** Each tag with its picture, or null: what every reader that draws one is handed. */
-export const withPictures = <T extends { id: string }>(
+export function* withPicturesReads<T extends { id: string }>(
     tags: T[],
     auth: AuthContext
-): (T & { picture: TagPicture | null })[] => {
-    const pictures = picturesFor(
+): ReadPlan<(T & { picture: TagPicture | null })[]> {
+    const pictures = yield* picturesReads(
         tags.map((tag) => tag.id),
         auth
     );
 
     return tags.map((tag) => ({ ...tag, picture: pictures.get(tag.id) ?? null }));
-};
+}
 
 /** A file under `tags/`, refusing anything that resolves elsewhere (§4). */
 const tagsPath = (relPath: string): string => {

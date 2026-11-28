@@ -4,7 +4,7 @@ import { tagProfileQuerySchema, updateTagSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { deleteTag, getTagProfile, updateTag } from "@/lib/services/tagService";
+import { deleteTag, getTagProfileOffThread, updateTag } from "@/lib/services/tagService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
             Object.fromEntries(new URL(request.url).searchParams)
         );
 
-        return NextResponse.json(getTagProfile(id, seed, auth));
+        return NextResponse.json(await getTagProfileOffThread(id, seed, auth));
     } catch (error) {
         return toErrorResponse(error, request);
     }

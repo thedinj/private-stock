@@ -73,20 +73,26 @@ export const vocabularyChanged = (kind: string, ownerId: string | null): void =>
  * the item again does not put it back (§5d "An accepted pair is a rule"). A busy database leaves
  * that undone, as it leaves a count: the tag stays off until the item is read again.
  *
+ * `removed` is the tags taken off, when the caller knows them and they are not all of `tagIds`:
+ * one item's tag save recounts every pair of its strings (it cannot cheaply say which moved) but
+ * knows exactly what it took off -- and declining for every tag of the facet the item lacks, on a
+ * save that only added one, told every rule owed to the item that it was declined.
+ *
  * **Call it after the tagging transaction commits**: the recount reads outside the write lock.
  */
 export const tagsChangedOn = (
     mediaIds: string[],
     kind: string,
     ownerId: string | null,
-    tagIds: string[] | null
+    tagIds: string[] | null,
+    removed: string[] | null = tagIds
 ): void => {
     if (!matters(kind, ownerId) || mediaIds.length === 0) {
         return;
     }
 
     try {
-        ocrTagMatchRepo.declineRules(mediaIds, tagIds, kind);
+        ocrTagMatchRepo.declineRules(mediaIds, removed, kind);
     } catch (error) {
         if (!isBusyError(error)) {
             throw error;

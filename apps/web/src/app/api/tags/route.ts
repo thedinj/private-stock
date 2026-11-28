@@ -5,7 +5,12 @@ import { createTagSchema, tagScopeSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { createTag, listFacetKinds, listTags, searchTags } from "@/lib/services/tagService";
+import {
+    createTag,
+    listFacetKinds,
+    listTagsOffThread,
+    searchTagsOffThread,
+} from "@/lib/services/tagService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -53,11 +58,19 @@ export async function GET(request: Request) {
 
         if (query.q) {
             return NextResponse.json(
-                searchTags(query.kind, query.scope, query.q, auth, Math.min(query.limit, 50))
+                await searchTagsOffThread(
+                    query.kind,
+                    query.scope,
+                    query.q,
+                    auth,
+                    Math.min(query.limit, 50)
+                )
             );
         }
 
-        return NextResponse.json({ tags: listTags(query.kind, query.scope, auth, query.limit) });
+        return NextResponse.json({
+            tags: await listTagsOffThread(query.kind, query.scope, auth, query.limit),
+        });
     } catch (error) {
         return toErrorResponse(error, request);
     }

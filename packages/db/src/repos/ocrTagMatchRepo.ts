@@ -535,12 +535,16 @@ export const declineRules = (mediaIds: string[], tagIds: string[] | null, kind: 
     const tagParams = tagIds === null ? [kind] : tagIds;
 
     for (const chunk of chunks(media)) {
+        // `CROSS JOIN` keeps SQLite's join order as written: from the items' own strings
+        // (`idx_MediaText_mediaId`, a few rows) to their accepted pairs (`idx_OcrTagMatch_state`).
+        // Left to choose, it started from every accepted pair in the library -- 1.9 s inside a tag
+        // save on the NAS (2026-11-28).
         db.prepare(
             `INSERT OR IGNORE INTO "OcrTagMatchSkip" ("matchId", "mediaId")
              SELECT DISTINCT o."id", t."mediaId"
                FROM "MediaText" t
-               JOIN "OcrTagMatch" o ON o."textNorm" = t."textNorm"
-               JOIN "Tag" g ON g."id" = o."tagId"
+              CROSS JOIN "OcrTagMatch" o ON o."textNorm" = t."textNorm"
+              CROSS JOIN "Tag" g ON g."id" = o."tagId"
               WHERE t."mediaId" IN (${marks(chunk)})
                 AND o."state" = 'accepted'
                 AND ${byTag}

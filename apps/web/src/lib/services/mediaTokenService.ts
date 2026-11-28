@@ -43,14 +43,14 @@ export const issueMediaToken = (
     mediaId: string,
     auth: AuthContext,
     request: MediaTokenRequest = { original: false }
-): MediaToken => issue(mediaId, auth, request).link;
+): Promise<MediaToken> => issue(mediaId, auth, request).then(({ link }) => link);
 
-const issue = (
+const issue = async (
     mediaId: string,
     auth: AuthContext,
     request: MediaTokenRequest
-): { link: MediaToken; kind: ResolvedFile["kind"] } => {
-    const file = resolveMediaFile(
+): Promise<{ link: MediaToken; kind: ResolvedFile["kind"] }> => {
+    const file = await resolveMediaFile(
         mediaId,
         auth,
         request.original ? { original: true } : { requireCastReady: true }
@@ -87,18 +87,21 @@ const issue = (
  * Videos only. A picture in a TV's queue has no end, so the queue would stop on it for good;
  * casting stills is not part of this.
  */
-export const issueCastTokens = (ids: string[], auth: AuthContext): MediaTokens => ({
-    links: ids.flatMap((mediaId) => {
+export const issueCastTokens = async (ids: string[], auth: AuthContext): Promise<MediaTokens> => {
+    const links: MediaTokens["links"] = [];
+
+    // One at a time, in the queue's order: a queue is a handful of ids, and the disk is the cost.
+    for (const mediaId of ids) {
         try {
-            const { link, kind } = issue(mediaId, auth, { original: false });
+            const { link, kind } = await issue(mediaId, auth, { original: false });
 
-            return kind === "video" ? [{ mediaId, ...link }] : [];
+            if (kind === "video") links.push({ mediaId, ...link });
         } catch (error) {
-            if (error instanceof NotFoundError || error instanceof ConflictError) {
-                return [];
+            if (!(error instanceof NotFoundError || error instanceof ConflictError)) {
+                throw error;
             }
-
-            throw error;
         }
-    }),
-});
+    }
+
+    return { links };
+};

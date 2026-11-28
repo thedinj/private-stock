@@ -205,6 +205,8 @@ export const queryKeys = {
          * different order is a cache hit rather than a second count.
          */
         selection: (mediaIds: string) => ["tags", "selection", mediaIds],
+        /** Every selection's tags: what one item's tag edit can move. */
+        selectionAll: () => ["tags", "selection"],
         /**
          * What a filter's tag ids are called, keyed by the ids, sorted and comma-joined. Under
          * `tags` so a rename reaches it through `invalidateVocabulary`.
@@ -218,6 +220,8 @@ export const queryKeys = {
         matching: (tagId: string) => ["tags", "matching", tagId],
         /** The management table: one facet of one system, paged, searched, filtered. */
         list: (scope: string, params: string) => ["tags", "list", scope, params],
+        /** Every page of the management table, whose counts one item's tag edit moves. */
+        listAll: () => ["tags", "list"],
         /**
          * Which facets have a tag in them. Under `tags` so a move between facets, or the
          * delete that empties one, reaches it through `invalidateVocabulary`.

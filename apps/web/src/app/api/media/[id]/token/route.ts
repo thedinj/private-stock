@@ -29,7 +29,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         // A body is optional: a TV's link, the original case, asks for nothing.
         const body = mediaTokenRequestSchema.parse(await request.json().catch(() => ({})));
 
-        return NextResponse.json(issueMediaToken(id, auth, body));
+        return NextResponse.json(await issueMediaToken(id, auth, body));
     } catch (error) {
         return toErrorResponse(error, request);
     }

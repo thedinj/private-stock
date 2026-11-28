@@ -183,17 +183,34 @@ export const startRequestLog = (): void => {
 
     /*
      * A Map rather than a WeakMap, because the stall log has to list what is open. A response
-     * that never finishes (a client gone mid-stream) is swept after ten minutes once the map is
-     * large, so it cannot grow without bound.
+     * the client abandons leaves on its `close`; anything that somehow sees neither is swept
+     * after ten minutes once the map is large, so it cannot grow without bound.
      */
     const requests: Requests = { open: new Map(), finished: [] };
     const inFlight = requests.open;
 
     diagnostics.subscribe("http.server.request.start", (message) => {
-        const { request } = message as { request: { method?: string; url?: string } };
+        const { request, response } = message as {
+            request: { method?: string; url?: string };
+            response: { once: (event: "close", listener: () => void) => unknown };
+        };
         const begin = process.hrtime.bigint();
+        const entry = { route: routeOf(request.method ?? "?", request.url ?? "?"), begin };
 
-        inFlight.set(request, { route: routeOf(request.method ?? "?", request.url ?? "?"), begin });
+        inFlight.set(request, entry);
+
+        /*
+         * A response the client walked away from -- a player's range request cut off by a seek,
+         * a viewer closed mid-stream -- closes without ever finishing. Kept, it sat in every stall
+         * line as a stream "in flight" for the rest of the process's life: 86 of them an hour in
+         * (2026-11-28), hiding whichever stream had really just begun.
+         */
+        response.once("close", () => {
+            if (inFlight.get(request) !== entry) return;
+
+            inFlight.delete(request);
+            requests.finished.push({ ...entry, end: process.hrtime.bigint() });
+        });
 
         if (inFlight.size > 500) {
             for (const [key, entry] of inFlight) {

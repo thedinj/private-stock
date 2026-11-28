@@ -56,32 +56,46 @@ vi.mock("@private-stock/core/server", async () => {
     };
 });
 
-vi.mock("@private-stock/db", () => ({
-    tagRepo: { findById: (id: string) => tags.find((tag) => tag.id === id) },
-    mediaRepo: {
-        findDetail: (mediaId: string) =>
-            mediaId === "m1" ? { id: "m1", kind: mediaKind, rootId: "r1", relPath: "a.mp4" } : null,
-    },
-    mediaRootRepo: { findById: () => ({ id: "r1", path: "/media" }) },
-    tagPictureRepo: {
-        upsert: (input: Record<string, unknown>) => {
-            upserted.push(input);
-
-            return { ...input, generatedAt: "2026-10-07 12:00:00" };
+vi.mock("@private-stock/db", async () => {
+    const { readPlanMock } = await import("./readPlanMock");
+    const mocked = {
+        tagRepo: { findById: (id: string) => tags.find((tag) => tag.id === id) },
+        mediaRepo: {
+            findDetail: (mediaId: string) =>
+                mediaId === "m1"
+                    ? { id: "m1", kind: mediaKind, rootId: "r1", relPath: "a.mp4" }
+                    : null,
         },
-        remove: (tagId: string, source: string) => {
-            removedRows.push(`${tagId}:${source}`);
+        mediaRootRepo: { findById: () => ({ id: "r1", path: "/media" }) },
+        tagPictureRepo: {
+            upsert: (input: Record<string, unknown>) => {
+                upserted.push(input);
 
-            return {
-                tagId,
-                source,
-                relPath: `tags/${tagId.slice(0, 2)}/${tagId}-user-large.webp`,
-                smallRelPath: `tags/${tagId.slice(0, 2)}/${tagId}-user-small.webp`,
-            };
+                return { ...input, generatedAt: "2026-10-07 12:00:00" };
+            },
+            remove: (tagId: string, source: string) => {
+                removedRows.push(`${tagId}:${source}`);
+
+                return {
+                    tagId,
+                    source,
+                    relPath: `tags/${tagId.slice(0, 2)}/${tagId}-user-large.webp`,
+                    smallRelPath: `tags/${tagId.slice(0, 2)}/${tagId}-user-small.webp`,
+                };
+            },
+            effectiveFor: () => effective,
         },
-        effectiveFor: () => effective,
-    },
-}));
+    };
+
+    return {
+        ...mocked,
+        ...(await readPlanMock({
+            mediaRepo: mocked.mediaRepo,
+            tagRepo: mocked.tagRepo,
+            tagPictureRepo: mocked.tagPictureRepo,
+        })),
+    };
+});
 
 const { clearTagPicture, setTagPicture } = await import("./tagPictureService");
 

@@ -348,6 +348,56 @@ describe("assign", () => {
     });
 });
 
+describe("nextPosition", () => {
+    /** Each system counts its own: the owner is written into the SQL now, not bound. */
+    it("is after the last of a facet's tags in one system, apart from the other", () => {
+        const [a, b, c] = ["A", "B", "C"].map((name) =>
+            tagRepo.ensureTag("cellar", "tag", name, null)
+        );
+        const mine = tagRepo.ensureTag("cellar", "tag", "Mine", USER);
+        const performer = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+
+        expect(tagRepo.nextPosition(MEDIA_A, "tag", null)).toBe(0);
+
+        tagRepo.replaceFacet(MEDIA_A, "tag", [a, b, c], { userId: null, createdById: USER });
+        tagRepo.assign({
+            mediaId: MEDIA_A,
+            tagId: performer,
+            userId: null,
+            createdById: USER,
+            position: 40,
+        });
+        tagRepo.assign({
+            mediaId: MEDIA_A,
+            tagId: mine,
+            userId: USER,
+            createdById: USER,
+            position: 7,
+        });
+
+        expect(tagRepo.nextPosition(MEDIA_A, "tag", null)).toBe(3);
+        expect(tagRepo.nextPosition(MEDIA_A, "tag", USER)).toBe(8);
+        expect(tagRepo.nextPosition(MEDIA_A, "tag", OTHER_USER)).toBe(0);
+        expect(tagRepo.nextPosition(MEDIA_B, "tag", null)).toBe(0);
+    });
+
+    it("reads the system's own index on the item", () => {
+        const plan = (owner: string) =>
+            sharedDb
+                .prepare(
+                    `EXPLAIN QUERY PLAN SELECT max(mt."position") FROM "MediaTag" mt
+                       JOIN "Tag" t ON t."id" = mt."tagId"
+                      WHERE mt."mediaId" = ? AND t."kind" = ? AND mt."userId" ${owner}`
+                )
+                .all(MEDIA_A, "performer", ...(owner === "= ?" ? [USER] : []))
+                .map((row) => (row as { detail: string }).detail)
+                .join(" | ");
+
+        expect(plan("IS NULL")).toContain("idx_MediaTag_unique_library (mediaId=?)");
+        expect(plan("= ?")).toContain("idx_MediaTag_unique_user (mediaId=?)");
+    });
+});
+
 describe("mergeTags", () => {
     it("keeps the assignments of the tag being folded in", () => {
         // The reason to merge at all is the same performer arriving under two spellings, so

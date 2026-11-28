@@ -21,7 +21,7 @@ export const readPlanMock = async (repos: Record<string, Record<string, unknown>
     const actual = await vi.importActual<typeof Db>("@private-stock/db");
     const source = new Map<unknown, [string, string]>();
 
-    for (const namespace of ["mediaRepo", "tagRepo"] as const) {
+    for (const namespace of ["mediaRepo", "tagRepo", "tagPictureRepo", "userTagRepo"] as const) {
         for (const [key, fn] of Object.entries(actual[namespace])) {
             source.set(fn, [namespace, key]);
         }

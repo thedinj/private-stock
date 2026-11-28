@@ -2000,17 +2000,23 @@ export const assign = (input: AssignInput): void => {
  * For adding to the end. A null position sorts first, so a performer added on its own would
  * otherwise jump ahead of the ones `replaceFacet` numbered.
  */
-export const nextPosition = (mediaId: string, kind: string, userId: TagOwner): number =>
-    (
-        db
-            .prepare(
-                `SELECT coalesce(max(mt."position") + 1, 0) AS "next"
+export const nextPosition = (mediaId: string, kind: string, userId: TagOwner): number => {
+    // The owner is written into the SQL, never bound as `"userId" IS ?`: each system's rows have
+    // their own partial index on `mediaId` (`WHERE "userId" IS NULL` / `IS NOT NULL`), and the
+    // planner can only use one when the statement itself says which. Bound, it could prove
+    // neither and walked the assignments some other way -- 2.6 s inside a tag save on the NAS
+    // (2026-11-28).
+    const sql = `SELECT coalesce(max(mt."position") + 1, 0) AS "next"
                    FROM "MediaTag" mt
                    JOIN "Tag" t ON t."id" = mt."tagId"
-                  WHERE mt."mediaId" = ? AND t."kind" = ? AND mt."userId" IS ?`
-            )
-            .get(mediaId, kind, userId) as { next: number }
-    ).next;
+                  WHERE mt."mediaId" = ? AND t."kind" = ? AND mt."userId"`;
+    const row =
+        userId === null
+            ? db.prepare(`${sql} IS NULL`).get(mediaId, kind)
+            : db.prepare(`${sql} = ?`).get(mediaId, kind, userId);
+
+    return (row as { next: number }).next;
+};
 
 /**
  * Replaces one facet's tags on one item, in a single transaction.

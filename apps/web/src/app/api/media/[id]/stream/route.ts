@@ -113,7 +113,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         // Watching is using the site, the TV included: background work stands aside (§7c).
         markActive();
 
-        const file = resolveMediaFile(id, auth, {
+        const file = await resolveMediaFile(id, auth, {
             requireCastReady: via === "token",
             original: new URL(request.url).searchParams.get("raw") === "1",
         });
@@ -204,7 +204,7 @@ export async function HEAD(request: Request, context: { params: Promise<{ id: st
     try {
         const { id } = await context.params;
         const { auth, via } = await requireMediaAuth(request, id);
-        const file = resolveMediaFile(id, auth, {
+        const file = await resolveMediaFile(id, auth, {
             requireCastReady: via === "token",
             original: new URL(request.url).searchParams.get("raw") === "1",
         });

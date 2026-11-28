@@ -12548,6 +12548,30 @@ own faster poll still applies on that page.
 tag's "Appears with", and the face suggestions. Hiding their numbers saves nothing; making them
 cheap is precomputing them, which is a different change.
 
+### Tagging without stalling (2026-11-28)
+
+Tagging while browsing froze the site in bursts: every statement behind a tag box, a tag's page
+and a tag save was an indexed handful of rows, and each was still 0.5-2.7 s on a cold NAS -- on
+the web's one thread. What changed:
+
+- **Tag reads are read plans.** A tag box's suggestions and search (with their pictures) and a
+  tag's page run on a reader thread (`listTagsOffThread`, `searchTagsOffThread`,
+  `getTagProfileOffThread`). The save itself is a write and stays where it is.
+- **A save's two slow statements use their indexes.** The next position compared
+  `"userId" IS ?`, which no partial index can serve -- the owner is in the SQL now. Declining the
+  OCR rules for what was taken off is driven from the item's own strings (`CROSS JOIN`), not from
+  every accepted pair in the library. And it declines only what the save took off: it used to
+  decline every rule of the facet whose tag the item lacked, so adding one performer turned down
+  every other rule owed to the item.
+- **A saved chip refetches nothing.** The filter panel's counts and the moved tags' pages,
+  lists and strips are marked stale for their next visit; the whole vocabulary no longer is (see
+  `docs/CACHE_KEYS.md` "Tag edits on one item"). A box's suggestions are fresh for a minute
+  within a tab and asked again whenever the window comes back, which keeps another tab's new
+  name reachable.
+- **A stream's file is `stat`ed asynchronously.** A player's range requests come by the dozen,
+  and a synchronous `stat` of a cold inode stalled the thread for a second or more with no SQL and
+  no CPU to show for it.
+
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
 The app was built for one kind of collection. It now holds three, on one install: **family**
