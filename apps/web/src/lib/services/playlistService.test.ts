@@ -192,7 +192,14 @@ vi.mock("@private-stock/db", async () => {
         },
     };
 
-    return { ...mocked, ...(await readPlanMock({ mediaRepo: mocked.mediaRepo })) };
+    return {
+        ...mocked,
+        ...(await readPlanMock({
+            mediaRepo: mocked.mediaRepo,
+            playlistRepo: mocked.playlistRepo,
+            collectionPinRepo: mocked.collectionPinRepo,
+        })),
+    };
 });
 
 vi.mock("./savedFilterService", () => ({

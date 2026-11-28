@@ -29,6 +29,8 @@ export const readPlanMock = async (repos: Record<string, Record<string, unknown>
         "faceRepo",
         "faceSearchRepo",
         "appearanceRepo",
+        "playlistRepo",
+        "collectionPinRepo",
     ] as const) {
         for (const [key, fn] of Object.entries(actual[namespace])) {
             source.set(fn, [namespace, key]);

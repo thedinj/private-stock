@@ -11,12 +11,21 @@ import {
     type PlaylistItemsResponse,
     type UpdatePlaylistInput,
 } from "@private-stock/core";
-import { collectionPinRepo, db, mediaRepo, playlistRepo } from "@private-stock/db";
+import {
+    collectionPinRepo,
+    db,
+    mediaRepo,
+    playlistRepo,
+    read,
+    runNow,
+    runOffThread,
+    type ReadPlan,
+} from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { PAGE_SIZE } from "../libraryQuery";
 import { inRoom, roomOf } from "./room";
-import { STRIP_COUNT, coverCandidates, coverMosaics } from "./coverMosaic";
+import { STRIP_COUNT, coverCandidates, coverMosaics, coverMosaicsReads } from "./coverMosaic";
 import { assertMayShare } from "./collectionAccess";
 import { toListPage } from "./mediaService";
 import { resolveSavedQuery } from "./savedFilterService";
@@ -134,10 +143,20 @@ const writable = (playlistId: string, auth: AuthContext): playlistRepo.PlaylistS
     return row;
 };
 
-export const listPlaylists = (auth: AuthContext): Playlist[] => {
-    const rows = playlistRepo.listVisibleTo(auth.userId, roomOf(auth));
-    const covers = coversFor(rows, auth);
-    const pins = collectionPinRepo.pinsFor(auth.userId, "playlist");
+/**
+ * This viewer's playlists and everything shared, with their faces, as a read plan (§20 "Reads off
+ * the thread"): the faces are a hydration of every card's sample, which is cold pages on the NAS.
+ */
+function* listPlaylistsReads(auth: AuthContext): ReadPlan<Playlist[]> {
+    const rows = yield* read("playlistsVisibleTo", auth.userId, roomOf(auth));
+    const samples: [string, string[]][] = [];
+
+    for (const row of rows) {
+        samples.push([row.id, yield* read("playlistSample", row.id, coverCandidates(STRIP_COUNT))]);
+    }
+
+    const covers = yield* coverMosaicsReads(samples, auth, STRIP_COUNT);
+    const pins = yield* read("collectionPins", auth.userId, "playlist");
 
     return (
         rows
@@ -158,7 +177,14 @@ export const listPlaylists = (auth: AuthContext): Playlist[] => {
                     left.name.localeCompare(right.name)
             )
     );
-};
+}
+
+/** `listPlaylistsReads` here and now: the inline form, for tests. */
+export const listPlaylists = (auth: AuthContext): Playlist[] => runNow(listPlaylistsReads(auth));
+
+/** `listPlaylistsReads` on a reader thread, for the playlists route. */
+export const listPlaylistsOffThread = (auth: AuthContext): Promise<Playlist[]> =>
+    runOffThread(listPlaylistsReads(auth));
 
 export const getPlaylist = (playlistId: string, auth: AuthContext): Playlist => {
     const row = readable(playlistId, auth);

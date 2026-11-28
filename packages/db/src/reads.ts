@@ -1,8 +1,10 @@
 import * as appearanceRepo from "./repos/appearanceRepo.js";
+import * as collectionPinRepo from "./repos/collectionPinRepo.js";
 import * as faceRepo from "./repos/faceRepo.js";
 import * as faceSearchRepo from "./repos/faceSearchRepo.js";
 import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
+import * as playlistRepo from "./repos/playlistRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
 import * as userTagRepo from "./repos/userTagRepo.js";
@@ -55,6 +57,11 @@ export const reads = {
     findFaceSearch: faceSearchRepo.find,
     shownFacesAt: faceRepo.shownFacesAt,
     appearanceFaces: appearanceRepo.appearanceFaces,
+    // The playlists page (`playlistService`): the lists, a sample of each and their faces. The
+    // faces' hydration was 622 ms of the web's thread on a cold NAS (2026-11-28, `[stall]`).
+    playlistsVisibleTo: playlistRepo.listVisibleTo,
+    playlistSample: playlistRepo.sampleItemIds,
+    collectionPins: collectionPinRepo.pinsFor,
 };
 
 export type Reads = typeof reads;

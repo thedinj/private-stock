@@ -4,7 +4,7 @@ import { createPlaylistSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { createPlaylist, listPlaylists } from "@/lib/services/playlistService";
+import { createPlaylist, listPlaylistsOffThread } from "@/lib/services/playlistService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     try {
         const auth = await requireAuth(request);
 
-        return NextResponse.json({ playlists: listPlaylists(auth) });
+        return NextResponse.json({ playlists: await listPlaylistsOffThread(auth) });
     } catch (error) {
         return toErrorResponse(error, request);
     }

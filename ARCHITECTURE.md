@@ -12599,6 +12599,12 @@ what the plan did with a cold one:
 - **The filter panel's clicks settle for 400 ms** before the grid follows (`LibraryCellar`), and
   the panel's counts are asked of the settled view. A chip cycles, so "no performer" is two clicks
   from off, and each click was its own walk.
+- **The playlists page is a read plan** (`listPlaylistsReads`): its cards' faces were a 622 ms
+  hydration on the web's thread, the one main-thread stall after the above shipped.
+
+What was left after those was not a plan. Covers and lists bounded by a rating (two stars and
+under: 1,123 items) already start from `idx_UserMedia_rating` and probe each item: 1–94 ms warm,
+1.4–3.2 s cold, one random page per item -- the same cache, not a different query.
 
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
