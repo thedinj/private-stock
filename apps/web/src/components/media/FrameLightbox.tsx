@@ -14,13 +14,11 @@ import { useCloseOnBack } from "@/lib/useCloseOnBack";
 /**
  * One frame, big enough to look at (§13).
  *
- * Clicking a thumbnail enlarges it. That is what clicking a small picture means everywhere
- * else, and the strip used to spend it on silently re-covering the library — an action with a
- * lasting, library-wide consequence, triggered by the most casual gesture there is and
- * explained only in a tooltip, which is nothing at all on a touchscreen.
+ * Opened by clicking a capture on the Captures page and the Stills tab, and from "Enlarge" in a
+ * tile's menu on the item page, where a tap on the picture goes to its moment instead (§13).
  *
- * So the consequential actions live here, with words on them. Enlarging is free, reversible
- * and expected; setting a cover and deleting a still are none of those things.
+ * The consequential actions are here as well, with words on them: setting a cover and
+ * discarding a still are lasting and library-wide, and must never ride on a casual tap.
  */
 
 interface FrameLightboxProps {

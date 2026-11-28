@@ -4922,8 +4922,20 @@ ordering a viewer can reason about: scanning the strip left to right is scanning
 through the clip, and a frame stays where it is however many more are taken around it.
 Sorting by creation puts a still from the closing shot beside one from the opening titles
 because somebody happened to grab them in that order, and shunts everything along by one on
-the next capture. The strip draws captures and generated frames as separate rows; both
-inherit this order.
+the next capture. The strip is **one row** in this order, captures and generated frames
+together at one size (revised 2026-11-28): it used to draw them as two rows, captures first, so
+somebody's stills did not sit behind five guesses, but once a tap means "go there" two rows are
+two timelines that disagree. A capture carries the contact sheet's mark, a dot by its time.
+
+**A tap on a frame goes to its moment, as the contact sheet's does** (2026-11-28). It used to
+enlarge, because the strip had once spent the tap on re-covering the library and a picture is
+something to look at; but the strip is a row of moments in the film, and it was the one picture
+of this film that did not lead into it. Play or pause is left as it was, like the sheet. Every
+action is in the tile's menu, in words and the same on every device -- use as cover, use
+automatic cover, enlarge, caption, discard: four 44px glyphs do not fit on a thumbnail, and a
+control shown only on hover is invisible to a touchscreen. "Use automatic cover" is the way
+back from a chosen cover, which existed before only for whoever knew that picking the generator's
+10% frame stores no choice.
 
 **A capture is paired with its cover-sized rendering by ordinal, and ordinal 0 is not part
 of the pairing.** The still kept in `/data/captures` is at the source's own resolution; the
@@ -9420,8 +9432,8 @@ only way to give a photograph the screen, where a film always had its button.
 **Every frame is on the page, and the cover is chosen there.** The strip used to appear only
 once somebody had captured a frame, which hid the generated frames — and the choice of cover —
 behind the Details button, and the panel carried a second copy of the strip. It is always shown
-for a film now, captures first, and the panel no longer has a Cover section. A photograph is its
-own cover and has no strip.
+for a film now, in video order (§13), and the panel no longer has a Cover section. A photograph
+is its own cover and has no strip.
 
 **Marking a clip has a button.** `[` and `]` were the only way in and nothing said so; a scissors
 button in the player's bar marks the start, and once a start is marked and the playhead is past

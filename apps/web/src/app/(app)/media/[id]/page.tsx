@@ -1591,8 +1591,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
 
                 It appeared only once somebody had captured one, which made the frames the
                 generator had already made invisible until then, and put choosing a cover
-                behind the Details button. It is always here now for a film, captures first, and
-                the cover is chosen here -- the Details panel no longer carries a second copy.
+                behind the Details button. It is always here now for a film, in video order, a
+                tap going to the frame's moment like the contact sheet, and the cover is chosen
+                from each tile's menu -- the Details panel no longer carries a second copy.
                 A photograph is its own cover and has no strip. */}
             {/* While casting the captures ride on the frames above as pins, and what is left
                 here -- choosing a cover, keeping a capture -- is not where to go next. So it
