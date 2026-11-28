@@ -12578,6 +12578,28 @@ the web's one thread. What changed:
   waiting for a reader and again once one is free, so four prefixes typed in a row no longer
   queue four searches behind each other. The abort answers 499 and is not logged.
 
+### A shuffle walks the table in file order (2026-11-28)
+
+A shuffled saved filter (landscape, 1080p and up, optionally no performer) took its kept order in
+1.2–8.3 s, by the `[plan]` lines, and in 14 ms on a reshuffle a minute later. The same statement
+run read-only on the NAS: 11–110 ms, nothing from disk. The cost was the cache, not the query --
+3.8 GB of RAM, 3 GB in swap and ~760 MB of page cache shared with the video being watched -- and
+what the plan did with a cold one:
+
+- **Two of the item's facts read every candidate's row, in `id` order.** Orientation walked
+  `idx_Media_list_orientation` and fetched each candidate's row for its resolution: ~1,400 random
+  reads of a 5.6 MB table, one per item, because `id` is a random UUID. A whole-set statement that
+  tests two or more of the item's own facts (measures, orientation, animation, playback, dates --
+  `rowFacts`) now reads `"Media" m NOT INDEXED`: the same 1,429 pages as one sequential read, ~12 ms
+  warm. One fact alone keeps its index, which answers it without the row (74 pages for portrait).
+- **"No performer" is gathered once.** The correlated `NOT EXISTS` probed `MediaTag` for every
+  candidate; for a whole-set statement it is `id NOT IN` the facet's assignments, which the planner
+  reads as one range of `idx_MediaTag_tagId` into a bloom-filtered list (109 → 12 ms warm). Pages
+  and `stillMatching` keep the probe: they ask about sixty items.
+- **The filter panel's clicks settle for 400 ms** before the grid follows (`LibraryCellar`), and
+  the panel's counts are asked of the settled view. A chip cycles, so "no performer" is two clicks
+  from off, and each click was its own walk.
+
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
 The app was built for one kind of collection. It now holds three, on one install: **family**

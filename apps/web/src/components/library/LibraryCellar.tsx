@@ -175,6 +175,9 @@ const TOUCH_HEIGHT = "2.75rem";
 /** The selection before anything has set it -- see `selected` below. */
 const NO_SELECTION: string[] = [];
 
+/** How long the filter panel's clicks settle before the grid follows: a double click and a bit. */
+const FILTER_SETTLE_MS = 400;
+
 export const LibraryCellar: React.FC = () => {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -353,6 +356,33 @@ export const LibraryCellar: React.FC = () => {
         // `leaveViewIfEmpty` here rather than in each control: removing the last chip and
         // pressing "clear all" end in the same grid and have to mean the same thing (§14e).
         applyView(leaveViewIfEmpty({ ...next, page: 0 }));
+
+    /**
+     * The filter panel's clicks, settled for a moment before they reach the grid.
+     *
+     * A chip cycles, so the state somebody wants is often two clicks away -- "some performer" on
+     * the way to "nobody yet" -- and each click used to be a grid of its own: for a shuffle, a walk
+     * of the whole filtered set (§20), seconds on the NAS, for a state looked at for a tenth of a
+     * second. The panel draws the click at once from `panelView`; the grid, its count and the
+     * panel's counts follow once the clicks stop for `FILTER_SETTLE_MS`.
+     */
+    const [pendingFilter, setPendingFilter] = useState<LibraryView | null>(null);
+    const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const latestApplyFilter = useRef(applyFilter);
+
+    latestApplyFilter.current = applyFilter;
+
+    useEffect(() => () => clearTimeout(settleTimer.current), []);
+
+    const applyPanelFilter = (next: LibraryView) => {
+        setPendingFilter(next);
+        clearTimeout(settleTimer.current);
+        settleTimer.current = setTimeout(() => {
+            setPendingFilter(null);
+            latestApplyFilter.current(next);
+        }, FILTER_SETTLE_MS);
+    };
+    const panelView = pendingFilter ?? view;
 
     useEffect(() => {
         if (debouncedSearch !== settledSearch.current) {
@@ -939,7 +969,12 @@ export const LibraryCellar: React.FC = () => {
                         <ScrollArea h="100%" overscrollBehavior="contain">
                             {/* Its own "Clear all" is left to the phone drawer: here the chips
                                 beside the count are on screen too, with theirs. */}
-                            <FilterPanel view={view} onChange={applyFilter} clearAll={false} />
+                            <FilterPanel
+                                view={panelView}
+                                settled={view}
+                                onChange={applyPanelFilter}
+                                clearAll={false}
+                            />
                         </ScrollArea>
                     </Box>
                 )}
@@ -1108,7 +1143,12 @@ export const LibraryCellar: React.FC = () => {
             >
                 <Stack gap="lg">
                     {!wide && <Stack gap="sm">{orderControls(true)}</Stack>}
-                    <FilterPanel view={view} onChange={applyFilter} heading={false} />
+                    <FilterPanel
+                        view={panelView}
+                        settled={view}
+                        onChange={applyPanelFilter}
+                        heading={false}
+                    />
                 </Stack>
             </Drawer>
 

@@ -442,4 +442,49 @@ describe("the plans behind a kept order and a count", () => {
             expect(plan).toContain("idx_Media_list_orientation (listRootId=? AND orientation=?");
         }
     });
+
+    it("reads the table in file order once two of the item's facts are asked", () => {
+        const query = mediaQuerySchema.parse({
+            sort: "random",
+            seed: "3",
+            orientation: "landscape",
+            groups: [
+                {
+                    match: "any",
+                    rules: [
+                        { t: "measure", measure: "resolution", min: 1080, max: 1440 },
+                        { t: "measure", measure: "resolution", min: 2160 },
+                    ],
+                },
+            ],
+        });
+        const plan = planOf(
+            () => mediaRepo.orderedRowids(query, USER, [ROOT], 1000),
+            `SELECT m."rowid", m."kind"`
+        );
+
+        expect(plan).toMatch(/SCAN m\b/);
+        expect(plan).not.toContain("idx_Media_list_orientation");
+    });
+
+    it("gathers a whole set's untagged test once rather than probing each item", () => {
+        const untagged = [
+            { match: "any", facet: "performer", rules: [{ t: "untagged", kind: "performer" }] },
+        ];
+        const whole = planOf(
+            () =>
+                mediaRepo.orderedRowids(
+                    mediaQuerySchema.parse({ sort: "random", seed: "3", groups: untagged }),
+                    USER,
+                    [ROOT],
+                    1000
+                ),
+            `SELECT m."rowid", m."kind"`
+        );
+
+        expect(whole).toContain("LIST SUBQUERY");
+        expect(whole).not.toContain("CORRELATED");
+        // One fact or none: the walk stays on an index rather than reading every row.
+        expect(whole).not.toMatch(/SCAN m\b/);
+    });
 });

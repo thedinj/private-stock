@@ -106,6 +106,12 @@ interface FilterPanelProps {
     view: LibraryView;
     onChange: (next: LibraryView) => void;
     /**
+     * The view the grid is showing, when `view` runs ahead of it: the panel's clicks settle for a
+     * moment before they reach the grid (`LibraryCellar`), and the counts are asked of what the
+     * grid shows rather than of every click on the way -- a facet read is a second or two cold.
+     */
+    settled?: LibraryView;
+    /**
      * Whether to draw its own "Filters" heading.
      *
      * False inside the phone drawer, which already has a title bar two hundred pixels above
@@ -240,6 +246,7 @@ const ORIENTATIONS: { value: Orientation; label: string }[] = [
 export const FilterPanel: React.FC<FilterPanelProps> = ({
     view,
     onChange,
+    settled,
     heading = true,
     clearAll = true,
 }) => {
@@ -277,7 +284,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         (view.animated ? 1 : 0) +
         (view.playback ? 1 : 0);
 
-    const { data, isLoading } = useLibraryFacets(view);
+    const { data, isLoading } = useLibraryFacets(settled ?? view);
     const { data: tagNames } = useTagNames(view);
 
     const facets = data?.facets ?? [];

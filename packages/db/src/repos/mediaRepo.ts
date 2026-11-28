@@ -540,6 +540,8 @@ interface GroupContext {
     ratingAlias: string;
     /** Whose favourite tags `favTags` means. */
     favUser: string;
+    /** The statement reads its whole matching set (`buildFilters`' `driveGroups`). */
+    whole: boolean;
 }
 
 /**
@@ -579,6 +581,23 @@ const ruleSql = (
             return favoriteTagsSql(`${name}kind`, `${name}user`);
         case "untagged":
             params[`${name}kind`] = rule.kind;
+
+            /**
+             * For a whole-set statement, the facet's assignments gathered once, as a set.
+             *
+             * The correlated form probes `MediaTag` by `mediaId` for every candidate: a random
+             * read each once the database has been pushed out of the page cache, which on the NAS
+             * it is whenever somebody is watching (§20 "A shuffle walks the table in file order").
+             * As a list the planner reads the facet's tags' range of `idx_MediaTag_tagId` once
+             * and tests each item against an in-memory set with a bloom filter. A page or a
+             * correlated check keeps the probe: it asks about sixty items, not every one.
+             */
+            if (context.whole) {
+                return `m."id" NOT IN (SELECT umt."mediaId" FROM "Tag" ut
+                                         JOIN "MediaTag" umt ON umt."tagId" = ut."id"
+                                        WHERE ut."kind" = :${name}kind
+                                          AND (umt."userId" IS NULL OR umt."userId" = :userId))`;
+            }
 
             return `NOT EXISTS (SELECT 1 FROM "MediaTag" umt
                                   JOIN "Tag" ut ON ut."id" = umt."tagId" AND ut."kind" = :${name}kind
@@ -1158,7 +1177,13 @@ const buildFilters = (
                 : null;
 
         if (sources === null) {
-            where.push(groupSql(group, `g${index}`, params, { ratingAlias, favUser }));
+            where.push(
+                groupSql(group, `g${index}`, params, {
+                    ratingAlias,
+                    favUser,
+                    whole: options.driveGroups === true,
+                })
+            );
             return;
         }
 
@@ -1193,7 +1218,53 @@ const buildFilters = (
     appendMeasureFilters(query, where, params);
     appendDateFilters(query, where, params);
 
+    if (options.driveGroups && source === `"Media" m` && rowFacts(query, driven).size >= 2) {
+        source = `"Media" m NOT INDEXED`;
+    }
+
     return { where, params, ratingAlias, source, driven };
+};
+
+/**
+ * The item's own facts a query tests -- its measures, orientation, animation, playback, dates --
+ * each named once however many rules ask about it (`buildFilters`).
+ *
+ * Each fact has at most an index of its own, so a whole-set statement testing two reads the row
+ * of every candidate the first one's index names, and reads them in that index's order: by `id`,
+ * a random UUID, so one random page each. Warm that is nothing (11 ms for landscape 1080p and up on
+ * the production library); cold, with video streaming having pushed the database out of the page
+ * cache, it was 4-8 s for the same statement -- ~1,400 random reads of a 5.6 MB table. The table
+ * read through in file order is the same pages as one sequential read (§20 "A shuffle walks the
+ * table in file order"). One fact alone keeps its index, which answers it without the row.
+ */
+const rowFacts = (query: MediaQuery, driven: FilterGroup | null): Set<string> => {
+    const facts = new Set<string>();
+
+    for (const flat of FLAT_MEASURES) {
+        if (query[flat.min] !== undefined || query[flat.max] !== undefined) {
+            facts.add(flat.measure);
+        }
+    }
+
+    for (const { column, from, to } of DATE_FILTERS) {
+        if (query[from] || query[to]) facts.add(column);
+    }
+
+    if (query.orientation || query.fits) facts.add("orientation");
+    if (query.animated) facts.add("animated");
+    if (query.playback === "blocked") facts.add("playback");
+
+    for (const group of query.groups ?? []) {
+        if (group === driven) continue;
+
+        for (const rule of group.rules) {
+            if (rule.t === "measure") facts.add(rule.measure);
+            if (rule.t === "orientation") facts.add("orientation");
+            if (rule.t === "animated") facts.add("animated");
+        }
+    }
+
+    return facts;
 };
 
 /**
