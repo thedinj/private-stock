@@ -5,7 +5,12 @@ import { homeLayoutSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { getHome, resetHomeLayout, saveHomeLayout } from "@/lib/services/homeService";
+import {
+    getHome,
+    getHomeOffThread,
+    resetHomeLayout,
+    saveHomeLayout,
+} from "@/lib/services/homeService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -30,7 +35,7 @@ export async function GET(request: Request) {
             Object.fromEntries(new URL(request.url).searchParams)
         );
 
-        return NextResponse.json(getHome(auth, seed));
+        return NextResponse.json(await getHomeOffThread(auth, seed));
     } catch (error) {
         return toErrorResponse(error, request);
     }

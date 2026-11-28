@@ -815,6 +815,22 @@ describe("findVisibleArtifact", () => {
 
         expect(mediaRepo.findVisibleArtifact(item, [ROOT], COVER)).toBeUndefined();
     });
+
+    /**
+     * The listed fast path answers from `Media.listable`; anything it misses falls through to the
+     * statement through the file, so an item that is visible but not listed still draws.
+     */
+    it("still serves an item whose original is active but not listed", () => {
+        const item = addItem(1, { title: "Companion", durationMs: 1, size: 1 });
+        const cover = addCover(item);
+        sharedDb.prepare(`UPDATE "MediaFile" SET "classification" = 'companion'`).run();
+
+        expect(
+            sharedDb.prepare(`SELECT "listable" FROM "Media" WHERE "id" = ?`).pluck().get(item)
+        ).toBeNull();
+        expect(mediaRepo.findVisibleArtifact(item, [ROOT], COVER)?.id).toBe(cover.id);
+        agree(item, [ROOT], true);
+    });
 });
 
 /**

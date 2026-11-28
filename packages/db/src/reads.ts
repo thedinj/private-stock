@@ -1,3 +1,4 @@
+import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
 
@@ -25,6 +26,14 @@ export const reads = {
     listFacetValues: tagRepo.listFacetValues,
     listClipFacetValues: tagRepo.listClipFacetValues,
     tagsForMediaIds: tagRepo.listForMediaIds,
+    // The Clips, Stills and All tabs' own half, walked whole for every page and count. It ran
+    // inline at the head of plans that were otherwise off the thread: 1.6 s on the main thread
+    // for 175 captures on a cold NAS (2026-11-28, `[stall]`).
+    smallKeys: libraryRepo.smallKeys,
+    // The home page's shelves (`homeService`): a shuffled shelf's sample, and the rows behind
+    // recently viewed.
+    shuffledIds: mediaRepo.shuffledIds,
+    listRecentlyViewed: mediaRepo.listRecentlyViewed,
 };
 
 export type Reads = typeof reads;

@@ -35,52 +35,8 @@ let shuffles: [number, number][] = [];
 /** Every set of ids hydrated by id, in the order asked for. */
 let hydrated: string[][] = [];
 
-vi.mock("@private-stock/db", () => ({
-    // A transaction that just runs its body, in whichever variant is asked for.
-    db: {
-        transaction: <T>(fn: () => T) => Object.assign(fn, { deferred: fn, immediate: fn }),
-    },
-    homeLayoutRepo: {
-        find: () => storedLayout,
-        save: (_userId: string, _domain: string, rowsJson: string) => {
-            storedLayout = rowsJson;
-        },
-        clear: () => {
-            storedLayout = undefined;
-        },
-    },
-    savedFilterRepo: {
-        listVisibleTo: (userId: string) =>
-            filters
-                .filter((entry) => entry.userId === userId || entry.visibility === "shared")
-                .map((entry) => ({
-                    domain: "cellar",
-                    ...entry,
-                    pinned: entry.pinned ?? null,
-                    position: entry.position ?? 0,
-                    ownerName: "Someone",
-                })),
-        findVisibleTo: (id: string, userId: string) => {
-            const row = filters.find(
-                (entry) =>
-                    entry.id === id && (entry.userId === userId || entry.visibility === "shared")
-            );
-
-            return row ? { domain: "cellar", ...row, ownerName: "Someone" } : undefined;
-        },
-    },
-    playlistRepo: {
-        findSummary: (id: string) => {
-            const row = playlists.find((entry) => entry.id === id);
-
-            return row ? { domain: "cellar", ...row } : undefined;
-        },
-        listItemIds: () => ["m1"],
-    },
-    tagRepo: {
-        findById: (id: string) => tags.find((row) => row.id === id),
-    },
-    mediaRepo: {
+vi.mock("@private-stock/db", () => {
+    const mediaRepo = {
         listByIds: (ids: string[]) => {
             hydrated.push(ids);
 
@@ -102,12 +58,81 @@ vi.mock("@private-stock/db", () => ({
 
             return [{ id: "resumable" }];
         },
-    },
-}));
+    };
+
+    // The page is a read plan: each `read` it yields is answered by the repo mock of that name.
+    type Request = { name: keyof typeof mediaRepo; args: unknown[] };
+    const runNow = <T>(plan: Generator<Request, T, unknown>): T => {
+        let step = plan.next();
+
+        while (!step.done) {
+            const { name, args } = step.value;
+            step = plan.next((mediaRepo[name] as (...a: unknown[]) => unknown)(...args));
+        }
+
+        return step.value;
+    };
+
+    return {
+        read: function* (name: string, ...args: unknown[]) {
+            return yield { name, args };
+        },
+        runNow,
+        runOffThread: async <T>(plan: Generator<Request, T, unknown>) => runNow(plan),
+        mediaRepo,
+        // A transaction that just runs its body, in whichever variant is asked for.
+        db: {
+            transaction: <T>(fn: () => T) => Object.assign(fn, { deferred: fn, immediate: fn }),
+        },
+        homeLayoutRepo: {
+            find: () => storedLayout,
+            save: (_userId: string, _domain: string, rowsJson: string) => {
+                storedLayout = rowsJson;
+            },
+            clear: () => {
+                storedLayout = undefined;
+            },
+        },
+        savedFilterRepo: {
+            listVisibleTo: (userId: string) =>
+                filters
+                    .filter((entry) => entry.userId === userId || entry.visibility === "shared")
+                    .map((entry) => ({
+                        domain: "cellar",
+                        ...entry,
+                        pinned: entry.pinned ?? null,
+                        position: entry.position ?? 0,
+                        ownerName: "Someone",
+                    })),
+            findVisibleTo: (id: string, userId: string) => {
+                const row = filters.find(
+                    (entry) =>
+                        entry.id === id &&
+                        (entry.userId === userId || entry.visibility === "shared")
+                );
+
+                return row ? { domain: "cellar", ...row, ownerName: "Someone" } : undefined;
+            },
+        },
+        playlistRepo: {
+            findSummary: (id: string) => {
+                const row = playlists.find((entry) => entry.id === id);
+
+                return row ? { domain: "cellar", ...row } : undefined;
+            },
+            listItemIds: () => ["m1"],
+        },
+        tagRepo: {
+            findById: (id: string) => tags.find((row) => row.id === id),
+        },
+    };
+});
 
 vi.mock("./mediaService", () => ({
-    toListPage: (rows: { id: string }[]) => rows,
-    listMedia: (query: MediaQuery) => {
+    listPage: function* (rows: { id: string }[]) {
+        return rows;
+    },
+    listMediaReads: function* (query: MediaQuery) {
         queries.push(query);
 
         return { items: [{ id: "queried" }] };
@@ -120,7 +145,8 @@ vi.mock("./settingsService", () => ({
     loadAdminSettings: () => ({ homeLayout: adminLayout }),
 }));
 
-const { getHome, resetHomeLayout, saveHomeLayout } = await import("./homeService");
+const { getHome, getHomeOffThread, resetHomeLayout, saveHomeLayout } =
+    await import("./homeService");
 
 const AUTH = {
     userId: "me",
@@ -338,6 +364,12 @@ describe("what each shelf asks for", () => {
         expect(shuffles).toHaveLength(1);
         expect(shuffles[0][0]).toBe(7 * 20);
         expect(queries).toEqual([]);
+    });
+
+    it("answers the same off the thread as here, the route's way and the tests' being one plan", async () => {
+        const here = getHome(AUTH, 7);
+
+        await expect(getHomeOffThread(AUTH, 7)).resolves.toEqual(here);
     });
 
     it("caps every shelf at the limit the layout asked for", () => {

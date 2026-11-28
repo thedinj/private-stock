@@ -2097,6 +2097,82 @@ export const findVisibleArtifact = (
         return undefined;
     }
 
+    return (
+        findListedArtifact(mediaId, rootIds, target) ??
+        findArtifactThroughFile(mediaId, rootIds, target, options)
+    );
+};
+
+const ARTIFACT_COLUMNS = `a."id", a."mediaId", a."kind", a."ordinal", a."relPath", a."width",
+    a."height", a."tileCount", a."intervalMs", a."bytes", a."atMs", a."source",
+    a."createdByUserId", a."label", a."generatorVersion", a."generatedAt"`;
+
+/**
+ * The fast path, for an item the library lists: visibility from `Media`'s own denormalised
+ * `listable` and `listRootId` rather than through `MediaFileLink` and `MediaFile`.
+ *
+ * Measured on the production database from an empty cache, 60 covers: 28 pages each through the
+ * file, 13 this way (2026-11-28) -- and the web process froze for 4.7 s on a cold home page
+ * doing those lookups one after another on its one thread (§20).
+ *
+ * Exactly as strict, never looser: `listable` is the original file being active (and a media
+ * file), and `listRootId` is that file's root, so a row found here is one the statement through
+ * the file finds too. A miss is not an answer -- an item that is not listed (an admin's trashed
+ * one, an original classified as a companion) falls through to the statement that was always
+ * asked, so nothing that drew before stops drawing.
+ *
+ * The effective cover is two branches rather than `COALESCE` into a second probe of Artifact by
+ * id: the generated cover's row is already in hand from the (mediaId, kind, ordinal) index.
+ */
+const findListedArtifact = (
+    mediaId: string,
+    rootIds: string[],
+    target: ArtifactTarget
+): ArtifactRow | undefined => {
+    const roots = rootIds.map((_, i) => `:root${i}`).join(", ");
+    const listed = `m."id" = :mediaId AND m."listable" = 1 AND m."listRootId" IN (${roots})`;
+    const params = {
+        mediaId,
+        ...Object.fromEntries(rootIds.map((id, i) => [`root${i}`, id])),
+    };
+
+    if (target.effectiveCover) {
+        return db
+            .prepare(
+                `SELECT ${ARTIFACT_COLUMNS}
+                   FROM "Media" m
+                   JOIN "Artifact" a ON a."id" = m."coverArtifactId"
+                  WHERE ${listed}
+                 UNION ALL
+                 SELECT ${ARTIFACT_COLUMNS}
+                   FROM "Media" m
+                   JOIN "Artifact" a ON a."mediaId" = m."id"
+                                    AND a."kind" = 'cover'
+                                    AND a."ordinal" = 0
+                  WHERE ${listed} AND m."coverArtifactId" IS NULL`
+            )
+            .get(params) as ArtifactRow | undefined;
+    }
+
+    return db
+        .prepare(
+            `SELECT ${ARTIFACT_COLUMNS}
+               FROM "Media" m
+               JOIN "Artifact" a ON a."mediaId" = m."id"
+                                AND a."kind" = :kind
+                                AND a."ordinal" = :ordinal
+              WHERE ${listed}`
+        )
+        .get({ ...params, kind: target.kind, ordinal: target.ordinal }) as ArtifactRow | undefined;
+};
+
+/** The statement through the original file: the trashed bin's covers, and anything unlisted. */
+const findArtifactThroughFile = (
+    mediaId: string,
+    rootIds: string[],
+    target: ArtifactTarget,
+    options: { includeTrashed?: boolean }
+): ArtifactRow | undefined => {
     const rootParams = Object.fromEntries(rootIds.map((id, i) => [`root${i}`, id]));
 
     // The effective cover is the chosen one when there is a choice, else the generated

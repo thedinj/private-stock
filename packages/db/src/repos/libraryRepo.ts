@@ -39,7 +39,7 @@ export interface SmallKeyRow {
     k: number | string | null;
 }
 
-interface Scope {
+export interface Scope {
     userId: string;
     accessibleRootIds: string[] | null;
 }

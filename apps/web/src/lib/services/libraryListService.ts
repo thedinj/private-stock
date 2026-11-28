@@ -17,7 +17,6 @@ import {
     type MergedEntry,
 } from "@private-stock/core";
 import {
-    libraryRepo,
     read,
     runOffThread,
     type ReadPlan,
@@ -72,8 +71,13 @@ interface Ordered {
     order: ReturnType<typeof entryOrder>;
 }
 
-/** The small set, read whole and sorted by the rule the merge uses. */
-const ordered = (asked: LibraryQuery, auth: AuthContext): Ordered => {
+/**
+ * The small set, read whole and sorted by the rule the merge uses.
+ *
+ * A read of the plan's, not a call: a plan runs inline up to its first `read`, so a walk made
+ * here directly ran on the web's thread inside plans that were otherwise off it (§20).
+ */
+function* ordered(asked: LibraryQuery, auth: AuthContext): ReadPlan<Ordered> {
     const query = runnable(asked);
     const media = mediaHalf(query);
     // The library's half may have been re-sorted (an untagged list runs by date added), and the
@@ -81,7 +85,8 @@ const ordered = (asked: LibraryQuery, auth: AuthContext): Ordered => {
     const sort = media?.sort ?? query.sort;
     const direction = media?.direction ?? query.direction ?? naturalDirection(sort);
     const order = entryOrder(direction, sort === "title");
-    const rows = libraryRepo.smallKeys(
+    const rows = yield* read(
+        "smallKeys",
         { ...query, sort },
         { userId: auth.userId, accessibleRootIds: auth.accessibleRootIds },
         sort,
@@ -96,14 +101,14 @@ const ordered = (asked: LibraryQuery, auth: AuthContext): Ordered => {
               : rows;
 
     return { small: [...keyed].sort(order), media, order };
-};
+}
 
 function* listLibraryReads(
     asked: LibraryQuery,
     auth: AuthContext,
     overlayUserId?: string
 ): ReadPlan<LibraryListResponse> {
-    const { small, media, order } = ordered(asked, auth);
+    const { small, media, order } = yield* ordered(asked, auth);
     const { page, limit } = asked;
     const offset = page * limit;
 
@@ -186,7 +191,7 @@ function* countLibraryReads(
     auth: AuthContext,
     overlayUserId?: string
 ): ReadPlan<LibraryCountResponse> {
-    const { small, media } = ordered(asked, auth);
+    const { small, media } = yield* ordered(asked, auth);
     const clip = small.filter((row) => row.type === "clip").length;
     const capture = small.length - clip;
     const items =

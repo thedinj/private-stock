@@ -76,6 +76,15 @@ interface InFlight {
     begin: bigint;
 }
 
+/** Open requests, and the ones that finished in the last few seconds. */
+interface Requests {
+    open: Map<object, InFlight>;
+    finished: Array<InFlight & { end: bigint }>;
+}
+
+/** How long a finished request is kept for the stall log: longer than any stall it could name. */
+const FINISHED_KEPT_NS = 30_000_000_000n;
+
 /**
  * What the thread was doing while it was not answering (§20).
  *
@@ -91,10 +100,12 @@ interface InFlight {
  *   computing; far below it means it was waiting inside a synchronous call -- on this NAS, a
  *   SQLite page read from a busy disk.
  * - **gc**: collection pauses in the window.
- * - **in flight**: the requests still open, folded by route, oldest first. Whatever caused the
+ * - **in flight**: the requests open at any point in the window, folded by route, oldest first --
+ *   including those that finished inside it, since a handler that blocked the thread usually
+ *   answers in the same turn that ends the stall, before this timer runs. Whatever caused the
  *   stall is among them, and the rest are what it cost.
  */
-const startStallLog = (inFlight: Map<object, InFlight>): void => {
+const startStallLog = (requests: Requests): void => {
     enableSqlTally();
 
     let gcMs = 0;
@@ -121,9 +132,14 @@ const startStallLog = (inFlight: Map<object, InFlight>): void => {
         if (late < stallMs) return;
 
         const nowNs = process.hrtime.bigint();
+        const windowStart = nowNs - BigInt(Math.round(windowMs * 1e6));
         const routes = new Map<string, { count: number; oldestMs: number }>();
+        const overlapping = [
+            ...requests.open.values(),
+            ...requests.finished.filter((entry) => entry.end >= windowStart),
+        ];
 
-        for (const entry of inFlight.values()) {
+        for (const entry of overlapping) {
             const ageMs = Number(nowNs - entry.begin) / 1e6;
             const seen = routes.get(entry.route);
 
@@ -152,7 +168,7 @@ const startStallLog = (inFlight: Map<object, InFlight>): void => {
                 `sql ${sql.count} stmts ${sql.ms.toFixed(0)}ms, ` +
                 `cpu ${((used.user + used.system) / 1000).toFixed(0)}ms of ${windowMs.toFixed(0)}, ` +
                 `gc ${collected.toFixed(0)}ms; ` +
-                `in flight ${inFlight.size}: ${open.join(", ") || "none"}` +
+                `in flight ${overlapping.length}: ${open.join(", ") || "none"}` +
                 (top ? ` ;; top sql: ${top}` : "")
         );
     }, STALL_TICK_MS);
@@ -170,7 +186,8 @@ export const startRequestLog = (): void => {
      * that never finishes (a client gone mid-stream) is swept after ten minutes once the map is
      * large, so it cannot grow without bound.
      */
-    const inFlight = new Map<object, InFlight>();
+    const requests: Requests = { open: new Map(), finished: [] };
+    const inFlight = requests.open;
 
     diagnostics.subscribe("http.server.request.start", (message) => {
         const { request } = message as { request: { method?: string; url?: string } };
@@ -198,7 +215,17 @@ export const startRequestLog = (): void => {
         }
 
         inFlight.delete(request);
-        const elapsed = Number(process.hrtime.bigint() - entry.begin) / 1e6;
+        const end = process.hrtime.bigint();
+        const elapsed = Number(end - entry.begin) / 1e6;
+
+        requests.finished.push({ ...entry, end });
+
+        while (
+            requests.finished.length > 0 &&
+            (requests.finished.length > 1000 || end - requests.finished[0].end > FINISHED_KEPT_NS)
+        ) {
+            requests.finished.shift();
+        }
 
         if (elapsed >= slowRequestMs) {
             writeDiagnostic(
@@ -208,7 +235,7 @@ export const startRequestLog = (): void => {
         }
     });
 
-    startStallLog(inFlight);
+    startStallLog(requests);
 
     /*
      * `resolution` is the sampling interval, not the precision of the answer: the histogram is

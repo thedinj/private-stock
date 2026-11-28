@@ -12429,8 +12429,17 @@ main thread under either driver. A plan is the same code under both; only the tr
 **Which reads.** The ones `[slow]` named: the grid's page, ids and count (`/api/media`, `/ids`,
 `/count`, and a saved filter's items), the kept-order walks behind them, the tiles' tags, and
 the filter panel's counts (`/api/media/facets`). `reads.ts` lists them. A look's ranking is still
-taken on the main thread (`takeLookOrder`); the home page and a playlist still read inline. Each
-moves by becoming a plan, when it shows up in `[slow]`.
+taken on the main thread (`takeLookOrder`); a playlist still reads inline. Each moves by
+becoming a plan, when it shows up in `[slow]` or `[stall]`.
+
+The first `[stall]` lines (2026-11-28) moved three more. **The home page** is a plan now
+(`getHomeOffThread`): cold, one shuffled shelf's 24 rows were a 2.2 s statement on the main
+thread. **The Clips, Stills and All tabs' own half** (`smallKeys`) was walked directly at the head
+of plans that were otherwise off the thread -- a plan runs inline up to its first `read`, so a
+repo call there is on the main thread whatever driver runs it -- and cost 1.6 s for 175 captures.
+**A cover** stays inline, being one row, but asks `Media` whether the item is listed instead of
+joining through the original file: 13 pages from an empty cache instead of 28, falling back to
+the old statement on a miss so nothing that drew before stops drawing.
 
 **A kept order taken across an `await` can be overtaken.** A library disabled while a shuffle's
 walk is on a reader empties the kept orders; the walk then returns an order of the library as it

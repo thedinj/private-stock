@@ -12,16 +12,19 @@ import {
 import {
     db,
     homeLayoutRepo,
-    mediaRepo,
     playlistRepo,
+    read,
+    runNow,
+    runOffThread,
     savedFilterRepo,
     tagRepo,
+    type ReadPlan,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
 import { inRoom, roomOf } from "./room";
-import { listMedia, toListPage } from "./mediaService";
+import { listMediaReads, listPage } from "./mediaService";
 import { queryCacheKey } from "./queryCacheKey";
 import { findSavedQuery } from "./savedFilterService";
 import { loadAdminSettings } from "./settingsService";
@@ -39,6 +42,11 @@ import { loadAdminSettings } from "./settingsService";
  * has to see the whole matching set. So shuffled shelves draw from a cached sample instead of
  * walking the library on every visit (`sampleFor`), and the whole page is read under one
  * snapshot (`getHome`). Nothing else here caches.
+ *
+ * The page is a read plan (§20 "Reads off the thread"), and the route runs it on a reader
+ * (`getHomeOffThread`): cold, one shelf's twenty-four rows were a 2.2 s statement on the web's
+ * one thread (`[stall]`, 2026-11-28), and every cover and API call waited behind it. The
+ * small lookups between reads -- the layout, a saved filter, a playlist's summary -- stay here.
  */
 
 const BUILTIN_TITLES: Record<BuiltinShelf, string> = {
@@ -90,17 +98,33 @@ const SAMPLE_SHELVES = 20;
 /** Bounds the memory: a sample is a few hundred ids, and the oldest goes first. */
 const samples = createTtlCache<string[]>(SAMPLE_TTL_MS, 64);
 
-const sampleFor = (query: MediaQuery, auth: AuthContext, overlayUserId?: string): string[] =>
-    samples.get(queryCacheKey(query, auth, overlayUserId), () =>
-        mediaRepo.shuffledIds(
-            query,
-            auth.userId,
-            auth.accessibleRootIds,
-            query.limit * SAMPLE_SHELVES,
-            Math.floor(Math.random() * 1_000_000),
-            overlayUserId
-        )
+/** Looked up and kept in two halves, because the walk is a read that may cross an `await`. */
+function* sampleFor(
+    query: MediaQuery,
+    auth: AuthContext,
+    overlayUserId?: string
+): ReadPlan<string[]> {
+    const key = queryCacheKey(query, auth, overlayUserId);
+    const cached = samples.peek(key);
+
+    if (cached !== undefined) {
+        return cached;
+    }
+
+    const ids = yield* read(
+        "shuffledIds",
+        query,
+        auth.userId,
+        auth.accessibleRootIds,
+        query.limit * SAMPLE_SHELVES,
+        Math.floor(Math.random() * 1_000_000),
+        overlayUserId
     );
+
+    samples.set(key, ids);
+
+    return ids;
+}
 
 /**
  * What a shuffled shelf dealt each visit, by the seed the page sent.
@@ -130,13 +154,13 @@ const draw = (ids: string[], count: number): string[] => {
     return pool.slice(0, count);
 };
 
-const runQuery = (
+function* runQuery(
     partial: Partial<MediaQuery>,
     limit: number,
     auth: AuthContext,
     seed: number | undefined,
     overlayUserId?: string
-): MediaListItem[] => {
+): ReadPlan<MediaListItem[]> {
     const query = {
         sort: "addedAt",
         direction: "desc",
@@ -153,20 +177,23 @@ const runQuery = (
      * and the same hand for every refetch within one (`dealt`).
      */
     if (query.sort === "random") {
-        const deal = (): string[] => draw(sampleFor(query, auth, overlayUserId), limit);
-        const ids =
-            seed === undefined
-                ? deal()
-                : dealt.get(`${queryCacheKey(query, auth, overlayUserId)}:${seed}`, deal);
+        const dealtKey =
+            seed === undefined ? null : `${queryCacheKey(query, auth, overlayUserId)}:${seed}`;
+        let ids = dealtKey === null ? undefined : dealt.peek(dealtKey);
 
-        return toListPage(
-            mediaRepo.listByIds(ids, auth.userId, auth.accessibleRootIds),
-            auth.userId
-        );
+        if (ids === undefined) {
+            ids = draw(yield* sampleFor(query, auth, overlayUserId), limit);
+
+            if (dealtKey !== null) dealt.set(dealtKey, ids);
+        }
+
+        const rows = yield* read("listByIds", ids, auth.userId, auth.accessibleRootIds);
+
+        return yield* listPage(rows, auth.userId);
     }
 
-    return listMedia(query, auth, overlayUserId).items;
-};
+    return (yield* listMediaReads(query, auth, overlayUserId)).items;
+}
 
 /** An empty shelf that says why it is empty, rather than a blank row with no explanation. */
 const unavailable = (key: string, title: string, shelf: Shelf, reason: string): ResolvedShelf => ({
@@ -177,27 +204,30 @@ const unavailable = (key: string, title: string, shelf: Shelf, reason: string): 
     unavailable: reason,
 });
 
-const resolveShelf = (
+function* resolveShelf(
     shelf: Shelf,
     index: number,
     auth: AuthContext,
     seed: number | undefined
-): ResolvedShelf => {
+): ReadPlan<ResolvedShelf> {
     if (shelf.source === "builtin") {
         const key = `${index}:builtin:${shelf.builtin}`;
         const title = shelf.title ?? BUILTIN_TITLES[shelf.builtin];
 
-        const items =
-            shelf.builtin === "recentlyViewed"
-                ? toListPage(
-                      mediaRepo.listRecentlyViewed(
-                          auth.userId,
-                          auth.accessibleRootIds,
-                          shelf.limit
-                      ),
-                      auth.userId
-                  )
-                : runQuery(BUILTIN_QUERIES[shelf.builtin], shelf.limit, auth, seed);
+        let items: MediaListItem[];
+
+        if (shelf.builtin === "recentlyViewed") {
+            const rows = yield* read(
+                "listRecentlyViewed",
+                auth.userId,
+                auth.accessibleRootIds,
+                shelf.limit
+            );
+
+            items = yield* listPage(rows, auth.userId);
+        } else {
+            items = yield* runQuery(BUILTIN_QUERIES[shelf.builtin], shelf.limit, auth, seed);
+        }
 
         return { key, title, shelf, items, unavailable: null };
     }
@@ -236,7 +266,7 @@ const resolveShelf = (
             title,
             shelf,
             // Whose ratings this asks about is the filter's business, not the shelf's.
-            items: runQuery(found.query, shelf.limit, auth, seed, found.overlayUserId),
+            items: yield* runQuery(found.query, shelf.limit, auth, seed, found.overlayUserId),
             unavailable: null,
         };
     }
@@ -265,15 +295,13 @@ const resolveShelf = (
         }
 
         const ids = playlistRepo.listItemIds(shelf.playlistId, shelf.limit, 0);
+        const rows = yield* read("listByIds", ids, auth.userId, auth.accessibleRootIds);
 
         return {
             key,
             title: shelf.title ?? row.name,
             shelf,
-            items: toListPage(
-                mediaRepo.listByIds(ids, auth.userId, auth.accessibleRootIds),
-                auth.userId
-            ),
+            items: yield* listPage(rows, auth.userId),
             unavailable: null,
         };
     }
@@ -296,7 +324,7 @@ const resolveShelf = (
         title: shelf.title ?? tag.name,
         shelf,
         // The videos, like the builtin shelves and like the grid its "see all" opens.
-        items: runQuery(
+        items: yield* runQuery(
             { kind: "video", tags: [shelf.tagId], sort: "addedAt", direction: "desc" },
             shelf.limit,
             auth,
@@ -304,7 +332,7 @@ const resolveShelf = (
         ),
         unavailable: null,
     };
-};
+}
 
 const safeJson = (raw: string): unknown => {
     try {
@@ -396,31 +424,37 @@ const pinnedFilterShelves = (layout: HomeLayout, auth: AuthContext): Shelf[] => 
  * must not take the write lock. Holding the snapshot only delays a checkpoint past this point,
  * for as long as the page takes to build.
  */
+function* homeReads(auth: AuthContext, seed?: number): ReadPlan<HomeResponse> {
+    const { layout, isDefault } = layoutFor(auth);
+    const shelves = [...layout, ...pinnedFilterShelves(layout, auth)].slice(0, MAX_SHELVES);
+    const resolved: ResolvedShelf[] = [];
+
+    for (const [index, shelf] of shelves.entries()) {
+        resolved.push(yield* resolveShelf(shelf, index, auth, seed));
+    }
+
+    return {
+        /**
+         * The household default is one layout for every room, so a shelf in it can name
+         * another room's playlist, view or tag (§21). Inherited rather than arranged, it
+         * is left out where it cannot be shown -- an "unavailable" row would still carry
+         * the title it was given -- while a shelf somebody placed themselves stays, so
+         * they can see it and take it off.
+         */
+        shelves: isDefault
+            ? resolved.filter((row) => row.unavailable === null || row.shelf.source === "builtin")
+            : resolved,
+        isDefault,
+    };
+}
+
+/** The home page here, under one deferred snapshot: after a layout save, and in tests. */
 export const getHome = (auth: AuthContext, seed?: number): HomeResponse =>
-    db
-        .transaction((): HomeResponse => {
-            const { layout, isDefault } = layoutFor(auth);
-            const shelves = [...layout, ...pinnedFilterShelves(layout, auth)].slice(0, MAX_SHELVES);
+    db.transaction((): HomeResponse => runNow(homeReads(auth, seed))).deferred();
 
-            const resolved = shelves.map((shelf, index) => resolveShelf(shelf, index, auth, seed));
-
-            return {
-                /**
-                 * The household default is one layout for every room, so a shelf in it can name
-                 * another room's playlist, view or tag (§21). Inherited rather than arranged, it
-                 * is left out where it cannot be shown -- an "unavailable" row would still carry
-                 * the title it was given -- while a shelf somebody placed themselves stays, so
-                 * they can see it and take it off.
-                 */
-                shelves: isDefault
-                    ? resolved.filter(
-                          (row) => row.unavailable === null || row.shelf.source === "builtin"
-                      )
-                    : resolved,
-                isDefault,
-            };
-        })
-        .deferred();
+/** The home page with its reads on a reader thread, one snapshot there, for the GET route. */
+export const getHomeOffThread = (auth: AuthContext, seed?: number): Promise<HomeResponse> =>
+    runOffThread(homeReads(auth, seed));
 
 export const saveHomeLayout = (layout: HomeLayout, auth: AuthContext): void => {
     homeLayoutRepo.save(auth.userId, roomOf(auth), JSON.stringify(layout));
