@@ -5,7 +5,7 @@ import { faceSearchNameSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { faceSearchMatches, nameFromSearch } from "@/lib/services/faceSearchService";
+import { faceSearchMatchesOffThread, nameFromSearch } from "@/lib/services/faceSearchService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -24,7 +24,9 @@ export async function GET(
         const auth = await requireAuth(request);
         const { id, index } = await context.params;
 
-        return NextResponse.json(faceSearchMatches(id, indexSchema.parse(index), auth));
+        return NextResponse.json(
+            await faceSearchMatchesOffThread(id, indexSchema.parse(index), auth)
+        );
     } catch (error) {
         return toErrorResponse(error, request);
     }

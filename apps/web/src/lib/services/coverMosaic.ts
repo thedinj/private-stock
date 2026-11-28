@@ -1,4 +1,4 @@
-import { mediaRepo } from "@private-stock/db";
+import { read, runNow, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { coverUrl } from "./artService";
@@ -44,19 +44,19 @@ export const coverCandidates = (count: number = COVER_COUNT): number => count * 
  * library this account cannot see shows that viewer nothing of it: not a placeholder, not a
  * blurred one.
  */
-export const coverMosaics = (
+export function* coverMosaicsReads(
     candidates: ReadonlyArray<readonly [cardId: string, mediaIds: string[]]>,
     auth: AuthContext,
     count: number = COVER_COUNT
-): Map<string, string[]> => {
+): ReadPlan<Map<string, string[]>> {
+    const rows = yield* read(
+        "listByIds",
+        [...new Set(candidates.flatMap(([, ids]) => ids))],
+        auth.userId,
+        auth.accessibleRootIds
+    );
     const visible = new Map(
-        mediaRepo
-            .listByIds(
-                [...new Set(candidates.flatMap(([, ids]) => ids))],
-                auth.userId,
-                auth.accessibleRootIds
-            )
-            .map((row) => [row.id, coverUrl(row.id, row.coverPath, row.coverGeneratedAt)])
+        rows.map((row) => [row.id, coverUrl(row.id, row.coverPath, row.coverGeneratedAt)])
     );
 
     return new Map(
@@ -68,4 +68,9 @@ export const coverMosaics = (
                 .slice(0, count),
         ])
     );
-};
+}
+
+/** `coverMosaicsReads`, here and now, for the callers that read inline. */
+export const coverMosaics = (
+    ...args: Parameters<typeof coverMosaicsReads>
+): Map<string, string[]> => runNow(coverMosaicsReads(...args));

@@ -108,9 +108,12 @@ export const useTagSuggestions = (kind: string, scope: TagScope, enabled: boolea
 export const useTagSearch = (kind: string, scope: TagScope, typed: string, enabled: boolean) =>
     useQuery({
         queryKey: queryKeys.tags.search(kind, scope, typed),
-        queryFn: () =>
+        // Cancelled when the next keystroke replaces it, so the server can give up its turn for a
+        // reader rather than search for a prefix nobody is looking at (`runOffThread`).
+        queryFn: ({ signal }) =>
             api<TagSearchResponse>(
-                `/api/tags?kind=${encodeURIComponent(kind)}&scope=${scope}&q=${encodeURIComponent(typed)}&limit=50`
+                `/api/tags?kind=${encodeURIComponent(kind)}&scope=${scope}&q=${encodeURIComponent(typed)}&limit=50`,
+                { signal }
             ),
         enabled: enabled && typed !== "",
         placeholderData: keepPreviousData,

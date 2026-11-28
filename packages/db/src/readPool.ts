@@ -217,9 +217,21 @@ const call = (reader: Reader, message: ReaderRequest): Promise<unknown> =>
         reader.worker.postMessage({ ...message, id });
     });
 
-/** A reader for one plan, with the plan's read transaction open on it. */
-const begin = async (entry: string): Promise<Reader> => {
+/**
+ * A reader for one plan, with the plan's read transaction open on it.
+ *
+ * Not for a request whose client has gone: asked before waiting and again once a reader is free,
+ * so a search superseded by the next keystroke hands its turn on rather than reading for nobody.
+ */
+const begin = async (entry: string, signal?: AbortSignal): Promise<Reader> => {
+    signal?.throwIfAborted();
+
     const reader = await lease(entry);
+
+    if (signal?.aborted) {
+        release(reader);
+        signal.throwIfAborted();
+    }
 
     try {
         await call(reader, { op: "begin" });
@@ -242,7 +254,7 @@ const begin = async (entry: string): Promise<Reader> => {
  * Inline under one deferred snapshot when there are no threads -- tests, `tsx`, or
  * `PRIVATE_STOCK_READ_THREADS=0` -- which is what the services did before plans existed.
  */
-export const runOffThread = async <T>(plan: ReadPlan<T>): Promise<T> => {
+export const runOffThread = async <T>(plan: ReadPlan<T>, signal?: AbortSignal): Promise<T> => {
     const entry = threadsAvailable() ? threadEntry() : null;
 
     if (entry === null) {
@@ -264,7 +276,7 @@ export const runOffThread = async <T>(plan: ReadPlan<T>): Promise<T> => {
                 if (isJoin(request)) {
                     value = await request.join;
                 } else {
-                    reader ??= await begin(entry);
+                    reader ??= await begin(entry, signal);
                     value = await call(reader, { op: "read", request });
                 }
             } catch (error) {

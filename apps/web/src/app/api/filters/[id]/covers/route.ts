@@ -22,7 +22,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     try {
         const auth = await requireAuth(request);
         const { id } = await context.params;
-        const body: SavedFilterCovers = { covers: savedFilterCovers(id, auth) };
+        const body: SavedFilterCovers = { covers: await savedFilterCovers(id, auth) };
 
         return NextResponse.json(body);
     } catch (error) {

@@ -45,6 +45,13 @@ export const toErrorResponse = (
 ): NextResponse => {
     const requestId = randomUUID().slice(0, 8);
 
+    // The client walked away -- a tag search superseded by the next keystroke -- and the read was
+    // given up for it (`runOffThread`). Nobody is there to answer, and nothing failed. Only that
+    // abort itself: any other error on a request that has since gone is still an error.
+    if (request.signal.aborted && error === request.signal.reason) {
+        return new NextResponse(null, { status: 499 });
+    }
+
     if (error instanceof ZodError) {
         // Field-level issues are safe to return and are the difference between "invalid
         // request" and a form that can highlight the offending input.

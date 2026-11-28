@@ -12571,6 +12571,12 @@ the web's one thread. What changed:
 - **A stream's file is `stat`ed asynchronously.** A player's range requests come by the dozen,
   and a synchronous `stat` of a cold inode stalled the thread for a second or more with no SQL and
   no CPU to show for it.
+- **A face search's matches and a saved filter's covers are read plans too**, the last two
+  routes that froze the site after the above shipped (5.3 s and 4.6 s, 2026-11-28).
+- **A tag search the browser has given up on gives up its turn.** The box cancels the request
+  its next keystroke replaces, and `runOffThread` takes the request's `signal`: asked before
+  waiting for a reader and again once one is free, so four prefixes typed in a row no longer
+  queue four searches behind each other. The abort answers 499 and is not logged.
 
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 

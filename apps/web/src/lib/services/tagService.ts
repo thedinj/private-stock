@@ -297,10 +297,14 @@ function* searchTagsReads(
 export const searchTags = (...args: Parameters<typeof searchTagsReads>): TagSearchResponse =>
     runNow(searchTagsReads(...args));
 
-/** `searchTags` on a reader thread, for the route: asked on every keystroke in a tag box. */
+/**
+ * `searchTags` on a reader thread, for the route: asked on every keystroke in a tag box, so it
+ * is given up when its client has gone (`signal`) rather than queued behind the next one.
+ */
 export const searchTagsOffThread = (
-    ...args: Parameters<typeof searchTagsReads>
-): Promise<TagSearchResponse> => runOffThread(searchTagsReads(...args));
+    args: Parameters<typeof searchTagsReads>,
+    signal?: AbortSignal
+): Promise<TagSearchResponse> => runOffThread(searchTagsReads(...args), signal);
 
 /**
  * Facets that exist, in display order.

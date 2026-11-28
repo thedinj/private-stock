@@ -278,7 +278,7 @@ export const listMediaOffThread = (
  * same kept order for a shuffle or an untagged list, so the grid and the viewer walking out of
  * it agree slot for slot.
  */
-function* listMediaIdsPageReads(
+export function* listMediaIdsPageReads(
     asked: MediaQuery,
     auth: AuthContext,
     overlayUserId?: string,

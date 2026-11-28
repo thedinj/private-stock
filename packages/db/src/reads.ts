@@ -1,3 +1,6 @@
+import * as appearanceRepo from "./repos/appearanceRepo.js";
+import * as faceRepo from "./repos/faceRepo.js";
+import * as faceSearchRepo from "./repos/faceSearchRepo.js";
 import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
@@ -47,6 +50,11 @@ export const reads = {
     tagCountByKind: tagRepo.countByKind,
     sampleMediaIdsByTag: tagRepo.sampleMediaIdsByTag,
     isFavoriteTag: userTagRepo.isFavorite,
+    // A face search's matches (`faceSearchService`): 150 items, their shown faces and their
+    // people, 5.3 s of the web's thread on a cold NAS (2026-11-28).
+    findFaceSearch: faceSearchRepo.find,
+    shownFacesAt: faceRepo.shownFacesAt,
+    appearanceFaces: appearanceRepo.appearanceFaces,
 };
 
 export type Reads = typeof reads;

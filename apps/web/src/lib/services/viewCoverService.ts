@@ -1,9 +1,10 @@
 import type { MediaQuery } from "@private-stock/core";
+import { runOffThread, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
-import { STRIP_COUNT, coverCandidates, coverMosaics } from "./coverMosaic";
-import { listMediaIdsPage } from "./mediaService";
+import { STRIP_COUNT, coverCandidates, coverMosaicsReads } from "./coverMosaic";
+import { listMediaIdsPageReads } from "./mediaService";
 import { queryCacheKey } from "./queryCacheKey";
 import { findSavedQuery } from "./savedFilterService";
 
@@ -48,18 +49,31 @@ const faceQuery = (query: Omit<MediaQuery, "page">): MediaQuery => ({
  * parses: the card has a face to fall back on -- its terms -- and the view's own page is where
  * a broken one is reported.
  */
-export const savedFilterCovers = (id: string, auth: AuthContext): string[] => {
+export const savedFilterCovers = (id: string, auth: AuthContext): Promise<string[]> => {
     const found = findSavedQuery(id, auth);
 
     if (!found?.query) {
-        return [];
+        return Promise.resolve([]);
     }
 
-    const query = faceQuery(found.query);
-    const ids = faces.get(
-        queryCacheKey(query, auth, found.overlayUserId),
-        () => listMediaIdsPage(query, auth, found.overlayUserId).ids
-    );
-
-    return coverMosaics([[id, ids]], auth, STRIP_COUNT).get(id) ?? [];
+    // On a reader thread (§20 "Reads off the thread"): three cards' faces froze the site for
+    // 4.6 s on a cold NAS (2026-11-28, `[stall]`).
+    return runOffThread(coversReads(id, faceQuery(found.query), found.overlayUserId, auth));
 };
+
+function* coversReads(
+    id: string,
+    query: MediaQuery,
+    overlayUserId: string | undefined,
+    auth: AuthContext
+): ReadPlan<string[]> {
+    const key = queryCacheKey(query, auth, overlayUserId);
+    let ids = faces.peek(key);
+
+    if (ids === undefined) {
+        ids = (yield* listMediaIdsPageReads(query, auth, overlayUserId)).ids;
+        faces.set(key, ids);
+    }
+
+    return (yield* coverMosaicsReads([[id, ids]], auth, STRIP_COUNT)).get(id) ?? [];
+}

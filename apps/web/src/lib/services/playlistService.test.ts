@@ -58,126 +58,142 @@ const summary = (row: PlaylistFixture) => ({
 /** Keyed `userId|kind|collectionId`, matching the table's primary key. */
 const pinStore = new Map<string, { pinned: 1 | null; position: number | null }>();
 
-vi.mock("@private-stock/db", () => ({
-    /**
-     * The per-viewer pin store (§14b), modelled rather than stubbed.
-     *
-     * The three states matter to what is under test here — no row means "follow the house", and
-     * a row with a NULL `pinned` means "I took this out" — so a mock that only remembered
-     * booleans would pass while the distinction was broken.
-     */
-    collectionPinRepo: {
-        setPin: (userId: string, kind: string, collectionId: string, pinned: boolean | null) => {
-            const key = `${userId}|${kind}|${collectionId}`;
+vi.mock("@private-stock/db", async () => {
+    const { readPlanMock } = await import("./readPlanMock");
+    const mocked = {
+        /**
+         * The per-viewer pin store (§14b), modelled rather than stubbed.
+         *
+         * The three states matter to what is under test here — no row means "follow the house", and
+         * a row with a NULL `pinned` means "I took this out" — so a mock that only remembered
+         * booleans would pass while the distinction was broken.
+         */
+        collectionPinRepo: {
+            setPin: (
+                userId: string,
+                kind: string,
+                collectionId: string,
+                pinned: boolean | null
+            ) => {
+                const key = `${userId}|${kind}|${collectionId}`;
 
-            if (pinned === null) {
-                pinStore.delete(key);
-                return;
-            }
+                if (pinned === null) {
+                    pinStore.delete(key);
+                    return;
+                }
 
-            pinStore.set(key, { pinned: pinned ? 1 : null, position: null });
+                pinStore.set(key, { pinned: pinned ? 1 : null, position: null });
+            },
+            findPin: (userId: string, kind: string, collectionId: string) =>
+                pinStore.get(`${userId}|${kind}|${collectionId}`),
+            pinsFor: (userId: string, kind: string) =>
+                new Map(
+                    [...pinStore.entries()]
+                        .filter(([key]) => key.startsWith(`${userId}|${kind}|`))
+                        .map(([key, value]) => [key.split("|")[2], value])
+                ),
+            clearPinsFor: (kind: string, collectionId: string) => {
+                for (const key of [...pinStore.keys()]) {
+                    const [, storedKind, storedId] = key.split("|");
+                    if (storedKind === kind && storedId === collectionId) pinStore.delete(key);
+                }
+            },
         },
-        findPin: (userId: string, kind: string, collectionId: string) =>
-            pinStore.get(`${userId}|${kind}|${collectionId}`),
-        pinsFor: (userId: string, kind: string) =>
-            new Map(
-                [...pinStore.entries()]
-                    .filter(([key]) => key.startsWith(`${userId}|${kind}|`))
-                    .map(([key, value]) => [key.split("|")[2], value])
-            ),
-        clearPinsFor: (kind: string, collectionId: string) => {
-            for (const key of [...pinStore.keys()]) {
-                const [, storedKind, storedId] = key.split("|");
-                if (storedKind === kind && storedId === collectionId) pinStore.delete(key);
-            }
-        },
-    },
-    // Creating with items is one transaction, so the mock needs the handle that opens it.
-    db: { transaction: (fn: () => unknown) => () => fn() },
-    playlistRepo: {
-        create: (input: {
-            ownerId: string;
-            visibility: "private" | "shared";
-            pinned?: boolean;
-            name?: string;
-        }) => {
-            // `pinned` is modelled because on a shared playlist the owner's pin is the
-            // household default, so a mock that dropped it would make every curated-baseline
-            // test pass for the wrong reason.
-            const row = {
-                id: `p${playlists.length + 1}`,
-                ...input,
-                pinned: input.pinned ? (1 as const) : null,
-            } as PlaylistFixture;
-            playlists.push(row);
+        // Creating with items is one transaction, so the mock needs the handle that opens it.
+        db: { transaction: (fn: () => unknown) => () => fn() },
+        playlistRepo: {
+            create: (input: {
+                ownerId: string;
+                visibility: "private" | "shared";
+                pinned?: boolean;
+                name?: string;
+            }) => {
+                // `pinned` is modelled because on a shared playlist the owner's pin is the
+                // household default, so a mock that dropped it would make every curated-baseline
+                // test pass for the wrong reason.
+                const row = {
+                    id: `p${playlists.length + 1}`,
+                    ...input,
+                    pinned: input.pinned ? (1 as const) : null,
+                } as PlaylistFixture;
+                playlists.push(row);
 
-            return row.id;
-        },
-        findSummary: (id: string) => {
-            const row = playlists.find((entry) => entry.id === id);
+                return row.id;
+            },
+            findSummary: (id: string) => {
+                const row = playlists.find((entry) => entry.id === id);
 
-            return row ? summary(row) : undefined;
-        },
-        listVisibleTo: (userId: string, domain: string) =>
-            playlists
-                .filter((row) => (row.domain ?? "cellar") === domain)
-                .filter((row) => row.ownerId === userId || row.visibility === "shared")
-                .map(summary),
-        update: (id: string, patch: { visibility?: "private" | "shared"; pinned?: boolean }) => {
-            writes.push(`update:${id}`);
+                return row ? summary(row) : undefined;
+            },
+            listVisibleTo: (userId: string, domain: string) =>
+                playlists
+                    .filter((row) => (row.domain ?? "cellar") === domain)
+                    .filter((row) => row.ownerId === userId || row.visibility === "shared")
+                    .map(summary),
+            update: (
+                id: string,
+                patch: { visibility?: "private" | "shared"; pinned?: boolean }
+            ) => {
+                writes.push(`update:${id}`);
 
-            const row = playlists.find((entry) => entry.id === id);
-            if (!row) return;
+                const row = playlists.find((entry) => entry.id === id);
+                if (!row) return;
 
-            // Applied rather than only recorded, so a test can assert the end state of a share
-            // or a pin instead of asserting that a write happened.
-            if (patch.visibility !== undefined) row.visibility = patch.visibility;
-            if (patch.pinned !== undefined) row.pinned = patch.pinned ? (1 as const) : null;
-        },
-        remove: (id: string) => {
-            writes.push(`remove:${id}`);
-            playlists = playlists.filter((entry) => entry.id !== id);
-        },
-        addItems: (id: string, mediaIds: string[]) => {
-            writes.push(`add:${id}:${mediaIds.join(",")}`);
+                // Applied rather than only recorded, so a test can assert the end state of a share
+                // or a pin instead of asserting that a write happened.
+                if (patch.visibility !== undefined) row.visibility = patch.visibility;
+                if (patch.pinned !== undefined) row.pinned = patch.pinned ? (1 as const) : null;
+            },
+            remove: (id: string) => {
+                writes.push(`remove:${id}`);
+                playlists = playlists.filter((entry) => entry.id !== id);
+            },
+            addItems: (id: string, mediaIds: string[]) => {
+                writes.push(`add:${id}:${mediaIds.join(",")}`);
 
-            return mediaIds.length;
-        },
-        removeItem: (id: string, mediaId: string) => {
-            writes.push(`removeItem:${id}:${mediaId}`);
+                return mediaIds.length;
+            },
+            removeItem: (id: string, mediaId: string) => {
+                writes.push(`removeItem:${id}:${mediaId}`);
 
-            return true;
-        },
-        moveItem: (id: string) => {
-            writes.push(`move:${id}`);
+                return true;
+            },
+            moveItem: (id: string) => {
+                writes.push(`move:${id}`);
 
-            return true;
-        },
-        listItemIds: (_id: string, limit: number, offset: number) =>
-            storedIds.slice(offset, offset + limit),
-        listItemIdsShuffled: (_id: string, page: number, pageSize: number, seed: number) => {
-            reads.push(`shuffled:${page}:${seed}`);
+                return true;
+            },
+            listItemIds: (_id: string, limit: number, offset: number) =>
+                storedIds.slice(offset, offset + limit),
+            listItemIdsShuffled: (_id: string, page: number, pageSize: number, seed: number) => {
+                reads.push(`shuffled:${page}:${seed}`);
 
-            return { ids: storedIds.slice(page * pageSize, (page + 1) * pageSize), hasMore: false };
+                return {
+                    ids: storedIds.slice(page * pageSize, (page + 1) * pageSize),
+                    hasMore: false,
+                };
+            },
+            countItems: () => storedIds.length,
+            sampleItemIds: (_id: string, count: number) => storedIds.slice(0, count),
         },
-        countItems: () => storedIds.length,
-        sampleItemIds: (_id: string, count: number) => storedIds.slice(0, count),
-    },
-    mediaRepo: {
-        listByIds: (ids: string[]) => {
-            mediaReads += 1;
+        mediaRepo: {
+            listByIds: (ids: string[]) => {
+                mediaReads += 1;
 
-            return ids
-                .filter((id) => visibleIds.includes(id))
-                .map((id) => ({
-                    id,
-                    coverPath: coveredIds.includes(id) ? `${id}.webp` : null,
-                    coverGeneratedAt: null,
-                }));
+                return ids
+                    .filter((id) => visibleIds.includes(id))
+                    .map((id) => ({
+                        id,
+                        coverPath: coveredIds.includes(id) ? `${id}.webp` : null,
+                        coverGeneratedAt: null,
+                    }));
+            },
+            listMediaIds: () => filterMatches,
         },
-        listMediaIds: () => filterMatches,
-    },
-}));
+    };
+
+    return { ...mocked, ...(await readPlanMock({ mediaRepo: mocked.mediaRepo })) };
+});
 
 vi.mock("./savedFilterService", () => ({
     resolveSavedQuery: (id: string) => {

@@ -70,156 +70,169 @@ const clipSummary = (row: ClipFixture) => ({
     updatedAt: "2026-01-01",
 });
 
-vi.mock("@private-stock/db", () => ({
-    db: { transaction: (fn: () => unknown) => () => fn() },
-    reelRepo: {
-        findById: (id: string) => {
-            const reel = reels.find((entry) => entry.id === id);
+vi.mock("@private-stock/db", async () => {
+    const { readPlanMock } = await import("./readPlanMock");
+    const mocked = {
+        db: { transaction: (fn: () => unknown) => () => fn() },
+        reelRepo: {
+            findById: (id: string) => {
+                const reel = reels.find((entry) => entry.id === id);
 
-            // A fixture written without a room is the cellar's (§21).
-            return reel ? { domain: "cellar", ...reel } : undefined;
-        },
-        findSummary: (id: string) => {
-            const row = reels.find((reel) => reel.id === id);
+                // A fixture written without a room is the cellar's (§21).
+                return reel ? { domain: "cellar", ...reel } : undefined;
+            },
+            findSummary: (id: string) => {
+                const row = reels.find((reel) => reel.id === id);
 
-            return row ? summary(row) : undefined;
-        },
-        findByName: (ownerId: string, name: string) =>
-            reels.find((reel) => reel.ownerId === ownerId && reel.name === name),
-        create: (input: { ownerId: string; name: string; visibility: "private" | "shared" }) => {
-            const id = `reel-${reels.length + 1}`;
+                return row ? summary(row) : undefined;
+            },
+            findByName: (ownerId: string, name: string) =>
+                reels.find((reel) => reel.ownerId === ownerId && reel.name === name),
+            create: (input: {
+                ownerId: string;
+                name: string;
+                visibility: "private" | "shared";
+            }) => {
+                const id = `reel-${reels.length + 1}`;
 
-            reels.push({
-                id,
-                ownerId: input.ownerId,
-                visibility: input.visibility,
-                name: input.name,
-            });
-
-            return id;
-        },
-        update: vi.fn(),
-        remove: (id: string) => {
-            reels = reels.filter((reel) => reel.id !== id);
-        },
-        listVisibleTo: () => reels.map(summary),
-        countVisibleTo: () => reels.length,
-        listEntries: () => [],
-        countItems: () => 0,
-        runningMs: () => 0,
-        sampleMediaIds: () => [],
-        /** Mirrors the repo's own filter: only the owner's clips go in. */
-        addItems: (_reelId: string, ownerId: string, clipIds: string[]) =>
-            clipIds.filter((id) => clips.find((clip) => clip.id === id)?.userId === ownerId).length,
-        removeItem: () => true,
-        moveItem: () => true,
-        renumber: (id: string) => renumbered.push(id),
-    },
-    clipRepo: {
-        findById: (id: string) => clips.find((clip) => clip.id === id),
-        findSummary: (id: string) => {
-            const row = clips.find((clip) => clip.id === id);
-
-            return row ? clipSummary(row) : undefined;
-        },
-        listForMedia: (mediaId: string, userId: string) =>
-            clips
-                .filter((clip) => clip.mediaId === mediaId && clip.userId === userId)
-                .map(clipSummary),
-        listByIds: (ids: string[]) =>
-            ids
-                .map((id) => clips.find((clip) => clip.id === id))
-                .filter((clip): clip is ClipFixture => Boolean(clip))
-                .map(clipSummary),
-        search: (_query: unknown, scope: { userId: string }) =>
-            clips.filter((clip) => clip.userId === scope.userId).map(clipSummary),
-        countSearch: () => clips.length,
-        distinctLabels: () => [],
-        create: (input: ClipFixture) => {
-            const id = `clip-${clips.length + 1}`;
-
-            clips.push({ ...input, id });
-
-            return id;
-        },
-        update: vi.fn(),
-        remove: (id: string) => {
-            removedClips.push(id);
-            clips = clips.filter((clip) => clip.id !== id);
-        },
-        reelsUsing: (clipId: string) =>
-            clips.some((clip) => clip.id === clipId)
-                ? reels.map((r) => ({ id: r.id, name: r.name }))
-                : [],
-    },
-    mediaRepo: {
-        findDetail: (mediaId: string) =>
-            visibleMedia.includes(mediaId)
-                ? { id: mediaId, kind: "video", durationMs: 600_000, relPath: "a.mp4" }
-                : undefined,
-        findBasic: (mediaId: string) => ({ id: mediaId, durationMs: 600_000 }),
-        listByIds: (ids: string[]) =>
-            ids
-                .filter((id) => visibleMedia.includes(id))
-                .map((id) => ({
+                reels.push({
                     id,
-                    title: "A film",
-                    coverPath: null,
-                    coverGeneratedAt: null,
-                    durationMs: 1,
-                })),
-    },
-    artifactRepo: { listForMedia: () => [] },
-    clipTagRepo: {
-        listForClipIds: (ids: string[]) =>
-            new Map(
-                ids
-                    .map(
-                        (id) =>
-                            [
-                                id,
-                                clipTags
-                                    .filter((tag) => tag.clipId === id)
-                                    .map((tag) => ({
-                                        clipId: id,
-                                        tagId: tag.name,
-                                        kind: "tag",
-                                        name: tag.name,
-                                        colorKey: null,
-                                        position: null,
-                                        ownerId: null,
-                                    })),
-                            ] as const
-                    )
-                    .filter(([, rows]) => rows.length > 0)
-            ),
-        assign: ({ clipId, tagId }: { clipId: string; tagId: string }) => {
-            clipTags.push({ clipId, name: tagId });
+                    ownerId: input.ownerId,
+                    visibility: input.visibility,
+                    name: input.name,
+                });
 
-            return true;
+                return id;
+            },
+            update: vi.fn(),
+            remove: (id: string) => {
+                reels = reels.filter((reel) => reel.id !== id);
+            },
+            listVisibleTo: () => reels.map(summary),
+            countVisibleTo: () => reels.length,
+            listEntries: () => [],
+            countItems: () => 0,
+            runningMs: () => 0,
+            sampleMediaIds: () => [],
+            /** Mirrors the repo's own filter: only the owner's clips go in. */
+            addItems: (_reelId: string, ownerId: string, clipIds: string[]) =>
+                clipIds.filter((id) => clips.find((clip) => clip.id === id)?.userId === ownerId)
+                    .length,
+            removeItem: () => true,
+            moveItem: () => true,
+            renumber: (id: string) => renumbered.push(id),
         },
-        unassign: vi.fn(),
-        nextPosition: () => 0,
-        ownedClipIds: (ids: string[], userId: string) =>
-            ids.filter((id) => clips.find((clip) => clip.id === id)?.userId === userId),
-    },
-    tagRepo: {
-        ensureTag: (_domain: string, _kind: string, name: string) => name,
-        resolveName: () => undefined,
-    },
-    tagBatchRepo: {
-        applyToClips,
-        findById: (id: string) => ({
-            id,
-            userId: OWNER,
-            summary: "Tagged",
-            mediaCount: 0,
-            clipCount: 1,
-            createdAt: "2026-01-01",
-            undoneAt: null,
-        }),
-    },
-}));
+        clipRepo: {
+            findById: (id: string) => clips.find((clip) => clip.id === id),
+            findSummary: (id: string) => {
+                const row = clips.find((clip) => clip.id === id);
+
+                return row ? clipSummary(row) : undefined;
+            },
+            listForMedia: (mediaId: string, userId: string) =>
+                clips
+                    .filter((clip) => clip.mediaId === mediaId && clip.userId === userId)
+                    .map(clipSummary),
+            listByIds: (ids: string[]) =>
+                ids
+                    .map((id) => clips.find((clip) => clip.id === id))
+                    .filter((clip): clip is ClipFixture => Boolean(clip))
+                    .map(clipSummary),
+            search: (_query: unknown, scope: { userId: string }) =>
+                clips.filter((clip) => clip.userId === scope.userId).map(clipSummary),
+            countSearch: () => clips.length,
+            distinctLabels: () => [],
+            create: (input: ClipFixture) => {
+                const id = `clip-${clips.length + 1}`;
+
+                clips.push({ ...input, id });
+
+                return id;
+            },
+            update: vi.fn(),
+            remove: (id: string) => {
+                removedClips.push(id);
+                clips = clips.filter((clip) => clip.id !== id);
+            },
+            reelsUsing: (clipId: string) =>
+                clips.some((clip) => clip.id === clipId)
+                    ? reels.map((r) => ({ id: r.id, name: r.name }))
+                    : [],
+        },
+        mediaRepo: {
+            findDetail: (mediaId: string) =>
+                visibleMedia.includes(mediaId)
+                    ? { id: mediaId, kind: "video", durationMs: 600_000, relPath: "a.mp4" }
+                    : undefined,
+            findBasic: (mediaId: string) => ({ id: mediaId, durationMs: 600_000 }),
+            listByIds: (ids: string[]) =>
+                ids
+                    .filter((id) => visibleMedia.includes(id))
+                    .map((id) => ({
+                        id,
+                        title: "A film",
+                        coverPath: null,
+                        coverGeneratedAt: null,
+                        durationMs: 1,
+                    })),
+        },
+        artifactRepo: { listForMedia: () => [] },
+        clipTagRepo: {
+            listForClipIds: (ids: string[]) =>
+                new Map(
+                    ids
+                        .map(
+                            (id) =>
+                                [
+                                    id,
+                                    clipTags
+                                        .filter((tag) => tag.clipId === id)
+                                        .map((tag) => ({
+                                            clipId: id,
+                                            tagId: tag.name,
+                                            kind: "tag",
+                                            name: tag.name,
+                                            colorKey: null,
+                                            position: null,
+                                            ownerId: null,
+                                        })),
+                                ] as const
+                        )
+                        .filter(([, rows]) => rows.length > 0)
+                ),
+            assign: ({ clipId, tagId }: { clipId: string; tagId: string }) => {
+                clipTags.push({ clipId, name: tagId });
+
+                return true;
+            },
+            unassign: vi.fn(),
+            nextPosition: () => 0,
+            ownedClipIds: (ids: string[], userId: string) =>
+                ids.filter((id) => clips.find((clip) => clip.id === id)?.userId === userId),
+        },
+        tagRepo: {
+            ensureTag: (_domain: string, _kind: string, name: string) => name,
+            resolveName: () => undefined,
+        },
+        tagBatchRepo: {
+            applyToClips,
+            findById: (id: string) => ({
+                id,
+                userId: OWNER,
+                summary: "Tagged",
+                mediaCount: 0,
+                clipCount: 1,
+                createdAt: "2026-01-01",
+                undoneAt: null,
+            }),
+        },
+    };
+
+    return {
+        ...mocked,
+        ...(await readPlanMock({ mediaRepo: mocked.mediaRepo, tagRepo: mocked.tagRepo })),
+    };
+});
 
 vi.mock("./ocrMatchHooks", () => ({ vocabularyChanged: () => undefined }));
 

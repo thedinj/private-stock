@@ -17,14 +17,18 @@ import {
     faceDecisionRepo,
     faceRepo,
     faceSearchRepo,
+    read,
+    runNow,
+    runOffThread,
     searchRepo,
     tagBatchRepo,
     tagRepo,
+    type ReadPlan,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { confirmationsChanged, reviewFace } from "./faceService";
-import { lookupMedia } from "./mediaService";
+import { lookupMedia, toListItem } from "./mediaService";
 import { vocabularyChanged } from "./ocrMatchHooks";
 import { inRoom, roomOf } from "./room";
 
@@ -106,14 +110,14 @@ const LIKELY = 4;
  * asked from, then the performers whose references are most like it. A search made before the
  * references were asked falls back on the names the matches are confirmed as, most often first.
  */
-const likelyPerformers = (
+function* likelyPerformersReads(
     mediaId: string,
     face: StoredFaceSearch[number],
     found: readonly { tagId: string | null }[],
     auth: AuthContext
-): FaceSearchMatches["likely"] => {
+): ReadPlan<FaceSearchMatches["likely"]> {
     const [here] = face.self
-        ? faceRepo.shownFacesAt([{ mediaId, vectorIndex: face.self.vectorIndex }])
+        ? yield* read("shownFacesAt", [{ mediaId, vectorIndex: face.self.vectorIndex }])
         : [];
     const tally = new Map<string, number>();
 
@@ -139,54 +143,79 @@ const likelyPerformers = (
             .map((match) => ({ ...match, here: false })),
     ];
 
-    return candidates
-        .flatMap((candidate) => {
-            const tag = tagRepo.findById(candidate.tagId);
+    const likely: FaceSearchMatches["likely"] = [];
 
-            // The references are every room's, read from one file: only this room's are offered.
-            return tag?.kind === "performer" &&
-                (tag.ownerId === null || tag.ownerId === auth.userId) &&
-                inRoom(tag, auth)
-                ? [{ ...candidate, name: tag.name }]
-                : [];
-        })
-        .slice(0, LIKELY);
-};
+    for (const candidate of candidates) {
+        if (likely.length === LIKELY) break;
 
-/** The items most like face `index` of the frame, best first, those the asker can see. */
-export const faceSearchMatches = (
+        const tag = yield* read("findTag", candidate.tagId);
+
+        // The references are every room's, read from one file: only this room's are offered.
+        if (
+            tag?.kind === "performer" &&
+            (tag.ownerId === null || tag.ownerId === auth.userId) &&
+            inRoom(tag, auth)
+        ) {
+            likely.push({ ...candidate, name: tag.name });
+        }
+    }
+
+    return likely;
+}
+
+/**
+ * The items most like face `index` of the frame, best first, those the asker can see.
+ *
+ * A plan (§20 "Reads off the thread"): the source item and every match are one `listByIds` --
+ * the rows the tiles' visibility and titles need, without the tile tags `lookupMedia` would add --
+ * and the rest are their shown faces and people.
+ */
+function* faceSearchMatchesReads(
     id: string,
     index: number,
     auth: AuthContext
-): FaceSearchMatches => {
-    const row = visibleSearch(id, auth);
+): ReadPlan<FaceSearchMatches> {
+    requireAdmin(auth);
+
+    const row = yield* read("findFaceSearch", id);
+
+    if (!row) {
+        throw new NotFoundError("That search has gone. Ask again from the video.");
+    }
+
     const face = storedOf(row.resultJson)[index];
+    const listed = yield* read(
+        "listByIds",
+        [row.mediaId, ...(face?.matches ?? []).map((match) => match.mediaId)],
+        auth.userId,
+        auth.accessibleRootIds
+    );
+    // As tiles without their tags, for the title a tile would show.
+    const items = new Map(listed.map((row) => [row.id, toListItem(row)]));
+
+    if (!items.has(row.mediaId)) {
+        throw new NotFoundError("Item not found");
+    }
 
     if (!face) {
         throw new NotFoundError("That face is not on the frame");
     }
 
     const scoreOf = new Map(face.matches.map((match) => [match.mediaId, match.score]));
-    const items = new Map(
-        lookupMedia(
-            face.matches.map((match) => match.mediaId),
-            auth
-        ).items.map((item) => [item.id, item])
-    );
-    const found = faceRepo
-        .shownFacesAt(face.matches.filter((match) => items.has(match.mediaId)))
+    const found = (yield* read(
+        "shownFacesAt",
+        face.matches.filter((match) => items.has(match.mediaId))
+    ))
         .sort((a, b) => scoreOf.get(b.mediaId)! - scoreOf.get(a.mediaId)!)
         .slice(0, FACE_SEARCH_RESULTS);
 
-    const confirmedTags = new Map(
-        [...new Set(found.flatMap((shown) => (shown.tagId ? [shown.tagId] : [])))].flatMap(
-            (tagId) => {
-                const tag = tagRepo.findById(tagId);
+    const confirmedTags = new Map<string, string>();
 
-                return tag ? [[tagId, tag.name] as const] : [];
-            }
-        )
-    );
+    for (const tagId of new Set(found.flatMap((shown) => (shown.tagId ? [shown.tagId] : [])))) {
+        const tag = yield* read("findTag", tagId);
+
+        if (tag) confirmedTags.set(tagId, tag.name);
+    }
     const performers = new Map<string, string[]>();
     // The person each matched face is in its item, and their clearest few faces there: one query
     // for the page rather than one as each closer look opens.
@@ -194,7 +223,8 @@ export const faceSearchMatches = (
     // And every face of theirs there, which is what saying who they are is about.
     const everyFace = new Map<string, string[]>();
 
-    for (const theirs of appearanceRepo.appearanceFaces(
+    for (const theirs of yield* read(
+        "appearanceFaces",
         found.flatMap((shown) => (shown.appearanceId ? [shown.appearanceId] : []))
     )) {
         const kept = others.get(theirs.appearanceId) ?? [];
@@ -210,7 +240,8 @@ export const faceSearchMatches = (
         }
     }
 
-    for (const tag of tagRepo.listForMediaIds(
+    for (const tag of yield* read(
+        "tagsForMediaIds",
         found.map((shown) => shown.mediaId),
         auth.userId
     )) {
@@ -220,7 +251,7 @@ export const faceSearchMatches = (
     }
 
     return {
-        likely: likelyPerformers(row.mediaId, face, found, auth),
+        likely: yield* likelyPerformersReads(row.mediaId, face, found, auth),
         matches: found.flatMap((shown) =>
             reviewFace(shown).map((reviewed) => {
                 const name = shown.tagId ? confirmedTags.get(shown.tagId) : undefined;
@@ -242,7 +273,20 @@ export const faceSearchMatches = (
             })
         ),
     };
-};
+}
+
+export const faceSearchMatches = (
+    id: string,
+    index: number,
+    auth: AuthContext
+): FaceSearchMatches => runNow(faceSearchMatchesReads(id, index, auth));
+
+/** `faceSearchMatches` on a reader thread, for the route. */
+export const faceSearchMatchesOffThread = (
+    id: string,
+    index: number,
+    auth: AuthContext
+): Promise<FaceSearchMatches> => runOffThread(faceSearchMatchesReads(id, index, auth));
 
 /**
  * The person on the frame, in the item asked from: the stored face the search found to be them,

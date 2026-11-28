@@ -14,82 +14,102 @@ const state = vi.hoisted(() => ({
     self: { vectorIndex: 0, score: 0.6 } as { vectorIndex: number; score: number } | null,
     performers: [] as { tagId: string; score: number }[],
     ownTag: null as string | null,
+    matches: [] as { mediaId: string; vectorIndex: number; score: number }[],
 }));
 
 const NAMES: Record<string, string> = { jane: "Jane", ann: "Ann", coined: "Jane Doe" };
 
-vi.mock("@private-stock/db", () => ({
-    db: { transaction: <T>(fn: () => T) => fn },
-    faceDecisionRepo: {
-        record: (decision: Record<string, unknown>, write: () => unknown) => {
-            state.decisions.push(decision);
-            return { decisionId: "d1", result: write() };
+vi.mock("@private-stock/db", async () => {
+    const { readPlanMock } = await import("./readPlanMock");
+    const mocked = {
+        // The search's matches read the items as rows, as `lookupMedia` would show them.
+        mediaRepo: {
+            listByIds: (ids: string[]) =>
+                ids.filter((id) => id !== "hidden").map((id) => ({ id, kind: "video", title: id })),
         },
-        nameActive: (tagId: string) => state.calls.push(["named", tagId]),
-    },
-    faceSearchRepo: {
-        find: (id: string) =>
-            id === "s1"
-                ? {
-                      id: "s1",
-                      mediaId: "src",
-                      atMs: 1000,
-                      state: "done",
-                      error: null,
-                      resultJson: JSON.stringify([
-                          {
-                              x: 0.1,
-                              y: 0.1,
-                              w: 0.2,
-                              h: 0.3,
-                              self: state.self,
-                              performers: state.performers,
-                              matches: [],
-                          },
-                      ]),
-                  }
-                : undefined,
-        requeueIfStranded: () => undefined,
-    },
-    faceRepo: {
-        shownFacesAt: (at: { mediaId: string; vectorIndex: number }[]) =>
-            at.map((face) => ({
-                ...face,
-                id: "own",
-                kind: "video",
-                appearanceId: "ownPerson",
-                tagId: state.ownTag,
-            })),
-    },
-    appearanceRepo: {
-        appearanceFaces: () => [
-            { appearanceId: "ownPerson", id: "own" },
-            { appearanceId: "ownPerson", id: "own2" },
-        ],
-        facesOnItem: (_mediaId: string, faceIds: string[]) => faceIds,
-        confirmPerson: (...args: unknown[]) => state.calls.push(["confirm", ...args]),
-        refusePerson: (...args: unknown[]) => state.calls.push(["refuse", ...args]),
-    },
-    searchRepo: { requestReindex: () => undefined },
-    tagBatchRepo: {
-        applyAssignments: (input: { assignments: unknown[]; summary: string }) => {
-            state.calls.push(["tag", input.assignments, input.summary]);
-            return { batchId: "b1", assigned: input.assignments.length };
+        db: { transaction: <T>(fn: () => T) => fn },
+        faceDecisionRepo: {
+            record: (decision: Record<string, unknown>, write: () => unknown) => {
+                state.decisions.push(decision);
+                return { decisionId: "d1", result: write() };
+            },
+            nameActive: (tagId: string) => state.calls.push(["named", tagId]),
         },
-    },
-    tagRepo: {
-        ensureTag: () => "coined",
-        resolveName: (_kind: string, name: string) =>
-            Object.entries(NAMES).some(([id, known]) => id !== "coined" && known === name)
-                ? { via: "name" }
-                : undefined,
-        findById: (id: string) =>
-            NAMES[id]
-                ? { id, kind: "performer", name: NAMES[id], ownerId: null, domain: "cellar" }
-                : undefined,
-        listForMediaIds: () => [],
-    },
-}));
+        faceSearchRepo: {
+            find: (id: string) =>
+                id === "s1"
+                    ? {
+                          id: "s1",
+                          mediaId: "src",
+                          atMs: 1000,
+                          state: "done",
+                          error: null,
+                          resultJson: JSON.stringify([
+                              {
+                                  x: 0.1,
+                                  y: 0.1,
+                                  w: 0.2,
+                                  h: 0.3,
+                                  self: state.self,
+                                  performers: state.performers,
+                                  matches: state.matches,
+                              },
+                          ]),
+                      }
+                    : undefined,
+            requeueIfStranded: () => undefined,
+        },
+        faceRepo: {
+            shownFacesAt: (at: { mediaId: string; vectorIndex: number }[]) =>
+                at.map((face) => ({
+                    ...face,
+                    id: "own",
+                    kind: "video",
+                    appearanceId: "ownPerson",
+                    tagId: state.ownTag,
+                })),
+        },
+        appearanceRepo: {
+            appearanceFaces: () => [
+                { appearanceId: "ownPerson", id: "own" },
+                { appearanceId: "ownPerson", id: "own2" },
+            ],
+            facesOnItem: (_mediaId: string, faceIds: string[]) => faceIds,
+            confirmPerson: (...args: unknown[]) => state.calls.push(["confirm", ...args]),
+            refusePerson: (...args: unknown[]) => state.calls.push(["refuse", ...args]),
+        },
+        searchRepo: { requestReindex: () => undefined },
+        tagBatchRepo: {
+            applyAssignments: (input: { assignments: unknown[]; summary: string }) => {
+                state.calls.push(["tag", input.assignments, input.summary]);
+                return { batchId: "b1", assigned: input.assignments.length };
+            },
+        },
+        tagRepo: {
+            ensureTag: () => "coined",
+            resolveName: (_kind: string, name: string) =>
+                Object.entries(NAMES).some(([id, known]) => id !== "coined" && known === name)
+                    ? { via: "name" }
+                    : undefined,
+            findById: (id: string) =>
+                NAMES[id]
+                    ? { id, kind: "performer", name: NAMES[id], ownerId: null, domain: "cellar" }
+                    : undefined,
+            listForMediaIds: () => [],
+        },
+    };
+
+    return {
+        ...mocked,
+        ...(await readPlanMock({
+            mediaRepo: mocked.mediaRepo,
+            tagRepo: mocked.tagRepo,
+            faceRepo: mocked.faceRepo,
+            faceSearchRepo: mocked.faceSearchRepo,
+            appearanceRepo: mocked.appearanceRepo,
+        })),
+    };
+});
 
 vi.mock("./ocrMatchHooks", () => ({
     vocabularyChanged: (kind: string) => state.calls.push(["vocabulary", kind]),
@@ -97,13 +117,14 @@ vi.mock("./ocrMatchHooks", () => ({
 
 vi.mock("./faceService", () => ({
     confirmationsChanged: () => undefined,
-    reviewFace: () => [],
+    reviewFace: (face: { id: string; mediaId: string }) => [{ id: face.id, mediaId: face.mediaId }],
 }));
 
 vi.mock("./mediaService", () => ({
     lookupMedia: (ids: string[]) => ({
         items: ids.filter((id) => id !== "hidden").map((id) => ({ id, kind: "video", title: id })),
     }),
+    toListItem: (row: { id: string; kind: string; title: string }) => row,
 }));
 
 const { faceSearchMatches, nameFromSearch } = await import("./faceSearchService");
@@ -127,6 +148,7 @@ const person = (mediaId: string, verdict: "is" | "isNot") => ({
 
 beforeEach(() => {
     state.decisions = [];
+    state.matches = [];
     state.calls = [];
     state.self = { vectorIndex: 0, score: 0.6 };
     state.performers = [];
@@ -242,6 +264,26 @@ describe("naming the face on the frame", () => {
             { tagId: "jane", name: "Jane", score: 0.5, here: true },
             { tagId: "ann", name: "Ann", score: 0.6, here: false },
         ]);
+    });
+
+    it("shows the matches the asker can see, best first, with their titles", () => {
+        state.matches = [
+            { mediaId: "low", vectorIndex: 0, score: 0.4 },
+            { mediaId: "hidden", vectorIndex: 0, score: 0.9 },
+            { mediaId: "high", vectorIndex: 1, score: 0.7 },
+        ];
+
+        expect(
+            faceSearchMatches("s1", 0, admin).matches.map(({ title, score }) => [title, score])
+        ).toEqual([
+            ["high", 0.7],
+            ["low", 0.4],
+        ]);
+    });
+
+    it("says a face that is not on the frame is not found", () => {
+        expect(() => faceSearchMatches("s1", 3, admin)).toThrow(/not on the frame/);
+        expect(() => faceSearchMatches("gone", 0, admin)).toThrow(/has gone/);
     });
 
     it("is for administrators only", () => {

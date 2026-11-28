@@ -59,11 +59,8 @@ export async function GET(request: Request) {
         if (query.q) {
             return NextResponse.json(
                 await searchTagsOffThread(
-                    query.kind,
-                    query.scope,
-                    query.q,
-                    auth,
-                    Math.min(query.limit, 50)
+                    [query.kind, query.scope, query.q, auth, Math.min(query.limit, 50)],
+                    request.signal
                 )
             );
         }
