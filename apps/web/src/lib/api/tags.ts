@@ -105,6 +105,15 @@ export const useTagSuggestions = (kind: string, scope: TagScope, enabled: boolea
  * shows them as they come. `typed` arrives debounced, and the previous answer stays on screen
  * while the next is asked for, so the list does not blank between keystrokes.
  */
+/**
+ * How long a tag box waits after the last keystroke before it searches.
+ *
+ * 150 ms was quicker than people type: on the NAS "M", "Ma", "Mat" and "Math" were four searches
+ * queued behind each other (2026-11-28). At 300 ms a name typed at speed is usually one, and a
+ * superseded one is cancelled anyway (`useTagSearch`).
+ */
+export const TAG_SEARCH_DEBOUNCE_MS = 300;
+
 export const useTagSearch = (kind: string, scope: TagScope, typed: string, enabled: boolean) =>
     useQuery({
         queryKey: queryKeys.tags.search(kind, scope, typed),

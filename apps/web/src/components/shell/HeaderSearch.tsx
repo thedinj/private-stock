@@ -28,7 +28,7 @@ import {
     type GlyphProps,
 } from "@/components/media/Glyph";
 import tagClasses from "@/components/tags/TagNameInput.module.scss";
-import { useTagSearch } from "@/lib/api/tags";
+import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
 import {
     SEARCH_TYPE_INFO,
     SEARCH_TYPES,
@@ -89,7 +89,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
      * is typed -- every page carries this box, and no page should pay for it unasked. Keywords
      * search both systems, yours first, as the keywords page lists them.
      */
-    const [debounced] = useDebouncedValue(text.trim(), 150);
+    const [debounced] = useDebouncedValue(text.trim(), TAG_SEARCH_DEBOUNCE_MS);
     const suggest = info.suggest;
     const first = useTagSearch(
         suggest?.kind ?? "",

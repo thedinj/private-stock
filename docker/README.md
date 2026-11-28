@@ -160,10 +160,21 @@ where no one statement is slow and sixty of them are:
 it sat waiting on the disk, and `in flight` is who paid. `PRIVATE_STOCK_STALL_MS` (250) is the
 threshold.
 
+A read that runs on a reader thread (§20 "Reads off the thread") does not stall anything, so it
+says what it was made of on its own line when it takes over a second:
+
+```
+[plan]   4210ms -- waited 300ms for a reader, 0ms on another plan, 12ms here; shuffledIds 3880ms (40 rows) | listByIds 18ms (24 rows)
+```
+
+`waited` is the queue for a reader, `here` is this thread's work between reads, and each read is
+named as `reads.ts` names it, consecutive ones of a name folded. The `[slow]` line for the same
+request follows it. `PRIVATE_STOCK_PLAN_LOG_MS` (1000) is the threshold; 0 turns it off.
+
 #### Kept across deploys
 
 `docker logs` goes with the container, so every ship used to erase the record. These lines —
-`[slow]`, `[stall]`, `[loop]`, `[sql]` — are also appended to `/data/logs/web.log` and
+`[slow]`, `[stall]`, `[loop]`, `[sql]`, `[plan]` — are also appended to `/data/logs/web.log` and
 `/data/logs/worker.log`, each rotated once at 10 MB to `.log.1`. `PRIVATE_STOCK_DIAG_LOG_DIR`
 moves them; set it empty to turn the files off.
 

@@ -11,6 +11,7 @@ import {
 } from "@private-stock/core";
 
 import { getDb } from "./db.js";
+import { writeDiagnostic } from "./diagnosticLog.js";
 import { isJoin, runNow, type ReadPlan } from "./reads.js";
 import type { ReaderReply, ReaderRequest } from "./readThread.js";
 
@@ -264,9 +265,10 @@ export const runOffThread = async <T>(plan: ReadPlan<T>, signal?: AbortSignal): 
     }
 
     let reader: Reader | null = null;
+    const timing = planTiming();
 
     try {
-        let step = plan.next();
+        let step = timing.between(() => plan.next());
 
         while (!step.done) {
             const request = step.value;
@@ -274,17 +276,17 @@ export const runOffThread = async <T>(plan: ReadPlan<T>, signal?: AbortSignal): 
 
             try {
                 if (isJoin(request)) {
-                    value = await request.join;
+                    value = await timing.join(request.join);
                 } else {
-                    reader ??= await begin(entry, signal);
-                    value = await call(reader, { op: "read", request });
+                    reader ??= await timing.lease(begin(entry, signal));
+                    value = await timing.read(request.name, call(reader, { op: "read", request }));
                 }
             } catch (error) {
-                step = plan.throw(error);
+                step = timing.between(() => plan.throw(error));
                 continue;
             }
 
-            step = plan.next(value);
+            step = timing.between(() => plan.next(value));
         }
 
         return step.value;
@@ -293,5 +295,106 @@ export const runOffThread = async <T>(plan: ReadPlan<T>, signal?: AbortSignal): 
             await call(reader, { op: "end" }).catch(() => undefined);
             release(reader);
         }
+
+        timing.report();
     }
+};
+
+/**
+ * A plan slower than this is written out read by read, `PRIVATE_STOCK_PLAN_LOG_MS`; 0 turns it off.
+ *
+ * `[slow]` names the route and `[sql]` the statements over a quarter of a second, but neither
+ * says what a slow plan's time was made of: which of a home page's shelves was the four seconds,
+ * how long it queued for a reader, how much was this thread working between reads (§20).
+ */
+const DEFAULT_PLAN_LOG_MS = 1000;
+
+const planLogMs = (): number => {
+    const raw = process.env.PRIVATE_STOCK_PLAN_LOG_MS?.trim();
+    const configured = raw ? Number(raw) : NaN;
+
+    return Number.isFinite(configured) && configured >= 0 ? configured : DEFAULT_PLAN_LOG_MS;
+};
+
+/** What a read answered, as a count: rows, a map's entries, a page's rows, or a number. */
+const sizeOf = (value: unknown): string => {
+    if (Array.isArray(value)) return `${value.length} rows`;
+    if (value instanceof Map) return `${value.size} keys`;
+    if (typeof value === "number") return `= ${value}`;
+
+    if (value && typeof value === "object") {
+        for (const key of ["rows", "ids", "items"]) {
+            const inner = (value as Record<string, unknown>)[key];
+
+            if (Array.isArray(inner)) return `${inner.length} ${key}`;
+        }
+    }
+
+    return "";
+};
+
+/**
+ * One plan's time, split into the parts that can be slow: waiting on another plan, waiting for a
+ * reader, each read, and this thread's own work between them. Consecutive reads of one name are
+ * folded (`listByIds x3 1200ms`), so a plan of hundreds of lookups stays one line.
+ */
+const planTiming = () => {
+    const began = performance.now();
+    const reads: { name: string; ms: number; count: number; size: string }[] = [];
+    let joined = 0;
+    let leased = 0;
+    let between = 0;
+
+    const timed = async <V>(work: Promise<V>, add: (ms: number, value: V) => void): Promise<V> => {
+        const start = performance.now();
+        const value = await work;
+
+        add(performance.now() - start, value);
+
+        return value;
+    };
+
+    return {
+        between: <V>(work: () => V): V => {
+            const start = performance.now();
+
+            try {
+                return work();
+            } finally {
+                between += performance.now() - start;
+            }
+        },
+        join: <V>(work: Promise<V>) => timed(work, (ms) => (joined += ms)),
+        lease: <V>(work: Promise<V>) => timed(work, (ms) => (leased += ms)),
+        read: <V>(name: string, work: Promise<V>) =>
+            timed(work, (ms, value) => {
+                const last = reads.at(-1);
+
+                if (last?.name === name) {
+                    last.ms += ms;
+                    last.count += 1;
+                    last.size = sizeOf(value);
+                } else {
+                    reads.push({ name, ms, count: 1, size: sizeOf(value) });
+                }
+            }),
+        report: (): void => {
+            const total = performance.now() - began;
+            const threshold = planLogMs();
+
+            if (threshold === 0 || total < threshold) return;
+
+            const parts = reads.map(
+                (read) =>
+                    `${read.name}${read.count > 1 ? ` x${read.count}` : ""} ${read.ms.toFixed(0)}ms` +
+                    (read.size ? ` (${read.size})` : "")
+            );
+
+            writeDiagnostic(
+                `[plan] ${total.toFixed(0).padStart(6)}ms -- ` +
+                    `waited ${leased.toFixed(0)}ms for a reader, ${joined.toFixed(0)}ms on another plan, ` +
+                    `${between.toFixed(0)}ms here; ${parts.join(" | ") || "no reads"}`
+            );
+        },
+    };
 };

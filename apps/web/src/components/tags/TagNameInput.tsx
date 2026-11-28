@@ -15,7 +15,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 
 import { normalizeName, type TagScope } from "@private-stock/core";
 
-import { useTagSearch } from "@/lib/api/tags";
+import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
 
 import { TagKindGlyph } from "./TagKindGlyph";
 import classes from "./TagNameInput.module.scss";
@@ -133,7 +133,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
      * typed at speed is one request, and the previous answer stays up while the next comes.
      */
     const [focused, setFocused] = useState(false);
-    const [debounced] = useDebouncedValue(typed, 150);
+    const [debounced] = useDebouncedValue(typed, TAG_SEARCH_DEBOUNCE_MS);
     const { data } = useTagSearch(kind, scope, debounced, focused);
 
     const { names, counts, aliases, pictures, near } = useMemo(() => {

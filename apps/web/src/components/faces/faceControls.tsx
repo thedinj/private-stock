@@ -8,7 +8,7 @@ import { normalizeName } from "@private-stock/core";
 
 import { facetLabel } from "@/lib/facetLabels";
 import { TagNameInput } from "@/components/tags/TagNameInput";
-import { useTagSearch } from "@/lib/api/tags";
+import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
 
 /**
  * The controls every face surface shares (§5f): what is being said of a person on a card, and the
@@ -60,7 +60,10 @@ export const NameBox: React.FC<{
     const [typed, setTyped] = useState("");
     // What is typed counts as much as a picked chip: nobody should have to press Enter first.
     const name = (names[0] ?? typed).trim();
-    const [debounced] = useDebouncedValue(names.length === 0 ? typed.trim() : "", 200);
+    const [debounced] = useDebouncedValue(
+        names.length === 0 ? typed.trim() : "",
+        TAG_SEARCH_DEBOUNCE_MS
+    );
     const search = useTagSearch("performer", "public", debounced, debounced !== "");
     const typedNorm = normalizeName(name);
     const near =
