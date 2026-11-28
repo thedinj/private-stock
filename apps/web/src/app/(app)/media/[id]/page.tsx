@@ -1220,10 +1220,10 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                     flight, and skipped entirely for a shuffled set, where the permutation
                     decides how many pages exist rather than the row count (§20). */}
                 <Group gap="xs" wrap="nowrap">
-                    {sequence.position !== null && sequence.total !== null && (
+                    {sequence.position !== null && (
                         <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                            {sequence.position.toLocaleString()} of{" "}
-                            {sequence.total.toLocaleString()}
+                            {sequence.position.toLocaleString()}
+                            {sequence.total !== null && ` of ${sequence.total.toLocaleString()}`}
                         </Text>
                     )}
 

@@ -60,16 +60,16 @@ vi.mock("node:fs/promises", async (importOriginal) => {
  * Five items in every library, and a cover named after it, so a total says how many were summed.
  */
 vi.mock("./mediaService", () => ({
-    countMedia: (query: { rootId?: string }, auth: AuthContext) => {
+    // The library's face, the one read left per library: no counts (§20).
+    listMedia: (query: { rootId?: string }, auth: AuthContext) => {
         counted.push({
             rootId: query.rootId,
             userId: auth.userId,
             rootIds: auth.accessibleRootIds,
         });
 
-        return { total: 5, pageCount: 5 };
+        return { items: [{ id: `cover-${query.rootId}` }] };
     },
-    listMedia: (query: { rootId?: string }) => ({ items: [{ id: `cover-${query.rootId}` }] }),
 }));
 
 vi.mock("./settingsService", () => ({ playbackCheckEnabled: () => false }));
@@ -522,17 +522,15 @@ describe("the polled summary", () => {
     });
 });
 
-describe("the library counts", () => {
+describe("the library list", () => {
     const AUTH = { userId: "u1", accessibleRootIds: ["r1", "r2"] } as AuthContext;
 
     /**
-     * The counts are the viewer's, not the database's.
-     *
-     * The nav sits beside the grid it describes, so it has to ask the same question the grid
-     * asks — `listable`, not hidden, in an accessible root — which is what going through
-     * `mediaService` buys. A library this viewer was denied is not counted at all.
+     * Each library's face is the viewer's, not the database's: asked through `mediaService`, as
+     * the grid asks, so a hidden item is never one. A library this viewer was denied is not
+     * listed at all. No counts (§20 "Counts nobody acts on").
      */
-    it("counts each library this viewer can reach, as this viewer", async () => {
+    it("lists each library this viewer can reach, with its newest item as this viewer", async () => {
         await addLibrary(path.join(base, "videos"), "cellar");
         await addLibrary(path.join(base, "photos"), "cellar");
         rows.push({ id: "r9", path: "/elsewhere", label: "Denied", enabled: 1, lastScanAt: null });
@@ -543,11 +541,7 @@ describe("the library counts", () => {
             { rootId: "r1", userId: "u1", rootIds: ["r1", "r2"] },
             { rootId: "r2", userId: "u1", rootIds: ["r1", "r2"] },
         ]);
-        expect(summaries.total).toBe(10);
-        expect(summaries.libraries.map((library) => [library.id, library.items])).toEqual([
-            ["r1", 5],
-            ["r2", 5],
-        ]);
+        expect(summaries.libraries.map((library) => library.id)).toEqual(["r1", "r2"]);
         expect(summaries.libraries[1]?.cover).toEqual({ id: "cover-r2" });
     });
 
@@ -561,14 +555,13 @@ describe("the library counts", () => {
 });
 
 /**
- * The cache in front of the counts (§20).
+ * The cache in front of the library list (§20).
  *
- * The counts walk an index entry per item, and on the NAS one answer measured seconds of
- * synchronous query. So the property worth pinning is that repeated asking — tabs, the change
- * feed's refetches during a scan — costs one answer, and that the actions which change the
- * numbers a person is watching do not wait for it to expire.
+ * The property worth pinning is that repeated asking — tabs, the change feed's refetches during
+ * a scan — costs one answer, and that the actions which change what a person is looking at do
+ * not wait for it to expire.
  */
-describe("the cache in front of the counts", () => {
+describe("the cache in front of the library list", () => {
     const AUTH = { userId: "u1", accessibleRootIds: ["r1", "r2"] } as AuthContext;
 
     beforeEach(async () => {
@@ -577,9 +570,9 @@ describe("the cache in front of the counts", () => {
     });
 
     it("answers a repeated ask without querying again", () => {
-        expect(librarySummaries(AUTH).total).toBe(5);
-        expect(librarySummaries(AUTH).total).toBe(5);
-        expect(librarySummaries(AUTH).total).toBe(5);
+        expect(librarySummaries(AUTH).libraries).toHaveLength(1);
+        expect(librarySummaries(AUTH).libraries).toHaveLength(1);
+        expect(librarySummaries(AUTH).libraries).toHaveLength(1);
 
         expect(counted).toHaveLength(1);
     });
@@ -613,7 +606,7 @@ describe("the cache in front of the counts", () => {
 
         await addLibrary(path.join(base, "photos"), "cellar");
 
-        expect(librarySummaries(AUTH).total).toBe(10);
+        expect(librarySummaries(AUTH).libraries).toHaveLength(2);
     });
 
     /** Trashing and hiding call this; the person who did it is watching the number. */

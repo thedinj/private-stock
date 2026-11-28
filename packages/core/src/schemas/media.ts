@@ -569,12 +569,6 @@ export const mediaLookupResponseSchema = z.object({
 });
 export type MediaLookupResponse = z.infer<typeof mediaLookupResponseSchema>;
 
-export const mediaCountResponseSchema = z.object({
-    total: z.number(),
-    pageCount: z.number(),
-});
-export type MediaCountResponse = z.infer<typeof mediaCountResponseSchema>;
-
 /**
  * One thing the house has done to an item, and when (§7b).
  *
@@ -940,15 +934,12 @@ export type MediaDetail = z.infer<typeof mediaDetailSchema>;
 export const librarySummarySchema = z.object({
     id: z.string(),
     label: z.string(),
-    items: z.number(),
     cover: mediaListItemSchema.nullable(),
 });
 export type LibrarySummary = z.infer<typeof librarySummarySchema>;
 
 export const librariesResponseSchema = z.object({
     libraries: z.array(librarySummarySchema),
-    /** Every item this viewer can see, across all of them. */
-    total: z.number(),
 });
 export type LibrariesResponse = z.infer<typeof librariesResponseSchema>;
 
@@ -1025,7 +1016,6 @@ export const scanStatusSchema = z.object({
             enabled: z.boolean(),
             writable: z.boolean(),
             lastScanAt: z.string().nullable(),
-            fileCount: z.number(),
             /** Files hidden until a scan confirms them, after the library was repointed. */
             verifying: z.number(),
         })

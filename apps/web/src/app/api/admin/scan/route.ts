@@ -52,7 +52,6 @@ export async function GET(request: Request) {
                     enabled: root.enabled === 1,
                     writable: root.writable === 1,
                     lastScanAt: root.lastScanAt,
-                    fileCount: mediaFileRepo.countByRoot(root.id),
                     verifying: mediaFileRepo.countUnverifiedByRoot(root.id),
                 })),
             candidates: await listCandidates(),

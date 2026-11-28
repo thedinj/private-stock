@@ -232,13 +232,6 @@
     overflow: hidden;
 }
 
-.inviteCount {
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--mantine-color-oak-5);
-}
-
 @media (prefers-reduced-motion: reduce) {
     .invite {
         transition: none;

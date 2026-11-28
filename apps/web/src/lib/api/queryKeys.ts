@@ -39,6 +39,8 @@ export const queryKeys = {
         /** Libraries, their counts and whether a scan is running. The admin page's table. */
         scan: () => ["admin", "scan"],
         settings: () => ["admin", "settings"],
+        /** Whether processing is paused by hand, alone. Under `settings()`, so a save reaches it. */
+        pause: () => ["admin", "settings", "pause"],
         processing: () => ["admin", "processing"],
         /**
          * Standing failures, a cursor's worth of pages per kind filter (§13c). Under
@@ -452,11 +454,6 @@ export const queryKeys = {
     dupes: {
         all: () => ["dupes"],
         page: (params: string) => ["dupes", params],
-        /**
-         * The tab counts under one choice of the kind control: pending of each kind, and
-         * reviewed. The review nav reads the Videos one, which the page opens on.
-         */
-        counts: (media: ReviewMedia) => ["dupes", "counts", media],
         /** One page of identical groups, routine or needing a look, with the run's summary. */
         identical: (params: string) => ["dupes", "identical", params],
         /** One page of the sortings that kept look-alikes apart, to take back (§10i). */

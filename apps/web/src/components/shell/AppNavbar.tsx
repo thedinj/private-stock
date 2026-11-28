@@ -25,7 +25,6 @@ import {
 } from "@/lib/rememberedPages";
 import { summarizeSearch } from "@/lib/searchSummary";
 import { ListGlyph, ViewGlyph } from "@/components/media/Glyph";
-import { Odometer } from "@/components/Odometer";
 
 import classes from "./AppNavbar.module.scss";
 
@@ -248,17 +247,8 @@ export const AppNavbar: React.FC<{
                 color="brass"
                 style={navPadding}
                 onClick={onNavigate}
-                // From the libraries list rather than the shell's polled stats: the count is the
-                // expensive number, and this is the query that is cached for it and refreshed by
-                // the change feed (§20).
-                rightSection={
-                    libraries ? (
-                        // Rolls when a scan lands while the sidebar is open (§14, "Motion").
-                        <Text size="xs" c="dimmed">
-                            <Odometer value={libraries.total} />
-                        </Text>
-                    ) : null
-                }
+                // No count beside it: an exact one was a count of the library on every page,
+                // for a number nothing acts on (§20 "Counts nobody acts on").
             />
 
             {/* Only when there is a search to go back to. Its line is the search in a few
@@ -315,11 +305,6 @@ export const AppNavbar: React.FC<{
                             paddingInlineStart: "calc(var(--app-shell-padding) - 6px + 16px)",
                         }}
                         onClick={onNavigate}
-                        rightSection={
-                            <Text size="xs" c="dimmed">
-                                {library.items.toLocaleString()}
-                            </Text>
-                        }
                     />
                 ))}
 

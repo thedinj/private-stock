@@ -493,10 +493,7 @@ describe("counting the queue", () => {
 
         dupeRepo.markReviewedMany([live, emptied], false);
 
-        expect(dupeRepo.countPending(R)).toEqual({
-            exact: { video: 0, image: 1 },
-            near: { video: 0, image: 0 },
-        });
+        expect(dupeRepo.countGroups({ kind: "exact", rootIds: R })).toBe(1);
     });
 
     /** The review queues open on videos (§10c): a group is filtered whole, by its members' kind. */
@@ -527,10 +524,7 @@ describe("counting the queue", () => {
         ).toEqual([photos]);
         expect(dupeRepo.countGroups({ media: "video", rootIds: R })).toBe(1);
         expect(dupeRepo.countGroups({ rootIds: R })).toBe(2);
-        expect(dupeRepo.countPending(R)).toEqual({
-            exact: { video: 0, image: 1 },
-            near: { video: 1, image: 0 },
-        });
+        expect(dupeRepo.countGroups({ kind: "near", media: "video", rootIds: R })).toBe(1);
         expect(dupeRepo.pendingIdenticalCopies(R, "video")).toEqual([]);
         expect(dupeRepo.pendingIdenticalCopies(R, "image")).toHaveLength(2);
     });
@@ -737,7 +731,7 @@ describe("rooms", () => {
 
         expect(dupeRepo.listGroups({ rootIds: ["r1"] }).map((group) => group.id)).toEqual([cellar]);
         expect(dupeRepo.listGroups({ rootIds: ["r2"] }).map((group) => group.id)).toEqual([games]);
-        expect(dupeRepo.countPending(["r2"]).exact.image).toBe(1);
+        expect(dupeRepo.countGroups({ kind: "exact", rootIds: ["r2"] })).toBe(1);
         expect([...dupeRepo.groupIdsIn([cellar, games], ["r1"])]).toEqual([cellar]);
         expect(
             dupeRepo

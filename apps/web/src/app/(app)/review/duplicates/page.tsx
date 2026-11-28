@@ -1,9 +1,9 @@
 "use client";
 
 import { Alert, Button, Stack, Tabs, Text } from "@mantine/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
-import { reviewMedia, reviewMediaKind, type DupeListResponse } from "@private-stock/core";
+import { reviewMedia, reviewMediaKind } from "@private-stock/core";
 
 import { roomRuns } from "@/lib/activeDomain";
 import { api, getCurrentUser } from "@/lib/api/client";
@@ -13,7 +13,6 @@ import { RulesDrawer } from "@/components/admin/RulesDrawer";
 import { DupeSheet } from "@/components/dupes/DupeSheet";
 import { IdenticalPanel } from "@/components/dupes/IdenticalPanel";
 import { SortedApart } from "@/components/dupes/SortedApart";
-import { Odometer } from "@/components/Odometer";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { defineView, enumField, flagField, pageField, useUrlView } from "@/lib/urlView";
@@ -69,39 +68,15 @@ const DuplicatesPage: React.FC = () => {
     // An address saved in another room can still name the tab this one does not have.
     const tab = view.tab === "near" && !looksAlike ? "identical" : view.tab;
 
-    /**
-     * The labels' counts: pending of each kind and reviewed, under the kind control, and pending
-     * of each media kind for the control itself -- from the smallest page there is.
-     */
-    const { data: counts } = useQuery({
-        queryKey: queryKeys.dupes.counts(view.media),
-        queryFn: () =>
-            api<DupeListResponse>(`/api/dupes?${new URLSearchParams({ limit: "1", ...only })}`),
-    });
-
     const rescan = useMutation({
         mutationFn: () => api("/api/dupes", { method: "POST" }),
     });
 
-    const label = (name: string, count: number | undefined) =>
-        count === undefined ? name : `${name} · ${count.toLocaleString()}`;
-
-    const pendingTotal = counts ? counts.pending.exact + counts.pending.near : null;
-
     return (
         <Stack gap="lg">
             <PagePlate
-                // The count rolls down as groups are settled (§14, "Motion").
-                eyebrow={
-                    pendingTotal === null ? (
-                        "Copies of the same thing"
-                    ) : (
-                        <>
-                            <Odometer value={pendingTotal} />{" "}
-                            {pendingTotal === 1 ? "group" : "groups"} to review
-                        </>
-                    )
-                }
+                // No count of the queue (§20 "Counts nobody acts on"): its pages say what is left.
+                eyebrow="Copies of the same thing"
                 title="Duplicates"
                 lede="Ratings, tags, notes and playlist places move to the copy you keep."
                 actions={
@@ -141,7 +116,6 @@ const DuplicatesPage: React.FC = () => {
             <ReviewKindFilter
                 value={view.media}
                 onChange={(next) => apply({ media: next, page: 0, sheet: 0 })}
-                counts={counts?.pendingByMedia}
             />
 
             {/* Not kept mounted: each sheet binds its keys to the window, so only the tab on
@@ -160,15 +134,9 @@ const DuplicatesPage: React.FC = () => {
                 keepMounted={false}
             >
                 <Tabs.List mb="lg">
-                    <Tabs.Tab value="identical">
-                        {label("Identical", counts?.pending.exact)}
-                    </Tabs.Tab>
-                    {looksAlike && (
-                        <Tabs.Tab value="near">
-                            {label("Look alike", counts?.pending.near)}
-                        </Tabs.Tab>
-                    )}
-                    <Tabs.Tab value="reviewed">{label("Reviewed", counts?.reviewed)}</Tabs.Tab>
+                    <Tabs.Tab value="identical">Identical</Tabs.Tab>
+                    {looksAlike && <Tabs.Tab value="near">Look alike</Tabs.Tab>}
+                    <Tabs.Tab value="reviewed">Reviewed</Tabs.Tab>
                 </Tabs.List>
 
                 <Tabs.Panel value="identical">

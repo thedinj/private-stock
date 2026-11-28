@@ -38,7 +38,7 @@ export const BusySeal: React.FC<{ size: number }> = ({ size }) => {
     const { hasScope } = useAuth();
     const admin = hasScope("admin");
     const scanning = useLibraryStats().data?.scanning ?? false;
-    const { data: processing } = useProcessingStatus();
+    const { data: processing } = useProcessingStatus({ glance: true });
     const queryClient = useQueryClient();
 
     const wasScanning = useRef(scanning);

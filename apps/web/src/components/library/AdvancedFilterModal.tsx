@@ -18,8 +18,7 @@ import {
     Stack,
     Text,
 } from "@mantine/core";
-import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
-import { useQuery } from "@tanstack/react-query";
+import { useMediaQuery } from "@mantine/hooks";
 
 import {
     FILTER_GROUP_LIMIT,
@@ -28,7 +27,6 @@ import {
     bandFor,
     type FilterMatch,
     type FilterRule,
-    type MediaCountResponse,
     type Tag,
 } from "@private-stock/core";
 
@@ -48,14 +46,12 @@ import {
     type DraftRow,
     type FacetValue,
 } from "@/lib/advancedDraft";
-import { api } from "@/lib/api/client";
 import { useTagNames } from "@/lib/api/facets";
 import { useLibraries } from "@/lib/api/libraries";
-import { queryKeys } from "@/lib/api/queryKeys";
 import { useTagSuggestions } from "@/lib/api/tags";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { MEASURE_LABELS, describeGroup, type FilterNames } from "@/lib/filterWords";
-import { viewToRequestParams, type LibraryView } from "@/lib/libraryQuery";
+import type { LibraryView } from "@/lib/libraryQuery";
 import { advancedGroups, withAdvancedGroups } from "@/lib/tagLogic";
 
 import classes from "./AdvancedFilterModal.module.scss";
@@ -159,25 +155,14 @@ const AdvancedEditor: React.FC<Omit<AdvancedFilterModalProps, "opened">> = ({
     /** Everything already narrowing the grid that this editor does not own, in the chips' words. */
     const alreadyFiltering = activeFilters(withAdvancedGroups(view, []), names);
 
-    // Counted live, debounced so a run of clicks is one request.
-    const draftParams = viewToRequestParams(withAdvancedGroups(view, finished)).toString();
-    const [countParams] = useDebouncedValue(draftParams, 300);
-    const count = useQuery({
-        queryKey: queryKeys.media.count(countParams),
-        queryFn: () => api<MediaCountResponse>(`/api/media/count?${countParams}`),
-        staleTime: 60_000,
-    });
-    const total = countParams === draftParams ? count.data?.total : undefined;
+    // No live count of the draft (§20 "Counts nobody acts on"): an exact count per edit, for a
+    // number the grid shows anyway the moment the filter is applied.
 
     const updateGroup = (key: number, change: (group: DraftGroup) => DraftGroup) =>
         setDraft((groups) => groups.map((group) => (group.key === key ? change(group) : group)));
 
     const applyLabel =
-        finished.length === 0 && original.length > 0
-            ? "Clear advanced filters"
-            : total === undefined
-              ? "Show items"
-              : `Show ${total.toLocaleString()} ${total === 1 ? "item" : "items"}`;
+        finished.length === 0 && original.length > 0 ? "Clear advanced filters" : "Show items";
 
     return (
         <Stack gap="md" className={classes.editor}>

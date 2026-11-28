@@ -11,7 +11,6 @@ import {
     Loader,
     Menu,
     Modal,
-    Pagination,
     Paper,
     Rating,
     Stack,
@@ -88,7 +87,6 @@ interface LibraryEntriesProps {
     view: LibraryView;
     gallery: boolean;
     touch: boolean;
-    wide: boolean;
     onPage: (page: number) => void;
     canDelete: boolean;
     /** Play from the top was pressed on the Stills tab, and the show is on. (Clips go to their page.) */
@@ -100,14 +98,12 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     view,
     gallery,
     touch,
-    wide,
     onPage,
     canDelete,
     playing,
     onStopPlaying,
 }) => {
     const page = useLibraryPage(view, true);
-    const count = useLibraryCount(view);
     const entries = useMemo(() => page.data?.items ?? [], [page.data?.items]);
 
     const [selected, setSelected] = useState<Map<Key, LibraryEntry>>(new Map());
@@ -151,9 +147,14 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
 
     const pageKeys = entries.map(keyOf);
     const allSelected = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key));
-    const pageCount = count.data?.pageCount ?? null;
 
     const chosen = [...selected.values()];
+    /*
+     * Counted only for "Select all N matching" on the Clips tab, once something is selected:
+     * the tabs, the header and the pager carry no count (§20 "Counts nobody acts on"), and
+     * your clips are the small set the server reads whole anyway.
+     */
+    const count = useLibraryCount(view, view.kind === "clip" && chosen.length > 0);
     const total = count.data?.total ?? 0;
 
     /**
@@ -285,36 +286,25 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
 
             {(view.page > 0 || page.data?.hasMore) && (
                 <Center py="lg">
-                    {pageCount === null ? (
-                        <Group gap="sm">
-                            <Button
-                                variant="default"
-                                disabled={view.page === 0}
-                                onClick={() => onPage(view.page - 1)}
-                            >
-                                Previous
-                            </Button>
-                            <Text size="sm" c="dimmed">
-                                Page {view.page + 1}
-                            </Text>
-                            <Button
-                                variant="default"
-                                disabled={!page.data?.hasMore}
-                                onClick={() => onPage(view.page + 1)}
-                            >
-                                Next
-                            </Button>
-                        </Group>
-                    ) : (
-                        <Pagination
-                            value={view.page + 1}
-                            onChange={(value) => onPage(value - 1)}
-                            total={pageCount}
-                            color="brass"
-                            siblings={wide ? 2 : 0}
-                            withEdges
-                        />
-                    )}
+                    <Group gap="sm">
+                        <Button
+                            variant="default"
+                            disabled={view.page === 0}
+                            onClick={() => onPage(view.page - 1)}
+                        >
+                            Previous
+                        </Button>
+                        <Text size="sm" c="dimmed">
+                            Page {view.page + 1}
+                        </Text>
+                        <Button
+                            variant="default"
+                            disabled={!page.data?.hasMore}
+                            onClick={() => onPage(view.page + 1)}
+                        >
+                            Next
+                        </Button>
+                    </Group>
                 </Center>
             )}
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { DupeKind, KeepCandidate, MediaKind, MediaKindCounts } from "@private-stock/core";
+import type { DupeKind, KeepCandidate, MediaKind } from "@private-stock/core";
 
 import { db } from "../db.js";
 
@@ -302,40 +302,6 @@ export const countGroups = (filter: DupeGroupFilter): number =>
             n: number;
         }
     ).n;
-
-/**
- * Unreviewed groups by kind and by what they are groups of, in one pass rather than one count
- * per pair. `max` picks the media kind a group's members share; they never differ.
- */
-export const countPending = (rootIds: string[]): Record<DupeKind, MediaKindCounts> => {
-    const rows = db
-        .prepare(
-            `SELECT "kind", "media", count(*) AS n FROM (
-                 SELECT g."id", g."kind", max(mk."kind") AS "media" FROM "DupeGroup" g
-                   ${LIVE_MEMBERS}
-                  WHERE g."reviewed" IS NULL
-                  GROUP BY g."id"
-                 HAVING count(DISTINCT m."mediaId") >= 2
-             )
-             GROUP BY "kind", "media"`
-        )
-        .all({ roots: JSON.stringify(rootIds) }) as {
-        kind: DupeKind;
-        media: MediaKind;
-        n: number;
-    }[];
-
-    const counts: Record<DupeKind, MediaKindCounts> = {
-        exact: { video: 0, image: 0 },
-        near: { video: 0, image: 0 },
-    };
-
-    for (const row of rows) {
-        counts[row.kind][row.media] = row.n;
-    }
-
-    return counts;
-};
 
 export const listMembers = (groupId: string): DupeMemberRow[] =>
     db

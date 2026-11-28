@@ -363,15 +363,6 @@ export const countMedia = (
 ): { total: number; pageCount: number } =>
     inOneSnapshot(() => runNow(countMediaReads(asked, auth, overlayUserId, walking)));
 
-/** `countMedia` with its statements on a reader thread, for a route. */
-export const countMediaOffThread = (
-    asked: MediaQuery,
-    auth: AuthContext,
-    overlayUserId?: string,
-    walking = false
-): Promise<{ total: number; pageCount: number }> =>
-    runOffThread(countMediaReads(asked, auth, overlayUserId, walking));
-
 /**
  * What the player will actually receive for this item (§8).
  *

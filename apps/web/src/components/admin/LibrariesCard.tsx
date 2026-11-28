@@ -82,7 +82,6 @@ export const LibrariesCard: React.FC<{
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Library</Table.Th>
-                                <Table.Th>Files</Table.Th>
                                 <Table.Th>Enabled</Table.Th>
                                 <Table.Th>
                                     <Tooltip
@@ -130,9 +129,6 @@ export const LibrariesCard: React.FC<{
                                         >
                                             {root.path}
                                         </Text>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Text size="sm">{root.fileCount.toLocaleString()}</Text>
                                     </Table.Td>
                                     <Table.Td>
                                         <Switch

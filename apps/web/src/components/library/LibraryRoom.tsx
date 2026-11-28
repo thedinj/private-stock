@@ -252,9 +252,6 @@ const Invite: React.FC<{ library: LibrarySummary }> = ({ library }) => (
         <Box className={classes.inviteEdge} />
         <Box className={classes.inviteBody}>
             <Text className={classes.inviteName}>{library.label}</Text>
-            <Text className={classes.inviteCount}>
-                {library.items.toLocaleString()} item{library.items === 1 ? "" : "s"}
-            </Text>
         </Box>
     </Link>
 );
@@ -485,11 +482,7 @@ export const LibraryRoom: React.FC = () => {
                     the sidebar already applies to its own list of libraries. */}
                 {(libraries?.libraries.length ?? 0) > 1 && (
                     <Box>
-                        <SectionHead
-                            title="Your libraries"
-                            href="/?view=grid"
-                            more={`Browse all ${(libraries?.total ?? 0).toLocaleString()}`}
-                        />
+                        <SectionHead title="Your libraries" href="/?view=grid" more="Browse all" />
                         <Box
                             style={{
                                 display: "grid",

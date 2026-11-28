@@ -401,15 +401,6 @@ export const countUnverifiedByRoot = (rootId: string): number =>
             .get(rootId) as { n: number }
     ).n;
 
-export const countByRoot = (rootId: string): number =>
-    (
-        db
-            .prepare(
-                `SELECT count(*) AS n FROM "MediaFile" WHERE "rootId" = ? AND "state" = 'active'`
-            )
-            .get(rootId) as { n: number }
-    ).n;
-
 /**
  * Records the identity hashes (§5).
  *

@@ -12511,6 +12511,43 @@ directory to `packages/db/dist/readThread.js`, as `findModelsDir` does for the m
 thread loads the package's own compiled output rather than the bundle. Only an end-to-end run
 against `next start` shows this class of failure.
 
+### Counts nobody acts on (2026-11-28)
+
+**An exact count is a scan of the matching set; a number beside a label is not a reason to pay
+for one.** Every count below was informational -- nothing was hidden, disabled, ordered or paged
+by it -- and each cost a scan on a disk where a scan is the expensive thing. Removed:
+
+- **The libraries' sizes**: the nav's total, each library's count in the sidebar and the Room's
+  "N items". An exact count of every library behind every page, ~466 pages and ~2 s cold on the
+  web's thread, refetched every minute. `/api/library/roots` is the list and each library's
+  newest item now, one index row apiece.
+- **The kind tabs' counts** (Videos, Photos, Clips, Stills): one more exact count per kind per
+  filter, refetched by every rating, favourite and review mark.
+- **The grid's "1,234 items" and its numbered pager.** The pager is Previous / Page N / Next on
+  the page's own `hasMore`, which cost nothing, and a remembered page past the end goes back to
+  the first. What is lost is jumping straight to page 40. `/api/media/count` has no caller left
+  and is gone; the clips list keeps its count only for "Select all N matching", asked once
+  something is selected on the Clips tab.
+- **The advanced filter's live "Show 1,234 items"**, an exact count per edit of the draft.
+- **The viewer's "of 312"** for a library (a playlist keeps it: its page carries the total, and
+  counting one indexed list costs nothing) and **the showcase's up-front count**, which now finds
+  its last page by reading past it, as a playlist's always did.
+- **The review nav's Duplicates and OCR numbers, and the Duplicates tabs' and kind control's.**
+  Three grouped counts on every page of the list and after every decision; the list answers its
+  own pager's `total` and nothing else.
+- **The file count per library on Admin › Libraries**, polled every 3 s during a scan.
+
+Two were not counts anybody saw: the admin sidebar read `pause` out of the whole of
+`/api/admin/settings`, which counts the items every switched-off stage is waiting on, so it has
+its own small read now (`/api/admin/settings/pause`); and the header's seal asked the processing
+status every 2 s on every page while work ran -- it glances every 30 s, and the Processing card's
+own faster poll still applies on that page.
+
+**Kept, because the count is the ordering or the membership:** the filter panel's chips (their
+`uses` picks the top twenty), the tag search's suggestions, the Tags browse and manage pages, a
+tag's "Appears with", and the face suggestions. Hiding their numbers saves nothing; making them
+cheap is precomputing them, which is a different change.
+
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
 The app was built for one kind of collection. It now holds three, on one install: **family**

@@ -24,7 +24,6 @@ vi.mock("../db", async () => {
 
 const {
     beginScanSeen,
-    countByRoot,
     endScanSeen,
     findById,
     findMoveCandidate,
@@ -312,7 +311,14 @@ describe("detecting a move", () => {
         expect(after?.relPath).toBe("new/clip.mp4");
         expect(after?.state).toBe("active");
         // One row, not two: the old path does not linger as a second file.
-        expect(countByRoot(rootId)).toBe(1);
+        expect(
+            db
+                .prepare(
+                    `SELECT count(*) FROM "MediaFile" WHERE "rootId" = ? AND "state" = 'active'`
+                )
+                .pluck()
+                .get(rootId)
+        ).toBe(1);
     });
 
     /**

@@ -4,7 +4,6 @@ import { useRef } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import type {
-    MediaCountResponse,
     MediaIdsResponse,
     MediaListItem,
     MediaListResponse,
@@ -502,25 +501,12 @@ ${returnTo ?? ""}`;
         remember(nextPage.queryKey, next.data);
     }
 
-    /**
-     * The total, for "23 of 312".
-     *
-     * A library asks for it separately, under the same key and staleness the grid's own count
-     * uses, so walking into the viewer and back out does not pay for the scan twice. Shuffled
-     * libraries included: a shuffle orders the matching set like any other sort (§20).
-     *
-     * A playlist needs none of this: its page already carries the total, because counting one
-     * indexed list of a few hundred rows is nothing like scanning a filtered library.
+    /*
+     * The total, for "23 of 312", is a playlist's alone: its page carries it, because counting
+     * one indexed list of a few hundred rows costs nothing. A library is not counted (§20
+     * "Counts nobody acts on") -- an exact count of the filtered set for a number in a corner --
+     * so it shows the position alone.
      */
-    const libraryFilterParams = set?.kind === "library" ? set.filterParams : "";
-
-    const count = useQuery({
-        queryKey: queryKeys.media.count(libraryFilterParams),
-        queryFn: () => api<MediaCountResponse>(`/api/media/count?${libraryFilterParams}`),
-        enabled: enabled && set?.kind === "library",
-        staleTime: 60_000,
-        meta: BACKGROUND,
-    });
 
     const pageIds = hold.current?.ids ?? [];
     const inPage = new Set(pageIds);
@@ -568,8 +554,7 @@ ${returnTo ?? ""}`;
 
     const pages = { pageIds, page, previousPageIds, nextPageIds };
     const near = neighbours({ ...pages, currentId, pageSize, carried });
-    const total =
-        set.kind === "library" ? (count.data?.total ?? null) : (hold.current.total ?? null);
+    const total = set.kind === "library" ? null : (hold.current.total ?? null);
 
     return {
         ...near,

@@ -38,7 +38,6 @@ import {
     type DupeResolveResponse,
     type KeepCandidate,
     type MediaKind,
-    type MediaKindCounts,
     type MediaCopiesResponse,
     type MediaCopy,
     type TrashMediaResponse,
@@ -351,22 +350,12 @@ export const listDupes = (query: DupeQuery, auth: AuthContext): DupeListResponse
         rootIds,
     };
     const summaries = dupeRepo.listGroups({ ...filter, limit: query.limit, offset: query.offset });
-    const pending = dupeRepo.countPending(rootIds);
-    // The tab counts follow the kind control, so a tab says what it holds under it.
-    const of = (counts: MediaKindCounts): number =>
-        query.media ? counts[query.media] : counts.video + counts.image;
 
     return {
         groups: summaries
             .map((summary) => toGroup(summary, rootIds))
             .filter((group): group is DupeGroup => group !== null),
         total: dupeRepo.countGroups(filter),
-        pending: { exact: of(pending.exact), near: of(pending.near) },
-        reviewed: dupeRepo.countGroups({ reviewed: true, media: query.media, rootIds }),
-        pendingByMedia: {
-            video: pending.exact.video + pending.near.video,
-            image: pending.exact.image + pending.near.image,
-        },
     };
 };
 

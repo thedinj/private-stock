@@ -15,7 +15,7 @@ import { jobRepo, mediaRootRepo, scanRepo } from "@private-stock/db";
 
 import { forgetAuth } from "../auth/authCache";
 import type { AuthContext } from "../auth/withAuth";
-import { countMedia, listMedia } from "./mediaService";
+import { listMedia } from "./mediaService";
 import { forgetKeptOrders } from "./keptOrders";
 import { clearProcessingCache } from "./pipelineService";
 import { inRoom } from "./room";
@@ -444,16 +444,13 @@ const summariesKey = (auth: AuthContext): string =>
     `${auth.userId}|${[...auth.accessibleRootIds].sort().join(",")}`;
 
 /**
- * The libraries this viewer can see, each with its size and a face (§14).
+ * The libraries this viewer can see, each with a face (§14).
  *
- * The counts are the viewer's, not the database's. They sit beside a grid the viewer can scroll,
- * so anything they include that the grid excludes reads as items gone missing — which is why they
- * are asked through `mediaService`, the one place the access filter and the hidden-item filter
- * are applied, rather than with SQL of their own.
- *
- * A query per root, deliberately. Roots are a handful — directories an administrator typed in,
- * not user data — and both queries ride the partial index that leads with `listRootId`. A single
- * grouped query would be one round trip and would have to reimplement the access filter.
+ * **No counts** (§20 "Counts nobody acts on"). Each library's item count and the nav's total
+ * were an exact count of every library on every page -- 466 pages, ~2 s cold on the NAS, on the
+ * web's thread -- for numbers nothing acted on. The face is the newest item, asked through
+ * `mediaService` so the access and hidden-item filters apply: one walk of the partial index
+ * that leads with `listRootId`, stopping at its first row.
  *
  * Keyed by viewer *and* reach, because both are part of the answer: the same person with a
  * library newly denied must not be handed a count that includes it.
@@ -472,8 +469,6 @@ export const librarySummaries = (auth: AuthContext): LibrariesResponse => {
         .filter((root) => root.enabled === 1 && auth.accessibleRootIds.includes(root.id));
 
     const libraries: LibrarySummary[] = visible.map((root) => {
-        const { total } = countMedia({ rootId: root.id, limit: 1, page: 0, sort: "addedAt" }, auth);
-
         // Newest first, so a library's face is whatever arrived in it most recently rather than
         // whichever row the database happened to return.
         const newest = listMedia(
@@ -481,13 +476,10 @@ export const librarySummaries = (auth: AuthContext): LibrariesResponse => {
             auth
         );
 
-        return { id: root.id, label: root.label, items: total, cover: newest.items[0] ?? null };
+        return { id: root.id, label: root.label, cover: newest.items[0] ?? null };
     });
 
-    const summaries: LibrariesResponse = {
-        libraries,
-        total: libraries.reduce((sum, library) => sum + library.items, 0),
-    };
+    const summaries: LibrariesResponse = { libraries };
 
     // Re-inserting moves the key to the end, so insertion order stays age order and the first
     // key is the oldest. Nothing subtler is warranted for a bound nobody is expected to reach.

@@ -42,6 +42,7 @@ import { queryKeys } from "@/lib/api/queryKeys";
  * because the server's cache of this answer reads it too.
  */
 const YIELDING_POLL_MS = 30_000;
+const GLANCE_POLL_MS = 30_000;
 
 const activeInterval = (status: ProcessingStatus | undefined): number | false =>
     !status
@@ -304,13 +305,22 @@ const ProcessingSkeleton: React.FC = () => (
  * Shared by the Activity card, the Processing header's state, the sidebar's badge and the quiet
  * hours card's clock: one cache, so they can never disagree.
  */
-export const useProcessingStatus = () => {
+/**
+ * `glance` for a reader that only needs to know whether anything is turning -- the header's seal,
+ * on every page -- which asks every `GLANCE_POLL_MS` rather than every two seconds. The query is
+ * shared, so on the Processing page the card's faster interval still applies (§20).
+ */
+export const useProcessingStatus = ({ glance = false }: { glance?: boolean } = {}) => {
     const { hasScope } = useAuth();
 
     return useQuery({
         queryKey: queryKeys.admin.processing(),
         queryFn: () => api<ProcessingStatus>("/api/admin/processing"),
-        refetchInterval: (query) => activeInterval(query.state.data),
+        refetchInterval: (query) => {
+            const interval = activeInterval(query.state.data);
+
+            return glance && interval !== false ? Math.max(interval, GLANCE_POLL_MS) : interval;
+        },
         enabled: hasScope("admin"),
     });
 };

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import type { AdminSettings, MediaDetail } from "@private-stock/core";
+import type { AdminSettings, MediaDetail, ProcessingPause } from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -96,9 +96,8 @@ interface AdminSettingsResponse {
  */
 export const useProcessingPause = (enabled = true) =>
     useQuery({
-        queryKey: queryKeys.admin.settings(),
-        queryFn: () => api<AdminSettingsResponse>("/api/admin/settings"),
-        select: (data) => data.settings.pause,
+        queryKey: queryKeys.admin.pause(),
+        queryFn: () => api<ProcessingPause>("/api/admin/settings/pause"),
         enabled,
     });
 

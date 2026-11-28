@@ -4,10 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { ActionIcon, Loader, Text, Tooltip } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 
-import type { MediaCountResponse, MediaListItem } from "@private-stock/core";
+import type { MediaListItem } from "@private-stock/core";
 
-import { api } from "@/lib/api/client";
-import { queryKeys } from "@/lib/api/queryKeys";
 import { isPlainClick, useItemWarming, useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import {
@@ -25,7 +23,7 @@ import {
     saveShowcasePosition,
 } from "@/lib/showcase/restore";
 import { fetchShowcasePage } from "@/lib/showcase/pages";
-import { SHOWCASE_PAGE_SIZE, type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
+import { type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
 import { CloseGlyph, FullscreenGlyph, SoundGlyph } from "@/components/media/Glyph";
 import { usePlaybackPref, useTastingClipSeconds } from "@/lib/playbackPrefs";
 import { useIdleControls } from "@/lib/useIdleControls";
@@ -306,35 +304,12 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [layoutPage]);
 
-    // --- Page count ---
-    useEffect(() => {
-        /**
-         * A playlist's end is its last page's `hasMore`, as `fetchPage` reads it. Its pages are
-         * sixty rather than two hundred, and a shuffled one runs past the item count (see
-         * `PlaylistDetail`), so a count would give the wrong number of pages either way.
-         */
-        if (set.kind !== "library") return;
-
-        let cancelled = false;
-
-        void queryClient
-            .fetchQuery({
-                queryKey: queryKeys.media.count(set.filter),
-                queryFn: () => api<MediaCountResponse>(`/api/media/count?${set.filter}`),
-                staleTime: 60_000,
-            })
-            .then((count) => {
-                if (cancelled) return;
-
-                pageCountRef.current = Math.ceil(count.total / SHOWCASE_PAGE_SIZE);
-                setPageCount(pageCountRef.current);
-            })
-            .catch(() => undefined);
-
-        return () => {
-            cancelled = true;
-        };
-    }, [set, queryClient]);
+    /*
+     * The last page is found by reading past it: a page that says `hasMore: false` sets the count
+     * (`fetchPage`). A library used to be counted up front, an exact count of the filtered set
+     * (§20 "Counts nobody acts on"); a playlist never was, since a shuffled one runs past its item
+     * count anyway.
+     */
 
     const fetchPage = useCallback(
         (page: number) => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { mediaKindCountsSchema, mediaKindSchema } from "../domain.js";
+import { mediaKindSchema } from "../domain.js";
 import { bulkActionFailureSchema } from "./bulkActions.js";
 import { mediaListItemSchema } from "./media.js";
 import { identicalNightlyRunSchema } from "./settings.js";
@@ -108,23 +108,14 @@ export type DupeKind = z.infer<typeof dupeKindSchema>;
 
 export const dupeListResponseSchema = z.object({
     groups: z.array(dupeGroupSchema),
-    /** Groups matching the query as asked — kind and reviewed filters both applied. */
-    total: z.number(),
     /**
-     * Unreviewed groups per kind, independent of the page and of the kind filter.
+     * Groups matching the query as asked — kind and reviewed filters both applied. The pager's.
      *
-     * Per kind so the filter can say what each choice holds before it is picked: the whole
-     * point of filtering is clearing the identical files first, and a count that only appeared
-     * after switching would make that a guess.
+     * Nothing else is counted (§20 "Counts nobody acts on"). The tabs, the kind control and the
+     * review nav used to carry pending and reviewed counts of every kind: three grouped counts
+     * on every page of the list and after every decision, for labels.
      */
-    pending: z.object({ exact: z.number(), near: z.number() }),
-    /** Groups somebody decided to keep as they are, for the Reviewed tab's label. */
-    reviewed: z.number(),
-    /**
-     * Unreviewed groups of videos and of photos, whatever `media` was asked: the counts on the
-     * kind control, and the queue's size in the review nav, which counts videos (§10c).
-     */
-    pendingByMedia: mediaKindCountsSchema,
+    total: z.number(),
 });
 export type DupeListResponse = z.infer<typeof dupeListResponseSchema>;
 

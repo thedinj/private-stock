@@ -55,11 +55,9 @@ export const invalidateLibraries = (queryClient: QueryClient): void => {
  * anyone is waiting on to the second; a NAS should not answer the same question from every open
  * tab more often than that (§17).
  *
- * **It is also where the item counts live, including the nav's total** — the expensive numbers,
- * an index entry per item, that `useLibraryStats` used to poll every ten seconds (§20). The
- * server caches them per viewer for the same minute and drops the cache when this process
- * changes a count; the change feed invalidates this query when items arrive or leave
- * (`useLiveUpdates`). So the interval is a backstop, not the way counts stay current.
+ * It carries no counts any more (§20 "Counts nobody acts on"): each library's and the nav's
+ * total were an exact count of the library behind every page, for numbers nothing acted on.
+ * What is left is the list and each library's newest item, which is one index row apiece.
  */
 export const useLibraries = () =>
     useQuery({

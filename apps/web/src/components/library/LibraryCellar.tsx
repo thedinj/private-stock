@@ -12,7 +12,6 @@ import {
     Indicator,
     Loader,
     Menu,
-    Pagination,
     Paper,
     ScrollArea,
     SegmentedControl,
@@ -29,7 +28,6 @@ import {
     naturalDirection,
     sortHasDirection,
     sortOverride,
-    type MediaCountResponse,
     type MediaListResponse,
     type MediaLookupResponse,
     type MediaSort,
@@ -41,7 +39,6 @@ import { ActiveFilterBar } from "@/components/library/ActiveFilterBar";
 import { BulkTagDialog, type SuggestedTag } from "@/components/library/BulkTagDialog";
 import { KindTabs } from "@/components/library/KindTabs";
 import { LibraryEntries } from "@/components/library/LibraryEntries";
-import { useLibraryCount } from "@/lib/api/libraryTabs";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
 import { MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { PagePlate } from "@/components/shell/PagePlate";
@@ -387,7 +384,6 @@ export const LibraryCellar: React.FC = () => {
     const libraryTab = isLibraryTab(view.kind);
     /** Clips or stills alone: no item in the list, so nothing to play, save or tag by filter. */
     const smallTab = view.kind === "clip" || view.kind === "capture";
-    const libraryCount = useLibraryCount(view, libraryTab);
 
     const pageQuery = useQuery({
         queryKey: queryKeys.media.page(filterParams.toString(), view.page),
@@ -398,20 +394,11 @@ export const LibraryCellar: React.FC = () => {
         enabled: !libraryTab,
     });
 
-    /**
-     * The count, keyed on the filter alone (§20).
-     *
-     * Deliberately not part of the page request and deliberately not keyed on the page: an
-     * exact count is a scan of the whole matching set, three orders of magnitude dearer than
-     * the page itself, and its answer cannot change by turning a page. Keyed this way it is
-     * fetched once when the filter changes and served from cache for every page after.
+    /*
+     * No count (§20 "Counts nobody acts on"). An exact count is a scan of the whole matching set,
+     * three orders of magnitude dearer than the page, and all it bought was "1,234 items" and a
+     * numbered pager. The pager is Previous and Next on the page's own `hasMore`.
      */
-    const countQuery = useQuery({
-        queryKey: queryKeys.media.count(filterParams.toString()),
-        queryFn: () => api<MediaCountResponse>(`/api/media/count?${filterParams.toString()}`),
-        staleTime: 60_000,
-        enabled: !libraryTab,
-    });
 
     const items = pageQuery.data?.items ?? [];
 
@@ -517,8 +504,7 @@ export const LibraryCellar: React.FC = () => {
      *
      * Asks about exactly the items showing: each is updated where it stands -- a probe's title
      * and duration, a tag -- and one that has left the library drops out. A refetch would also
-     * bring in whatever arrived since, which is what the new-items button is for. The count
-     * is refetched only when something left, since that is the only change it can see.
+     * bring in whatever arrived since, which is what the new-items button is for.
      */
     const recheckPage = async () => {
         if (pageIds.length === 0) return;
@@ -529,12 +515,6 @@ export const LibraryCellar: React.FC = () => {
         queryClient.setQueryData<MediaListResponse>(pageKey, (page) =>
             refreshListPage(page, fresh.items)
         );
-
-        if (fresh.items.length < pageIds.length) {
-            void queryClient.invalidateQueries({
-                queryKey: queryKeys.media.count(filterParams.toString()),
-            });
-        }
     };
 
     /**
@@ -555,54 +535,45 @@ export const LibraryCellar: React.FC = () => {
 
     const { data: stats } = useLibraryStats();
 
-    // Shuffled or not: a shuffle is an ordering of the matching set like any other sort, so it
-    // has the same count and the same pages (§20).
-    const pageCount = countQuery.data?.pageCount ?? null;
-    const total = libraryTab
-        ? (libraryCount.data?.total ?? null)
-        : (countQuery.data?.total ?? null);
+    /** Nothing on the first page: the filter matches nothing, which no count is needed to know. */
+    const empty = !libraryTab && !pageQuery.isLoading && view.page === 0 && items.length === 0;
 
-    const summary = (): string => {
-        if (libraryTab) {
-            if (total === null) return "Loading…";
-
-            if (view.kind === "all") return `${total.toLocaleString()} in all`;
-
-            const noun = view.kind === "clip" ? "clip" : "still";
-
-            return `${total.toLocaleString()} ${noun}${total === 1 ? "" : "s"}`;
-        }
-
+    const summary = (): string | null => {
+        if (libraryTab) return null;
         if (pageQuery.isLoading) return "Loading…";
-        if (total === null) return `${items.length} shown`;
 
-        return `${total.toLocaleString()} item${total === 1 ? "" : "s"}${
-            live.busy ? " · scanning…" : ""
-        }`;
+        return live.busy ? "Scanning…" : null;
     };
 
-    /** Mantine's Pagination is 1-based; the URL and the API are 0-based. */
+    /** Pages are 0-based in the URL and the API. */
     const goToPage = (page: number) => {
-        applyView({ ...view, page: Math.max(0, page - 1) });
+        applyView({ ...view, page: Math.max(0, page) });
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    const showPager = pageCount === null ? (pageQuery.data?.hasMore ?? false) : pageCount > 1;
+    const showPager = view.page > 0 || (pageQuery.data?.hasMore ?? false);
 
     /**
-     * A remembered page the list no longer reaches goes to the last one that exists (§14b).
+     * A remembered page the list no longer reaches goes back to the first (§14b).
      *
-     * The Library link restores the page as well as the filter now, and a list can shrink
-     * while you are away -- items trashed, a filter's matches retagged. Landing past the end
-     * would show "nothing matches your filters" above a pager saying otherwise.
+     * The Library link restores the page as well as the filter, and a list can shrink while you
+     * are away -- items trashed, a filter's matches retagged. With no count there is no last page
+     * to go to, and the first is the one that is sure to exist.
      */
     useEffect(() => {
-        if (pageCount !== null && view.page > 0 && view.page >= pageCount) {
-            applyView({ ...view, page: Math.max(0, pageCount - 1) });
+        if (
+            // Clips, Stills and All page themselves (`LibraryEntries`); this query is off there.
+            !libraryTab &&
+            view.page > 0 &&
+            !pageQuery.isLoading &&
+            !pageQuery.isPlaceholderData &&
+            items.length === 0
+        ) {
+            applyView({ ...view, page: 0 });
         }
-        // `applyView` and `view` are rebuilt every render; the page and the count are the inputs.
+        // `applyView` and `view` are rebuilt every render; the page and its rows are the inputs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pageCount, view.page]);
+    }, [libraryTab, view.page, pageQuery.isLoading, pageQuery.isPlaceholderData, items.length]);
 
     /**
      * Which library this is, when it is one.
@@ -858,7 +829,6 @@ export const LibraryCellar: React.FC = () => {
                                 color="brass"
                                 h={touchHeight}
                                 leftSection={<PlayGlyph size={16} />}
-                                disabled={total === 0}
                                 onClick={() =>
                                     view.kind === "clip"
                                         ? void playClips(view).catch(() => undefined)
@@ -874,7 +844,7 @@ export const LibraryCellar: React.FC = () => {
                                 onFromTop={(review) =>
                                     void playFromTop(view, review).catch(() => undefined)
                                 }
-                                empty={total === 0}
+                                empty={empty}
                                 height={touchHeight}
                             />
                         )}
@@ -921,9 +891,11 @@ export const LibraryCellar: React.FC = () => {
             )}
 
             <Group gap="sm" align="center" wrap="wrap">
-                <Text size="sm" c="dimmed">
-                    {summary()}
-                </Text>
+                {summary() !== null && (
+                    <Text size="sm" c="dimmed">
+                        {summary()}
+                    </Text>
+                )}
 
                 {live.pendingCount > 0 && (
                     <Button
@@ -977,7 +949,6 @@ export const LibraryCellar: React.FC = () => {
                         view={view}
                         gallery={gallery}
                         touch={touch}
-                        wide={wide ?? false}
                         canDelete={hasScope("delete")}
                         playing={playingSmall && view.kind === "capture"}
                         onStopPlaying={() => setPlayingSmall(false)}
@@ -1100,39 +1071,25 @@ export const LibraryCellar: React.FC = () => {
 
                         {showPager && (
                             <Center py="lg">
-                                {pageCount === null ? (
-                                    // Until the count arrives -- or if it fails -- plain
-                                    // next/previous, rather than a page list it cannot populate
-                                    // honestly.
-                                    <Group gap="sm">
-                                        <Button
-                                            variant="default"
-                                            disabled={view.page === 0}
-                                            onClick={() => goToPage(view.page)}
-                                        >
-                                            Previous
-                                        </Button>
-                                        <Text size="sm" c="dimmed">
-                                            Page {view.page + 1}
-                                        </Text>
-                                        <Button
-                                            variant="default"
-                                            disabled={!pageQuery.data?.hasMore}
-                                            onClick={() => goToPage(view.page + 2)}
-                                        >
-                                            Next
-                                        </Button>
-                                    </Group>
-                                ) : (
-                                    <Pagination
-                                        value={view.page + 1}
-                                        onChange={goToPage}
-                                        total={pageCount}
-                                        color="brass"
-                                        siblings={wide ? 2 : 0}
-                                        withEdges
-                                    />
-                                )}
+                                <Group gap="sm">
+                                    <Button
+                                        variant="default"
+                                        disabled={view.page === 0}
+                                        onClick={() => goToPage(view.page - 1)}
+                                    >
+                                        Previous
+                                    </Button>
+                                    <Text size="sm" c="dimmed">
+                                        Page {view.page + 1}
+                                    </Text>
+                                    <Button
+                                        variant="default"
+                                        disabled={!pageQuery.data?.hasMore}
+                                        onClick={() => goToPage(view.page + 1)}
+                                    >
+                                        Next
+                                    </Button>
+                                </Group>
                             </Center>
                         )}
                     </Box>

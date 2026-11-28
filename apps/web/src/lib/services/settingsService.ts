@@ -14,6 +14,7 @@ import {
     dupeSettingsSchema,
     homeLayoutSchema,
     processingPauseSchema,
+    type ProcessingPause,
     scanSettingsSchema,
     throttleSettingsSchema,
     transcodeSettingsSchema,
@@ -55,6 +56,14 @@ const read = <S extends z.ZodTypeAny>(key: string, schema: S, fallback: z.infer<
 };
 
 /**
+ * Whether processing is paused by hand (§7b), on its own: the admin sidebar shows it on every
+ * page, and reading it through the whole of the admin settings counted the items waiting for
+ * every switched-off stage each time (§20 "Counts nobody acts on").
+ */
+export const loadProcessingPause = (): ProcessingPause =>
+    read(SETTING_KEYS.pause, processingPauseSchema, processingPauseSchema.parse({}));
+
+/**
  * Whether the library shows its "Won't play in a browser" filter (§8). Read by every viewer's
  * filter panel, so it is its own small read rather than the whole of the admin settings.
  */
@@ -86,7 +95,7 @@ export const loadAdminSettings = (): AdminSettings => ({
     dupes: read(SETTING_KEYS.dupes, dupeSettingsSchema, dupeSettingsSchema.parse({})),
     stagePolicy: read(SETTING_KEYS.stagePolicy, stagePolicySchema, {}),
     homeLayout: read(SETTING_KEYS.homeLayout, homeLayoutSchema, DEFAULT_HOME_LAYOUT),
-    pause: read(SETTING_KEYS.pause, processingPauseSchema, processingPauseSchema.parse({})),
+    pause: loadProcessingPause(),
     playbackCheck: playbackCheckEnabled(),
 });
 
