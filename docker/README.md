@@ -149,6 +149,24 @@ One line per statement slower than that, in both processes — duration, method,
 This is not `PRIVATE_STOCK_SQL_LOG`, which prints _every_ statement and produces 1.6 GB an hour
 (§15) — unusable on the box where the question arises. A threshold is the difference.
 
+With both on, the web process also names what each stall was made of — the case `[sql]` misses,
+where no one statement is slow and sixty of them are:
+
+```
+[stall] 4710ms -- sql 64 stmts 4630ms, cpu 310ms of 4810, gc 4ms; in flight 61: 60x GET /api/art/:id/cover (4.8s), … ;; top sql: 60x 4500ms SELECT a."id", …
+```
+
+`sql` is every statement the web's own thread ran in the window, `cpu` far below the window means
+it sat waiting on the disk, and `in flight` is who paid. `PRIVATE_STOCK_STALL_MS` (250) is the
+threshold.
+
+#### Kept across deploys
+
+`docker logs` goes with the container, so every ship used to erase the record. These lines —
+`[slow]`, `[stall]`, `[loop]`, `[sql]` — are also appended to `/data/logs/web.log` and
+`/data/logs/worker.log`, each rotated once at 10 MB to `.log.1`. `PRIVATE_STOCK_DIAG_LOG_DIR`
+moves them; set it empty to turn the files off.
+
 Then, against the real database, inside the container:
 
 ```bash

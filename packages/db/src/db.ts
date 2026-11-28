@@ -1,6 +1,8 @@
 import Database from "better-sqlite3";
 import { loadConfig, dataPaths, ensureDataDirs } from "@private-stock/core/server";
 
+import { writeDiagnostic } from "./diagnosticLog.js";
+
 /**
  * The database handle.
  *
@@ -471,10 +473,85 @@ const slowStatementMs = (): number | null => {
 const logSlowStatement = (sql: string, method: string, ms: number, rows: number | null): void => {
     const flat = sql.replace(/\s+/g, " ").trim();
 
-    console.warn(
+    writeDiagnostic(
         `[sql] ${ms.toFixed(0).padStart(6)}ms ${method}` +
             `${rows === null ? "" : ` rows=${rows}`} ${flat.slice(0, 300)}`
     );
+};
+
+/**
+ * Every timed statement since the last `takeSqlTally`, folded by its SQL — for the stall log
+ * (`apps/web/src/lib/requestLog.ts`, §20).
+ *
+ * The slow-statement line catches one statement over the threshold, and it missed the stall
+ * that most needed explaining: a 4.7 s freeze of the web process during a cold home page with
+ * no `[sql]` line at all, because it was sixty cover lookups of ~80 ms each. Nothing over the
+ * threshold, everything on the one thread. Summing every statement between two ticks of the
+ * stall detector is what names that kind.
+ *
+ * Off until `enableSqlTally` is called, and only ever counted where statements are timed
+ * (`PRIVATE_STOCK_SQL_SLOW_MS`), so nothing changes for a process that does not ask. The map
+ * holds one entry per distinct statement and is emptied on every take, which the detector does
+ * ten times a second.
+ */
+/*
+ * On `globalThis`, like the connection itself: Next bundles this package into the
+ * instrumentation hook and into the route chunks separately, and a module-level map would give
+ * the stall detector a tally no route statement ever reaches.
+ */
+const globalForTally = globalThis as unknown as {
+    privateStockSqlTally: Map<string, { count: number; ms: number }> | undefined;
+};
+
+export const enableSqlTally = (): void => {
+    globalForTally.privateStockSqlTally ??= new Map();
+};
+
+export interface SqlTally {
+    count: number;
+    ms: number;
+    /** The costliest statements, worst first: SQL (flattened, cut short), calls, total ms. */
+    top: Array<{ sql: string; count: number; ms: number }>;
+}
+
+export const takeSqlTally = (limit = 3): SqlTally => {
+    const tally = globalForTally.privateStockSqlTally;
+    const entries = tally ? [...tally] : [];
+    tally?.clear();
+
+    let count = 0;
+    let ms = 0;
+
+    for (const [, entry] of entries) {
+        count += entry.count;
+        ms += entry.ms;
+    }
+
+    const top = entries
+        .sort((a, b) => b[1].ms - a[1].ms)
+        .slice(0, limit)
+        .map(([sql, entry]) => ({
+            sql: sql.replace(/\s+/g, " ").trim().slice(0, 140),
+            count: entry.count,
+            ms: entry.ms,
+        }));
+
+    return { count, ms, top };
+};
+
+const countStatement = (sql: string, ms: number): void => {
+    const tally = globalForTally.privateStockSqlTally;
+
+    if (!tally) return;
+
+    const entry = tally.get(sql);
+
+    if (entry) {
+        entry.count += 1;
+        entry.ms += ms;
+    } else {
+        tally.set(sql, { count: 1, ms });
+    }
 };
 
 /**
@@ -504,6 +581,8 @@ const timeStatements = (database: Database.Database, thresholdMs: number): void 
                     const started = process.hrtime.bigint();
                     const result = (value as (...a: unknown[]) => unknown).apply(target, args);
                     const elapsed = Number(process.hrtime.bigint() - started) / 1e6;
+
+                    countStatement(sql, elapsed);
 
                     if (elapsed >= thresholdMs) {
                         logSlowStatement(

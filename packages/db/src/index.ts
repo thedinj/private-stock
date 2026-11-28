@@ -6,8 +6,11 @@ export {
     checkpointWal,
     isBusyError,
     withBusyTimeout,
+    enableSqlTally,
+    takeSqlTally,
     type Db,
 } from "./db.js";
+export { writeDiagnostic } from "./diagnosticLog.js";
 export { HAS_RELEASED } from "./released.js";
 export { join, read, reads, runNow, type ReadName, type ReadPlan } from "./reads.js";
 export { runOffThread } from "./readPool.js";

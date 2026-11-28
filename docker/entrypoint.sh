@@ -129,8 +129,15 @@ echo "Running migrations..."
 #
 # MALLOC_ARENA_MAX is deliberately not set: it bounds the per-thread arenas, and the worker's growth
 # was in the main one, where SQLite runs. Arenas and thread stacks together were ~23 MB.
+# The diagnostic lines (`[slow]`, `[stall]`, `[loop]`, `[sql]`) also go to $DATA_DIR/logs/<process>.log,
+# each rotated once at 10 MB (packages/db/src/diagnosticLog.ts). docker logs does not outlive a
+# deploy, and a week of a slow site was the record that kept being lost. Only those lines: a few
+# hundred bytes each, written by processes that already print them. Empty to turn it off.
+export PRIVATE_STOCK_DIAG_LOG_DIR="${PRIVATE_STOCK_DIAG_LOG_DIR-$DATA_DIR/logs}"
+
 echo "Starting worker..."
 (
+    export PRIVATE_STOCK_PROCESS=worker
     export MALLOC_MMAP_THRESHOLD_="${MALLOC_MMAP_THRESHOLD_:-131072}"
     export MALLOC_TRIM_THRESHOLD_="${MALLOC_TRIM_THRESHOLD_:-131072}"
     as_app node --expose-gc apps/worker/dist/index.js
@@ -179,6 +186,7 @@ WORKER_PID=$!
 # $HOSTNAME in its banner and should go on reporting the real one.
 echo "Starting web..."
 (
+    export PRIVATE_STOCK_PROCESS=web
     export PORT="${PRIVATE_STOCK_PORT:-8842}"
     export HOSTNAME="0.0.0.0"
     export UV_THREADPOOL_SIZE="${UV_THREADPOOL_SIZE:-16}"

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { openDatabase, type Db } from "./db.js";
+import { enableSqlTally, openDatabase, takeSqlTally, type Db } from "./db.js";
 
 /**
  * The slow-statement log (§20).
@@ -149,6 +149,30 @@ describe("statement timing", () => {
         ]);
 
         expect(database.prepare(`SELECT count(*) AS n FROM "T"`).pluck().get()).toBe(5);
+
+        database.close();
+    });
+});
+
+describe("the stall log's tally", () => {
+    it("sums every timed statement by its SQL, worst first, and empties on each take", () => {
+        enableSqlTally();
+        takeSqlTally();
+
+        const database = withLogging();
+
+        seed(database);
+        for (let i = 0; i < 3; i += 1) database.prepare(`SELECT * FROM "T"`).all();
+
+        const tally = takeSqlTally(10);
+        const select = tally.top.find((entry) => entry.sql === `SELECT * FROM "T"`);
+
+        expect(select?.count).toBe(3);
+        expect(tally.count).toBeGreaterThanOrEqual(4);
+        expect(tally.top.map((entry) => entry.ms)).toEqual(
+            [...tally.top.map((entry) => entry.ms)].sort((a, b) => b - a)
+        );
+        expect(takeSqlTally().count).toBe(0);
 
         database.close();
     });

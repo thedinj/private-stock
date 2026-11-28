@@ -11652,6 +11652,14 @@ enough. Node serves on one thread and `better-sqlite3` is synchronous, so a hand
 CPU by the worker beside it and a handler doing real work for the same duration are identical
 from outside the process. The first shows as lag; the second does not.
 
+**Lag says that the thread stalled, not on what** (2026-11-28). A cold home page froze the web
+process for 4.7 s with no `[sql]` line: sixty cover lookups of ~80 ms each, none over the
+threshold. So a stall detector ticks every 100 ms and, for a late tick, prints the sum of every
+statement the thread ran in the window, its CPU time (far below the window is a wait on the
+disk), and the requests open, folded by route (`[stall]`, docker/README.md). The lines are also
+kept in `/data/logs`, because `docker logs` did not outlive a deploy and the record of a slow
+week kept being erased by the ship that was meant to fix it.
+
 **The second time the app looked hung, the HAR ruled this section out, and that was the
 finding.** Same symptom — a delete that hung for minutes — but over HTTPS and `h2`, with
 `blocked` at 1 ms on every entry and 2.6–7.2 s of `wait` on endpoints returning a few hundred
