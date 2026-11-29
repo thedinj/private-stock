@@ -145,6 +145,17 @@ export const queryKeys = {
         lookups: () => ["media", "lookup"],
         /** A few items by id, as tiles — the viewer's up-next strip. `ids` comma-joined. */
         lookup: (ids: string) => ["media", "lookup", ids],
+        /**
+         * The rings around one moment (§5e "The jump and the neighbourhood"), in one mode. Under
+         * `media.all()`, so a rating or a tag edit reaches the pips and the tag matches.
+         */
+        neighbourhood: (id: string, atMs: number | null, mode: string) => [
+            "media",
+            "neighbourhood",
+            id,
+            atMs,
+            mode,
+        ],
         count: (filter: FilterParams) => ["media", "count", filter],
         /**
          * The Clips, Stills and All tabs (§14e "What a kind is"): `/api/library`.

@@ -798,6 +798,54 @@ export const mergeTags = (
         return moved;
     })();
 
+export interface SharedTagsRow {
+    mediaId: string;
+    performer: number;
+    source: number;
+    keyword: number;
+}
+
+/**
+ * Items of one kind that share tags with `mediaId`, and how many of each facet (§5e "The jump
+ * and the neighbourhood"): the tag half of a neighbourhood.
+ *
+ * Only the tags this viewer can see count -- the library's and their own -- and only items the
+ * grid would show them: listable, in their libraries, not hidden. Each tag is counted once per
+ * item, so a tag carried both publicly and privately is not two things in common.
+ */
+export const sharingTags = (
+    mediaId: string,
+    kind: string,
+    userId: string,
+    rootIds: string[]
+): SharedTagsRow[] => {
+    if (rootIds.length === 0) return [];
+
+    const roots = rootIds.map(() => "?").join(", ");
+
+    return db
+        .prepare(
+            `SELECT shared."mediaId",
+                    sum(shared."kind" = 'performer') AS "performer",
+                    sum(shared."kind" = 'source') AS "source",
+                    sum(shared."kind" = 'tag') AS "keyword"
+               FROM (SELECT DISTINCT other."mediaId", t."id", t."kind"
+                       FROM "MediaTag" mine
+                       JOIN "Tag" t ON t."id" = mine."tagId"
+                       JOIN "MediaTag" other ON other."tagId" = mine."tagId"
+                      WHERE mine."mediaId" = ?
+                        AND other."mediaId" <> mine."mediaId"
+                        AND (t."ownerId" IS NULL OR t."ownerId" = ?)
+                        AND (mine."userId" IS NULL OR mine."userId" = ?)
+                        AND (other."userId" IS NULL OR other."userId" = ?)) shared
+               JOIN "Media" m ON m."id" = shared."mediaId"
+              WHERE m."listable" = 1 AND m."kind" = ? AND m."listRootId" IN (${roots})
+                AND ${notHiddenSql('shared."mediaId"', "?")}
+              GROUP BY shared."mediaId"`
+        )
+        .all(mediaId, userId, userId, userId, kind, ...rootIds, userId) as SharedTagsRow[];
+};
+
 /**
  * Every tag of a facet, with how many items carry it.
  *

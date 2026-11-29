@@ -79,6 +79,7 @@ export type { VariantRow, UpsertVariantInput } from "./variantRepo.js";
 export type {
     TagRow,
     TagWithCountRow,
+    SharedTagsRow,
     MediaTagRow,
     AssignInput,
     FacetValueRow,

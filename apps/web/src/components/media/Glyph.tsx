@@ -245,6 +245,17 @@ export const ClosestFrameGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/** The neighbourhood (§5e): a frame in the middle, and others in a ring around it. */
+export const NeighbourhoodGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="9" y="9.5" width="6" height="5" rx="1" />
+        <circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 2.6" />
+        <circle cx="12" cy="3.5" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="19.4" cy="16.2" r="1.3" fill="currentColor" stroke="none" />
+        <circle cx="4.6" cy="16.2" r="1.3" fill="currentColor" stroke="none" />
+    </Glyph>
+);
+
 /** A playlist: a list of chosen things. */
 export const ListGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

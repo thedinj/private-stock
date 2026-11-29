@@ -1702,7 +1702,7 @@ the OCR matches and the face matches (§5f); the OCR section already lists that 
   something any address gives, so the jump and the neighbourhood (below) are built for it. What
   stays ruled out is a separate playing mode: both open the ordinary viewer.
 
-### The jump and the neighbourhood (designed 2026-11-29; the jump built, the rings not)
+### The jump and the neighbourhood (designed and built 2026-11-29)
 
 Two ways to walk from the moment on screen, chosen from a round of clickable mockups.
 
@@ -1732,14 +1732,34 @@ the single best match of `like` at the current moment, at its moment, with no gr
   is how alike. A force layout wobbles as it settles, overlaps, and is hard to tap at 44 px.
 - **Where:** a layer over the paused player on a desktop; on a phone a sheet from below, the
   video keeping the top of the screen and level two shown when the sheet is pulled up.
-- **One kind of near at a time,** switched at the top: **Look** (frames, each at its moment),
-  **Tags** (whole videos, nearer the more tags they share and the rarer those tags are — thin
-  while most items have no performer), and **Same performer** (whole videos carrying the centre's
-  performer tags, nearer the more of them they share; visible to everyone, since it reads tags
-  and not faces). Faces were considered for the third mode and cut (2026-11-29): they are
-  administrators only, and the performer tag is what the faces review already produces. Not
-  blended: a look score and a count of shared tags are not on one scale, and "closer" has to
-  mean one thing.
+- **"All" by default, and three single kinds beside it** (reversed 2026-11-29 from "one kind at
+  a time"). The feature is "if you liked that, you might like this", not a measurement, so its
+  default mixes look and tags into one score; **Look**, **Tags** and **Performer** (the room's
+  word for it) are the switch's other three. Performer reads tags, not faces: faces were
+  considered for it and cut, being administrators only, and the performer tag is what the faces
+  review already produces. A centre with no performer greys that one out and says so.
+- **The score** (`packages/core/src/neighbourhood.ts`, the weights its named consts, to tune):
+  `look + 0.8 × shared keywords (at most 2) + 0.4 × shared performer + 0.3 × shared source`,
+  where `look` counts only the best tenth of the library by rank against the centre's moment,
+  from 0 there to 1 at the best match. Rank rather than the raw score because the scores are
+  bunched: random pairs span 0.79-0.99. At most four of the seven on the first ring may be there
+  more for their tags than their look, so "All" never turns into one performer's list; each shows
+  why it is there ("Looks alike", or the facet's name).
+- **Where the weights came from** (measured 2026-11-29 on the production database; the owner
+  agreed ratings could calibrate four constants, since no item's own rating moves it). Among pairs
+  of cellar videos where one is rated 4 or 5, the share where the other is too: 21% at random;
+  30% sharing a performer, whatever the performer's rarity; 48% sharing a keyword, 69% counting
+  the one keyword that is effectively "liked"; ~28% sharing a source, the three disagreeing
+  (7% / 65% / 0%); and 21-23% for look at every closeness, the nearest 0.5% included. A tag
+  weight is about the logarithm of its lift. Look follows the setting, not the taste, so its
+  weight is a choice about what the feature is for: the best look match counts a little more than
+  one shared keyword. Folders, date added, length and orientation said nothing: the library is one
+  flat folder, 98% of it was added on one day, and the last two lifted 1.1-1.3x.
+- **As built:** `GET /api/media/:id/neighbourhood?at=&mode=` (`neighbourhoodService`), keyed
+  `media.neighbourhood`. Candidates are the centre's best 60 by look plus every item sharing a tag
+  it can see (`tagRepo.sharingTags`), scored together. The first ring is read in full for where
+  each matches the centre: seven small reads. The "Neighbourhood" button sits beside Closest
+  frame.
 - **Touching a neighbour re-centres** on it, with a trail of past centres along the edge; that is
   the walk. **Touching the centre watches it**: the rings close and the viewer plays from its
   matching moment. Nothing else is done from the rings — no preview, rating or tagging there.
@@ -1749,8 +1769,8 @@ the single best match of `like` at the current moment, at its moment, with no gr
   membership ignore them, as "Predicting ratings" above requires.
 - **Both leave out duplicate groups**, the centre's and each other's, so a ring is not one video's
   copies.
-- **Level two is scored from the in-memory index only.** Level one is one `like` query (rank, then
-  rescore ~100 items from disk). Asked the same way for each of eight neighbours, level two would
+- **Level two is scored from the in-memory index only.** Each first-ring item is ranked against its
+  nearest representative moment, held in memory, and scored as level one is. Asked the same way for each of eight neighbours, level two would
   be ~800 more reads on the disks that are already the bottleneck (§20); scored against the
   representatives alone it reads nothing, and its moments are the nearest representative's —
   close enough for a frame that is glanced at, and exact once it is re-centred.

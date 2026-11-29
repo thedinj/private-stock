@@ -32,7 +32,12 @@ import { WhoIsThis } from "@/components/faces/WhoIsThis";
 import { MediaNote } from "@/components/media/MediaNote";
 import { FrameStrip } from "@/components/media/FrameStrip";
 import { ViewerKeyTip } from "@/components/KeyTip";
-import { LookAlikeGlyph, SlidersGlyph, TrashGlyph } from "@/components/media/Glyph";
+import {
+    LookAlikeGlyph,
+    NeighbourhoodGlyph,
+    SlidersGlyph,
+    TrashGlyph,
+} from "@/components/media/Glyph";
 import { SectionLabel } from "@/components/media/SectionLabel";
 import {
     isGrand,
@@ -44,6 +49,7 @@ import { ClipBar } from "@/components/media/ClipBar";
 import { ClipStrip } from "@/components/media/ClipStrip";
 import { AddToPlaylist } from "@/components/playlist/AddToPlaylist";
 import { ClosestFrameButton } from "@/components/media/ClosestFrameButton";
+import { Neighbourhood, type NeighbourhoodCentre } from "@/components/media/Neighbourhood";
 import { useCreateClip } from "@/lib/api/reels";
 import { useCaptureFrame } from "@/lib/api/frames";
 import { stageWorkInterval } from "@/lib/api/processing";
@@ -269,7 +275,13 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     /** "Who is this?" open (§5f): it takes the keys as the enlarged frame view does. */
     const [whoIsThisOpen, setWhoIsThisOpen] = useState(false);
     /** A view over the page that owns the keys while it is open. */
-    const overlayOpen = lightboxOpen || whoIsThisOpen;
+    /**
+     * The neighbourhood (§5e): where it was opened from while it is open, and whether the film
+     * was playing then, so closing it carries on. It takes the keys as the frame view does.
+     */
+    const [neighbourhoodFrom, setNeighbourhoodFrom] = useState<NeighbourhoodCentre | null>(null);
+    const resumeAfterNeighbourhood = useRef(false);
+    const overlayOpen = lightboxOpen || whoIsThisOpen || neighbourhoodFrom !== null;
 
     /**
      * Whether the trash confirmation has the keyboard -- for the same reason as the lightbox.
@@ -1185,6 +1197,35 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         router.replace(withReview(itemHref(target.id, target.atMs), reviewCarryRef.current));
     };
 
+    /** The neighbourhood (§5e), around the moment on screen, over the film paused. */
+    const openNeighbourhood = () => {
+        const element = elementRef.current;
+
+        resumeAfterNeighbourhood.current = element !== null && !element.paused;
+        element?.pause();
+        setNeighbourhoodFrom({
+            id: data.id,
+            atMs: data.kind === "video" ? Math.round(positionRef.current) : null,
+            picture: data.coverUrl,
+        });
+    };
+    const closeNeighbourhood = () => {
+        setNeighbourhoodFrom(null);
+        if (resumeAfterNeighbourhood.current) void elementRef.current?.play().catch(() => {});
+    };
+    /** Watching the one in the middle: here at that moment, or there as a jump is. */
+    const watchFromNeighbourhood = (target: { id: string; atMs: number | null }) => {
+        resumeAfterNeighbourhood.current = false;
+        setNeighbourhoodFrom(null);
+
+        if (target.id === data.id) {
+            if (target.atMs !== null) seekAndShow(target.atMs);
+            void elementRef.current?.play().catch(() => {});
+        } else {
+            jumpTo(target);
+        }
+    };
+
     return (
         <Stack gap="lg">
             {/* The way back to *where you were*, not to the front door.
@@ -1557,6 +1598,41 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             positionRef={positionRef}
                             iconOnly={narrow}
                             onJump={jumpTo}
+                        />
+                    )}
+
+                    {/* The neighbourhood (§5e): rings of what is near this moment. */}
+                    {roomRuns("embed") &&
+                        (narrow ? (
+                            <ActionIcon
+                                variant="subtle"
+                                color="gray"
+                                size={TOUCH_TARGET}
+                                onClick={openNeighbourhood}
+                                aria-label="Neighbourhood"
+                                title="What is near this moment"
+                            >
+                                <NeighbourhoodGlyph size={20} />
+                            </ActionIcon>
+                        ) : (
+                            <Button
+                                variant="default"
+                                onClick={openNeighbourhood}
+                                leftSection={<NeighbourhoodGlyph size={16} />}
+                                title="What is near this moment"
+                            >
+                                Neighbourhood
+                            </Button>
+                        ))}
+
+                    {neighbourhoodFrom !== null && (
+                        <Neighbourhood
+                            opened
+                            start={neighbourhoodFrom}
+                            kind={data.kind}
+                            narrow={narrow}
+                            onClose={closeNeighbourhood}
+                            onWatch={watchFromNeighbourhood}
                         />
                     )}
 

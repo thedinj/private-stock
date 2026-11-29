@@ -1,0 +1,156 @@
+// The neighbourhood (§5e): rings of what is near the moment on screen.
+
+// A square field the rings are laid out in, by percentage, so it scales from a phone to a
+// monitor without a second layout.
+.field {
+    position: relative;
+    width: min(100%, 72vh, 720px);
+    aspect-ratio: 1;
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+.lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    stroke: var(--mantine-color-dark-4);
+    stroke-width: 0.25;
+}
+
+.node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    transition: transform var(--ps-dur-brisk, 150ms) var(--ps-ease-out, ease-out);
+
+    &:hover,
+    &:focus-visible {
+        transform: translate(-50%, -50%) scale(1.06);
+    }
+
+    &:focus-visible {
+        outline: none;
+
+        .picture {
+            outline: 2px solid var(--mantine-color-brass-5);
+            outline-offset: 2px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+
+.picture {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 6px;
+    background: var(--ps-ground);
+    border: 1px solid var(--mantine-color-dark-4);
+}
+
+// The middle: what you would watch. Gilt-edged, as the chosen thing is everywhere else.
+.centre {
+    width: 23%;
+
+    .picture {
+        border: 2px solid var(--mantine-color-brass-5);
+    }
+}
+
+.first {
+    width: 15%;
+    min-width: 44px;
+}
+
+.second {
+    width: 10%;
+    min-width: 44px;
+    opacity: 0.85;
+}
+
+.reason {
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+    white-space: nowrap;
+}
+
+.watch {
+    font-size: 11px;
+    color: var(--mantine-color-brass-5);
+    white-space: nowrap;
+}
+
+.pips {
+    display: flex;
+    gap: 2px;
+}
+
+.pip {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--mantine-color-dark-4);
+}
+
+.pipOn {
+    background: var(--mantine-color-oxblood-5);
+}
+
+// The way back: the centres passed through, oldest first.
+.trail {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.crumb {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 4px;
+    border: 1px solid var(--mantine-color-dark-4);
+    background: var(--ps-ground);
+    overflow: hidden;
+    cursor: pointer;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--mantine-color-brass-5);
+        outline-offset: 1px;
+    }
+}
+
+.status {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}

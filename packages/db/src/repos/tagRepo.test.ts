@@ -1023,3 +1023,57 @@ describe("searchByKind", () => {
         ).toEqual([]);
     });
 });
+
+describe("sharingTags", () => {
+    const MEDIA_C = "33333333-0000-4000-8000-000000000000";
+    const tag = (kind: string, name: string, owner: string | null = null) =>
+        tagRepo.ensureTag("cellar", kind, name, owner);
+    const put = (mediaId: string, tagId: string, userId: string | null = null) =>
+        tagRepo.assign({ mediaId, tagId, userId, createdById: USER });
+
+    it("counts what each item has in common, facet by facet", () => {
+        addMedia(MEDIA_C);
+        const jane = tag("performer", "Jane");
+        const studio = tag("source", "Aurora");
+        const beach = tag("tag", "Beach");
+
+        for (const id of [MEDIA_A, MEDIA_B]) put(id, jane);
+        for (const id of [MEDIA_A, MEDIA_B, MEDIA_C]) put(id, beach);
+        for (const id of [MEDIA_A, MEDIA_C]) put(id, studio);
+
+        const rows = tagRepo.sharingTags(MEDIA_A, "video", USER, [ROOT]);
+
+        expect(rows.sort((x, y) => x.mediaId.localeCompare(y.mediaId))).toEqual([
+            { mediaId: MEDIA_B, performer: 1, source: 0, keyword: 1 },
+            { mediaId: MEDIA_C, performer: 0, source: 1, keyword: 1 },
+        ]);
+    });
+
+    it("leaves out somebody else's private tags", () => {
+        const theirs = tag("tag", "Mine", OTHER_USER);
+
+        put(MEDIA_A, theirs, OTHER_USER);
+        put(MEDIA_B, theirs, OTHER_USER);
+
+        expect(tagRepo.sharingTags(MEDIA_A, "video", USER, [ROOT])).toEqual([]);
+        expect(tagRepo.sharingTags(MEDIA_A, "video", OTHER_USER, [ROOT])).toHaveLength(1);
+    });
+
+    it("leaves out items outside the viewer's libraries and items they hid", () => {
+        const jane = tag("performer", "Jane");
+
+        put(MEDIA_A, jane);
+        put(MEDIA_B, jane);
+
+        expect(tagRepo.sharingTags(MEDIA_A, "video", USER, ["elsewhere"])).toEqual([]);
+
+        sharedDb
+            .prepare(
+                `INSERT INTO "UserMedia" ("userId", "mediaId", "hidden", "updatedAt")
+                 VALUES (?, ?, 1, CURRENT_TIMESTAMP)`
+            )
+            .run(USER, MEDIA_B);
+
+        expect(tagRepo.sharingTags(MEDIA_A, "video", USER, [ROOT])).toEqual([]);
+    });
+});

@@ -24,7 +24,7 @@ import {
     type VectorFile,
 } from "@private-stock/core";
 import { encodeLookText, loadConfig } from "@private-stock/core/server";
-import { dupeRepo, mediaRepo } from "@private-stock/db";
+import { dupeRepo, mediaRepo, type MediaListRow } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
@@ -222,27 +222,30 @@ const rescore = (
 export const CLOSEST_RESCORE_COUNT = 20;
 
 /** These items and every member of every duplicate group they are in (§10). */
-const withCopies = (mediaIds: string[]): Set<string> => {
+export const withCopies = (mediaIds: string[]): Set<string> => {
     const groups = dupeRepo.groupsContaining(mediaIds).map((group) => group.id);
 
     return new Set([...mediaIds, ...dupeRepo.membersOf(groups).map((member) => member.mediaId)]);
 };
 
+export interface MomentRanking {
+    source: MediaListRow;
+    /** The moment asked about, in ms; null for a photograph. */
+    atMs: number | null;
+    vector: Float32Array;
+    ranking: LookRanking;
+}
+
 /**
- * "Closest frame" (§5e "The jump and the neighbourhood"): the single best match for a moment of
- * an item, in another item of the same kind that the viewer can see.
- *
- * Leaves out the item's own copies, or it would open the re-encode every time, and everywhere in
- * `skipIds` with their copies, or a second press would go straight back: B's nearest frame is
- * usually in A. Ranked as a "more like this" is, and the ranking is shared with one, but only the
- * best `CLOSEST_RESCORE_COUNT` are read in full.
+ * Every item ranked by how much it looks like a moment of `mediaId`, which this viewer must be
+ * able to see and which must have been embedded. Shared with "More like this" through the
+ * ranking cache, so a jump or a neighbourhood after one costs no second ranking.
  */
-export const closestFrame = (
+export const rankMoment = (
     mediaId: string,
     atMs: number | null,
-    skipIds: string[],
     auth: AuthContext
-): ClosestFrame => {
+): MomentRanking => {
     const [source] = mediaRepo.listByIds([mediaId], auth.userId, auth.accessibleRootIds);
 
     if (source === undefined) {
@@ -263,15 +266,58 @@ export const closestFrame = (
     const index = currentLookIndex(logPath(dataDir));
     const key = lookKey({ like: at === null ? mediaId : `${mediaId}@${at}` });
     const ranking = rankings.get(`${key}|${index.version}`, () => rankLook(index.entries, vector));
-    const excluded = withCopies([mediaId, ...skipIds]);
-    const query = mediaQuerySchema.parse({ kind: source.kind });
-    const candidates: string[] = [];
 
-    for (
-        let start = 0;
-        start < ranking.order.length && candidates.length < CLOSEST_RESCORE_COUNT;
-        start += SLICE
-    ) {
+    return { source, atMs: at, vector, ranking };
+};
+
+/**
+ * Every item ranked against one of `mediaId`'s representative moments -- the one nearest `atMs`
+ * -- read from the index in memory rather than the item's file: the second ring of a
+ * neighbourhood, which must not cost a disk read per node (§5e). Null for an item not in it.
+ */
+export const rankRepresentative = (mediaId: string, atMs: number | null): LookRanking | null => {
+    const { dataDir } = loadConfig();
+    const index = currentLookIndex(logPath(dataDir));
+    const position = index.positions.get(mediaId);
+
+    if (position === undefined) return null;
+
+    const entry = index.entries[position];
+    let chosen = 0;
+
+    if (atMs !== null) {
+        for (let i = 1; i < entry.atMs.length; i += 1) {
+            if (Math.abs(entry.atMs[i] - atMs) < Math.abs(entry.atMs[chosen] - atMs)) chosen = i;
+        }
+    }
+
+    const at = entry.atMs[chosen];
+
+    return rankings.get(`rep|${mediaId}@${at}|${index.version}`, () => {
+        const values = entry.values.subarray(chosen * EMBED_DIMS, (chosen + 1) * EMBED_DIMS);
+
+        return rankLook(
+            index.entries,
+            normaliseVector(dequantize({ values, scale: entry.scales[chosen] }))
+        );
+    });
+};
+
+/**
+ * The best `count` items of a ranking, in its order, that are of `kind`, that this viewer can
+ * see, and that are not `excluded`.
+ */
+export const bestByLook = (
+    ranking: LookRanking,
+    kind: MediaKind,
+    excluded: Set<string>,
+    count: number,
+    auth: AuthContext
+): string[] => {
+    const query = mediaQuerySchema.parse({ kind });
+    const found: string[] = [];
+
+    for (let start = 0; start < ranking.order.length && found.length < count; start += SLICE) {
         const ids = [...ranking.order.subarray(start, start + SLICE)]
             .map((position) => ranking.entries[position].mediaId)
             .filter((id) => !excluded.has(id));
@@ -283,9 +329,39 @@ export const closestFrame = (
 
         // In the ranking's order, which `matchingIds` does not promise to keep.
         for (const id of ids) {
-            if (allowed.has(id) && candidates.length < CLOSEST_RESCORE_COUNT) candidates.push(id);
+            if (allowed.has(id) && found.length < count) found.push(id);
         }
     }
+
+    return found;
+};
+
+/** Where in an item its best match for a vector is, read from its file: null without one. */
+export const matchedMoment = (mediaId: string, vector: Float32Array): number | null => {
+    const scored = rescore(loadConfig().dataDir, mediaId, vector);
+
+    return scored === null || scored.atMs < 0 ? null : scored.atMs;
+};
+
+/**
+ * "Closest frame" (§5e "The jump and the neighbourhood"): the single best match for a moment of
+ * an item, in another item of the same kind that the viewer can see.
+ *
+ * Leaves out the item's own copies, or it would open the re-encode every time, and everywhere in
+ * `skipIds` with their copies, or a second press would go straight back: B's nearest frame is
+ * usually in A. Ranked as a "more like this" is, and the ranking is shared with one, but only the
+ * best `CLOSEST_RESCORE_COUNT` are read in full.
+ */
+export const closestFrame = (
+    mediaId: string,
+    atMs: number | null,
+    skipIds: string[],
+    auth: AuthContext
+): ClosestFrame => {
+    const { source, vector, ranking } = rankMoment(mediaId, atMs, auth);
+    const { dataDir } = loadConfig();
+    const excluded = withCopies([mediaId, ...skipIds]);
+    const candidates = bestByLook(ranking, source.kind, excluded, CLOSEST_RESCORE_COUNT, auth);
 
     let best: { id: string; score: number; atMs: number } | null = null;
 
