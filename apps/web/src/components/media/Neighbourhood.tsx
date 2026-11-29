@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Drawer, Group, Loader, Modal, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Drawer, Loader, Modal, SegmentedControl, Stack, Text } from "@mantine/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import {
@@ -228,7 +228,7 @@ export const Neighbourhood: React.FC<Props> = ({
         ]);
 
     const body = (
-        <Stack gap="sm">
+        <Stack gap="sm" w="100%">
             <SegmentedControl
                 value={mode}
                 onChange={(value) => setMode(neighbourhoodModeSchema.parse(value))}
@@ -310,13 +310,11 @@ export const Neighbourhood: React.FC<Props> = ({
             title="Neighbourhood"
             padding="sm"
         >
-            {body}
+            <div className={classes.sheet}>{body}</div>
         </Drawer>
     ) : (
-        <Modal opened={opened} onClose={onClose} title="Neighbourhood" size="auto" centered>
-            <Group justify="center" miw="min(80vw, 760px)">
-                {body}
-            </Group>
+        <Modal opened={opened} onClose={onClose} title="Neighbourhood" fullScreen>
+            <div className={classes.desktop}>{body}</div>
         </Modal>
     );
 };

@@ -1,10 +1,25 @@
 // The neighbourhood (§5e): rings of what is near the moment on screen.
 
+// Where it is shown, and how much of the height its own controls take: the title, the mode
+// switch and the trail. The field is the largest square that fits in what is left.
+.desktop {
+    --nb-height: 100dvh;
+    --nb-chrome: 190px;
+    max-width: 1400px;
+    margin-inline: auto;
+}
+
+.sheet {
+    --nb-height: 85dvh;
+    --nb-chrome: 170px;
+}
+
 // A square field the rings are laid out in, by percentage, so it scales from a phone to a
 // monitor without a second layout.
 .field {
     position: relative;
-    width: min(100%, 72vh, 720px);
+    width: min(100%, calc(var(--nb-height, 100dvh) - var(--nb-chrome, 190px)));
+    min-width: 280px;
     aspect-ratio: 1;
     max-width: 100%;
     margin-inline: auto;
@@ -84,7 +99,7 @@
 }
 
 .reason {
-    font-size: 10px;
+    font-size: clamp(10px, 1.1vmin, 13px);
     line-height: 1.2;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -93,7 +108,7 @@
 }
 
 .watch {
-    font-size: 11px;
+    font-size: clamp(11px, 1.3vmin, 15px);
     color: var(--mantine-color-brass-5);
     white-space: nowrap;
 }

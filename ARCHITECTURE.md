@@ -1730,8 +1730,9 @@ the single best match of `like` at the current moment, at its moment, with no gr
 - **Rings, not a force layout.** This frame in the middle, its nearest six to eight on the first
   ring, each one's own best two or three fanned behind it on the second. Distance from the centre
   is how alike. A force layout wobbles as it settles, overlaps, and is hard to tap at 44 px.
-- **Where:** a layer over the paused player on a desktop; on a phone a sheet from below, the
-  video keeping the top of the screen and level two shown when the sheet is pulled up.
+- **Where:** a full-screen layer over the paused player on a desktop, the rings the largest
+  square the window fits (a centred modal sized to its content was comically small); on a phone
+  a sheet from below, the video keeping the top of the screen.
 - **"All" by default, and three single kinds beside it** (reversed 2026-11-29 from "one kind at
   a time"). The feature is "if you liked that, you might like this", not a measurement, so its
   default mixes look and tags into one score; **Look**, **Tags** and **Performer** (the room's
