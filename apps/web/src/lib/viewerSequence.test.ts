@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PAGE_SIZE } from "./libraryQuery";
 import {
     adjacentPagesNeeded,
+    detourNeighbours,
     neighbours,
     pageOfId,
     pickHeldPage,
@@ -209,5 +210,25 @@ describe("upcomingIds", () => {
 
     it("is the start of the page for an item carried in before it", () => {
         expect(upcomingIds(["a", "b", "c"], undefined, "z", 2, true)).toEqual(["a", "b"]);
+    });
+});
+
+describe("detourNeighbours", () => {
+    const pageIds = ["a", "b", "c"];
+
+    it("goes back to the item jumped from, and on to what followed it", () => {
+        const from = neighbours({ pageIds, page: 0, currentId: "b" });
+
+        expect(detourNeighbours(from, pageIds, "b")).toEqual({
+            previousId: "b",
+            nextId: "c",
+            position: null,
+        });
+    });
+
+    it("has no way back once the item jumped from has left the page", () => {
+        const from = neighbours({ pageIds, page: 0, currentId: "gone" });
+
+        expect(detourNeighbours(from, pageIds, "gone").previousId).toBeNull();
     });
 });

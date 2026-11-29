@@ -23,7 +23,7 @@ import {
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 
-import { tailStartMs } from "@private-stock/core";
+import { tailStartMs, type ClosestFrame } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
 import { MediaDetailsDrawer } from "@/components/media/MediaDetailsDrawer";
@@ -43,6 +43,7 @@ import {
 import { ClipBar } from "@/components/media/ClipBar";
 import { ClipStrip } from "@/components/media/ClipStrip";
 import { AddToPlaylist } from "@/components/playlist/AddToPlaylist";
+import { ClosestFrameButton } from "@/components/media/ClosestFrameButton";
 import { useCreateClip } from "@/lib/api/reels";
 import { useCaptureFrame } from "@/lib/api/frames";
 import { stageWorkInterval } from "@/lib/api/processing";
@@ -70,7 +71,9 @@ import {
     readCarried,
     readReturn,
     rememberCarried,
+    rememberDetour,
     rememberReturnTo,
+    type Carried,
     returnAtPage,
     returnLabel,
 } from "@/lib/returnTo";
@@ -153,18 +156,18 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     const [returnTo, setReturnTo] = useState<string | null>(() =>
         typeof window === "undefined" ? null : readReturn()
     );
-    const [carriedId, setCarriedId] = useState<string | null>(() =>
+    const [carried, setCarried] = useState<Carried | null>(() =>
         typeof window === "undefined" ? null : readCarried(returnTo)
     );
     const carry = useCallback((href: string, itemId: string) => {
         rememberCarried(href, itemId);
         setReturnTo(href);
-        setCarriedId(itemId);
+        setCarried({ itemId, afterId: null });
     }, []);
 
     /** While casting, the set is held a page ahead, for the TV's queue (§11). */
     const casting = useCast()?.connected ?? false;
-    const sequence = useViewerSequence(returnTo, id, carriedId, casting);
+    const sequence = useViewerSequence(returnTo, id, carried, casting);
 
     /** Opened by a private screening (§14h), which offers "Fits" on the bar. */
     const screening =
@@ -1165,6 +1168,23 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             }).toString()}`
         );
 
+    /**
+     * "Closest frame" (§5e "The jump and the neighbourhood"): on to the best match, keeping the
+     * set you came from. The item jumped to is not in it, so it stands just after the item the
+     * jumps started from -- Previous goes back there, Next carries on with the set. Replaced, as
+     * stepping is, so the back link still means the grid.
+     */
+    const jumpTo = (target: NonNullable<ClosestFrame["match"]>) => {
+        const from = carried?.itemId === id && carried.afterId !== null ? carried.afterId : id;
+
+        if (returnTo) {
+            rememberDetour(returnTo, target.id, from);
+            setCarried({ itemId: target.id, afterId: from });
+        }
+
+        router.replace(withReview(itemHref(target.id, target.atMs), reviewCarryRef.current));
+    };
+
     return (
         <Stack gap="lg">
             {/* The way back to *where you were*, not to the front door.
@@ -1529,6 +1549,16 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                                 More like this
                             </Button>
                         ))}
+
+                    {roomRuns("embed") && (
+                        <ClosestFrameButton
+                            mediaId={data.id}
+                            kind={data.kind}
+                            positionRef={positionRef}
+                            iconOnly={narrow}
+                            onJump={jumpTo}
+                        />
+                    )}
 
                     {/* Who is this? (§5f): this frame's faces, found across the library.
                         Administrators', as every face surface is; a film's, being a moment. It

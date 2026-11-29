@@ -14,9 +14,10 @@ import { BACKGROUND } from "./api/background";
 import { api } from "./api/client";
 import { PAGE_SIZE, effectiveSort, parseView, viewToRequestParams } from "./libraryQuery";
 import { parsePlaylistView, playlistIdFromPath } from "./playlistView";
-import { pathOf, readShelf } from "./returnTo";
+import { pathOf, readShelf, type Carried } from "./returnTo";
 import {
     adjacentPagesNeeded,
+    detourNeighbours,
     neighbours,
     pageOfId,
     pickHeldPage,
@@ -376,8 +377,10 @@ const parseSet = (returnTo: string): ViewerSet | null => {
 };
 
 /**
- * `carriedId` is an item put in front of a new set rather than found in it (§14h, "Turning the
- * screen"): while it is the item on screen and absent from the set, Next is the set's top.
+ * `carried` is an item on screen that is not in the set. Put in front of a new set (§14h,
+ * "Turning the screen"), Next is the set's top. Jumped to from one of its items (§5e "The jump
+ * and the neighbourhood"), it stands just after that item: Previous goes back to it and Next is
+ * what followed it.
  *
  * `deep` is a TV queue being fed from this set (§11): the next page is held from the start
  * rather than only on the last item of this one, so the queue reaches about a page ahead.
@@ -385,7 +388,7 @@ const parseSet = (returnTo: string): ViewerSet | null => {
 export const useViewerSequence = (
     returnTo: string | null,
     currentId: string,
-    carriedId: string | null = null,
+    carried: Carried | null = null,
     deep = false
 ): Sequence => {
     const queryClient = useQueryClient();
@@ -407,7 +410,15 @@ export const useViewerSequence = (
     }
 
     const set = parsed.current.set;
-    const carried = carriedId !== null && carriedId === currentId;
+    const onScreen = carried !== null && carried.itemId === currentId ? carried : null;
+    /** Carried in before the top of a new set (§14h). */
+    const atTop = onScreen !== null && onScreen.afterId === null;
+    /**
+     * Jumped to from an item of the set (§5e): it stands where that item stood, so the set is
+     * walked from there, and Previous is that item.
+     */
+    const detourFrom = onScreen?.afterId ?? null;
+    const placeId = detourFrom ?? currentId;
     const enabled = set !== null;
     const page = set?.page ?? 0;
 
@@ -453,7 +464,7 @@ ${returnTo ?? ""}`;
                   current.data,
                   current.data !== undefined && !current.isFetching,
                   remembered.get(JSON.stringify(currentPage.queryKey)),
-                  currentId
+                  placeId
               );
 
         if (picked) {
@@ -466,7 +477,7 @@ ${returnTo ?? ""}`;
     const pageSize = set?.kind === "library" ? set.pageSize : PAGE_SIZE;
 
     const needed = hold.current
-        ? adjacentPagesNeeded(hold.current.ids, page, currentId, hold.current.hasMore)
+        ? adjacentPagesNeeded(hold.current.ids, page, placeId, hold.current.hasMore)
         : { previous: false, next: false };
     const wantNext = needed.next || (deep && hold.current?.hasMore === true);
 
@@ -519,7 +530,7 @@ ${returnTo ?? ""}`;
     const previousPageIds = hold.previous?.ids.filter((id) => !inPage.has(id));
     const nextPageIds = hold.next?.ids.filter((id) => !inPage.has(id));
 
-    const ahead = upcomingIds(pageIds, nextPageIds, currentId, UPCOMING, carried);
+    const ahead = upcomingIds(pageIds, nextPageIds, placeId, UPCOMING, atTop);
 
     /**
      * The up-next tiles. A playlist's or a shelf's pages carry them; a library's are ids, so
@@ -553,7 +564,8 @@ ${returnTo ?? ""}`;
     }
 
     const pages = { pageIds, page, previousPageIds, nextPageIds };
-    const near = neighbours({ ...pages, currentId, pageSize, carried });
+    const walked = neighbours({ ...pages, currentId: placeId, pageSize, carried: atTop });
+    const near = detourFrom === null ? walked : detourNeighbours(walked, pageIds, detourFrom);
     const total = set.kind === "library" ? null : (hold.current.total ?? null);
 
     return {
@@ -568,7 +580,7 @@ ${returnTo ?? ""}`;
                 : near.position,
         total,
         upcomingIds: ahead,
-        castAheadIds: upcomingIds(pageIds, nextPageIds, currentId, CAST_AHEAD, carried),
+        castAheadIds: upcomingIds(pageIds, nextPageIds, placeId, CAST_AHEAD, atTop),
         upcoming: ahead
             .map((id) => tiles.get(id))
             .filter((item): item is MediaListItem => item !== undefined),

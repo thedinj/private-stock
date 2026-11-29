@@ -16,13 +16,15 @@ import {
     normaliseVector,
     parseLookFrame,
     quantizedSimilarity,
+    mediaQuerySchema,
     vectorFileRelPath,
+    type ClosestFrame,
     type MediaKind,
     type MediaQuery,
     type VectorFile,
 } from "@private-stock/core";
 import { encodeLookText, loadConfig } from "@private-stock/core/server";
-import { mediaRepo } from "@private-stock/db";
+import { dupeRepo, mediaRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
@@ -211,6 +213,93 @@ const rescore = (
     }
 
     return best;
+};
+
+/**
+ * How many of the first pass's best are read in full for a jump. A jump wants one item, not a
+ * list, so it reads a fifth of what a list does: on cold disks each is a seek (§20).
+ */
+export const CLOSEST_RESCORE_COUNT = 20;
+
+/** These items and every member of every duplicate group they are in (§10). */
+const withCopies = (mediaIds: string[]): Set<string> => {
+    const groups = dupeRepo.groupsContaining(mediaIds).map((group) => group.id);
+
+    return new Set([...mediaIds, ...dupeRepo.membersOf(groups).map((member) => member.mediaId)]);
+};
+
+/**
+ * "Closest frame" (§5e "The jump and the neighbourhood"): the single best match for a moment of
+ * an item, in another item of the same kind that the viewer can see.
+ *
+ * Leaves out the item's own copies, or it would open the re-encode every time, and everywhere in
+ * `skipIds` with their copies, or a second press would go straight back: B's nearest frame is
+ * usually in A. Ranked as a "more like this" is, and the ranking is shared with one, but only the
+ * best `CLOSEST_RESCORE_COUNT` are read in full.
+ */
+export const closestFrame = (
+    mediaId: string,
+    atMs: number | null,
+    skipIds: string[],
+    auth: AuthContext
+): ClosestFrame => {
+    const [source] = mediaRepo.listByIds([mediaId], auth.userId, auth.accessibleRootIds);
+
+    if (source === undefined) {
+        throw new NotFoundError("Media not found");
+    }
+
+    const { dataDir } = loadConfig();
+    const file = readVectors(dataDir, mediaId);
+
+    if (file === null || file.vectors.length === 0 || file.dims !== EMBED_DIMS) {
+        throw new ConflictError(
+            "This item has not been looked at yet, so there is nothing to compare it with."
+        );
+    }
+
+    const at = source.kind === "video" ? atMs : null;
+    const vector = momentVector(file, at);
+    const index = currentLookIndex(logPath(dataDir));
+    const key = lookKey({ like: at === null ? mediaId : `${mediaId}@${at}` });
+    const ranking = rankings.get(`${key}|${index.version}`, () => rankLook(index.entries, vector));
+    const excluded = withCopies([mediaId, ...skipIds]);
+    const query = mediaQuerySchema.parse({ kind: source.kind });
+    const candidates: string[] = [];
+
+    for (
+        let start = 0;
+        start < ranking.order.length && candidates.length < CLOSEST_RESCORE_COUNT;
+        start += SLICE
+    ) {
+        const ids = [...ranking.order.subarray(start, start + SLICE)]
+            .map((position) => ranking.entries[position].mediaId)
+            .filter((id) => !excluded.has(id));
+        const allowed = new Set(
+            mediaRepo
+                .matchingIds(query, auth.userId, auth.accessibleRootIds, ids)
+                .map((row) => row.id)
+        );
+
+        // In the ranking's order, which `matchingIds` does not promise to keep.
+        for (const id of ids) {
+            if (allowed.has(id) && candidates.length < CLOSEST_RESCORE_COUNT) candidates.push(id);
+        }
+    }
+
+    let best: { id: string; score: number; atMs: number } | null = null;
+
+    for (const id of candidates) {
+        const scored = rescore(dataDir, id, vector);
+
+        if (scored !== null && (best === null || scored.score > best.score)) {
+            best = { id, ...scored };
+        }
+    }
+
+    return {
+        match: best === null ? null : { id: best.id, atMs: best.atMs >= 0 ? best.atMs : null },
+    };
 };
 
 export interface LookOrder {

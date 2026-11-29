@@ -1696,7 +1696,64 @@ the OCR matches and the face matches (§5f); the OCR section already lists that 
   six that could be tagged as one, for either model. A pile that needs picking through costs more
   than tagging its members one at a time.
 - **A separate voyage mode.** A drift through the library by similarity reduces to tasting a `like`
-  set, which the addresses above already give.
+  set, which the addresses above already give. **Half reversed 2026-11-29:** a `like` set is a
+  star — every item is measured against the one starting frame, so the fortieth still resembles
+  where it began — and a walk is a path, each step measured from the last. A path is not
+  something any address gives, so the jump and the neighbourhood (below) are built for it. What
+  stays ruled out is a separate playing mode: both open the ordinary viewer.
+
+### The jump and the neighbourhood (designed 2026-11-29; the jump built, the rings not)
+
+Two ways to walk from the moment on screen, chosen from a round of clickable mockups.
+
+**Closest frame** — its own button on the viewer's bar, beside "More like this". One press opens
+the single best match of `like` at the current moment, at its moment, with no grid in between.
+
+- It leaves out the item's own duplicate group (§10), or it would open the re-encode every time.
+- It leaves out everywhere it has already jumped to while the viewer is open, with their copies,
+  or a second press would ping-pong: B's nearest frame is usually back in A. Pressed again and
+  again it is a walk.
+- Same kind only — a video's moment jumps to a video — and only what this room can see.
+- **As built:** `GET /api/media/:id/closest?at=&skip=` (`lookService.closestFrame`). It shares
+  "More like this"'s ranking cache, and reads in full only the best 20 the first pass found, not
+  100: it wants one item, and each read is a seek on cold disks. The button spins while it asks,
+  and says so in a note when nothing is left or the item has not been embedded.
+- **The set behind the viewer is unchanged.** The item jumped to is not in it, so it is
+  _carried_ (§14h's mechanism, given an `afterId`): it stands just after the item the jumps
+  started from, so Previous goes back there and Next carries on with the set as though no jump
+  had happened. Every jump in a run stands after that same first item. Replaced in the history,
+  as stepping is, so the back link still returns to the grid (§14b); the trail is not in the
+  history.
+
+**The neighbourhood** — rings around the moment on screen.
+
+- **Rings, not a force layout.** This frame in the middle, its nearest six to eight on the first
+  ring, each one's own best two or three fanned behind it on the second. Distance from the centre
+  is how alike. A force layout wobbles as it settles, overlaps, and is hard to tap at 44 px.
+- **Where:** a layer over the paused player on a desktop; on a phone a sheet from below, the
+  video keeping the top of the screen and level two shown when the sheet is pulled up.
+- **One kind of near at a time,** switched at the top: **Look** (frames, each at its moment),
+  **Tags** (whole videos, nearer the more tags they share and the rarer those tags are — thin
+  while most items have no performer), and **Same performer** (whole videos carrying the centre's
+  performer tags, nearer the more of them they share; visible to everyone, since it reads tags
+  and not faces). Faces were considered for the third mode and cut (2026-11-29): they are
+  administrators only, and the performer tag is what the faces review already produces. Not
+  blended: a look score and a count of shared tags are not on one scale, and "closer" has to
+  mean one thing.
+- **Touching a neighbour re-centres** on it, with a trail of past centres along the edge; that is
+  the walk. **Touching the centre watches it**: the rings close and the viewer plays from its
+  matching moment. Nothing else is done from the rings — no preview, rating or tagging there.
+- **Next and Previous keep the set you came from.** The neighbourhood is a detour from a set,
+  not a new one.
+- **Ratings are shown, not used:** the viewer's own rating under each frame. Position, order and
+  membership ignore them, as "Predicting ratings" above requires.
+- **Both leave out duplicate groups**, the centre's and each other's, so a ring is not one video's
+  copies.
+- **Level two is scored from the in-memory index only.** Level one is one `like` query (rank, then
+  rescore ~100 items from disk). Asked the same way for each of eight neighbours, level two would
+  be ~800 more reads on the disks that are already the bottleneck (§20); scored against the
+  representatives alone it reads nothing, and its moments are the nearest representative's —
+  close enough for a frame that is glanced at, and exact once it is re-centred.
 
 ### Deferred
 

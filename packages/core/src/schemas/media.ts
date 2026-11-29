@@ -548,6 +548,33 @@ export const mediaIdsResponseSchema = mediaListResponseSchema
 export type MediaIdsResponse = z.infer<typeof mediaIdsResponseSchema>;
 
 /**
+ * "Closest frame" (§5e "The jump and the neighbourhood"): the one best match for a moment, in
+ * another item of the same kind. `skip` is everywhere this visit has already jumped to, so
+ * pressing again walks on rather than going back.
+ */
+export const closestFrameQuerySchema = z.object({
+    at: z.coerce.number().int().min(0).optional(),
+    skip: z
+        .string()
+        .optional()
+        .transform((raw) => (raw ? raw.split(",").filter(Boolean) : []))
+        .pipe(z.array(z.string().regex(/^[\w-]{1,64}$/)).max(200)),
+});
+export type ClosestFrameQuery = z.infer<typeof closestFrameQuerySchema>;
+
+export const closestFrameSchema = z.object({
+    /** Null when nothing is left to jump to: everything alike has been visited, or is a copy. */
+    match: z
+        .object({
+            id: z.string(),
+            /** Where it matched, for a video; null for a photograph. */
+            atMs: z.number().int().nullable(),
+        })
+        .nullable(),
+});
+export type ClosestFrame = z.infer<typeof closestFrameSchema>;
+
+/**
  * Items the grid already shows, asked about again (§13b).
  *
  * The library grid does not refetch its page when the live feed says something changed --

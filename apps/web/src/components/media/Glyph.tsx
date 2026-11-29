@@ -235,6 +235,16 @@ export const LookAlikeGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/** "Closest frame" (§5e): a frame, and a leap to the one most like it. */
+export const ClosestFrameGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3" y="11" width="9" height="7.5" rx="1.5" />
+        <rect x="14.5" y="5.5" width="6.5" height="5.5" rx="1.2" />
+        <path d="M6.5 8.5c1.5-3 4.5-4.5 7-3.8" />
+        <path d="M11.8 3.6l1.9 1.1-1.1 1.9" />
+    </Glyph>
+);
+
 /** A playlist: a list of chosen things. */
 export const ListGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

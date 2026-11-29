@@ -86,23 +86,48 @@ export const rememberCarried = (href: string, itemId: string): void => {
     rememberReturnTo(href);
 
     try {
-        sessionStorage.setItem(CARRIED_KEY, JSON.stringify({ href, itemId }));
+        sessionStorage.setItem(CARRIED_KEY, JSON.stringify({ href, itemId, afterId: null }));
     } catch {
         // The item plays on; it simply has no next until the next deal.
     }
 };
 
-const carriedSchema = z.object({ href: z.string(), itemId: z.string() });
+/**
+ * An item jumped to from one in the set (§5e "The jump and the neighbourhood"): it is not in the
+ * set, and stands just after the item the jump left, so Previous goes back there and Next carries
+ * on with the set as though the jump had not happened.
+ *
+ * The address is left as it is -- not recorded again, which would forget a shelf's snapshot --
+ * and only the carried item is written beside it.
+ */
+export const rememberDetour = (href: string, itemId: string, afterId: string): void => {
+    try {
+        sessionStorage.setItem(CARRIED_KEY, JSON.stringify({ href, itemId, afterId }));
+    } catch {
+        // The jump still opens; the item simply has no next.
+    }
+};
+
+const carriedSchema = z.object({
+    href: z.string(),
+    itemId: z.string(),
+    /** The set's item it stands after; null for one carried in before the top. */
+    afterId: z.string().nullable().default(null),
+});
+
+export type Carried = Omit<z.infer<typeof carriedSchema>, "href">;
 
 /** The item carried into `returnTo`'s set, or null when the recording carried none. */
-export const readCarried = (returnTo: string | null): string | null => {
+export const readCarried = (returnTo: string | null): Carried | null => {
     if (!returnTo) return null;
 
     try {
         const raw = sessionStorage.getItem(CARRIED_KEY);
         const parsed = raw ? carriedSchema.safeParse(JSON.parse(raw)) : null;
 
-        return parsed?.success && parsed.data.href === returnTo ? parsed.data.itemId : null;
+        return parsed?.success && parsed.data.href === returnTo
+            ? { itemId: parsed.data.itemId, afterId: parsed.data.afterId }
+            : null;
     } catch {
         return null;
     }

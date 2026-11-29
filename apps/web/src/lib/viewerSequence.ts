@@ -112,6 +112,24 @@ export const neighbours = ({
 };
 
 /**
+ * The neighbours of an item jumped to from `fromId` (§5e "The jump and the neighbourhood"),
+ * given `fromId`'s own.
+ *
+ * It is not in the set, and stands just after the item the jumps started from: Next is what
+ * followed that item, and Previous is that item, the way back. No position, since it holds no
+ * place in the set -- and no Previous if the item it left is no longer on the page held.
+ */
+export const detourNeighbours = (
+    fromNeighbours: Neighbours,
+    pageIds: string[],
+    fromId: string
+): Neighbours => ({
+    previousId: pageIds.includes(fromId) ? fromId : null,
+    nextId: fromNeighbours.nextId,
+    position: null,
+});
+
+/**
  * Which page of the set `id` is on, among the pages held — or null when none of them has it.
  *
  * Asked as the viewer steps, so the recorded address can follow it onto the next page: without
