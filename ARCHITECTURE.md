@@ -12710,9 +12710,12 @@ ahead of them -- which is what had been happening the other way round.
 
 - **Where the pages are** comes from `dbstat` on a reader thread (`pageRepo.pagesOf`), one
   b-tree at a time by name -- a `dbstat` query it cannot match by name walks the whole file.
-  Asking reads every page, so finding the layout is itself a warm-up; it is redone every half
-  hour.
-- **In between**, the byte ranges are read with plain file reads, a megabyte at a time, gaps of
+  Asking reads every page, and holds a reader for as long as that takes; it is redone every half
+  hour, and only ever after the known runs have been read (below). The first version found the
+  layout first: on the morning's first visit after a night of playback that was 14 s cold on a
+  reader, and Home waited 6.2 s for the other one (2026-11-29). Read first, the old runs leave
+  `dbstat` a warm file; only the first pass after a start has none to read.
+- **Every pass** reads the byte ranges with plain file reads, a megabyte at a time, gaps of
   up to 16 pages read through. No reader thread is held and only one read is ever queued, so a
   video's reads are never behind more than a megabyte of it.
 - A pass that took over 250 ms -- the pages had been evicted -- logs `[warm] … MB in … runs,

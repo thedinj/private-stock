@@ -176,6 +176,13 @@ export const lookupMedia = (ids: string[], auth: AuthContext): MediaLookupRespon
     items: toListPage(mediaRepo.listByIds(ids, auth.userId, auth.accessibleRootIds), auth.userId),
 });
 
+/** `lookupMedia`'s items as a read plan, for a caller reading off the thread (§20). */
+export function* lookupMediaReads(ids: string[], auth: AuthContext): ReadPlan<MediaListItem[]> {
+    const rows = yield* read("listByIds", ids, auth.userId, auth.accessibleRootIds);
+
+    return yield* listPage(rows, auth.userId);
+}
+
 /**
  * A look's moments with a picture of each: the centre square of the sprite tile nearest it (§5e).
  *

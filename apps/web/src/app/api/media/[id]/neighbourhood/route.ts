@@ -24,7 +24,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
             Object.fromEntries(new URL(request.url).searchParams)
         );
 
-        return NextResponse.json(neighbourhood(id, query.at ?? null, query.mode, auth));
+        return NextResponse.json(
+            await neighbourhood(id, query.at ?? null, query.mode, auth, request.signal)
+        );
     } catch (error) {
         return toErrorResponse(error, request);
     }

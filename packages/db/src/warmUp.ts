@@ -20,10 +20,10 @@ import type { TablePages } from "./repos/pageRepo.js";
  * runs, a second or less from cold and tens of milliseconds warm. On the fragmented file it was
  * one seek per page, minutes of them.
  *
- * Where the pages are comes from `dbstat` on a reader thread, which reads them all to say -- so
- * finding the layout is a warm-up too. That is redone every half hour, since rows added since
- * land at the end of the file. In between, the runs are read with plain file reads, one megabyte
- * at a time: no reader thread held, and never more than one read queued ahead of a video's.
+ * Where the pages are comes from `dbstat` on a reader thread, which reads them all to say. That is
+ * redone every half hour, since rows added since land at the end of the file, and always after
+ * the known runs have been read with plain file reads, one megabyte at a time: no reader thread
+ * held for those, and never more than one read queued ahead of a video's.
  */
 
 /** The tiles' tables: rows, ratings, tags, and the artifacts covers are found through. */
@@ -99,29 +99,38 @@ const readRuns = async (file: string, runs: Layout["runs"]): Promise<void> => {
     }
 };
 
+const layoutNow = async (at: number): Promise<Layout> => {
+    const runs = runsOf(await runOffThread(hotPages()));
+
+    return { runs, bytes: runs.reduce((sum, [, bytes]) => sum + bytes, 0), at };
+};
+
+/**
+ * One pass: the known runs read through, then -- if it is due -- the layout found again.
+ *
+ * In that order because finding the layout holds a reader thread for as long as it takes, and
+ * cold that was 14 s: the morning's first visit after a night's playback, when Home then waited
+ * 6.2 s for the other reader (2026-11-29). The old runs are nearly all of the new ones, so read
+ * first they leave `dbstat` a warm file. Only the first pass after a start has no runs to read.
+ */
 const warm = async (): Promise<void> => {
     const started = Date.now();
-    let layout = state.layout;
-    const relayout = layout === null || started - layout.at >= LAYOUT_EVERY_MS;
+    const known = state.layout;
 
-    if (layout === null || relayout) {
-        const runs = runsOf(await runOffThread(hotPages()));
+    if (known !== null) await readRuns(getDb().name, known.runs);
 
-        layout = state.layout = {
-            runs,
-            bytes: runs.reduce((sum, [, bytes]) => sum + bytes, 0),
-            at: started,
-        };
-    } else {
-        await readRuns(getDb().name, layout.runs);
-    }
-
+    const read = Date.now() - started;
+    const relayout = known === null || started - known.at >= LAYOUT_EVERY_MS;
+    const layout = relayout ? (state.layout = await layoutNow(started)) : known;
     const ms = Date.now() - started;
 
     if (ms > REPORT_OVER_MS) {
         writeDiagnostic(
             `[warm] ${(layout.bytes / 1048576).toFixed(1)} MB in ${layout.runs.length} runs, ` +
-                `${ms} ms${relayout ? " (layout)" : ""}`
+                `${ms} ms` +
+                (relayout
+                    ? ` (read ${known === null ? "-" : read} ms, layout ${ms - read} ms)`
+                    : "")
         );
     }
 };

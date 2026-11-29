@@ -24,7 +24,7 @@ import {
     type VectorFile,
 } from "@private-stock/core";
 import { encodeLookText, loadConfig } from "@private-stock/core/server";
-import { dupeRepo, mediaRepo, type MediaListRow } from "@private-stock/db";
+import { mediaRepo, read, runNow, type MediaListRow, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
@@ -222,11 +222,14 @@ const rescore = (
 export const CLOSEST_RESCORE_COUNT = 20;
 
 /** These items and every member of every duplicate group they are in (§10). */
-export const withCopies = (mediaIds: string[]): Set<string> => {
-    const groups = dupeRepo.groupsContaining(mediaIds).map((group) => group.id);
+export function* withCopiesReads(mediaIds: string[]): ReadPlan<Set<string>> {
+    const groups = (yield* read("dupeGroupsContaining", mediaIds)).map((group) => group.id);
+    const members = yield* read("dupeMembersOf", groups);
 
-    return new Set([...mediaIds, ...dupeRepo.membersOf(groups).map((member) => member.mediaId)]);
-};
+    return new Set([...mediaIds, ...members.map((member) => member.mediaId)]);
+}
+
+export const withCopies = (mediaIds: string[]): Set<string> => runNow(withCopiesReads(mediaIds));
 
 export interface MomentRanking {
     source: MediaListRow;
@@ -252,8 +255,17 @@ export const rankMoment = (
         throw new NotFoundError("Media not found");
     }
 
+    return rankSourceMoment(source, atMs);
+};
+
+/**
+ * `rankMoment` for a row the caller has already read, and so checked is visible: the ranking
+ * itself, in memory, with nothing asked of the database -- which is what lets the neighbourhood
+ * read on a reader thread and rank here.
+ */
+export const rankSourceMoment = (source: MediaListRow, atMs: number | null): MomentRanking => {
     const { dataDir } = loadConfig();
-    const file = readVectors(dataDir, mediaId);
+    const file = readVectors(dataDir, source.id);
 
     if (file === null || file.vectors.length === 0 || file.dims !== EMBED_DIMS) {
         throw new ConflictError(
@@ -264,7 +276,7 @@ export const rankMoment = (
     const at = source.kind === "video" ? atMs : null;
     const vector = momentVector(file, at);
     const index = currentLookIndex(logPath(dataDir));
-    const key = lookKey({ like: at === null ? mediaId : `${mediaId}@${at}` });
+    const key = lookKey({ like: at === null ? source.id : `${source.id}@${at}` });
     const ranking = rankings.get(`${key}|${index.version}`, () => rankLook(index.entries, vector));
 
     return { source, atMs: at, vector, ranking };
@@ -307,13 +319,13 @@ export const rankRepresentative = (mediaId: string, atMs: number | null): LookRa
  * The best `count` items of a ranking, in its order, that are of `kind`, that this viewer can
  * see, and that are not `excluded`.
  */
-export const bestByLook = (
+export function* bestByLookReads(
     ranking: LookRanking,
     kind: MediaKind,
     excluded: Set<string>,
     count: number,
     auth: AuthContext
-): string[] => {
+): ReadPlan<string[]> {
     const query = mediaQuerySchema.parse({ kind });
     const found: string[] = [];
 
@@ -321,11 +333,8 @@ export const bestByLook = (
         const ids = [...ranking.order.subarray(start, start + SLICE)]
             .map((position) => ranking.entries[position].mediaId)
             .filter((id) => !excluded.has(id));
-        const allowed = new Set(
-            mediaRepo
-                .matchingIds(query, auth.userId, auth.accessibleRootIds, ids)
-                .map((row) => row.id)
-        );
+        const rows = yield* read("matchingIds", query, auth.userId, auth.accessibleRootIds, ids);
+        const allowed = new Set(rows.map((row) => row.id));
 
         // In the ranking's order, which `matchingIds` does not promise to keep.
         for (const id of ids) {
@@ -334,7 +343,15 @@ export const bestByLook = (
     }
 
     return found;
-};
+}
+
+export const bestByLook = (
+    ranking: LookRanking,
+    kind: MediaKind,
+    excluded: Set<string>,
+    count: number,
+    auth: AuthContext
+): string[] => runNow(bestByLookReads(ranking, kind, excluded, count, auth));
 
 /** Where in an item its best match for a vector is, read from its file: null without one. */
 export const matchedMoment = (mediaId: string, vector: Float32Array): number | null => {

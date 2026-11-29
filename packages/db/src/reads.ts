@@ -1,5 +1,6 @@
 import * as appearanceRepo from "./repos/appearanceRepo.js";
 import * as collectionPinRepo from "./repos/collectionPinRepo.js";
+import * as dupeRepo from "./repos/dupeRepo.js";
 import * as faceRepo from "./repos/faceRepo.js";
 import * as faceSearchRepo from "./repos/faceSearchRepo.js";
 import * as libraryRepo from "./repos/libraryRepo.js";
@@ -63,6 +64,15 @@ export const reads = {
     playlistsVisibleTo: playlistRepo.listVisibleTo,
     playlistSample: playlistRepo.sampleItemIds,
     collectionPins: collectionPinRepo.pinsFor,
+    // The neighbourhood (`neighbourhoodService`): for each of its eight rankings, which of the
+    // best matches this viewer may see and which items share tags, then the copies of what is
+    // shown and the tiles. 0.6-2.9 s of the web's thread each time it opened on the NAS, eight
+    // statements of up to 0.9 s cold among them (2026-11-29, `[stall]`).
+    matchingIds: mediaRepo.matchingIds,
+    sharingTags: tagRepo.sharingTags,
+    tagsForMedia: tagRepo.listForMedia,
+    dupeGroupsContaining: dupeRepo.groupsContaining,
+    dupeMembersOf: dupeRepo.membersOf,
     // Where the hot tables sit in the file (`warmUp.ts`), which reads every page of them to say.
     pagesOf: pageRepo.pagesOf,
 };

@@ -10,18 +10,18 @@ import {
     type NeighbourNode,
     type ScoredNeighbour,
 } from "@private-stock/core";
-import { tagRepo } from "@private-stock/db";
+import { read, runOffThread, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import type { LookRanking } from "./lookIndex";
 import {
-    bestByLook,
+    bestByLookReads,
     matchedMoment,
-    rankMoment,
     rankRepresentative,
-    withCopies,
+    rankSourceMoment,
+    withCopiesReads,
 } from "./lookService";
-import { lookupMedia } from "./mediaService";
+import { lookupMediaReads } from "./mediaService";
 import { spriteTileUrl } from "./spriteThumb";
 
 /**
@@ -31,6 +31,12 @@ import { spriteTileUrl } from "./spriteThumb";
  * The first ring is the centre's moment ranked over the whole library, its look candidates read
  * in full for where each matches. The second is each first-ring item's own nearest, ranked
  * against one of its representative moments in memory: eight more rankings, and no disk reads.
+ *
+ * **The statements run on a reader thread, the rankings here, in turn** (§20 "Reads off the
+ * thread"). Each ranking is the whole library scored in memory, ~0.2 s of CPU on the NAS; done
+ * back to back, with the statements between them inline, a neighbourhood was one 0.6-2.9 s pause
+ * of every request (2026-11-29). Now every ranking is followed by an `await` for its statements,
+ * so the process serves what queued while it ranked -- the pause is one ranking at most.
  */
 
 /** How many of the best look matches are considered beside the items sharing tags. */
@@ -55,15 +61,15 @@ const firstPassMoments = (ranking: LookRanking): Map<string, number> =>
     new Map(ranking.entries.map((entry, position) => [entry.mediaId, ranking.atMs[position]]));
 
 /** Look matches and tag matches together, as candidates for `pickNeighbours`. */
-const candidatesFor = (
+function* candidatesReads(
     mediaId: string,
     kind: MediaKind,
     ranking: LookRanking,
-    rank: Map<string, number>,
     excluded: Set<string>,
     lookPool: number,
     auth: AuthContext
-): NeighbourCandidate[] => {
+): ReadPlan<NeighbourCandidate[]> {
+    const rank = percentiles(ranking);
     const byId = new Map<string, NeighbourCandidate>();
     const blank = (id: string): NeighbourCandidate => ({
         mediaId: id,
@@ -73,11 +79,13 @@ const candidatesFor = (
         keyword: 0,
     });
 
-    for (const id of bestByLook(ranking, kind, excluded, lookPool, auth)) {
+    for (const id of yield* bestByLookReads(ranking, kind, excluded, lookPool, auth)) {
         byId.set(id, blank(id));
     }
 
-    for (const row of tagRepo.sharingTags(mediaId, kind, auth.userId, auth.accessibleRootIds)) {
+    const sharing = yield* read("sharingTags", mediaId, kind, auth.userId, auth.accessibleRootIds);
+
+    for (const row of sharing) {
         if (excluded.has(row.mediaId)) continue;
 
         byId.set(row.mediaId, {
@@ -89,24 +97,45 @@ const candidatesFor = (
     }
 
     return [...byId.values()];
-};
+}
+
+function* centreRow(mediaId: string, auth: AuthContext) {
+    const [row] = yield* read("listByIds", [mediaId], auth.userId, auth.accessibleRootIds);
+
+    return row;
+}
+
+function* tilesReads(ids: string[], centreId: string, auth: AuthContext) {
+    const items = yield* lookupMediaReads(ids, auth);
+    const centreTags = yield* read("tagsForMedia", centreId, auth.userId);
+
+    return { items, centreTags };
+}
 
 interface Placed {
     scored: ScoredNeighbour;
     atMs: number | null;
 }
 
-export const neighbourhood = (
+export const neighbourhood = async (
     mediaId: string,
     atMs: number | null,
     mode: NeighbourhoodMode,
-    auth: AuthContext
-): Neighbourhood => {
-    const { source, atMs: centreAt, vector, ranking } = rankMoment(mediaId, atMs, auth);
+    auth: AuthContext,
+    signal?: AbortSignal
+): Promise<Neighbourhood> => {
+    const source = await runOffThread(centreRow(mediaId, auth), signal);
+
+    if (source === undefined) throw new NotFoundError("Media not found");
+
+    const { atMs: centreAt, vector, ranking } = rankSourceMoment(source, atMs);
     const kind = source.kind;
-    const excluded = withCopies([mediaId]);
+    const excluded = await runOffThread(withCopiesReads([mediaId]), signal);
     const ring = pickNeighbours(
-        candidatesFor(mediaId, kind, ranking, percentiles(ranking), excluded, LOOK_POOL, auth),
+        await runOffThread(
+            candidatesReads(mediaId, kind, ranking, excluded, LOOK_POOL, auth),
+            signal
+        ),
         mode,
         RING_SIZE
     );
@@ -118,22 +147,26 @@ export const neighbourhood = (
     }));
 
     // Nothing shown twice, and no copy of anything shown.
-    const shown = new Set([...excluded, ...withCopies(ring.map((n) => n.mediaId))]);
-    const children = first.map(({ scored, atMs: at }): Placed[] => {
+    const shown = new Set([
+        ...excluded,
+        ...(await runOffThread(withCopiesReads(ring.map((n) => n.mediaId)), signal)),
+    ]);
+    const children: Placed[][] = [];
+
+    // One at a time: each ring's picks are left out of the next.
+    for (const { scored, atMs: at } of first) {
         const childRanking = rankRepresentative(scored.mediaId, at);
 
-        if (childRanking === null) return [];
+        if (childRanking === null) {
+            children.push([]);
+            continue;
+        }
 
         const moments = firstPassMoments(childRanking);
         const picked = pickNeighbours(
-            candidatesFor(
-                scored.mediaId,
-                kind,
-                childRanking,
-                percentiles(childRanking),
-                shown,
-                CHILD_LOOK_POOL,
-                auth
+            await runOffThread(
+                candidatesReads(scored.mediaId, kind, childRanking, shown, CHILD_LOOK_POOL, auth),
+                signal
             ),
             mode,
             RING_CHILDREN
@@ -141,18 +174,21 @@ export const neighbourhood = (
 
         for (const child of picked) shown.add(child.mediaId);
 
-        return picked.map((child) => {
-            const moment = moments.get(child.mediaId);
+        children.push(
+            picked.map((child) => {
+                const moment = moments.get(child.mediaId);
 
-            return {
-                scored: child,
-                atMs: kind === "video" && moment !== undefined && moment >= 0 ? moment : null,
-            };
-        });
-    });
+                return {
+                    scored: child,
+                    atMs: kind === "video" && moment !== undefined && moment >= 0 ? moment : null,
+                };
+            })
+        );
+    }
 
     const ids = [mediaId, ...[...first, ...children.flat()].map((entry) => entry.scored.mediaId)];
-    const items = new Map(lookupMedia(ids, auth).items.map((item) => [item.id, item]));
+    const tiles = await runOffThread(tilesReads(ids, mediaId, auth), signal);
+    const items = new Map(tiles.items.map((item) => [item.id, item]));
     const node = (id: string, at: number | null, reasons: ScoredNeighbour["reasons"]) => {
         const item = items.get(id);
 
@@ -170,10 +206,10 @@ export const neighbourhood = (
     };
     const centre = node(mediaId, centreAt, []);
 
-    // `rankMoment` checked it was visible; it can only have gone in the moments since.
+    // Read as visible at the start; it can only have gone in the moments since.
     if (centre === null) throw new NotFoundError("Media not found");
 
-    const centreTags = tagRepo.listForMedia(mediaId, auth.userId);
+    const { centreTags } = tiles;
 
     return {
         centre,
