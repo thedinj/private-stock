@@ -252,11 +252,11 @@ describe("pairStats", () => {
 });
 
 describe("untaggedMentions", () => {
-    it("counts items that name a tag without carrying it, refusals left out", () => {
+    it("counts videos that name a tag without carrying it, refusals and photos left out", () => {
         const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
 
-        for (const id of ["named", "tagged", "refused"]) {
-            item(id);
+        for (const id of ["named", "tagged", "refused", "photo"]) {
+            item(id, { kind: id === "photo" ? "image" : "video" });
             db.prepare(
                 `INSERT INTO "MediaMention" ("mediaId", "tagId", "field") VALUES (?, ?, 'filename')`
             ).run(id, jane);

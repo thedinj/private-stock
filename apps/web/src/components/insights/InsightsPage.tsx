@@ -47,6 +47,7 @@ import { useDismissInsight, useInsights, useRefreshInsights } from "@/lib/api/in
 import { useTagFavorite } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { untaggedMentionsHref } from "@/lib/libraryQuery";
 
 import classes from "./InsightsPage.module.scss";
 
@@ -107,11 +108,11 @@ const since = (sqlite: string | null, now = Date.now()): string => {
     return `${Math.round(days / 365)} yr`;
 };
 
-/** A Library set of everything: what the organising and storage figures count. */
-const grid = (query: Record<string, string>): string =>
-    `/?${new URLSearchParams({ view: "grid", kind: "all", ...query }).toString()}`;
-
-/** A Library set of videos: what the taste and viewing figures count (§14i). */
+/**
+ * A Library set of videos: what every list and backlog line counts (§14i). The Videos tab, not
+ * All: All is the mixed wall with clips and stills, and has no "Tag all as" or "Tag everything
+ * matching" -- the tools these sets are opened for.
+ */
 const videos = (query: Record<string, string>): string =>
     `/?${new URLSearchParams({ view: "grid", kind: "video", ...query }).toString()}`;
 
@@ -138,7 +139,7 @@ const LISTS: Record<
         open: (row) =>
             row.mentions > 0
                 ? {
-                      href: grid({ mentions: row.tagId, notTags: row.tagId }),
+                      href: untaggedMentionsHref(row.tagId),
                       label: "Find untagged",
                   }
                 : { href: videos({ tags: row.tagId }), label: "Open their videos" },
@@ -169,10 +170,10 @@ const LISTS: Record<
     },
     mostNamedUntagged: {
         title: "Most named, least tagged",
-        rule: "Videos and photos that name them and do not carry them",
+        rule: "Videos that name them and do not carry them",
         figure: (row) => `+${number(row.mentions)}`,
         open: (row) => ({
-            href: grid({ mentions: row.tagId, notTags: row.tagId }),
+            href: untaggedMentionsHref(row.tagId),
             label: "Find untagged",
         }),
     },
@@ -437,7 +438,7 @@ const BacklogCard: React.FC<{ view: InsightsView }> = ({ view }) => {
         {
             label: `No ${facetLabelPlural("performer").toLowerCase()}`,
             value: number(view.backlog.noPerformer),
-            href: grid({
+            href: videos({
                 groups: JSON.stringify([
                     { match: "all", rules: [{ t: "untagged", kind: "performer" }] },
                 ]),
@@ -449,7 +450,7 @@ const BacklogCard: React.FC<{ view: InsightsView }> = ({ view }) => {
         lines.push({
             label: "Rated 1–2★",
             value: `${number(view.backlog.cull.items)} · ${formatBytes(view.backlog.cull.bytes)}`,
-            href: grid({ maxRating: "2" }),
+            href: videos({ maxRating: "2" }),
         });
     }
 

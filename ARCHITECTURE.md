@@ -11330,13 +11330,18 @@ their ratings, hearts and views. "Rated highly, not a favourite" is arithmetic o
 of items carrying a tag; nothing estimates what they would think of an item they have not rated,
 and nothing suggests a performer from a face or a look (§5e: "no 'you'd probably love'").
 
-**Taste and viewing count videos; organising and storage count everything** (2026-11-30). Every
+**Everything that opens a set counts videos; only storage counts everything** (2026-11-30). Every
 rating, view and "watched" figure -- the performer averages and counts, pairs, the
 five item strips, the rating histogram, coverage and the headline "% rated" -- is of videos
 alone, and links into a video set. Counted with photos, they were skewed: a photo is never
 "watched", so it sat in every unwatched list and pulled every average, in an app that is mostly
-for watching. "Most named, least tagged", "no performer", the cull and the sizes count photos
-too, because tagging and deleting are the same errand for both.
+for watching. "Most named, least tagged", "no performer" and the cull were first counted over
+photos too and opened the Library's All tab; but All is the mixed wall with clips and stills,
+and has neither "Tag all as" nor "Tag everything matching" -- the tools those sets are opened
+for -- so a Find untagged from Insights could not do what the same one from a tag's Organise
+page does. They now count videos and open the Videos tab, the same address Organise builds
+(`untaggedMentionsHref`). Photos are one tab away there. The headline and the sizes by library
+still count everything: they open nothing.
 
 ### What it shows (v1)
 

@@ -327,10 +327,14 @@ const snapshotFor = async (
             },
             pairs: pairInsights(sumPairs(pairParts), names, mean),
             items,
-            // Organising and storage are everything's: a photo is tagged and deleted the same way.
+            // Videos, like the Library's Videos tab each line opens -- where the tagging and
+            // deleting tools are; the All tab is the mixed wall without them (§14i).
             backlog: {
-                noPerformer: sum(groups, "items") - sum(groups, "withPerformer"),
-                cull: { items: sum(groups, "cullItems"), bytes: sum(groups, "cullBytes") },
+                noPerformer: sum(videoGroups, "items") - sum(videoGroups, "withPerformer"),
+                cull: {
+                    items: sum(videoGroups, "cullItems"),
+                    bytes: sum(videoGroups, "cullBytes"),
+                },
             },
             review,
         },

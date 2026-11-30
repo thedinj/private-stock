@@ -277,9 +277,9 @@ export interface MentionRow {
 }
 
 /**
- * For each tag of one facet, the items whose own text names it and which do not carry it --
- * what the Library's `?mentions=<id>&notTags=<id>` opens (§5b "Find untagged"), refusals left
- * out as that filter leaves them out.
+ * For each performer, the videos whose own text names them and which do not carry them --
+ * what the Library's `?mentions=<id>&notTags=<id>` opens on its Videos tab (§5b "Find
+ * untagged"), refusals left out as that filter leaves them out.
  */
 export const untaggedMentions = (
     viewer: InsightViewer,
@@ -298,6 +298,7 @@ export const untaggedMentions = (
                JOIN "MediaMention" mm ON mm."tagId" = t."id"
                JOIN ${MEDIA_VISIBLE} ON m."id" = mm."mediaId" AND ${VISIBLE_TO_VIEWER}
               WHERE t."domain" = :domain AND t."kind" = 'performer' AND t."ownerId" IS NULL
+                AND m."kind" = 'video'
                 AND NOT EXISTS (SELECT 1 FROM "ItemRefusal" r
                                  WHERE r."tagId" = mm."tagId" AND r."mediaId" = mm."mediaId")
                 AND NOT EXISTS (SELECT 1 FROM "MediaTag" mt
