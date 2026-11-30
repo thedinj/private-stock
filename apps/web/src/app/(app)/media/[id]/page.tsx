@@ -1524,12 +1524,12 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                     glasses and the heart on their own, thumb-sized, then the actions as bare icons
                     with the bin pushed to the far end -- laid out like the player's bar above
                     them, not a keypad of tiles. In one row, icon-only, they still overflowed
-                    a 360px screen by half again. */}
-                <Group
-                    gap={narrow ? "xs" : "md"}
-                    wrap={narrow ? "wrap" : "nowrap"}
-                    w={narrow ? "100%" : undefined}
-                >
+                    a 360px screen by half again.
+
+                    Wraps at every width: with the look buttons and Who is this? it is wider
+                    than a tablet, and unwrapped it pushed the whole page sideways -- the
+                    contact sheet's panel went half off the right edge with it. */}
+                <Group gap={narrow ? "xs" : "md"} wrap="wrap" w={narrow ? "100%" : undefined}>
                     {/* The most frequent act on this page after playing it. */}
                     {/* Controlled by the page, which saves for it: the keys and the clicks are
                         one path, so both get the message over the picture and both make the
