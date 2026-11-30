@@ -91,6 +91,12 @@
     color: var(--mantine-color-dimmed);
 }
 
+.headlineDetail {
+    font-size: var(--mantine-font-size-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--mantine-color-dimmed);
+}
+
 .months {
     display: flex;
     align-items: flex-end;

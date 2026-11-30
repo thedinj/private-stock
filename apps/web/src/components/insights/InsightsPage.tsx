@@ -79,6 +79,48 @@ const hours = (ms: number): string => {
     return h < 10 ? `${h.toFixed(1)} h` : `${number(Math.round(h))} h`;
 };
 
+const unit = (count: number, one: string): string =>
+    `${number(count)} ${count === 1 ? one : `${one}s`}`;
+
+/** Two units, the second left off when it is nothing: "11 days, 4 h", "3 weeks". */
+const pair = (big: string, small: string | null): string => (small ? `${big}, ${small}` : big);
+
+/**
+ * The runtime watched back to back, in the largest unit that still reads as a number
+ * (§14i): hours, then days and hours, weeks and days, months and weeks, years and months.
+ */
+const backToBack = (ms: number): string => {
+    const totalHours = Math.round(ms / 3_600_000);
+
+    if (totalHours < 24) return hours(ms);
+
+    const days = Math.floor(totalHours / 24);
+
+    if (days < 14) return pair(unit(days, "day"), totalHours % 24 ? `${totalHours % 24} h` : null);
+    if (days < 61)
+        return pair(unit(Math.floor(days / 7), "week"), days % 7 ? unit(days % 7, "day") : null);
+
+    const months = Math.floor(days / 30.44);
+
+    if (months < 12) {
+        const weeks = Math.floor((days - months * 30.44) / 7);
+
+        return pair(unit(months, "month"), weeks ? unit(weeks, "week") : null);
+    }
+
+    return pair(
+        unit(Math.floor(months / 12), "year"),
+        months % 12 ? unit(months % 12, "month") : null
+    );
+};
+
+/** The plain average of the person's ratings, from the histogram (1★ first). */
+const averageRating = (ratings: number[]): number | null => {
+    const rated = ratings.reduce((sum, n) => sum + n, 0);
+
+    return rated === 0 ? null : ratings.reduce((sum, n, i) => sum + n * (i + 1), 0) / rated;
+};
+
 const percent = (part: number, whole: number): string =>
     whole === 0 ? "—" : `${Math.round((part / whole) * 100)}%`;
 
@@ -674,12 +716,32 @@ const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
 
 const Headline: React.FC<{ view: InsightsView }> = ({ view }) => {
     const { inventory } = view;
-    const figures = [
+    const average = averageRating(inventory.ratings);
+    const cull = view.backlog.cull;
+    // The friendly figure large, and the exact or explaining one under it (§14i).
+    const figures: { value: string; label: string; detail?: string }[] = [
         { value: number(inventory.videos), label: "videos" },
         { value: number(inventory.images), label: "photos" },
-        { value: hours(inventory.videoDurationMs), label: "runtime" },
-        { value: formatBytes(inventory.bytes), label: "on disk" },
-        { value: percent(inventory.coverage.rated, inventory.videos), label: "videos rated" },
+        {
+            value: backToBack(inventory.videoDurationMs),
+            label: "back to back",
+            // The exact hours under it, once it is in bigger units than hours.
+            detail:
+                backToBack(inventory.videoDurationMs) === hours(inventory.videoDurationMs)
+                    ? undefined
+                    : hours(inventory.videoDurationMs),
+        },
+        {
+            value: formatBytes(inventory.bytes),
+            label: "on disk",
+            detail:
+                cull && cull.items > 0 ? `${formatBytes(cull.bytes)} in 1–2★ videos` : undefined,
+        },
+        {
+            value: percent(inventory.coverage.rated, inventory.videos),
+            label: "videos rated",
+            detail: average === null ? undefined : `averaging ${stars(average)}`,
+        },
     ];
 
     return (
@@ -688,6 +750,9 @@ const Headline: React.FC<{ view: InsightsView }> = ({ view }) => {
                 <Box key={figure.label} className={classes.headline}>
                     <span className={classes.headlineValue}>{figure.value}</span>
                     <span className={classes.headlineLabel}>{figure.label}</span>
+                    {figure.detail && (
+                        <span className={classes.headlineDetail}>{figure.detail}</span>
+                    )}
                 </Box>
             ))}
         </SimpleGrid>

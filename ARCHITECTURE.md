@@ -11369,7 +11369,12 @@ still count everything: they open nothing.
   a link (2026-11-30) -- their tiles open the items themselves.
 - **Inventory**: items by kind (the person's own clips and captures included), video runtime,
   size, and breakdowns by library, resolution, orientation and codec; the rating histogram;
-  coverage (rated, watched, with a performer); items added per month.
+  coverage (rated, watched, with a performer); items added per month. The headline strip says
+  its figures the friendly way with the exact one under it (signed off 2026-11-30): runtime as
+  "back to back" in the largest unit that still reads ("11 days, 4 h" over "268 h"), the share
+  rated over the plain average rating, and the size on disk over how much of it is 1–2★ videos
+  (only for someone who may delete). Comparisons to everyday things ("380 DVDs") and a rotating
+  fact line were offered and turned down.
 
 Any entry on a taste list can be **put away** (`InsightDismissal`, per person, per list): "I know,
 and I am not hearting them". Per list, so a performer put away from "rated highly" can still be
