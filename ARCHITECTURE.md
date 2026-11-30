@@ -11375,6 +11375,11 @@ Any entry on a taste list can be **put away** (`InsightDismissal`, per person, p
 and I am not hearting them". Per list, so a performer put away from "rated highly" can still be
 "gone cold".
 
+A card unfolded with "See all" **stays unfolded for the tab** (`sessionStorage`, per room) until
+"Show fewer" (2026-11-30). Every card is worked by leaving the page, and coming back found it
+folded again -- and the page so much shorter that Back's scroll restore lost the place. Not
+unfolded by default: the wall is meant to be read at a glance first.
+
 ### Worked out while nobody is here
 
 The figures cross every rating and every tag of a room, which on the NAS's disk is the expensive

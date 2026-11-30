@@ -43,6 +43,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
+import { roomKey } from "@/lib/activeDomain";
 import { useDismissInsight, useInsights, useRefreshInsights } from "@/lib/api/insights";
 import { useTagFavorite } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
@@ -339,15 +340,55 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
     );
 };
 
-/** The first few rows, and "See all" to unfold the rest in place. */
+const UNFOLDED_KEY = "ps:insightsUnfolded";
+
+/**
+ * The cards left unfolded, kept for the tab (§14i).
+ *
+ * Each card works by leaving the page -- a Find untagged, a performer's videos -- and the page
+ * unmounted with every card folded again: coming back found the card shut and, with the page
+ * that much shorter, Back's scroll restore had nowhere to put you. Kept in `sessionStorage` per
+ * room, like the library's selection, so a card stays as it was left until "Show fewer", and the
+ * page comes back the height it was.
+ */
+const readUnfolded = (): string[] => {
+    try {
+        const parsed: unknown = JSON.parse(sessionStorage.getItem(roomKey(UNFOLDED_KEY)) ?? "[]");
+
+        return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+    } catch {
+        return [];
+    }
+};
+
+const writeUnfolded = (id: string, open: boolean): void => {
+    const others = readUnfolded().filter((other) => other !== id);
+
+    try {
+        sessionStorage.setItem(
+            roomKey(UNFOLDED_KEY),
+            JSON.stringify(open ? [...others, id] : others)
+        );
+    } catch {
+        // Storage full or refused: the card still unfolds, it just will not be remembered.
+    }
+};
+
+/** The first few rows, and "See all" to unfold the rest in place, remembered per card. */
 const Unfolding = <T,>({
+    id,
     rows,
     render,
 }: {
+    id: string;
     rows: T[];
     render: (row: T) => React.ReactNode;
 }): React.ReactElement => {
-    const [all, setAll] = useState(false);
+    // Read as the card first renders, which is after the insights have loaded on the client,
+    // so the page is drawn at its full height in one go for the scroll restore to land on.
+    const [all, setAll] = useState(
+        () => typeof window !== "undefined" && readUnfolded().includes(id)
+    );
     const shown = all ? rows : rows.slice(0, SHOWN);
 
     return (
@@ -359,7 +400,10 @@ const Unfolding = <T,>({
                     size="compact-sm"
                     color="brass"
                     className={classes.more}
-                    onClick={() => setAll(!all)}
+                    onClick={() => {
+                        writeUnfolded(id, !all);
+                        setAll(!all);
+                    }}
                 >
                     {all ? "Show fewer" : `See all ${rows.length}`}
                 </Button>
@@ -378,6 +422,7 @@ const TagCards: React.FC<{ view: InsightsView }> = ({ view }) => (
                 rule={LISTS[list].rule}
             >
                 <Unfolding
+                    id={list}
                     rows={view.tags.performer[list]}
                     render={(row) => <TagRow key={row.tagId} row={row} list={list} />}
                 />
@@ -709,6 +754,7 @@ export const InsightsPage: React.FC = () => {
                                 rule={`At least ${INSIGHT_PAIR_MIN_ITEMS} items together, averaging ${INSIGHT_HIGH_SCORE}★ or more`}
                             >
                                 <Unfolding
+                                    id="pairs"
                                     rows={view.pairs}
                                     render={(pair) => (
                                         <PairRow
