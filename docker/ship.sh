@@ -92,8 +92,16 @@ case "$PS_KEEP_BUILDS" in
 esac
 
 # The flag beats deploy.env: sending the compose files is a decision about *this* update (a
-# mount or an overlay changed), not a standing setting of the machine.
-[ -n "$SEND_COMPOSE" ] && PS_SEND_COMPOSE=1
+# mount or an overlay changed), not a standing setting of the machine. deploy.env can still make
+# it one -- `PS_SEND_COMPOSE=1` there sends them on every plain ship -- so where the decision came
+# from is said aloud below; a standing overwrite nobody remembers choosing is the failure here.
+SEND_COMPOSE_WHY=""
+if [ -n "$SEND_COMPOSE" ]; then
+    PS_SEND_COMPOSE=1
+    SEND_COMPOSE_WHY="--send-compose"
+elif [ "$PS_SEND_COMPOSE" = 1 ]; then
+    SEND_COMPOSE_WHY="PS_SEND_COMPOSE=1 in docker/deploy.env -- on every ship, not just this one"
+fi
 PS_SSH_OPTS="${PS_SSH_OPTS:-}"
 
 [ -n "$PS_NAS_HOST" ] || die "PS_NAS_HOST is not set in docker/deploy.env"
@@ -151,6 +159,7 @@ EXTRAS=(rollout.sh)
 # Caddyfile in particular is mounted by the overlay rather than baked into the image, so a
 # proxy brought up without it fails at startup with nothing to read.
 if [ "$PS_SEND_COMPOSE" = 1 ]; then
+    echo "  compose      sent, because of $SEND_COMPOSE_WHY"
     for extra in docker-compose.qnap.yml docker-compose.proxy.yml docker-compose.lan.yml \
         docker-compose.fail2ban.yml Caddyfile fail2ban; do
         if [ -e "$REPO/docker/$extra" ]; then
@@ -158,6 +167,8 @@ if [ "$PS_SEND_COMPOSE" = 1 ]; then
             echo "  including    $extra (overwrites the NAS's copy)"
         fi
     done
+else
+    echo "  compose      not sent -- the NAS keeps its compose files, Caddyfile and fail2ban/"
 fi
 
 REMOTE_TARBALL="${PS_NAS_DIR}/${TARBALL##*/}"

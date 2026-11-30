@@ -98,6 +98,12 @@ until the next deployment silently reverts it, and the place to put the flag is 
 copy. At `0`, the opposite: the NAS's copy is authoritative and the repository's is ignored. Two
 round trips were lost to this, both of them looking like "the setting does not work".
 
+"The compose files" is the whole set: all four `docker-compose.*.yml`, the `Caddyfile` and the
+`fail2ban/` jail and filter. So `PS_SEND_COMPOSE=1` in deploy.env also overwrites the NAS's
+fail2ban configuration on **every** ship. Leave it at `0` and pass `--send-compose` to the run
+that needs it; the start of each run says which it is (`compose  sent, because of …` or
+`compose  not sent`).
+
 **Environment changes need `up -d`, not `restart`.** `docker restart` starts the same container
 with the same environment it was created with, so the flag silently does nothing and the logs
 look exactly as they did before. `docker compose ... up -d` recreates it. To be sure it took:
