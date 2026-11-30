@@ -1863,6 +1863,36 @@ export function initializeDatabase(db: Database): void {
         -- The item page's chips, a duplicate merge, and the cascade from Media.
         CREATE INDEX IF NOT EXISTS "idx_ReviewMark_mediaId" ON "ReviewMark" ("mediaId");
 
+        -- One person's Insights for one room (§14i), worked out by the worker's "insights" job
+        -- while nobody is using the site and read back whole: the page is one primary-key read,
+        -- never the aggregates themselves, which cross every rating and every tag on a disk that
+        -- is the bottleneck (§20). The payload is the zod "insightSnapshotSchema" as JSON; a
+        -- version it does not recognise reads as no snapshot until the next pass.
+        CREATE TABLE IF NOT EXISTS "InsightSnapshot" (
+            "userId" TEXT NOT NULL,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "payloadJson" TEXT NOT NULL CHECK(length("payloadJson") <= 1000000),
+            "computedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("userId", "domain"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
+        -- An entry somebody put away on one Insights list (§14i): "I know, and I am not
+        -- hearting them". Per list, so dismissing a performer from "rated highly" leaves them on
+        -- "gone cold". Tags are per room already, so no room column is needed.
+        CREATE TABLE IF NOT EXISTS "InsightDismissal" (
+            "userId" TEXT NOT NULL,
+            "list" TEXT NOT NULL CHECK(length("list") BETWEEN 1 AND 40),
+            "tagId" TEXT NOT NULL,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("userId", "list", "tagId"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE,
+            FOREIGN KEY ("tagId") REFERENCES "Tag" ("id") ON DELETE CASCADE
+        );
+
+        -- The cascade from Tag.
+        CREATE INDEX IF NOT EXISTS "idx_InsightDismissal_tag" ON "InsightDismissal" ("tagId");
+
         CREATE TABLE IF NOT EXISTS "LibraryAccess" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "userId" TEXT NOT NULL,

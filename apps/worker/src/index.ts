@@ -54,6 +54,7 @@ import { runEmbed } from "./jobs/embed.js";
 import { runSegments } from "./jobs/segments.js";
 import { runTilePrint } from "./jobs/tilePrint.js";
 import { runFaceAnchors } from "./jobs/faceAnchors.js";
+import { runInsights } from "./jobs/insights.js";
 import { runTagLookPictures } from "./jobs/tagLookPictures.js";
 import { runTagPictures } from "./jobs/tagPictures.js";
 import { runFaces } from "./jobs/faces.js";
@@ -136,6 +137,13 @@ const ORPHAN_SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
  * picture"). A typical look moves slowly, and each pass reads the whole representatives log.
  */
 const LOOK_PICTURES_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How often everybody's Insights are worked out again (§14i). Background work, so a pass due
+ * while somebody is here waits until they leave; four a day keeps "as of" under a working day
+ * old without reading every rating more often than anybody looks.
+ */
+const INSIGHTS_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 /**
  * How often the worker checks whether the set of libraries has changed.
@@ -255,6 +263,7 @@ const handlers: Record<string, JobHandler> = {
     faceAnchors: runFaceAnchors,
     tagPictures: runTagPictures,
     tagLookPictures: runTagLookPictures,
+    insights: runInsights,
     filehash: runFileHash,
     trash: runTrash,
     restore: runRestore,
@@ -1050,6 +1059,12 @@ const main = async (): Promise<void> => {
         scheduleDeferred(firstRunAfter("housekeeping"), LOOK_PICTURES_INTERVAL_MS, () => {
             enqueue(db, { kind: "tagLookPictures", priority: 210 });
             enqueue(db, { kind: "tagPictures", priority: 210 });
+        }),
+
+        // Everybody's Insights (§14i): at startup, then every few hours, always behind the work
+        // people see -- it is the lowest band in the queue.
+        scheduleDeferred(firstRunAfter("housekeeping"), INSIGHTS_INTERVAL_MS, () => {
+            enqueue(db, { kind: "insights", priority: 230 });
         }),
 
         // Last, and by a distance: the heaviest sweep, and the one whose startup pass (a reset

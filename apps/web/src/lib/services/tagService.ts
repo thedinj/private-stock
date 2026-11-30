@@ -112,8 +112,11 @@ const requireAdmin = (auth: AuthContext, action: string): void => {
  * from the Parlour the Cellar's vocabulary does not exist, and a tag page, a rename or a merge
  * reached by id must not say otherwise.
  */
-const visibleTo = (tag: { ownerId: string | null; domain: string }, auth: AuthContext): boolean =>
-    (tag.ownerId === null || tag.ownerId === auth.userId) && inRoom(tag, auth);
+/** A library tag, or the viewer's own, in the request's room. Insights asks it too. */
+export const visibleTo = (
+    tag: { ownerId: string | null; domain: string },
+    auth: AuthContext
+): boolean => (tag.ownerId === null || tag.ownerId === auth.userId) && inRoom(tag, auth);
 
 /**
  * The owner column for the system a write names: null for public, the viewer for private.

@@ -264,6 +264,25 @@ CREATE TABLE "HomeLayout" (
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
+CREATE TABLE "InsightDismissal" (
+            "userId" TEXT NOT NULL,
+            "list" TEXT NOT NULL CHECK(length("list") BETWEEN 1 AND 40),
+            "tagId" TEXT NOT NULL,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("userId", "list", "tagId"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE,
+            FOREIGN KEY ("tagId") REFERENCES "Tag" ("id") ON DELETE CASCADE
+        );
+
+CREATE TABLE "InsightSnapshot" (
+            "userId" TEXT NOT NULL,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "payloadJson" TEXT NOT NULL CHECK(length("payloadJson") <= 1000000),
+            "computedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("userId", "domain"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
 CREATE TABLE "Invitation" (
             "id" TEXT NOT NULL PRIMARY KEY,
             -- Stored in canonical form (upper case, confusions resolved, grouping stripped),
@@ -1268,6 +1287,8 @@ CREATE INDEX "idx_Face_decision" ON "Face" ("decisionId") WHERE "decisionId" IS 
 
 CREATE INDEX "idx_Face_tag"
             ON "Face" ("tagId", "mediaId", "vectorIndex") WHERE "tagId" IS NOT NULL;
+
+CREATE INDEX "idx_InsightDismissal_tag" ON "InsightDismissal" ("tagId");
 
 CREATE INDEX "idx_ItemRefusal_decision"
             ON "ItemRefusal" ("decisionId") WHERE "decisionId" IS NOT NULL;

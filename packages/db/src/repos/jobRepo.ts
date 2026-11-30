@@ -42,6 +42,32 @@ export const isLive = (kind: string): boolean =>
         .get(kind);
 
 /**
+ * Asks for a library-wide job now, on somebody's behalf (§7c): requested work is claimed while
+ * people are using the site, where the same kind queued by a timer waits for them to leave.
+ *
+ * One live job per kind, so a pass already waiting is promoted rather than joined by a second;
+ * one already running is left to finish, and its result is the one asked for.
+ */
+export const requestKind = (kind: string, userId: string, priority: number): void => {
+    const promoted = db
+        .prepare(
+            `UPDATE "Job"
+                SET "requestedByUserId" = ?, "priority" = min("priority", ?),
+                    "availableAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
+              WHERE "kind" = ? AND "state" = 'pending'`
+        )
+        .run(userId, priority, kind).changes;
+
+    if (promoted === 0) {
+        db.prepare(
+            `INSERT INTO "Job" ("id", "kind", "priority", "requestedByUserId", "updatedAt")
+             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+             ON CONFLICT DO NOTHING`
+        ).run(randomUUID(), kind, priority, userId);
+    }
+};
+
+/**
  * Queues a scan of one library, ahead of ordinary work.
  *
  * Priority 5 matches the admin page's "Scan now": somebody is waiting for the answer, and

@@ -11306,6 +11306,85 @@ Play › From the top -- a shortcut to a path that already existed, not a new mo
   rotation in the stream's display matrix, so a 1920×1080 frame tagged 90° is landscape in the
   catalogue. The fix is to swap width and height for ±90° and re-probe the videos.
 
+## 14i. Insights
+
+A page per room that brings forward what a person would want to act on: the room in figures,
+the patterns in their own ratings by performer and source, and the organising backlog. Asked for
+2026-11-30; shaped by an interview the same day. The back end is built; the page waits for a
+design round, by clickable mockups, that also settles the thresholds below.
+
+**Every insight opens something you can act on.** A list of performers opens their pages or a
+Library set of their items (`?tags=<id>&watched=no`, `?mentions=<id>&notTags=<id>`); a backlog
+figure opens the set it counts. This is what the apps that do this well have in common --
+Letterboxd's "highest-rated actors, at least N films", Kodi's smart playlists -- and what Stash's
+plain stats page lacks: a total gets looked at once. It is also §20's rule ("Counts nobody acts
+on"). Plain totals are kept, as the inventory section, not as the point.
+
+**Descriptive, never predictive.** Every figure is a count or an average of what the person said:
+their ratings, hearts and views. "Rated highly, not a favourite" is arithmetic on their ratings
+of items carrying a tag; nothing estimates what they would think of an item they have not rated,
+and nothing suggests a performer from a face or a look (§5e: "no 'you'd probably love'").
+
+### What it shows (v1)
+
+- **Performers and sources** (`tagInsightLists`, `packages/core/src/insights.ts`), library tags
+  only -- neither can be private:
+    - _Rated highly, not a favourite_ -- a smoothed average, `(sum + k·mean) / (rated + k)` against
+      the person's own mean in the room, with a minimum number of ratings, so one 5★ item is not a
+      taste and someone who rates everything 4 is measured against their 4. A heart on the entry.
+    - _Favourites in short supply_, beside how many items name them without carrying them
+      (`MediaMention` less `MediaTag` and refusals -- what Find untagged opens).
+    - _Favourites gone cold_, _favourites with unwatched items_, _consistently low-rated_.
+- **Backlog**: watched often and never rated; added long ago and never watched; no performer;
+  the 1-2★ cull with its size (only to someone with `delete`); one line per Review queue --
+  unreviewed duplicate groups, the bin -- only to an administrator.
+- **Inventory**: items by kind (the person's own clips and captures included), video runtime,
+  size, and breakdowns by library, resolution, orientation and codec; the rating histogram;
+  coverage (rated, watched, with a performer); items added per month.
+
+Any entry on a taste list can be **put away** (`InsightDismissal`, per person, per list): "I know,
+and I am not hearting them". Per list, so a performer put away from "rated highly" can still be
+"gone cold".
+
+### Worked out while nobody is here
+
+The figures cross every rating and every tag of a room, which on the NAS's disk is the expensive
+thing (§20). So the page never computes them: the worker's `insights` job writes a snapshot per
+person per room (`InsightSnapshot`, the zod `insightSnapshotSchema` as JSON), and the page reads
+that one row, saying how old it is.
+
+- **Background work**, queued every six hours at the bottom of the queue, so the claim loop holds
+  it while anybody is using the site (§7c). Refresh on the page asks for it, which makes it
+  requested work that runs then; a pass already waiting is promoted rather than joined
+  (`jobRepo.requestKind`).
+- **Everybody at once.** A household is a handful of people, so one job redoes every person's
+  every room, and the queue holds one kind of row.
+- **A library at a time.** Each aggregate is read per library and summed in the job: an item is
+  in one library, so the sums are exact, and no statement holds the loop for a whole room on a
+  cold disk (§7e). The inventory and the backlog are one grouped pass per library.
+- **The grid's population** (`tagRepo.VISIBLE_TO_VIEWER`) for every count, so a figure and the
+  set it opens agree.
+- **Narrowed on read.** Put-away entries, the `delete` and `admin` gates and the hearts are
+  applied by `insightService` when the row is read, so a heart pressed on the page or a scope
+  taken away shows at once, not after the next pass. A snapshot of an older shape
+  (`INSIGHT_SNAPSHOT_VERSION`) reads as none until the next pass.
+
+### Rejected
+
+- **Computed when the page opens**: always current, but seconds of cold reads on the disk while
+  the person is browsing -- the load §7c exists to keep away from them.
+- **A play log**, for "this month", streaks and hours watched. Only lifetime `viewCount`,
+  `lastViewedAt` and `watchedAt` exist (§18.9), and a log would start empty and grow forever for
+  figures nobody organises by. Revisit only if asked.
+- **Thresholds as settings.** Provisional constants in `insights.ts`, each to be stated on its
+  card; tunable settings are a cockpit for a page that is read, not configured.
+
+### Not yet
+
+- **The page**, after the design round: a sidebar entry per room, cards linking into Library sets.
+- **Rediscover**: high-rated items not seen in a long time, on this day, most rewatched.
+- **Face suggestions** as a Review line: their counts are not per room yet.
+
 ## 15. Dev here, run on the QNAP
 
 **Local (Windows).** `pnpm dev` runs `next dev --turbopack` and the worker under tsx watch, against a
@@ -12633,6 +12712,10 @@ own faster poll still applies on that page.
 `uses` picks the top twenty), the tag search's suggestions, the Tags browse and manage pages, a
 tag's "Appears with", and the face suggestions. Hiding their numbers saves nothing; making them
 cheap is precomputing them, which is a different change.
+
+Insights (§14i) is the one page of figures, and it follows both rules: each figure opens the set
+it counts, and none is computed while anybody waits -- the worker precomputes a snapshot while
+the site is quiet, and the page reads one row.
 
 ### Tagging without stalling (2026-11-28)
 

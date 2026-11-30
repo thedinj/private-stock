@@ -1,0 +1,242 @@
+import Database from "better-sqlite3";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { initializeDatabase } from "../init.js";
+
+/**
+ * Insights (§14i): the aggregates a snapshot is made of, and the rows the page reads back.
+ *
+ * What matters is that every figure counts the grid's own population -- the person's libraries
+ * in the room, listable, not hidden by them -- so a number on the page opens a set of that size.
+ */
+
+vi.mock("../db", async () => {
+    const BetterSqlite3 = (await import("better-sqlite3")).default;
+    const instance = new BetterSqlite3(":memory:");
+    instance.pragma("foreign_keys = ON");
+
+    return { db: instance, getDb: () => instance };
+});
+
+const insightRepo = await import("./insightRepo.js");
+const tagRepo = await import("./tagRepo.js");
+const { db: sharedDb } = await import("../db.js");
+
+const db = sharedDb as unknown as Database.Database;
+const VIEWER = { userId: "u1", rootIds: ["rc"] };
+
+const item = (
+    id: string,
+    patch: { rootId?: string; kind?: string; width?: number; height?: number; bytes?: number } = {}
+): string => {
+    db.prepare(
+        `INSERT INTO "Media" ("id", "kind", "listable", "listRootId", "width", "height",
+                              "durationMs", "listSize", "updatedAt")
+         VALUES (?, ?, 1, ?, ?, ?, 1000, ?, CURRENT_TIMESTAMP)`
+    ).run(
+        id,
+        patch.kind ?? "video",
+        patch.rootId ?? "rc",
+        patch.width ?? 1920,
+        patch.height ?? 1080,
+        patch.bytes ?? 100
+    );
+
+    return id;
+};
+
+const mark = (
+    mediaId: string,
+    patch: { rating?: number; watched?: boolean; views?: number; hidden?: boolean; user?: string }
+): void => {
+    db.prepare(
+        `INSERT INTO "UserMedia" ("userId", "mediaId", "rating", "watchedAt", "lastViewedAt",
+                                  "viewCount", "hidden", "updatedAt")
+         VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
+    ).run(
+        patch.user ?? "u1",
+        mediaId,
+        patch.rating ?? null,
+        patch.watched ? "2026-11-01 10:00:00" : null,
+        patch.watched ? "2026-11-01 10:00:00" : null,
+        patch.views ?? 0,
+        patch.hidden ? 1 : null
+    );
+};
+
+const tag = (mediaId: string, tagId: string): void => {
+    db.prepare(`INSERT INTO "MediaTag" ("id", "mediaId", "tagId") VALUES (?, ?, ?)`).run(
+        `${mediaId}-${tagId}`,
+        mediaId,
+        tagId
+    );
+};
+
+beforeEach(() => {
+    db.pragma("foreign_keys = OFF");
+
+    // A virtual table's shadow tables go with it, and may not be dropped on their own.
+    const shadows = (
+        db
+            .prepare(`SELECT "name" FROM sqlite_master WHERE "sql" LIKE 'CREATE VIRTUAL TABLE%'`)
+            .pluck()
+            .all() as string[]
+    ).map((name) => `${name}_`);
+
+    for (const name of db
+        .prepare(
+            `SELECT "name" FROM sqlite_master WHERE "type" = 'table' AND "name" NOT LIKE 'sqlite_%'`
+        )
+        .pluck()
+        .all() as string[]) {
+        if (!shadows.some((prefix) => name.startsWith(prefix))) {
+            db.exec(`DROP TABLE IF EXISTS "${name}"`);
+        }
+    }
+
+    db.pragma("foreign_keys = ON");
+    initializeDatabase(db);
+    db.exec(`
+        INSERT INTO "User" ("id", "email", "displayName", "password", "updatedAt") VALUES
+            ('u1', 'u1@example.test', 'U1', 'x', CURRENT_TIMESTAMP),
+            ('u2', 'u2@example.test', 'U2', 'x', CURRENT_TIMESTAMP);
+        INSERT INTO "MediaRoot" ("id", "path", "label", "enabled", "domain", "updatedAt") VALUES
+            ('rc', '/media/c', 'C', 1, 'cellar', CURRENT_TIMESTAMP),
+            ('rc2', '/media/c2', 'C2', 1, 'cellar', CURRENT_TIMESTAMP);
+    `);
+});
+
+describe("tagStats", () => {
+    it("counts one person's items, ratings, unwatched and last view per tag", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+
+        for (const [id, rating] of [
+            ["a", 5],
+            ["b", 4],
+            ["c", null],
+        ] as const) {
+            item(id);
+            tag(id, jane);
+            mark(id, { rating: rating ?? undefined, watched: id !== "c" });
+        }
+
+        db.prepare(
+            `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "updatedAt")
+             VALUES ('u1', ?, 1, CURRENT_TIMESTAMP)`
+        ).run(jane);
+
+        expect(insightRepo.tagStats(VIEWER, "cellar", "performer")).toEqual([
+            {
+                tagId: jane,
+                name: "Jane",
+                favorite: true,
+                items: 3,
+                rated: 2,
+                ratingSum: 9,
+                unwatched: 1,
+                lastViewedAt: "2026-11-01 10:00:00",
+            },
+        ]);
+    });
+
+    it("leaves out hidden items, other libraries, other rooms and other people's marks", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+        const gamer = tagRepo.ensureTag("games", "performer", "Jane", null);
+
+        tag(item("seen"), jane);
+        tag(item("hidden"), jane);
+        mark("hidden", { hidden: true });
+        tag(item("elsewhere", { rootId: "rc2" }), jane);
+        mark("seen", { rating: 1, user: "u2" });
+        tag("seen", gamer);
+
+        const stats = insightRepo.tagStats(VIEWER, "cellar", "performer");
+
+        expect(stats.map((row) => [row.name, row.items, row.rated])).toEqual([["Jane", 1, 0]]);
+    });
+});
+
+describe("inventoryGroups", () => {
+    it("counts ratings, watched, performers, the cull and the backlog in one pass", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+
+        item("uhd", { width: 3840, height: 2160, bytes: 1000 });
+        item("vertical", { width: 1080, height: 1920 });
+        item("photo", { kind: "image", width: 640, height: 480 });
+        tag("uhd", jane);
+        mark("uhd", { rating: 2, watched: true });
+        mark("vertical", { views: 4, watched: true });
+        db.exec(`UPDATE "Media" SET "addedAt" = '2020-01-01 00:00:00' WHERE "id" = 'photo'`);
+
+        const groups = insightRepo.inventoryGroups(VIEWER, {
+            watchedOften: 3,
+            neverOpenedDays: 365,
+        });
+        const total = (field: keyof (typeof groups)[number]): number =>
+            groups.reduce((sum, group) => sum + Number(group[field]), 0);
+
+        expect(total("items")).toBe(3);
+        expect(total("rating2")).toBe(1);
+        expect(total("watched")).toBe(2);
+        expect(total("withPerformer")).toBe(1);
+        expect(total("watchedOftenUnrated")).toBe(1);
+        expect(total("neverOpened")).toBe(1);
+        expect([total("cullItems"), total("cullBytes")]).toEqual([1, 1000]);
+        expect(
+            groups
+                .filter((group) => group.kind === "video")
+                .map((group) => group.resolution)
+                .sort()
+        ).toEqual(["1080", "2160"]);
+    });
+});
+
+describe("untaggedMentions", () => {
+    it("counts items that name a tag without carrying it, refusals left out", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+
+        for (const id of ["named", "tagged", "refused"]) {
+            item(id);
+            db.prepare(
+                `INSERT INTO "MediaMention" ("mediaId", "tagId", "field") VALUES (?, ?, 'filename')`
+            ).run(id, jane);
+        }
+
+        tag("tagged", jane);
+        db.prepare(
+            `INSERT INTO "ItemRefusal" ("mediaId", "tagId", "decidedByUserId")
+             VALUES ('refused', ?, 'u1')`
+        ).run(jane);
+
+        expect(insightRepo.untaggedMentions(VIEWER, [jane])).toEqual(new Map([[jane, 1]]));
+    });
+});
+
+describe("snapshots and dismissals", () => {
+    it("keeps one snapshot per person per room, replaced whole", () => {
+        insightRepo.saveSnapshot("u1", "cellar", "{}");
+        insightRepo.saveSnapshot("u1", "cellar", '{"v":2}');
+        insightRepo.saveSnapshot("u1", "games", "{}");
+
+        expect(insightRepo.findSnapshot("u1", "cellar")?.payloadJson).toBe('{"v":2}');
+
+        insightRepo.dropSnapshotsExcept("u1", ["cellar"]);
+
+        expect(insightRepo.findSnapshot("u1", "games")).toBeUndefined();
+        expect(insightRepo.findSnapshot("u1", "cellar")).toBeDefined();
+    });
+
+    it("puts an entry away per list, and brings it back", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+
+        insightRepo.dismiss("u1", "ratedNotFavorite", jane);
+        insightRepo.dismiss("u1", "ratedNotFavorite", jane);
+
+        expect(insightRepo.dismissedKeys("u1")).toEqual(new Set([`ratedNotFavorite:${jane}`]));
+        expect(insightRepo.dismissedKeys("u2")).toEqual(new Set());
+
+        insightRepo.undismiss("u1", "ratedNotFavorite", jane);
+
+        expect(insightRepo.dismissedKeys("u1")).toEqual(new Set());
+    });
+});

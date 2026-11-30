@@ -88,6 +88,8 @@ export const CONCURRENCY: Record<string, number> = {
     // Library-wide, and replace each tag's picture files in place.
     tagPictures: 1,
     tagLookPictures: 1,
+    // Library-wide reads that replace each person's snapshot whole (§14i). I/O, not a core.
+    insights: 1,
     reelRender: 1,
     backup: 1,
 };

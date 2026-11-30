@@ -1309,7 +1309,7 @@ export interface TagViewer {
  * -- named, because the planner otherwise takes the primary key and reads a page of
  * somebody's ratings and positions per item.
  */
-const VISIBLE_TO_VIEWER = `m."listable" = 1 AND ${ANY_KIND}
+export const VISIBLE_TO_VIEWER = `m."listable" = 1 AND ${ANY_KIND}
     AND m."listRootId" IN (SELECT value FROM json_each(:rootIds))
     AND NOT EXISTS (SELECT 1 FROM "UserMedia" um INDEXED BY "idx_UserMedia_hidden"
                      WHERE um."userId" = :viewer AND um."mediaId" = m."id"
@@ -1325,7 +1325,7 @@ const VISIBLE_TO_VIEWER = `m."listable" = 1 AND ${ANY_KIND}
  * other tag on an item before checking the item could be seen at all. `tagRepo.test.ts`
  * asserts the plans.
  */
-const MEDIA_VISIBLE = `"Media" m INDEXED BY "idx_Media_listable_id_kind_root"`;
+export const MEDIA_VISIBLE = `"Media" m INDEXED BY "idx_Media_listable_id_kind_root"`;
 
 const viewerParams = (viewer: TagViewer): { viewer: string; rootIds: string } => ({
     viewer: viewer.userId,

@@ -13,6 +13,7 @@ export * as scanRepo from "./scanRepo.js";
 export * as userMediaRepo from "./userMediaRepo.js";
 export * as userTagRepo from "./userTagRepo.js";
 export * as reviewPassRepo from "./reviewPassRepo.js";
+export * as insightRepo from "./insightRepo.js";
 export * as tagRepo from "./tagRepo.js";
 export * as tagPictureRepo from "./tagPictureRepo.js";
 export * as faceRepo from "./faceRepo.js";
@@ -107,6 +108,7 @@ export type {
 } from "./tagBatchRepo.js";
 export type { DecisionRow, DecisionSurface, NewDecision } from "./faceDecisionRepo.js";
 export type { AnchorRow } from "./faceRepo.js";
+export type { InventoryGroupRow, InsightSnapshotRow } from "./insightRepo.js";
 export type {
     AppearanceScore,
     AppearanceSourceFace,
