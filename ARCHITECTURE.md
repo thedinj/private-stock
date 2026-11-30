@@ -9827,7 +9827,8 @@ outbound internet still has its fonts and no page load reaches a third party. **
 variables are named for the role — `--font-display`, `--font-ui` — not for the face**, because
 a variable called `--font-inter` holding something else is how a theme starts lying about
 itself, and this theme spent its first year naming two fonts it never loaded and rendering
-every heading in Georgia.
+every heading in Georgia. Atkinson Hyperlegible Next is too new for Next's fallback-metrics
+table, so its call sets `adjustFontFallback: false` and falls back to the theme's system stack.
 
 Two constraints come with the pairing and are accepted rather than worked around. Young Serif
 ships **one weight**, so headings are 400 and hierarchy comes from size and colour; a

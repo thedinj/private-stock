@@ -65,12 +65,27 @@ const display = Young_Serif({
  * 800 with an italic. The original shipped 400 and 700 only, so every `fw={500}` in the app --
  * tile titles, playlist names, a dozen labels -- rendered as regular and every 600 as bold.
  * Loaded as the variable font, so one file carries every weight in between.
+ *
+ * **No metric-matched fallback.** Next sizes a stand-in face to the real one from a table of
+ * font metrics, and this face is too new to be in it: every build printed "Failed to find font
+ * override values" and emitted no stand-in anyway. So the adjustment is off, and the fallback
+ * is the theme's own UI stack (`theme.ts`), written out here so `--font-ui` carries it too.
  */
 const ui = Atkinson_Hyperlegible_Next({
     subsets: ["latin"],
     style: ["normal", "italic"],
     variable: "--font-ui",
     display: "swap",
+    adjustFontFallback: false,
+    fallback: [
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Segoe UI",
+        "Roboto",
+        "Helvetica",
+        "Arial",
+        "sans-serif",
+    ],
 });
 
 /**
