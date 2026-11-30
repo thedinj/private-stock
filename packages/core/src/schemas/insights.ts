@@ -8,6 +8,10 @@ import { mediaListItemSchema } from "./media.js";
  *
  * Descriptive only. Every figure here is a count or an average of what the person has already
  * said -- their ratings, hearts and views -- and nothing predicts what they would like (§5e).
+ *
+ * **Taste and viewing count videos; organising and storage count everything** (2026-11-30).
+ * A photo is never "watched", so counted beside videos it sat in every unwatched list and pulled
+ * every average; tagging and deleting, though, are the same errand for both.
  * Every tag list opens that tag's page or a Library set of its items; the item lists open the
  * items themselves.
  */
@@ -47,14 +51,15 @@ export const insightTagStatSchema = z.object({
     tagId: z.string(),
     name: z.string(),
     favorite: z.boolean(),
-    items: z.number(),
+    /** Videos the person can see, and the figures below are of those videos alone. */
+    videos: z.number(),
     rated: z.number(),
     ratingSum: z.number(),
     unwatched: z.number(),
     /** Lifetime views summed over its items. */
     views: z.number(),
     lastViewedAt: z.string().nullable(),
-    /** Files that name it without carrying it (§5b): what Find untagged opens. */
+    /** Files that name it without carrying it (§5b): what Find untagged opens. Photos too. */
     mentions: z.number(),
 });
 export type InsightTagStat = z.infer<typeof insightTagStatSchema>;
@@ -64,12 +69,12 @@ export const insightTagEntrySchema = z.object({
     tagId: z.string(),
     name: z.string(),
     favorite: z.boolean(),
-    /** Items (videos and photos) the person can see. */
-    items: z.number(),
+    /** Videos the person can see. */
+    videos: z.number(),
     /** Of those, how many they rated, and the plain average of those ratings. */
     rated: z.number(),
     average: z.number().nullable(),
-    /** Items never counted as watched. */
+    /** Videos never counted as watched. */
     unwatched: z.number(),
     views: z.number(),
     /** The latest view of any of its items, or null for never. */
@@ -89,7 +94,7 @@ export type InsightTagLists = z.infer<typeof insightTagListsSchema>;
 export const insightPairStatSchema = z.object({
     a: z.string(),
     b: z.string(),
-    items: z.number(),
+    videos: z.number(),
     rated: z.number(),
     ratingSum: z.number(),
 });
@@ -99,14 +104,14 @@ export type InsightPairStat = z.infer<typeof insightPairStatSchema>;
 export const insightPairSchema = z.object({
     a: z.object({ tagId: z.string(), name: z.string() }),
     b: z.object({ tagId: z.string(), name: z.string() }),
-    items: z.number(),
+    videos: z.number(),
     rated: z.number(),
     average: z.number(),
 });
 export type InsightPair = z.infer<typeof insightPairSchema>;
 
 /**
- * The lists of items, each a count and the first few, in the list's order.
+ * The lists of videos, each a count and the first few, in the list's order.
  *
  * - `watchedOftenUnrated`: watched `INSIGHT_WATCHED_OFTEN` times or more, never rated; most first.
  * - `neverOpened`: added over `INSIGHT_NEVER_OPENED_DAYS` ago, never watched; oldest first.
@@ -153,8 +158,9 @@ export const insightInventorySchema = z.object({
     orientations: z.array(labelledCountSchema),
     /** Videos by codec, largest first. */
     codecs: z.array(labelledCountSchema),
-    /** Items rated 1 to 5, in that order. */
+    /** Videos rated 1 to 5, in that order. */
     ratings: z.array(z.number()).length(5),
+    /** Of the videos. */
     coverage: z.object({
         rated: z.number(),
         watched: z.number(),
@@ -182,7 +188,7 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 2;
+export const INSIGHT_SNAPSHOT_VERSION = 3;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),

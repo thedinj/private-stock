@@ -108,8 +108,13 @@ const since = (sqlite: string | null, now = Date.now()): string => {
     return `${Math.round(days / 365)} yr`;
 };
 
+/** A Library set of everything: what the organising and storage figures count. */
 const grid = (query: Record<string, string>): string =>
     `/?${new URLSearchParams({ view: "grid", kind: "all", ...query }).toString()}`;
+
+/** A Library set of videos: what the taste and viewing figures count (§14i). */
+const videos = (query: Record<string, string>): string =>
+    `/?${new URLSearchParams({ view: "grid", kind: "video", ...query }).toString()}`;
 
 /** What each taste list asks, says about its threshold, shows beside a name and opens. */
 const LISTS: Record<
@@ -123,49 +128,49 @@ const LISTS: Record<
 > = {
     ratedNotFavorite: {
         title: "Rated highly, not a favourite",
-        rule: `Your ratings average ${INSIGHT_HIGH_SCORE}★ or more over at least ${INSIGHT_MIN_RATED} items`,
+        rule: `Your ratings of their videos average ${INSIGHT_HIGH_SCORE}★ or more over at least ${INSIGHT_MIN_RATED}`,
         figure: (row) => `${stars(row.average)} · ${row.rated}`,
-        open: (row) => ({ href: grid({ tags: row.tagId }), label: "Open their items" }),
+        open: (row) => ({ href: videos({ tags: row.tagId }), label: "Open their videos" }),
     },
     favoritesFew: {
         title: "Favourites in short supply",
-        rule: `${INSIGHT_FEW_ITEMS} items or fewer; + is how many untagged files name them`,
-        figure: (row) => `${row.items}${row.mentions > 0 ? ` · +${row.mentions}` : ""}`,
+        rule: `${INSIGHT_FEW_ITEMS} videos or fewer; + is how many untagged files name them`,
+        figure: (row) => `${row.videos}${row.mentions > 0 ? ` · +${row.mentions}` : ""}`,
         open: (row) =>
             row.mentions > 0
                 ? {
                       href: grid({ mentions: row.tagId, notTags: row.tagId }),
                       label: "Find untagged",
                   }
-                : { href: grid({ tags: row.tagId }), label: "Open their items" },
+                : { href: videos({ tags: row.tagId }), label: "Open their videos" },
     },
     favoritesCold: {
         title: "Favourites gone cold",
-        rule: `Nothing of theirs watched in ${INSIGHT_COLD_DAYS} days`,
+        rule: `None of their videos watched in ${INSIGHT_COLD_DAYS} days`,
         figure: (row) => since(row.lastViewedAt),
-        open: (row) => ({ href: grid({ tags: row.tagId }), label: "Open their items" }),
+        open: (row) => ({ href: videos({ tags: row.tagId }), label: "Open their videos" }),
     },
     favoritesUnwatched: {
         title: "Favourites with unwatched items",
-        rule: "Items of theirs you have never watched",
+        rule: "Videos of theirs you have never watched",
         figure: (row) => number(row.unwatched),
         open: (row) => ({
-            href: grid({ tags: row.tagId, watched: "no" }),
+            href: videos({ tags: row.tagId, watched: "no" }),
             label: "Open unwatched",
         }),
     },
     lowRated: {
         title: "Consistently low-rated",
-        rule: `Your ratings average ${INSIGHT_LOW_SCORE}★ or less over at least ${INSIGHT_MIN_RATED} items`,
+        rule: `Your ratings of their videos average ${INSIGHT_LOW_SCORE}★ or less over at least ${INSIGHT_MIN_RATED}`,
         figure: (row) => `${stars(row.average)} · ${row.rated}`,
         open: (row) => ({
-            href: grid({ tags: row.tagId, maxRating: String(INSIGHT_LOW_SCORE) }),
+            href: videos({ tags: row.tagId, maxRating: String(INSIGHT_LOW_SCORE) }),
             label: "Open the low-rated",
         }),
     },
     mostNamedUntagged: {
         title: "Most named, least tagged",
-        rule: "Files that name them and do not carry them",
+        rule: "Videos and photos that name them and do not carry them",
         figure: (row) => `+${number(row.mentions)}`,
         open: (row) => ({
             href: grid({ mentions: row.tagId, notTags: row.tagId }),
@@ -174,18 +179,18 @@ const LISTS: Record<
     },
     barelyRated: {
         title: "Barely rated",
-        rule: `${INSIGHT_BARELY_MIN_ITEMS}+ items, under a quarter of them rated`,
-        figure: (row) => `${row.rated} of ${number(row.items)}`,
+        rule: `${INSIGHT_BARELY_MIN_ITEMS}+ videos, under a quarter of them rated`,
+        figure: (row) => `${row.rated} of ${number(row.videos)}`,
         open: (row) => ({
-            href: grid({ tags: row.tagId, unrated: "1" }),
+            href: videos({ tags: row.tagId, unrated: "1" }),
             label: "Open the unrated",
         }),
     },
     mostWatched: {
         title: "Most watched",
-        rule: "Lifetime views of their items",
+        rule: "Lifetime views of their videos",
         figure: (row) => `${number(row.views)} views`,
-        open: (row) => ({ href: grid({ tags: row.tagId }), label: "Open their items" }),
+        open: (row) => ({ href: videos({ tags: row.tagId }), label: "Open their videos" }),
     },
 };
 
@@ -225,7 +230,7 @@ const ITEM_LISTS: Record<
         title: "Never opened",
         rule: `Added over ${INSIGHT_NEVER_OPENED_DAYS} days ago and never watched; oldest first`,
         open: () =>
-            grid({
+            videos({
                 watched: "no",
                 addedTo: new Date(Date.now() - INSIGHT_NEVER_OPENED_DAYS * DAY_MS)
                     .toISOString()
@@ -390,13 +395,13 @@ const PairRow: React.FC<{ pair: InsightPairRow }> = ({ pair }) => (
         <Anchor
             component={Link}
             prefetch={false}
-            href={grid({ tags: `${pair.a.tagId},${pair.b.tagId}` })}
+            href={videos({ tags: `${pair.a.tagId},${pair.b.tagId}` })}
             className={classes.name}
         >
             {pair.a.name} & {pair.b.name}
         </Anchor>
         <Text size="sm" c="dimmed" className={classes.figure}>
-            {stars(pair.average)} · {pair.items}
+            {stars(pair.average)} · {pair.videos}
         </Text>
     </Group>
 );
@@ -412,7 +417,7 @@ const ItemCard: React.FC<{ list: InsightItemListKind; strip: InsightItemStrip }>
         <Card title={spec.title} rule={spec.rule}>
             <Group justify="space-between" align="baseline" mb="xs">
                 <Text className={classes.count}>
-                    {number(strip.count)} {strip.count === 1 ? "item" : "items"}
+                    {number(strip.count)} {strip.count === 1 ? "video" : "videos"}
                     {strip.bytes > 0 && (
                         <span className={classes.unit}> · {formatBytes(strip.bytes)}</span>
                     )}
@@ -554,7 +559,6 @@ const Months: React.FC<{ months: { key: string; count: number }[] }> = ({ months
 
 const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
     const { inventory } = view;
-    const items = inventory.videos + inventory.images;
 
     return (
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
@@ -570,7 +574,7 @@ const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
             )}
             <Card
                 title="Your ratings"
-                rule={`${percent(view.inventory.coverage.rated, items)} of items rated`}
+                rule={`${percent(view.inventory.coverage.rated, inventory.videos)} of videos rated`}
             >
                 <Bars
                     rows={[5, 4, 3, 2, 1].map((star) => ({
@@ -579,7 +583,7 @@ const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
                     }))}
                 />
             </Card>
-            <Card title="Coverage">
+            <Card title="Coverage" rule="Videos">
                 <Bars
                     rows={[
                         { label: "Rated", count: inventory.coverage.rated },
@@ -588,7 +592,7 @@ const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
                             label: `With a ${facetLabel("performer").toLowerCase()}`,
                             count: inventory.coverage.withPerformer,
                         },
-                        { label: "All items", count: items },
+                        { label: "All videos", count: inventory.videos },
                     ]}
                 />
             </Card>
@@ -625,13 +629,12 @@ const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
 
 const Headline: React.FC<{ view: InsightsView }> = ({ view }) => {
     const { inventory } = view;
-    const items = inventory.videos + inventory.images;
     const figures = [
         { value: number(inventory.videos), label: "videos" },
         { value: number(inventory.images), label: "photos" },
         { value: hours(inventory.videoDurationMs), label: "runtime" },
         { value: formatBytes(inventory.bytes), label: "on disk" },
-        { value: percent(inventory.coverage.rated, items), label: "rated" },
+        { value: percent(inventory.coverage.rated, inventory.videos), label: "videos rated" },
     ];
 
     return (

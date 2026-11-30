@@ -74,7 +74,7 @@ describe("inventoryOf", () => {
             videoDurationMs: 500,
             bytes: 70,
             ratings: [1, 0, 0, 0, 2],
-            coverage: { rated: 3, watched: 1, withPerformer: 2 },
+            coverage: { rated: 3, watched: 1, withPerformer: 0 },
         });
         expect(inventory.libraries).toEqual([
             { rootId: "r1", label: "Videos", items: 5, bytes: 30 },
@@ -115,11 +115,11 @@ describe("mergeTop", () => {
 });
 
 describe("sumTagStats", () => {
-    const row = (tagId: string, items: number) => ({
+    const row = (tagId: string, videos: number) => ({
         tagId,
         name: tagId,
         favorite: false,
-        items,
+        videos,
         rated: 1,
         ratingSum: 4,
         unwatched: 0,
@@ -133,7 +133,7 @@ describe("sumTagStats", () => {
             new Map([["ghost", { name: "Ghost", favorite: true, n: 4 }]])
         );
 
-        expect(stats.map((stat) => [stat.tagId, stat.items, stat.views, stat.mentions])).toEqual([
+        expect(stats.map((stat) => [stat.tagId, stat.videos, stat.views, stat.mentions])).toEqual([
             ["jane", 5, 4, 0],
             ["ghost", 0, 0, 4],
         ]);

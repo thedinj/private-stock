@@ -94,7 +94,7 @@ const entry = (tagId: string): InsightTagEntry => ({
     tagId,
     name: tagId,
     favorite: false,
-    items: 10,
+    videos: 10,
     rated: 5,
     average: 4.8,
     unwatched: 0,
@@ -132,7 +132,7 @@ const snapshot = (): InsightSnapshot => ({
         {
             a: { tagId: "jane", name: "jane" },
             b: { tagId: "joan", name: "joan" },
-            items: 4,
+            videos: 4,
             rated: 3,
             average: 5,
         },
@@ -167,7 +167,7 @@ describe("getInsights", () => {
     });
 
     it("reads a snapshot of an older shape as none", () => {
-        stored = { payloadJson: '{"version":1}', computedAt: "2026-11-30 10:00:00" };
+        stored = { payloadJson: '{"version":2}', computedAt: "2026-11-30 10:00:00" };
 
         expect(getInsights(auth()).insights).toBeNull();
     });

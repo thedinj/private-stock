@@ -11330,6 +11330,14 @@ their ratings, hearts and views. "Rated highly, not a favourite" is arithmetic o
 of items carrying a tag; nothing estimates what they would think of an item they have not rated,
 and nothing suggests a performer from a face or a look (§5e: "no 'you'd probably love'").
 
+**Taste and viewing count videos; organising and storage count everything** (2026-11-30). Every
+rating, view and "watched" figure -- the performer and source averages and counts, pairs, the
+five item strips, the rating histogram, coverage and the headline "% rated" -- is of videos
+alone, and links into a video set. Counted with photos, they were skewed: a photo is never
+"watched", so it sat in every unwatched list and pulled every average, in an app that is mostly
+for watching. "Most named, least tagged", "no performer", the cull and the sizes count photos
+too, because tagging and deleting are the same errand for both.
+
 ### What it shows (v1)
 
 - **Performers and sources** (`tagInsightLists`, `packages/core/src/insights.ts`), library tags

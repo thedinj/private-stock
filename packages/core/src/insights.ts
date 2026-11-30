@@ -30,7 +30,7 @@ export const INSIGHT_PRIOR_WEIGHT = 3;
 export const INSIGHT_HIGH_SCORE = 4;
 export const INSIGHT_LOW_SCORE = 2;
 
-/** A favourite with this many items or fewer is in short supply. */
+/** A favourite with this many videos or fewer is in short supply. */
 export const INSIGHT_FEW_ITEMS = 5;
 
 /** A favourite unwatched for this long has gone cold. */
@@ -42,11 +42,11 @@ export const INSIGHT_WATCHED_OFTEN = 3;
 /** Added this long ago and never watched. */
 export const INSIGHT_NEVER_OPENED_DAYS = 365;
 
-/** "Barely rated": at least this many items, and under this share of them rated. */
+/** "Barely rated": at least this many videos, and under this share of them rated. */
 export const INSIGHT_BARELY_MIN_ITEMS = 10;
 export const INSIGHT_BARELY_SHARE = 0.25;
 
-/** A pair counts once they share this many items the person can see. */
+/** A pair counts once they share this many videos the person can see. */
 export const INSIGHT_PAIR_MIN_ITEMS = 3;
 
 /** Items kept per item list: the strip shows five, and a few spare cover hidden or gone ones. */
@@ -70,7 +70,7 @@ const entryOf = (stat: InsightTagStat): InsightTagEntry => ({
     tagId: stat.tagId,
     name: stat.name,
     favorite: stat.favorite,
-    items: stat.items,
+    videos: stat.videos,
     rated: stat.rated,
     average: stat.rated > 0 ? stat.ratingSum / stat.rated : null,
     unwatched: stat.unwatched,
@@ -128,12 +128,12 @@ export const tagInsightLists = (
         ),
         favoritesFew: top(
             stats,
-            (stat) => stat.favorite && stat.items <= INSIGHT_FEW_ITEMS,
-            (a, b) => a.items - b.items
+            (stat) => stat.favorite && stat.videos <= INSIGHT_FEW_ITEMS,
+            (a, b) => a.videos - b.videos
         ),
         favoritesCold: top(
             stats,
-            (stat) => stat.favorite && stat.items > 0 && viewedAt(stat) < coldBefore,
+            (stat) => stat.favorite && stat.videos > 0 && viewedAt(stat) < coldBefore,
             (a, b) => viewedAt(a) - viewedAt(b)
         ),
         favoritesUnwatched: top(
@@ -154,9 +154,9 @@ export const tagInsightLists = (
         barelyRated: top(
             stats,
             (stat) =>
-                stat.items >= INSIGHT_BARELY_MIN_ITEMS &&
-                stat.rated < stat.items * INSIGHT_BARELY_SHARE,
-            (a, b) => b.items - b.rated - (a.items - a.rated)
+                stat.videos >= INSIGHT_BARELY_MIN_ITEMS &&
+                stat.rated < stat.videos * INSIGHT_BARELY_SHARE,
+            (a, b) => b.videos - b.rated - (a.videos - a.rated)
         ),
         mostWatched: top(
             stats,
@@ -181,7 +181,7 @@ export const pairInsights = (
     if (mean === null) return [];
 
     return pairs
-        .filter((pair) => pair.items >= INSIGHT_PAIR_MIN_ITEMS)
+        .filter((pair) => pair.videos >= INSIGHT_PAIR_MIN_ITEMS)
         .flatMap((pair) => {
             const score = smoothedRating(pair, mean);
             const a = names.get(pair.a);
@@ -191,12 +191,12 @@ export const pairInsights = (
                 ? [{ pair, score, a, b }]
                 : [];
         })
-        .sort((x, y) => y.score - x.score || y.pair.items - x.pair.items)
+        .sort((x, y) => y.score - x.score || y.pair.videos - x.pair.videos)
         .slice(0, INSIGHT_LIST_KEEP)
         .map(({ pair, a, b }) => ({
             a: { tagId: pair.a, name: a },
             b: { tagId: pair.b, name: b },
-            items: pair.items,
+            videos: pair.videos,
             rated: pair.rated,
             average: pair.ratingSum / pair.rated,
         }));

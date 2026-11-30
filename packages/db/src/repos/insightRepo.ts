@@ -35,7 +35,9 @@ const viewerParams = (viewer: InsightViewer): { viewer: string; rootIds: string 
  * One facet's tags with this person's figures for each: items, ratings, unwatched, last view.
  *
  * Library tags only: performers and sources are never private (`tagRepo.assertPrivatable`). A
- * tag on nothing they can see is left out.
+ * tag on nothing they can see is left out. Every figure is of the tag's videos (§14i: taste and
+ * viewing count videos); a tag on photos alone is kept, with no videos, so a favourite of that
+ * kind is still in short supply.
  */
 export type TagStatRow = Omit<InsightTagStat, "mentions">;
 
@@ -49,12 +51,14 @@ export const tagStats = (
     const rows = db
         .prepare(
             `SELECT t."id" AS "tagId", t."name", ut."favorite" IS NOT NULL AS "favorite",
-                    count(*) AS "items",
-                    count(um."rating") AS "rated",
-                    coalesce(sum(um."rating"), 0) AS "ratingSum",
-                    sum(um."watchedAt" IS NULL) AS "unwatched",
-                    coalesce(sum(um."viewCount"), 0) AS "views",
-                    max(um."lastViewedAt") AS "lastViewedAt"
+                    sum(m."kind" = 'video') AS "videos",
+                    sum(m."kind" = 'video' AND um."rating" IS NOT NULL) AS "rated",
+                    coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."rating" END), 0)
+                        AS "ratingSum",
+                    sum(m."kind" = 'video' AND um."watchedAt" IS NULL) AS "unwatched",
+                    coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."viewCount" END), 0)
+                        AS "views",
+                    max(CASE WHEN m."kind" = 'video' THEN um."lastViewedAt" END) AS "lastViewedAt"
                FROM "Tag" t
                JOIN "MediaTag" mt ON mt."tagId" = t."id" AND mt."userId" IS NULL
                JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
@@ -183,7 +187,7 @@ const ITEM_LISTS: Record<InsightItemListKind, { where: string; key: string; orde
     mostRewatched: { where: `um."viewCount" >= 2`, key: `um."viewCount"`, order: "DESC" },
 };
 
-/** The first few items of one list, with the value they are ordered by. */
+/** The first few videos of one list, with the value they are ordered by. */
 export const topItems = (
     viewer: InsightViewer,
     list: InsightItemListKind,
@@ -199,7 +203,7 @@ export const topItems = (
             `SELECT m."id" AS "mediaId", ${key} AS "key"
                FROM ${MEDIA_VISIBLE}
                LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
-              WHERE ${VISIBLE_TO_VIEWER} AND ${where}
+              WHERE ${VISIBLE_TO_VIEWER} AND m."kind" = 'video' AND ${where}
               ORDER BY 2 ${order}, m."id"
               LIMIT :limit`
         )
@@ -210,7 +214,7 @@ export const topItems = (
 };
 
 /**
- * Every pair of performers on the same items, with this person's ratings of those items.
+ * Every pair of performers on the same videos, with this person's ratings of those videos.
  * Library tags only, as `tagStats`; each pair once, the smaller id first.
  */
 export const pairStats = (viewer: InsightViewer, domain: string): InsightPairStat[] => {
@@ -218,7 +222,7 @@ export const pairStats = (viewer: InsightViewer, domain: string): InsightPairSta
 
     return db
         .prepare(
-            `SELECT ta."tagId" AS "a", tb."tagId" AS "b", count(*) AS "items",
+            `SELECT ta."tagId" AS "a", tb."tagId" AS "b", count(*) AS "videos",
                     count(um."rating") AS "rated", coalesce(sum(um."rating"), 0) AS "ratingSum"
                FROM ${MEDIA_VISIBLE}
                JOIN "MediaTag" ta ON ta."mediaId" = m."id" AND ta."userId" IS NULL
@@ -229,7 +233,7 @@ export const pairStats = (viewer: InsightViewer, domain: string): InsightPairSta
                JOIN "Tag" t2 ON t2."id" = tb."tagId" AND t2."kind" = 'performer'
                     AND t2."domain" = :domain
                LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
-              WHERE ${VISIBLE_TO_VIEWER}
+              WHERE ${VISIBLE_TO_VIEWER} AND m."kind" = 'video'
               GROUP BY ta."tagId", tb."tagId"`
         )
         .all({ ...viewerParams(viewer), domain }) as InsightPairStat[];

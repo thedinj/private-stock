@@ -131,7 +131,7 @@ describe("tagStats", () => {
                 tagId: jane,
                 name: "Jane",
                 favorite: true,
-                items: 3,
+                videos: 3,
                 rated: 2,
                 ratingSum: 9,
                 unwatched: 1,
@@ -154,7 +154,7 @@ describe("tagStats", () => {
 
         const stats = insightRepo.tagStats(VIEWER, "cellar", "performer");
 
-        expect(stats.map((row) => [row.name, row.items, row.rated])).toEqual([["Jane", 1, 0]]);
+        expect(stats.map((row) => [row.name, row.videos, row.rated])).toEqual([["Jane", 1, 0]]);
     });
 });
 
@@ -208,6 +208,28 @@ describe("topItems", () => {
     });
 });
 
+describe("videos only", () => {
+    it("leaves photos out of a tag's figures and the item lists, but keeps the tag", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+
+        tag(item("clip"), jane);
+        tag(item("still", { kind: "image", bytes: 99999 }), jane);
+        mark("still", { rating: 1, views: 9 });
+
+        expect(
+            insightRepo
+                .tagStats(VIEWER, "cellar", "performer")
+                .map((row) => [row.videos, row.rated, row.unwatched, row.views])
+        ).toEqual([[1, 0, 1, 0]]);
+        expect(
+            insightRepo.topItems(VIEWER, "largestUnwatched", THRESHOLDS, 5).map((r) => r.mediaId)
+        ).toEqual(["clip"]);
+        expect(
+            insightRepo.topItems(VIEWER, "mostRewatched", THRESHOLDS, 5).map((r) => r.mediaId)
+        ).toEqual([]);
+    });
+});
+
 describe("pairStats", () => {
     it("counts two performers' shared items and their ratings, each pair once", () => {
         const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
@@ -224,7 +246,7 @@ describe("pairStats", () => {
         const [a, b] = [jane, joan].sort();
 
         expect(insightRepo.pairStats(VIEWER, "cellar")).toEqual([
-            { a, b, items: 2, rated: 1, ratingSum: 5 },
+            { a, b, videos: 2, rated: 1, ratingSum: 5 },
         ]);
     });
 });

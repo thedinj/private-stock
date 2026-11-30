@@ -19,7 +19,7 @@ const stat = (tagId: string, patch: Partial<InsightTagStat> = {}): InsightTagSta
     tagId,
     name: tagId,
     favorite: false,
-    items: 10,
+    videos: 10,
     rated: 0,
     ratingSum: 0,
     unwatched: 0,
@@ -88,10 +88,10 @@ describe("tagInsightLists", () => {
     it("finds favourites in short supply, fewest first", () => {
         const lists = tagInsightLists(
             [
-                stat("two", { favorite: true, items: 2 }),
-                stat("edge", { favorite: true, items: INSIGHT_FEW_ITEMS }),
-                stat("plenty", { favorite: true, items: INSIGHT_FEW_ITEMS + 1 }),
-                stat("not-fav", { items: 1 }),
+                stat("two", { favorite: true, videos: 2 }),
+                stat("edge", { favorite: true, videos: INSIGHT_FEW_ITEMS }),
+                stat("plenty", { favorite: true, videos: INSIGHT_FEW_ITEMS + 1 }),
+                stat("not-fav", { videos: 1 }),
             ],
             null,
             NOW
@@ -134,10 +134,10 @@ describe("tagInsightLists", () => {
     it("ranks the most-named untagged, the barely rated and the most watched", () => {
         const lists = tagInsightLists(
             [
-                stat("named", { mentions: 9, items: 2 }),
-                stat("some", { mentions: 2, items: 2 }),
-                stat("sparse", { items: INSIGHT_BARELY_MIN_ITEMS + 10, rated: 1, views: 3 }),
-                stat("rated", { items: INSIGHT_BARELY_MIN_ITEMS, rated: 9, views: 40 }),
+                stat("named", { mentions: 9, videos: 2 }),
+                stat("some", { mentions: 2, videos: 2 }),
+                stat("sparse", { videos: INSIGHT_BARELY_MIN_ITEMS + 10, rated: 1, views: 3 }),
+                stat("rated", { videos: INSIGHT_BARELY_MIN_ITEMS, rated: 9, views: 40 }),
             ],
             null,
             NOW
@@ -150,7 +150,7 @@ describe("tagInsightLists", () => {
 
     it("does not call a favourite with no items cold", () => {
         const lists = tagInsightLists(
-            [stat("empty", { favorite: true, items: 0, lastViewedAt: null })],
+            [stat("empty", { favorite: true, videos: 0, lastViewedAt: null })],
             null,
             NOW
         );
@@ -178,9 +178,9 @@ describe("pairInsights", () => {
     it("keeps pairs rated highly together over enough shared items", () => {
         const pairs = pairInsights(
             [
-                { a: "a", b: "b", items: 10, rated: 10, ratingSum: 50 },
-                { a: "a", b: "c", items: 10, rated: 10, ratingSum: 20 },
-                { a: "b", b: "c", items: INSIGHT_PAIR_MIN_ITEMS - 1, rated: 2, ratingSum: 10 },
+                { a: "a", b: "b", videos: 10, rated: 10, ratingSum: 50 },
+                { a: "a", b: "c", videos: 10, rated: 10, ratingSum: 20 },
+                { a: "b", b: "c", videos: INSIGHT_PAIR_MIN_ITEMS - 1, rated: 2, ratingSum: 10 },
             ],
             names,
             3
@@ -190,7 +190,7 @@ describe("pairInsights", () => {
             {
                 a: { tagId: "a", name: "A" },
                 b: { tagId: "b", name: "B" },
-                items: 10,
+                videos: 10,
                 rated: 10,
                 average: 5,
             },
@@ -199,7 +199,7 @@ describe("pairInsights", () => {
 
     it("has none for somebody who rated nothing", () => {
         expect(
-            pairInsights([{ a: "a", b: "b", items: 10, rated: 10, ratingSum: 50 }], names, null)
+            pairInsights([{ a: "a", b: "b", videos: 10, rated: 10, ratingSum: 50 }], names, null)
         ).toEqual([]);
     });
 });

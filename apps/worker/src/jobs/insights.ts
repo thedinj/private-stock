@@ -68,7 +68,7 @@ export const sumTagStats = (
                 continue;
             }
 
-            seen.items += stat.items;
+            seen.videos += stat.videos;
             seen.rated += stat.rated;
             seen.ratingSum += stat.ratingSum;
             seen.unwatched += stat.unwatched;
@@ -89,7 +89,7 @@ export const sumTagStats = (
                 tagId,
                 name: mention.name,
                 favorite: mention.favorite,
-                items: 0,
+                videos: 0,
                 rated: 0,
                 ratingSum: 0,
                 unwatched: 0,
@@ -114,7 +114,7 @@ const sumPairs = (parts: InsightPairStat[][]): InsightPairStat[] => {
         const seen = byPair.get(key);
 
         if (seen) {
-            seen.items += pair.items;
+            seen.videos += pair.videos;
             seen.rated += pair.rated;
             seen.ratingSum += pair.ratingSum;
         } else {
@@ -187,20 +187,21 @@ export const inventoryOf = (
         resolutions: countsBy(videos, (group) => group.resolution),
         orientations: countsBy(groups, (group) => group.orientation),
         codecs: countsBy(videos, (group) => group.codec),
+        // Taste and viewing are the videos' (§14i): a photo is never "watched".
         ratings: [
-            sum(groups, "rating1"),
-            sum(groups, "rating2"),
-            sum(groups, "rating3"),
-            sum(groups, "rating4"),
-            sum(groups, "rating5"),
+            sum(videos, "rating1"),
+            sum(videos, "rating2"),
+            sum(videos, "rating3"),
+            sum(videos, "rating4"),
+            sum(videos, "rating5"),
         ],
         coverage: {
             rated: ["rating1", "rating2", "rating3", "rating4", "rating5"].reduce(
-                (total, field) => total + sum(groups, field as keyof InventoryGroupRow),
+                (total, field) => total + sum(videos, field as keyof InventoryGroupRow),
                 0
             ),
-            watched: sum(groups, "watched"),
-            withPerformer: sum(groups, "withPerformer"),
+            watched: sum(videos, "watched"),
+            withPerformer: sum(videos, "withPerformer"),
         },
         addedByMonth: [...months.entries()]
             .sort(([a], [b]) => a.localeCompare(b))
@@ -305,6 +306,7 @@ const snapshotFor = async (
     }
 
     const performers = stats.get("performer") ?? [];
+    const videoGroups = groups.filter((group) => group.kind === "video");
     const names = new Map(performers.map((stat) => [stat.tagId, stat.name]));
     const items = Object.fromEntries(
         insightItemListKinds.map((list): [InsightItemListKind, InsightItemList] => {
@@ -313,8 +315,8 @@ const snapshotFor = async (
             return [
                 list,
                 {
-                    count: sum(groups, count),
-                    bytes: bytes ? sum(groups, bytes) : 0,
+                    count: sum(videoGroups, count),
+                    bytes: bytes ? sum(videoGroups, bytes) : 0,
                     mediaIds: mergeTop(itemParts.get(list) ?? [], descending),
                 },
             ];
@@ -339,6 +341,7 @@ const snapshotFor = async (
             },
             pairs: pairInsights(sumPairs(pairParts), names, mean),
             items,
+            // Organising and storage are everything's: a photo is tagged and deleted the same way.
             backlog: {
                 noPerformer: sum(groups, "items") - sum(groups, "withPerformer"),
                 cull: { items: sum(groups, "cullItems"), bytes: sum(groups, "cullBytes") },
