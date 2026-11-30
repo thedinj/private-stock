@@ -112,7 +112,8 @@ const actOnKey = (key: string, actions: KeyActions): boolean => {
  *
  * **A tugged bottle springs back**, since a PIN can repeat a digit; a cork on the ledge records
  * each digit, and the corks are all alike, so a look over the shoulder learns how many but not
- * which. Tap the ledge to take one back; swipe across the rack (or Escape) to push them all back.
+ * which. Tap the ledge to take one back; Clear beside it (or a swipe across the rack, or Escape)
+ * pushes them all back.
  *
  * **Hold the signet ring into the wax to try** -- four to eight digits means the rack cannot tell
  * on its own when you have finished, and a hold is not something a stray tap does. Let go early
@@ -358,16 +359,25 @@ export const WineRack: React.FC<WineRackProps> = ({
                 ))}
             </div>
 
-            <UnstyledButton
-                className={classes.ledge}
-                onClick={onBack}
-                disabled={disabled || count === 0}
-                aria-label={`${count} ${count === 1 ? "cork" : "corks"}. Take one back`}
-            >
-                {Array.from({ length: count }, (_, index) => (
-                    <span key={index} className={classes.cork} />
-                ))}
-            </UnstyledButton>
+            <div className={classes.ledgeRow}>
+                <UnstyledButton
+                    className={classes.ledge}
+                    onClick={onBack}
+                    disabled={disabled || count === 0}
+                    aria-label={`${count} ${count === 1 ? "cork" : "corks"}. Take one back`}
+                >
+                    {Array.from({ length: count }, (_, index) => (
+                        <span key={index} className={classes.cork} />
+                    ))}
+                </UnstyledButton>
+                <UnstyledButton
+                    className={classes.clear}
+                    onClick={onClear}
+                    disabled={disabled || count === 0}
+                >
+                    Clear
+                </UnstyledButton>
+            </div>
 
             <UnstyledButton
                 ref={sealRef}

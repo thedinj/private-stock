@@ -3,7 +3,9 @@
 
 .rack {
     width: 100%;
-    max-width: 300px;
+    // A full-screen gate sets `--ps-rack-max` so the rack, ledge and seal fit the screen's height:
+    // a landscape tablet is short, and the top of the rack went off it.
+    max-width: min(300px, var(--ps-rack-max, 300px));
     display: grid;
     gap: 12px;
     user-select: none;
@@ -61,8 +63,35 @@
     pointer-events: none;
 }
 
+.ledgeRow {
+    display: flex;
+    gap: 8px;
+}
+
+// Pushes every bottle back. Said in words: the swipe and Escape that also do it are not seen.
+.clear {
+    min-height: 44px;
+    padding: 0 12px;
+    flex: none;
+    border-radius: 3px;
+    font-size: 13px;
+    color: var(--mantine-color-dimmed);
+    touch-action: manipulation;
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ps-rack-brass);
+        outline-offset: 2px;
+    }
+}
+
 // The shelf the corks sit on. The whole ledge is the button: tap it to take the last one back.
 .ledge {
+    flex: 1;
     min-height: 44px;
     display: flex;
     align-items: center;

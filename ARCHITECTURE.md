@@ -12829,8 +12829,8 @@ by someone looking on, on a desktop and on a phone. Other accounts were not the 
   is a piece of the house. Ten oak cubbies in the keypad's layout, each bottle tagged with a
   vintage whose last figure is its digit. **A tugged bottle springs back**, because a PIN can
   repeat a digit; a cork on the ledge records each digit, and the corks are alike, so a look
-  over the shoulder learns how many and not which. Tap the ledge to take one back; swipe across
-  the rack (or Escape) to push them all back. **A wax seal under the rack tries the PIN** -- four
+  over the shoulder learns how many and not which. Tap the ledge to take one back; Clear beside
+  it (or a swipe across the rack, or Escape) pushes them all back. **A wax seal under the rack tries the PIN** -- four
   to eight digits means the rack cannot tell by itself when you have finished. Hold the signet
   ring and it comes down into the wax; let go early and it lifts away, so a stray tap tries
   nothing. Pressed home, the seal keeps its impression until the answer: a right PIN splits it

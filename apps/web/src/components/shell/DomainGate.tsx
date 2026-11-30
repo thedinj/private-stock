@@ -162,8 +162,7 @@ const Rack: React.FC<{
                 background: leaving ? SNUFF_BLACK : "var(--ps-ground)",
                 transition: `background-color ${DURATION.leave}ms ${SPLIT_MS}ms`,
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+                overflowY: "auto",
                 padding: "calc(16px + var(--ps-safe-top)) 16px calc(16px + var(--ps-safe-bottom))",
             }}
         >
@@ -172,7 +171,16 @@ const Rack: React.FC<{
                 gap="lg"
                 w="100%"
                 maw={340}
+                // `margin: auto` centres it, and unlike `align-items: center` scrolls rather than
+                // cutting off the top when it is taller than the screen.
+                m="auto"
                 style={{
+                    // The rack's width, from the height left over: everything but the rack's own
+                    // picture (ledge, seal, note, the buttons below, padding) is about 350px, and
+                    // the picture is 1.28 times as tall as it is wide. Never so narrow a bottle
+                    // falls under a fingertip.
+                    "--ps-rack-max":
+                        "max(200px, calc((100dvh - 350px - var(--ps-safe-top) - var(--ps-safe-bottom)) / 1.28))",
                     opacity: leaving ? 0 : 1,
                     transition: `opacity ${DURATION.leave}ms ${SPLIT_MS}ms`,
                 }}
