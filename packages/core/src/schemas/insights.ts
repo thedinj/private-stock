@@ -1,12 +1,15 @@
 import { z } from "zod";
 
+import { mediaListItemSchema } from "./media.js";
+
 /**
  * Insights (§14i): one person's look at one room, worked out while nobody is using the site and
  * read back as a single row.
  *
  * Descriptive only. Every figure here is a count or an average of what the person has already
  * said -- their ratings, hearts and views -- and nothing predicts what they would like (§5e).
- * Every list names tags, so each entry opens that tag's page or a Library set of its items.
+ * Every tag list opens that tag's page or a Library set of its items; the item lists open the
+ * items themselves.
  */
 
 /** The tag facets that get taste lists: performers and sources, in each room's own words. */
@@ -22,6 +25,9 @@ export type InsightTagKind = z.infer<typeof insightTagKindSchema>;
  * - `favoritesCold`: a favourite you have not watched in a long time.
  * - `favoritesUnwatched`: a favourite with items you have never watched.
  * - `lowRated`: rated low by you, consistently.
+ * - `mostNamedUntagged`: named by the most files that do not carry it (§5b) -- organising.
+ * - `barelyRated`: many items, few of them rated.
+ * - `mostWatched`: the most lifetime views across its items.
  */
 export const insightListKinds = [
     "ratedNotFavorite",
@@ -29,6 +35,9 @@ export const insightListKinds = [
     "favoritesCold",
     "favoritesUnwatched",
     "lowRated",
+    "mostNamedUntagged",
+    "barelyRated",
+    "mostWatched",
 ] as const;
 export const insightListKindSchema = z.enum(insightListKinds);
 export type InsightListKind = z.infer<typeof insightListKindSchema>;
@@ -42,7 +51,11 @@ export const insightTagStatSchema = z.object({
     rated: z.number(),
     ratingSum: z.number(),
     unwatched: z.number(),
+    /** Lifetime views summed over its items. */
+    views: z.number(),
     lastViewedAt: z.string().nullable(),
+    /** Files that name it without carrying it (§5b): what Find untagged opens. */
+    mentions: z.number(),
 });
 export type InsightTagStat = z.infer<typeof insightTagStatSchema>;
 
@@ -58,24 +71,69 @@ export const insightTagEntrySchema = z.object({
     average: z.number().nullable(),
     /** Items never counted as watched. */
     unwatched: z.number(),
+    views: z.number(),
     /** The latest view of any of its items, or null for never. */
     lastViewedAt: z.string().nullable(),
-    /**
-     * Items whose own text names the tag and do not carry it (§5b), so a favourite with few
-     * items can say how many more are probably there. Only on `favoritesFew`.
-     */
-    mentions: z.number().optional(),
+    mentions: z.number(),
 });
 export type InsightTagEntry = z.infer<typeof insightTagEntrySchema>;
 
-export const insightTagListsSchema = z.object({
-    ratedNotFavorite: z.array(insightTagEntrySchema),
-    favoritesFew: z.array(insightTagEntrySchema),
-    favoritesCold: z.array(insightTagEntrySchema),
-    favoritesUnwatched: z.array(insightTagEntrySchema),
-    lowRated: z.array(insightTagEntrySchema),
-});
+const tagListsShape = Object.fromEntries(
+    insightListKinds.map((list) => [list, z.array(insightTagEntrySchema)])
+) as Record<InsightListKind, z.ZodArray<typeof insightTagEntrySchema>>;
+
+export const insightTagListsSchema = z.object(tagListsShape);
 export type InsightTagLists = z.infer<typeof insightTagListsSchema>;
+
+/** Two performers' shared items, as the worker counts them before ranking. */
+export const insightPairStatSchema = z.object({
+    a: z.string(),
+    b: z.string(),
+    items: z.number(),
+    rated: z.number(),
+    ratingSum: z.number(),
+});
+export type InsightPairStat = z.infer<typeof insightPairStatSchema>;
+
+/** Two performers who appear together, rated highly together. */
+export const insightPairSchema = z.object({
+    a: z.object({ tagId: z.string(), name: z.string() }),
+    b: z.object({ tagId: z.string(), name: z.string() }),
+    items: z.number(),
+    rated: z.number(),
+    average: z.number(),
+});
+export type InsightPair = z.infer<typeof insightPairSchema>;
+
+/**
+ * The lists of items, each a count and the first few, in the list's order.
+ *
+ * - `watchedOftenUnrated`: watched `INSIGHT_WATCHED_OFTEN` times or more, never rated; most first.
+ * - `neverOpened`: added over `INSIGHT_NEVER_OPENED_DAYS` ago, never watched; oldest first.
+ * - `largestUnwatched`: never watched, largest first; `bytes` is all of them.
+ * - `lovedUnseen`: rated 4★ or more, not seen for `INSIGHT_COLD_DAYS`; longest unseen first.
+ * - `mostRewatched`: watched twice or more; most first.
+ */
+export const insightItemListKinds = [
+    "watchedOftenUnrated",
+    "neverOpened",
+    "largestUnwatched",
+    "lovedUnseen",
+    "mostRewatched",
+] as const;
+export const insightItemListKindSchema = z.enum(insightItemListKinds);
+export type InsightItemListKind = z.infer<typeof insightItemListKindSchema>;
+
+export const insightItemListSchema = z.object({
+    count: z.number(),
+    bytes: z.number(),
+    mediaIds: z.array(z.string()),
+});
+export type InsightItemList = z.infer<typeof insightItemListSchema>;
+
+const itemListsShape = Object.fromEntries(
+    insightItemListKinds.map((list) => [list, insightItemListSchema])
+) as Record<InsightItemListKind, typeof insightItemListSchema>;
 
 const labelledCountSchema = z.object({ key: z.string(), count: z.number() });
 
@@ -108,10 +166,6 @@ export const insightInventorySchema = z.object({
 export type InsightInventory = z.infer<typeof insightInventorySchema>;
 
 export const insightBacklogSchema = z.object({
-    /** Watched at least `INSIGHT_WATCHED_OFTEN` times and never rated. */
-    watchedOftenUnrated: z.number(),
-    /** Added more than `INSIGHT_NEVER_OPENED_DAYS` ago and never watched. */
-    neverOpened: z.number(),
     /** Items with no performer at all. */
     noPerformer: z.number(),
     /** Rated 1 or 2 -- the cull. Shown only to someone who may delete. */
@@ -128,7 +182,7 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 1;
+export const INSIGHT_SNAPSHOT_VERSION = 2;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),
@@ -137,23 +191,65 @@ export const insightSnapshotSchema = z.object({
         performer: insightTagListsSchema,
         source: insightTagListsSchema,
     }),
+    pairs: z.array(insightPairSchema),
+    items: z.object(itemListsShape),
     backlog: insightBacklogSchema,
     review: insightReviewSchema.nullable(),
 });
 export type InsightSnapshot = z.infer<typeof insightSnapshotSchema>;
+
+// --- What the page reads ---------------------------------------------------------------------
+
+/** A tag entry with its picture, as the page draws it. */
+export const insightTagRowSchema = insightTagEntrySchema.extend({
+    pictureUrl: z.string().nullable(),
+});
+export type InsightTagRow = z.infer<typeof insightTagRowSchema>;
+
+const tagRowListsShape = Object.fromEntries(
+    insightListKinds.map((list) => [list, z.array(insightTagRowSchema)])
+) as Record<InsightListKind, z.ZodArray<typeof insightTagRowSchema>>;
+
+export const insightTagRowListsSchema = z.object(tagRowListsShape);
+export type InsightTagRowLists = z.infer<typeof insightTagRowListsSchema>;
+
+export const insightPairRowSchema = insightPairSchema.extend({
+    a: insightPairSchema.shape.a.extend({ pictureUrl: z.string().nullable() }),
+    b: insightPairSchema.shape.b.extend({ pictureUrl: z.string().nullable() }),
+});
+export type InsightPairRow = z.infer<typeof insightPairRowSchema>;
+
+/** An item list with its first few as tiles, in order; gone or hidden items left out. */
+export const insightItemStripSchema = z.object({
+    count: z.number(),
+    bytes: z.number(),
+    items: z.array(mediaListItemSchema),
+});
+export type InsightItemStrip = z.infer<typeof insightItemStripSchema>;
+
+const itemStripsShape = Object.fromEntries(
+    insightItemListKinds.map((list) => [list, insightItemStripSchema])
+) as Record<InsightItemListKind, typeof insightItemStripSchema>;
+
+export const insightsViewSchema = z.object({
+    inventory: insightInventorySchema,
+    tags: z.object({
+        performer: insightTagRowListsSchema,
+        source: insightTagRowListsSchema,
+    }),
+    pairs: z.array(insightPairRowSchema),
+    items: z.object(itemStripsShape),
+    backlog: insightBacklogSchema.extend({ cull: insightBacklogSchema.shape.cull.nullable() }),
+    review: insightReviewSchema.nullable(),
+});
+export type InsightsView = z.infer<typeof insightsViewSchema>;
 
 /** What the page reads: the snapshot as this person may see it, and how old it is. */
 export const insightsResponseSchema = z.object({
     computedAt: z.string().nullable(),
     /** A pass is queued or running, so a newer snapshot is coming. */
     refreshing: z.boolean(),
-    snapshot: insightSnapshotSchema
-        .extend({
-            backlog: insightBacklogSchema.extend({
-                cull: insightBacklogSchema.shape.cull.nullable(),
-            }),
-        })
-        .nullable(),
+    insights: insightsViewSchema.nullable(),
 });
 export type InsightsResponse = z.infer<typeof insightsResponseSchema>;
 

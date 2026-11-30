@@ -11310,8 +11310,12 @@ Play › From the top -- a shortcut to a path that already existed, not a new mo
 
 A page per room that brings forward what a person would want to act on: the room in figures,
 the patterns in their own ratings by performer and source, and the organising backlog. Asked for
-2026-11-30; shaped by an interview the same day. The back end is built; the page waits for a
-design round, by clickable mockups, that also settles the thresholds below.
+2026-11-30; shaped by an interview and a round of clickable mockups the same day, which chose
+**the wall**: the room's figures in a strip across the top, then a grid of cards, one insight
+each, showing the first five entries and "See all" to unfold the rest in place. Performers are
+round avatars beside a name; every entry's ⋯ menu holds its links and "Not interested". The
+almanac (sentences), the deck (one entry at a time) and the ledger (a sortable table) were the
+other three directions offered. Thresholds are stated on each card.
 
 **Every insight opens something you can act on.** A list of performers opens their pages or a
 Library set of their items (`?tags=<id>&watched=no`, `?mentions=<id>&notTags=<id>`); a backlog
@@ -11335,9 +11339,19 @@ and nothing suggests a performer from a face or a look (§5e: "no 'you'd probabl
     - _Favourites in short supply_, beside how many items name them without carrying them
       (`MediaMention` less `MediaTag` and refusals -- what Find untagged opens).
     - _Favourites gone cold_, _favourites with unwatched items_, _consistently low-rated_.
-- **Backlog**: watched often and never rated; added long ago and never watched; no performer;
-  the 1-2★ cull with its size (only to someone with `delete`); one line per Review queue --
-  unreviewed duplicate groups, the bin -- only to an administrator.
+    - _Most named, least tagged_ -- every tag ranked by the files that name it and do not carry
+      it, opening Find untagged: the biggest organising win on the page. A tag only files name,
+      carried by nothing, belongs here too.
+    - _Barely rated_ (many items, under a quarter rated) and _most watched_ (lifetime views).
+    - _Pairs you rate highly_: two performers on the same items, scored by the same smoothed
+      average over what they share; opens the two ANDed.
+- **Backlog**: no performer; the 1-2★ cull with its size (only to someone with `delete`); one
+  line per Review queue -- unreviewed duplicate groups, the bin -- only to an administrator.
+- **Item lists**, each a count over a strip of its first tiles: watched often and never rated,
+  largest never watched, loved but not seen in a while, most rewatched, never opened. Only
+  "never opened" has a Library address (`watched=no` with a date added); the other four need a
+  view count or a last-seen date the Library cannot filter or sort by, and were accepted without
+  a link (2026-11-30) -- their tiles open the items themselves.
 - **Inventory**: items by kind (the person's own clips and captures included), video runtime,
   size, and breakdowns by library, resolution, orientation and codec; the rating histogram;
   coverage (rated, watched, with a performer); items added per month.
@@ -11376,13 +11390,14 @@ that one row, saying how old it is.
 - **A play log**, for "this month", streaks and hours watched. Only lifetime `viewCount`,
   `lastViewedAt` and `watchedAt` exist (§18.9), and a log would start empty and grow forever for
   figures nobody organises by. Revisit only if asked.
-- **Thresholds as settings.** Provisional constants in `insights.ts`, each to be stated on its
-  card; tunable settings are a cockpit for a page that is read, not configured.
+- **Thresholds as settings.** Constants in `insights.ts`, each stated on its card; tunable
+  settings are a cockpit for a page that is read, not configured.
 
 ### Not yet
 
-- **The page**, after the design round: a sidebar entry per room, cards linking into Library sets.
-- **Rediscover**: high-rated items not seen in a long time, on this day, most rewatched.
+- **Library addresses for the four item lists**: a "Most viewed" sort, a "viewed at least N
+  times" filter and a "last seen before" date. Offered, and declined for now.
+- **On this day** and **won't play in the browser**, both left unticked in the design round.
 - **Face suggestions** as a Review line: their counts are not per room yet.
 
 ## 15. Dev here, run on the QNAP

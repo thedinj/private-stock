@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     INSIGHT_SNAPSHOT_VERSION,
     NotFoundError,
+    insightItemListKinds,
+    insightListKinds,
     type InsightSnapshot,
     type InsightTagEntry,
     type InsightTagLists,
@@ -13,12 +15,13 @@ import type { AuthContext } from "../auth/withAuth";
 /**
  * What a person may see of their Insights (§14i). The aggregates are tested against a real
  * database in `packages/db`; this is the narrowing in front of the stored snapshot -- put-away
- * entries, scopes, and hearts pressed since the pass.
+ * entries, scopes, hearts pressed since the pass, items gone since -- and the faces put to it.
  */
 
 let stored: { payloadJson: string; computedAt: string } | undefined;
 let dismissed: Set<string>;
 let favorites: Set<string>;
+let visibleItems: Set<string>;
 let requested: { kind: string; userId: string }[];
 const tags = new Map([
     ["jane", { id: "jane", ownerId: null, domain: "cellar" }],
@@ -39,7 +42,35 @@ vi.mock("@private-stock/db", () => ({
         requestKind: (kind: string, userId: string) => requested.push({ kind, userId }),
     },
     tagRepo: { findById: (id: string) => tags.get(id) },
-    userTagRepo: { isFavorite: (_userId: string, tagId: string) => favorites.has(tagId) },
+    userTagRepo: {
+        favoritesAmong: (_userId: string, ids: string[]) =>
+            new Set(ids.filter((id) => favorites.has(id))),
+    },
+    // A plan run in place: every read answers at once.
+    read: function* (name: string, ids: string[]) {
+        return name === "listByIds"
+            ? ids.filter((id) => visibleItems.has(id)).map((id) => ({ id }))
+            : [];
+    },
+    runNow: <T>(plan: Generator<unknown, T>): T => {
+        let step = plan.next();
+
+        while (!step.done) step = plan.next();
+
+        return step.value;
+    },
+}));
+
+vi.mock("./tagPictureService", () => ({
+    picturesReads: function* (ids: readonly string[]) {
+        return new Map(ids.map((id) => [id, { smallUrl: `/pic/${id}` }]));
+    },
+}));
+
+vi.mock("./mediaService", () => ({
+    listPage: function* (rows: { id: string }[]) {
+        return rows;
+    },
 }));
 
 vi.mock("./tagService", () => ({
@@ -67,15 +98,16 @@ const entry = (tagId: string): InsightTagEntry => ({
     rated: 5,
     average: 4.8,
     unwatched: 0,
+    views: 0,
     lastViewedAt: null,
+    mentions: 0,
 });
 
 const lists = (ratedNotFavorite: InsightTagEntry[] = []): InsightTagLists => ({
+    ...(Object.fromEntries(
+        insightListKinds.map((list) => [list, []])
+    ) as unknown as InsightTagLists),
     ratedNotFavorite,
-    favoritesFew: [],
-    favoritesCold: [],
-    favoritesUnwatched: [],
-    lowRated: [],
 });
 
 const snapshot = (): InsightSnapshot => ({
@@ -96,12 +128,22 @@ const snapshot = (): InsightSnapshot => ({
         addedByMonth: [],
     },
     tags: { performer: lists([entry("jane"), entry("joan")]), source: lists() },
-    backlog: {
-        watchedOftenUnrated: 0,
-        neverOpened: 0,
-        noPerformer: 0,
-        cull: { items: 3, bytes: 300 },
+    pairs: [
+        {
+            a: { tagId: "jane", name: "jane" },
+            b: { tagId: "joan", name: "joan" },
+            items: 4,
+            rated: 3,
+            average: 5,
+        },
+    ],
+    items: {
+        ...(Object.fromEntries(
+            insightItemListKinds.map((list) => [list, { count: 0, bytes: 0, mediaIds: [] }])
+        ) as unknown as InsightSnapshot["items"]),
+        mostRewatched: { count: 7, bytes: 0, mediaIds: ["m1", "gone", "m2"] },
     },
+    backlog: { noPerformer: 0, cull: { items: 3, bytes: 300 } },
     review: { dupeGroups: 2, trashItems: 1, trashBytes: 10 },
 });
 
@@ -109,6 +151,7 @@ beforeEach(() => {
     stored = { payloadJson: JSON.stringify(snapshot()), computedAt: "2026-11-30 10:00:00" };
     dismissed = new Set();
     favorites = new Set();
+    visibleItems = new Set(["m1", "m2"]);
     requested = [];
 });
 
@@ -119,14 +162,14 @@ describe("getInsights", () => {
         expect(getInsights(auth())).toEqual({
             computedAt: null,
             refreshing: false,
-            snapshot: null,
+            insights: null,
         });
     });
 
     it("reads a snapshot of an older shape as none", () => {
-        stored = { payloadJson: '{"version":0}', computedAt: "2026-11-30 10:00:00" };
+        stored = { payloadJson: '{"version":1}', computedAt: "2026-11-30 10:00:00" };
 
-        expect(getInsights(auth()).snapshot).toBeNull();
+        expect(getInsights(auth()).insights).toBeNull();
     });
 
     it("gives the time as an instant", () => {
@@ -136,28 +179,41 @@ describe("getInsights", () => {
     it("leaves out entries the person put away, on that list only", () => {
         dismissed.add("ratedNotFavorite:jane");
 
-        const names = getInsights(auth()).snapshot?.tags.performer.ratedNotFavorite.map(
+        const names = getInsights(auth()).insights?.tags.performer.ratedNotFavorite.map(
             (row) => row.tagId
         );
 
         expect(names).toEqual(["joan"]);
     });
 
-    it("shows a heart pressed since the pass", () => {
+    it("shows a heart pressed since the pass, and each tag's picture", () => {
         favorites.add("joan");
 
-        const rows = getInsights(auth()).snapshot?.tags.performer.ratedNotFavorite;
+        const rows = getInsights(auth()).insights?.tags.performer.ratedNotFavorite;
 
-        expect(rows?.map((row) => [row.tagId, row.favorite])).toEqual([
-            ["jane", false],
-            ["joan", true],
+        expect(rows?.map((row) => [row.tagId, row.favorite, row.pictureUrl])).toEqual([
+            ["jane", false, "/pic/jane"],
+            ["joan", true, "/pic/joan"],
         ]);
     });
 
+    it("puts pictures to both halves of a pair", () => {
+        const pair = getInsights(auth()).insights?.pairs[0];
+
+        expect([pair?.a.pictureUrl, pair?.b.pictureUrl]).toEqual(["/pic/jane", "/pic/joan"]);
+    });
+
+    it("shows an item list's tiles in order, leaving out items gone since the pass", () => {
+        const strip = getInsights(auth()).insights?.items.mostRewatched;
+
+        expect(strip?.count).toBe(7);
+        expect(strip?.items.map((item) => item.id)).toEqual(["m1", "m2"]);
+    });
+
     it("shows the cull only to someone who may delete, and Review only to an admin", () => {
-        const plain = getInsights(auth()).snapshot;
-        const deleter = getInsights(auth(["delete"])).snapshot;
-        const admin = getInsights(auth(["admin"])).snapshot;
+        const plain = getInsights(auth()).insights;
+        const deleter = getInsights(auth(["delete"])).insights;
+        const admin = getInsights(auth(["admin"])).insights;
 
         expect([plain?.backlog.cull, plain?.review]).toEqual([null, null]);
         expect([deleter?.backlog.cull, deleter?.review]).toEqual([{ items: 3, bytes: 300 }, null]);

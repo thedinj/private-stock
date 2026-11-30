@@ -468,6 +468,18 @@ export const AppNavbar: React.FC<{
                 onClick={onNavigate}
             />
 
+            {/* Your Insights for this room (§14i): a page read now and then, so a plain entry. */}
+            <NavLink
+                component={Link}
+                prefetch={false}
+                href="/insights"
+                label="Insights"
+                active={pathname === "/insights"}
+                color="brass"
+                style={navPadding}
+                onClick={onNavigate}
+            />
+
             {/* Deliberately outside the admin block below: everybody has private tags, and a
                 screen where a regular account manages its own vocabulary in full does not
                 belong behind a scope. The public half is read-only without it (§6). */}

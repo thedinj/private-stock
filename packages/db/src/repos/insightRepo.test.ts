@@ -23,6 +23,7 @@ const tagRepo = await import("./tagRepo.js");
 const { db: sharedDb } = await import("../db.js");
 
 const db = sharedDb as unknown as Database.Database;
+const THRESHOLDS = { watchedOften: 3, neverOpenedDays: 365, lovedUnseenDays: 180 };
 const VIEWER = { userId: "u1", rootIds: ["rc"] };
 
 const item = (
@@ -134,6 +135,7 @@ describe("tagStats", () => {
                 rated: 2,
                 ratingSum: 9,
                 unwatched: 1,
+                views: 0,
                 lastViewedAt: "2026-11-01 10:00:00",
             },
         ]);
@@ -168,10 +170,7 @@ describe("inventoryGroups", () => {
         mark("vertical", { views: 4, watched: true });
         db.exec(`UPDATE "Media" SET "addedAt" = '2020-01-01 00:00:00' WHERE "id" = 'photo'`);
 
-        const groups = insightRepo.inventoryGroups(VIEWER, {
-            watchedOften: 3,
-            neverOpenedDays: 365,
-        });
+        const groups = insightRepo.inventoryGroups(VIEWER, THRESHOLDS);
         const total = (field: keyof (typeof groups)[number]): number =>
             groups.reduce((sum, group) => sum + Number(group[field]), 0);
 
@@ -182,12 +181,51 @@ describe("inventoryGroups", () => {
         expect(total("watchedOftenUnrated")).toBe(1);
         expect(total("neverOpened")).toBe(1);
         expect([total("cullItems"), total("cullBytes")]).toEqual([1, 1000]);
+        expect([total("unwatched"), total("rewatched"), total("lovedUnseen")]).toEqual([1, 1, 0]);
         expect(
             groups
                 .filter((group) => group.kind === "video")
                 .map((group) => group.resolution)
                 .sort()
         ).toEqual(["1080", "2160"]);
+    });
+});
+
+describe("topItems", () => {
+    it("lists the first few of each item list in its order", () => {
+        item("small", { bytes: 10 });
+        item("big", { bytes: 900 });
+        item("seen", { bytes: 5000 });
+        mark("seen", { watched: true, views: 5 });
+        mark("small", { views: 2, watched: true });
+
+        const ids = (list: Parameters<typeof insightRepo.topItems>[1]) =>
+            insightRepo.topItems(VIEWER, list, THRESHOLDS, 5).map((row) => row.mediaId);
+
+        expect(ids("largestUnwatched")).toEqual(["big"]);
+        expect(ids("mostRewatched")).toEqual(["seen", "small"]);
+        expect(ids("watchedOftenUnrated")).toEqual(["seen"]);
+    });
+});
+
+describe("pairStats", () => {
+    it("counts two performers' shared items and their ratings, each pair once", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+        const joan = tagRepo.ensureTag("cellar", "performer", "Joan", null);
+
+        for (const id of ["p1", "p2"]) {
+            item(id);
+            tag(id, jane);
+            tag(id, joan);
+        }
+
+        mark("p1", { rating: 5 });
+
+        const [a, b] = [jane, joan].sort();
+
+        expect(insightRepo.pairStats(VIEWER, "cellar")).toEqual([
+            { a, b, items: 2, rated: 1, ratingSum: 5 },
+        ]);
     });
 });
 
@@ -208,7 +246,9 @@ describe("untaggedMentions", () => {
              VALUES ('refused', ?, 'u1')`
         ).run(jane);
 
-        expect(insightRepo.untaggedMentions(VIEWER, [jane])).toEqual(new Map([[jane, 1]]));
+        expect(insightRepo.untaggedMentions(VIEWER, "cellar", "performer")).toEqual(
+            new Map([[jane, { name: "Jane", favorite: false, n: 1 }]])
+        );
     });
 });
 

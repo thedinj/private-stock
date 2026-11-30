@@ -1,0 +1,106 @@
+// Insights (§14i): the wall. Cards are the one surface; the figures strip is set apart by type,
+// not by another box.
+
+.card {
+    background: var(--ps-surface);
+    border: 1px solid var(--ps-hairline);
+    border-radius: var(--mantine-radius-md);
+    padding: var(--mantine-spacing-md);
+    min-width: 0;
+}
+
+.eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--mantine-color-brass-4);
+    line-height: 1.2;
+}
+
+.cardTitle {
+    color: var(--ps-title);
+    text-wrap: balance;
+}
+
+.section {
+    color: var(--ps-title);
+}
+
+// A row is a touch target: 44px tall with its controls.
+.row {
+    min-height: 44px;
+    min-width: 0;
+}
+
+.name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--mantine-color-text);
+    font-weight: 500;
+}
+
+.figure {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.more {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+.count {
+    font-family: var(--font-display), Georgia, serif;
+    font-size: 1.5rem;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.unit {
+    font-family: var(--font-ui), sans-serif;
+    font-size: 0.9rem;
+    color: var(--mantine-color-dimmed);
+}
+
+.headline {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-block: 4px;
+    border-top: 2px solid var(--mantine-color-brass-6);
+}
+
+.headlineValue {
+    font-family: var(--font-display), Georgia, serif;
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--ps-title);
+}
+
+.headlineLabel {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+}
+
+.months {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 96px;
+}
+
+.month {
+    flex: 1 1 0;
+    min-width: 2px;
+    background: var(--mantine-color-brass-6);
+    border-radius: 2px 2px 0 0;
+}

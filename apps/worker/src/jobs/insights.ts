@@ -1,14 +1,21 @@
 import {
     type DomainKind,
+    INSIGHT_COLD_DAYS,
     INSIGHT_NEVER_OPENED_DAYS,
     INSIGHT_SNAPSHOT_VERSION,
+    INSIGHT_STRIP_KEEP,
     INSIGHT_WATCHED_OFTEN,
     type InsightInventory,
+    type InsightItemList,
+    type InsightItemListKind,
+    type InsightPairStat,
     type InsightSnapshot,
     type InsightTagKind,
     type InsightTagStat,
     hasScope,
+    insightItemListKinds,
     insightTagKinds,
+    pairInsights,
     parseDomain,
     tagInsightLists,
 } from "@private-stock/core";
@@ -31,14 +38,25 @@ import { breathe } from "../eventLoop.js";
  * it then. A household is a handful of people, so redoing everyone on a Refresh costs little more
  * than redoing one, and keeps the job to one kind of row in the queue.
  *
- * Every aggregate is read one library at a time and summed here, with a breath between: an
- * item is in exactly one library, so the sums are exact, and no single statement holds the loop
- * for a whole room on a cold disk (§7e).
+ * Every aggregate is read one library at a time and combined here, with a breath between: an
+ * item is in exactly one library, so the sums are exact and the top few of the whole room are
+ * among the top few of its libraries, and no single statement holds the loop for a whole room
+ * on a cold disk (§7e).
  */
 
 type Viewer = { userId: string; rootIds: string[] };
 
-const sumTagStats = (parts: InsightTagStat[][]): InsightTagStat[] => {
+const THRESHOLDS = {
+    watchedOften: INSIGHT_WATCHED_OFTEN,
+    neverOpenedDays: INSIGHT_NEVER_OPENED_DAYS,
+    lovedUnseenDays: INSIGHT_COLD_DAYS,
+};
+
+/** Per-library tag figures summed into the room's, with the mention counts joined on. */
+export const sumTagStats = (
+    parts: insightRepo.TagStatRow[][],
+    mentions: Map<string, insightRepo.MentionRow>
+): InsightTagStat[] => {
     const byTag = new Map<string, InsightTagStat>();
 
     for (const part of parts) {
@@ -46,7 +64,7 @@ const sumTagStats = (parts: InsightTagStat[][]): InsightTagStat[] => {
             const seen = byTag.get(stat.tagId);
 
             if (!seen) {
-                byTag.set(stat.tagId, { ...stat });
+                byTag.set(stat.tagId, { ...stat, mentions: 0 });
                 continue;
             }
 
@@ -54,6 +72,7 @@ const sumTagStats = (parts: InsightTagStat[][]): InsightTagStat[] => {
             seen.rated += stat.rated;
             seen.ratingSum += stat.ratingSum;
             seen.unwatched += stat.unwatched;
+            seen.views += stat.views;
 
             if (stat.lastViewedAt !== null && (seen.lastViewedAt ?? "") < stat.lastViewedAt) {
                 seen.lastViewedAt = stat.lastViewedAt;
@@ -61,7 +80,49 @@ const sumTagStats = (parts: InsightTagStat[][]): InsightTagStat[] => {
         }
     }
 
-    return [...byTag.values()];
+    // A tag named by files but carried by none the person can see still belongs on "most named,
+    // least tagged" -- that is the case the list is for -- and a favourite like that is the
+    // shortest supply of all.
+    for (const [tagId, mention] of mentions) {
+        if (!byTag.has(tagId)) {
+            byTag.set(tagId, {
+                tagId,
+                name: mention.name,
+                favorite: mention.favorite,
+                items: 0,
+                rated: 0,
+                ratingSum: 0,
+                unwatched: 0,
+                views: 0,
+                lastViewedAt: null,
+                mentions: 0,
+            });
+        }
+    }
+
+    return [...byTag.values()].map((stat) => ({
+        ...stat,
+        mentions: mentions.get(stat.tagId)?.n ?? 0,
+    }));
+};
+
+const sumPairs = (parts: InsightPairStat[][]): InsightPairStat[] => {
+    const byPair = new Map<string, InsightPairStat>();
+
+    for (const pair of parts.flat()) {
+        const key = `${pair.a}:${pair.b}`;
+        const seen = byPair.get(key);
+
+        if (seen) {
+            seen.items += pair.items;
+            seen.rated += pair.rated;
+            seen.ratingSum += pair.ratingSum;
+        } else {
+            byPair.set(key, { ...pair });
+        }
+    }
+
+    return [...byPair.values()];
 };
 
 const countsBy = (
@@ -147,6 +208,33 @@ export const inventoryOf = (
     };
 };
 
+/** Which grouped figure counts each item list, and which its bytes. */
+const ITEM_COUNTS: Record<
+    InsightItemListKind,
+    { count: keyof InventoryGroupRow; bytes?: keyof InventoryGroupRow; descending: boolean }
+> = {
+    watchedOftenUnrated: { count: "watchedOftenUnrated", descending: true },
+    neverOpened: { count: "neverOpened", descending: false },
+    largestUnwatched: { count: "unwatched", bytes: "unwatchedBytes", descending: true },
+    lovedUnseen: { count: "lovedUnseen", descending: false },
+    mostRewatched: { count: "rewatched", descending: true },
+};
+
+/** The room's first few of one list, from each library's first few. Exported for its test. */
+export const mergeTop = (
+    parts: { mediaId: string; key: number | string }[][],
+    descending: boolean
+): string[] =>
+    parts
+        .flat()
+        .sort((a, b) => {
+            const order = a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+
+            return (descending ? -order : order) || a.mediaId.localeCompare(b.mediaId);
+        })
+        .slice(0, INSIGHT_STRIP_KEEP)
+        .map((row) => row.mediaId);
+
 /** The person's average rating in the room, or null when they have rated nothing there. */
 const meanRating = (ratings: number[]): number | null => {
     const count = ratings.reduce((total, n) => total + n, 0);
@@ -165,8 +253,12 @@ const snapshotFor = async (
 ): Promise<{ snapshot: InsightSnapshot; since: number }> => {
     const groups: InventoryGroupRow[] = [];
     const added: { key: string; count: number }[] = [];
-    const tagParts = new Map<InsightTagKind, InsightTagStat[][]>(
+    const tagParts = new Map<InsightTagKind, insightRepo.TagStatRow[][]>(
         insightTagKinds.map((kind) => [kind, []])
+    );
+    const pairParts: InsightPairStat[][] = [];
+    const itemParts = new Map<InsightItemListKind, { mediaId: string; key: number | string }[][]>(
+        insightItemListKinds.map((list) => [list, []])
     );
     let clips = 0;
     let captures = 0;
@@ -174,23 +266,28 @@ const snapshotFor = async (
     for (const rootId of viewer.rootIds) {
         const one = { userId: viewer.userId, rootIds: [rootId] };
 
-        groups.push(
-            ...insightRepo.inventoryGroups(one, {
-                watchedOften: INSIGHT_WATCHED_OFTEN,
-                neverOpenedDays: INSIGHT_NEVER_OPENED_DAYS,
-            })
-        );
+        groups.push(...insightRepo.inventoryGroups(one, THRESHOLDS));
         since = await breathe(since);
         added.push(...insightRepo.addedByMonth(one));
-        since = await breathe(since);
 
         const own = insightRepo.ownWork(one);
 
         clips += own.clips;
         captures += own.captures;
+        since = await breathe(since);
 
         for (const kind of insightTagKinds) {
             tagParts.get(kind)?.push(insightRepo.tagStats(one, domain, kind));
+            since = await breathe(since);
+        }
+
+        pairParts.push(insightRepo.pairStats(one, domain));
+        since = await breathe(since);
+
+        for (const list of insightItemListKinds) {
+            itemParts
+                .get(list)
+                ?.push(insightRepo.topItems(one, list, THRESHOLDS, INSIGHT_STRIP_KEEP));
             since = await breathe(since);
         }
     }
@@ -198,20 +295,31 @@ const snapshotFor = async (
     const inventory = inventoryOf(groups, labels, added, { clips, captures });
     const mean = meanRating(inventory.ratings);
     const now = new Date();
-    const performer = tagInsightLists(sumTagStats(tagParts.get("performer") ?? []), mean, now);
-    const source = tagInsightLists(sumTagStats(tagParts.get("source") ?? []), mean, now);
+    const stats = new Map<InsightTagKind, InsightTagStat[]>();
 
-    // What a favourite in short supply is probably missing: items that name them (§5b).
-    const mentions = insightRepo.untaggedMentions(
-        viewer,
-        [...performer.favoritesFew, ...source.favoritesFew].map((entry) => entry.tagId)
-    );
+    for (const kind of insightTagKinds) {
+        const mentions = insightRepo.untaggedMentions(viewer, domain, kind);
 
-    for (const entry of [...performer.favoritesFew, ...source.favoritesFew]) {
-        entry.mentions = mentions.get(entry.tagId) ?? 0;
+        stats.set(kind, sumTagStats(tagParts.get(kind) ?? [], mentions));
+        since = await breathe(since);
     }
 
-    since = await breathe(since);
+    const performers = stats.get("performer") ?? [];
+    const names = new Map(performers.map((stat) => [stat.tagId, stat.name]));
+    const items = Object.fromEntries(
+        insightItemListKinds.map((list): [InsightItemListKind, InsightItemList] => {
+            const { count, bytes, descending } = ITEM_COUNTS[list];
+
+            return [
+                list,
+                {
+                    count: sum(groups, count),
+                    bytes: bytes ? sum(groups, bytes) : 0,
+                    mediaIds: mergeTop(itemParts.get(list) ?? [], descending),
+                },
+            ];
+        })
+    ) as Record<InsightItemListKind, InsightItemList>;
 
     const review = isAdmin
         ? {
@@ -225,10 +333,13 @@ const snapshotFor = async (
         snapshot: {
             version: INSIGHT_SNAPSHOT_VERSION,
             inventory,
-            tags: { performer, source },
+            tags: {
+                performer: tagInsightLists(performers, mean, now),
+                source: tagInsightLists(stats.get("source") ?? [], mean, now),
+            },
+            pairs: pairInsights(sumPairs(pairParts), names, mean),
+            items,
             backlog: {
-                watchedOftenUnrated: sum(groups, "watchedOftenUnrated"),
-                neverOpened: sum(groups, "neverOpened"),
                 noPerformer: sum(groups, "items") - sum(groups, "withPerformer"),
                 cull: { items: sum(groups, "cullItems"), bytes: sum(groups, "cullBytes") },
             },
@@ -242,6 +353,7 @@ export const runInsights = async (): Promise<void> => {
     const labels = new Map(mediaRootRepo.listEnabledRoots().map((root) => [root.id, root.label]));
     let since = Date.now();
     let written = 0;
+    const started = Date.now();
 
     for (const user of userRepo.listUsers()) {
         if (user.disabled) continue;
@@ -271,5 +383,6 @@ export const runInsights = async (): Promise<void> => {
         insightRepo.dropSnapshotsExcept(user.id, [...byDomain.keys()]);
     }
 
-    console.log(`Insights: ${written} snapshot(s) written`);
+    // The time is what to watch on the NAS (§14i): every figure here is a read of the room.
+    console.log(`Insights: ${written} snapshot(s) written in ${Date.now() - started} ms`);
 };

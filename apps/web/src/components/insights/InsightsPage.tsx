@@ -1,0 +1,741 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+    ActionIcon,
+    Anchor,
+    Avatar,
+    Box,
+    Button,
+    Group,
+    Menu,
+    Paper,
+    Progress,
+    SimpleGrid,
+    Stack,
+    Text,
+    Title,
+} from "@mantine/core";
+
+import {
+    INSIGHT_BARELY_MIN_ITEMS,
+    INSIGHT_COLD_DAYS,
+    INSIGHT_FEW_ITEMS,
+    INSIGHT_HIGH_SCORE,
+    INSIGHT_LOW_SCORE,
+    INSIGHT_MIN_RATED,
+    INSIGHT_NEVER_OPENED_DAYS,
+    INSIGHT_PAIR_MIN_ITEMS,
+    INSIGHT_WATCHED_OFTEN,
+    type InsightItemListKind,
+    type InsightItemStrip,
+    type InsightListKind,
+    type InsightPairRow,
+    type InsightTagKind,
+    type InsightTagRow,
+    type InsightsView,
+} from "@private-stock/core";
+
+import { FavoriteToggle } from "@/components/FavoriteToggle";
+import { TileGrid } from "@/components/library/LibraryRoom";
+import { MoreGlyph } from "@/components/media/Glyph";
+import { LoadFailed } from "@/components/LoadFailed";
+import { EmptyState } from "@/components/shell/EmptyState";
+import { PageLoader } from "@/components/shell/PageLoader";
+import { PagePlate } from "@/components/shell/PagePlate";
+import { useDismissInsight, useInsights, useRefreshInsights } from "@/lib/api/insights";
+import { useTagFavorite } from "@/lib/api/tags";
+import { formatBytes } from "@/lib/dupeTriage";
+import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+
+import classes from "./InsightsPage.module.scss";
+
+/**
+ * Insights (§14i): the wall chosen in the design round (2026-11-30).
+ *
+ * The room's figures across the top, then one card per insight with its first few entries and
+ * "See all" to unfold the rest. Performers are round avatars beside a name; every entry has a ⋯
+ * menu, which is where putting it away lives. Item insights are a count over a strip of tiles.
+ * Every figure opens what it counts, except the four item lists the Library cannot ask for yet
+ * (§14i "Not yet") -- their tiles open the items themselves.
+ *
+ * Nothing here is computed on the page: it draws the snapshot the worker wrote while the site
+ * was quiet, and says how old it is.
+ */
+
+const SHOWN = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const number = (value: number): string => value.toLocaleString();
+
+/** A runtime: minutes under an hour, a decimal under ten hours, whole hours above. */
+const hours = (ms: number): string => {
+    const h = ms / 3_600_000;
+
+    if (h < 1) return `${Math.round(ms / 60_000)} min`;
+
+    return h < 10 ? `${h.toFixed(1)} h` : `${number(Math.round(h))} h`;
+};
+
+const percent = (part: number, whole: number): string =>
+    whole === 0 ? "—" : `${Math.round((part / whole) * 100)}%`;
+
+const stars = (average: number | null): string =>
+    average === null ? "—" : `${average.toFixed(1)}★`;
+
+/** "3 h ago", "2 days ago": how old a time is, roughly, which is all a page like this needs. */
+const ago = (iso: string, now = Date.now()): string => {
+    const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
+
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h ago`;
+
+    return `${Math.round(minutes / 1440)} days ago`;
+};
+
+/** A last view, as a card says it: "11 mo", "3 wk", "never". */
+const since = (sqlite: string | null, now = Date.now()): string => {
+    if (sqlite === null) return "never";
+
+    const days = Math.round((now - Date.parse(`${sqlite.replace(" ", "T")}Z`)) / DAY_MS);
+
+    if (days < 14) return `${days} d`;
+    if (days < 60) return `${Math.round(days / 7)} wk`;
+    if (days < 730) return `${Math.round(days / 30)} mo`;
+
+    return `${Math.round(days / 365)} yr`;
+};
+
+const grid = (query: Record<string, string>): string =>
+    `/?${new URLSearchParams({ view: "grid", kind: "all", ...query }).toString()}`;
+
+/** What each taste list asks, says about its threshold, shows beside a name and opens. */
+const LISTS: Record<
+    InsightListKind,
+    {
+        title: string;
+        rule: string;
+        figure: (row: InsightTagRow) => string;
+        open: (row: InsightTagRow) => { href: string; label: string };
+    }
+> = {
+    ratedNotFavorite: {
+        title: "Rated highly, not a favourite",
+        rule: `Your ratings average ${INSIGHT_HIGH_SCORE}★ or more over at least ${INSIGHT_MIN_RATED} items`,
+        figure: (row) => `${stars(row.average)} · ${row.rated}`,
+        open: (row) => ({ href: grid({ tags: row.tagId }), label: "Open their items" }),
+    },
+    favoritesFew: {
+        title: "Favourites in short supply",
+        rule: `${INSIGHT_FEW_ITEMS} items or fewer; + is how many untagged files name them`,
+        figure: (row) => `${row.items}${row.mentions > 0 ? ` · +${row.mentions}` : ""}`,
+        open: (row) =>
+            row.mentions > 0
+                ? {
+                      href: grid({ mentions: row.tagId, notTags: row.tagId }),
+                      label: "Find untagged",
+                  }
+                : { href: grid({ tags: row.tagId }), label: "Open their items" },
+    },
+    favoritesCold: {
+        title: "Favourites gone cold",
+        rule: `Nothing of theirs watched in ${INSIGHT_COLD_DAYS} days`,
+        figure: (row) => since(row.lastViewedAt),
+        open: (row) => ({ href: grid({ tags: row.tagId }), label: "Open their items" }),
+    },
+    favoritesUnwatched: {
+        title: "Favourites with unwatched items",
+        rule: "Items of theirs you have never watched",
+        figure: (row) => number(row.unwatched),
+        open: (row) => ({
+            href: grid({ tags: row.tagId, watched: "no" }),
+            label: "Open unwatched",
+        }),
+    },
+    lowRated: {
+        title: "Consistently low-rated",
+        rule: `Your ratings average ${INSIGHT_LOW_SCORE}★ or less over at least ${INSIGHT_MIN_RATED} items`,
+        figure: (row) => `${stars(row.average)} · ${row.rated}`,
+        open: (row) => ({
+            href: grid({ tags: row.tagId, maxRating: String(INSIGHT_LOW_SCORE) }),
+            label: "Open the low-rated",
+        }),
+    },
+    mostNamedUntagged: {
+        title: "Most named, least tagged",
+        rule: "Files that name them and do not carry them",
+        figure: (row) => `+${number(row.mentions)}`,
+        open: (row) => ({
+            href: grid({ mentions: row.tagId, notTags: row.tagId }),
+            label: "Find untagged",
+        }),
+    },
+    barelyRated: {
+        title: "Barely rated",
+        rule: `${INSIGHT_BARELY_MIN_ITEMS}+ items, under a quarter of them rated`,
+        figure: (row) => `${row.rated} of ${number(row.items)}`,
+        open: (row) => ({
+            href: grid({ tags: row.tagId, unrated: "1" }),
+            label: "Open the unrated",
+        }),
+    },
+    mostWatched: {
+        title: "Most watched",
+        rule: "Lifetime views of their items",
+        figure: (row) => `${number(row.views)} views`,
+        open: (row) => ({ href: grid({ tags: row.tagId }), label: "Open their items" }),
+    },
+};
+
+/** The order the cards come in: what to act on first. */
+const LIST_ORDER: InsightListKind[] = [
+    "ratedNotFavorite",
+    "mostNamedUntagged",
+    "favoritesFew",
+    "favoritesCold",
+    "favoritesUnwatched",
+    "barelyRated",
+    "lowRated",
+    "mostWatched",
+];
+
+const ITEM_LISTS: Record<
+    InsightItemListKind,
+    { title: string; rule: string; open?: () => string }
+> = {
+    watchedOftenUnrated: {
+        title: "Watched often, never rated",
+        rule: `${INSIGHT_WATCHED_OFTEN} views or more and no rating; most watched first`,
+    },
+    largestUnwatched: {
+        title: "Largest never watched",
+        rule: "Never watched, largest first",
+    },
+    lovedUnseen: {
+        title: "Loved, not seen in a while",
+        rule: `Rated 4★ or more and not opened in ${INSIGHT_COLD_DAYS} days`,
+    },
+    mostRewatched: {
+        title: "Most rewatched",
+        rule: "Watched twice or more; most first",
+    },
+    neverOpened: {
+        title: "Never opened",
+        rule: `Added over ${INSIGHT_NEVER_OPENED_DAYS} days ago and never watched; oldest first`,
+        open: () =>
+            grid({
+                watched: "no",
+                addedTo: new Date(Date.now() - INSIGHT_NEVER_OPENED_DAYS * DAY_MS)
+                    .toISOString()
+                    .slice(0, 10),
+            }),
+    },
+};
+
+const ITEM_ORDER: InsightItemListKind[] = [
+    "watchedOftenUnrated",
+    "largestUnwatched",
+    "lovedUnseen",
+    "mostRewatched",
+    "neverOpened",
+];
+
+// --- Pieces -----------------------------------------------------------------------------------
+
+const Card: React.FC<{
+    eyebrow?: string;
+    title: string;
+    rule?: string;
+    children: React.ReactNode;
+}> = ({ eyebrow, title, rule, children }) => (
+    <Paper className={classes.card}>
+        <Stack gap={4} mb="sm">
+            {eyebrow && <span className={classes.eyebrow}>{eyebrow}</span>}
+            <Title order={4} className={classes.cardTitle}>
+                {title}
+            </Title>
+            {rule && (
+                <Text size="xs" c="dimmed">
+                    {rule}
+                </Text>
+            )}
+        </Stack>
+        {children}
+    </Paper>
+);
+
+const Heart: React.FC<{ tagId: string; name: string; stored: boolean }> = ({
+    tagId,
+    name,
+    stored,
+}) => {
+    const { favorite, toggle, burstKey } = useTagFavorite(tagId, stored);
+
+    return (
+        <FavoriteToggle
+            favorite={favorite}
+            onToggle={toggle}
+            burstKey={burstKey}
+            size={36}
+            subject={name}
+        />
+    );
+};
+
+const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, list }) => {
+    const dismiss = useDismissInsight();
+    const spec = LISTS[list];
+    const open = spec.open(row);
+
+    return (
+        <Group gap="sm" wrap="nowrap" className={classes.row}>
+            <Avatar src={row.pictureUrl} alt="" radius="xl" size={32} />
+            <Anchor
+                component={Link}
+                prefetch={false}
+                href={`/tags/${row.tagId}`}
+                className={classes.name}
+            >
+                {row.name}
+            </Anchor>
+            <Text size="sm" c="dimmed" className={classes.figure}>
+                {spec.figure(row)}
+            </Text>
+            {list === "ratedNotFavorite" && (
+                <Heart tagId={row.tagId} name={row.name} stored={row.favorite} />
+            )}
+            <Menu position="bottom-end" withinPortal>
+                <Menu.Target>
+                    <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size={36}
+                        aria-label={`More about ${row.name}`}
+                    >
+                        <MoreGlyph />
+                    </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                    <Menu.Item component={Link} href={open.href} prefetch={false}>
+                        {open.label}
+                    </Menu.Item>
+                    <Menu.Item component={Link} href={`/tags/${row.tagId}`} prefetch={false}>
+                        Their page
+                    </Menu.Item>
+                    <Menu.Divider />
+                    <Menu.Item onClick={() => dismiss.mutate({ list, tagId: row.tagId })}>
+                        Not interested
+                    </Menu.Item>
+                </Menu.Dropdown>
+            </Menu>
+        </Group>
+    );
+};
+
+/** The first few rows, and "See all" to unfold the rest in place. */
+const Unfolding = <T,>({
+    rows,
+    render,
+}: {
+    rows: T[];
+    render: (row: T) => React.ReactNode;
+}): React.ReactElement => {
+    const [all, setAll] = useState(false);
+    const shown = all ? rows : rows.slice(0, SHOWN);
+
+    return (
+        <Stack gap={2}>
+            {shown.map(render)}
+            {rows.length > SHOWN && (
+                <Button
+                    variant="subtle"
+                    size="compact-sm"
+                    color="brass"
+                    className={classes.more}
+                    onClick={() => setAll(!all)}
+                >
+                    {all ? "Show fewer" : `See all ${rows.length}`}
+                </Button>
+            )}
+        </Stack>
+    );
+};
+
+const TagCards: React.FC<{ kind: InsightTagKind; view: InsightsView }> = ({ kind, view }) => (
+    <>
+        {LIST_ORDER.filter((list) => view.tags[kind][list].length > 0).map((list) => (
+            <Card
+                key={`${kind}:${list}`}
+                eyebrow={facetLabelPlural(kind)}
+                title={LISTS[list].title}
+                rule={LISTS[list].rule}
+            >
+                <Unfolding
+                    rows={view.tags[kind][list]}
+                    render={(row) => <TagRow key={row.tagId} row={row} list={list} />}
+                />
+            </Card>
+        ))}
+    </>
+);
+
+const PairRow: React.FC<{ pair: InsightPairRow }> = ({ pair }) => (
+    <Group gap="sm" wrap="nowrap" className={classes.row}>
+        <Avatar.Group spacing="sm">
+            <Avatar src={pair.a.pictureUrl} alt="" radius="xl" size={32} />
+            <Avatar src={pair.b.pictureUrl} alt="" radius="xl" size={32} />
+        </Avatar.Group>
+        <Anchor
+            component={Link}
+            prefetch={false}
+            href={grid({ tags: `${pair.a.tagId},${pair.b.tagId}` })}
+            className={classes.name}
+        >
+            {pair.a.name} & {pair.b.name}
+        </Anchor>
+        <Text size="sm" c="dimmed" className={classes.figure}>
+            {stars(pair.average)} · {pair.items}
+        </Text>
+    </Group>
+);
+
+const ItemCard: React.FC<{ list: InsightItemListKind; strip: InsightItemStrip }> = ({
+    list,
+    strip,
+}) => {
+    const spec = ITEM_LISTS[list];
+    const href = spec.open?.();
+
+    return (
+        <Card title={spec.title} rule={spec.rule}>
+            <Group justify="space-between" align="baseline" mb="xs">
+                <Text className={classes.count}>
+                    {number(strip.count)} {strip.count === 1 ? "item" : "items"}
+                    {strip.bytes > 0 && (
+                        <span className={classes.unit}> · {formatBytes(strip.bytes)}</span>
+                    )}
+                </Text>
+                {href && (
+                    <Anchor component={Link} prefetch={false} href={href} size="sm" c="brass">
+                        See all →
+                    </Anchor>
+                )}
+            </Group>
+            <TileGrid items={strip.items} />
+        </Card>
+    );
+};
+
+const BacklogCard: React.FC<{ view: InsightsView }> = ({ view }) => {
+    const lines: { label: string; value: string; href?: string }[] = [
+        {
+            label: `No ${facetLabelPlural("performer").toLowerCase()}`,
+            value: number(view.backlog.noPerformer),
+            href: grid({
+                groups: JSON.stringify([
+                    { match: "all", rules: [{ t: "untagged", kind: "performer" }] },
+                ]),
+            }),
+        },
+    ];
+
+    if (view.backlog.cull) {
+        lines.push({
+            label: "Rated 1–2★",
+            value: `${number(view.backlog.cull.items)} · ${formatBytes(view.backlog.cull.bytes)}`,
+            href: grid({ maxRating: "2" }),
+        });
+    }
+
+    if (view.review) {
+        lines.push(
+            {
+                label: "Duplicate groups to review",
+                value: number(view.review.dupeGroups),
+                href: "/review/duplicates",
+            },
+            {
+                label: "In the bin",
+                value: `${number(view.review.trashItems)} · ${formatBytes(view.review.trashBytes)}`,
+                href: "/review/trash",
+            }
+        );
+    }
+
+    return (
+        <Card title="Backlog" rule="Each line opens what it counts">
+            <Stack gap={2}>
+                {lines.map((line) => (
+                    <Group
+                        key={line.label}
+                        justify="space-between"
+                        wrap="nowrap"
+                        className={classes.row}
+                    >
+                        {line.href ? (
+                            <Anchor component={Link} prefetch={false} href={line.href} size="sm">
+                                {line.label}
+                            </Anchor>
+                        ) : (
+                            <Text size="sm">{line.label}</Text>
+                        )}
+                        <Text size="sm" c="dimmed" className={classes.figure}>
+                            {line.value}
+                        </Text>
+                    </Group>
+                ))}
+            </Stack>
+        </Card>
+    );
+};
+
+/** A breakdown as labelled bars, largest first, each scaled to the largest. */
+const Bars: React.FC<{ rows: { label: string; count: number }[] }> = ({ rows }) => {
+    const top = Math.max(1, ...rows.map((row) => row.count));
+
+    return (
+        <Stack gap={6}>
+            {rows.map((row) => (
+                <div key={row.label}>
+                    <Group justify="space-between" gap="xs">
+                        <Text size="xs">{row.label}</Text>
+                        <Text size="xs" c="dimmed" className={classes.figure}>
+                            {number(row.count)}
+                        </Text>
+                    </Group>
+                    <Progress value={(row.count / top) * 100} color="brass" size="sm" />
+                </div>
+            ))}
+        </Stack>
+    );
+};
+
+const RESOLUTION_LABELS: Record<string, string> = {
+    "2160": "4K",
+    "1440": "1440p",
+    "1080": "1080p",
+    "720": "720p",
+    sd: "SD",
+    unknown: "Unknown",
+};
+
+/** Months added, as a row of columns: when the library grew. */
+const Months: React.FC<{ months: { key: string; count: number }[] }> = ({ months }) => {
+    const recent = months.slice(-24);
+    const top = Math.max(1, ...recent.map((month) => month.count));
+
+    return (
+        <Stack gap={4}>
+            <div className={classes.months} role="img" aria-label="Items added per month">
+                {recent.map((month) => (
+                    <div
+                        key={month.key}
+                        className={classes.month}
+                        style={{ height: `${Math.max(4, (month.count / top) * 100)}%` }}
+                        title={`${month.key}: ${number(month.count)}`}
+                    />
+                ))}
+            </div>
+            {recent.length > 0 && (
+                <Group justify="space-between">
+                    <Text size="xs" c="dimmed">
+                        {recent[0]?.key}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                        {recent[recent.length - 1]?.key}
+                    </Text>
+                </Group>
+            )}
+        </Stack>
+    );
+};
+
+const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
+    const { inventory } = view;
+    const items = inventory.videos + inventory.images;
+
+    return (
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+            {inventory.libraries.length > 1 && (
+                <Card title="By library">
+                    <Bars
+                        rows={inventory.libraries.map((library) => ({
+                            label: `${library.label} · ${formatBytes(library.bytes)}`,
+                            count: library.items,
+                        }))}
+                    />
+                </Card>
+            )}
+            <Card
+                title="Your ratings"
+                rule={`${percent(view.inventory.coverage.rated, items)} of items rated`}
+            >
+                <Bars
+                    rows={[5, 4, 3, 2, 1].map((star) => ({
+                        label: `${star}★`,
+                        count: inventory.ratings[star - 1] ?? 0,
+                    }))}
+                />
+            </Card>
+            <Card title="Coverage">
+                <Bars
+                    rows={[
+                        { label: "Rated", count: inventory.coverage.rated },
+                        { label: "Watched", count: inventory.coverage.watched },
+                        {
+                            label: `With a ${facetLabel("performer").toLowerCase()}`,
+                            count: inventory.coverage.withPerformer,
+                        },
+                        { label: "All items", count: items },
+                    ]}
+                />
+            </Card>
+            <Card title="Resolution" rule="Videos">
+                <Bars
+                    rows={inventory.resolutions.map((row) => ({
+                        label: RESOLUTION_LABELS[row.key] ?? row.key,
+                        count: row.count,
+                    }))}
+                />
+            </Card>
+            <Card title="Codec" rule="Videos">
+                <Bars
+                    rows={inventory.codecs.slice(0, 6).map((row) => ({
+                        label: row.key.toUpperCase(),
+                        count: row.count,
+                    }))}
+                />
+            </Card>
+            <Card title="Orientation">
+                <Bars
+                    rows={inventory.orientations.map((row) => ({
+                        label: row.key.charAt(0).toUpperCase() + row.key.slice(1),
+                        count: row.count,
+                    }))}
+                />
+            </Card>
+            <Card title="Added per month" rule="The last two years">
+                <Months months={inventory.addedByMonth} />
+            </Card>
+        </SimpleGrid>
+    );
+};
+
+const Headline: React.FC<{ view: InsightsView }> = ({ view }) => {
+    const { inventory } = view;
+    const items = inventory.videos + inventory.images;
+    const figures = [
+        { value: number(inventory.videos), label: "videos" },
+        { value: number(inventory.images), label: "photos" },
+        { value: hours(inventory.videoDurationMs), label: "runtime" },
+        { value: formatBytes(inventory.bytes), label: "on disk" },
+        { value: percent(inventory.coverage.rated, items), label: "rated" },
+    ];
+
+    return (
+        <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }} spacing="sm">
+            {figures.map((figure) => (
+                <Box key={figure.label} className={classes.headline}>
+                    <span className={classes.headlineValue}>{figure.value}</span>
+                    <span className={classes.headlineLabel}>{figure.label}</span>
+                </Box>
+            ))}
+        </SimpleGrid>
+    );
+};
+
+// --- The page ---------------------------------------------------------------------------------
+
+export const InsightsPage: React.FC = () => {
+    const { data, isLoading, error, refetch } = useInsights();
+    const refresh = useRefreshInsights();
+    const refreshing = refresh.isPending || data?.refreshing === true;
+
+    const freshness = (
+        <Group gap={6} wrap="nowrap">
+            <Text size="sm" c="dimmed">
+                {refreshing
+                    ? "Working it out…"
+                    : data?.computedAt
+                      ? `as of ${ago(data.computedAt)}`
+                      : null}
+            </Text>
+            <Button
+                variant="subtle"
+                color="brass"
+                size="compact-sm"
+                onClick={() => refresh.mutate()}
+                disabled={refreshing}
+            >
+                Refresh
+            </Button>
+        </Group>
+    );
+
+    const view = data?.insights;
+
+    return (
+        <Stack gap="xl">
+            <PagePlate eyebrow="This room" title="Insights" actions={freshness} />
+
+            {isLoading && <PageLoader />}
+            {error && (
+                <LoadFailed error={error} what="your insights" onRetry={() => void refetch()} />
+            )}
+
+            {data && !view && (
+                <EmptyState title={refreshing ? "Working out your insights" : "No insights yet"}>
+                    {refreshing
+                        ? "This runs in the background and takes a minute or two. The page fills in by itself."
+                        : "They are worked out while nobody is using the site. Press Refresh to work them out now."}
+                </EmptyState>
+            )}
+
+            {view && (
+                <>
+                    <Headline view={view} />
+
+                    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+                        <TagCards kind="performer" view={view} />
+                        {view.pairs.length > 0 && (
+                            <Card
+                                eyebrow={facetLabelPlural("performer")}
+                                title="Pairs you rate highly"
+                                rule={`At least ${INSIGHT_PAIR_MIN_ITEMS} items together, averaging ${INSIGHT_HIGH_SCORE}★ or more`}
+                            >
+                                <Unfolding
+                                    rows={view.pairs}
+                                    render={(pair) => (
+                                        <PairRow
+                                            key={`${pair.a.tagId}:${pair.b.tagId}`}
+                                            pair={pair}
+                                        />
+                                    )}
+                                />
+                            </Card>
+                        )}
+                        <TagCards kind="source" view={view} />
+                        <BacklogCard view={view} />
+                    </SimpleGrid>
+
+                    <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
+                        {ITEM_ORDER.filter((list) => view.items[list].items.length > 0).map(
+                            (list) => (
+                                <ItemCard key={list} list={list} strip={view.items[list]} />
+                            )
+                        )}
+                    </SimpleGrid>
+
+                    <Stack gap="sm">
+                        <Title order={3} className={classes.section}>
+                            The room in figures
+                        </Title>
+                        <Figures view={view} />
+                    </Stack>
+                </>
+            )}
+        </Stack>
+    );
+};

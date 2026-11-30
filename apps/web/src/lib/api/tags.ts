@@ -301,6 +301,8 @@ export const useTagFavorite = (tagId: string, stored: boolean) => {
             void queryClient.invalidateQueries({ queryKey: queryKeys.tags.browseAll() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.facets() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.all() });
+            // Insights reads every entry's heart again on each read (§14i).
+            void queryClient.invalidateQueries({ queryKey: queryKeys.insights() });
         },
     });
 

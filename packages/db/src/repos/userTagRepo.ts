@@ -25,3 +25,16 @@ export const isFavorite = (userId: string, tagId: string): boolean =>
               WHERE "userId" = ? AND "tagId" = ? AND "favorite" IS NOT NULL`
         )
         .get(userId, tagId) !== undefined;
+
+/** Which of these tags the viewer has marked: Insights reads every entry's heart at once. */
+export const favoritesAmong = (userId: string, tagIds: string[]): Set<string> =>
+    new Set(
+        db
+            .prepare(
+                `SELECT "tagId" FROM "UserTag" INDEXED BY "idx_UserTag_favorite"
+                  WHERE "userId" = ? AND "favorite" IS NOT NULL
+                    AND "tagId" IN (SELECT value FROM json_each(?))`
+            )
+            .pluck()
+            .all(userId, JSON.stringify(tagIds)) as string[]
+    );

@@ -9,7 +9,7 @@ import type { InventoryGroupRow } from "@private-stock/db";
 
 vi.mock("@private-stock/db", () => ({}));
 
-const { inventoryOf } = await import("./insights.js");
+const { inventoryOf, mergeTop, sumTagStats } = await import("./insights.js");
 
 const group = (patch: Partial<InventoryGroupRow>): InventoryGroupRow => ({
     kind: "video",
@@ -29,6 +29,10 @@ const group = (patch: Partial<InventoryGroupRow>): InventoryGroupRow => ({
     withPerformer: 0,
     watchedOftenUnrated: 0,
     neverOpened: 0,
+    lovedUnseen: 0,
+    rewatched: 0,
+    unwatched: 0,
+    unwatchedBytes: 0,
     cullItems: 0,
     cullBytes: 0,
     ...patch,
@@ -91,6 +95,47 @@ describe("inventoryOf", () => {
         expect(inventory.addedByMonth).toEqual([
             { key: "2026-10", count: 1 },
             { key: "2026-11", count: 5 },
+        ]);
+    });
+});
+
+describe("mergeTop", () => {
+    it("takes the room's first few from each library's, in the list's order", () => {
+        const parts = [
+            [
+                { mediaId: "a", key: 9 },
+                { mediaId: "b", key: 2 },
+            ],
+            [{ mediaId: "c", key: 5 }],
+        ];
+
+        expect(mergeTop(parts, true)).toEqual(["a", "c", "b"]);
+        expect(mergeTop(parts, false)).toEqual(["b", "c", "a"]);
+    });
+});
+
+describe("sumTagStats", () => {
+    const row = (tagId: string, items: number) => ({
+        tagId,
+        name: tagId,
+        favorite: false,
+        items,
+        rated: 1,
+        ratingSum: 4,
+        unwatched: 0,
+        views: 2,
+        lastViewedAt: null,
+    });
+
+    it("sums a tag across libraries and adds tags only files name", () => {
+        const stats = sumTagStats(
+            [[row("jane", 2)], [row("jane", 3)]],
+            new Map([["ghost", { name: "Ghost", favorite: true, n: 4 }]])
+        );
+
+        expect(stats.map((stat) => [stat.tagId, stat.items, stat.views, stat.mentions])).toEqual([
+            ["jane", 5, 4, 0],
+            ["ghost", 0, 0, 4],
         ]);
     });
 });

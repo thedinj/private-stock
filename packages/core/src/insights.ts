@@ -1,4 +1,10 @@
-import type { InsightTagEntry, InsightTagLists, InsightTagStat } from "./schemas/insights.js";
+import type {
+    InsightPair,
+    InsightPairStat,
+    InsightTagEntry,
+    InsightTagLists,
+    InsightTagStat,
+} from "./schemas/insights.js";
 
 /**
  * The taste lists of Insights (§14i), worked out from one person's per-tag figures.
@@ -36,13 +42,26 @@ export const INSIGHT_WATCHED_OFTEN = 3;
 /** Added this long ago and never watched. */
 export const INSIGHT_NEVER_OPENED_DAYS = 365;
 
+/** "Barely rated": at least this many items, and under this share of them rated. */
+export const INSIGHT_BARELY_MIN_ITEMS = 10;
+export const INSIGHT_BARELY_SHARE = 0.25;
+
+/** A pair counts once they share this many items the person can see. */
+export const INSIGHT_PAIR_MIN_ITEMS = 3;
+
+/** Items kept per item list: the strip shows five, and a few spare cover hidden or gone ones. */
+export const INSIGHT_STRIP_KEEP = 8;
+
 /** Entries kept per list: enough to stay full after a few are put away. */
 export const INSIGHT_LIST_KEEP = 40;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The smoothed average, or null below the minimum. */
-export const smoothedRating = (stat: InsightTagStat, mean: number): number | null =>
+export const smoothedRating = (
+    stat: { rated: number; ratingSum: number },
+    mean: number
+): number | null =>
     stat.rated < INSIGHT_MIN_RATED
         ? null
         : (stat.ratingSum + INSIGHT_PRIOR_WEIGHT * mean) / (stat.rated + INSIGHT_PRIOR_WEIGHT);
@@ -55,7 +74,9 @@ const entryOf = (stat: InsightTagStat): InsightTagEntry => ({
     rated: stat.rated,
     average: stat.rated > 0 ? stat.ratingSum / stat.rated : null,
     unwatched: stat.unwatched,
+    views: stat.views,
     lastViewedAt: stat.lastViewedAt,
+    mentions: stat.mentions,
 });
 
 const byName = (a: InsightTagStat, b: InsightTagStat): number =>
@@ -112,7 +133,7 @@ export const tagInsightLists = (
         ),
         favoritesCold: top(
             stats,
-            (stat) => stat.favorite && viewedAt(stat) < coldBefore,
+            (stat) => stat.favorite && stat.items > 0 && viewedAt(stat) < coldBefore,
             (a, b) => viewedAt(a) - viewedAt(b)
         ),
         favoritesUnwatched: top(
@@ -125,5 +146,58 @@ export const tagInsightLists = (
             (stat) => score(stat) <= INSIGHT_LOW_SCORE,
             (a, b) => score(a) - score(b)
         ),
+        mostNamedUntagged: top(
+            stats,
+            (stat) => stat.mentions > 0,
+            (a, b) => b.mentions - a.mentions
+        ),
+        barelyRated: top(
+            stats,
+            (stat) =>
+                stat.items >= INSIGHT_BARELY_MIN_ITEMS &&
+                stat.rated < stat.items * INSIGHT_BARELY_SHARE,
+            (a, b) => b.items - b.rated - (a.items - a.rated)
+        ),
+        mostWatched: top(
+            stats,
+            (stat) => stat.views > 0,
+            (a, b) => b.views - a.views
+        ),
     };
+};
+
+/**
+ * Performers who appear together and are rated highly together, best first.
+ *
+ * The same smoothed average as a single tag's, over the items both carry: a pair is rated
+ * highly when what they share is, not when each is apart. `names` resolves the ids; a pair one
+ * of whose names is missing (a tag gone between the two reads) is left out.
+ */
+export const pairInsights = (
+    pairs: InsightPairStat[],
+    names: Map<string, string>,
+    mean: number | null
+): InsightPair[] => {
+    if (mean === null) return [];
+
+    return pairs
+        .filter((pair) => pair.items >= INSIGHT_PAIR_MIN_ITEMS)
+        .flatMap((pair) => {
+            const score = smoothedRating(pair, mean);
+            const a = names.get(pair.a);
+            const b = names.get(pair.b);
+
+            return score !== null && score >= INSIGHT_HIGH_SCORE && a && b
+                ? [{ pair, score, a, b }]
+                : [];
+        })
+        .sort((x, y) => y.score - x.score || y.pair.items - x.pair.items)
+        .slice(0, INSIGHT_LIST_KEEP)
+        .map(({ pair, a, b }) => ({
+            a: { tagId: pair.a, name: a },
+            b: { tagId: pair.b, name: b },
+            items: pair.items,
+            rated: pair.rated,
+            average: pair.ratingSum / pair.rated,
+        }));
 };

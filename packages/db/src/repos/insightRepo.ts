@@ -1,4 +1,9 @@
-import type { InsightTagKind, InsightTagStat } from "@private-stock/core";
+import type {
+    InsightItemListKind,
+    InsightPairStat,
+    InsightTagKind,
+    InsightTagStat,
+} from "@private-stock/core";
 
 import { db } from "../db.js";
 import { MEDIA_VISIBLE, type TagViewer, VISIBLE_TO_VIEWER } from "./tagRepo.js";
@@ -32,11 +37,13 @@ const viewerParams = (viewer: InsightViewer): { viewer: string; rootIds: string 
  * Library tags only: performers and sources are never private (`tagRepo.assertPrivatable`). A
  * tag on nothing they can see is left out.
  */
+export type TagStatRow = Omit<InsightTagStat, "mentions">;
+
 export const tagStats = (
     viewer: InsightViewer,
     domain: string,
     kind: InsightTagKind
-): InsightTagStat[] => {
+): TagStatRow[] => {
     if (viewer.rootIds.length === 0) return [];
 
     const rows = db
@@ -46,6 +53,7 @@ export const tagStats = (
                     count(um."rating") AS "rated",
                     coalesce(sum(um."rating"), 0) AS "ratingSum",
                     sum(um."watchedAt" IS NULL) AS "unwatched",
+                    coalesce(sum(um."viewCount"), 0) AS "views",
                     max(um."lastViewedAt") AS "lastViewedAt"
                FROM "Tag" t
                JOIN "MediaTag" mt ON mt."tagId" = t."id" AND mt."userId" IS NULL
@@ -56,12 +64,23 @@ export const tagStats = (
               WHERE t."domain" = :domain AND t."kind" = :kind AND t."ownerId" IS NULL
               GROUP BY t."id"`
         )
-        .all({ ...viewerParams(viewer), domain, kind }) as (Omit<InsightTagStat, "favorite"> & {
+        .all({ ...viewerParams(viewer), domain, kind }) as (Omit<TagStatRow, "favorite"> & {
         favorite: number;
     })[];
 
     return rows.map((row) => ({ ...row, favorite: row.favorite === 1 }));
 };
+
+/** The thresholds the item counts and lists are asked with (`@private-stock/core` insights). */
+export interface InsightThresholds {
+    watchedOften: number;
+    neverOpenedDays: number;
+    lovedUnseenDays: number;
+}
+
+/** Rated 4 stars or more and not seen for a while -- or never, for an item rated unseen. */
+const LOVED_UNSEEN = `(um."rating" >= 4
+    AND coalesce(um."lastViewedAt", '') < datetime('now', '-' || :lovedUnseenDays || ' days'))`;
 
 /** One group of the inventory pass: items alike in kind, library, codec, shape and size. */
 export interface InventoryGroupRow {
@@ -82,6 +101,10 @@ export interface InventoryGroupRow {
     withPerformer: number;
     watchedOftenUnrated: number;
     neverOpened: number;
+    lovedUnseen: number;
+    rewatched: number;
+    unwatched: number;
+    unwatchedBytes: number;
     cullItems: number;
     cullBytes: number;
 }
@@ -94,7 +117,7 @@ export interface InventoryGroupRow {
  */
 export const inventoryGroups = (
     viewer: InsightViewer,
-    options: { watchedOften: number; neverOpenedDays: number }
+    options: InsightThresholds
 ): InventoryGroupRow[] => {
     if (viewer.rootIds.length === 0) return [];
 
@@ -126,6 +149,11 @@ export const inventoryGroups = (
                     sum(um."watchedAt" IS NULL
                         AND m."addedAt" < datetime('now', '-' || :neverOpenedDays || ' days'))
                         AS "neverOpened",
+                    coalesce(sum(${LOVED_UNSEEN}), 0) AS "lovedUnseen",
+                    coalesce(sum(um."viewCount" >= 2), 0) AS "rewatched",
+                    sum(um."watchedAt" IS NULL) AS "unwatched",
+                    coalesce(sum(CASE WHEN um."watchedAt" IS NULL THEN m."listSize" END), 0)
+                        AS "unwatchedBytes",
                     coalesce(sum(um."rating" <= 2), 0) AS "cullItems",
                     coalesce(sum(CASE WHEN um."rating" <= 2 THEN m."listSize" END), 0)
                         AS "cullBytes"
@@ -135,6 +163,76 @@ export const inventoryGroups = (
               GROUP BY 1, 2, 3, 4, 5`
         )
         .all({ ...viewerParams(viewer), ...options }) as InventoryGroupRow[];
+};
+
+/** Each item list's condition and order, over `m` and the person's optional `um` row. */
+const ITEM_LISTS: Record<InsightItemListKind, { where: string; key: string; order: string }> = {
+    watchedOftenUnrated: {
+        where: `um."viewCount" >= :watchedOften AND um."rating" IS NULL`,
+        key: `um."viewCount"`,
+        order: "DESC",
+    },
+    neverOpened: {
+        where: `um."watchedAt" IS NULL
+                AND m."addedAt" < datetime('now', '-' || :neverOpenedDays || ' days')`,
+        key: `m."addedAt"`,
+        order: "ASC",
+    },
+    largestUnwatched: { where: `um."watchedAt" IS NULL`, key: `m."listSize"`, order: "DESC" },
+    lovedUnseen: { where: LOVED_UNSEEN, key: `coalesce(um."lastViewedAt", '')`, order: "ASC" },
+    mostRewatched: { where: `um."viewCount" >= 2`, key: `um."viewCount"`, order: "DESC" },
+};
+
+/** The first few items of one list, with the value they are ordered by. */
+export const topItems = (
+    viewer: InsightViewer,
+    list: InsightItemListKind,
+    thresholds: InsightThresholds,
+    limit: number
+): { mediaId: string; key: number | string }[] => {
+    if (viewer.rootIds.length === 0) return [];
+
+    const { where, key, order } = ITEM_LISTS[list];
+
+    return db
+        .prepare(
+            `SELECT m."id" AS "mediaId", ${key} AS "key"
+               FROM ${MEDIA_VISIBLE}
+               LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
+              WHERE ${VISIBLE_TO_VIEWER} AND ${where}
+              ORDER BY 2 ${order}, m."id"
+              LIMIT :limit`
+        )
+        .all({ ...viewerParams(viewer), ...thresholds, limit }) as {
+        mediaId: string;
+        key: number | string;
+    }[];
+};
+
+/**
+ * Every pair of performers on the same items, with this person's ratings of those items.
+ * Library tags only, as `tagStats`; each pair once, the smaller id first.
+ */
+export const pairStats = (viewer: InsightViewer, domain: string): InsightPairStat[] => {
+    if (viewer.rootIds.length === 0) return [];
+
+    return db
+        .prepare(
+            `SELECT ta."tagId" AS "a", tb."tagId" AS "b", count(*) AS "items",
+                    count(um."rating") AS "rated", coalesce(sum(um."rating"), 0) AS "ratingSum"
+               FROM ${MEDIA_VISIBLE}
+               JOIN "MediaTag" ta ON ta."mediaId" = m."id" AND ta."userId" IS NULL
+               JOIN "Tag" t1 ON t1."id" = ta."tagId" AND t1."kind" = 'performer'
+                    AND t1."domain" = :domain
+               JOIN "MediaTag" tb ON tb."mediaId" = m."id" AND tb."userId" IS NULL
+                    AND tb."tagId" > ta."tagId"
+               JOIN "Tag" t2 ON t2."id" = tb."tagId" AND t2."kind" = 'performer'
+                    AND t2."domain" = :domain
+               LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
+              WHERE ${VISIBLE_TO_VIEWER}
+              GROUP BY ta."tagId", tb."tagId"`
+        )
+        .all({ ...viewerParams(viewer), domain }) as InsightPairStat[];
 };
 
 /** Items added per calendar month, oldest first. */
@@ -176,32 +274,50 @@ export const ownWork = (viewer: InsightViewer): { clips: number; captures: numbe
     return { clips, captures };
 };
 
+/** A tag's untagged mentions, with what a list needs of a tag no visible item carries. */
+export interface MentionRow {
+    name: string;
+    favorite: boolean;
+    n: number;
+}
+
 /**
- * For each tag, the items whose own text names it and which do not carry it -- what the
- * Library's `?mentions=<id>&notTags=<id>` opens (§5b "Find untagged"), refusals left out as
- * that filter leaves them out.
+ * For each tag of one facet, the items whose own text names it and which do not carry it --
+ * what the Library's `?mentions=<id>&notTags=<id>` opens (§5b "Find untagged"), refusals left
+ * out as that filter leaves them out.
  */
-export const untaggedMentions = (viewer: InsightViewer, tagIds: string[]): Map<string, number> => {
-    if (viewer.rootIds.length === 0 || tagIds.length === 0) return new Map();
+export const untaggedMentions = (
+    viewer: InsightViewer,
+    domain: string,
+    kind: InsightTagKind
+): Map<string, MentionRow> => {
+    if (viewer.rootIds.length === 0) return new Map();
 
     const rows = db
         .prepare(
-            `SELECT mm."tagId", count(DISTINCT mm."mediaId") AS "n"
-               FROM "MediaMention" mm
+            `SELECT mm."tagId", t."name",
+                    EXISTS (SELECT 1 FROM "UserTag" ut
+                             WHERE ut."userId" = :viewer AND ut."tagId" = t."id"
+                               AND ut."favorite" IS NOT NULL) AS "favorite",
+                    count(DISTINCT mm."mediaId") AS "n"
+               FROM "Tag" t
+               JOIN "MediaMention" mm ON mm."tagId" = t."id"
                JOIN ${MEDIA_VISIBLE} ON m."id" = mm."mediaId" AND ${VISIBLE_TO_VIEWER}
-              WHERE mm."tagId" IN (SELECT value FROM json_each(:tagIds))
+              WHERE t."domain" = :domain AND t."kind" = :kind AND t."ownerId" IS NULL
                 AND NOT EXISTS (SELECT 1 FROM "ItemRefusal" r
                                  WHERE r."tagId" = mm."tagId" AND r."mediaId" = mm."mediaId")
                 AND NOT EXISTS (SELECT 1 FROM "MediaTag" mt
                                  WHERE mt."mediaId" = mm."mediaId" AND mt."tagId" = mm."tagId")
               GROUP BY mm."tagId"`
         )
-        .all({ ...viewerParams(viewer), tagIds: JSON.stringify(tagIds) }) as {
+        .all({ ...viewerParams(viewer), domain, kind }) as (Omit<MentionRow, "favorite"> & {
         tagId: string;
-        n: number;
-    }[];
+        favorite: number;
+    })[];
 
-    return new Map(rows.map((row) => [row.tagId, row.n]));
+    return new Map(
+        rows.map((row) => [row.tagId, { name: row.name, favorite: row.favorite === 1, n: row.n }])
+    );
 };
 
 // --- Snapshots -------------------------------------------------------------------------------

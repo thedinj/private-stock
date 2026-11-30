@@ -410,6 +410,11 @@ export const queryKeys = {
      * filter panel, every room's for the Account page. Both under `all()`, which every pass
      * edit and every mark reaches -- a mark moves a pass's count.
      */
+    /**
+     * Your Insights for this room (§14i): the snapshot, narrowed and with its pictures. A heart
+     * or a put-away entry reaches it; ratings do not, since the figures wait for the next pass.
+     */
+    insights: () => ["insights"],
     reviewPasses: {
         all: () => ["reviewPasses"],
         here: () => ["reviewPasses", "here"],

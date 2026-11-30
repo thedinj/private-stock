@@ -1,35 +1,47 @@
 import {
     type InsightDismissal,
+    type InsightItemListKind,
+    type InsightItemStrip,
+    type InsightTagEntry,
     type InsightTagLists,
+    type InsightTagRowLists,
     type InsightsResponse,
     NotFoundError,
+    insightItemListKinds,
     insightListKinds,
     insightSnapshotSchema,
 } from "@private-stock/core";
-import { insightRepo, jobRepo, tagRepo, userTagRepo } from "@private-stock/db";
+import { insightRepo, jobRepo, read, runNow, tagRepo, userTagRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import { listPage } from "./mediaService";
 import { roomOf } from "./room";
+import { picturesReads } from "./tagPictureService";
 import { visibleTo } from "./tagService";
 
 /**
  * Insights (§14i): one person's snapshot of the request's room, as they may see it.
  *
- * The snapshot is the worker's; this only reads it back and narrows it -- one primary-key read,
- * never the aggregates (§20). Each person sees only their own: the figures are their ratings and
- * views, and the room's population as their libraries make it.
+ * The snapshot is the worker's; this only reads it back, narrows it, and puts faces to it --
+ * the tags' pictures and the item lists' first few tiles. One primary-key read and two short
+ * lookups, never the aggregates (§20). Each person sees only their own: the figures are their
+ * ratings and views, and the room's population as their libraries make it.
  *
  * What is narrowed here rather than in the worker:
  * - entries the person put away;
  * - the cull (rated 1-2, with its size), only for someone who may delete;
  * - the Review queue lines, only for an administrator -- the worker writes them only for one,
  *   and the check is repeated so a scope taken away takes effect before the next pass;
- * - hearts, read again for "rated highly, not a favourite", so a heart pressed on the page shows
- *   at once rather than after the next pass.
+ * - hearts, read again for every entry, so a heart pressed on the page shows at once rather
+ *   than after the next pass;
+ * - item tiles, read again, so an item hidden or deleted since the pass is not shown.
  */
 
 /** Requested work's band: ahead of every sweep, as a pressed button is (§7c). */
 const REFRESH_PRIORITY = 50;
+
+/** Tiles per item strip. */
+const STRIP = 5;
 
 /** SQLite's UTC `YYYY-MM-DD HH:MM:SS`, as an ISO instant for the client. */
 const isoOf = (sqlite: string): string => `${sqlite.replace(" ", "T")}Z`;
@@ -37,21 +49,21 @@ const isoOf = (sqlite: string): string => `${sqlite.replace(" ", "T")}Z`;
 const narrowLists = (
     lists: InsightTagLists,
     dismissed: Set<string>,
-    userId: string
-): InsightTagLists => {
-    const narrowed = { ...lists };
-
-    for (const list of insightListKinds) {
-        narrowed[list] = lists[list].filter((entry) => !dismissed.has(`${list}:${entry.tagId}`));
-    }
-
-    narrowed.ratedNotFavorite = narrowed.ratedNotFavorite.map((entry) => ({
-        ...entry,
-        favorite: userTagRepo.isFavorite(userId, entry.tagId),
-    }));
-
-    return narrowed;
-};
+    favorites: (tagId: string) => boolean,
+    pictures: Map<string, { smallUrl: string }>
+): InsightTagRowLists =>
+    Object.fromEntries(
+        insightListKinds.map((list) => [
+            list,
+            lists[list]
+                .filter((entry) => !dismissed.has(`${list}:${entry.tagId}`))
+                .map((entry: InsightTagEntry) => ({
+                    ...entry,
+                    favorite: favorites(entry.tagId),
+                    pictureUrl: pictures.get(entry.tagId)?.smallUrl ?? null,
+                })),
+        ])
+    ) as InsightTagRowLists;
 
 export const getInsights = (auth: AuthContext): InsightsResponse => {
     const domain = roomOf(auth);
@@ -59,28 +71,71 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
     const refreshing = jobRepo.isLive("insights");
 
     if (!row) {
-        return { computedAt: null, refreshing, snapshot: null };
+        return { computedAt: null, refreshing, insights: null };
     }
 
     // A snapshot from an older shape reads as none until the next pass replaces it.
     const parsed = insightSnapshotSchema.safeParse(JSON.parse(row.payloadJson));
 
     if (!parsed.success) {
-        return { computedAt: null, refreshing, snapshot: null };
+        return { computedAt: null, refreshing, insights: null };
     }
 
     const snapshot = parsed.data;
     const dismissed = insightRepo.dismissedKeys(auth.userId);
+    const lists = [snapshot.tags.performer, snapshot.tags.source];
+    const tagIds = new Set([
+        ...lists.flatMap((byList) =>
+            insightListKinds.flatMap((list) => byList[list].map((entry) => entry.tagId))
+        ),
+        ...snapshot.pairs.flatMap((pair) => [pair.a.tagId, pair.b.tagId]),
+    ]);
+    const mediaIds = [
+        ...new Set(insightItemListKinds.flatMap((list) => snapshot.items[list].mediaIds)),
+    ];
+
+    const { pictures, tiles } = runNow(
+        (function* () {
+            const pictures = yield* picturesReads([...tagIds], auth);
+            const rows = yield* read("listByIds", mediaIds, auth.userId, auth.accessibleRootIds);
+            const tiles = yield* listPage(rows, auth.userId);
+
+            return { pictures, tiles: new Map(tiles.map((tile) => [tile.id, tile])) };
+        })()
+    );
+
+    const favoriteIds = userTagRepo.favoritesAmong(auth.userId, [...tagIds]);
+    const favorites = (tagId: string): boolean => favoriteIds.has(tagId);
+    const picture = (tagId: string): string | null => pictures.get(tagId)?.smallUrl ?? null;
 
     return {
         computedAt: isoOf(row.computedAt),
         refreshing,
-        snapshot: {
-            ...snapshot,
+        insights: {
+            inventory: snapshot.inventory,
             tags: {
-                performer: narrowLists(snapshot.tags.performer, dismissed, auth.userId),
-                source: narrowLists(snapshot.tags.source, dismissed, auth.userId),
+                performer: narrowLists(snapshot.tags.performer, dismissed, favorites, pictures),
+                source: narrowLists(snapshot.tags.source, dismissed, favorites, pictures),
             },
+            pairs: snapshot.pairs.map((pair) => ({
+                ...pair,
+                a: { ...pair.a, pictureUrl: picture(pair.a.tagId) },
+                b: { ...pair.b, pictureUrl: picture(pair.b.tagId) },
+            })),
+            items: Object.fromEntries(
+                insightItemListKinds.map((list): [InsightItemListKind, InsightItemStrip] => {
+                    const { count, bytes, mediaIds: ids } = snapshot.items[list];
+
+                    return [
+                        list,
+                        {
+                            count,
+                            bytes,
+                            items: ids.flatMap((id) => tiles.get(id) ?? []).slice(0, STRIP),
+                        },
+                    ];
+                })
+            ) as Record<InsightItemListKind, InsightItemStrip>,
             backlog: {
                 ...snapshot.backlog,
                 cull: auth.scopes.includes("delete") ? snapshot.backlog.cull : null,
