@@ -32,7 +32,6 @@ import {
     type InsightItemStrip,
     type InsightListKind,
     type InsightPairRow,
-    type InsightTagKind,
     type InsightTagRow,
     type InsightsView,
 } from "@private-stock/core";
@@ -368,17 +367,17 @@ const Unfolding = <T,>({
     );
 };
 
-const TagCards: React.FC<{ kind: InsightTagKind; view: InsightsView }> = ({ kind, view }) => (
+const TagCards: React.FC<{ view: InsightsView }> = ({ view }) => (
     <>
-        {LIST_ORDER.filter((list) => view.tags[kind][list].length > 0).map((list) => (
+        {LIST_ORDER.filter((list) => view.tags.performer[list].length > 0).map((list) => (
             <Card
-                key={`${kind}:${list}`}
-                eyebrow={facetLabelPlural(kind)}
+                key={list}
+                eyebrow={facetLabelPlural("performer")}
                 title={LISTS[list].title}
                 rule={LISTS[list].rule}
             >
                 <Unfolding
-                    rows={view.tags[kind][list]}
+                    rows={view.tags.performer[list]}
                     render={(row) => <TagRow key={row.tagId} row={row} list={list} />}
                 />
             </Card>
@@ -701,7 +700,7 @@ export const InsightsPage: React.FC = () => {
                     <Headline view={view} />
 
                     <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                        <TagCards kind="performer" view={view} />
+                        <TagCards view={view} />
                         {view.pairs.length > 0 && (
                             <Card
                                 eyebrow={facetLabelPlural("performer")}
@@ -719,7 +718,6 @@ export const InsightsPage: React.FC = () => {
                                 />
                             </Card>
                         )}
-                        <TagCards kind="source" view={view} />
                         <BacklogCard view={view} />
                     </SimpleGrid>
 

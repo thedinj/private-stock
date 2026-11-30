@@ -72,10 +72,6 @@ export const useDismissInsight = () => {
                                 ...insights.tags.performer,
                                 [list]: drop(insights.tags.performer[list]),
                             },
-                            source: {
-                                ...insights.tags.source,
-                                [list]: drop(insights.tags.source[list]),
-                            },
                         },
                     },
                 };

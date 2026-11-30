@@ -16,13 +16,8 @@ import { mediaListItemSchema } from "./media.js";
  * items themselves.
  */
 
-/** The tag facets that get taste lists: performers and sources, in each room's own words. */
-export const insightTagKinds = ["performer", "source"] as const;
-export const insightTagKindSchema = z.enum(insightTagKinds);
-export type InsightTagKind = z.infer<typeof insightTagKindSchema>;
-
 /**
- * The taste lists, each a question about one facet's tags.
+ * The taste lists, each a question about the performers (§14i: sources were dropped).
  *
  * - `ratedNotFavorite`: rated highly by you, and not one of your favourites.
  * - `favoritesFew`: a favourite with very few items.
@@ -188,14 +183,13 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 3;
+export const INSIGHT_SNAPSHOT_VERSION = 4;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),
     inventory: insightInventorySchema,
     tags: z.object({
         performer: insightTagListsSchema,
-        source: insightTagListsSchema,
     }),
     pairs: z.array(insightPairSchema),
     items: z.object(itemListsShape),
@@ -241,7 +235,6 @@ export const insightsViewSchema = z.object({
     inventory: insightInventorySchema,
     tags: z.object({
         performer: insightTagRowListsSchema,
-        source: insightTagRowListsSchema,
     }),
     pairs: z.array(insightPairRowSchema),
     items: z.object(itemStripsShape),

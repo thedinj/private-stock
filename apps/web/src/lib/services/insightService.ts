@@ -83,7 +83,7 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
 
     const snapshot = parsed.data;
     const dismissed = insightRepo.dismissedKeys(auth.userId);
-    const lists = [snapshot.tags.performer, snapshot.tags.source];
+    const lists = [snapshot.tags.performer];
     const tagIds = new Set([
         ...lists.flatMap((byList) =>
             insightListKinds.flatMap((list) => byList[list].map((entry) => entry.tagId))
@@ -115,7 +115,6 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
             inventory: snapshot.inventory,
             tags: {
                 performer: narrowLists(snapshot.tags.performer, dismissed, favorites, pictures),
-                source: narrowLists(snapshot.tags.source, dismissed, favorites, pictures),
             },
             pairs: snapshot.pairs.map((pair) => ({
                 ...pair,

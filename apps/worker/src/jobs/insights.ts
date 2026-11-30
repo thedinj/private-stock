@@ -10,11 +10,9 @@ import {
     type InsightItemListKind,
     type InsightPairStat,
     type InsightSnapshot,
-    type InsightTagKind,
     type InsightTagStat,
     hasScope,
     insightItemListKinds,
-    insightTagKinds,
     pairInsights,
     parseDomain,
     tagInsightLists,
@@ -254,9 +252,7 @@ const snapshotFor = async (
 ): Promise<{ snapshot: InsightSnapshot; since: number }> => {
     const groups: InventoryGroupRow[] = [];
     const added: { key: string; count: number }[] = [];
-    const tagParts = new Map<InsightTagKind, insightRepo.TagStatRow[][]>(
-        insightTagKinds.map((kind) => [kind, []])
-    );
+    const tagParts: insightRepo.TagStatRow[][] = [];
     const pairParts: InsightPairStat[][] = [];
     const itemParts = new Map<InsightItemListKind, { mediaId: string; key: number | string }[][]>(
         insightItemListKinds.map((list) => [list, []])
@@ -277,10 +273,8 @@ const snapshotFor = async (
         captures += own.captures;
         since = await breathe(since);
 
-        for (const kind of insightTagKinds) {
-            tagParts.get(kind)?.push(insightRepo.tagStats(one, domain, kind));
-            since = await breathe(since);
-        }
+        tagParts.push(insightRepo.tagStats(one, domain));
+        since = await breathe(since);
 
         pairParts.push(insightRepo.pairStats(one, domain));
         since = await breathe(since);
@@ -296,16 +290,9 @@ const snapshotFor = async (
     const inventory = inventoryOf(groups, labels, added, { clips, captures });
     const mean = meanRating(inventory.ratings);
     const now = new Date();
-    const stats = new Map<InsightTagKind, InsightTagStat[]>();
+    const performers = sumTagStats(tagParts, insightRepo.untaggedMentions(viewer, domain));
 
-    for (const kind of insightTagKinds) {
-        const mentions = insightRepo.untaggedMentions(viewer, domain, kind);
-
-        stats.set(kind, sumTagStats(tagParts.get(kind) ?? [], mentions));
-        since = await breathe(since);
-    }
-
-    const performers = stats.get("performer") ?? [];
+    since = await breathe(since);
     const videoGroups = groups.filter((group) => group.kind === "video");
     const names = new Map(performers.map((stat) => [stat.tagId, stat.name]));
     const items = Object.fromEntries(
@@ -337,7 +324,6 @@ const snapshotFor = async (
             inventory,
             tags: {
                 performer: tagInsightLists(performers, mean, now),
-                source: tagInsightLists(stats.get("source") ?? [], mean, now),
             },
             pairs: pairInsights(sumPairs(pairParts), names, mean),
             items,

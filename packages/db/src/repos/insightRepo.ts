@@ -1,9 +1,4 @@
-import type {
-    InsightItemListKind,
-    InsightPairStat,
-    InsightTagKind,
-    InsightTagStat,
-} from "@private-stock/core";
+import type { InsightItemListKind, InsightPairStat, InsightTagStat } from "@private-stock/core";
 
 import { db } from "../db.js";
 import { MEDIA_VISIBLE, type TagViewer, VISIBLE_TO_VIEWER } from "./tagRepo.js";
@@ -34,18 +29,14 @@ const viewerParams = (viewer: InsightViewer): { viewer: string; rootIds: string 
 /**
  * One facet's tags with this person's figures for each: items, ratings, unwatched, last view.
  *
- * Library tags only: performers and sources are never private (`tagRepo.assertPrivatable`). A
+ * Performers only (§14i), and library tags only: a performer is never private. A
  * tag on nothing they can see is left out. Every figure is of the tag's videos (§14i: taste and
  * viewing count videos); a tag on photos alone is kept, with no videos, so a favourite of that
  * kind is still in short supply.
  */
 export type TagStatRow = Omit<InsightTagStat, "mentions">;
 
-export const tagStats = (
-    viewer: InsightViewer,
-    domain: string,
-    kind: InsightTagKind
-): TagStatRow[] => {
+export const tagStats = (viewer: InsightViewer, domain: string): TagStatRow[] => {
     if (viewer.rootIds.length === 0) return [];
 
     const rows = db
@@ -65,10 +56,10 @@ export const tagStats = (
                LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
                LEFT JOIN "UserTag" ut ON ut."tagId" = t."id" AND ut."userId" = :viewer
                     AND ut."favorite" IS NOT NULL
-              WHERE t."domain" = :domain AND t."kind" = :kind AND t."ownerId" IS NULL
+              WHERE t."domain" = :domain AND t."kind" = 'performer' AND t."ownerId" IS NULL
               GROUP BY t."id"`
         )
-        .all({ ...viewerParams(viewer), domain, kind }) as (Omit<TagStatRow, "favorite"> & {
+        .all({ ...viewerParams(viewer), domain }) as (Omit<TagStatRow, "favorite"> & {
         favorite: number;
     })[];
 
@@ -292,8 +283,7 @@ export interface MentionRow {
  */
 export const untaggedMentions = (
     viewer: InsightViewer,
-    domain: string,
-    kind: InsightTagKind
+    domain: string
 ): Map<string, MentionRow> => {
     if (viewer.rootIds.length === 0) return new Map();
 
@@ -307,14 +297,14 @@ export const untaggedMentions = (
                FROM "Tag" t
                JOIN "MediaMention" mm ON mm."tagId" = t."id"
                JOIN ${MEDIA_VISIBLE} ON m."id" = mm."mediaId" AND ${VISIBLE_TO_VIEWER}
-              WHERE t."domain" = :domain AND t."kind" = :kind AND t."ownerId" IS NULL
+              WHERE t."domain" = :domain AND t."kind" = 'performer' AND t."ownerId" IS NULL
                 AND NOT EXISTS (SELECT 1 FROM "ItemRefusal" r
                                  WHERE r."tagId" = mm."tagId" AND r."mediaId" = mm."mediaId")
                 AND NOT EXISTS (SELECT 1 FROM "MediaTag" mt
                                  WHERE mt."mediaId" = mm."mediaId" AND mt."tagId" = mm."tagId")
               GROUP BY mm."tagId"`
         )
-        .all({ ...viewerParams(viewer), domain, kind }) as (Omit<MentionRow, "favorite"> & {
+        .all({ ...viewerParams(viewer), domain }) as (Omit<MentionRow, "favorite"> & {
         tagId: string;
         favorite: number;
     })[];

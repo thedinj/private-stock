@@ -11310,7 +11310,7 @@ Play › From the top -- a shortcut to a path that already existed, not a new mo
 ## 14i. Insights
 
 A page per room that brings forward what a person would want to act on: the room in figures,
-the patterns in their own ratings by performer and source, and the organising backlog. Asked for
+the patterns in their own ratings by performer, and the organising backlog. Asked for
 2026-11-30; shaped by an interview and a round of clickable mockups the same day, which chose
 **the wall**: the room's figures in a strip across the top, then a grid of cards, one insight
 each, showing the first five entries and "See all" to unfold the rest in place. Performers are
@@ -11331,7 +11331,7 @@ of items carrying a tag; nothing estimates what they would think of an item they
 and nothing suggests a performer from a face or a look (§5e: "no 'you'd probably love'").
 
 **Taste and viewing count videos; organising and storage count everything** (2026-11-30). Every
-rating, view and "watched" figure -- the performer and source averages and counts, pairs, the
+rating, view and "watched" figure -- the performer averages and counts, pairs, the
 five item strips, the rating histogram, coverage and the headline "% rated" -- is of videos
 alone, and links into a video set. Counted with photos, they were skewed: a photo is never
 "watched", so it sat in every unwatched list and pulled every average, in an app that is mostly
@@ -11340,8 +11340,9 @@ too, because tagging and deleting are the same errand for both.
 
 ### What it shows (v1)
 
-- **Performers and sources** (`tagInsightLists`, `packages/core/src/insights.ts`), library tags
-  only -- neither can be private:
+- **Performers** (`tagInsightLists`, `packages/core/src/insights.ts`), library tags only -- a
+  performer is never private. **Sources had the same lists and were dropped** on request
+  (2026-11-30); they are not computed at all now.
     - _Rated highly, not a favourite_ -- a smoothed average, `(sum + k·mean) / (rated + k)` against
       the person's own mean in the room, with a minimum number of ratings, so one 5★ item is not a
       taste and someone who rates everything 4 is measured against their 4. A heart on the entry.

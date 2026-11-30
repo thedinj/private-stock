@@ -126,7 +126,7 @@ describe("tagStats", () => {
              VALUES ('u1', ?, 1, CURRENT_TIMESTAMP)`
         ).run(jane);
 
-        expect(insightRepo.tagStats(VIEWER, "cellar", "performer")).toEqual([
+        expect(insightRepo.tagStats(VIEWER, "cellar")).toEqual([
             {
                 tagId: jane,
                 name: "Jane",
@@ -152,7 +152,7 @@ describe("tagStats", () => {
         mark("seen", { rating: 1, user: "u2" });
         tag("seen", gamer);
 
-        const stats = insightRepo.tagStats(VIEWER, "cellar", "performer");
+        const stats = insightRepo.tagStats(VIEWER, "cellar");
 
         expect(stats.map((row) => [row.name, row.videos, row.rated])).toEqual([["Jane", 1, 0]]);
     });
@@ -218,7 +218,7 @@ describe("videos only", () => {
 
         expect(
             insightRepo
-                .tagStats(VIEWER, "cellar", "performer")
+                .tagStats(VIEWER, "cellar")
                 .map((row) => [row.videos, row.rated, row.unwatched, row.views])
         ).toEqual([[1, 0, 1, 0]]);
         expect(
@@ -268,7 +268,7 @@ describe("untaggedMentions", () => {
              VALUES ('refused', ?, 'u1')`
         ).run(jane);
 
-        expect(insightRepo.untaggedMentions(VIEWER, "cellar", "performer")).toEqual(
+        expect(insightRepo.untaggedMentions(VIEWER, "cellar")).toEqual(
             new Map([[jane, { name: "Jane", favorite: false, n: 1 }]])
         );
     });

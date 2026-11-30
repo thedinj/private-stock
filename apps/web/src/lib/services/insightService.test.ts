@@ -127,7 +127,7 @@ const snapshot = (): InsightSnapshot => ({
         coverage: { rated: 1, watched: 1, withPerformer: 1 },
         addedByMonth: [],
     },
-    tags: { performer: lists([entry("jane"), entry("joan")]), source: lists() },
+    tags: { performer: lists([entry("jane"), entry("joan")]) },
     pairs: [
         {
             a: { tagId: "jane", name: "jane" },
@@ -167,7 +167,7 @@ describe("getInsights", () => {
     });
 
     it("reads a snapshot of an older shape as none", () => {
-        stored = { payloadJson: '{"version":2}', computedAt: "2026-11-30 10:00:00" };
+        stored = { payloadJson: '{"version":3}', computedAt: "2026-11-30 10:00:00" };
 
         expect(getInsights(auth()).insights).toBeNull();
     });
