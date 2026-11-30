@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
@@ -223,6 +223,58 @@ export const setTagPicture = async (
             mediaId: input.mediaId,
             atMs: atMs ?? null,
             crop: input.crop,
+            setByUserId: auth.userId,
+        })
+    );
+};
+
+/**
+ * Keep the automatic picture this viewer is shown, as though somebody had chosen it (§6 "A tag's
+ * picture").
+ *
+ * The automatic one is not stable -- a better confirmed face, or a tag's typical look moving,
+ * redraws it -- and somebody who likes the one there now had no way to hold on to it. The files
+ * are copied rather than cut again: they are already framed, and a second cut from the original
+ * could only come out the same or worse. Copied, not shared, because the job overwrites and the
+ * orphan sweep removes the automatic files on their own schedule.
+ *
+ * Already chosen is already kept, so that answers with the chosen one rather than refusing.
+ */
+export const keepTagPicture = async (tagId: string, auth: AuthContext): Promise<TagPicture> => {
+    visibleTag(tagId, auth);
+
+    const shown = tagPictureRepo.effectiveFor([tagId], auth.accessibleRootIds).get(tagId);
+
+    if (!shown) {
+        throw new NotFoundError("This tag has no picture to keep");
+    }
+
+    if (shown.source === "user") {
+        return toPicture(shown);
+    }
+
+    const relPath = tagPictureRelPath(tagId, "user", "large");
+    const smallRelPath = tagPictureRelPath(tagId, "user", "small");
+    const large = tagsPath(relPath);
+
+    await mkdir(path.dirname(large), { recursive: true });
+
+    try {
+        await copyFile(tagsPath(shown.relPath), large);
+        await copyFile(tagsPath(shown.smallRelPath), tagsPath(smallRelPath));
+    } catch {
+        throw new NotFoundError("This tag's picture is not available");
+    }
+
+    return toPicture(
+        tagPictureRepo.upsert({
+            tagId,
+            source: "user",
+            relPath,
+            smallRelPath,
+            mediaId: shown.mediaId,
+            atMs: shown.atMs,
+            crop: { x: shown.cropX, y: shown.cropY, w: shown.cropW, h: shown.cropH },
             setByUserId: auth.userId,
         })
     );

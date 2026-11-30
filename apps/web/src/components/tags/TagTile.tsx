@@ -6,7 +6,7 @@ import { Box, Text } from "@mantine/core";
 
 import type { TagBrowseRow, TagScope } from "@private-stock/core";
 
-import { useTagFavorite } from "@/lib/api/tags";
+import { useKeepTagPicture, useTagFavorite } from "@/lib/api/tags";
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
@@ -46,6 +46,13 @@ export const TagTile: React.FC<TagTileProps> = ({ row, scope, curator, seed, onD
     const standIn = tag.picture ? null : (row.strip.find((item) => item.coverUrl) ?? null);
     const cover = tag.picture?.url ?? standIn?.coverUrl;
     const [keeping, setKeeping] = useState(false);
+    const keep = useKeepTagPicture(tag.id, () => onDone(`Kept ${tag.name}'s picture`));
+    /** A stand-in is framed first; an automatic picture is already framed, so it is kept as is. */
+    const keepPicture = standIn
+        ? { label: "Keep this picture…", onClick: () => setKeeping(true) }
+        : tag.picture?.source === "auto" && !keep.isPending
+          ? { label: "Keep this picture", onClick: () => keep.mutate(undefined) }
+          : undefined;
 
     return (
         <Box className={classes.tile}>
@@ -98,7 +105,7 @@ export const TagTile: React.FC<TagTileProps> = ({ row, scope, curator, seed, onD
                     curator={curator}
                     onDone={onDone}
                     variant="menu"
-                    onKeepPicture={standIn ? () => setKeeping(true) : undefined}
+                    keepPicture={keepPicture}
                 />
             </Box>
 

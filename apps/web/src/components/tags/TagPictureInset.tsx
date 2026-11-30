@@ -6,7 +6,7 @@ import { ActionIcon, Box, Menu } from "@mantine/core";
 import type { MediaListItem, Tag, TagPicture } from "@private-stock/core";
 
 import { MoreGlyph } from "@/components/media/Glyph";
-import { useClearTagPicture } from "@/lib/api/tags";
+import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
 
 import classes from "./TagPictureInset.module.scss";
 
@@ -18,8 +18,8 @@ import classes from "./TagPictureInset.module.scss";
  * the day's sample from their items; this is who they are.
  *
  * Pressing it opens the item it was taken from, at that moment, for as long as that item exists.
- * Its menu chooses another, and takes back a picture somebody chose -- the automatic one then
- * shows, if there is one.
+ * Its menu chooses another, keeps an automatic one so no job redraws it, and takes back a picture
+ * somebody chose -- the automatic one then shows, if there is one.
  *
  * A tag with no picture at all shows a stand-in here instead: the cover of the window's item,
  * the same one its browse tile showed. It changes with the seed; the page's picture dialogue,
@@ -51,6 +51,7 @@ export const TagPictureInset: React.FC<TagPictureInsetProps> = ({
             next ? `${tag.name}'s automatic picture is back` : `${tag.name} has no picture now`
         )
     );
+    const keep = useKeepTagPicture(tag.id, () => onDone?.(`Kept ${tag.name}'s picture`));
     const origin = picture
         ? originHref(picture.mediaId, picture.atMs)
         : originHref(standIn.id, null);
@@ -101,6 +102,11 @@ export const TagPictureInset: React.FC<TagPictureInsetProps> = ({
                     {origin && (
                         <Menu.Item component={Link} href={origin}>
                             Open where it was taken
+                        </Menu.Item>
+                    )}
+                    {picture?.source === "auto" && (
+                        <Menu.Item disabled={keep.isPending} onClick={() => keep.mutate(undefined)}>
+                            Keep this picture
                         </Menu.Item>
                     )}
                     <Menu.Item onClick={onChoose}>

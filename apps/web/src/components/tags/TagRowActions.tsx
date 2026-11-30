@@ -64,10 +64,11 @@ interface TagRowActionsProps {
      */
     onChoosePicture?: () => void;
     /**
-     * Where a tile is showing a stand-in -- one of its items' covers, because the tag has no
-     * picture of its own -- the menu can keep that one (§6 "A tag's picture").
+     * Where a tile is showing a picture nobody chose, the menu can keep it (§6 "A tag's
+     * picture"): a stand-in -- one of its items' covers -- through the framing dialogue, an
+     * automatic picture as it is. The label says which, by its ellipsis.
      */
-    onKeepPicture?: () => void;
+    keepPicture?: { label: string; onClick: () => void };
     /**
      * The menu's own first items, where the page has some of its own to put away -- the tag's
      * page puts its rarer actions here rather than in its row of buttons (§14, "house rules").
@@ -94,7 +95,7 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
     variant = "buttons",
     onGone,
     onChoosePicture,
-    onKeepPicture,
+    keepPicture,
     leading,
     libraryLink = true,
     touch = false,
@@ -220,8 +221,8 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                         {onChoosePicture && (
                             <Menu.Item onClick={onChoosePicture}>Choose a picture…</Menu.Item>
                         )}
-                        {onKeepPicture && (
-                            <Menu.Item onClick={onKeepPicture}>Keep this picture…</Menu.Item>
+                        {keepPicture && (
+                            <Menu.Item onClick={keepPicture.onClick}>{keepPicture.label}</Menu.Item>
                         )}
                         {curator && <Menu.Item onClick={openEdit}>Edit…</Menu.Item>}
                         {curator && (

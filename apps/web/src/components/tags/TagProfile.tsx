@@ -193,6 +193,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             tag={tag}
                             picture={tag.picture}
                             onChoose={() => setChoosingPicture(true)}
+                            onDone={setDone}
                         />
                     ) : (
                         standIn && (

@@ -351,6 +351,16 @@ export const useSetTagPicture = (tagId: string, onDone?: (picture: TagPicture | 
         onDone
     );
 
+/** Keep the automatic picture as though somebody had chosen it, so no job redraws it. */
+export const useKeepTagPicture = (tagId: string, onDone?: (picture: TagPicture | null) => void) =>
+    useTagPictureMutation(
+        () =>
+            api<{ picture: TagPicture }>(`/api/tags/${encodeURIComponent(tagId)}/picture/keep`, {
+                method: "POST",
+            }),
+        onDone
+    );
+
 export const useClearTagPicture = (tagId: string, onDone?: (picture: TagPicture | null) => void) =>
     useTagPictureMutation(
         () =>

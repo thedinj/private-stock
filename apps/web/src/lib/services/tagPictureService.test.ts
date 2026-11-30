@@ -22,6 +22,7 @@ let removedRows: string[] = [];
 let effective = new Map<string, Record<string, unknown>>();
 let spawned: string[][] = [];
 let mediaKind = "video";
+let copied: string[][] = [];
 
 vi.mock("node:child_process", () => ({
     execFile: (
@@ -36,6 +37,11 @@ vi.mock("node:child_process", () => ({
 }));
 
 vi.mock("node:fs/promises", () => ({
+    copyFile: (from: string, to: string) => {
+        copied.push([from, to]);
+
+        return Promise.resolve();
+    },
     mkdir: () => Promise.resolve(),
     rm: () => Promise.resolve(),
     readFile: () => Promise.resolve(Buffer.from("bytes")),
@@ -97,7 +103,7 @@ vi.mock("@private-stock/db", async () => {
     };
 });
 
-const { clearTagPicture, setTagPicture } = await import("./tagPictureService");
+const { clearTagPicture, keepTagPicture, setTagPicture } = await import("./tagPictureService");
 
 const AUTH: AuthContext = {
     userId: "u-ada",
@@ -121,6 +127,7 @@ beforeEach(() => {
     effective = new Map();
     spawned = [];
     mediaKind = "video";
+    copied = [];
 });
 
 describe("setTagPicture", () => {
@@ -190,5 +197,66 @@ describe("clearTagPicture", () => {
 
         expect(removedRows).toEqual(["jane-tag:user"]);
         expect(next?.source).toBe("auto");
+    });
+});
+
+describe("keepTagPicture", () => {
+    const AUTO = {
+        tagId: "jane-tag",
+        source: "auto",
+        relPath: "tags/ja/jane-tag-auto-large.webp",
+        smallRelPath: "tags/ja/jane-tag-auto-small.webp",
+        mediaId: "m1",
+        atMs: 1000,
+        cropX: 0.1,
+        cropY: 0.2,
+        cropW: 0.3,
+        cropH: 0.4,
+        generatedAt: "2026-10-07 11:00:00",
+    };
+
+    it("copies the automatic picture into a chosen one, at the same moment and crop", async () => {
+        effective.set("jane-tag", AUTO);
+
+        const picture = await keepTagPicture("jane-tag", AUTH);
+
+        expect(picture.source).toBe("user");
+        expect(upserted[0]).toMatchObject({
+            tagId: "jane-tag",
+            source: "user",
+            relPath: "tags/ja/jane-tag-user-large.webp",
+            smallRelPath: "tags/ja/jane-tag-user-small.webp",
+            mediaId: "m1",
+            atMs: 1000,
+            crop: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 },
+            setByUserId: "u-ada",
+        });
+        expect(copied.map(([from, to]) => [from, to].map((p) => p.replace(/\\/g, "/")))).toEqual([
+            [
+                expect.stringMatching(/auto-large\.webp$/),
+                expect.stringMatching(/user-large\.webp$/),
+            ],
+            [
+                expect.stringMatching(/auto-small\.webp$/),
+                expect.stringMatching(/user-small\.webp$/),
+            ],
+        ]);
+        // Copied, never cut again.
+        expect(spawned).toEqual([]);
+    });
+
+    it("answers with a picture already chosen, without copying anything", async () => {
+        effective.set("jane-tag", { ...AUTO, source: "user" });
+
+        const picture = await keepTagPicture("jane-tag", AUTH);
+
+        expect(picture.source).toBe("user");
+        expect(copied).toEqual([]);
+        expect(upserted).toEqual([]);
+    });
+
+    it("has nothing to keep where there is no picture, or the tag is not the viewer's to see", async () => {
+        await expect(keepTagPicture("jane-tag", AUTH)).rejects.toThrow(NotFoundError);
+        await expect(keepTagPicture("bens-tag", AUTH)).rejects.toThrow(NotFoundError);
     });
 });

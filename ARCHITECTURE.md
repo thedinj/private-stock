@@ -3303,6 +3303,14 @@ TagPicture  tagId → Tag (cascade), source ('user' | 'auto'), relPath, smallRel
   tile's menu, or "Keep it…" in the tag page's picture dialogue, opens the framing dialogue at the
   moment that cover came from — framing, not a straight copy, because a cover is 16:9 and a
   performer's picture a portrait.
+- **An automatic picture that is right can be kept too** (decided 2026-11-30). Once every
+  performer, source and keyword had an automatic picture (2026-10-11), a stand-in was rare and
+  "Keep" with it — yet the automatic one is redrawn whenever a better face is confirmed or a
+  typical look moves. "Keep this picture" in the inset's menu and the tile's menu copies the
+  automatic picture's files to a chosen one, with its item, moment and crop (`keepTagPicture`).
+  Copied rather than cut again, because it is already framed; copied rather than shared, because
+  the jobs overwrite and the sweep removes the automatic files. "Remove this picture" then hands
+  back to the automatic one as it does for any choice.
 - **One picture dialogue on the tag's page** (2026-10-09). The ⋯ menu's "Choose a picture…" and
   the inset's menu open the same dialogue (`TagPicturePicker`), with every way to a picture in
   it: their confirmed faces (a library performer, to an administrator — every moment, largest
