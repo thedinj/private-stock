@@ -88,6 +88,7 @@ export const faceHistory = (query: FaceHistoryQuery, auth: AuthContext): FaceHis
         room: roomOfDecisions(auth),
         actor: query.actor === "all" ? null : query.actor,
         tagId: query.tagId ?? null,
+        byName: query.names === "only",
         before: parseCursor(query.before),
         limit: query.limit + 1,
     });

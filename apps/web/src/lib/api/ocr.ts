@@ -61,8 +61,9 @@ const query = (params: Record<string, string | undefined>): string => {
 const withCursor = (params: string, after: string | null): string =>
     after ? `${params}${params ? "&" : ""}after=${encodeURIComponent(after)}` : params;
 
-export const useOcrCounts = () =>
+export const useOcrCounts = (enabled = true) =>
     useQuery({
+        enabled,
         queryKey: queryKeys.ocr.counts(),
         queryFn: () => api<OcrCounts>("/api/ocr/counts"),
     });
@@ -159,8 +160,9 @@ export const useOcrQueue = (media: ReviewMedia) =>
     });
 
 /** What rules tagged by themselves, newest first: the log they are checked against (§5d). */
-export const useOcrRuleTags = () =>
+export const useOcrRuleTags = (enabled = true) =>
     useInfiniteQuery({
+        enabled,
         queryKey: queryKeys.ocr.ruleTags(),
         queryFn: ({ pageParam }) =>
             api<OcrRuleTagPage>(`/api/ocr/rules/tags?${withCursor("", pageParam)}`),

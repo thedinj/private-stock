@@ -129,9 +129,9 @@ describe("undo", () => {
         expect(() => undoFaceDecision("d1", { wrong: false }, { ...admin, scopes: [] })).toThrow(
             /administrator/
         );
-        expect(() => faceHistory({ actor: "all", limit: 30 }, { ...admin, scopes: [] })).toThrow(
-            /administrator/
-        );
+        expect(() =>
+            faceHistory({ actor: "all", names: "without", limit: 30 }, { ...admin, scopes: [] })
+        ).toThrow(/administrator/);
     });
 });
 
@@ -140,7 +140,7 @@ describe("History", () => {
         state.decisions.set("d1", decision("d1"));
         state.decisions.set("d2", decision("d2", { createdAt: "2026-10-10 09:00:00" }));
 
-        const page = faceHistory({ actor: "all", limit: 1 }, admin);
+        const page = faceHistory({ actor: "all", names: "without", limit: 1 }, admin);
 
         expect(page.entries).toEqual([
             expect.objectContaining({ id: "d1", performer: { id: "jane", name: "Jane" } }),

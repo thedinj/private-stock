@@ -7,7 +7,6 @@ import { reviewMedia } from "@private-stock/core";
 
 import { AutoTagSheet } from "@/components/faces/AutoTagSheet";
 import { FaceHistorySheet } from "@/components/faces/FaceHistorySheet";
-import { NameAutoTagCard } from "@/components/faces/NameAutoTagCard";
 import { NewPeopleSheet } from "@/components/faces/NewPeopleSheet";
 import { SuggestionsSheet } from "@/components/faces/SuggestionsSheet";
 import { PagePlate } from "@/components/shell/PagePlate";
@@ -92,10 +91,7 @@ const FacesReview: React.FC = () => {
                 </Tabs.Panel>
 
                 <Tabs.Panel value="wouldTag">
-                    <Stack gap="lg">
-                        <NameAutoTagCard />
-                        <AutoTagSheet />
-                    </Stack>
+                    <AutoTagSheet />
                 </Tabs.Panel>
 
                 <Tabs.Panel value="history">

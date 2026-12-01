@@ -211,7 +211,7 @@ export const returnLabel = (href: string | null): string => {
     if (path === "/showcase") return "the showcase";
     if (path === "/tasting") return "the tasting";
     if (path === "/review/duplicates") return "duplicates";
-    if (path === "/review/ocr") return "OCR review";
+    if (path === "/review/names") return "names review";
     if (path === "/review/faces") return "face review";
     if (path === "/tags/performers") return "performers";
     if (path === "/tags/sources") return "sources";

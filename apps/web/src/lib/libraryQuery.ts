@@ -1124,10 +1124,11 @@ export const savedFilterHref = (filter: { id: string; query: SavedQuery | null }
  * The library, showing what names a tag but does not carry it (§5d "Find untagged").
  *
  * In the grid, because what follows is ticking and tagging, and the library is where both
- * already are -- with the tag offered for them (`LibraryCellar`).
+ * already are -- with the tag offered for them (`LibraryCellar`). Videos unless a caller says
+ * otherwise: names tagging by themselves open All, since what they would tag may be photos.
  */
-export const untaggedMentionsHref = (tagId: string): string =>
-    `/?${viewToParams({ ...DEFAULT_VIEW, mode: "grid", mentions: tagId, notTags: [tagId] })}`;
+export const untaggedMentionsHref = (tagId: string, kind: LibraryKind = "video"): string =>
+    `/?${viewToParams({ ...DEFAULT_VIEW, kind, mode: "grid", mentions: tagId, notTags: [tagId] })}`;
 
 /** Where one review pass stands in the view's filter: reviewed for it, not yet, or neither. */
 export type ReviewFilterState = "yes" | "no" | null;

@@ -79,7 +79,8 @@ export const REMEMBERED_PAGES: RememberedPage[] = [
     page("/collections"),
     page("/reels"),
     page("/review/duplicates", "ps:page:/duplicates"),
-    page("/review/ocr", "ps:page:/ocr"),
+    // Was OCR's review: the key it remembered under stays, and so do its parameters.
+    page("/review/names", "ps:page:/ocr"),
     page("/review/faces"),
     page("/review/unreadable", "ps:page:/unreadable"),
     page("/review/trash"),
@@ -112,7 +113,7 @@ const REMEMBERED_SECTIONS: RememberedSection[] = [
         key: "ps:section:/review",
         pages: [
             "/review/duplicates",
-            "/review/ocr",
+            "/review/names",
             "/review/faces",
             "/review/unreadable",
             "/review/trash",

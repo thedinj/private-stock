@@ -38,8 +38,8 @@ const QueueLink: React.FC<{ path: string; label: string }> = ({ path, label }) =
 export const ReviewQueues: React.FC = () => (
     <Group gap={4} wrap="wrap" component="nav" aria-label="Review queues">
         <QueueLink path="/review/duplicates" label="Duplicates" />
-        {/* Only the queues this room's stages fill (§21). */}
-        {roomRuns("ocr") && <QueueLink path="/review/ocr" label="OCR" />}
+        {/* Every room has names in its files; faces only where its stages fill the queue (§21). */}
+        <QueueLink path="/review/names" label="Names" />
         {roomRuns("faces") && <QueueLink path="/review/faces" label="Faces" />}
         <QueueLink path="/review/unreadable" label="Unreadable" />
         <QueueLink path="/review/trash" label="Trash" />

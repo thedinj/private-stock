@@ -177,6 +177,11 @@ export const faceHistoryQuerySchema = z.object({
     actor: z.enum(["all", "user", "app"]).default("all"),
     /** One performer's decisions only. */
     tagId: z.string().min(1).max(64).optional(),
+    /**
+     * Faces' History leaves out what names tagged by themselves (surface "byName"), which Review ›
+     * Names lists as "Tagged for you"; "only" is that list.
+     */
+    names: z.enum(["without", "only"]).default("without"),
     /** The page after this decision: its `createdAt` and id, as `next` gave them. */
     before: z.string().min(1).max(120).optional(),
     limit: z.coerce.number().int().min(1).max(50).default(30),

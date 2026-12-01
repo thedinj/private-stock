@@ -31,6 +31,9 @@ import { FileName } from "./FileName";
  * app's own tags — with what each did, and Undo. Undo takes back exactly what one decision wrote
  * and still stands, its tags with it; for the app's tags, "Wrong" also says "not them" on those
  * items, so it never tags them again, and counts against it tagging by itself.
+ *
+ * What names tagged by themselves is not here but on Review › Names › Tagged for you, beside what
+ * OCR's rules tagged: it is a name's doing, not a face's.
  */
 
 const items = (n: number): string => `${n.toLocaleString()} ${n === 1 ? "item" : "items"}`;
@@ -128,7 +131,8 @@ const UndoControl: React.FC<{ entry: FaceHistoryEntry }> = ({ entry }) => {
     );
 };
 
-const EntryRow: React.FC<{ entry: FaceHistoryEntry }> = ({ entry }) => {
+/** One decision, with its undo: also Review › Names' row for what a name tagged by itself. */
+export const FaceHistoryRow: React.FC<{ entry: FaceHistoryEntry }> = ({ entry }) => {
     // Two faces on a phone, so what was decided keeps room to be read.
     const isPhone = useMediaQuery("(max-width: 48em)");
 
@@ -214,7 +218,7 @@ export const FaceHistorySheet: React.FC = () => {
             ) : (
                 <Stack gap="xs">
                     {entries.map((entry) => (
-                        <EntryRow key={entry.id} entry={entry} />
+                        <FaceHistoryRow key={entry.id} entry={entry} />
                     ))}
                     {history.hasNextPage && (
                         <Button

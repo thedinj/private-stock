@@ -184,12 +184,14 @@ export const find = (id: string, room: DecisionRoom): DecisionRow | undefined =>
 
 /**
  * Decisions newest first, a page at a time after `before` (a decision's `createdAt` and id),
- * by the people or by the app, and of one performer if given.
+ * by the people or by the app, and of one performer if given. `byName` picks the app's tagging
+ * from names (surface "byName", Review › Names) or everything else (Faces' History).
  */
 export const page = (query: {
     room: DecisionRoom;
     actor: "user" | "app" | null;
     tagId: string | null;
+    byName: boolean;
     before: { createdAt: string; id: string } | null;
     limit: number;
 }): DecisionRow[] =>
@@ -198,6 +200,7 @@ export const page = (query: {
             `SELECT ${COLUMNS} FROM "FaceDecision" d LEFT JOIN "Tag" t ON t."id" = d."tagId"
               WHERE (:actor IS NULL OR d."actor" = :actor)
                 AND (:tagId IS NULL OR d."tagId" = :tagId)
+                AND (d."surface" = 'byName') = :byName
                 AND (:beforeAt IS NULL OR d."createdAt" < :beforeAt
                      OR (d."createdAt" = :beforeAt AND d."id" < :beforeId))
                 AND ${IN_ROOM}
@@ -209,6 +212,7 @@ export const page = (query: {
             roots: JSON.stringify(query.room.rootIds),
             actor: query.actor,
             tagId: query.tagId,
+            byName: query.byName ? 1 : 0,
             beforeAt: query.before?.createdAt ?? null,
             beforeId: query.before?.id ?? null,
             limit: query.limit,

@@ -272,12 +272,16 @@ export const useSetNoSingleFace = (tagId: string) => {
  * History (§5f "Decisions you can take back"), a page at a time. Asked for again whenever it is
  * opened: decisions are made on every face surface, and none of them has to reach it.
  */
-export const useFaceHistory = (actor: "all" | "user" | "app", tagId: string | null) =>
+export const useFaceHistory = (
+    actor: "all" | "user" | "app",
+    tagId: string | null,
+    names: "without" | "only" = "without"
+) =>
     useInfiniteQuery({
-        queryKey: queryKeys.faceHistory.list(actor, tagId),
+        queryKey: queryKeys.faceHistory.list(actor, tagId, names),
         queryFn: ({ pageParam }) =>
             api<FaceHistoryPage>(
-                `/api/faces/history?actor=${actor}` +
+                `/api/faces/history?actor=${actor}&names=${names}` +
                     (tagId ? `&tagId=${encodeURIComponent(tagId)}` : "") +
                     (pageParam ? `&before=${encodeURIComponent(pageParam)}` : "")
             ),

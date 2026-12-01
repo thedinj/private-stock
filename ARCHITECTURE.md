@@ -644,17 +644,29 @@ been tagged by hand. Earned trust is the lever that matters — at 0 it adds twe
 names nobody ever confirmed; at 5 it drops ten that look right. The matcher's own rule for a name
 glued inside a longer word (§5c "Word boundaries") stands: it happened twice in the whole library.
 
-**Off until an administrator turns it on**, on Review › Faces › Would tag beside faces doing the
-same, with the list of whose names would tag how many items — each opening their Find untagged — to
+**Off until an administrator turns it on**, on Review › Names › By name, with the list of whose names would tag how many items — each opening their Find untagged — to
 look over first. While on, the worker's `nameAutoTag` job tags after every library-wide name
 match, hourly for what the index stage matched since, and at once when switched on. One batch per
 performer, in the undo list of whoever turned it on, recorded as the app's decision (`surface
-'byName'`): **History lists it, and Wrong takes it back** and says not them on those items, so it is
-never tried again. Written as `MediaTag.source = 'filename'`, which nothing counts as a person's
+'byName'`): **Review › Names › Tagged for you lists it, and Wrong takes it back** and says not them
+on those items, so it is never tried again. Written as `MediaTag.source = 'filename'`, which nothing counts as a person's
 choice: a performer cannot earn the rule's trust from what the rule tagged. (That source was meant
 for a filename-parsing stage, §18, that was never built; if it is, it must treat these rows as its
 own.) Photos as well as videos: a name in a photo's filename was as reliable (718 tagged, none
 refused).
+
+**Why under Names, not Faces** (2026-11-30, first built on Faces › Would tag beside the face
+auto-tagger): a name in a file's name is the same kind of evidence as a name read on screen, and
+neither is a face. Review › OCR became **Review › Names** — To tag (OCR's queue), By name (this
+switch), Tagged for you, Rules — and `/review/ocr` redirects there. Tagged for you is **one list
+over both automatic sources**, newest first: OCR's rule tags one item a row, this rule's runs one
+performer a row, each undone its own way (a rule declined for the item; Wrong with not them). The
+decisions still live in `FaceDecision`, so face History filters them out (`names=without`) and
+this list asks for them alone (`names=only`). In a room that does not read screens (§21) Names
+keeps only By name and Tagged for you — file names are everywhere — so the Parlour gains a queue
+it never had. Its links open a performer's Find untagged on **All**, since what a name would tag
+may be photos only (the Videos tab showed "Nothing matches"); bulk "Tag all as" is on Videos and
+Photos.
 
 The Insights card "Most named, least tagged" (§14i) was dropped with it: what it listed is now
 tagged, and what is left — short names, unearned handles — is each performer's Find untagged.
@@ -1052,7 +1064,7 @@ of the library that leaves reading under older settings. Saving unchanged values
 advance the revision.
 
 **Where they live: Processing › OCR, one form, collapsed.** The review (the queue of names) is
-in Review › OCR; the settings sit with the other stages, with OCR's on/off switch at the top of
+in Review › Names (once Review › OCR); the settings sit with the other stages, with OCR's on/off switch at the top of
 them. The three groups are collapsed by default, each summarising its values on its header and
 marked where it differs from the defaults; field explanations sit behind an info icon. There used
 to be two copies of the form — one to save, one for the bench — and three buttons that made
@@ -1182,7 +1194,8 @@ Many stored strings name a performer or a source. Name cards do, and so do water
 often carry the performer's name beside the provider's address. So one string can name both.
 A performer's Find untagged already reaches exact readings through `mentions`. But it starts
 from the performer, one page at a time across a thousand of them, cannot see a misreading, and
-shows no frame. This review starts from the text instead, and it is the whole of Review › OCR.
+shows no frame. This review starts from the text instead: Review › Names' To tag, Tagged for you and
+Rules (Review › OCR until 2026-11-30).
 
 **What it is for: keeping the names up to date as the library grows.** The question an
 administrator brings is "which new items name somebody?". It is not "is every string read
@@ -7115,8 +7128,8 @@ Concretely, a separate portal would cost more than it saves:
   separate portal creates the _feeling_ of a security boundary without adding one.
 
 So: an admin tier in the nav, visible only with the scope, of four entries — one per question an
-administrator arrives with. **Review** (`/review/*`: duplicates, OCR, unreadable files, trash —
-one entry over four queues, returning to the last used), **Libraries** (`/admin/libraries`:
+administrator arrives with. **Review** (`/review/*`: duplicates, names, faces, unreadable files, trash —
+one entry over five queues, returning to the last used), **Libraries** (`/admin/libraries`:
 libraries, scanning, the scan schedule), **Processing** (`/admin/processing`: activity, stages
 and quiet hours, OCR, transcoding, with the pause in its header) and **Household**
 (`/admin/household`: people and invitations). `/admin` itself redirects to Processing, and the

@@ -306,11 +306,11 @@ export const queryKeys = {
      */
     faceHistory: {
         all: () => ["faceHistory"],
-        list: (actor: "all" | "user" | "app", tagId: string | null) => [
-            "faceHistory",
-            actor,
-            tagId,
-        ],
+        list: (
+            actor: "all" | "user" | "app",
+            tagId: string | null,
+            names: "without" | "only" = "without"
+        ) => ["faceHistory", actor, tagId, names],
     },
 
     /**

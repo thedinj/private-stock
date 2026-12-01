@@ -244,6 +244,7 @@ describe("History", () => {
             room: CELLAR,
             actor: "user",
             tagId: null,
+            byName: false,
             before: null,
             limit: 2,
         });
@@ -251,6 +252,7 @@ describe("History", () => {
             room: CELLAR,
             actor: "user",
             tagId: null,
+            byName: false,
             before: { createdAt: first[1].createdAt, id: first[1].id },
             limit: 2,
         });
@@ -262,6 +264,7 @@ describe("History", () => {
                 room: CELLAR,
                 actor: "app",
                 tagId: null,
+                byName: false,
                 before: null,
                 limit: 5,
             })
@@ -271,9 +274,29 @@ describe("History", () => {
                 room: CELLAR,
                 actor: null,
                 tagId: "kim",
+                byName: false,
                 before: null,
                 limit: 5,
             })
         ).toHaveLength(1);
+    });
+
+    it("keeps what names tagged by themselves to a list of its own", () => {
+        faceDecisionRepo.record({ ...user("is", "jane"), actor: "app", surface: "byName" }, () =>
+            faceRepo.refuseOnItems(["a"], "jane", "someone")
+        );
+
+        const of = (byName: boolean) =>
+            faceDecisionRepo.page({
+                room: CELLAR,
+                actor: "app",
+                tagId: null,
+                byName,
+                before: null,
+                limit: 5,
+            });
+
+        expect(of(false)).toEqual([]);
+        expect(of(true)).toHaveLength(1);
     });
 });
