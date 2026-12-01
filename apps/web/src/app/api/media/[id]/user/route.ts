@@ -37,7 +37,8 @@ const userMediaSchema = z
          * The reason `watchedAt` is a stored column at all: the automatic rule is a good
          * guess and a guess has to be correctable. Being unable to say "yes, I have seen
          * this" -- or "no, that was a mistaken click" -- is the failure that made the two
-         * derived definitions unusable.
+         * derived definitions unusable. A rated item stays watched whatever this says:
+         * `WATCHED` reads the rating too, and a rating is a judgement rather than a guess.
          */
         watched: z.boolean().optional(),
         /**

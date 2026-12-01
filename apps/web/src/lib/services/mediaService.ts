@@ -115,7 +115,7 @@ export const toListItem = (row: ListRow, allTags: TileTag[] = []): MediaListItem
             : null,
         rating: row.rating,
         favorite: row.favorite === 1,
-        watchedAt: row.watchedAt,
+        watched: row.watched === 1,
         // Sliced here rather than by the client: shipping forty names to draw two of them is
         // forty names of payload per tile, sixty times a page.
         tags: tags.slice(0, TILE_TAGS),

@@ -9,6 +9,22 @@ import { db } from "../db.js";
  * never touched an item simply has no row, which is why the library query LEFT JOINs.
  */
 
+/**
+ * Whether the viewer has watched the item, as a condition on their `UserMedia` row `um` (§14b).
+ *
+ * Thirty seconds of playback -- `watchedAt`, which the player sets -- **or a rating**. Rating
+ * something is a judgement, and nobody judges what they have not seen; the rule leaves the
+ * rating alone rather than stamping `watchedAt` beside it, so no path that rates (the viewer,
+ * tasting, the TV, a merge) has to remember to, and every rating made before the rule counts
+ * without a backfill. Not a favourite: a heart is toggled far more lightly than a rating is
+ * cleared, and an item that went unwatched when its heart came off would read as a bug.
+ *
+ * True for a missing row is impossible -- both columns are NULL through a LEFT JOIN -- so it is
+ * safe on the grid's optional join. The only test of "watched" anywhere: a bare `"watchedAt"
+ * IS [NOT] NULL` outside this file means the old rule, and `watchedRule.test.ts` fails on one.
+ */
+export const WATCHED = `(um."watchedAt" IS NOT NULL OR um."rating" IS NOT NULL)`;
+
 const ensureRow = (userId: string, mediaId: string): void => {
     db.prepare(
         `INSERT INTO "UserMedia" ("userId", "mediaId", "updatedAt")
@@ -48,6 +64,9 @@ export const setHidden = (userId: string, mediaId: string, hidden: boolean): voi
  * The manual half of the rule, and the reason `watchedAt` is a stored column rather than
  * something derived from `viewCount`: that is free, and it cannot be corrected. Being unable to say "yes, I have seen this" is the failure that
  * matters, and it is the one a derivation cannot fix.
+ *
+ * Clearing it does not unwatch a rated item: `WATCHED` counts the rating as well, and a
+ * rating is a judgement made on purpose rather than a guess to correct.
  */
 export const setWatched = (userId: string, mediaId: string, watched: boolean): void => {
     ensureRow(userId, mediaId);
@@ -60,7 +79,7 @@ export const setWatched = (userId: string, mediaId: string, watched: boolean): v
 };
 
 /**
- * The automatic half: thirty seconds of uninterrupted playback have gone by.
+ * The automatic half: thirty seconds of playback have gone by, in total (§14b).
  *
  * **Only ever sets, and only when unset.** Two things follow from that, both wanted. A
  * rewatch cannot clear the mark, which is what "it survives a rewatch" means; and the

@@ -18,7 +18,7 @@ const make = (id: string, kind: "video" | "image"): MediaListItem => ({
     previewUrl: null,
     rating: null,
     favorite: false,
-    watchedAt: null,
+    watched: false,
     tags: [],
     tagCount: 0,
     performers: [],

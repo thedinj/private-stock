@@ -6462,9 +6462,9 @@ and the whole film as one tiny mosaic with a magnifier (no scrolling, but frames
 read without it). A tile's moment is as fine as the sheet goes -- one every few tens of seconds
 on a long film -- and the remote's jumps take it the rest of the way.
 
-**What plays on the TV counts as it would here** (§14b). The thirty-second watched run is
-counted off the TV's reported clock while the phone is awake, with the element's rules: a seek or
-a pause starts it again. A finish is reported when the queue moves past an item -- and on waking,
+**What plays on the TV counts as it would here** (§14b). The thirty seconds of watching are
+counted off the TV's reported clock while the phone is awake, with the element's rules: a seek is
+not counted and a pause stops the count, and neither starts it again. A finish is reported when the queue moves past an item -- and on waking,
 for every item between the one the two last agreed on and the one the TV is on now, since a
 queue only advances when an item ends -- and when the last item ends. Once per item per queue,
 because a finish counts a view. Nothing is warmed here while casting: the next item will be
@@ -8076,7 +8076,7 @@ of those; and §14b's "a position in a set" is about resuming, back links and st
 reel is something you press play on and watch to the end.
 
 **`reportProgress` is false in reel mode, and that is not a nicety.** `VideoPlayer` marks an item
-watched after thirty seconds of uninterrupted playback and remembers where it was left for the rest
+watched after thirty seconds of playback and remembers where it was left for the rest
 of the visit, so a reel of twenty spans would otherwise mark twenty films watched and reopen each
 in its _middle_ — from a viewing that was never about any of them. The gate is inside `reportView`
 and `keepPosition` rather than at each of their call sites, so a new one cannot forget it.
@@ -10370,16 +10370,42 @@ meaning. The rating's celebration burst still throws a ★, which `Burst` limits
 
 ### What "watched" means
 
-**Thirty seconds of uninterrupted playback**, or the whole item if it is shorter than that —
-`min(30s, 90% of duration)`. The short-item clause is not a detail: without it, anything
-under thirty seconds could never be marked watched at all, and a library of short clips would
-have a feature that silently never applied to it.
+**Thirty seconds of playback in total, or a rating** (2026-11-30). The thirty seconds become
+the whole item if it is shorter than that — `min(30s, 90% of duration)`. The short-item clause
+is not a detail: without it, anything under thirty seconds could never be marked watched at
+all, and a library of short clips would have a feature that silently never applied to it.
+
+_In total_ is the change. The rule was thirty seconds _uninterrupted_, with every seek and every
+pause starting the count again, and it under-reported badly: the way the library is actually
+looked at — jump, let it play a few seconds, jump again, stop on a frame — never built a run.
+Seeks and pauses now stop the count without losing it. The count is still the element's own
+clock, forward motion at up to 4×, so a seek contributes nothing itself and dragging the
+scrubber is not watching; it still starts again on each arrival at an item, and nothing is
+added up across visits.
+
+_A rating_ is the other half, because rating something is a judgement and nobody judges what
+they have not seen. It is **read, not written**: one SQL fragment, `WATCHED` in
+`userMediaRepo.ts`, is the only test of "watched" anywhere (`watchedAt IS NOT NULL OR rating IS
+NOT NULL`), and `watchedRule.test.ts` fails on a bare `watchedAt` test elsewhere. So no path that
+rates — the viewer, tasting, the TV, a bulk action, a merge — has to remember to mark anything,
+every rating made before the rule counted from the day it arrived with no backfill, and
+`watchedAt` keeps one meaning: when playback first crossed the line. The list and detail rows
+carry `watched` as a yes/no rather than the date, since a rating has no date of its own and
+nothing on the client asks when. Two consequences, both accepted: clearing the only rating on
+an item that never played thirty seconds makes it unwatched again, and a rated item cannot be
+marked unwatched by hand. Rejected alongside: _a favourite_ counting too — a heart comes off far
+more lightly than a rating is cleared, and an item going unwatched when it did would read as a
+bug; and a coverage model (slices of the timeline seen by playback, pauses, sprite hovers and
+the contact sheet, a bar that grew with length), which answered sampling without a rating and
+was more machinery than the problem deserved once a rating counts. It does reward rating, which
+is a side benefit rather than an accident: one press takes an item out of "unwatched only".
 
 Three definitions were rejected. _Opened at all_ (`viewCount > 0`) marks a video watched for
 a mistaken click. _Reached the end_ is wrong for the
 three-hour film you stopped ten minutes early, and cannot be corrected by hand. Both are
 derived, which is attractive — no column — but neither can be overridden, and being unable to
-say "yes I have seen this" is the failure that matters.
+say "yes I have seen this" is the failure that matters. (The rating half is derived and cannot
+be overridden either; it is not a guess, which is the difference.)
 
 So: **an explicit `watchedAt` on `UserMedia`**, set automatically by the rule above and
 toggleable by hand. It survives a rewatch, and it is filterable, which is the point — the

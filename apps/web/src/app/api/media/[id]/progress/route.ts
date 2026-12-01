@@ -19,7 +19,7 @@ const progressSchema = z
         /**
          * The viewer has now watched enough of this to count (§14b).
          *
-         * Only ever true. The rule is "thirty seconds of uninterrupted playback", which the
+         * Only ever true. The rule is "thirty seconds of playback, in total", which the
          * player is the only thing in a position to judge; `false` would mean "I have not seen
          * enough yet", which is not news and must never clear a mark somebody set by hand.
          */

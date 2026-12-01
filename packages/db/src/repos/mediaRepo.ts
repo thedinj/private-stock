@@ -23,6 +23,7 @@ import * as mentionRepo from "./mentionRepo.js";
 import * as searchRepo from "./searchRepo.js";
 import * as tagRepo from "./tagRepo.js";
 import { allTagsSql, anyTagSql } from "./tagSql.js";
+import { WATCHED } from "./userMediaRepo.js";
 
 /**
  * The library query.
@@ -68,7 +69,8 @@ export interface MediaListRow {
     audioCodec: string | null;
     rating: number | null;
     favorite: 1 | null;
-    watchedAt: string | null;
+    /** Whether this viewer has watched it, by `WATCHED` (§14b): 1 or 0, never null. */
+    watched: 0 | 1;
 }
 
 export interface CreateMediaInput {
@@ -624,7 +626,7 @@ const ruleSql = (
         }
         case "watched":
             // The viewer's own history, never an overlay's -- as the flat field.
-            return rule.value === "yes" ? `um."watchedAt" IS NOT NULL` : `um."watchedAt" IS NULL`;
+            return rule.value === "yes" ? WATCHED : `NOT ${WATCHED}`;
         case "measure": {
             const { column, scale } = MEASURE_SQL[rule.measure];
 
@@ -989,9 +991,9 @@ const buildFilters = (
      * Dad's filter, exactly as §6 reads the equivalent request about ratings.
      */
     if (query.watched === "yes") {
-        where.push(`um."watchedAt" IS NOT NULL`);
+        where.push(WATCHED);
     } else if (query.watched === "no") {
-        where.push(`um."watchedAt" IS NULL`);
+        where.push(`NOT ${WATCHED}`);
     }
 
     /**
@@ -1547,7 +1549,7 @@ const SELECTION = `
            m."container", m."codec", m."videoProfile", m."pixFmt", m."audioCodec",
            m."listSize" AS "sizeBytes", m."listRelPath" AS "relPath",
            ${COVER_SELECTION},
-           um."rating", um."favorite", um."watchedAt"
+           um."rating", um."favorite", ${WATCHED} AS "watched"
 `;
 
 /**
@@ -2043,8 +2045,8 @@ export interface MediaDetailRow extends MediaListRow {
      * control in the right state rather than guessing.
      */
     hidden: number | null;
-    /** When this viewer finished with the item, or null (§14b). */
-    watchedAt: string | null;
+    /** Whether this viewer has watched it, by `WATCHED` (§14b): 1 or 0, never null. */
+    watched: 0 | 1;
     /**
      * This viewer's private note, or null (§6, §14b).
      *
@@ -2123,7 +2125,7 @@ export const findDetail = (
                     ${COVER_SELECTION},
                     spriteVtt."relPath" AS "spriteVttPath",
                     spriteVtt."generatedAt" AS "spriteVttGeneratedAt",
-                    um."rating", um."favorite", um."hidden", um."watchedAt", um."note"
+                    um."rating", um."favorite", um."hidden", ${WATCHED} AS "watched", um."note"
              ${BASE_FROM}
              ${ORIGINAL_FILE_JOIN}
              JOIN "MediaRoot" r ON r."id" = f."rootId"

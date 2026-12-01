@@ -509,7 +509,8 @@ describe("tag filtering", () => {
 
 describe("watched", () => {
     /**
-     * `watchedAt` is stored rather than derived, and these are the two reasons (§14b).
+     * `watchedAt` is stored rather than derived from playback, and these are the two reasons
+     * (§14b). A rating counts as well, read at query time (`WATCHED`).
      *
      * "Opened at all" marks a video watched for a mistaken click; "reached the end" is wrong
      * for the three-hour film you stopped ten minutes early. Both are free -- no column, no
@@ -583,6 +584,28 @@ describe("watched", () => {
         expect(
             mediaRepo.listMedia({ ...baseQuery, watched: "no" }, USER, [ROOT]).rows.map((r) => r.id)
         ).toEqual([item]);
+    });
+
+    it("counts a rating as watched, and a favourite as not", () => {
+        const rated = addItem(1, { title: "Rated", durationMs: 1, size: 1 });
+        const hearted = addItem(2, { title: "Hearted", durationMs: 1, size: 1 });
+
+        // A rating is a judgement, and nobody judges what they have not seen (§14b). Read from
+        // the rating itself rather than stamped beside it, so `watchedAt` stays untouched.
+        userMediaRepo.setRating(USER, rated, 3);
+        userMediaRepo.setFavorite(USER, hearted, true);
+
+        const ids = (watched: "yes" | "no") =>
+            mediaRepo.listMedia({ ...baseQuery, watched }, USER, [ROOT]).rows.map((row) => row.id);
+
+        expect(ids("yes")).toEqual([rated]);
+        expect(ids("no")).toEqual([hearted]);
+        expect(mediaRepo.findDetail(rated, USER, [ROOT])?.watched).toBe(1);
+        expect(mediaRepo.findDetail(hearted, USER, [ROOT])?.watched).toBe(0);
+
+        // Derived, so taking the rating back takes the mark with it when nothing played.
+        userMediaRepo.setRating(USER, rated, null);
+        expect(ids("yes")).toEqual([]);
     });
 });
 

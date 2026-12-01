@@ -23,7 +23,7 @@ const copy = (id: string, fields: Partial<MediaCopy> = {}): MediaCopy => ({
     previewUrl: null,
     rating: null,
     favorite: false,
-    watchedAt: null,
+    watched: false,
     tags: [],
     tagCount: 0,
     performers: [],

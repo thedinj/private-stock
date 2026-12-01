@@ -183,7 +183,7 @@ interface VideoPlayerProps {
      * Whether to record where the viewer got to.
      *
      * False in reel mode, and this is not a nicety. The player marks an item watched after thirty
-     * seconds of uninterrupted playback and remembers where it was left, so a reel of twenty spans
+     * seconds of playback and remembers where it was left, so a reel of twenty spans
      * would otherwise mark twenty films watched and reopen each in its *middle* — from a viewing
      * that was never about any of them.
      */
@@ -424,7 +424,7 @@ const announceRefusal = (video: HTMLVideoElement, error: unknown): void => {
 const FREEZE_LIMIT_MS = 4_000;
 
 /**
- * How much uninterrupted playback marks an item watched (§14b).
+ * How much playback, in total, marks an item watched (§14b).
  *
  * Capped at 90% of the duration for anything shorter, which is what makes the rule apply to
  * a library of clips at all rather than only to feature-length items.
@@ -1352,18 +1352,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     );
 
     /**
-     * Thirty seconds of *uninterrupted* playback marks the item watched (§14b).
+     * Thirty seconds of playback, in total, marks the item watched (§14b).
      *
-     * Uninterrupted is why this is counted here rather than inferred from a position. A
-     * position says nothing about how it was reached: scrubbing to 00:31 and stopping would look
-     * identical to watching the first half minute. The run is accumulated from the element's own
-     * clock and reset whenever the viewer seeks, which is the only place that distinction exists.
+     * In total rather than uninterrupted (2026-11-30). It used to start again at every seek and
+     * every pause, and the way people actually look at a film -- jump, let it play a few
+     * seconds, jump again, stop on a frame -- never built a run, so a library that had been
+     * looked through read as mostly unwatched. A seek still contributes nothing itself: the
+     * run is accumulated from the element's own clock, only from forward motion at something
+     * like real speed, so scrubbing to 00:31 is not thirty seconds of watching. A rating
+     * counts as watched on the server (`WATCHED`), whatever happened here.
      *
      * The threshold is `min(30s, 90% of duration)`. The short-item clause is not a detail:
      * without it nothing under thirty seconds could ever be marked watched, and a library of
      * short clips would carry a feature that silently never applied to it.
      *
-     * Announced at most once per mount. The server sets only when unset, so a repeat would
+     * Started again on each arrival at an item, coming back to one left a moment ago included
+     * -- a rating covers that case. Announced at most once per mount. The server sets only when unset, so a repeat would
      * be harmless rather than wrong — this keeps it off the wire at all.
      */
     const watchedRunRef = useRef(0);
@@ -1497,20 +1501,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             }
         };
 
-        // A seek is the interruption. The run starts again from wherever they landed.
-        const onSeeking = () => {
-            watchedRunRef.current = 0;
+        // A seek or a pause stops the count without losing it: the next tick measures from
+        // wherever playback resumes, so the jump itself is never counted as watching.
+        const onBreak = () => {
             lastTickRef.current = null;
         };
 
         video.addEventListener("timeupdate", onTick);
-        video.addEventListener("seeking", onSeeking);
-        video.addEventListener("pause", onSeeking);
+        video.addEventListener("seeking", onBreak);
+        video.addEventListener("pause", onBreak);
 
         return () => {
             video.removeEventListener("timeupdate", onTick);
-            video.removeEventListener("seeking", onSeeking);
-            video.removeEventListener("pause", onSeeking);
+            video.removeEventListener("seeking", onBreak);
+            video.removeEventListener("pause", onBreak);
         };
     }, [reportView]);
 
@@ -1519,8 +1523,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
      *
      * The element here is held paused, so the run above never moves. The TV reports its position
      * about once a second, which is the tick; a step backwards or one far larger than a second is
-     * a seek, and a pause is an interruption, so both start the run again -- the rule is the
-     * element's, applied to the TV. Only while the phone is awake to hear it: a TV that played on
+     * a seek and is not counted, and a pause stops the count -- the rule is the element's,
+     * applied to the TV, and like the element's it adds up rather than starting again. Only while the phone is awake to hear it: a TV that played on
      * through a queue with the phone asleep still has each item it finished counted, by the cast
      * hook, as played to the end.
      */
@@ -1532,7 +1536,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     useEffect(() => {
         if (!remoteCounts || remotePositionMs === null || announcedRef.current) {
             remoteTickRef.current = null;
-            watchedRunRef.current = 0;
 
             return;
         }
@@ -1545,11 +1548,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
         const advanced = remotePositionMs - previous;
 
-        if (advanced <= 0 || advanced > 4000) {
-            watchedRunRef.current = 0;
-
-            return;
-        }
+        if (advanced <= 0 || advanced > 4000) return;
 
         watchedRunRef.current += advanced;
 

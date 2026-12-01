@@ -434,8 +434,13 @@ export const mediaListItemSchema = z.object({
     previewUrl: z.string().nullable(),
     rating: z.number().nullable(),
     favorite: z.boolean(),
-    /** When this viewer finished with the item, or null (§14b). */
-    watchedAt: z.string().nullable(),
+    /**
+     * Whether this viewer has watched it (§14b): thirty seconds of playback, or a rating.
+     *
+     * A yes/no rather than the date. The date is only playback's -- a rating has none of its
+     * own -- and nothing on the client asks when.
+     */
+    watched: z.boolean(),
     /**
      * The tags on this item other than performers, as the tile's hover shows them (§14b).
      *

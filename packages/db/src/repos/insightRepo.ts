@@ -2,6 +2,7 @@ import type { InsightItemListKind, InsightPairStat, InsightTagStat } from "@priv
 
 import { db } from "../db.js";
 import { MEDIA_VISIBLE, type TagViewer, VISIBLE_TO_VIEWER } from "./tagRepo.js";
+import { WATCHED } from "./userMediaRepo.js";
 
 /**
  * Insights (§14i): the aggregates behind one person's snapshot of one room, the snapshot itself,
@@ -46,7 +47,7 @@ export const tagStats = (viewer: InsightViewer, domain: string): TagStatRow[] =>
                     sum(m."kind" = 'video' AND um."rating" IS NOT NULL) AS "rated",
                     coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."rating" END), 0)
                         AS "ratingSum",
-                    sum(m."kind" = 'video' AND um."watchedAt" IS NULL) AS "unwatched",
+                    sum(m."kind" = 'video' AND NOT ${WATCHED}) AS "unwatched",
                     coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."viewCount" END), 0)
                         AS "views",
                     max(CASE WHEN m."kind" = 'video' THEN um."lastViewedAt" END) AS "lastViewedAt"
@@ -133,7 +134,7 @@ export const inventoryGroups = (
                     coalesce(sum(um."rating" = 3), 0) AS "rating3",
                     coalesce(sum(um."rating" = 4), 0) AS "rating4",
                     coalesce(sum(um."rating" = 5), 0) AS "rating5",
-                    coalesce(sum(um."watchedAt" IS NOT NULL), 0) AS "watched",
+                    coalesce(sum(${WATCHED}), 0) AS "watched",
                     sum(EXISTS (SELECT 1 FROM "MediaTag" pmt
                                   JOIN "Tag" pt ON pt."id" = pmt."tagId" AND pt."kind" = 'performer'
                                  WHERE pmt."mediaId" = m."id"
@@ -141,13 +142,13 @@ export const inventoryGroups = (
                         AS "withPerformer",
                     coalesce(sum(um."viewCount" >= :watchedOften AND um."rating" IS NULL), 0)
                         AS "watchedOftenUnrated",
-                    sum(um."watchedAt" IS NULL
+                    sum(NOT ${WATCHED}
                         AND m."addedAt" < datetime('now', '-' || :neverOpenedDays || ' days'))
                         AS "neverOpened",
                     coalesce(sum(${LOVED_UNSEEN}), 0) AS "lovedUnseen",
                     coalesce(sum(um."viewCount" >= 2), 0) AS "rewatched",
-                    sum(um."watchedAt" IS NULL) AS "unwatched",
-                    coalesce(sum(CASE WHEN um."watchedAt" IS NULL THEN m."listSize" END), 0)
+                    sum(NOT ${WATCHED}) AS "unwatched",
+                    coalesce(sum(CASE WHEN NOT ${WATCHED} THEN m."listSize" END), 0)
                         AS "unwatchedBytes",
                     coalesce(sum(um."rating" <= 2), 0) AS "cullItems",
                     coalesce(sum(CASE WHEN um."rating" <= 2 THEN m."listSize" END), 0)
@@ -168,12 +169,12 @@ const ITEM_LISTS: Record<InsightItemListKind, { where: string; key: string; orde
         order: "DESC",
     },
     neverOpened: {
-        where: `um."watchedAt" IS NULL
+        where: `NOT ${WATCHED}
                 AND m."addedAt" < datetime('now', '-' || :neverOpenedDays || ' days')`,
         key: `m."addedAt"`,
         order: "ASC",
     },
-    largestUnwatched: { where: `um."watchedAt" IS NULL`, key: `m."listSize"`, order: "DESC" },
+    largestUnwatched: { where: `NOT ${WATCHED}`, key: `m."listSize"`, order: "DESC" },
     lovedUnseen: { where: LOVED_UNSEEN, key: `coalesce(um."lastViewedAt", '')`, order: "ASC" },
     mostRewatched: { where: `um."viewCount" >= 2`, key: `um."viewCount"`, order: "DESC" },
 };

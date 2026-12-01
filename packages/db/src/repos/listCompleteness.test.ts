@@ -59,6 +59,9 @@ interface Overlay {
     hidden: boolean;
 }
 
+/** `WATCHED` (§14b): played for thirty seconds -- the stored mark -- or rated. */
+const watchedBy = (overlay: Overlay): boolean => overlay.watched || overlay.rating !== null;
+
 interface Model {
     id: string;
     kind: "video" | "image";
@@ -310,7 +313,7 @@ const ruleHolds = (rule: FilterRule, model: Model, rated: Overlay, favUser: stri
                 (rule.max === undefined || rated.rating <= rule.max)
             );
         case "watched":
-            return rule.value === "yes" ? mine.watched : !mine.watched;
+            return rule.value === "yes" ? watchedBy(mine) : !watchedBy(mine);
         case "measure": {
             const [read, scale] = MEASURE_OF[rule.measure] as [
                 (model: Model) => number | null,
@@ -360,8 +363,8 @@ const expected = (filter: Filter, overlayUserId?: string): string[] =>
                 return false;
             if (filter.favorite && !rated.favorite) return false;
             if (filter.unrated && rated.rating !== null) return false;
-            if (filter.watched === "yes" && !mine.watched) return false;
-            if (filter.watched === "no" && mine.watched) return false;
+            if (filter.watched === "yes" && !watchedBy(mine)) return false;
+            if (filter.watched === "no" && watchedBy(mine)) return false;
             if (
                 filter.minRating !== undefined &&
                 (rated.rating === null || rated.rating < filter.minRating)

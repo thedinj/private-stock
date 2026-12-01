@@ -212,7 +212,7 @@ const toMember = (row: MemberRow, ranked: KeepCandidate[]): DupeMember => {
         // The review screen is about which *file* to keep, not about anybody's history
         // with it or how it has been described. Both are deliberately blank rather than
         // fetched: a second query per group, to render fields this screen does not draw.
-        watchedAt: null,
+        watched: false,
         tags: [],
         tagCount: 0,
         performers: [],

@@ -38,7 +38,7 @@ const row = (over: Partial<MediaRepoTypes.MediaListRow> = {}): MediaRepoTypes.Me
     audioCodec: "aac",
     rating: null,
     favorite: null,
-    watchedAt: null,
+    watched: 0,
     ...over,
 });
 
