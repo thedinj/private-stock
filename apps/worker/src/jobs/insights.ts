@@ -17,6 +17,7 @@ import {
     insightItemListKinds,
     keywordInsightLists,
     pairInsights,
+    starPerformers,
     parseDomain,
     tagInsightLists,
 } from "@private-stock/core";
@@ -132,6 +133,7 @@ const sumPairs = (parts: InsightPairStat[][]): InsightPairStat[] => {
             seen.videos += pair.videos;
             seen.rated += pair.rated;
             seen.ratingSum += pair.ratingSum;
+            seen.high += pair.high;
         } else {
             byPair.set(key, { ...pair });
         }
@@ -376,7 +378,7 @@ const snapshotFor = async (
                 performer: tagInsightLists(performers, mean, now),
             },
             keywords: keywordInsightLists(sumKeywords(keywordParts), mean),
-            pairs: pairInsights(pairs, names, mean),
+            pairs: pairInsights(pairs, names, starPerformers(performers)),
             frequentPairs: frequentPairs(pairs, names),
             items,
             // Videos, like the Library's Videos tab each line opens -- where the tagging and

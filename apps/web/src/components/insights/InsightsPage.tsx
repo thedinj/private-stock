@@ -26,7 +26,6 @@ import {
     INSIGHT_BELOVED_POINTS,
     INSIGHT_COLD_DAYS,
     INSIGHT_FEW_ITEMS,
-    INSIGHT_HIGH_SCORE,
     INSIGHT_HOT_DAYS,
     INSIGHT_HOT_MIN,
     INSIGHT_HIT_MISS_MIN_RATED,
@@ -37,6 +36,7 @@ import {
     INSIGHT_MAYBE_FAVORITE_MIN,
     INSIGHT_MIN_RATED,
     INSIGHT_NEVER_OPENED_DAYS,
+    INSIGHT_PAIR_HIGH_MIN,
     INSIGHT_PAIR_MIN_ITEMS,
     INSIGHT_RISING_OUTSIDE,
     INSIGHT_WATCHED_OFTEN,
@@ -618,7 +618,8 @@ const PairRow: React.FC<{ pair: InsightPairRow; figure: (pair: InsightPairRow) =
     </Group>
 );
 
-const ratedPairFigure = (pair: InsightPairRow): string => `${stars(pair.average)} · ${pair.videos}`;
+const ratedPairFigure = (pair: InsightPairRow): string =>
+    `${number(pair.videos)} together · ${number(pair.high)} at 4–5★`;
 
 const frequentPairFigure = (pair: InsightPairRow): string =>
     `${number(pair.videos)} together · ${number(pair.rated)} rated`;
@@ -1085,8 +1086,8 @@ export const InsightsPage: React.FC = () => {
                         {view.pairs.length > 0 && (
                             <Card
                                 eyebrow={facetLabelPlural("performer")}
-                                title="Pairs you rate highly"
-                                rule={`At least ${INSIGHT_PAIR_MIN_ITEMS} items together, averaging ${INSIGHT_HIGH_SCORE}★ or more`}
+                                title="Stars collide"
+                                rule={`Two favourites, or two who'd make "Maybe a favourite?", together however you rate them -- and any pair with ${INSIGHT_PAIR_HIGH_MIN} or more shared videos at 4–5★, half or more of those you rated`}
                             >
                                 <Unfolding
                                     id="pairs"

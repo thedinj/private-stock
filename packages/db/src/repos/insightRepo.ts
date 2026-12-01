@@ -288,7 +288,8 @@ export const pairStats = (viewer: InsightViewer, domain: string): InsightPairSta
     return db
         .prepare(
             `SELECT ta."tagId" AS "a", tb."tagId" AS "b", count(*) AS "videos",
-                    count(um."rating") AS "rated", coalesce(sum(um."rating"), 0) AS "ratingSum"
+                    count(um."rating") AS "rated", coalesce(sum(um."rating"), 0) AS "ratingSum",
+                    coalesce(sum(um."rating" >= 4), 0) AS "high"
                FROM ${MEDIA_VISIBLE}
                JOIN "MediaTag" ta ON ta."mediaId" = m."id" AND ta."userId" IS NULL
                JOIN "Tag" t1 ON t1."id" = ta."tagId" AND t1."kind" = 'performer'

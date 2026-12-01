@@ -14,11 +14,13 @@ import {
     INSIGHT_KEYWORD_MIN_RATED,
     INSIGHT_MAYBE_FAVORITE_MIN,
     INSIGHT_MAYBE_FAVORITE_SHARE,
+    INSIGHT_PAIR_HIGH_MIN,
     INSIGHT_PAIR_MIN_ITEMS,
     frequentPairs,
     keywordInsightLists,
     pairInsights,
     smoothedRating,
+    starPerformers,
     tagInsightLists,
 } from "./insights.js";
 import type { InsightTagStat } from "./schemas/insights.js";
@@ -263,34 +265,53 @@ describe("pairInsights", () => {
         ["a", "A"],
         ["b", "B"],
         ["c", "C"],
+        ["d", "D"],
     ]);
+    const pair = (a: string, b: string, videos: number, rated: number, high: number) => ({
+        a,
+        b,
+        videos,
+        rated,
+        ratingSum: high * 5 + (rated - high) * 2,
+        high,
+    });
 
-    it("keeps pairs rated highly together over enough shared items", () => {
+    it("keeps two stars together however rated, and anyone rated well together", () => {
         const pairs = pairInsights(
             [
-                { a: "a", b: "b", videos: 10, rated: 10, ratingSum: 50 },
-                { a: "a", b: "c", videos: 10, rated: 10, ratingSum: 20 },
-                { a: "b", b: "c", videos: INSIGHT_PAIR_MIN_ITEMS - 1, rated: 2, ratingSum: 10 },
+                // Two stars, one shared video, rated badly: still worth seeing.
+                pair("a", "b", 1, 1, 0),
+                // Nobody's star, rated well together.
+                pair("c", "d", 6, 4, INSIGHT_PAIR_HIGH_MIN),
+                // Rated well, but under half of what was rated.
+                pair("a", "c", 9, 8, INSIGHT_PAIR_HIGH_MIN),
+                // One star only, and too few good videos.
+                pair("a", "d", 5, 2, INSIGHT_PAIR_HIGH_MIN - 1),
             ],
             names,
-            3
+            new Set(["a", "b"])
         );
 
-        expect(pairs).toEqual([
-            {
-                a: { tagId: "a", name: "A" },
-                b: { tagId: "b", name: "B" },
-                videos: 10,
-                rated: 10,
-                average: 5,
-            },
+        expect(pairs.map((p) => [p.a.name, p.b.name, p.high])).toEqual([
+            ["C", "D", INSIGHT_PAIR_HIGH_MIN],
+            ["A", "B", 0],
         ]);
     });
 
-    it("has none for somebody who rated nothing", () => {
-        expect(
-            pairInsights([{ a: "a", b: "b", videos: 10, rated: 10, ratingSum: 50 }], names, null)
-        ).toEqual([]);
+    it("leaves out a pair whose name has gone", () => {
+        expect(pairInsights([pair("a", "x", 4, 4, 4)], names, new Set(["a", "x"]))).toEqual([]);
+    });
+});
+
+describe("starPerformers", () => {
+    it("counts favourites, and anyone who would make Maybe a favourite?", () => {
+        const stars = starPerformers([
+            stat("hearted", { favorite: true }),
+            stat("liked", { rated: 8, rated4: INSIGHT_MAYBE_FAVORITE_MIN }),
+            stat("plain", { rated: 8, rated4: 1 }),
+        ]);
+
+        expect([...stars].sort()).toEqual(["hearted", "liked"]);
     });
 });
 
@@ -304,11 +325,18 @@ describe("frequentPairs", () => {
     it("ranks pairs by videos together, however they are rated, rated ones first on a tie", () => {
         const pairs = frequentPairs(
             [
-                { a: "a", b: "b", videos: 5, rated: 0, ratingSum: 0 },
-                { a: "a", b: "c", videos: 9, rated: 2, ratingSum: 2 },
-                { a: "b", b: "c", videos: 5, rated: 1, ratingSum: 5 },
-                { a: "a", b: "x", videos: 50, rated: 0, ratingSum: 0 },
-                { a: "b", b: "a", videos: INSIGHT_PAIR_MIN_ITEMS - 1, rated: 0, ratingSum: 0 },
+                { a: "a", b: "b", videos: 5, rated: 0, ratingSum: 0, high: 0 },
+                { a: "a", b: "c", videos: 9, rated: 2, ratingSum: 2, high: 0 },
+                { a: "b", b: "c", videos: 5, rated: 1, ratingSum: 5, high: 1 },
+                { a: "a", b: "x", videos: 50, rated: 0, ratingSum: 0, high: 0 },
+                {
+                    a: "b",
+                    b: "a",
+                    videos: INSIGHT_PAIR_MIN_ITEMS - 1,
+                    rated: 0,
+                    ratingSum: 0,
+                    high: 0,
+                },
             ],
             names
         );

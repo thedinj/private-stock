@@ -11483,8 +11483,18 @@ still count everything: they open nothing.
       `viewCount` -- plays to the end, which says almost nothing about a library that is sampled
       more than played through. A 30-day play log was offered for exact recent views and
       declined: these are built from what is already stored.
-    - _Pairs you rate highly_: two performers on the same items, scored by the same smoothed
-      average over what they share; opens the two ANDed.
+    - _Stars collide_ (2026-12-01; it replaced _pairs you rate highly_): two of your **stars** on
+      the same videos, however you rate those -- two people you like who do not work together is
+      worth seeing too -- and any other pair with at least 3 shared videos at 4-5★ that are half
+      or more of the shared ones rated. A star is a favourite, or anyone whose ratings would put
+      them on _maybe a favourite?_. Most shared 4-5★ first, then most shared; opens the two
+      ANDed. The card it replaced ranked a smoothed average of the shared ratings at 4★ or more,
+      and a pair's rated videos are few (three to seven on the production library), so every
+      pair was pulled to the owner's mean of 2.85: seven shared videos all rated 4-5★ scored
+      3.95, and one pair qualified. Counting good videos fixed that, and two cards -- rated well
+      together, and two stars together -- were folded into one because five of the six pairs on
+      the first were on the second. A "better together" mark (the pair's average above both
+      performers' averages apart) was offered and declined. 13 pairs qualified there.
     - _Together most often_ (2026-12-01): the same pairs ranked by videos shared, however they are
       rated -- how the library is put together rather than taste -- with how many of them are
       rated beside it. Opens the two ANDed.

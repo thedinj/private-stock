@@ -304,7 +304,7 @@ describe("pairStats", () => {
         const [a, b] = [jane, joan].sort();
 
         expect(insightRepo.pairStats(VIEWER, "cellar")).toEqual([
-            { a, b, videos: 2, rated: 1, ratingSum: 5 },
+            { a, b, videos: 2, rated: 1, ratingSum: 5, high: 1 },
         ]);
     });
 });

@@ -129,18 +129,22 @@ export const insightPairStatSchema = z.object({
     videos: z.number(),
     rated: z.number(),
     ratingSum: z.number(),
+    /** Of the shared videos, rated 4-5★. */
+    high: z.number(),
 });
 export type InsightPairStat = z.infer<typeof insightPairStatSchema>;
 
 /**
- * Two performers who appear together: on `pairs`, rated highly together; on `frequentPairs`,
- * together most often. `average` is null for a pair with none of its videos rated.
+ * Two performers who appear together: on `pairs`, "Stars collide" (`pairInsights`); on
+ * `frequentPairs`, together most often. `average` is null for a pair with none of its videos
+ * rated; `high` is how many of them are rated 4-5★.
  */
 export const insightPairSchema = z.object({
     a: z.object({ tagId: z.string(), name: z.string() }),
     b: z.object({ tagId: z.string(), name: z.string() }),
     videos: z.number(),
     rated: z.number(),
+    high: z.number(),
     average: z.number().nullable(),
 });
 export type InsightPair = z.infer<typeof insightPairSchema>;
@@ -265,7 +269,7 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 7;
+export const INSIGHT_SNAPSHOT_VERSION = 8;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),

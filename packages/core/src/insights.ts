@@ -29,8 +29,7 @@ export const INSIGHT_MIN_RATED = 3;
  */
 export const INSIGHT_PRIOR_WEIGHT = 3;
 
-/** A smoothed average at or above this is "rated highly"; at or below `LOW`, "rated low". */
-export const INSIGHT_HIGH_SCORE = 4;
+/** A smoothed average at or below this is "rated low". */
 export const INSIGHT_LOW_SCORE = 2;
 
 /**
@@ -69,8 +68,18 @@ export const INSIGHT_NEVER_OPENED_DAYS = 365;
 export const INSIGHT_BARELY_MIN_ITEMS = 10;
 export const INSIGHT_BARELY_SHARE = 0.25;
 
-/** A pair counts once they share this many videos the person can see. */
+/** "Together most often" counts a pair once they share this many videos the person can see. */
 export const INSIGHT_PAIR_MIN_ITEMS = 3;
+
+/**
+ * "Stars collide" also takes a pair of anybody rated well together: at least this many shared
+ * videos at 4-5★, and at least this share of the shared ones rated. Counts, as "Maybe a
+ * favourite?" counts, because a pair's rated videos are few -- three to seven on the production
+ * library (2026-12-01) -- and a smoothed average pulled every one of them to the owner's mean of
+ * 2.85: seven shared videos all rated 4-5★ scored 3.95 and missed the 4★ the card asked.
+ */
+export const INSIGHT_PAIR_HIGH_MIN = 3;
+export const INSIGHT_PAIR_HIGH_SHARE = 0.5;
 
 /** A keyword's videos need this many ratings before they are ranked: a keyword is broad. */
 export const INSIGHT_KEYWORD_MIN_RATED = 5;
@@ -184,6 +193,21 @@ const top = (
         .slice(0, INSIGHT_LIST_KEEP)
         .map(entryOf);
 
+const high = (stat: Pick<InsightTagStat, "rated4" | "rated5">): number => stat.rated4 + stat.rated5;
+
+/** Whether a performer's ratings would put them on "Maybe a favourite?", hearted or not. */
+const maybeFavorite = (stat: InsightTagStat): boolean =>
+    high(stat) >= INSIGHT_MAYBE_FAVORITE_MIN &&
+    high(stat) >= stat.rated * INSIGHT_MAYBE_FAVORITE_SHARE;
+
+/**
+ * The performers "Stars collide" calls stars: the person's favourites, and anyone whose ratings
+ * would put them on "Maybe a favourite?" -- the strongest pair on the production library was a
+ * favourite with somebody not hearted yet.
+ */
+export const starPerformers = (stats: InsightTagStat[]): Set<string> =>
+    new Set(stats.filter((stat) => stat.favorite || maybeFavorite(stat)).map((s) => s.tagId));
+
 /**
  * Every list for one facet.
  *
@@ -207,7 +231,6 @@ export const tagInsightLists = (
     }
 
     const score = (stat: InsightTagStat): number => scores.get(stat.tagId) ?? Number.NaN;
-    const high = (stat: InsightTagStat): number => stat.rated4 + stat.rated5;
     const smallerCamp = (stat: InsightTagStat): number =>
         Math.min(high(stat), stat.ratedLow) / stat.rated;
     const coldBefore = now.getTime() - INSIGHT_COLD_DAYS * DAY_MS;
@@ -225,10 +248,7 @@ export const tagInsightLists = (
     return {
         ratedNotFavorite: top(
             stats,
-            (stat) =>
-                !stat.favorite &&
-                high(stat) >= INSIGHT_MAYBE_FAVORITE_MIN &&
-                high(stat) >= stat.rated * INSIGHT_MAYBE_FAVORITE_SHARE,
+            (stat) => !stat.favorite && maybeFavorite(stat),
             (a, b) => high(b) - high(a) || high(b) / b.rated - high(a) / a.rated
         ),
         favoritesFew: top(
@@ -277,40 +297,47 @@ export const tagInsightLists = (
 };
 
 /**
- * Performers who appear together and are rated highly together, best first.
+ * "Stars collide": two of the person's stars (`starPerformers`) on the same videos, however
+ * those are rated -- two people they like who do not work together is worth seeing too -- and
+ * any other pair rated well together (`INSIGHT_PAIR_HIGH_MIN`, `INSIGHT_PAIR_HIGH_SHARE`). One
+ * card, because on the production library five of the six pairs rated well together were two
+ * stars already. Most shared 4-5★ videos first, then most shared.
  *
- * The same smoothed average as a single tag's, over the items both carry: a pair is rated
- * highly when what they share is, not when each is apart. `names` resolves the ids; a pair one
- * of whose names is missing (a tag gone between the two reads) is left out.
+ * `names` resolves the ids; a pair one of whose names is missing (a tag gone between the two
+ * reads) is left out.
  */
 export const pairInsights = (
     pairs: InsightPairStat[],
     names: Map<string, string>,
-    mean: number | null
-): InsightPair[] => {
-    if (mean === null) return [];
-
-    return pairs
-        .filter((pair) => pair.videos >= INSIGHT_PAIR_MIN_ITEMS)
+    stars: Set<string>
+): InsightPair[] =>
+    pairs
+        .filter(
+            (pair) =>
+                (stars.has(pair.a) && stars.has(pair.b)) ||
+                (pair.high >= INSIGHT_PAIR_HIGH_MIN &&
+                    pair.high >= pair.rated * INSIGHT_PAIR_HIGH_SHARE)
+        )
         .flatMap((pair) => {
-            const score = smoothedRating(pair, mean);
             const a = names.get(pair.a);
             const b = names.get(pair.b);
 
-            return score !== null && score >= INSIGHT_HIGH_SCORE && a && b
-                ? [{ pair, score, a, b }]
-                : [];
+            return a && b ? [pairOf(pair, a, b)] : [];
         })
-        .sort((x, y) => y.score - x.score || y.pair.videos - x.pair.videos)
-        .slice(0, INSIGHT_LIST_KEEP)
-        .map(({ pair, a, b }) => pairOf(pair, a, b));
-};
+        .sort(
+            (x, y) =>
+                y.high - x.high ||
+                y.videos - x.videos ||
+                `${x.a.name} ${x.b.name}`.localeCompare(`${y.a.name} ${y.b.name}`)
+        )
+        .slice(0, INSIGHT_LIST_KEEP);
 
 const pairOf = (pair: InsightPairStat, a: string, b: string): InsightPair => ({
     a: { tagId: pair.a, name: a },
     b: { tagId: pair.b, name: b },
     videos: pair.videos,
     rated: pair.rated,
+    high: pair.high,
     average: pair.rated > 0 ? pair.ratingSum / pair.rated : null,
 });
 
