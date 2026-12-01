@@ -11499,13 +11499,23 @@ still count everything: they open nothing.
   line per Review queue -- unreviewed duplicate groups, the bin -- only to an administrator.
 - **Item lists**, each a count over a strip of its first tiles: watched often and never rated,
   largest never watched, loved but not seen in a while, never opened. _Most rewatched_ went
-  (2026-11-30): it counted plays to the end, which cannot say what was rewatched. Only
-  "never opened" has a Library address (`watched=no` with a date added); the other three need a
-  view count or a last-seen date the Library cannot filter or sort by, and were accepted without
-  a link (2026-11-30) -- their tiles open the items themselves.
+  (2026-11-30): it counted plays to the end, which cannot say what was rewatched. None has a
+  Library address: three need a view count or a last-seen date the Library cannot filter or sort
+  by, and were accepted without a link (2026-11-30) -- their tiles open the items themselves.
+  "Never opened" had one (`watched=no` with a date added) until it moved to the file's date
+  (2026-12-01, below), which the Library cannot filter by; losing the link was accepted.
 - **Inventory**: items by kind (the person's own clips and captures included), video runtime,
   size, and breakdowns by library, resolution, orientation and codec; the rating histogram;
-  coverage (rated, watched, with a performer); items added per month. The headline strip says
+  coverage (rated, watched, with a performer); items saved per month; items recorded per year.
+  **When an item came into the library is its file's date, not the catalogue's** (2026-12-01):
+  the first scan added 94% of the production library in September 2026, so `Media.addedAt`
+  describes the scan. _Saved per month_ and _never opened_ use the earliest modified time of
+  the item's original files (`MediaFile.mtime`; companions left out), which spread the same
+  library over 54 months with no month above 6%. It moves if a file is re-saved or copied without
+  its times; nothing suggested that had happened in bulk. _Recorded per year_ is the item's own
+  metadata date (`Media.capturedAt`), carried by about a third of the library and agreeing with
+  the file's month for only a sixth of those: when it was made, not when it was kept, so a chart
+  of its own, with the share that carries one in its rule. The headline strip says
   its figures the friendly way with the exact one under it (signed off 2026-11-30): runtime as
   "back to back" in the largest unit that still reads ("11 days, 4 h" over "268 h"), the share
   rated over the plain average rating, and the size on disk over how much of it is 1–2★ videos

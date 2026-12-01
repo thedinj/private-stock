@@ -179,11 +179,23 @@ const countsBy = (
 const sum = (groups: InventoryGroupRow[], field: keyof InventoryGroupRow): number =>
     groups.reduce((total, group) => total + Number(group[field] ?? 0), 0);
 
+/** Each library's counts per month or year added together, oldest first. */
+const sumByKey = (rows: { key: string; count: number }[]): { key: string; count: number }[] => {
+    const counts = new Map<string, number>();
+
+    for (const row of rows) counts.set(row.key, (counts.get(row.key) ?? 0) + row.count);
+
+    return [...counts.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, count]) => ({ key, count }));
+};
+
 /** The inventory from the grouped pass. Exported for its test. */
 export const inventoryOf = (
     groups: InventoryGroupRow[],
     labels: Map<string, string>,
-    added: { key: string; count: number }[],
+    saved: { key: string; count: number }[],
+    recorded: { key: string; count: number }[],
     own: { clips: number; captures: number }
 ): InsightInventory => {
     const videos = groups.filter((group) => group.kind === "video");
@@ -196,10 +208,6 @@ export const inventoryOf = (
         library.bytes += group.bytes;
         libraries.set(group.rootId, library);
     }
-
-    const months = new Map<string, number>();
-
-    for (const month of added) months.set(month.key, (months.get(month.key) ?? 0) + month.count);
 
     return {
         videos: sum(videos, "items"),
@@ -237,9 +245,8 @@ export const inventoryOf = (
             watched: sum(videos, "watched"),
             withPerformer: sum(videos, "withPerformer"),
         },
-        addedByMonth: [...months.entries()]
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([key, count]) => ({ key, count })),
+        savedByMonth: sumByKey(saved),
+        recordedByYear: sumByKey(recorded),
     };
 };
 
@@ -286,7 +293,8 @@ const snapshotFor = async (
     since: number
 ): Promise<{ snapshot: InsightSnapshot; since: number }> => {
     const groups: InventoryGroupRow[] = [];
-    const added: { key: string; count: number }[] = [];
+    const saved: { key: string; count: number }[] = [];
+    const recorded: { key: string; count: number }[] = [];
     const tagParts: insightRepo.TagStatRow[][] = [];
     const pairParts: InsightPairStat[][] = [];
     const keywordParts: InsightKeywordStat[][] = [];
@@ -301,7 +309,9 @@ const snapshotFor = async (
 
         groups.push(...insightRepo.inventoryGroups(one, THRESHOLDS));
         since = await breathe(since);
-        added.push(...insightRepo.addedByMonth(one));
+        saved.push(...insightRepo.savedByMonth(one));
+        since = await breathe(since);
+        recorded.push(...insightRepo.recordedByYear(one));
 
         const own = insightRepo.ownWork(one);
 
@@ -326,7 +336,7 @@ const snapshotFor = async (
         }
     }
 
-    const inventory = inventoryOf(groups, labels, added, { clips, captures });
+    const inventory = inventoryOf(groups, labels, saved, recorded, { clips, captures });
     const mean = meanRating(inventory.ratings);
     const now = new Date();
     const performers = sumTagStats(tagParts, insightRepo.untaggedMentions(viewer, domain));

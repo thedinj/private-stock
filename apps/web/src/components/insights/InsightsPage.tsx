@@ -353,14 +353,7 @@ const ITEM_LISTS: Record<
     },
     neverOpened: {
         title: "Never opened",
-        rule: `Added over ${INSIGHT_NEVER_OPENED_DAYS} days ago and never watched; oldest first`,
-        open: () =>
-            videos({
-                watched: "no",
-                addedTo: new Date(Date.now() - INSIGHT_NEVER_OPENED_DAYS * DAY_MS)
-                    .toISOString()
-                    .slice(0, 10),
-            }),
+        rule: `Saved over ${INSIGHT_NEVER_OPENED_DAYS} days ago, by the file's date, and never watched; oldest first`,
     },
 };
 
@@ -802,14 +795,18 @@ const RESOLUTION_LABELS: Record<string, string> = {
     unknown: "Unknown",
 };
 
-/** Months added, as a row of columns: when the library grew. */
-const Months: React.FC<{ months: { key: string; count: number }[] }> = ({ months }) => {
-    const recent = months.slice(-24);
+/** Counts per month or year as a row of columns, the latest `last` of them, oldest left. */
+const Columns: React.FC<{
+    months: { key: string; count: number }[];
+    last: number;
+    label: string;
+}> = ({ months, last, label }) => {
+    const recent = months.slice(-last);
     const top = Math.max(1, ...recent.map((month) => month.count));
 
     return (
         <Stack gap={4}>
-            <div className={classes.months} role="img" aria-label="Items added per month">
+            <div className={classes.months} role="img" aria-label={label}>
                 {recent.map((month) => (
                     <div
                         key={month.key}
@@ -896,9 +893,24 @@ const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
                     }))}
                 />
             </Card>
-            <Card title="Added per month" rule="The last two years">
-                <Months months={inventory.addedByMonth} />
+            <Card title="Saved per month" rule="By each file's own date; the last two years">
+                <Columns months={inventory.savedByMonth} last={24} label="Items saved per month" />
             </Card>
+            {inventory.recordedByYear.length > 0 && (
+                <Card
+                    title="Recorded per year"
+                    rule={`From the items' own metadata, which ${percent(
+                        inventory.recordedByYear.reduce((total, year) => total + year.count, 0),
+                        inventory.videos + inventory.images
+                    )} of them carry`}
+                >
+                    <Columns
+                        months={inventory.recordedByYear}
+                        last={30}
+                        label="Items recorded per year"
+                    />
+                </Card>
+            )}
         </SimpleGrid>
     );
 };

@@ -62,6 +62,11 @@ describe("inventoryOf", () => {
                 { key: "2026-10", count: 1 },
                 { key: "2026-11", count: 3 },
             ],
+            [
+                { key: "2024", count: 2 },
+                { key: "2021", count: 1 },
+                { key: "2024", count: 1 },
+            ],
             { clips: 5, captures: 6 }
         );
 
@@ -91,9 +96,13 @@ describe("inventoryOf", () => {
             { key: "landscape", count: 5 },
             { key: "portrait", count: 4 },
         ]);
-        expect(inventory.addedByMonth).toEqual([
+        expect(inventory.savedByMonth).toEqual([
             { key: "2026-10", count: 1 },
             { key: "2026-11", count: 5 },
+        ]);
+        expect(inventory.recordedByYear).toEqual([
+            { key: "2021", count: 1 },
+            { key: "2024", count: 3 },
         ]);
     });
 });

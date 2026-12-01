@@ -183,7 +183,8 @@ export type InsightKeywordLists = z.infer<typeof insightKeywordListsSchema>;
  * The lists of videos, each a count and the first few, in the list's order.
  *
  * - `watchedOftenUnrated`: watched `INSIGHT_WATCHED_OFTEN` times or more, never rated; most first.
- * - `neverOpened`: added over `INSIGHT_NEVER_OPENED_DAYS` ago, never watched; oldest first.
+ * - `neverOpened`: saved over `INSIGHT_NEVER_OPENED_DAYS` ago by its file's date, never watched;
+ *   oldest first.
  * - `largestUnwatched`: never watched, largest first; `bytes` is all of them.
  * - `lovedUnseen`: rated 4★ or more, not seen for `INSIGHT_COLD_DAYS`; longest unseen first.
  */
@@ -233,8 +234,17 @@ export const insightInventorySchema = z.object({
         watched: z.number(),
         withPerformer: z.number(),
     }),
-    /** Items added per calendar month (`YYYY-MM`), oldest first, months with none left out. */
-    addedByMonth: z.array(labelledCountSchema),
+    /**
+     * Items per calendar month (`YYYY-MM`) of their file's modified date -- when the file was
+     * saved -- oldest first, months with none left out. Not the date the catalogue added them:
+     * the first scan added nearly the whole library in one month (2026-12-01).
+     */
+    savedByMonth: z.array(labelledCountSchema),
+    /**
+     * Items per year (`YYYY`) of the date their own metadata says they were recorded, oldest
+     * first. Only items that carry one; the rest are the inventory's total less these.
+     */
+    recordedByYear: z.array(labelledCountSchema),
 });
 export type InsightInventory = z.infer<typeof insightInventorySchema>;
 
@@ -255,7 +265,7 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 6;
+export const INSIGHT_SNAPSHOT_VERSION = 7;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),

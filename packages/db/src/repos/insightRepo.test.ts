@@ -65,6 +65,20 @@ const mark = (
     );
 };
 
+/** An original file for the item, modified at `savedAt` (SQLite datetime text, UTC). */
+const file = (mediaId: string, savedAt: string, role = "original"): void => {
+    const fileId = `${mediaId}-${role}`;
+
+    db.prepare(
+        `INSERT INTO "MediaFile" ("id", "rootId", "relPath", "size", "mtime", "lastSeenAt",
+                                  "updatedAt")
+         VALUES (?, 'rc', ?, 1, unixepoch(?) * 1000, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+    ).run(fileId, fileId, savedAt);
+    db.prepare(
+        `INSERT INTO "MediaFileLink" ("id", "mediaId", "fileId", "role") VALUES (?, ?, ?, ?)`
+    ).run(fileId, mediaId, fileId, role);
+};
+
 const tag = (mediaId: string, tagId: string): void => {
     db.prepare(`INSERT INTO "MediaTag" ("id", "mediaId", "tagId") VALUES (?, ?, ?)`).run(
         `${mediaId}-${tagId}`,
@@ -211,7 +225,9 @@ describe("inventoryGroups", () => {
         tag("uhd", jane);
         mark("uhd", { rating: 2, watched: true });
         mark("vertical", { views: 4, watched: true });
-        db.exec(`UPDATE "Media" SET "addedAt" = '2020-01-01 00:00:00' WHERE "id" = 'photo'`);
+        // Never opened goes by the file's date, not the date the catalogue added the item.
+        file("photo", "2020-01-01 00:00:00");
+        db.exec(`UPDATE "Media" SET "addedAt" = '2020-01-01 00:00:00' WHERE "id" = 'vertical'`);
 
         const groups = insightRepo.inventoryGroups(VIEWER, THRESHOLDS);
         const total = (field: keyof (typeof groups)[number]): number =>
@@ -290,6 +306,34 @@ describe("pairStats", () => {
         expect(insightRepo.pairStats(VIEWER, "cellar")).toEqual([
             { a, b, videos: 2, rated: 1, ratingSum: 5 },
         ]);
+    });
+});
+
+describe("savedByMonth and recordedByYear", () => {
+    it("counts items by their file's date, the earliest original, companions aside", () => {
+        item("a");
+        item("b");
+        item("c");
+        file("a", "2023-12-05 10:00:00");
+        file("b", "2023-12-20 10:00:00");
+        file("b", "2019-01-01 00:00:00", "companion");
+        file("c", "2024-03-01 10:00:00");
+        // Catalogued all at once, which is what the file's date is for.
+        db.exec(`UPDATE "Media" SET "addedAt" = '2026-09-01 00:00:00'`);
+
+        expect(insightRepo.savedByMonth(VIEWER)).toEqual([
+            { key: "2023-12", count: 2 },
+            { key: "2024-03", count: 1 },
+        ]);
+    });
+
+    it("counts items by the year they were recorded, undated left out", () => {
+        item("a");
+        item("b");
+        item("c");
+        db.exec(`UPDATE "Media" SET "capturedAt" = '2021-06-01 12:00:00' WHERE "id" IN ('a', 'b')`);
+
+        expect(insightRepo.recordedByYear(VIEWER)).toEqual([{ key: "2021", count: 2 }]);
     });
 });
 

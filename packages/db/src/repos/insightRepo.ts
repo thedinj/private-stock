@@ -135,6 +135,24 @@ export interface InsightThresholds {
     lovedUnseenDays: number;
 }
 
+/**
+ * When an item's file was saved: the earliest modified time of its original files, in epoch
+ * milliseconds (`MediaFile.mtime`). Companions -- subtitles and the like -- are left out, being
+ * saved on their own schedule.
+ *
+ * What "when it came into the library" means here, rather than `Media.addedAt`: the first scan
+ * catalogued nearly everything in one month (2026-09), so the date added describes the scan,
+ * not the library. A file's own date survives that. It moves if the file is re-saved or copied
+ * without its times, which the production library shows no sign of in bulk.
+ */
+const SAVED_AT_MS = `(SELECT min(f."mtime") FROM "MediaFileLink" fl
+                        JOIN "MediaFile" f ON f."id" = fl."fileId"
+                       WHERE fl."mediaId" = m."id" AND fl."role" = 'original')`;
+
+/** Saved longer ago than `:neverOpenedDays`, by its file's date. */
+const SAVED_BEFORE_NEVER_OPENED = `${SAVED_AT_MS}
+    < (unixepoch('now') - :neverOpenedDays * 86400) * 1000`;
+
 /** Rated 4 stars or more and not seen for a while -- or never, for an item rated unseen. */
 const LOVED_UNSEEN = `(um."rating" >= 4
     AND coalesce(um."lastViewedAt", '') < datetime('now', '-' || :lovedUnseenDays || ' days'))`;
@@ -202,9 +220,7 @@ export const inventoryGroups = (
                         AS "withPerformer",
                     coalesce(sum(um."viewCount" >= :watchedOften AND um."rating" IS NULL), 0)
                         AS "watchedOftenUnrated",
-                    sum(NOT ${WATCHED}
-                        AND m."addedAt" < datetime('now', '-' || :neverOpenedDays || ' days'))
-                        AS "neverOpened",
+                    sum(NOT ${WATCHED} AND ${SAVED_BEFORE_NEVER_OPENED}) AS "neverOpened",
                     coalesce(sum(${LOVED_UNSEEN}), 0) AS "lovedUnseen",
                     sum(NOT ${WATCHED}) AS "unwatched",
                     coalesce(sum(CASE WHEN NOT ${WATCHED} THEN m."listSize" END), 0)
@@ -228,9 +244,8 @@ const ITEM_LISTS: Record<InsightItemListKind, { where: string; key: string; orde
         order: "DESC",
     },
     neverOpened: {
-        where: `NOT ${WATCHED}
-                AND m."addedAt" < datetime('now', '-' || :neverOpenedDays || ' days')`,
-        key: `m."addedAt"`,
+        where: `NOT ${WATCHED} AND ${SAVED_BEFORE_NEVER_OPENED}`,
+        key: SAVED_AT_MS,
         order: "ASC",
     },
     largestUnwatched: { where: `NOT ${WATCHED}`, key: `m."listSize"`, order: "DESC" },
@@ -315,16 +330,32 @@ export const keywordStats = (viewer: InsightViewer, domain: string): InsightKeyw
         .all({ ...viewerParams(viewer), domain }) as InsightKeywordStat[];
 };
 
-/** Items added per calendar month, oldest first. */
-export const addedByMonth = (viewer: InsightViewer): { key: string; count: number }[] => {
+/** Items per calendar month their file was saved (`SAVED_AT_MS`), oldest first. */
+export const savedByMonth = (viewer: InsightViewer): { key: string; count: number }[] => {
     if (viewer.rootIds.length === 0) return [];
 
     return db
         .prepare(
-            `SELECT strftime('%Y-%m', m."addedAt") AS "key", count(*) AS "count"
-               FROM ${MEDIA_VISIBLE}
-              WHERE ${VISIBLE_TO_VIEWER} AND m."addedAt" IS NOT NULL
+            `SELECT "key", count(*) AS "count"
+               FROM (SELECT strftime('%Y-%m', ${SAVED_AT_MS} / 1000, 'unixepoch') AS "key"
+                       FROM ${MEDIA_VISIBLE}
+                      WHERE ${VISIBLE_TO_VIEWER})
+              WHERE "key" IS NOT NULL
               GROUP BY 1 ORDER BY 1`
+        )
+        .all(viewerParams(viewer)) as { key: string; count: number }[];
+};
+
+/** Items per year their own metadata says they were recorded, oldest first; undated left out. */
+export const recordedByYear = (viewer: InsightViewer): { key: string; count: number }[] => {
+    if (viewer.rootIds.length === 0) return [];
+
+    return db
+        .prepare(
+            `SELECT strftime('%Y', m."capturedAt") AS "key", count(*) AS "count"
+               FROM ${MEDIA_VISIBLE}
+              WHERE ${VISIBLE_TO_VIEWER} AND m."capturedAt" IS NOT NULL
+              GROUP BY 1 HAVING "key" IS NOT NULL ORDER BY 1`
         )
         .all(viewerParams(viewer)) as { key: string; count: number }[];
 };
