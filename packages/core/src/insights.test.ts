@@ -131,11 +131,9 @@ describe("tagInsightLists", () => {
         expect(ids(lists.favoritesUnwatched)).toEqual(["lots", "some"]);
     });
 
-    it("ranks the most-named untagged, the barely rated and the most watched", () => {
+    it("ranks the barely rated and the most watched", () => {
         const lists = tagInsightLists(
             [
-                stat("named", { mentions: 9, videos: 2 }),
-                stat("some", { mentions: 2, videos: 2 }),
                 stat("sparse", { videos: INSIGHT_BARELY_MIN_ITEMS + 10, rated: 1, views: 3 }),
                 stat("rated", { videos: INSIGHT_BARELY_MIN_ITEMS, rated: 9, views: 40 }),
             ],
@@ -143,7 +141,6 @@ describe("tagInsightLists", () => {
             NOW
         );
 
-        expect(ids(lists.mostNamedUntagged)).toEqual(["named", "some"]);
         expect(ids(lists.barelyRated)).toEqual(["sparse"]);
         expect(ids(lists.mostWatched)).toEqual(["rated", "sparse"]);
     });

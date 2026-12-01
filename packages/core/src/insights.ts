@@ -146,11 +146,6 @@ export const tagInsightLists = (
             (stat) => score(stat) <= INSIGHT_LOW_SCORE,
             (a, b) => score(a) - score(b)
         ),
-        mostNamedUntagged: top(
-            stats,
-            (stat) => stat.mentions > 0,
-            (a, b) => b.mentions - a.mentions
-        ),
         barelyRated: top(
             stats,
             (stat) =>

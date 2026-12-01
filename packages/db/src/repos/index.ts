@@ -14,6 +14,7 @@ export * as userMediaRepo from "./userMediaRepo.js";
 export * as userTagRepo from "./userTagRepo.js";
 export * as reviewPassRepo from "./reviewPassRepo.js";
 export * as insightRepo from "./insightRepo.js";
+export * as nameAutoTagRepo from "./nameAutoTagRepo.js";
 export * as tagRepo from "./tagRepo.js";
 export * as tagPictureRepo from "./tagPictureRepo.js";
 export * as faceRepo from "./faceRepo.js";

@@ -1,0 +1,127 @@
+import { normalizeName } from "./domain.js";
+
+/**
+ * Tagging from a name, by itself (§5d "Tagging from a name, by itself").
+ *
+ * A performer whose name is in an item's own text -- its filename and folders, its title, the
+ * file's own metadata -- is tagged on it without anybody pressing anything, when the name is one
+ * that does not turn up by accident. Measured on the production library before it was built
+ * (2026-11-30): of 2,551 items whose filename, title or metadata named a performer, 2,363 had been
+ * tagged with them by hand and none refused. The doubt was all in short single names -- three of
+ * them held every one of the 44 matches nobody had accepted.
+ *
+ * What a name has to be, by its shape (words split at separators *and* at camelCase, so
+ * "ParkerLee", "parker_lee" and "Parker Lee" are one shape; letters counted without separators):
+ *
+ * - **strong**: two or more words of two or more letters, `NAME_FULL_LETTERS` letters in all --
+ *   tags;
+ * - **medium**: one word of `NAME_WORD_LETTERS` or more letters ("solazola"), or a short full
+ *   name ("Jo Li") -- tags once the performer has *earned* it: `NAME_EARNED` of their named items
+ *   tagged by a person, and none refused;
+ * - **weak**: one short word ("Chris") -- never.
+ *
+ * Never on on-screen text alone (OCR has its own review), never a name that is also another tag's
+ * name in the room, never on an item refused for them.
+ */
+
+/** Letters a single-word name needs before it can tag at all. */
+export const NAME_WORD_LETTERS = 6;
+
+/** Letters a name of two or more words needs to tag without having earned it. */
+export const NAME_FULL_LETTERS = 8;
+
+/** Named items a person has tagged with a medium-tier performer before their name tags alone. */
+export const NAME_EARNED = 3;
+
+/** The fields whose mention counts. Not `screen`: what OCR read is checked in its own review. */
+export const NAME_AUTO_TAG_FIELDS = ["filename", "title", "metadata"] as const;
+
+export type NameTier = "strong" | "medium" | "weak";
+
+const TIER_RANK: Record<NameTier, number> = { weak: 0, medium: 1, strong: 2 };
+
+/**
+ * A name's words, whatever separates them: spaces, `_`, `+`, `.`, `-`, or a change from
+ * lower to upper case. A name stored all in lower case and glued ("parkerlee") cannot be split,
+ * and counts as one word.
+ */
+const nameParts = (name: string): string[] =>
+    normalizeName(name.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"))
+        .split(" ")
+        .filter(Boolean);
+
+export const nameTier = (name: string): NameTier => {
+    const parts = nameParts(name);
+    const letters = parts.reduce((sum, part) => sum + part.length, 0);
+
+    if (parts.length >= 2) {
+        return letters >= NAME_FULL_LETTERS && parts.every((part) => part.length >= 2)
+            ? "strong"
+            : "medium";
+    }
+
+    return letters >= NAME_WORD_LETTERS ? "medium" : "weak";
+};
+
+/** The strongest of a performer's names: their own and every alias. */
+export const bestNameTier = (names: readonly string[]): NameTier =>
+    names.reduce<NameTier>((best, name) => {
+        const tier = nameTier(name);
+
+        return TIER_RANK[tier] > TIER_RANK[best] ? tier : best;
+    }, "weak");
+
+export interface NameAutoTagFacts {
+    /** The performer's name and aliases. */
+    names: readonly string[];
+    /** Their items named in a counted field and tagged with them by a person. */
+    earned: number;
+    /** Whether any item naming them was refused for them. */
+    refused: boolean;
+    /** Whether one of their names is also another tag's name or alias in the room. */
+    clash: boolean;
+}
+
+/** Whether this performer's name tags by itself, and the tier that decided it. */
+export const nameAutoTags = (facts: NameAutoTagFacts): { tier: NameTier; tags: boolean } => {
+    const tier = bestNameTier(facts.names);
+
+    if (facts.clash || tier === "weak") return { tier, tags: false };
+    if (tier === "strong") return { tier, tags: true };
+
+    return { tier, tags: facts.earned >= NAME_EARNED && !facts.refused };
+};
+
+/** One performer as the rule reads them, with who they are. */
+export interface NameAutoTagPerformer extends NameAutoTagFacts {
+    tagId: string;
+    name: string;
+}
+
+/**
+ * The (item, performer) pairs the rule tags, by performer: every candidate pair whose performer's
+ * name passes. Shared by the worker that tags and the preview beside the switch, so what is shown
+ * is what would be done.
+ */
+export const pickNameAutoTags = (
+    pairs: readonly { mediaId: string; tagId: string }[],
+    performers: readonly NameAutoTagPerformer[]
+): Map<string, { name: string; mediaIds: string[] }> => {
+    const passing = new Map(
+        performers.filter((performer) => nameAutoTags(performer).tags).map((p) => [p.tagId, p.name])
+    );
+    const picked = new Map<string, { name: string; mediaIds: string[] }>();
+
+    for (const { mediaId, tagId } of pairs) {
+        const name = passing.get(tagId);
+
+        if (name === undefined) continue;
+
+        const entry = picked.get(tagId) ?? { name, mediaIds: [] };
+
+        entry.mediaIds.push(mediaId);
+        picked.set(tagId, entry);
+    }
+
+    return picked;
+};

@@ -415,6 +415,8 @@ export const queryKeys = {
      * or a put-away entry reaches it; ratings do not, since the figures wait for the next pass.
      */
     insights: () => ["insights"],
+    /** What names would tag by themselves now in this room, and whether they do (§5d). */
+    nameAutoTag: () => ["nameAutoTag"],
     reviewPasses: {
         all: () => ["reviewPasses"],
         here: () => ["reviewPasses", "here"],

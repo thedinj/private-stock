@@ -153,6 +153,18 @@ export const autoTagSwitchSchema = z.object({ enabled: z.boolean() });
 export type AutoTagSwitch = z.infer<typeof autoTagSwitchSchema>;
 
 /**
+ * What names would tag by themselves now, in this room (§5d "Tagging from a name, by itself"):
+ * read live for an administrator, beside the switch, so it can be looked over before it is on.
+ */
+export const nameAutoTagPreviewSchema = z.object({
+    enabled: z.boolean(),
+    /** Each performer whose name would tag, most items first. */
+    performers: z.array(z.object({ tagId: z.string(), name: z.string(), items: z.number() })),
+    items: z.number(),
+});
+export type NameAutoTagPreview = z.infer<typeof nameAutoTagPreviewSchema>;
+
+/**
  * History (§5f "Decisions you can take back"): every face decision, newest first — by a person or
  * by the app tagging by itself — each with what it wrote, and undoable.
  */

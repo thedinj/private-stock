@@ -43,6 +43,7 @@ import { runPreview } from "./jobs/preview.js";
 import { runProbe } from "./jobs/probe.js";
 import { runOcr } from "./jobs/ocr.js";
 import { runMentionMatch } from "./jobs/mentionMatch.js";
+import { runNameAutoTag } from "./jobs/nameAutoTag.js";
 import { runOcrMatch } from "./jobs/ocrMatch.js";
 import { runOcrTrial } from "./jobs/ocrTrial.js";
 import { runOcrTune } from "./jobs/ocrTune.js";
@@ -144,6 +145,9 @@ const LOOK_PICTURES_INTERVAL_MS = 24 * 60 * 60 * 1000;
  * old without reading every rating more often than anybody looks.
  */
 const INSIGHTS_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+/** Names tagging by themselves (§5d): what the index stage matched since the last run. */
+const NAME_AUTO_TAG_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
  * How often the worker checks whether the set of libraries has changed.
@@ -248,6 +252,7 @@ const handlers: Record<string, JobHandler> = {
     ocrTune: runOcrTune,
     ocrMatch: runOcrMatch,
     mentionMatch: runMentionMatch,
+    nameAutoTag: runNameAutoTag,
     transcode: runTranscodeJob,
     variantPurge: runVariantPurge,
     index: runIndex,
@@ -1065,6 +1070,11 @@ const main = async (): Promise<void> => {
         // people see -- it is the lowest band in the queue.
         scheduleDeferred(firstRunAfter("housekeeping"), INSIGHTS_INTERVAL_MS, () => {
             enqueue(db, { kind: "insights", priority: 230 });
+        }),
+
+        // Names tagging by themselves (§5d), when they are on: hourly, for new files' names.
+        scheduleDeferred(firstRunAfter("housekeeping"), NAME_AUTO_TAG_INTERVAL_MS, () => {
+            enqueue(db, { kind: "nameAutoTag", priority: 210 });
         }),
 
         // Last, and by a distance: the heaviest sweep, and the one whose startup pass (a reset

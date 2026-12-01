@@ -39,6 +39,8 @@ export const SETTING_KEYS = {
     ocrTestSet: "ocr.testSet",
     /** Faces tagging by themselves (§5f "Tagging by itself"). Saved from Review › Faces. */
     faceAutoTag: "faces.autoTag",
+    /** Names tagging by themselves (§5d "Tagging from a name, by itself"). Saved from Insights. */
+    nameAutoTag: "names.autoTag",
     /** The library's "Won't play in a browser" filter, shown only while this is on (§8). */
     playbackCheck: "playback.check",
     /** Identical copies cleared every night (§10e "Every night"). Saved from Review › Duplicates. */
@@ -68,6 +70,13 @@ export const faceAutoTagSettingSchema = z.object({
     since: z.string().nullable().default(null),
 });
 export type FaceAutoTagSetting = z.infer<typeof faceAutoTagSettingSchema>;
+
+/**
+ * Names tagging by themselves (§5d "Tagging from a name, by itself"): off until an administrator
+ * turns it on, having seen what it would tag. Who turned it on is kept: its batches are theirs.
+ */
+export const nameAutoTagSettingSchema = faceAutoTagSettingSchema;
+export type NameAutoTagSetting = z.infer<typeof nameAutoTagSettingSchema>;
 
 /**
  * Identical copies cleared by themselves, every night (§10e "Every night"): off until an

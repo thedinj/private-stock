@@ -22,6 +22,8 @@ export type DecisionSurface =
     | "untag"
     | "findUntagged"
     | "auto"
+    // A name tagging by itself (§5d "Tagging from a name, by itself").
+    | "byName"
     // "Who is this?" in the viewer (§5f).
     | "search"
     | "history"

@@ -24,7 +24,6 @@ import { mediaListItemSchema } from "./media.js";
  * - `favoritesCold`: a favourite you have not watched in a long time.
  * - `favoritesUnwatched`: a favourite with items you have never watched.
  * - `lowRated`: rated low by you, consistently.
- * - `mostNamedUntagged`: named by the most files that do not carry it (§5b) -- organising.
  * - `barelyRated`: many items, few of them rated.
  * - `mostWatched`: the most lifetime views across its items.
  */
@@ -34,7 +33,6 @@ export const insightListKinds = [
     "favoritesCold",
     "favoritesUnwatched",
     "lowRated",
-    "mostNamedUntagged",
     "barelyRated",
     "mostWatched",
 ] as const;

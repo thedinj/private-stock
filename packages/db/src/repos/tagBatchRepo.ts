@@ -75,9 +75,10 @@ export interface ApplyAssignmentsInput extends Omit<ApplyBatchInput, "mediaIds" 
     assignments: { mediaId: string; tagId: string }[];
     /**
      * What made the rows: a person (`user`), or faces tagging by themselves (`ai`, §5f "Tagging
-     * by itself") — which nothing that proposes or builds a reference may read back as evidence.
+     * by itself") — which nothing that proposes or builds a reference may read back as evidence —
+     * or a name tagging by itself (`filename`, §5d), which nothing reads back as a person's choice.
      */
-    source?: "user" | "ai";
+    source?: "user" | "ai" | "filename";
 }
 
 /**

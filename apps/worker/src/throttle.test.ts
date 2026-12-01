@@ -247,8 +247,8 @@ describe("cpuSlots and the shared budget", () => {
         // `tileprint` one at both; `segments` one at both; `faceSearch`, only ever requested,
         // one at both; `timing` two at both, a header read like `metadata` (§14d); `insights` one
         // at both, reads only and outside the budget (§14i).
-        expect(sum(false)).toBe(39);
-        expect(sum(true)).toBe(35);
+        expect(sum(false)).toBe(40);
+        expect(sum(true)).toBe(36);
     });
 
     it("leaves a core for the web process, and halves that inside the window", () => {

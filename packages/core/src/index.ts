@@ -28,6 +28,7 @@ export * from "./fcpxml.js";
 export * from "./networkPath.js";
 export * from "./timeline.js";
 export * from "./insights.js";
+export * from "./nameAutoTag.js";
 export * from "./faces.js";
 export * from "./tagNameOrder.js";
 export * from "./tagPicture.js";

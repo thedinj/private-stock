@@ -45,6 +45,7 @@ const WHERE: Record<string, string> = {
     untag: "Tag taken off",
     findUntagged: "Find untagged",
     auto: "By their face",
+    byName: "By their name",
     history: "History",
     earlier: "Before history was kept",
 };

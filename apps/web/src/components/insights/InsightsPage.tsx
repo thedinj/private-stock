@@ -211,15 +211,6 @@ const LISTS: Record<
             label: "Open the low-rated",
         }),
     },
-    mostNamedUntagged: {
-        title: "Most named, least tagged",
-        rule: "Videos that name them and do not carry them",
-        figure: (row) => `+${number(row.mentions)}`,
-        open: (row) => ({
-            href: untaggedMentionsHref(row.tagId),
-            label: "Find untagged",
-        }),
-    },
     barelyRated: {
         title: "Barely rated",
         rule: `${INSIGHT_BARELY_MIN_ITEMS}+ videos, under a quarter of them rated`,
@@ -240,7 +231,6 @@ const LISTS: Record<
 /** The order the cards come in: what to act on first. */
 const LIST_ORDER: InsightListKind[] = [
     "ratedNotFavorite",
-    "mostNamedUntagged",
     "favoritesFew",
     "favoritesCold",
     "favoritesUnwatched",

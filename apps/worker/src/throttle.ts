@@ -90,6 +90,8 @@ export const CONCURRENCY: Record<string, number> = {
     tagLookPictures: 1,
     // Library-wide reads that replace each person's snapshot whole (§14i). I/O, not a core.
     insights: 1,
+    // Library-wide reads, then one tag batch per performer (§5d "Tagging from a name, by itself").
+    nameAutoTag: 1,
     reelRender: 1,
     backup: 1,
 };

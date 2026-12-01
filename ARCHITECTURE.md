@@ -612,6 +612,58 @@ Somebody else's private tag mentions nothing — an id in a shared address is no
 search for what that person privately calls something. The table holds every tag's mentions,
 private ones too; whether the viewer may ask about the tag is the query's rule.
 
+### Tagging from a name, by itself — built
+
+**A name tags by itself when it is one that does not turn up by accident** (2026-11-30). Until then
+"a name alone never tags" (§5f), and every name match waited in a Find untagged for somebody to
+press Tag all — a slog of approving nearly everything, one performer at a time. Measured on the
+production library before deciding: of 2,551 items whose filename, title or metadata named a
+performer, 2,363 had been tagged with them by hand and **none refused**. The doubt was all in short
+single names — Chris, Eric and Nate held every one of the 44 matches nobody had accepted.
+
+The rule (`nameAutoTags`, `packages/core/src/nameAutoTag.ts`), for a library performer and an
+item that names them and neither carries them nor was refused for them:
+
+- **The field**: the filename and its folders, the title, the file's own metadata. **Not
+  on-screen text alone** — OCR misreads, and has its own review.
+- **The name's shape**, its words split at every separator _and_ at a lower-to-upper case change,
+  so "Parker Lee", `parker_lee` and "ParkerLee" are one shape; the strongest of the performer's
+  name and aliases decides:
+    - **strong** — two or more words of two or more letters, 8 letters in all: tags;
+    - **medium** — one word of 6 or more letters ("solazola"), or a short full name ("Jo Li"):
+      tags once the performer has **earned** it, three of their named items tagged by a person
+      and none refused for them. A name stored glued in lower case ("parkerlee") cannot be split
+      and lands here — 209 of the production performers, nearly every handle-style name;
+    - **weak** — one word under 6 letters: never.
+- **No clash**: never a name that is also another tag's name or alias in the room ("RaeRiley" and
+  the source "raeriley").
+
+Swept on production before choosing (`L1` 5–7, `L2` 6–10, earned 0–5, glued-in-the-middle length
+6–10): the defaults would tag 55 items for 44 performers at once and agree with 95% of what had
+been tagged by hand. Earned trust is the lever that matters — at 0 it adds twenty items for handle
+names nobody ever confirmed; at 5 it drops ten that look right. The matcher's own rule for a name
+glued inside a longer word (§5c "Word boundaries") stands: it happened twice in the whole library.
+
+**Off until an administrator turns it on**, on Review › Faces › Would tag beside faces doing the
+same, with the list of whose names would tag how many items — each opening their Find untagged — to
+look over first. While on, the worker's `nameAutoTag` job tags after every library-wide name
+match, hourly for what the index stage matched since, and at once when switched on. One batch per
+performer, in the undo list of whoever turned it on, recorded as the app's decision (`surface
+'byName'`): **History lists it, and Wrong takes it back** and says not them on those items, so it is
+never tried again. Written as `MediaTag.source = 'filename'`, which nothing counts as a person's
+choice: a performer cannot earn the rule's trust from what the rule tagged. (That source was meant
+for a filename-parsing stage, §18, that was never built; if it is, it must treat these rows as its
+own.) Photos as well as videos: a name in a photo's filename was as reliable (718 tagged, none
+refused).
+
+The Insights card "Most named, least tagged" (§14i) was dropped with it: what it listed is now
+tagged, and what is left — short names, unearned handles — is each performer's Find untagged.
+
+**Not yet**: a performer stored glued ("marykate") is not found where a filename spells them as two
+words (`Mary Kate.mp4`) — the matcher looks for a glued name only inside one word. Measured: 35
+pairs over 19 performers, 32 of them already tagged by hand, so it waits. Coining a name that
+squashes to an existing one ("MaryKate" beside "Mary Kate") is not caught either; there are none.
+
 ### OCR
 
 Burned-in text — studio cards, performer name cards, site watermarks, URLs — is frequently
@@ -2839,7 +2891,8 @@ faces together match them at `AUTO_TAG_LINE` (0.6) with `AUTO_TAG_MARGIN` (0.1) 
 their reference resting on `AUTO_TAG_MIN_ITEMS` (5) items; legible; the item not refused for them,
 and no face of the person confirmed as anybody or refused for them by somebody who saw it. It takes
 in 73% of the people confirmed, and no person refused scored above 0.552. **Photographs never** —
-there is no measure of them yet — and a name never tags.
+there is no measure of them yet — and a name never tags here: names have their own rule, by the
+name's shape, since 2026-11-30 (§5d "Tagging from a name, by itself").
 
 - **A new rule earns tagging by itself.** Its proposals go to Would tag as before; it tags by
   itself, with the switch on, only once `AUTO_TAG_TRIAL` (30) of _its own_ proposals were checked
@@ -11335,7 +11388,7 @@ rating, view and "watched" figure -- the performer averages and counts, pairs, t
 five item strips, the rating histogram, coverage and the headline "% rated" -- is of videos
 alone, and links into a video set. Counted with photos, they were skewed: a photo is never
 "watched", so it sat in every unwatched list and pulled every average, in an app that is mostly
-for watching. "Most named, least tagged", "no performer" and the cull were first counted over
+for watching. Find untagged, "no performer" and the cull were first counted over
 photos too and opened the Library's All tab; but All is the mixed wall with clips and stills,
 and has neither "Tag all as" nor "Tag everything matching" -- the tools those sets are opened
 for -- so a Find untagged from Insights could not do what the same one from a tag's Organise
@@ -11354,9 +11407,8 @@ still count everything: they open nothing.
     - _Favourites in short supply_, beside how many items name them without carrying them
       (`MediaMention` less `MediaTag` and refusals -- what Find untagged opens).
     - _Favourites gone cold_, _favourites with unwatched items_, _consistently low-rated_.
-    - _Most named, least tagged_ -- every tag ranked by the files that name it and do not carry
-      it, opening Find untagged: the biggest organising win on the page. A tag only files name,
-      carried by nothing, belongs here too.
+    - _Most named, least tagged_ was here until names began tagging by themselves (2026-11-30,
+      §5d): approving it a performer at a time was the slog that rule replaced.
     - _Barely rated_ (many items, under a quarter rated) and _most watched_ (lifetime views).
     - _Pairs you rate highly_: two performers on the same items, scored by the same smoothed
       average over what they share; opens the two ANDed.

@@ -34,6 +34,7 @@ import type {
     SuggestionPerformers,
     SuggestionsPage,
     FaceUndo,
+    NameAutoTagPreview,
     ReviewMedia,
 } from "@private-stock/core";
 
@@ -121,6 +122,37 @@ export const useSwitchAutoTag = () => {
             }),
         onSuccess: () =>
             void queryClient.invalidateQueries({ queryKey: queryKeys.tags.faceReviewAll() }),
+    });
+};
+
+/** How often the names preview is asked again while names are tagging. */
+const POLL_WHILE_NAMES_TAG_MS = 5_000;
+/**
+ * What names would tag by themselves now (§5d), for an administrator. Asked again every few
+ * seconds while they are on and something is still to tag, so the count falls as the worker tags.
+ */
+export const useNameAutoTag = (enabled: boolean) =>
+    useQuery({
+        queryKey: queryKeys.nameAutoTag(),
+        queryFn: () => api<NameAutoTagPreview>("/api/names/auto"),
+        enabled,
+        refetchInterval: (query) =>
+            query.state.data?.enabled && query.state.data.items > 0
+                ? POLL_WHILE_NAMES_TAG_MS
+                : false,
+    });
+
+/** Let names tag by themselves, or stop them. */
+export const useSwitchNameAutoTag = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (input: AutoTagSwitch) =>
+            api<{ enabled: boolean }>("/api/names/auto/setting", {
+                method: "POST",
+                body: JSON.stringify(input),
+            }),
+        onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.nameAutoTag() }),
     });
 };
 

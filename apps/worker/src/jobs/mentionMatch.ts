@@ -9,9 +9,10 @@ import {
     type TagMatcher,
     type TagNameEntry,
 } from "@private-stock/core";
-import { mentionRepo } from "@private-stock/db";
+import { db, mentionRepo } from "@private-stock/db";
 
 import { breathe } from "../eventLoop.js";
+import { enqueue } from "../queue.js";
 
 /**
  * Which tags each item's own text names (§5b "One rule for names").
@@ -145,5 +146,8 @@ export const runMentionMatch = async (): Promise<void> => {
             `Matched ${read} item(s) against ${names} tag name(s); ` +
                 `${written} item(s) name different tags than before`
         );
+
+        // What items name has changed: names that tag by themselves may now have more to tag (§5d).
+        if (written > 0) enqueue(db, { kind: "nameAutoTag", priority: 210 });
     }
 };

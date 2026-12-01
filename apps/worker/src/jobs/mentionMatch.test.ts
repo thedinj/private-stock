@@ -39,9 +39,11 @@ const state = vi.hoisted(() => ({
         },
     ],
     writes: [] as { mediaId: string; mentions: { tagId: string; field: string }[] }[][],
+    enqueued: [] as string[],
 }));
 
 vi.mock("@private-stock/db", () => ({
+    db: {},
     mentionRepo: {
         vocabulary: (domain: string) => state.vocabularies[domain] ?? [],
         documentsAfter: (cursor: number) =>
@@ -54,6 +56,12 @@ vi.mock("@private-stock/db", () => ({
 }));
 
 vi.mock("../eventLoop.js", () => ({ breathe: async (since: number) => since }));
+vi.mock("../queue.js", () => ({
+    enqueue: (_db: unknown, job: { kind: string }) => {
+        state.enqueued.push(job.kind);
+        return true;
+    },
+}));
 
 const { mentionsForItem, runMentionMatch } = await import("./mentionMatch.js");
 
@@ -88,6 +96,8 @@ describe("runMentionMatch", () => {
             mentions: [{ tagId: "t-garden", field: "filename" }],
         });
         expect(written).toContainEqual({ mediaId: "m2", mentions: [] });
+        // What items name changed, so names that tag by themselves get a look (§5d).
+        expect(state.enqueued).toContain("nameAutoTag");
     });
 
     it("matches one item against its own room's names when it is indexed", () => {
