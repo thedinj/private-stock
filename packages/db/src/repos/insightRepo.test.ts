@@ -126,19 +126,60 @@ describe("tagStats", () => {
              VALUES ('u1', ?, 1, CURRENT_TIMESTAMP)`
         ).run(jane);
 
-        expect(insightRepo.tagStats(VIEWER, "cellar")).toEqual([
-            {
-                tagId: jane,
-                name: "Jane",
-                favorite: true,
-                videos: 3,
-                rated: 2,
-                ratingSum: 9,
-                unwatched: 1,
-                views: 0,
-                lastViewedAt: "2026-11-01 10:00:00",
-            },
-        ]);
+        const stats = insightRepo.tagStats(VIEWER, "cellar");
+
+        expect(stats).toHaveLength(1);
+        expect(stats[0]).toMatchObject({
+            tagId: jane,
+            name: "Jane",
+            favorite: true,
+            videos: 3,
+            rated: 2,
+            ratingSum: 9,
+            unwatched: 1,
+            rated5: 1,
+            rated4: 1,
+            hearted: 0,
+            lastViewedAt: "2026-11-01 10:00:00",
+        });
+    });
+
+    it("counts what the person made of a tag's videos, all time and in the last month", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+        const recent = `datetime('now', '-1 day')`;
+        const old = `'2020-01-01 00:00:00'`;
+
+        for (const id of ["v1", "v2"]) tag(item(id), jane);
+        mark("v1", { watched: true });
+        db.exec(`UPDATE "UserMedia" SET "lastViewedAt" = ${recent}, "favorite" = 1`);
+        db.exec(
+            `INSERT INTO "Clip" ("id", "mediaId", "userId", "startMs", "endMs", "createdAt", "updatedAt")
+             VALUES ('c1', 'v1', 'u1', 0, 10, ${recent}, CURRENT_TIMESTAMP),
+                    ('c2', 'v2', 'u1', 0, 10, ${old}, CURRENT_TIMESTAMP),
+                    ('theirs', 'v2', 'u2', 0, 10, ${recent}, CURRENT_TIMESTAMP);
+             INSERT INTO "Artifact" ("id", "mediaId", "kind", "relPath", "createdByUserId", "generatedAt")
+             VALUES ('a1', 'v2', 'capture', 'x.jpg', 'u1', ${old});
+             INSERT INTO "Playlist" ("id", "ownerId", "domain", "name", "updatedAt")
+             VALUES ('pl', 'u1', 'cellar', 'Mine', CURRENT_TIMESTAMP);
+             INSERT INTO "PlaylistItem" ("id", "playlistId", "mediaId", "position", "addedAt")
+             VALUES ('pi', 'pl', 'v1', 0, ${recent});
+             INSERT INTO "Reel" ("id", "ownerId", "domain", "name", "updatedAt")
+             VALUES ('rl', 'u1', 'cellar', 'Reel', CURRENT_TIMESTAMP);
+             INSERT INTO "ReelItem" ("id", "reelId", "clipId", "position", "addedAt")
+             VALUES ('ri', 'rl', 'c2', 0, ${old});`
+        );
+
+        // Another person's clip is theirs, and dated work only counts as recent inside the window.
+        expect(insightRepo.tagStats(VIEWER, "cellar")[0]).toMatchObject({
+            hearted: 1,
+            clips: 2,
+            captures: 1,
+            listed: 2,
+            recentWatched: 1,
+            recentClips: 1,
+            recentCaptures: 0,
+            recentListed: 1,
+        });
     });
 
     it("leaves out hidden items, other libraries, other rooms and other people's marks", () => {
@@ -181,7 +222,7 @@ describe("inventoryGroups", () => {
         expect(total("watchedOftenUnrated")).toBe(1);
         expect(total("neverOpened")).toBe(1);
         expect([total("cullItems"), total("cullBytes")]).toEqual([1, 1000]);
-        expect([total("unwatched"), total("rewatched"), total("lovedUnseen")]).toEqual([1, 1, 0]);
+        expect([total("unwatched"), total("lovedUnseen")]).toEqual([1, 0]);
         expect(
             groups
                 .filter((group) => group.kind === "video")
@@ -203,7 +244,6 @@ describe("topItems", () => {
             insightRepo.topItems(VIEWER, list, THRESHOLDS, 5).map((row) => row.mediaId);
 
         expect(ids("largestUnwatched")).toEqual(["big"]);
-        expect(ids("mostRewatched")).toEqual(["seen", "small"]);
         expect(ids("watchedOftenUnrated")).toEqual(["seen"]);
     });
 });
@@ -219,13 +259,13 @@ describe("videos only", () => {
         expect(
             insightRepo
                 .tagStats(VIEWER, "cellar")
-                .map((row) => [row.videos, row.rated, row.unwatched, row.views])
+                .map((row) => [row.videos, row.rated, row.unwatched, row.rated5])
         ).toEqual([[1, 0, 1, 0]]);
         expect(
             insightRepo.topItems(VIEWER, "largestUnwatched", THRESHOLDS, 5).map((r) => r.mediaId)
         ).toEqual(["clip"]);
         expect(
-            insightRepo.topItems(VIEWER, "mostRewatched", THRESHOLDS, 5).map((r) => r.mediaId)
+            insightRepo.topItems(VIEWER, "watchedOftenUnrated", THRESHOLDS, 5).map((r) => r.mediaId)
         ).toEqual([]);
     });
 });

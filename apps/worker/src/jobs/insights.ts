@@ -50,6 +50,24 @@ const THRESHOLDS = {
     lovedUnseenDays: INSIGHT_COLD_DAYS,
 };
 
+/** The tag figures that add across libraries; `lastViewedAt` is the latest instead. */
+const SUMMED = [
+    "videos",
+    "rated",
+    "ratingSum",
+    "unwatched",
+    "rated5",
+    "rated4",
+    "hearted",
+    "clips",
+    "captures",
+    "listed",
+    "recentWatched",
+    "recentClips",
+    "recentCaptures",
+    "recentListed",
+] as const satisfies readonly (keyof insightRepo.TagStatRow)[];
+
 /** Per-library tag figures summed into the room's, with the mention counts joined on. */
 export const sumTagStats = (
     parts: insightRepo.TagStatRow[][],
@@ -66,11 +84,7 @@ export const sumTagStats = (
                 continue;
             }
 
-            seen.videos += stat.videos;
-            seen.rated += stat.rated;
-            seen.ratingSum += stat.ratingSum;
-            seen.unwatched += stat.unwatched;
-            seen.views += stat.views;
+            for (const field of SUMMED) seen[field] += stat[field];
 
             if (stat.lastViewedAt !== null && (seen.lastViewedAt ?? "") < stat.lastViewedAt) {
                 seen.lastViewedAt = stat.lastViewedAt;
@@ -87,11 +101,10 @@ export const sumTagStats = (
                 tagId,
                 name: mention.name,
                 favorite: mention.favorite,
-                videos: 0,
-                rated: 0,
-                ratingSum: 0,
-                unwatched: 0,
-                views: 0,
+                ...(Object.fromEntries(SUMMED.map((field) => [field, 0])) as Record<
+                    (typeof SUMMED)[number],
+                    number
+                >),
                 lastViewedAt: null,
                 mentions: 0,
             });
@@ -216,7 +229,6 @@ const ITEM_COUNTS: Record<
     neverOpened: { count: "neverOpened", descending: false },
     largestUnwatched: { count: "unwatched", bytes: "unwatchedBytes", descending: true },
     lovedUnseen: { count: "lovedUnseen", descending: false },
-    mostRewatched: { count: "rewatched", descending: true },
 };
 
 /** The room's first few of one list, from each library's first few. Exported for its test. */

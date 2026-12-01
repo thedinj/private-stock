@@ -98,7 +98,19 @@ const entry = (tagId: string): InsightTagEntry => ({
     rated: 5,
     average: 4.8,
     unwatched: 0,
-    views: 0,
+    rated5: 0,
+    rated4: 0,
+    hearted: 0,
+    clips: 0,
+    captures: 0,
+    listed: 0,
+    recentWatched: 0,
+    recentClips: 0,
+    recentCaptures: 0,
+    recentListed: 0,
+    beloved: 0,
+    hot: 0,
+    rising: false,
     lastViewedAt: null,
     mentions: 0,
 });
@@ -141,7 +153,7 @@ const snapshot = (): InsightSnapshot => ({
         ...(Object.fromEntries(
             insightItemListKinds.map((list) => [list, { count: 0, bytes: 0, mediaIds: [] }])
         ) as unknown as InsightSnapshot["items"]),
-        mostRewatched: { count: 7, bytes: 0, mediaIds: ["m1", "gone", "m2"] },
+        lovedUnseen: { count: 7, bytes: 0, mediaIds: ["m1", "gone", "m2"] },
     },
     backlog: { noPerformer: 0, cull: { items: 3, bytes: 300 } },
     review: { dupeGroups: 2, trashItems: 1, trashBytes: 10 },
@@ -204,7 +216,7 @@ describe("getInsights", () => {
     });
 
     it("shows an item list's tiles in order, leaving out items gone since the pass", () => {
-        const strip = getInsights(auth()).insights?.items.mostRewatched;
+        const strip = getInsights(auth()).insights?.items.lovedUnseen;
 
         expect(strip?.count).toBe(7);
         expect(strip?.items.map((item) => item.id)).toEqual(["m1", "m2"]);

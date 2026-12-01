@@ -55,6 +55,58 @@ export const INSIGHT_STRIP_KEEP = 8;
 /** Entries kept per list: enough to stay full after a few are put away. */
 export const INSIGHT_LIST_KEEP = 40;
 
+/** "Hot right now" looks this far back. */
+export const INSIGHT_HOT_DAYS = 30;
+
+/**
+ * What each thing a person did with a performer's videos is worth to "Most beloved" (§14i).
+ *
+ * Effort rather than an average, so it asks something "rated highly" does not: who you have
+ * put the most into. Only 4-5★ ratings score, so a performer with two hundred middling videos
+ * does not win on volume. Clips weigh most of the dated work -- nobody cuts a clip of someone
+ * they do not care about. Hearting the performer scores nothing: it is shown beside the name, and
+ * scoring it would only hand the list back as your favourites.
+ */
+export const INSIGHT_BELOVED_POINTS = {
+    rated5: 3,
+    rated4: 1,
+    hearted: 2,
+    clips: 2,
+    captures: 1,
+    listed: 1,
+} as const;
+
+/**
+ * The same for "Hot right now", over `INSIGHT_HOT_DAYS`. Only what carries a date: a rating has
+ * none, so it cannot say when you were into someone. A video counts once however often it was
+ * watched -- `lastViewedAt` keeps only the latest -- which measures how much of them you are
+ * watching rather than how often you replay one.
+ */
+export const INSIGHT_HOT_POINTS = {
+    recentWatched: 1,
+    recentClips: 3,
+    recentCaptures: 1,
+    recentListed: 2,
+} as const;
+
+/** Points a performer needs to be on each list, so one stray clip is not a passion. */
+export const INSIGHT_BELOVED_MIN = 5;
+export const INSIGHT_HOT_MIN = 3;
+
+/** "Hot right now" marks anyone outside this many of the most beloved as new. */
+export const INSIGHT_RISING_OUTSIDE = 20;
+
+type Affection = Pick<
+    InsightTagStat,
+    keyof typeof INSIGHT_BELOVED_POINTS | keyof typeof INSIGHT_HOT_POINTS
+>;
+
+const points = <K extends keyof Affection>(stat: Affection, weights: Record<K, number>): number =>
+    (Object.keys(weights) as K[]).reduce((total, key) => total + stat[key] * weights[key], 0);
+
+export const belovedScore = (stat: Affection): number => points(stat, INSIGHT_BELOVED_POINTS);
+export const hotScore = (stat: Affection): number => points(stat, INSIGHT_HOT_POINTS);
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The smoothed average, or null below the minimum. */
@@ -74,7 +126,19 @@ const entryOf = (stat: InsightTagStat): InsightTagEntry => ({
     rated: stat.rated,
     average: stat.rated > 0 ? stat.ratingSum / stat.rated : null,
     unwatched: stat.unwatched,
-    views: stat.views,
+    rated5: stat.rated5,
+    rated4: stat.rated4,
+    hearted: stat.hearted,
+    clips: stat.clips,
+    captures: stat.captures,
+    listed: stat.listed,
+    recentWatched: stat.recentWatched,
+    recentClips: stat.recentClips,
+    recentCaptures: stat.recentCaptures,
+    recentListed: stat.recentListed,
+    beloved: belovedScore(stat),
+    hot: hotScore(stat),
+    rising: false,
     lastViewedAt: stat.lastViewedAt,
     mentions: stat.mentions,
 });
@@ -119,6 +183,14 @@ export const tagInsightLists = (
     const coldBefore = now.getTime() - INSIGHT_COLD_DAYS * DAY_MS;
     const viewedAt = (stat: InsightTagStat): number =>
         stat.lastViewedAt === null ? 0 : Date.parse(`${stat.lastViewedAt.replace(" ", "T")}Z`);
+    const beloved = top(
+        stats,
+        (stat) => belovedScore(stat) >= INSIGHT_BELOVED_MIN,
+        (a, b) => belovedScore(b) - belovedScore(a)
+    );
+    // Ranked before anything is put away, so dismissing someone from "beloved" does not make
+    // them new on "hot".
+    const mostBeloved = new Set(beloved.slice(0, INSIGHT_RISING_OUTSIDE).map((e) => e.tagId));
 
     return {
         ratedNotFavorite: top(
@@ -153,11 +225,12 @@ export const tagInsightLists = (
                 stat.rated < stat.videos * INSIGHT_BARELY_SHARE,
             (a, b) => b.videos - b.rated - (a.videos - a.rated)
         ),
-        mostWatched: top(
+        beloved,
+        hot: top(
             stats,
-            (stat) => stat.views > 0,
-            (a, b) => b.views - a.views
-        ),
+            (stat) => hotScore(stat) >= INSIGHT_HOT_MIN,
+            (a, b) => hotScore(b) - hotScore(a) || belovedScore(b) - belovedScore(a)
+        ).map((entry) => ({ ...entry, rising: !mostBeloved.has(entry.tagId) })),
     };
 };
 

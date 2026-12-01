@@ -11448,14 +11448,31 @@ still count everything: they open nothing.
     - _Favourites gone cold_, _favourites with unwatched items_, _consistently low-rated_.
     - _Most named, least tagged_ was here until names began tagging by themselves (2026-11-30,
       §5d): approving it a performer at a time was the slog that rule replaced.
-    - _Barely rated_ (many items, under a quarter rated) and _most watched_ (lifetime views).
+    - _Barely rated_ (many items, under a quarter rated).
+    - _Most beloved_ and _hot right now_ (2026-11-30), first on the wall: who you love most all
+      time, and who you are into lately. Both are **points for what you did** with a performer's
+      videos, not an average, so they ask something "rated highly" does not.
+      Beloved: 3 a 5★ video, 1 a 4★, 2 a heart, 2 a clip you cut, 1 a capture, 1 a playlist or
+      reel entry; 5 to appear. Only 4-5★ score, so two hundred middling videos do not win on
+      volume. Hot: the last 30 days of what carries a date -- 1 a video watched (by
+      `lastViewedAt`, so a video counts once however often it was replayed), 3 a clip, 1 a
+      capture, 2 a playlist or reel addition; 3 to appear. A rating has no date, so it cannot
+      say when, and is not in "hot". **Hearting the performer scores nothing**: it is shown, and
+      scoring it would only hand back the favourites. Anyone hot who is outside the 20 most
+      beloved is marked **New** -- who is rising, without a third card. Each entry shows the two
+      things that counted most ("18 at 4–5★ · 9 clips"); the card's rule says what each is worth
+      (`INSIGHT_BELOVED_POINTS`, `INSIGHT_HOT_POINTS`). They replace _most watched_, which summed
+      `viewCount` -- plays to the end, which says almost nothing about a library that is sampled
+      more than played through. A 30-day play log was offered for exact recent views and
+      declined: these are built from what is already stored.
     - _Pairs you rate highly_: two performers on the same items, scored by the same smoothed
       average over what they share; opens the two ANDed.
 - **Backlog**: no performer; the 1-2★ cull with its size (only to someone with `delete`); one
   line per Review queue -- unreviewed duplicate groups, the bin -- only to an administrator.
 - **Item lists**, each a count over a strip of its first tiles: watched often and never rated,
-  largest never watched, loved but not seen in a while, most rewatched, never opened. Only
-  "never opened" has a Library address (`watched=no` with a date added); the other four need a
+  largest never watched, loved but not seen in a while, never opened. _Most rewatched_ went
+  (2026-11-30): it counted plays to the end, which cannot say what was rewatched. Only
+  "never opened" has a Library address (`watched=no` with a date added); the other three need a
   view count or a last-seen date the Library cannot filter or sort by, and were accepted without
   a link (2026-11-30) -- their tiles open the items themselves.
 - **Inventory**: items by kind (the person's own clips and captures included), video runtime,
@@ -11511,7 +11528,7 @@ that one row, saying how old it is.
 
 ### Not yet
 
-- **Library addresses for the four item lists**: a "Most viewed" sort, a "viewed at least N
+- **Library addresses for the three item lists**: a "Most viewed" sort, a "viewed at least N
   times" filter and a "last seen before" date. Offered, and declined for now.
 - **On this day** and **won't play in the browser**, both left unticked in the design round.
 - **Face suggestions** as a Review line: their counts are not per room yet.

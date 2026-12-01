@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
     INSIGHT_BARELY_MIN_ITEMS,
+    INSIGHT_BELOVED_MIN,
+    INSIGHT_HOT_MIN,
+    INSIGHT_RISING_OUTSIDE,
     INSIGHT_COLD_DAYS,
     INSIGHT_FEW_ITEMS,
     INSIGHT_LIST_KEEP,
@@ -23,7 +26,16 @@ const stat = (tagId: string, patch: Partial<InsightTagStat> = {}): InsightTagSta
     rated: 0,
     ratingSum: 0,
     unwatched: 0,
-    views: 0,
+    rated5: 0,
+    rated4: 0,
+    hearted: 0,
+    clips: 0,
+    captures: 0,
+    listed: 0,
+    recentWatched: 0,
+    recentClips: 0,
+    recentCaptures: 0,
+    recentListed: 0,
     lastViewedAt: "2026-11-29 12:00:00",
     mentions: 0,
     ...patch,
@@ -131,18 +143,63 @@ describe("tagInsightLists", () => {
         expect(ids(lists.favoritesUnwatched)).toEqual(["lots", "some"]);
     });
 
-    it("ranks the barely rated and the most watched", () => {
+    it("ranks the barely rated", () => {
         const lists = tagInsightLists(
             [
-                stat("sparse", { videos: INSIGHT_BARELY_MIN_ITEMS + 10, rated: 1, views: 3 }),
-                stat("rated", { videos: INSIGHT_BARELY_MIN_ITEMS, rated: 9, views: 40 }),
+                stat("sparse", { videos: INSIGHT_BARELY_MIN_ITEMS + 10, rated: 1 }),
+                stat("rated", { videos: INSIGHT_BARELY_MIN_ITEMS, rated: 9 }),
             ],
             null,
             NOW
         );
 
         expect(ids(lists.barelyRated)).toEqual(["sparse"]);
-        expect(ids(lists.mostWatched)).toEqual(["rated", "sparse"]);
+    });
+
+    it("ranks the most beloved by what was done for them, not by volume", () => {
+        const lists = tagInsightLists(
+            [
+                // Two hundred middling videos score nothing: only 4-5★ count.
+                stat("prolific", { videos: 200, rated: 200, ratingSum: 600 }),
+                stat("adored", { rated5: 4, clips: 3 }),
+                stat("liked", { rated4: 2, hearted: 2 }),
+                stat("stray", { clips: 1 }),
+            ],
+            null,
+            NOW
+        );
+
+        expect(ids(lists.beloved)).toEqual(["adored", "liked"]);
+        expect(lists.beloved[0]?.beloved).toBe(4 * 3 + 3 * 2);
+        expect(INSIGHT_BELOVED_MIN).toBeGreaterThan(2);
+    });
+
+    it("does not score a heart on the performer", () => {
+        const lists = tagInsightLists([stat("hearted", { favorite: true })], null, NOW);
+
+        expect(lists.beloved).toEqual([]);
+    });
+
+    it("ranks who is hot from the last month, and marks the newcomers", () => {
+        const old = Array.from({ length: INSIGHT_RISING_OUTSIDE }, (_, index) =>
+            stat(`old${String(index).padStart(2, "0")}`, { rated5: 10, recentWatched: 3 })
+        );
+        const lists = tagInsightLists(
+            [
+                ...old,
+                stat("newcomer", { rated4: 5, recentClips: 2 }),
+                stat("quiet", { rated5: 10 }),
+                stat("glance", { recentWatched: INSIGHT_HOT_MIN - 1 }),
+            ],
+            null,
+            NOW
+        );
+
+        expect(lists.hot[0]?.tagId).toBe("newcomer");
+        expect(lists.hot[0]?.rising).toBe(true);
+        expect(lists.hot.slice(1).every((entry) => !entry.rising)).toBe(true);
+        expect(ids(lists.hot)).not.toContain("quiet");
+        expect(ids(lists.hot)).not.toContain("glance");
     });
 
     it("does not call a favourite with no items cold", () => {

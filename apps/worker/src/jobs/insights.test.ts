@@ -30,7 +30,6 @@ const group = (patch: Partial<InventoryGroupRow>): InventoryGroupRow => ({
     watchedOftenUnrated: 0,
     neverOpened: 0,
     lovedUnseen: 0,
-    rewatched: 0,
     unwatched: 0,
     unwatchedBytes: 0,
     cullItems: 0,
@@ -123,7 +122,16 @@ describe("sumTagStats", () => {
         rated: 1,
         ratingSum: 4,
         unwatched: 0,
-        views: 2,
+        rated5: 0,
+        rated4: 1,
+        hearted: 0,
+        clips: 2,
+        captures: 0,
+        listed: 0,
+        recentWatched: 1,
+        recentClips: 0,
+        recentCaptures: 0,
+        recentListed: 0,
         lastViewedAt: null,
     });
 
@@ -133,9 +141,18 @@ describe("sumTagStats", () => {
             new Map([["ghost", { name: "Ghost", favorite: true, n: 4 }]])
         );
 
-        expect(stats.map((stat) => [stat.tagId, stat.videos, stat.views, stat.mentions])).toEqual([
-            ["jane", 5, 4, 0],
-            ["ghost", 0, 0, 4],
+        expect(
+            stats.map((stat) => [
+                stat.tagId,
+                stat.videos,
+                stat.rated4,
+                stat.clips,
+                stat.recentWatched,
+                stat.mentions,
+            ])
+        ).toEqual([
+            ["jane", 5, 2, 4, 2, 0],
+            ["ghost", 0, 0, 0, 0, 4],
         ]);
     });
 });

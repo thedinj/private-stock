@@ -6,6 +6,7 @@ import {
     ActionIcon,
     Anchor,
     Avatar,
+    Badge,
     Box,
     Button,
     Group,
@@ -20,13 +21,19 @@ import {
 
 import {
     INSIGHT_BARELY_MIN_ITEMS,
+    INSIGHT_BELOVED_MIN,
+    INSIGHT_BELOVED_POINTS,
     INSIGHT_COLD_DAYS,
     INSIGHT_FEW_ITEMS,
     INSIGHT_HIGH_SCORE,
+    INSIGHT_HOT_DAYS,
+    INSIGHT_HOT_MIN,
+    INSIGHT_HOT_POINTS,
     INSIGHT_LOW_SCORE,
     INSIGHT_MIN_RATED,
     INSIGHT_NEVER_OPENED_DAYS,
     INSIGHT_PAIR_MIN_ITEMS,
+    INSIGHT_RISING_OUTSIDE,
     INSIGHT_WATCHED_OFTEN,
     type InsightItemListKind,
     type InsightItemStrip,
@@ -58,7 +65,7 @@ import classes from "./InsightsPage.module.scss";
  * The room's figures across the top, then one card per insight with its first few entries and
  * "See all" to unfold the rest. Performers are round avatars beside a name; every entry has a ⋯
  * menu, which is where putting it away lives. Item insights are a count over a strip of tiles.
- * Every figure opens what it counts, except the four item lists the Library cannot ask for yet
+ * Every figure opens what it counts, except the three item lists the Library cannot ask for yet
  * (§14i "Not yet") -- their tiles open the items themselves.
  *
  * Nothing here is computed on the page: it draws the snapshot the worker wrote while the site
@@ -159,6 +166,19 @@ const since = (sqlite: string | null, now = Date.now()): string => {
 const videos = (query: Record<string, string>): string =>
     `/?${new URLSearchParams({ view: "grid", kind: "video", ...query }).toString()}`;
 
+/**
+ * What put a performer on "beloved" or "hot", as the two things that counted most: "18 at 4–5★ ·
+ * 9 clips". Two, because a row on a phone has room for that beside a name and no more; the card's
+ * rule says what everything is worth.
+ */
+const breakdown = (parts: [count: number, points: number, label: string][]): string =>
+    parts
+        .filter(([count]) => count > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 2)
+        .map(([, , label]) => label)
+        .join(" · ");
+
 /** What each taste list asks, says about its threshold, shows beside a name and opens. */
 const LISTS: Record<
     InsightListKind,
@@ -220,23 +240,74 @@ const LISTS: Record<
             label: "Open the unrated",
         }),
     },
-    mostWatched: {
-        title: "Most watched",
-        rule: "Lifetime views of their videos",
-        figure: (row) => `${number(row.views)} views`,
+    beloved: {
+        title: "Most beloved",
+        rule:
+            `All time: ${INSIGHT_BELOVED_POINTS.rated5} points a 5★ video, ` +
+            `${INSIGHT_BELOVED_POINTS.rated4} a 4★, ${INSIGHT_BELOVED_POINTS.hearted} a heart, ` +
+            `${INSIGHT_BELOVED_POINTS.clips} a clip, ${INSIGHT_BELOVED_POINTS.captures} a capture, ` +
+            `${INSIGHT_BELOVED_POINTS.listed} a playlist or reel entry; ${INSIGHT_BELOVED_MIN} to appear`,
+        figure: (row) => {
+            const p = INSIGHT_BELOVED_POINTS;
+
+            return breakdown([
+                [
+                    row.rated5 + row.rated4,
+                    row.rated5 * p.rated5 + row.rated4 * p.rated4,
+                    `${number(row.rated5 + row.rated4)} at 4–5★`,
+                ],
+                [row.hearted, row.hearted * p.hearted, `${number(row.hearted)} ♥`],
+                [row.clips, row.clips * p.clips, unit(row.clips, "clip")],
+                [row.captures, row.captures * p.captures, unit(row.captures, "capture")],
+                [row.listed, row.listed * p.listed, `${number(row.listed)} listed`],
+            ]);
+        },
+        open: (row) => ({ href: videos({ tags: row.tagId }), label: "Open their videos" }),
+    },
+    hot: {
+        title: "Hot right now",
+        rule:
+            `Last ${INSIGHT_HOT_DAYS} days: ${INSIGHT_HOT_POINTS.recentWatched} point a video ` +
+            `watched, ${INSIGHT_HOT_POINTS.recentClips} a clip, ` +
+            `${INSIGHT_HOT_POINTS.recentCaptures} a capture, ` +
+            `${INSIGHT_HOT_POINTS.recentListed} a playlist or reel addition; ` +
+            `${INSIGHT_HOT_MIN} to appear. New: not in your top ${INSIGHT_RISING_OUTSIDE} most beloved`,
+        figure: (row) => {
+            const p = INSIGHT_HOT_POINTS;
+
+            return breakdown([
+                [
+                    row.recentWatched,
+                    row.recentWatched * p.recentWatched,
+                    `${number(row.recentWatched)} watched`,
+                ],
+                [row.recentClips, row.recentClips * p.recentClips, unit(row.recentClips, "clip")],
+                [
+                    row.recentCaptures,
+                    row.recentCaptures * p.recentCaptures,
+                    unit(row.recentCaptures, "capture"),
+                ],
+                [
+                    row.recentListed,
+                    row.recentListed * p.recentListed,
+                    `${number(row.recentListed)} added`,
+                ],
+            ]);
+        },
         open: (row) => ({ href: videos({ tags: row.tagId }), label: "Open their videos" }),
     },
 };
 
-/** The order the cards come in: what to act on first. */
+/** The order the cards come in: who you love and who you are into, then what to act on. */
 const LIST_ORDER: InsightListKind[] = [
+    "beloved",
+    "hot",
     "ratedNotFavorite",
     "favoritesFew",
     "favoritesCold",
     "favoritesUnwatched",
     "barelyRated",
     "lowRated",
-    "mostWatched",
 ];
 
 const ITEM_LISTS: Record<
@@ -255,10 +326,6 @@ const ITEM_LISTS: Record<
         title: "Loved, not seen in a while",
         rule: `Rated 4★ or more and not opened in ${INSIGHT_COLD_DAYS} days`,
     },
-    mostRewatched: {
-        title: "Most rewatched",
-        rule: "Watched twice or more; most first",
-    },
     neverOpened: {
         title: "Never opened",
         rule: `Added over ${INSIGHT_NEVER_OPENED_DAYS} days ago and never watched; oldest first`,
@@ -276,7 +343,6 @@ const ITEM_ORDER: InsightItemListKind[] = [
     "watchedOftenUnrated",
     "largestUnwatched",
     "lovedUnseen",
-    "mostRewatched",
     "neverOpened",
 ];
 
@@ -338,6 +404,11 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
             >
                 {row.name}
             </Anchor>
+            {row.rising && (
+                <Badge size="xs" variant="light" color="brass">
+                    New
+                </Badge>
+            )}
             <Text size="sm" c="dimmed" className={classes.figure}>
                 {spec.figure(row)}
             </Text>

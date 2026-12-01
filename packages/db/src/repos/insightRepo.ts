@@ -1,4 +1,9 @@
-import type { InsightItemListKind, InsightPairStat, InsightTagStat } from "@private-stock/core";
+import {
+    INSIGHT_HOT_DAYS,
+    type InsightItemListKind,
+    type InsightPairStat,
+    type InsightTagStat,
+} from "@private-stock/core";
 
 import { db } from "../db.js";
 import { MEDIA_VISIBLE, type TagViewer, VISIBLE_TO_VIEWER } from "./tagRepo.js";
@@ -37,30 +42,84 @@ const viewerParams = (viewer: InsightViewer): { viewer: string; rootIds: string 
  */
 export type TagStatRow = Omit<InsightTagStat, "mentions">;
 
+/** A video-only sum that is 0 rather than NULL when nothing matched. */
+const videoSum = (expression: string): string =>
+    `coalesce(sum(CASE WHEN m."kind" = 'video' THEN ${expression} END), 0)`;
+
+const HOT_SINCE = `datetime('now', '-' || :hotDays || ' days')`;
+
+/**
+ * The person's own work per item, all time and in the last `INSIGHT_HOT_DAYS`: clips, captures,
+ * and entries in their playlists and reels (a reel holds clips, so it counts the clip's item).
+ *
+ * Gathered once per item and joined, rather than looked up per tag per item: an item carrying
+ * three performers would otherwise be searched three times. The tables are one person's, which
+ * is small, and every source is reached by an index on the owner.
+ */
+const OWN_WORK = `
+    "work" AS (
+        SELECT "mediaId",
+               sum("clip") AS "clips", sum("clip" * "recent") AS "recentClips",
+               sum("capture") AS "captures", sum("capture" * "recent") AS "recentCaptures",
+               sum("listed") AS "listed", sum("listed" * "recent") AS "recentListed"
+          FROM (
+            SELECT c."mediaId", 1 AS "clip", 0 AS "capture", 0 AS "listed",
+                   c."createdAt" >= ${HOT_SINCE} AS "recent"
+              FROM "Clip" c WHERE c."userId" = :viewer
+            UNION ALL
+            SELECT a."mediaId", 0, 1, 0, a."generatedAt" >= ${HOT_SINCE}
+              FROM "Artifact" a INDEXED BY "idx_Artifact_capture_owner"
+             WHERE a."createdByUserId" = :viewer AND a."kind" = 'capture'
+            UNION ALL
+            SELECT pi."mediaId", 0, 0, 1, pi."addedAt" >= ${HOT_SINCE}
+              FROM "Playlist" p JOIN "PlaylistItem" pi ON pi."playlistId" = p."id"
+             WHERE p."ownerId" = :viewer
+            UNION ALL
+            SELECT c."mediaId", 0, 0, 1, ri."addedAt" >= ${HOT_SINCE}
+              FROM "Reel" r JOIN "ReelItem" ri ON ri."reelId" = r."id"
+              JOIN "Clip" c ON c."id" = ri."clipId"
+             WHERE r."ownerId" = :viewer
+          )
+         GROUP BY "mediaId"
+    )`;
+
 export const tagStats = (viewer: InsightViewer, domain: string): TagStatRow[] => {
     if (viewer.rootIds.length === 0) return [];
 
     const rows = db
         .prepare(
-            `SELECT t."id" AS "tagId", t."name", ut."favorite" IS NOT NULL AS "favorite",
+            `WITH ${OWN_WORK}
+             SELECT t."id" AS "tagId", t."name", ut."favorite" IS NOT NULL AS "favorite",
                     sum(m."kind" = 'video') AS "videos",
                     sum(m."kind" = 'video' AND um."rating" IS NOT NULL) AS "rated",
                     coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."rating" END), 0)
                         AS "ratingSum",
                     sum(m."kind" = 'video' AND NOT ${WATCHED}) AS "unwatched",
-                    coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."viewCount" END), 0)
-                        AS "views",
+                    ${videoSum(`um."rating" = 5`)} AS "rated5",
+                    ${videoSum(`um."rating" = 4`)} AS "rated4",
+                    ${videoSum(`um."favorite" IS NOT NULL`)} AS "hearted",
+                    ${videoSum(`w."clips"`)} AS "clips",
+                    ${videoSum(`w."captures"`)} AS "captures",
+                    ${videoSum(`w."listed"`)} AS "listed",
+                    ${videoSum(`um."lastViewedAt" >= ${HOT_SINCE}`)} AS "recentWatched",
+                    ${videoSum(`w."recentClips"`)} AS "recentClips",
+                    ${videoSum(`w."recentCaptures"`)} AS "recentCaptures",
+                    ${videoSum(`w."recentListed"`)} AS "recentListed",
                     max(CASE WHEN m."kind" = 'video' THEN um."lastViewedAt" END) AS "lastViewedAt"
                FROM "Tag" t
                JOIN "MediaTag" mt ON mt."tagId" = t."id" AND mt."userId" IS NULL
                JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
                LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
+               LEFT JOIN "work" w ON w."mediaId" = m."id"
                LEFT JOIN "UserTag" ut ON ut."tagId" = t."id" AND ut."userId" = :viewer
                     AND ut."favorite" IS NOT NULL
               WHERE t."domain" = :domain AND t."kind" = 'performer' AND t."ownerId" IS NULL
               GROUP BY t."id"`
         )
-        .all({ ...viewerParams(viewer), domain }) as (Omit<TagStatRow, "favorite"> & {
+        .all({ ...viewerParams(viewer), domain, hotDays: INSIGHT_HOT_DAYS }) as (Omit<
+        TagStatRow,
+        "favorite"
+    > & {
         favorite: number;
     })[];
 
@@ -98,7 +157,6 @@ export interface InventoryGroupRow {
     watchedOftenUnrated: number;
     neverOpened: number;
     lovedUnseen: number;
-    rewatched: number;
     unwatched: number;
     unwatchedBytes: number;
     cullItems: number;
@@ -146,7 +204,6 @@ export const inventoryGroups = (
                         AND m."addedAt" < datetime('now', '-' || :neverOpenedDays || ' days'))
                         AS "neverOpened",
                     coalesce(sum(${LOVED_UNSEEN}), 0) AS "lovedUnseen",
-                    coalesce(sum(um."viewCount" >= 2), 0) AS "rewatched",
                     sum(NOT ${WATCHED}) AS "unwatched",
                     coalesce(sum(CASE WHEN NOT ${WATCHED} THEN m."listSize" END), 0)
                         AS "unwatchedBytes",
@@ -176,7 +233,6 @@ const ITEM_LISTS: Record<InsightItemListKind, { where: string; key: string; orde
     },
     largestUnwatched: { where: `NOT ${WATCHED}`, key: `m."listSize"`, order: "DESC" },
     lovedUnseen: { where: LOVED_UNSEEN, key: `coalesce(um."lastViewedAt", '')`, order: "ASC" },
-    mostRewatched: { where: `um."viewCount" >= 2`, key: `um."viewCount"`, order: "DESC" },
 };
 
 /** The first few videos of one list, with the value they are ordered by. */

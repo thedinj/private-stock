@@ -7,7 +7,8 @@ import { mediaListItemSchema } from "./media.js";
  * read back as a single row.
  *
  * Descriptive only. Every figure here is a count or an average of what the person has already
- * said -- their ratings, hearts and views -- and nothing predicts what they would like (§5e).
+ * said or done -- their ratings, hearts, viewing, clips and captures -- and nothing predicts
+ * what they would like (§5e).
  *
  * **Taste and viewing count videos; organising and storage count everything** (2026-11-30).
  * A photo is never "watched", so counted beside videos it sat in every unwatched list and pulled
@@ -25,7 +26,10 @@ import { mediaListItemSchema } from "./media.js";
  * - `favoritesUnwatched`: a favourite with items you have never watched.
  * - `lowRated`: rated low by you, consistently.
  * - `barelyRated`: many items, few of them rated.
- * - `mostWatched`: the most lifetime views across its items.
+ * - `beloved`: the most of what you did to show you love them, all time -- 4-5★ ratings, hearts,
+ *   clips, captures, playlist and reel entries (`belovedScore`).
+ * - `hot`: the most of it in the last `INSIGHT_HOT_DAYS` -- videos watched, clips, captures,
+ *   additions (`hotScore`).
  */
 export const insightListKinds = [
     "ratedNotFavorite",
@@ -34,10 +38,33 @@ export const insightListKinds = [
     "favoritesUnwatched",
     "lowRated",
     "barelyRated",
-    "mostWatched",
+    "beloved",
+    "hot",
 ] as const;
 export const insightListKindSchema = z.enum(insightListKinds);
 export type InsightListKind = z.infer<typeof insightListKindSchema>;
+
+/**
+ * What a person did with a tag's videos, all time and lately: the figures `beloved` and `hot`
+ * are scored from. Per library and summable, like every other figure here.
+ */
+const affectionShape = {
+    /** Videos rated 5★, and 4★. */
+    rated5: z.number(),
+    rated4: z.number(),
+    /** Videos hearted. */
+    hearted: z.number(),
+    /** The person's own clips and captures of the videos. */
+    clips: z.number(),
+    captures: z.number(),
+    /** Entries in the person's playlists, and in their reels by way of a clip. */
+    listed: z.number(),
+    /** The same, in the last `INSIGHT_HOT_DAYS`; watched is videos last seen in that time. */
+    recentWatched: z.number(),
+    recentClips: z.number(),
+    recentCaptures: z.number(),
+    recentListed: z.number(),
+};
 
 /** One tag's figures for one person, as the worker counts them before ranking. */
 export const insightTagStatSchema = z.object({
@@ -49,8 +76,7 @@ export const insightTagStatSchema = z.object({
     rated: z.number(),
     ratingSum: z.number(),
     unwatched: z.number(),
-    /** Lifetime views summed over its items. */
-    views: z.number(),
+    ...affectionShape,
     lastViewedAt: z.string().nullable(),
     /** Files that name it without carrying it (§5b): what Find untagged opens. Photos too. */
     mentions: z.number(),
@@ -69,7 +95,12 @@ export const insightTagEntrySchema = z.object({
     average: z.number().nullable(),
     /** Videos never counted as watched. */
     unwatched: z.number(),
-    views: z.number(),
+    ...affectionShape,
+    /** `belovedScore` and `hotScore`, so a card can say what put them there. */
+    beloved: z.number(),
+    hot: z.number(),
+    /** On `hot` only: not among the most beloved, so somebody new. */
+    rising: z.boolean(),
     /** The latest view of any of its items, or null for never. */
     lastViewedAt: z.string().nullable(),
     mentions: z.number(),
@@ -110,14 +141,12 @@ export type InsightPair = z.infer<typeof insightPairSchema>;
  * - `neverOpened`: added over `INSIGHT_NEVER_OPENED_DAYS` ago, never watched; oldest first.
  * - `largestUnwatched`: never watched, largest first; `bytes` is all of them.
  * - `lovedUnseen`: rated 4★ or more, not seen for `INSIGHT_COLD_DAYS`; longest unseen first.
- * - `mostRewatched`: watched twice or more; most first.
  */
 export const insightItemListKinds = [
     "watchedOftenUnrated",
     "neverOpened",
     "largestUnwatched",
     "lovedUnseen",
-    "mostRewatched",
 ] as const;
 export const insightItemListKindSchema = z.enum(insightItemListKinds);
 export type InsightItemListKind = z.infer<typeof insightItemListKindSchema>;
@@ -181,7 +210,7 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 4;
+export const INSIGHT_SNAPSHOT_VERSION = 5;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),
