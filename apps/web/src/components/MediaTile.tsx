@@ -10,7 +10,9 @@ import { ReleasingVideo } from "@/components/media/ReleasingVideo";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
 import { itemHref } from "@/lib/lookMoment";
 import { rememberReturn } from "@/lib/returnTo";
+import { centreCrop, spriteCropStyle } from "@/lib/spriteCrop";
 import { useHoverIntent, useTilePreview } from "@/lib/useTilePreview";
+import { useTileScrub } from "@/lib/useTileScrub";
 
 import classes from "./MediaTile.module.scss";
 
@@ -94,11 +96,6 @@ export const MediaTile: React.FC<MediaTileProps> = ({
     // not zero, so it was stamped "0:00" -- a length it does not have.
     const duration = item.kind === "video" ? formatDuration(item.durationMs) : null;
     const atMs = item.kind === "video" && moment ? moment.atMs : null;
-    // Where it matched, of how long it is: "4:10 / 22:31".
-    const timeBadge =
-        atMs === null
-            ? duration
-            : [formatDuration(atMs) ?? "0:00", duration].filter(Boolean).join(" / ");
 
     const [onScreen, setOnScreen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -109,6 +106,44 @@ export const MediaTile: React.FC<MediaTileProps> = ({
         hovered,
         gallery && onScreen
     );
+
+    /*
+     * Skimming (§14b): Gallery only. The grid's hover is the preview clip, and stays that -- the
+     * gallery is the closer look, where pointing along a tile to find a moment earns its place.
+     */
+    const scrub = useTileScrub(
+        item.id,
+        item.durationMs,
+        gallery && item.kind === "video" && hovered
+    );
+    const skimCue = scrub.frame?.cue ?? null;
+    const skimming = skimCue !== null;
+
+    /*
+     * The preview holds still while the pointer skims and carries on when it leaves. Paused
+     * rather than released: the decoder slot is this tile's either way, and releasing it would
+     * make the clip start over from a fetch.
+     */
+    useEffect(() => {
+        const video = videoRef.current;
+
+        if (!video || !mayPlay) {
+            return;
+        }
+
+        if (skimming) {
+            video.pause();
+        } else {
+            void video.play().catch(() => undefined);
+        }
+    }, [skimming, mayPlay, videoRef]);
+
+    // Where it matched -- or where the pointer is -- of how long it is: "4:10 / 22:31".
+    const shownAtMs = skimCue ? skimCue.startMs : atMs;
+    const timeBadge =
+        shownAtMs === null
+            ? duration
+            : [formatDuration(shownAtMs) ?? "0:00", duration].filter(Boolean).join(" / ");
 
     /**
      * Only observe intersection in gallery mode.
@@ -194,7 +229,8 @@ export const MediaTile: React.FC<MediaTileProps> = ({
             // the sixty covers, over the same connections. In the App Router `false` turns off
             // hover prefetch as well as viewport prefetch; the item page loads on click.
             prefetch={false}
-            href={itemHref(item.id, atMs)}
+            // A click while skimming opens at the frame being shown, not at the start.
+            href={skimCue ? `/media/${item.id}?at=${skimCue.startMs}` : itemHref(item.id, atMs)}
             className={classes.tile}
             padding={0}
             radius="sm"
@@ -212,7 +248,13 @@ export const MediaTile: React.FC<MediaTileProps> = ({
             onBlur={onLeave}
         >
             <AspectRatio ratio={16 / 9}>
-                <Box className={classes.thumb} ref={containerRef} data-morph-frame>
+                <Box
+                    className={classes.thumb}
+                    ref={containerRef}
+                    data-morph-frame
+                    onPointerMove={gallery ? scrub.onPointerMove : undefined}
+                    onPointerLeave={gallery ? scrub.onPointerLeave : undefined}
+                >
                     {/* A look's matching frame stands in for the cover rather than over it, so the
                         cover is not fetched to be hidden. */}
                     {moment?.thumbUrl ? (
@@ -270,13 +312,59 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                         />
                     )}
 
+                    {/* The skimmed frame, over the cover and the paused preview. Cropped to the
+                        tile's shape from the centre, as the cover is, so an upright video is not
+                        squashed flat. */}
+                    {scrub.frame && (
+                        <>
+                            <Box
+                                className={classes.skim}
+                                aria-hidden
+                                style={spriteCropStyle(
+                                    scrub.frame.cue.url,
+                                    centreCrop(
+                                        {
+                                            x: scrub.frame.cue.x,
+                                            y: scrub.frame.cue.y,
+                                            width: scrub.frame.cue.width,
+                                            height: scrub.frame.cue.height,
+                                            sheetWidth: scrub.frame.sheetWidth,
+                                            sheetHeight: scrub.frame.sheetHeight,
+                                        },
+                                        16 / 9
+                                    )
+                                )}
+                            />
+                            <Box
+                                className={classes.skimLine}
+                                aria-hidden
+                                style={{
+                                    width: `${
+                                        item.durationMs
+                                            ? Math.min(
+                                                  100,
+                                                  (scrub.frame.cue.startMs / item.durationMs) * 100
+                                              )
+                                            : 0
+                                    }%`,
+                                }}
+                            />
+                        </>
+                    )}
+
                     {timeBadge && (
                         <Badge
                             className={classes.duration}
                             size="sm"
                             variant="filled"
-                            color={atMs === null ? "dark" : "brass"}
-                            title={atMs === null ? undefined : "Where it matched, of its length"}
+                            color={shownAtMs === null ? "dark" : "brass"}
+                            title={
+                                skimCue
+                                    ? "Where you are pointing, of its length"
+                                    : atMs === null
+                                      ? undefined
+                                      : "Where it matched, of its length"
+                            }
                         >
                             {timeBadge}
                         </Badge>

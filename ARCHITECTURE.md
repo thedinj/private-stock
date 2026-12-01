@@ -10377,6 +10377,30 @@ five wine glasses (§14, "Motion"); a favourite drawn as a brass star said "rate
 glancing at the grid, and cost a real misdiagnosis before it was fixed. One glyph, one
 meaning. The rating's celebration burst still throws a ★, which `Burst` limits to ★ and ♥.
 
+### Skimming a gallery tile
+
+In Gallery, the pointer's place across a video tile is a place in the video: the tile shows that
+frame from the sprite sheet, a brass line along its foot says how far in, the duration badge reads
+"4:10 / 22:31", and a click opens the item at that frame. The preview pauses while the pointer
+skims and resumes when it leaves. **Gallery only**: the grid's hover stays the preview clip, which
+is what a quick look wants; the gallery is the closer one. Nothing on touch -- a finger has no
+hover, and the phone keeps its autoplaying previews.
+
+What it costs, deliberately:
+
+- **Nothing until the hover settles.** The list query does not carry the sprite track. The tile
+  asks for it by name (`/api/art/:id/spriteVtt`, unversioned) after the same hover intent that
+  starts a preview, so the hottest query in the app pays no join for a feature read one tile at a
+  time. The cues name versioned sheet URLs, so the sheets still cache for a year.
+- **One sheet decoded, only while hovered.** A 2000 px sheet is ~9 MB of bitmap -- the reason look
+  matches are cut on the server. One tile at a time holding one is fine; sixty was not. A server
+  cut per frame would have put a sweep's dozens of cuts in `spriteTileService`'s one-at-a-time
+  line.
+- **One state change per cue, not per pointer move.** A hundred cues across a tile is a re-render
+  every few pixels; a move inside a cue sets the same cue and React drops it.
+
+`useTileScrub` in `apps/web/src/lib`.
+
 ### What "watched" means
 
 **Thirty seconds of playback in total, or a rating** (2026-11-30). The thirty seconds become
