@@ -9,7 +9,14 @@ import {
     INSIGHT_FEW_ITEMS,
     INSIGHT_LIST_KEEP,
     INSIGHT_MIN_RATED,
+    INSIGHT_HIT_MISS_MIN_RATED,
+    INSIGHT_HIT_MISS_SHARE,
+    INSIGHT_KEYWORD_MIN_RATED,
+    INSIGHT_MAYBE_FAVORITE_MIN,
+    INSIGHT_MAYBE_FAVORITE_SHARE,
     INSIGHT_PAIR_MIN_ITEMS,
+    frequentPairs,
+    keywordInsightLists,
     pairInsights,
     smoothedRating,
     tagInsightLists,
@@ -25,6 +32,7 @@ const stat = (tagId: string, patch: Partial<InsightTagStat> = {}): InsightTagSta
     videos: 10,
     rated: 0,
     ratingSum: 0,
+    ratedLow: 0,
     unwatched: 0,
     rated5: 0,
     rated4: 0,
@@ -63,21 +71,49 @@ describe("smoothedRating", () => {
 });
 
 describe("tagInsightLists", () => {
-    it("finds tags rated highly that are not favourites, best first", () => {
+    it("offers as maybe a favourite whoever has enough 4-5★ videos, and a fair share", () => {
+        const top = INSIGHT_MAYBE_FAVORITE_MIN;
         const lists = tagInsightLists(
             [
-                rated("loved", 20, 5),
-                rated("liked", 6, 5),
-                rated("hearted", 20, 5, { favorite: true }),
-                rated("meh", 20, 3),
-                rated("one-hit", 1, 5),
+                stat("many", { rated: 20, rated4: top + 2 }),
+                stat("enough", { rated: top * 2, rated5: top }),
+                stat("hearted", { rated: 20, rated5: 10, favorite: true }),
+                stat("too-few", { rated: top, rated4: top - 1 }),
+                // Enough good ones, but lost among the rest.
+                stat("diluted", {
+                    rated: Math.ceil(top / INSIGHT_MAYBE_FAVORITE_SHARE) + 1,
+                    rated4: top,
+                }),
             ],
             3,
             NOW
         );
 
-        expect(ids(lists.ratedNotFavorite)).toEqual(["loved", "liked"]);
-        expect(lists.ratedNotFavorite[0]?.average).toBe(5);
+        expect(ids(lists.ratedNotFavorite)).toEqual(["many", "enough"]);
+    });
+
+    it("finds hit and miss performers by two large camps, favourites left out", () => {
+        const n = INSIGHT_HIT_MISS_MIN_RATED;
+        const camp = Math.ceil(n * INSIGHT_HIT_MISS_SHARE);
+        const lists = tagInsightLists(
+            [
+                stat("split", { rated: n, rated5: n / 2, ratedLow: n / 2 }),
+                stat("edge", { rated: n, rated4: camp, ratedLow: camp }),
+                stat("loved-with-duds", {
+                    rated: n,
+                    rated5: n / 2,
+                    ratedLow: n / 2,
+                    favorite: true,
+                }),
+                // A graded range: spread out, with no camp at the bottom.
+                stat("graded", { rated: n, rated4: n / 2, ratedLow: camp - 1 }),
+                stat("short", { rated: n - 1, rated5: 4, ratedLow: 4 }),
+            ],
+            3,
+            NOW
+        );
+
+        expect(ids(lists.hitAndMiss)).toEqual(["split", "edge"]);
     });
 
     it("has no rating lists for somebody who rated nothing", () => {
@@ -255,5 +291,66 @@ describe("pairInsights", () => {
         expect(
             pairInsights([{ a: "a", b: "b", videos: 10, rated: 10, ratingSum: 50 }], names, null)
         ).toEqual([]);
+    });
+});
+
+describe("frequentPairs", () => {
+    const names = new Map([
+        ["a", "A"],
+        ["b", "B"],
+        ["c", "C"],
+    ]);
+
+    it("ranks pairs by videos together, however they are rated, rated ones first on a tie", () => {
+        const pairs = frequentPairs(
+            [
+                { a: "a", b: "b", videos: 5, rated: 0, ratingSum: 0 },
+                { a: "a", b: "c", videos: 9, rated: 2, ratingSum: 2 },
+                { a: "b", b: "c", videos: 5, rated: 1, ratingSum: 5 },
+                { a: "a", b: "x", videos: 50, rated: 0, ratingSum: 0 },
+                { a: "b", b: "a", videos: INSIGHT_PAIR_MIN_ITEMS - 1, rated: 0, ratingSum: 0 },
+            ],
+            names
+        );
+
+        expect(pairs.map((pair) => [pair.a.name, pair.b.name, pair.average])).toEqual([
+            ["A", "C", 1],
+            ["B", "C", 5],
+            ["A", "B", null],
+        ]);
+    });
+});
+
+describe("keywordInsightLists", () => {
+    const keyword = (tagId: string, rated: number, ratingSum: number) => ({
+        tagId,
+        name: tagId,
+        videos: rated + 5,
+        rated,
+        ratingSum,
+    });
+
+    it("splits keywords above and below the person's own average, furthest first", () => {
+        const lists = keywordInsightLists(
+            [
+                keyword("loved", 10, 50),
+                keyword("liked", 10, 40),
+                keyword("usual", 10, 30),
+                keyword("disliked", 10, 15),
+                keyword("thin", INSIGHT_KEYWORD_MIN_RATED - 1, 20),
+            ],
+            3
+        );
+
+        expect(lists.above.map((entry) => entry.tagId)).toEqual(["loved", "liked"]);
+        expect(lists.below.map((entry) => entry.tagId)).toEqual(["disliked"]);
+        expect(lists.above[0]?.average).toBe(5);
+    });
+
+    it("has none for somebody who rated nothing", () => {
+        expect(keywordInsightLists([keyword("loved", 10, 50)], null)).toEqual({
+            above: [],
+            below: [],
+        });
     });
 });

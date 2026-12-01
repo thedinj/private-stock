@@ -115,6 +115,7 @@ describe("tagStats", () => {
             ["a", 5],
             ["b", 4],
             ["c", null],
+            ["d", 2],
         ] as const) {
             item(id);
             tag(id, jane);
@@ -133,9 +134,10 @@ describe("tagStats", () => {
             tagId: jane,
             name: "Jane",
             favorite: true,
-            videos: 3,
-            rated: 2,
-            ratingSum: 9,
+            videos: 4,
+            rated: 3,
+            ratingSum: 11,
+            ratedLow: 1,
             unwatched: 1,
             rated5: 1,
             rated4: 1,
@@ -287,6 +289,38 @@ describe("pairStats", () => {
 
         expect(insightRepo.pairStats(VIEWER, "cellar")).toEqual([
             { a, b, videos: 2, rated: 1, ratingSum: 5 },
+        ]);
+    });
+});
+
+describe("keywordStats", () => {
+    it("counts a keyword's videos and ratings, the person's private keywords included", () => {
+        const outdoor = tagRepo.ensureTag("cellar", "tag", "Outdoor", null);
+        const mine = tagRepo.ensureTag("cellar", "tag", "Mine", "u1");
+        const theirs = tagRepo.ensureTag("cellar", "tag", "Theirs", "u2");
+        const ownTag = (mediaId: string, tagId: string, userId: string): void => {
+            db.prepare(
+                `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "userId") VALUES (?, ?, ?, ?)`
+            ).run(`${mediaId}-${tagId}`, mediaId, tagId, userId);
+        };
+
+        item("k1");
+        item("k2");
+        item("k3", { kind: "image" });
+        tag("k1", outdoor);
+        tag("k2", outdoor);
+        tag("k3", outdoor);
+        ownTag("k1", mine, "u1");
+        ownTag("k1", theirs, "u2");
+        mark("k1", { rating: 5 });
+
+        const rows = insightRepo
+            .keywordStats(VIEWER, "cellar")
+            .sort((a, b) => a.name.localeCompare(b.name));
+
+        expect(rows).toEqual([
+            { tagId: mine, name: "Mine", videos: 1, rated: 1, ratingSum: 5 },
+            { tagId: outdoor, name: "Outdoor", videos: 2, rated: 1, ratingSum: 5 },
         ]);
     });
 });

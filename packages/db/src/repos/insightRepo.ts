@@ -1,6 +1,7 @@
 import {
     INSIGHT_HOT_DAYS,
     type InsightItemListKind,
+    type InsightKeywordStat,
     type InsightPairStat,
     type InsightTagStat,
 } from "@private-stock/core";
@@ -94,6 +95,7 @@ export const tagStats = (viewer: InsightViewer, domain: string): TagStatRow[] =>
                     sum(m."kind" = 'video' AND um."rating" IS NOT NULL) AS "rated",
                     coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."rating" END), 0)
                         AS "ratingSum",
+                    ${videoSum(`um."rating" <= 2`)} AS "ratedLow",
                     sum(m."kind" = 'video' AND NOT ${WATCHED}) AS "unwatched",
                     ${videoSum(`um."rating" = 5`)} AS "rated5",
                     ${videoSum(`um."rating" = 4`)} AS "rated4",
@@ -285,6 +287,32 @@ export const pairStats = (viewer: InsightViewer, domain: string): InsightPairSta
               GROUP BY ta."tagId", tb."tagId"`
         )
         .all({ ...viewerParams(viewer), domain }) as InsightPairStat[];
+};
+
+/**
+ * Every keyword on the person's videos, with their ratings of those videos.
+ *
+ * Unlike a performer, a keyword may be private, so the person's own count with the library's:
+ * a private tag's assignments are theirs (`MediaTag.userId` matches the tag's owner).
+ */
+export const keywordStats = (viewer: InsightViewer, domain: string): InsightKeywordStat[] => {
+    if (viewer.rootIds.length === 0) return [];
+
+    return db
+        .prepare(
+            `SELECT t."id" AS "tagId", t."name", count(*) AS "videos",
+                    count(um."rating") AS "rated", coalesce(sum(um."rating"), 0) AS "ratingSum"
+               FROM "Tag" t
+               JOIN "MediaTag" mt ON mt."tagId" = t."id"
+                    AND (mt."userId" IS NULL OR mt."userId" = :viewer)
+               JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
+               LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
+              WHERE t."domain" = :domain AND t."kind" = 'tag'
+                AND (t."ownerId" IS NULL OR t."ownerId" = :viewer)
+                AND m."kind" = 'video'
+              GROUP BY t."id"`
+        )
+        .all({ ...viewerParams(viewer), domain }) as InsightKeywordStat[];
 };
 
 /** Items added per calendar month, oldest first. */

@@ -1,4 +1,7 @@
 import type {
+    InsightKeywordEntry,
+    InsightKeywordLists,
+    InsightKeywordStat,
     InsightPair,
     InsightPairStat,
     InsightTagEntry,
@@ -30,6 +33,26 @@ export const INSIGHT_PRIOR_WEIGHT = 3;
 export const INSIGHT_HIGH_SCORE = 4;
 export const INSIGHT_LOW_SCORE = 2;
 
+/**
+ * "Maybe a favourite?": at least this many videos rated 4-5★, and at least this share of the
+ * ones rated. Counts rather than an average, set from the production library (2026-12-01): its
+ * owner gives 4-5★ to about a fifth of what they rate, so no performer's smoothed average
+ * reached 4★ and the card it replaced was always empty. Half of their favourites have three
+ * 4-5★ videos or fewer, so four is more than most favourites show; the share keeps out someone
+ * with four good videos among forty.
+ */
+export const INSIGHT_MAYBE_FAVORITE_MIN = 4;
+export const INSIGHT_MAYBE_FAVORITE_SHARE = 0.25;
+
+/**
+ * "Hit and miss": at least this many rated, and at least this share at each end -- 4-5★ and
+ * 1-2★. Two large camps rather than a wide spread, so a graded range is not divisive. Favourites
+ * are left out: everything of theirs is kept and the duds rated down, which made half the
+ * favourites look hit and miss on the production library. Six performers qualified there.
+ */
+export const INSIGHT_HIT_MISS_MIN_RATED = 8;
+export const INSIGHT_HIT_MISS_SHARE = 0.3;
+
 /** A favourite with this many videos or fewer is in short supply. */
 export const INSIGHT_FEW_ITEMS = 5;
 
@@ -48,6 +71,9 @@ export const INSIGHT_BARELY_SHARE = 0.25;
 
 /** A pair counts once they share this many videos the person can see. */
 export const INSIGHT_PAIR_MIN_ITEMS = 3;
+
+/** A keyword's videos need this many ratings before they are ranked: a keyword is broad. */
+export const INSIGHT_KEYWORD_MIN_RATED = 5;
 
 /** Items kept per item list: the strip shows five, and a few spare cover hidden or gone ones. */
 export const INSIGHT_STRIP_KEEP = 8;
@@ -125,6 +151,7 @@ const entryOf = (stat: InsightTagStat): InsightTagEntry => ({
     videos: stat.videos,
     rated: stat.rated,
     average: stat.rated > 0 ? stat.ratingSum / stat.rated : null,
+    ratedLow: stat.ratedLow,
     unwatched: stat.unwatched,
     rated5: stat.rated5,
     rated4: stat.rated4,
@@ -180,6 +207,9 @@ export const tagInsightLists = (
     }
 
     const score = (stat: InsightTagStat): number => scores.get(stat.tagId) ?? Number.NaN;
+    const high = (stat: InsightTagStat): number => stat.rated4 + stat.rated5;
+    const smallerCamp = (stat: InsightTagStat): number =>
+        Math.min(high(stat), stat.ratedLow) / stat.rated;
     const coldBefore = now.getTime() - INSIGHT_COLD_DAYS * DAY_MS;
     const viewedAt = (stat: InsightTagStat): number =>
         stat.lastViewedAt === null ? 0 : Date.parse(`${stat.lastViewedAt.replace(" ", "T")}Z`);
@@ -195,8 +225,11 @@ export const tagInsightLists = (
     return {
         ratedNotFavorite: top(
             stats,
-            (stat) => !stat.favorite && score(stat) >= INSIGHT_HIGH_SCORE,
-            (a, b) => score(b) - score(a)
+            (stat) =>
+                !stat.favorite &&
+                high(stat) >= INSIGHT_MAYBE_FAVORITE_MIN &&
+                high(stat) >= stat.rated * INSIGHT_MAYBE_FAVORITE_SHARE,
+            (a, b) => high(b) - high(a) || high(b) / b.rated - high(a) / a.rated
         ),
         favoritesFew: top(
             stats,
@@ -231,6 +264,15 @@ export const tagInsightLists = (
             (stat) => hotScore(stat) >= INSIGHT_HOT_MIN,
             (a, b) => hotScore(b) - hotScore(a) || belovedScore(b) - belovedScore(a)
         ).map((entry) => ({ ...entry, rising: !mostBeloved.has(entry.tagId) })),
+        hitAndMiss: top(
+            stats,
+            (stat) =>
+                !stat.favorite &&
+                stat.rated >= INSIGHT_HIT_MISS_MIN_RATED &&
+                high(stat) >= stat.rated * INSIGHT_HIT_MISS_SHARE &&
+                stat.ratedLow >= stat.rated * INSIGHT_HIT_MISS_SHARE,
+            (a, b) => smallerCamp(b) - smallerCamp(a) || b.rated - a.rated
+        ),
     };
 };
 
@@ -261,11 +303,82 @@ export const pairInsights = (
         })
         .sort((x, y) => y.score - x.score || y.pair.videos - x.pair.videos)
         .slice(0, INSIGHT_LIST_KEEP)
-        .map(({ pair, a, b }) => ({
-            a: { tagId: pair.a, name: a },
-            b: { tagId: pair.b, name: b },
-            videos: pair.videos,
-            rated: pair.rated,
-            average: pair.ratingSum / pair.rated,
-        }));
+        .map(({ pair, a, b }) => pairOf(pair, a, b));
+};
+
+const pairOf = (pair: InsightPairStat, a: string, b: string): InsightPair => ({
+    a: { tagId: pair.a, name: a },
+    b: { tagId: pair.b, name: b },
+    videos: pair.videos,
+    rated: pair.rated,
+    average: pair.rated > 0 ? pair.ratingSum / pair.rated : null,
+});
+
+/**
+ * Performers who appear together most, however they are rated: how the library is put
+ * together rather than taste, which is what `pairInsights` is for. Ties go to the pair with
+ * more of its videos rated, then by name.
+ */
+export const frequentPairs = (
+    pairs: InsightPairStat[],
+    names: Map<string, string>
+): InsightPair[] =>
+    pairs
+        .filter((pair) => pair.videos >= INSIGHT_PAIR_MIN_ITEMS)
+        .flatMap((pair) => {
+            const a = names.get(pair.a);
+            const b = names.get(pair.b);
+
+            return a && b ? [pairOf(pair, a, b)] : [];
+        })
+        .sort(
+            (x, y) =>
+                y.videos - x.videos ||
+                y.rated - x.rated ||
+                `${x.a.name} ${x.b.name}`.localeCompare(`${y.a.name} ${y.b.name}`)
+        )
+        .slice(0, INSIGHT_LIST_KEEP);
+
+/**
+ * Keywords by the person's ratings of the videos that carry them, against their own average.
+ *
+ * The same smoothed average as a performer's, ranked rather than cut at a fixed number of stars:
+ * a keyword is broad, so few reach 4★ or fall to 2★, and "above or below what you usually give"
+ * is the question that still has an answer. Needs `INSIGHT_KEYWORD_MIN_RATED` ratings.
+ */
+export const keywordInsightLists = (
+    stats: InsightKeywordStat[],
+    mean: number | null
+): InsightKeywordLists => {
+    if (mean === null) return { above: [], below: [] };
+
+    const scored = stats.flatMap((stat): InsightKeywordEntry[] =>
+        stat.rated < INSIGHT_KEYWORD_MIN_RATED
+            ? []
+            : [
+                  {
+                      tagId: stat.tagId,
+                      name: stat.name,
+                      videos: stat.videos,
+                      rated: stat.rated,
+                      average: stat.ratingSum / stat.rated,
+                      score:
+                          (stat.ratingSum + INSIGHT_PRIOR_WEIGHT * mean) /
+                          (stat.rated + INSIGHT_PRIOR_WEIGHT),
+                  },
+              ]
+    );
+    const byName = (a: InsightKeywordEntry, b: InsightKeywordEntry): number =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+
+    return {
+        above: scored
+            .filter((entry) => entry.score > mean)
+            .sort((a, b) => b.score - a.score || byName(a, b))
+            .slice(0, INSIGHT_LIST_KEEP),
+        below: scored
+            .filter((entry) => entry.score < mean)
+            .sort((a, b) => a.score - b.score || byName(a, b))
+            .slice(0, INSIGHT_LIST_KEEP),
+    };
 };

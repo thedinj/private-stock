@@ -20,7 +20,9 @@ import { mediaListItemSchema } from "./media.js";
 /**
  * The taste lists, each a question about the performers (§14i: sources were dropped).
  *
- * - `ratedNotFavorite`: rated highly by you, and not one of your favourites.
+ * - `ratedNotFavorite`: "Maybe a favourite?" -- not one, with several videos you rated 4-5★
+ *   and a good share of those you rated (the key is from when it was an average of 4★ or more,
+ *   kept so what was put away stays put away).
  * - `favoritesFew`: a favourite with very few items.
  * - `favoritesCold`: a favourite you have not watched in a long time.
  * - `favoritesUnwatched`: a favourite with items you have never watched.
@@ -30,6 +32,7 @@ import { mediaListItemSchema } from "./media.js";
  *   clips, captures, playlist and reel entries (`belovedScore`).
  * - `hot`: the most of it in the last `INSIGHT_HOT_DAYS` -- videos watched, clips, captures,
  *   additions (`hotScore`).
+ * - `hitAndMiss`: not a favourite, with large shares of their videos at both 4-5★ and 1-2★.
  */
 export const insightListKinds = [
     "ratedNotFavorite",
@@ -40,6 +43,7 @@ export const insightListKinds = [
     "barelyRated",
     "beloved",
     "hot",
+    "hitAndMiss",
 ] as const;
 export const insightListKindSchema = z.enum(insightListKinds);
 export type InsightListKind = z.infer<typeof insightListKindSchema>;
@@ -75,6 +79,8 @@ export const insightTagStatSchema = z.object({
     videos: z.number(),
     rated: z.number(),
     ratingSum: z.number(),
+    /** Videos rated 1-2★: the far end from `rated4` and `rated5`. */
+    ratedLow: z.number(),
     unwatched: z.number(),
     ...affectionShape,
     lastViewedAt: z.string().nullable(),
@@ -93,6 +99,8 @@ export const insightTagEntrySchema = z.object({
     /** Of those, how many they rated, and the plain average of those ratings. */
     rated: z.number(),
     average: z.number().nullable(),
+    /** Of those, rated 1-2★. */
+    ratedLow: z.number(),
     /** Videos never counted as watched. */
     unwatched: z.number(),
     ...affectionShape,
@@ -124,15 +132,52 @@ export const insightPairStatSchema = z.object({
 });
 export type InsightPairStat = z.infer<typeof insightPairStatSchema>;
 
-/** Two performers who appear together, rated highly together. */
+/**
+ * Two performers who appear together: on `pairs`, rated highly together; on `frequentPairs`,
+ * together most often. `average` is null for a pair with none of its videos rated.
+ */
 export const insightPairSchema = z.object({
     a: z.object({ tagId: z.string(), name: z.string() }),
     b: z.object({ tagId: z.string(), name: z.string() }),
     videos: z.number(),
     rated: z.number(),
-    average: z.number(),
+    average: z.number().nullable(),
 });
 export type InsightPair = z.infer<typeof insightPairSchema>;
+
+/** One keyword's ratings for one person, as the worker counts them before ranking. */
+export const insightKeywordStatSchema = z.object({
+    tagId: z.string(),
+    name: z.string(),
+    videos: z.number(),
+    rated: z.number(),
+    ratingSum: z.number(),
+});
+export type InsightKeywordStat = z.infer<typeof insightKeywordStatSchema>;
+
+/**
+ * One keyword on a ratings list: its videos, how many are rated, the plain average, and the
+ * smoothed one it is ranked by.
+ */
+export const insightKeywordEntrySchema = z.object({
+    tagId: z.string(),
+    name: z.string(),
+    videos: z.number(),
+    rated: z.number(),
+    average: z.number(),
+    score: z.number(),
+});
+export type InsightKeywordEntry = z.infer<typeof insightKeywordEntrySchema>;
+
+/**
+ * Keywords by the person's ratings of their videos: `above` their own average, best first, and
+ * `below` it, worst first.
+ */
+export const insightKeywordListsSchema = z.object({
+    above: z.array(insightKeywordEntrySchema),
+    below: z.array(insightKeywordEntrySchema),
+});
+export type InsightKeywordLists = z.infer<typeof insightKeywordListsSchema>;
 
 /**
  * The lists of videos, each a count and the first few, in the list's order.
@@ -210,7 +255,7 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 5;
+export const INSIGHT_SNAPSHOT_VERSION = 6;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),
@@ -218,7 +263,9 @@ export const insightSnapshotSchema = z.object({
     tags: z.object({
         performer: insightTagListsSchema,
     }),
+    keywords: insightKeywordListsSchema,
     pairs: z.array(insightPairSchema),
+    frequentPairs: z.array(insightPairSchema),
     items: z.object(itemListsShape),
     backlog: insightBacklogSchema,
     review: insightReviewSchema.nullable(),
@@ -279,7 +326,9 @@ export const insightsViewSchema = z.object({
     tags: z.object({
         performer: insightTagRowListsSchema,
     }),
+    keywords: insightKeywordListsSchema,
     pairs: z.array(insightPairRowSchema),
+    frequentPairs: z.array(insightPairRowSchema),
     items: z.object(itemStripsShape),
     backlog: insightBacklogSchema.extend({ cull: insightBacklogSchema.shape.cull.nullable() }),
     review: insightReviewSchema.nullable(),

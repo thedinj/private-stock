@@ -11409,7 +11409,7 @@ each, showing the first five entries and "See all" to unfold the rest in place. 
 round avatars beside a name, with a small oxblood heart on the avatar's edge when the performer
 is one of your favourites (2026-12-01); every entry's ⋯ menu holds its links and "Not
 interested". The heart is left off where it would say nothing: on the three Favourites cards,
-where everyone is a favourite, and on "Rated highly, not a favourite", whose heart button says
+where everyone is a favourite, and on "Maybe a favourite?", whose heart button says
 it already. A pair keeps its two avatars overlapped, so it reads as one pair, and puts each
 heart on the pair's outer edge, where the other avatar cannot cover it. The
 almanac (sentences), the deck (one entry at a time) and the ledger (a sortable table) were the
@@ -11423,7 +11423,7 @@ plain stats page lacks: a total gets looked at once. It is also §20's rule ("Co
 on"). Plain totals are kept, as the inventory section, not as the point.
 
 **Descriptive, never predictive.** Every figure is a count or an average of what the person said:
-their ratings, hearts and views. "Rated highly, not a favourite" is arithmetic on their ratings
+their ratings, hearts and views. "Maybe a favourite?" is arithmetic on their ratings
 of items carrying a tag; nothing estimates what they would think of an item they have not rated,
 and nothing suggests a performer from a face or a look (§5e: "no 'you'd probably love'").
 
@@ -11445,9 +11445,22 @@ still count everything: they open nothing.
 - **Performers** (`tagInsightLists`, `packages/core/src/insights.ts`), library tags only -- a
   performer is never private. **Sources had the same lists and were dropped** on request
   (2026-11-30); they are not computed at all now.
-    - _Rated highly, not a favourite_ -- a smoothed average, `(sum + k·mean) / (rated + k)` against
-      the person's own mean in the room, with a minimum number of ratings, so one 5★ item is not a
-      taste and someone who rates everything 4 is measured against their 4. A heart on the entry.
+    - _Maybe a favourite?_ (2026-12-01; it replaced _rated highly, not a favourite_ under the same
+      list key, so what was put away stays put away) -- not a favourite, with at least 4 videos
+      rated 4-5★ and those a quarter or more of the ones rated. A heart on the entry. The card it
+      replaced ranked a smoothed average, `(sum + k·mean) / (rated + k)`, at 4★ or more, and was
+      **always empty on the production library**: its owner rates harshly (mean 2.85; 2★ and 3★
+      are four-fifths of their ratings, 4-5★ a fifth), so the best smoothed average there was
+      3.94. Counts of good videos say "you keep liking their work" on any scale. The thresholds
+      were read off that library: half its favourites have three 4-5★ videos or fewer, so four is
+      more than most favourites show; ten performers qualified.
+    - _Hit and miss_ (2026-12-01): not a favourite, at least 8 rated, with 30% or more of them at
+      4-5★ **and** 30% or more at 1-2★ -- two large camps, ranked by the smaller. Not a wide
+      spread: a graded range of 2★ to 5★ is not hit and miss. **Favourites are left out, and the
+      card says so**: everything of a favourite is kept and the duds rated down (1-2★ is the cull
+      here), so on the production library half the favourites with 8 or more ratings had 29% or
+      more at 1-2★ and would have filled the card with the people loved most. Six qualified.
+      Opens their 4-5★ videos.
     - _Favourites in short supply_, beside how many items name them without carrying them
       (`MediaMention` less `MediaTag` and refusals -- what Find untagged opens).
     - _Favourites gone cold_, _favourites with unwatched items_, _consistently low-rated_.
@@ -11472,6 +11485,16 @@ still count everything: they open nothing.
       declined: these are built from what is already stored.
     - _Pairs you rate highly_: two performers on the same items, scored by the same smoothed
       average over what they share; opens the two ANDed.
+    - _Together most often_ (2026-12-01): the same pairs ranked by videos shared, however they are
+      rated -- how the library is put together rather than taste -- with how many of them are
+      rated beside it. Opens the two ANDed.
+- **Keywords by your ratings** (2026-12-01): two cards, keywords whose videos you rate above and
+  below your own average, by the same smoothed average, once a keyword has
+  `INSIGHT_KEYWORD_MIN_RATED` (5) ratings. Ranked against your average rather than cut at 4★ and
+  2★ as performers are: a keyword is broad, so few reach either, and "above or below what you
+  usually give" still has an answer. Private keywords count with the library's -- unlike a
+  performer, a keyword can be one person's own. Each opens its 4-5★ or 1-2★ videos. No "Not
+  interested": dismissals are kept per performer list, and nothing has asked for one here.
 - **Backlog**: no performer; the 1-2★ cull with its size (only to someone with `delete`); one
   line per Review queue -- unreviewed duplicate groups, the bin -- only to an administrator.
 - **Item lists**, each a count over a strip of its first tiles: watched often and never rated,

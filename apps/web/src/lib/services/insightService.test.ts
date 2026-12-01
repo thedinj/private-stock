@@ -110,6 +110,7 @@ const entry = (tagId: string): InsightTagEntry => ({
     favorite: false,
     videos: 10,
     rated: 5,
+    ratedLow: 0,
     average: 4.8,
     unwatched: 0,
     rated5: 0,
@@ -154,7 +155,17 @@ const snapshot = (): InsightSnapshot => ({
         addedByMonth: [],
     },
     tags: { performer: lists([entry("jane"), entry("joan")]) },
+    keywords: { above: [], below: [] },
     pairs: [
+        {
+            a: { tagId: "jane", name: "jane" },
+            b: { tagId: "joan", name: "joan" },
+            videos: 4,
+            rated: 3,
+            average: 5,
+        },
+    ],
+    frequentPairs: [
         {
             a: { tagId: "jane", name: "jane" },
             b: { tagId: "joan", name: "joan" },

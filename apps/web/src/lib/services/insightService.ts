@@ -2,6 +2,8 @@ import {
     type InsightDismissal,
     type InsightDismissedRow,
     type InsightListKind,
+    type InsightPair,
+    type InsightPairRow,
     type InsightItemListKind,
     type InsightItemStrip,
     type InsightTagEntry,
@@ -95,7 +97,10 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
         ...lists.flatMap((byList) =>
             insightListKinds.flatMap((list) => byList[list].map((entry) => entry.tagId))
         ),
-        ...snapshot.pairs.flatMap((pair) => [pair.a.tagId, pair.b.tagId]),
+        ...[...snapshot.pairs, ...snapshot.frequentPairs].flatMap((pair) => [
+            pair.a.tagId,
+            pair.b.tagId,
+        ]),
         ...putAway.map((row) => row.tagId),
     ]);
     const mediaIds = [
@@ -115,6 +120,11 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
     const favoriteIds = userTagRepo.favoritesAmong(auth.userId, [...tagIds]);
     const favorites = (tagId: string): boolean => favoriteIds.has(tagId);
     const picture = (tagId: string): string | null => pictures.get(tagId)?.smallUrl ?? null;
+    const pairRow = (pair: InsightPair): InsightPairRow => ({
+        ...pair,
+        a: { ...pair.a, pictureUrl: picture(pair.a.tagId), favorite: favorites(pair.a.tagId) },
+        b: { ...pair.b, pictureUrl: picture(pair.b.tagId), favorite: favorites(pair.b.tagId) },
+    });
 
     return {
         computedAt: isoOf(row.computedAt),
@@ -124,19 +134,9 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
             tags: {
                 performer: narrowLists(snapshot.tags.performer, dismissed, favorites, pictures),
             },
-            pairs: snapshot.pairs.map((pair) => ({
-                ...pair,
-                a: {
-                    ...pair.a,
-                    pictureUrl: picture(pair.a.tagId),
-                    favorite: favorites(pair.a.tagId),
-                },
-                b: {
-                    ...pair.b,
-                    pictureUrl: picture(pair.b.tagId),
-                    favorite: favorites(pair.b.tagId),
-                },
-            })),
+            keywords: snapshot.keywords,
+            pairs: snapshot.pairs.map(pairRow),
+            frequentPairs: snapshot.frequentPairs.map(pairRow),
             items: Object.fromEntries(
                 insightItemListKinds.map((list): [InsightItemListKind, InsightItemStrip] => {
                     const { count, bytes, mediaIds: ids } = snapshot.items[list];

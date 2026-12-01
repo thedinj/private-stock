@@ -8,11 +8,14 @@ import {
     type InsightInventory,
     type InsightItemList,
     type InsightItemListKind,
+    type InsightKeywordStat,
     type InsightPairStat,
     type InsightSnapshot,
     type InsightTagStat,
     hasScope,
+    frequentPairs,
     insightItemListKinds,
+    keywordInsightLists,
     pairInsights,
     parseDomain,
     tagInsightLists,
@@ -55,6 +58,7 @@ const SUMMED = [
     "videos",
     "rated",
     "ratingSum",
+    "ratedLow",
     "unwatched",
     "rated5",
     "rated4",
@@ -134,6 +138,25 @@ const sumPairs = (parts: InsightPairStat[][]): InsightPairStat[] => {
     }
 
     return [...byPair.values()];
+};
+
+/** Per-library keyword figures summed into the room's. Exported for its test. */
+export const sumKeywords = (parts: InsightKeywordStat[][]): InsightKeywordStat[] => {
+    const byTag = new Map<string, InsightKeywordStat>();
+
+    for (const stat of parts.flat()) {
+        const seen = byTag.get(stat.tagId);
+
+        if (seen) {
+            seen.videos += stat.videos;
+            seen.rated += stat.rated;
+            seen.ratingSum += stat.ratingSum;
+        } else {
+            byTag.set(stat.tagId, { ...stat });
+        }
+    }
+
+    return [...byTag.values()];
 };
 
 const countsBy = (
@@ -266,6 +289,7 @@ const snapshotFor = async (
     const added: { key: string; count: number }[] = [];
     const tagParts: insightRepo.TagStatRow[][] = [];
     const pairParts: InsightPairStat[][] = [];
+    const keywordParts: InsightKeywordStat[][] = [];
     const itemParts = new Map<InsightItemListKind, { mediaId: string; key: number | string }[][]>(
         insightItemListKinds.map((list) => [list, []])
     );
@@ -291,6 +315,9 @@ const snapshotFor = async (
         pairParts.push(insightRepo.pairStats(one, domain));
         since = await breathe(since);
 
+        keywordParts.push(insightRepo.keywordStats(one, domain));
+        since = await breathe(since);
+
         for (const list of insightItemListKinds) {
             itemParts
                 .get(list)
@@ -307,6 +334,7 @@ const snapshotFor = async (
     since = await breathe(since);
     const videoGroups = groups.filter((group) => group.kind === "video");
     const names = new Map(performers.map((stat) => [stat.tagId, stat.name]));
+    const pairs = sumPairs(pairParts);
     const items = Object.fromEntries(
         insightItemListKinds.map((list): [InsightItemListKind, InsightItemList] => {
             const { count, bytes, descending } = ITEM_COUNTS[list];
@@ -337,7 +365,9 @@ const snapshotFor = async (
             tags: {
                 performer: tagInsightLists(performers, mean, now),
             },
-            pairs: pairInsights(sumPairs(pairParts), names, mean),
+            keywords: keywordInsightLists(sumKeywords(keywordParts), mean),
+            pairs: pairInsights(pairs, names, mean),
+            frequentPairs: frequentPairs(pairs, names),
             items,
             // Videos, like the Library's Videos tab each line opens -- where the tagging and
             // deleting tools are; the All tab is the mixed wall without them (§14i).

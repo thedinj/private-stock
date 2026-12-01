@@ -29,8 +29,12 @@ import {
     INSIGHT_HIGH_SCORE,
     INSIGHT_HOT_DAYS,
     INSIGHT_HOT_MIN,
+    INSIGHT_HIT_MISS_MIN_RATED,
+    INSIGHT_HIT_MISS_SHARE,
     INSIGHT_HOT_POINTS,
+    INSIGHT_KEYWORD_MIN_RATED,
     INSIGHT_LOW_SCORE,
+    INSIGHT_MAYBE_FAVORITE_MIN,
     INSIGHT_MIN_RATED,
     INSIGHT_NEVER_OPENED_DAYS,
     INSIGHT_PAIR_MIN_ITEMS,
@@ -39,6 +43,7 @@ import {
     type InsightDismissedRow,
     type InsightItemListKind,
     type InsightItemStrip,
+    type InsightKeywordEntry,
     type InsightListKind,
     type InsightPairRow,
     type InsightTagRow,
@@ -197,10 +202,22 @@ const LISTS: Record<
     }
 > = {
     ratedNotFavorite: {
-        title: "Rated highly, not a favourite",
-        rule: `Your ratings of their videos average ${INSIGHT_HIGH_SCORE}★ or more over at least ${INSIGHT_MIN_RATED}`,
-        figure: (row) => `${stars(row.average)} · ${row.rated}`,
-        open: (row) => ({ href: videos({ tags: row.tagId }), label: "Open their videos" }),
+        title: "Maybe a favourite?",
+        rule: `Not a favourite, with ${INSIGHT_MAYBE_FAVORITE_MIN} or more videos you rated 4–5★, a quarter or more of those you rated`,
+        figure: (row) => `${row.rated4 + row.rated5} at 4–5★ of ${row.rated}`,
+        open: (row) => ({
+            href: videos({ tags: row.tagId, minRating: "4" }),
+            label: "Their 4–5★ videos",
+        }),
+    },
+    hitAndMiss: {
+        title: "Hit and miss",
+        rule: `At least ${INSIGHT_HIT_MISS_MIN_RATED} rated, ${Math.round(INSIGHT_HIT_MISS_SHARE * 100)}% or more of them at 4–5★ and at 1–2★. Favourites are left out: you keep all of theirs`,
+        figure: (row) => `${row.rated4 + row.rated5} hits · ${row.ratedLow} misses of ${row.rated}`,
+        open: (row) => ({
+            href: videos({ tags: row.tagId, minRating: "4" }),
+            label: "Their 4–5★ videos",
+        }),
     },
     favoritesFew: {
         title: "Favourites in short supply",
@@ -310,6 +327,7 @@ const LIST_ORDER: InsightListKind[] = [
     "beloved",
     "hot",
     "ratedNotFavorite",
+    "hitAndMiss",
     "favoritesFew",
     "favoritesCold",
     "favoritesUnwatched",
@@ -579,7 +597,14 @@ const TagCards: React.FC<{ view: InsightsView }> = ({ view }) => (
     </>
 );
 
-const PairRow: React.FC<{ pair: InsightPairRow }> = ({ pair }) => (
+/**
+ * A pair's row. `figure` is what the card is about: the average on "rate highly", how often
+ * they are together on "together most".
+ */
+const PairRow: React.FC<{ pair: InsightPairRow; figure: (pair: InsightPairRow) => string }> = ({
+    pair,
+    figure,
+}) => (
     <Group gap="sm" wrap="nowrap" className={classes.row}>
         {/* Overlapped, as one pair; each heart on the pair's outer edge, where nothing covers it. */}
         <span className={classes.pairFaces}>
@@ -595,10 +620,67 @@ const PairRow: React.FC<{ pair: InsightPairRow }> = ({ pair }) => (
             {pair.a.name} & {pair.b.name}
         </Anchor>
         <Text size="sm" c="dimmed" className={classes.figure}>
-            {stars(pair.average)} · {pair.videos}
+            {figure(pair)}
         </Text>
     </Group>
 );
+
+const ratedPairFigure = (pair: InsightPairRow): string => `${stars(pair.average)} · ${pair.videos}`;
+
+const frequentPairFigure = (pair: InsightPairRow): string =>
+    `${number(pair.videos)} together · ${number(pair.rated)} rated`;
+
+/** A keyword's row: its name opens its videos at the end of the scale the card is about. */
+const KeywordRow: React.FC<{ row: InsightKeywordEntry; above: boolean }> = ({ row, above }) => (
+    <Group gap="sm" wrap="nowrap" className={classes.row}>
+        <Anchor
+            component={Link}
+            prefetch={false}
+            href={videos(
+                above ? { tags: row.tagId, minRating: "4" } : { tags: row.tagId, maxRating: "2" }
+            )}
+            className={classes.name}
+        >
+            {row.name}
+        </Anchor>
+        <Text size="sm" c="dimmed" className={classes.figure}>
+            {stars(row.average)} · {number(row.rated)} rated
+        </Text>
+    </Group>
+);
+
+const KeywordCards: React.FC<{ view: InsightsView }> = ({ view }) => {
+    const mean = averageRating(view.inventory.ratings);
+    const rule = (side: string): string =>
+        `At least ${INSIGHT_KEYWORD_MIN_RATED} rated, ${side} your average of ${stars(mean)}. Opens their ${side === "above" ? "4–5★" : "1–2★"} videos`;
+
+    return (
+        <>
+            {(["above", "below"] as const)
+                .filter((side) => view.keywords[side].length > 0)
+                .map((side) => (
+                    <Card
+                        key={side}
+                        eyebrow={facetLabelPlural("tag")}
+                        title={
+                            side === "above"
+                                ? "Rated above your average"
+                                : "Rated below your average"
+                        }
+                        rule={rule(side)}
+                    >
+                        <Unfolding
+                            id={`keywords-${side}`}
+                            rows={view.keywords[side]}
+                            render={(row) => (
+                                <KeywordRow key={row.tagId} row={row} above={side === "above"} />
+                            )}
+                        />
+                    </Card>
+                ))}
+        </>
+    );
+};
 
 const ItemCard: React.FC<{ list: InsightItemListKind; strip: InsightItemStrip }> = ({
     list,
@@ -1001,11 +1083,32 @@ export const InsightsPage: React.FC = () => {
                                         <PairRow
                                             key={`${pair.a.tagId}:${pair.b.tagId}`}
                                             pair={pair}
+                                            figure={ratedPairFigure}
                                         />
                                     )}
                                 />
                             </Card>
                         )}
+                        {view.frequentPairs.length > 0 && (
+                            <Card
+                                eyebrow={facetLabelPlural("performer")}
+                                title="Together most often"
+                                rule={`At least ${INSIGHT_PAIR_MIN_ITEMS} videos together, however you rate them`}
+                            >
+                                <Unfolding
+                                    id="frequentPairs"
+                                    rows={view.frequentPairs}
+                                    render={(pair) => (
+                                        <PairRow
+                                            key={`${pair.a.tagId}:${pair.b.tagId}`}
+                                            pair={pair}
+                                            figure={frequentPairFigure}
+                                        />
+                                    )}
+                                />
+                            </Card>
+                        )}
+                        <KeywordCards view={view} />
                         <BacklogCard view={view} />
                     </SimpleGrid>
 
