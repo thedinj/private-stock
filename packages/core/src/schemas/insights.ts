@@ -240,9 +240,15 @@ const tagRowListsShape = Object.fromEntries(
 export const insightTagRowListsSchema = z.object(tagRowListsShape);
 export type InsightTagRowLists = z.infer<typeof insightTagRowListsSchema>;
 
+/** Each half with its picture, and whether the person favourites them, as read now. */
+const pairHalfRowSchema = insightPairSchema.shape.a.extend({
+    pictureUrl: z.string().nullable(),
+    favorite: z.boolean(),
+});
+
 export const insightPairRowSchema = insightPairSchema.extend({
-    a: insightPairSchema.shape.a.extend({ pictureUrl: z.string().nullable() }),
-    b: insightPairSchema.shape.b.extend({ pictureUrl: z.string().nullable() }),
+    a: pairHalfRowSchema,
+    b: pairHalfRowSchema,
 });
 export type InsightPairRow = z.infer<typeof insightPairRowSchema>;
 
@@ -258,6 +264,16 @@ const itemStripsShape = Object.fromEntries(
     insightItemListKinds.map((list) => [list, insightItemStripSchema])
 ) as Record<InsightItemListKind, typeof insightItemStripSchema>;
 
+/** An entry the person put away, as the page lists it for bringing back. */
+export const insightDismissedRowSchema = z.object({
+    list: insightListKindSchema,
+    tagId: z.string(),
+    name: z.string(),
+    pictureUrl: z.string().nullable(),
+    favorite: z.boolean(),
+});
+export type InsightDismissedRow = z.infer<typeof insightDismissedRowSchema>;
+
 export const insightsViewSchema = z.object({
     inventory: insightInventorySchema,
     tags: z.object({
@@ -267,6 +283,8 @@ export const insightsViewSchema = z.object({
     items: z.object(itemStripsShape),
     backlog: insightBacklogSchema.extend({ cull: insightBacklogSchema.shape.cull.nullable() }),
     review: insightReviewSchema.nullable(),
+    /** Everything put away on a list, newest first, whether or not it would be on it now. */
+    dismissed: z.array(insightDismissedRowSchema),
 });
 export type InsightsView = z.infer<typeof insightsViewSchema>;
 

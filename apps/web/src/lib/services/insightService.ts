@@ -1,5 +1,7 @@
 import {
     type InsightDismissal,
+    type InsightDismissedRow,
+    type InsightListKind,
     type InsightItemListKind,
     type InsightItemStrip,
     type InsightTagEntry,
@@ -28,7 +30,8 @@ import { visibleTo } from "./tagService";
  * ratings and views, and the room's population as their libraries make it.
  *
  * What is narrowed here rather than in the worker:
- * - entries the person put away;
+ * - entries the person put away, which are listed apart for bringing back -- only those on a
+ *   tag this room shows, and only on a list that still exists;
  * - the cull (rated 1-2, with its size), only for someone who may delete;
  * - the Review queue lines, only for an administrator -- the worker writes them only for one,
  *   and the check is repeated so a scope taken away takes effect before the next pass;
@@ -83,12 +86,17 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
 
     const snapshot = parsed.data;
     const dismissed = insightRepo.dismissedKeys(auth.userId);
+    const kinds = new Set<string>(insightListKinds);
+    const putAway = insightRepo
+        .dismissals(auth.userId)
+        .filter((row) => kinds.has(row.list) && visibleTo(row, auth));
     const lists = [snapshot.tags.performer];
     const tagIds = new Set([
         ...lists.flatMap((byList) =>
             insightListKinds.flatMap((list) => byList[list].map((entry) => entry.tagId))
         ),
         ...snapshot.pairs.flatMap((pair) => [pair.a.tagId, pair.b.tagId]),
+        ...putAway.map((row) => row.tagId),
     ]);
     const mediaIds = [
         ...new Set(insightItemListKinds.flatMap((list) => snapshot.items[list].mediaIds)),
@@ -118,8 +126,16 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
             },
             pairs: snapshot.pairs.map((pair) => ({
                 ...pair,
-                a: { ...pair.a, pictureUrl: picture(pair.a.tagId) },
-                b: { ...pair.b, pictureUrl: picture(pair.b.tagId) },
+                a: {
+                    ...pair.a,
+                    pictureUrl: picture(pair.a.tagId),
+                    favorite: favorites(pair.a.tagId),
+                },
+                b: {
+                    ...pair.b,
+                    pictureUrl: picture(pair.b.tagId),
+                    favorite: favorites(pair.b.tagId),
+                },
             })),
             items: Object.fromEntries(
                 insightItemListKinds.map((list): [InsightItemListKind, InsightItemStrip] => {
@@ -140,6 +156,13 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
                 cull: auth.scopes.includes("delete") ? snapshot.backlog.cull : null,
             },
             review: auth.scopes.includes("admin") ? snapshot.review : null,
+            dismissed: putAway.map((row): InsightDismissedRow => ({
+                list: row.list as InsightListKind,
+                tagId: row.tagId,
+                name: row.name,
+                pictureUrl: picture(row.tagId),
+                favorite: favorites(row.tagId),
+            })),
         },
     };
 };

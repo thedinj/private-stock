@@ -43,6 +43,53 @@
     font-weight: 500;
 }
 
+// A performer's picture, and the heart on its lower edge when they are a favourite. Oxblood, as
+// every heart is (FavoriteToggle), ringed in the card's colour so it reads over any photo.
+.face {
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-flex;
+}
+
+.faceHeart {
+    position: absolute;
+    bottom: -3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--mantine-color-oxblood-4);
+    background: var(--ps-surface);
+    box-shadow: 0 0 0 1px var(--ps-hairline);
+    pointer-events: none;
+
+    &[data-side="right"] {
+        right: -3px;
+    }
+
+    &[data-side="left"] {
+        left: -3px;
+    }
+}
+
+// Two faces overlapped into one pair, as Mantine's Avatar.Group draws them: the second over the
+// first, ringed in the card's colour so the edge between them reads.
+.pairFaces {
+    display: inline-flex;
+    flex: 0 0 auto;
+
+    .face + .face {
+        margin-left: -10px;
+    }
+
+    .faceAvatar {
+        box-shadow: 0 0 0 2px var(--ps-surface);
+    }
+}
+
 .figure {
     flex: 0 0 auto;
     font-variant-numeric: tabular-nums;

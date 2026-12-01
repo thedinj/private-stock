@@ -11,6 +11,7 @@ import {
     Button,
     Group,
     Menu,
+    Modal,
     Paper,
     Progress,
     SimpleGrid,
@@ -35,6 +36,7 @@ import {
     INSIGHT_PAIR_MIN_ITEMS,
     INSIGHT_RISING_OUTSIDE,
     INSIGHT_WATCHED_OFTEN,
+    type InsightDismissedRow,
     type InsightItemListKind,
     type InsightItemStrip,
     type InsightListKind,
@@ -51,7 +53,12 @@ import { EmptyState } from "@/components/shell/EmptyState";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { roomKey } from "@/lib/activeDomain";
-import { useDismissInsight, useInsights, useRefreshInsights } from "@/lib/api/insights";
+import {
+    useBringBackInsight,
+    useDismissInsight,
+    useInsights,
+    useRefreshInsights,
+} from "@/lib/api/insights";
 import { useTagFavorite } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
@@ -388,6 +395,44 @@ const Heart: React.FC<{ tagId: string; name: string; stored: boolean }> = ({
     );
 };
 
+/**
+ * A performer's round picture, with a small heart on its lower edge when the person favourites
+ * them -- the performer as a whole, not anything about the list they are on. Read as the page
+ * was last fetched; a heart pressed on the page reaches it with the refetch that follows.
+ * `side` puts the heart on the left, for the first of a pair, whose right edge the second covers.
+ */
+const Face: React.FC<{ src: string | null; favorite: boolean; side?: "left" | "right" }> = ({
+    src,
+    favorite,
+    side = "right",
+}) => (
+    <span className={classes.face}>
+        <Avatar src={src} alt="" radius="xl" size={32} className={classes.faceAvatar} />
+        {favorite && (
+            <span
+                className={classes.faceHeart}
+                data-side={side}
+                aria-label="A favourite"
+                role="img"
+            >
+                ♥
+            </span>
+        )}
+    </span>
+);
+
+/**
+ * The cards whose rows the heart would say nothing on: every entry on the three Favourites
+ * cards is a favourite by definition, and "Rated highly, not a favourite" carries the heart
+ * button itself, which already says it.
+ */
+const HEART_SAYS_NOTHING: ReadonlySet<InsightListKind> = new Set([
+    "ratedNotFavorite",
+    "favoritesFew",
+    "favoritesCold",
+    "favoritesUnwatched",
+]);
+
 const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, list }) => {
     const dismiss = useDismissInsight();
     const spec = LISTS[list];
@@ -395,7 +440,7 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
 
     return (
         <Group gap="sm" wrap="nowrap" className={classes.row}>
-            <Avatar src={row.pictureUrl} alt="" radius="xl" size={32} />
+            <Face src={row.pictureUrl} favorite={row.favorite && !HEART_SAYS_NOTHING.has(list)} />
             <Anchor
                 component={Link}
                 prefetch={false}
@@ -434,7 +479,7 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
                         Their page
                     </Menu.Item>
                     <Menu.Divider />
-                    <Menu.Item onClick={() => dismiss.mutate({ list, tagId: row.tagId })}>
+                    <Menu.Item onClick={() => dismiss.mutate({ list, row })}>
                         Not interested
                     </Menu.Item>
                 </Menu.Dropdown>
@@ -536,10 +581,11 @@ const TagCards: React.FC<{ view: InsightsView }> = ({ view }) => (
 
 const PairRow: React.FC<{ pair: InsightPairRow }> = ({ pair }) => (
     <Group gap="sm" wrap="nowrap" className={classes.row}>
-        <Avatar.Group spacing="sm">
-            <Avatar src={pair.a.pictureUrl} alt="" radius="xl" size={32} />
-            <Avatar src={pair.b.pictureUrl} alt="" radius="xl" size={32} />
-        </Avatar.Group>
+        {/* Overlapped, as one pair; each heart on the pair's outer edge, where nothing covers it. */}
+        <span className={classes.pairFaces}>
+            <Face src={pair.a.pictureUrl} favorite={pair.a.favorite} side="left" />
+            <Face src={pair.b.pictureUrl} favorite={pair.b.favorite} />
+        </span>
         <Anchor
             component={Link}
             prefetch={false}
@@ -820,6 +866,74 @@ const Headline: React.FC<{ view: InsightsView }> = ({ view }) => {
     );
 };
 
+/**
+ * Everything put away, grouped by list, each with "Bring back" (§14i). A list of its own rather
+ * than greyed rows on each card: an entry put away may no longer qualify for its card, and a
+ * card whose every entry was put away is not drawn at all.
+ */
+const PutAway: React.FC<{ rows: InsightDismissedRow[] }> = ({ rows }) => {
+    const [opened, setOpened] = useState(false);
+    const bringBack = useBringBackInsight();
+
+    if (rows.length === 0 && !opened) return null;
+
+    const groups = LIST_ORDER.map((list) => ({
+        list,
+        rows: rows.filter((row) => row.list === list),
+    })).filter((group) => group.rows.length > 0);
+
+    return (
+        <>
+            <Button
+                variant="subtle"
+                color="gray"
+                size="compact-sm"
+                onClick={() => setOpened(true)}
+                disabled={rows.length === 0}
+            >
+                Put away ({number(rows.length)})
+            </Button>
+            <Modal opened={opened} onClose={() => setOpened(false)} title="Put away" centered>
+                <Stack gap="md">
+                    <Text size="sm" c="dimmed">
+                        What you marked “Not interested”. Bring one back and it returns to its list,
+                        if it still belongs there.
+                    </Text>
+                    {groups.length === 0 && <Text size="sm">Nothing put away.</Text>}
+                    {groups.map((group) => (
+                        <Stack key={group.list} gap={2}>
+                            <span className={classes.eyebrow}>{LISTS[group.list].title}</span>
+                            {group.rows.map((row) => (
+                                <Group
+                                    key={row.tagId}
+                                    gap="sm"
+                                    wrap="nowrap"
+                                    className={classes.row}
+                                >
+                                    <Face src={row.pictureUrl} favorite={row.favorite} />
+                                    <Text size="sm" className={classes.name}>
+                                        {row.name}
+                                    </Text>
+                                    <Button
+                                        variant="subtle"
+                                        color="brass"
+                                        size="compact-sm"
+                                        onClick={() =>
+                                            bringBack.mutate({ list: group.list, tagId: row.tagId })
+                                        }
+                                    >
+                                        Bring back
+                                    </Button>
+                                </Group>
+                            ))}
+                        </Stack>
+                    ))}
+                </Stack>
+            </Modal>
+        </>
+    );
+};
+
 // --- The page ---------------------------------------------------------------------------------
 
 export const InsightsPage: React.FC = () => {
@@ -845,6 +959,7 @@ export const InsightsPage: React.FC = () => {
             >
                 Refresh
             </Button>
+            {data?.insights && <PutAway rows={data.insights.dismissed} />}
         </Group>
     );
 

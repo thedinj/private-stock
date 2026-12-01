@@ -341,4 +341,15 @@ describe("snapshots and dismissals", () => {
 
         expect(insightRepo.dismissedKeys("u1")).toEqual(new Set());
     });
+
+    it("lists what was put away with the tag's name and room, for bringing back", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+
+        insightRepo.dismiss("u1", "lowRated", jane);
+
+        expect(insightRepo.dismissals("u1")).toEqual([
+            { list: "lowRated", tagId: jane, name: "Jane", ownerId: null, domain: "cellar" },
+        ]);
+        expect(insightRepo.dismissals("u2")).toEqual([]);
+    });
 });

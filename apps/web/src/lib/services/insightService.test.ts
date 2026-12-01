@@ -32,6 +32,20 @@ vi.mock("@private-stock/db", () => ({
     insightRepo: {
         findSnapshot: () => stored,
         dismissedKeys: () => dismissed,
+        // Every put-away entry, as the join would give it: name and room from the tag.
+        dismissals: () =>
+            [...dismissed].map((key) => {
+                const [list = "", tagId = ""] = key.split(":");
+                const tag = tags.get(tagId);
+
+                return {
+                    list,
+                    tagId,
+                    name: tagId,
+                    ownerId: tag?.ownerId ?? null,
+                    domain: tag?.domain ?? "cellar",
+                };
+            }),
         dismiss: (_userId: string, list: string, tagId: string) =>
             dismissed.add(`${list}:${tagId}`),
         undismiss: (_userId: string, list: string, tagId: string) =>
@@ -198,6 +212,23 @@ describe("getInsights", () => {
         expect(names).toEqual(["joan"]);
     });
 
+    it("lists what was put away in this room, with pictures, for bringing back", () => {
+        dismissed.add("ratedNotFavorite:jane");
+        dismissed.add("lowRated:gamer");
+        // A list that no longer exists is not offered back.
+        dismissed.add("mostWatched:jane");
+
+        expect(getInsights(auth()).insights?.dismissed).toEqual([
+            {
+                list: "ratedNotFavorite",
+                tagId: "jane",
+                name: "jane",
+                pictureUrl: "/pic/jane",
+                favorite: false,
+            },
+        ]);
+    });
+
     it("shows a heart pressed since the pass, and each tag's picture", () => {
         favorites.add("joan");
 
@@ -213,6 +244,14 @@ describe("getInsights", () => {
         const pair = getInsights(auth()).insights?.pairs[0];
 
         expect([pair?.a.pictureUrl, pair?.b.pictureUrl]).toEqual(["/pic/jane", "/pic/joan"]);
+    });
+
+    it("says which half of a pair is a favourite, as read now", () => {
+        favorites.add("joan");
+
+        const pair = getInsights(auth()).insights?.pairs[0];
+
+        expect([pair?.a.favorite, pair?.b.favorite]).toEqual([false, true]);
     });
 
     it("shows an item list's tiles in order, leaving out items gone since the pass", () => {

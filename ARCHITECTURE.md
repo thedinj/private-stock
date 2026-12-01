@@ -11406,7 +11406,12 @@ the patterns in their own ratings by performer, and the organising backlog. Aske
 2026-11-30; shaped by an interview and a round of clickable mockups the same day, which chose
 **the wall**: the room's figures in a strip across the top, then a grid of cards, one insight
 each, showing the first five entries and "See all" to unfold the rest in place. Performers are
-round avatars beside a name; every entry's ⋯ menu holds its links and "Not interested". The
+round avatars beside a name, with a small oxblood heart on the avatar's edge when the performer
+is one of your favourites (2026-12-01); every entry's ⋯ menu holds its links and "Not
+interested". The heart is left off where it would say nothing: on the three Favourites cards,
+where everyone is a favourite, and on "Rated highly, not a favourite", whose heart button says
+it already. A pair keeps its two avatars overlapped, so it reads as one pair, and puts each
+heart on the pair's outer edge, where the other avatar cannot cover it. The
 almanac (sentences), the deck (one entry at a time) and the ledger (a sortable table) were the
 other three directions offered. Thresholds are stated on each card.
 
@@ -11487,6 +11492,13 @@ still count everything: they open nothing.
 Any entry on a taste list can be **put away** (`InsightDismissal`, per person, per list): "I know,
 and I am not hearting them". Per list, so a performer put away from "rated highly" can still be
 "gone cold".
+
+**What was put away can be brought back** (2026-12-01): "Put away (n)" beside Refresh opens
+everything put away in this room, grouped by list, each with "Bring back". It is a list of its own
+rather than greyed rows on each card. An entry put away may no longer qualify for its card, and a
+card whose entries were all put away is not drawn at all, so there would be nowhere to show them.
+Brought back, an entry returns to its list on the next read, if it still qualifies. Entries on a
+list that has since been dropped are not offered.
 
 A card unfolded with "See all" **stays unfolded for the tab** (`sessionStorage`, per room) until
 "Show fewer" (2026-11-30). Every card is worked by leaving the page, and coming back found it

@@ -416,6 +416,29 @@ export const dismissedKeys = (userId: string): Set<string> =>
             .all(userId) as string[]
     );
 
+export interface DismissalRow {
+    list: string;
+    tagId: string;
+    name: string;
+    ownerId: string | null;
+    domain: string;
+}
+
+/**
+ * Every entry this person put away, with the tag's name and where it lives, newest first: what
+ * the page lists for bringing back. The caller decides which tags this room may show.
+ */
+export const dismissals = (userId: string): DismissalRow[] =>
+    db
+        .prepare(
+            `SELECT d."list", d."tagId", t."name", t."ownerId", t."domain"
+               FROM "InsightDismissal" d
+               JOIN "Tag" t ON t."id" = d."tagId"
+              WHERE d."userId" = ?
+              ORDER BY d."createdAt" DESC, t."name"`
+        )
+        .all(userId) as DismissalRow[];
+
 export const dismiss = (userId: string, list: string, tagId: string): void => {
     db.prepare(
         `INSERT OR IGNORE INTO "InsightDismissal" ("userId", "list", "tagId") VALUES (?, ?, ?)`
