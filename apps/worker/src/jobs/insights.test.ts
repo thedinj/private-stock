@@ -141,6 +141,8 @@ describe("sumTagStats", () => {
         recentClips: 0,
         recentCaptures: 0,
         recentListed: 0,
+        recentRatedHigh: 0,
+        recentHearted: 0,
         lastViewedAt: null,
     });
 

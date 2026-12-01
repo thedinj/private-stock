@@ -68,6 +68,9 @@ const affectionShape = {
     recentClips: z.number(),
     recentCaptures: z.number(),
     recentListed: z.number(),
+    /** Videos given 4-5★, and hearted, in that time (`ratedAt`, `favoritedAt`). */
+    recentRatedHigh: z.number(),
+    recentHearted: z.number(),
 };
 
 /** One tag's figures for one person, as the worker counts them before ranking. */
@@ -269,7 +272,7 @@ export const insightReviewSchema = z.object({
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 8;
+export const INSIGHT_SNAPSHOT_VERSION = 9;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),

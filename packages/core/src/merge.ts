@@ -25,7 +25,11 @@ export const NOTE_MAX_LENGTH = 2000;
 /** One viewer's record of one item — the mergeable half of `UserMedia`. */
 export interface UserOverlay {
     rating: number | null;
+    /** When the rating was given; null with it. */
+    ratedAt: string | null;
     favorite: boolean;
+    /** When the heart went on; null with it. */
+    favoritedAt: string | null;
     hidden: boolean;
     viewCount: number;
     /** ISO-ish SQLite datetime, or null if never opened. */
@@ -36,7 +40,9 @@ export interface UserOverlay {
 
 export const EMPTY_OVERLAY: UserOverlay = {
     rating: null,
+    ratedAt: null,
     favorite: false,
+    favoritedAt: null,
     hidden: false,
     viewCount: 0,
     lastViewedAt: null,
@@ -58,6 +64,20 @@ const earliest = (a: string | null, b: string | null): string | null => {
     if (!b) return a;
 
     return a <= b ? a : b;
+};
+
+/**
+ * The date of the rating that won: the higher one's, or the earlier of two equal ones -- the
+ * date stays with the opinion it records.
+ */
+const ratedAtOf = (a: UserOverlay, b: UserOverlay): string | null => {
+    const ra = a.rating ?? 0;
+    const rb = b.rating ?? 0;
+
+    if (ra === 0 && rb === 0) return null;
+    if (ra !== rb) return ra > rb ? a.ratedAt : b.ratedAt;
+
+    return earliest(a.ratedAt, b.ratedAt);
 };
 
 /**
@@ -99,8 +119,10 @@ export const mergeNotes = (heir: string | null, departing: string | null): strin
  *   what the library thinks of what is left. "Whichever was edited last" was the alternative
  *   and it cannot be implemented honestly: `updatedAt` is per row, so it cannot say whether
  *   the rating or the note was the thing edited.
+ *   Its date comes with it: the higher rating's, or the earlier of two equal ones.
  * - **Favourite — either.** Un-favouriting something as a side effect of a delete would be a
- *   loss, and there is no reading under which deleting a copy means you like it less.
+ *   loss, and there is no reading under which deleting a copy means you like it less. Dated by
+ *   the earlier heart.
  * - **Hidden — the heir's own, never inherited.** This is the one field that does not flow,
  *   and the asymmetry is the point: hiding is a statement about a row in your grid, not about
  *   the content, and the commonest reason to hide something is that it is a duplicate you did
@@ -125,7 +147,12 @@ export const mergeNotes = (heir: string | null, departing: string | null): strin
 export const mergeOverlay = (heir: UserOverlay, departing: UserOverlay): UserOverlay => {
     return {
         rating: Math.max(heir.rating ?? 0, departing.rating ?? 0) || null,
+        ratedAt: ratedAtOf(heir, departing),
         favorite: heir.favorite || departing.favorite,
+        favoritedAt: earliest(
+            heir.favorite ? heir.favoritedAt : null,
+            departing.favorite ? departing.favoritedAt : null
+        ),
         hidden: heir.hidden,
         viewCount: Math.max(heir.viewCount, departing.viewCount),
         lastViewedAt: latest(heir.lastViewedAt, departing.lastViewedAt),
@@ -137,7 +164,9 @@ export const mergeOverlay = (heir: UserOverlay, departing: UserOverlay): UserOve
 /** Whether merging would change anything, so an untouched copy costs no write. */
 export const overlayEquals = (a: UserOverlay, b: UserOverlay): boolean =>
     a.rating === b.rating &&
+    a.ratedAt === b.ratedAt &&
     a.favorite === b.favorite &&
+    a.favoritedAt === b.favoritedAt &&
     a.hidden === b.hidden &&
     a.viewCount === b.viewCount &&
     a.lastViewedAt === b.lastViewedAt &&

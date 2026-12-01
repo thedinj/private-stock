@@ -38,7 +38,9 @@ const candidate = (mediaId: string, pixels: number): KeepCandidate => ({
 const overlay = (userId: string, fields: Partial<UserOverlay>): OverlayRow => ({
     userId,
     rating: null,
+    ratedAt: null,
     favorite: false,
+    favoritedAt: null,
     hidden: false,
     viewCount: 0,
     lastViewedAt: null,

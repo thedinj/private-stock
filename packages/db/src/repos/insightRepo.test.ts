@@ -58,7 +58,8 @@ const mark = (
         patch.user ?? "u1",
         mediaId,
         patch.rating ?? null,
-        patch.watched ? "2026-11-01 10:00:00" : null,
+        // A rating stamps `watchedAt` (`WATCHED`), as `setRating` does.
+        patch.watched || patch.rating ? "2026-11-01 10:00:00" : null,
         patch.watched ? "2026-11-01 10:00:00" : null,
         patch.views ?? 0,
         patch.hidden ? 1 : null
@@ -182,12 +183,20 @@ describe("tagStats", () => {
              INSERT INTO "Reel" ("id", "ownerId", "domain", "name", "updatedAt")
              VALUES ('rl', 'u1', 'cellar', 'Reel', CURRENT_TIMESTAMP);
              INSERT INTO "ReelItem" ("id", "reelId", "clipId", "position", "addedAt")
-             VALUES ('ri', 'rl', 'c2', 0, ${old});`
+             VALUES ('ri', 'rl', 'c2', 0, ${old});
+             UPDATE "UserMedia" SET "rating" = 5, "ratedAt" = ${recent}, "favoritedAt" = ${recent}
+              WHERE "mediaId" = 'v1';
+             INSERT INTO "UserMedia" ("userId", "mediaId", "rating", "ratedAt", "watchedAt",
+                                      "favorite", "favoritedAt", "updatedAt")
+             VALUES ('u1', 'v2', 4, ${old}, ${old}, 1, ${old}, CURRENT_TIMESTAMP);`
         );
 
-        // Another person's clip is theirs, and dated work only counts as recent inside the window.
+        // Another person's clip is theirs, and dated work only counts as recent inside the window
+        // -- a rating and a heart by their own dates.
         expect(insightRepo.tagStats(VIEWER, "cellar")[0]).toMatchObject({
-            hearted: 1,
+            recentRatedHigh: 1,
+            recentHearted: 1,
+            hearted: 2,
             clips: 2,
             captures: 1,
             listed: 2,

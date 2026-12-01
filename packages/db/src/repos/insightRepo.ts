@@ -107,6 +107,9 @@ export const tagStats = (viewer: InsightViewer, domain: string): TagStatRow[] =>
                     ${videoSum(`w."recentClips"`)} AS "recentClips",
                     ${videoSum(`w."recentCaptures"`)} AS "recentCaptures",
                     ${videoSum(`w."recentListed"`)} AS "recentListed",
+                    ${videoSum(`um."rating" >= 4 AND um."ratedAt" >= ${HOT_SINCE}`)}
+                        AS "recentRatedHigh",
+                    ${videoSum(`um."favoritedAt" >= ${HOT_SINCE}`)} AS "recentHearted",
                     max(CASE WHEN m."kind" = 'video' THEN um."lastViewedAt" END) AS "lastViewedAt"
                FROM "Tag" t
                JOIN "MediaTag" mt ON mt."tagId" = t."id" AND mt."userId" IS NULL

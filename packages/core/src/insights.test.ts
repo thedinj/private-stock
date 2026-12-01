@@ -46,6 +46,8 @@ const stat = (tagId: string, patch: Partial<InsightTagStat> = {}): InsightTagSta
     recentClips: 0,
     recentCaptures: 0,
     recentListed: 0,
+    recentRatedHigh: 0,
+    recentHearted: 0,
     lastViewedAt: "2026-11-29 12:00:00",
     mentions: 0,
     ...patch,

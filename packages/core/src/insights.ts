@@ -112,16 +112,20 @@ export const INSIGHT_BELOVED_POINTS = {
 } as const;
 
 /**
- * The same for "Hot right now", over `INSIGHT_HOT_DAYS`. Only what carries a date: a rating has
- * none, so it cannot say when you were into someone. A video counts once however often it was
- * watched -- `lastViewedAt` keeps only the latest -- which measures how much of them you are
- * watching rather than how often you replay one.
+ * The same for "Hot right now", over `INSIGHT_HOT_DAYS`. Only what carries a date. A video counts
+ * once however often it was watched -- `lastViewedAt` keeps only the latest -- which measures how
+ * much of them you are watching rather than how often you replay one. A 4-5★ rating or a heart
+ * given in the window scores on top, by the date of the one that stands (`ratedAt`,
+ * `favoritedAt`, since 2026-12-01); ratings from before then are dated by the row's last change,
+ * and the bulk of them fell long outside the window.
  */
 export const INSIGHT_HOT_POINTS = {
     recentWatched: 1,
     recentClips: 3,
     recentCaptures: 1,
     recentListed: 2,
+    recentRatedHigh: 1,
+    recentHearted: 2,
 } as const;
 
 /** Points a performer needs to be on each list, so one stray clip is not a passion. */
@@ -172,6 +176,8 @@ const entryOf = (stat: InsightTagStat): InsightTagEntry => ({
     recentClips: stat.recentClips,
     recentCaptures: stat.recentCaptures,
     recentListed: stat.recentListed,
+    recentRatedHigh: stat.recentRatedHigh,
+    recentHearted: stat.recentHearted,
     beloved: belovedScore(stat),
     hot: hotScore(stat),
     rising: false,

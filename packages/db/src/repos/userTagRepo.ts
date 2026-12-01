@@ -8,14 +8,21 @@ import { db } from "../db.js";
  * Visibility is not decided here -- the service checks the tag is one the viewer can see.
  */
 
+/** Hearts a tag or takes the heart off; `favoritedAt` is when the heart that stands went on. */
 // Booleans are 1 or NULL, never 0 — the partial index depends on it.
 export const setFavorite = (userId: string, tagId: string, favorite: boolean): void => {
     db.prepare(
-        `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "updatedAt")
-         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+        `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "favoritedAt", "updatedAt")
+         VALUES (:userId, :tagId, :favorite,
+                 CASE WHEN :favorite IS NOT NULL THEN CURRENT_TIMESTAMP END, CURRENT_TIMESTAMP)
          ON CONFLICT("userId", "tagId")
-         DO UPDATE SET "favorite" = excluded."favorite", "updatedAt" = CURRENT_TIMESTAMP`
-    ).run(userId, tagId, favorite ? 1 : null);
+         DO UPDATE SET "favoritedAt" = CASE
+                           WHEN excluded."favorite" IS NULL THEN NULL
+                           ELSE coalesce("UserTag"."favoritedAt", excluded."favoritedAt")
+                       END,
+                       "favorite" = excluded."favorite",
+                       "updatedAt" = CURRENT_TIMESTAMP`
+    ).run({ userId, tagId, favorite: favorite ? 1 : null });
 };
 
 export const isFavorite = (userId: string, tagId: string): boolean =>

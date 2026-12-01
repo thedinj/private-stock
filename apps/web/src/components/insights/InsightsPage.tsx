@@ -294,7 +294,9 @@ const LISTS: Record<
             `Last ${INSIGHT_HOT_DAYS} days: ${INSIGHT_HOT_POINTS.recentWatched} point a video ` +
             `watched, ${INSIGHT_HOT_POINTS.recentClips} a clip, ` +
             `${INSIGHT_HOT_POINTS.recentCaptures} a capture, ` +
-            `${INSIGHT_HOT_POINTS.recentListed} a playlist or reel addition; ` +
+            `${INSIGHT_HOT_POINTS.recentListed} a playlist or reel addition, ` +
+            `${INSIGHT_HOT_POINTS.recentRatedHigh} a 4-5★ rating, ` +
+            `${INSIGHT_HOT_POINTS.recentHearted} a heart; ` +
             `${INSIGHT_HOT_MIN} to appear. New: not in your top ${INSIGHT_RISING_OUTSIDE} most beloved`,
         figure: (row) => {
             const p = INSIGHT_HOT_POINTS;
@@ -315,6 +317,16 @@ const LISTS: Record<
                     row.recentListed,
                     row.recentListed * p.recentListed,
                     `${number(row.recentListed)} added`,
+                ],
+                [
+                    row.recentRatedHigh,
+                    row.recentRatedHigh * p.recentRatedHigh,
+                    `${number(row.recentRatedHigh)} rated 4-5★`,
+                ],
+                [
+                    row.recentHearted,
+                    row.recentHearted * p.recentHearted,
+                    `${number(row.recentHearted)} hearted`,
                 ],
             ]);
         },

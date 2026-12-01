@@ -12,18 +12,20 @@ import { db } from "../db.js";
 /**
  * Whether the viewer has watched the item, as a condition on their `UserMedia` row `um` (§14b).
  *
- * Thirty seconds of playback -- `watchedAt`, which the player sets -- **or a rating**. Rating
- * something is a judgement, and nobody judges what they have not seen; the rule leaves the
- * rating alone rather than stamping `watchedAt` beside it, so no path that rates (the viewer,
- * tasting, the TV, a merge) has to remember to, and every rating made before the rule counts
- * without a backfill. Not a favourite: a heart is toggled far more lightly than a rating is
- * cleared, and an item that went unwatched when its heart came off would read as a bug.
+ * Thirty seconds of playback **or a rating**, and both land in `watchedAt`: the player sets it,
+ * and so does `setRating` when it is empty -- nobody judges what they have not seen. Until
+ * 2026-12-01 the rating was read beside the column instead, which left every item rated without
+ * playing it watched but with no date; the `designation_dates` migration stamped those. Every
+ * rating goes through `setRating` or `writeOverlay` (a merge, whose rated sides already carry a
+ * date), so nothing else has to remember to. Not a favourite: a heart is toggled far more lightly
+ * than a rating is cleared, and an item that went unwatched when its heart came off would read as
+ * a bug.
  *
- * True for a missing row is impossible -- both columns are NULL through a LEFT JOIN -- so it is
- * safe on the grid's optional join. The only test of "watched" anywhere: a bare `"watchedAt"
- * IS [NOT] NULL` outside this file means the old rule, and `watchedRule.test.ts` fails on one.
+ * False for a missing row -- the column is NULL through a LEFT JOIN -- so it is safe on the grid's
+ * optional join. Kept as the one test of "watched" anywhere, so the rule can move again in one
+ * place; `watchedRule.test.ts` fails on a bare `"watchedAt" IS [NOT] NULL` outside this file.
  */
-export const WATCHED = `(um."watchedAt" IS NOT NULL OR um."rating" IS NOT NULL)`;
+export const WATCHED = `(um."watchedAt" IS NOT NULL)`;
 
 const ensureRow = (userId: string, mediaId: string): void => {
     db.prepare(
@@ -33,21 +35,49 @@ const ensureRow = (userId: string, mediaId: string): void => {
     ).run(userId, mediaId);
 };
 
+/**
+ * Rates an item, or takes the rating back (null).
+ *
+ * `ratedAt` is the date of the rating that stands: a different rating moves it, the same one
+ * again leaves it, and clearing clears it. A rating also stamps `watchedAt` when it is empty
+ * (`WATCHED`), with the same moment -- which is how taking it back knows the mark was the
+ * rating's: `watchedAt = ratedAt` goes with it, so a rating given by mistake on something never
+ * played leaves it unwatched again, and one given after playing leaves the playback's date.
+ */
 export const setRating = (userId: string, mediaId: string, rating: number | null): void => {
     ensureRow(userId, mediaId);
     db.prepare(
-        `UPDATE "UserMedia" SET "rating" = ?, "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "userId" = ? AND "mediaId" = ?`
-    ).run(rating, userId, mediaId);
+        `UPDATE "UserMedia"
+            SET "watchedAt" = CASE
+                    WHEN :rating IS NOT NULL THEN coalesce("watchedAt", CURRENT_TIMESTAMP)
+                    WHEN "watchedAt" = "ratedAt" THEN NULL
+                    ELSE "watchedAt"
+                END,
+                "ratedAt" = CASE
+                    WHEN :rating IS NULL THEN NULL
+                    WHEN "rating" IS :rating THEN "ratedAt"
+                    ELSE CURRENT_TIMESTAMP
+                END,
+                "rating" = :rating,
+                "updatedAt" = CURRENT_TIMESTAMP
+          WHERE "userId" = :userId AND "mediaId" = :mediaId`
+    ).run({ rating, userId, mediaId });
 };
 
+/** Hearts an item or takes the heart off; `favoritedAt` is when the heart that stands went on. */
 // Booleans are 1 or NULL, never 0 — the partial indexes depend on it.
 export const setFavorite = (userId: string, mediaId: string, favorite: boolean): void => {
     ensureRow(userId, mediaId);
     db.prepare(
-        `UPDATE "UserMedia" SET "favorite" = ?, "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "userId" = ? AND "mediaId" = ?`
-    ).run(favorite ? 1 : null, userId, mediaId);
+        `UPDATE "UserMedia"
+            SET "favoritedAt" = CASE
+                    WHEN :favorite IS NULL THEN NULL
+                    ELSE coalesce("favoritedAt", CURRENT_TIMESTAMP)
+                END,
+                "favorite" = :favorite,
+                "updatedAt" = CURRENT_TIMESTAMP
+          WHERE "userId" = :userId AND "mediaId" = :mediaId`
+    ).run({ favorite: favorite ? 1 : null, userId, mediaId });
 };
 
 export const setHidden = (userId: string, mediaId: string, hidden: boolean): void => {
@@ -65,14 +95,16 @@ export const setHidden = (userId: string, mediaId: string, hidden: boolean): voi
  * something derived from `viewCount`: that is free, and it cannot be corrected. Being unable to say "yes, I have seen this" is the failure that
  * matters, and it is the one a derivation cannot fix.
  *
- * Clearing it does not unwatch a rated item: `WATCHED` counts the rating as well, and a
+ * Clearing it does not unwatch a rated item: the mark goes back to the rating's date, since a
  * rating is a judgement made on purpose rather than a guess to correct.
  */
+const UNWATCHED_UNLESS_RATED = `CASE WHEN "rating" IS NOT NULL THEN "ratedAt" END`;
+
 export const setWatched = (userId: string, mediaId: string, watched: boolean): void => {
     ensureRow(userId, mediaId);
     db.prepare(
         `UPDATE "UserMedia"
-            SET "watchedAt" = ${watched ? "CURRENT_TIMESTAMP" : "NULL"},
+            SET "watchedAt" = ${watched ? "CURRENT_TIMESTAMP" : UNWATCHED_UNLESS_RATED},
                 "updatedAt" = CURRENT_TIMESTAMP
           WHERE "userId" = ? AND "mediaId" = ?`
     ).run(userId, mediaId);
@@ -161,14 +193,16 @@ export const listOverlays = (mediaId: string): OverlayRow[] =>
     (
         db
             .prepare(
-                `SELECT "userId", "rating", "favorite", "hidden", "viewCount",
-                        "lastViewedAt", "watchedAt", "note"
+                `SELECT "userId", "rating", "ratedAt", "favorite", "favoritedAt", "hidden",
+                        "viewCount", "lastViewedAt", "watchedAt", "note"
                    FROM "UserMedia" WHERE "mediaId" = ?`
             )
             .all(mediaId) as {
             userId: string;
             rating: number | null;
+            ratedAt: string | null;
             favorite: number | null;
+            favoritedAt: string | null;
             hidden: number | null;
             viewCount: number;
             lastViewedAt: string | null;
@@ -188,13 +222,15 @@ export const writeOverlay = (userId: string, mediaId: string, overlay: UserOverl
     ensureRow(userId, mediaId);
     db.prepare(
         `UPDATE "UserMedia"
-            SET "rating" = ?, "favorite" = ?, "hidden" = ?, "viewCount" = ?,
-                "lastViewedAt" = ?, "watchedAt" = ?, "note" = ?,
+            SET "rating" = ?, "ratedAt" = ?, "favorite" = ?, "favoritedAt" = ?, "hidden" = ?,
+                "viewCount" = ?, "lastViewedAt" = ?, "watchedAt" = ?, "note" = ?,
                 "updatedAt" = CURRENT_TIMESTAMP
           WHERE "userId" = ? AND "mediaId" = ?`
     ).run(
         overlay.rating,
+        overlay.ratedAt,
         overlay.favorite ? 1 : null,
+        overlay.favoritedAt,
         overlay.hidden ? 1 : null,
         overlay.viewCount,
         overlay.lastViewedAt,

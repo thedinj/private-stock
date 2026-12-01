@@ -590,8 +590,8 @@ describe("watched", () => {
         const rated = addItem(1, { title: "Rated", durationMs: 1, size: 1 });
         const hearted = addItem(2, { title: "Hearted", durationMs: 1, size: 1 });
 
-        // A rating is a judgement, and nobody judges what they have not seen (§14b). Read from
-        // the rating itself rather than stamped beside it, so `watchedAt` stays untouched.
+        // A rating is a judgement, and nobody judges what they have not seen (§14b): it stamps
+        // `watchedAt` when that is empty.
         userMediaRepo.setRating(USER, rated, 3);
         userMediaRepo.setFavorite(USER, hearted, true);
 
@@ -603,9 +603,61 @@ describe("watched", () => {
         expect(mediaRepo.findDetail(rated, USER, [ROOT])?.watched).toBe(1);
         expect(mediaRepo.findDetail(hearted, USER, [ROOT])?.watched).toBe(0);
 
-        // Derived, so taking the rating back takes the mark with it when nothing played.
+        // The mark was the rating's -- nothing played -- so taking the rating back takes it too.
         userMediaRepo.setRating(USER, rated, null);
         expect(ids("yes")).toEqual([]);
+    });
+
+    it("dates the rating and the heart that stand, and keeps a rated item watched", () => {
+        const item = addItem(1, { title: "Dated", durationMs: 1, size: 1 });
+        const row = () =>
+            sharedDb
+                .prepare(
+                    `SELECT "ratedAt", "favoritedAt", "watchedAt" FROM "UserMedia"
+                      WHERE "userId" = ? AND "mediaId" = ?`
+                )
+                .get(USER, item) as {
+                ratedAt: string | null;
+                favoritedAt: string | null;
+                watchedAt: string | null;
+            };
+        const backdate = () =>
+            sharedDb.exec(
+                `UPDATE "UserMedia" SET "ratedAt" = '2020-01-01 00:00:00',
+                        "favoritedAt" = '2020-01-01 00:00:00', "watchedAt" = '2019-01-01 00:00:00'`
+            );
+
+        userMediaRepo.setRating(USER, item, 4);
+        userMediaRepo.setFavorite(USER, item, true);
+        expect(row().ratedAt).not.toBeNull();
+        expect(row().watchedAt).toBe(row().ratedAt);
+
+        // The same rating again, or another heart, says nothing new; a different rating does.
+        backdate();
+        userMediaRepo.setRating(USER, item, 4);
+        userMediaRepo.setFavorite(USER, item, true);
+        expect(row()).toEqual({
+            ratedAt: "2020-01-01 00:00:00",
+            favoritedAt: "2020-01-01 00:00:00",
+            watchedAt: "2019-01-01 00:00:00",
+        });
+        userMediaRepo.setRating(USER, item, 5);
+        expect(row().ratedAt).not.toBe("2020-01-01 00:00:00");
+
+        // Played before it was rated, so the playback's date outlives the rating.
+        userMediaRepo.setRating(USER, item, null);
+        userMediaRepo.setFavorite(USER, item, false);
+        expect(row()).toEqual({
+            ratedAt: null,
+            favoritedAt: null,
+            watchedAt: "2019-01-01 00:00:00",
+        });
+
+        // Marked unwatched by hand while rated: back to the rating's date, still watched.
+        userMediaRepo.setRating(USER, item, 3);
+        userMediaRepo.setWatched(USER, item, false);
+        expect(row().watchedAt).toBe(row().ratedAt);
+        expect(mediaRepo.findDetail(item, USER, [ROOT])?.watched).toBe(1);
     });
 });
 

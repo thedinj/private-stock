@@ -10393,16 +10393,21 @@ scrubber is not watching; it still starts again on each arrival at an item, and 
 added up across visits.
 
 _A rating_ is the other half, because rating something is a judgement and nobody judges what
-they have not seen. It is **read, not written**: one SQL fragment, `WATCHED` in
-`userMediaRepo.ts`, is the only test of "watched" anywhere (`watchedAt IS NOT NULL OR rating IS
-NOT NULL`), and `watchedRule.test.ts` fails on a bare `watchedAt` test elsewhere. So no path that
-rates — the viewer, tasting, the TV, a bulk action, a merge — has to remember to mark anything,
-every rating made before the rule counted from the day it arrived with no backfill, and
-`watchedAt` keeps one meaning: when playback first crossed the line. The list and detail rows
-carry `watched` as a yes/no rather than the date, since a rating has no date of its own and
-nothing on the client asks when. Two consequences, both accepted: clearing the only rating on
-an item that never played thirty seconds makes it unwatched again, and a rated item cannot be
-marked unwatched by hand. Rejected alongside: _a favourite_ counting too — a heart comes off far
+they have not seen. **Rating stamps `watchedAt` when it is empty** (2026-12-01), so `WATCHED` in
+`userMediaRepo.ts` -- still the only test of "watched" anywhere; `watchedRule.test.ts` fails on a
+bare `watchedAt` test elsewhere -- is `watchedAt IS NOT NULL` and every watched item has a date.
+Every rating goes through `setRating` (the viewer, tasting, the TV, a bulk action) or a merge's
+`writeOverlay`, whose rated sides already carry a date. From 2026-11-30 to then the rating was
+_read_ beside the column instead (`watchedAt IS NOT NULL OR rating IS NOT NULL`), which needed no
+backfill but left 2,900 rated-never-played items on the production library watched with no date,
+so nothing time-based could see them. The `designation_dates` migration stamped those with their
+last view, or the row's last change when never played. The behaviour kept from the read rule:
+taking back the only rating on an item never played thirty seconds makes it unwatched again
+(`setRating` clears a `watchedAt` equal to `ratedAt`, which is how it knows the mark was the
+rating's), and marking a rated item unwatched by hand puts the mark back to the rating's date.
+`ratedAt` and `favoritedAt` arrived with it (§14i "Hot right now"): the date of the rating and
+the heart that stand, backfilled from the row's `updatedAt` -- the latest they can have been
+made; the bulk of the ratings were entered on one day in October. Rejected alongside: _a favourite_ counting too — a heart comes off far
 more lightly than a rating is cleared, and an item going unwatched when it did would read as a
 bug; and a coverage model (slices of the timeline seen by playback, pauses, sprite hovers and
 the contact sheet, a bar that grew with length), which answered sampling without a rating and
@@ -11483,8 +11488,9 @@ still count everything: they open nothing.
       reel entry; 5 to appear. Only 4-5★ score, so two hundred middling videos do not win on
       volume. Hot: the last 30 days of what carries a date -- 1 a video watched (by
       `lastViewedAt`, so a video counts once however often it was replayed), 3 a clip, 1 a
-      capture, 2 a playlist or reel addition; 3 to appear. A rating has no date, so it cannot
-      say when, and is not in "hot". **Hearting the performer scores nothing**: it is shown, and
+      capture, 2 a playlist or reel addition, 1 a video given 4-5★ and 2 a video hearted in
+      the window (by `ratedAt` and `favoritedAt`, 2026-12-01; until then a rating had no date
+      and was left out); 3 to appear. **Hearting the performer scores nothing**: it is shown, and
       scoring it would only hand back the favourites. Anyone hot who is outside the 20 most
       beloved is marked **New** -- who is rising, without a third card. Each entry shows the two
       things that counted most ("18 at 4–5★ · 9 clips"); the card's rule says what each is worth

@@ -71,6 +71,8 @@ const SUMMED = [
     "recentClips",
     "recentCaptures",
     "recentListed",
+    "recentRatedHigh",
+    "recentHearted",
 ] as const satisfies readonly (keyof insightRepo.TagStatRow)[];
 
 /** Per-library tag figures summed into the room's, with the mention counts joined on. */

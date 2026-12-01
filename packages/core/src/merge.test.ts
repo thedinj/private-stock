@@ -109,6 +109,31 @@ describe("merging one viewer's two records", () => {
         expect(aFirst).toEqual(bFirst);
     });
 
+    it("dates the rating that wins, and the earlier heart", () => {
+        const merged = mergeOverlay(
+            overlay({ rating: 3, ratedAt: "2026-01-01 00:00:00" }),
+            overlay({
+                rating: 5,
+                ratedAt: "2026-02-01 00:00:00",
+                favorite: true,
+                favoritedAt: "2026-03-01 00:00:00",
+            })
+        );
+
+        expect(merged).toMatchObject({
+            rating: 5,
+            ratedAt: "2026-02-01 00:00:00",
+            favorite: true,
+            favoritedAt: "2026-03-01 00:00:00",
+        });
+        expect(
+            mergeOverlay(
+                overlay({ rating: 4, ratedAt: "2026-02-01 00:00:00" }),
+                overlay({ rating: 4, ratedAt: "2026-01-01 00:00:00" })
+            ).ratedAt
+        ).toBe("2026-01-01 00:00:00");
+    });
+
     it("changes nothing when it runs a second time", () => {
         const heir = overlay({ rating: 3, note: "keep" });
         const departing = overlay({ rating: 5, favorite: true, note: "also keep", viewCount: 2 });

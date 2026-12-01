@@ -681,14 +681,20 @@ export const removeTag = (tagId: string): void => {
  * A favourite of a misspelt performer is a favourite of the performer, so it follows the merge
  * rather than vanishing with the source's cascade. Somebody with a row on both keeps a mark
  * either one carried -- a favourite on one side and an unfavourited row on the other is still a
- * favourite. The source's rows go with its delete.
+ * favourite, dated by the earlier heart. The source's rows go with its delete.
  */
 const carryUserMarks = (fromTagId: string, toTagId: string): void => {
     db.prepare(
-        `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "updatedAt")
-         SELECT "userId", ?, "favorite", "updatedAt" FROM "UserTag" WHERE "tagId" = ?
+        `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "favoritedAt", "updatedAt")
+         SELECT "userId", ?, "favorite", "favoritedAt", "updatedAt"
+           FROM "UserTag" WHERE "tagId" = ?
          ON CONFLICT("userId", "tagId")
-         DO UPDATE SET "favorite" = coalesce("UserTag"."favorite", excluded."favorite")`
+         DO UPDATE SET "favorite" = coalesce("UserTag"."favorite", excluded."favorite"),
+                       "favoritedAt" = CASE
+                           WHEN "UserTag"."favoritedAt" IS NULL THEN excluded."favoritedAt"
+                           WHEN excluded."favoritedAt" IS NULL THEN "UserTag"."favoritedAt"
+                           ELSE min("UserTag"."favoritedAt", excluded."favoritedAt")
+                       END`
     ).run(toTagId, fromTagId);
 };
 
