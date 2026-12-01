@@ -132,12 +132,27 @@ export const isYielding = (): boolean => frozen;
 
 /**
  * For a background job's in-process loop, at a point where it holds nothing: returns at once
- * when work may run, or when the job was asked for, and otherwise when somebody has gone.
+ * when work may run, or when the job was asked for, and otherwise when somebody has gone --
+ * or when the job is asked for while it waits (`promotedToRequested`).
  */
 export const waitWhileYielding = async (): Promise<void> => {
-    if (!frozen || !isBackground()) return;
+    while (frozen && isBackground()) {
+        await new Promise<void>((resolve) => thawWaiters.push(resolve));
+    }
+};
 
-    await new Promise<void>((resolve) => thawWaiters.push(resolve));
+/**
+ * A running background job has just been asked for (§7c): it counts as requested work from now
+ * on, and if it is waiting at a `breathe` it goes on. Every waiter is woken and each looks again
+ * at its own job, so the others go back to waiting.
+ *
+ * Only the in-process loop is let go. A child the job spawned before it was asked for stays held
+ * with the background -- nothing that can be asked for while running spawns one.
+ */
+export const promotedToRequested = (): void => {
+    requestedJob(1);
+
+    for (const wake of thawWaiters.splice(0)) wake();
 };
 
 // --- Time limits that stop while frozen ------------------------------------------------------

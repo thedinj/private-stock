@@ -45,8 +45,11 @@ export const isLive = (kind: string): boolean =>
  * Asks for a library-wide job now, on somebody's behalf (§7c): requested work is claimed while
  * people are using the site, where the same kind queued by a timer waits for them to leave.
  *
- * One live job per kind, so a pass already waiting is promoted rather than joined by a second;
- * one already running is left to finish, and its result is the one asked for.
+ * One live job per kind, so a pass already waiting is promoted rather than joined by a second,
+ * and so is one already running: it is marked as asked for, and the worker's next heartbeat lets
+ * it stop standing aside for the person waiting on it. Before that (2026-12-01), a background
+ * pass that had stopped part-way for somebody on the site could not be hurried at all -- and the
+ * Insights page polling for the result counted as somebody on the site, so it never finished.
  */
 export const requestKind = (kind: string, userId: string, priority: number): void => {
     const promoted = db
@@ -54,7 +57,7 @@ export const requestKind = (kind: string, userId: string, priority: number): voi
             `UPDATE "Job"
                 SET "requestedByUserId" = ?, "priority" = min("priority", ?),
                     "availableAt" = CURRENT_TIMESTAMP, "updatedAt" = CURRENT_TIMESTAMP
-              WHERE "kind" = ? AND "state" = 'pending'`
+              WHERE "kind" = ? AND "state" IN ('pending', 'claimed')`
         )
         .run(userId, priority, kind).changes;
 

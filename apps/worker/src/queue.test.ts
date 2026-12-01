@@ -252,6 +252,27 @@ describe("startHeartbeat", () => {
         expect(reclaimStaleJobs(db)).toBe(1);
     });
 
+    it("says once when a running job is asked for", () => {
+        vi.useFakeTimers();
+
+        const job = givenClaimedJob();
+        const asked = vi.fn();
+        const { stop } = startHeartbeat(db, job.id, asked);
+
+        vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        expect(asked).not.toHaveBeenCalled();
+
+        db.prepare(
+            `INSERT INTO "User" ("id", "email", "displayName", "password", "updatedAt")
+             VALUES ('u1', 'u1@example.test', 'u1', 'x', CURRENT_TIMESTAMP)`
+        ).run();
+        db.prepare(`UPDATE "Job" SET "requestedByUserId" = 'u1' WHERE "id" = ?`).run(job.id);
+        vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 3);
+        stop();
+
+        expect(asked).toHaveBeenCalledTimes(1);
+    });
+
     /** Three ticks of slack, so one delayed by a slow share does not cost the job its claim. */
     it("beats several times over within the stale window", () => {
         expect(STALE_CLAIM_MS / HEARTBEAT_INTERVAL_MS).toBeGreaterThanOrEqual(3);

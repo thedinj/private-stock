@@ -517,10 +517,19 @@ export const isPolite = (): boolean => politeness.getStore() ?? false;
  * background work stands aside for somebody using the site at any hour, and requested work never
  * does.
  */
-const background = new AsyncLocalStorage<boolean>();
+const background = new AsyncLocalStorage<BackgroundMode>();
 
-export const runAsBackground = <T>(isBackgroundWork: boolean, fn: () => T): T =>
-    background.run(isBackgroundWork, fn);
+/**
+ * Whether one job is background work, as a value the job's runner can change while it runs: a
+ * background pass somebody asks for part-way through -- Refresh on Insights -- becomes requested
+ * work from its next `breathe` on, rather than finishing on the background's terms.
+ */
+export interface BackgroundMode {
+    background: boolean;
+}
+
+export const runAsBackground = <T>(mode: boolean | BackgroundMode, fn: () => T): T =>
+    background.run(typeof mode === "boolean" ? { background: mode } : mode, fn);
 
 /** Outside a job -- a startup backfill, a sweep, a test -- work counts as background. */
-export const isBackground = (): boolean => background.getStore() ?? true;
+export const isBackground = (): boolean => background.getStore()?.background ?? true;

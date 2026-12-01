@@ -8,6 +8,7 @@ import {
     holdWithBackground,
     isYielding,
     pausableTimeout,
+    promotedToRequested,
     requestedJob,
     setYielding,
     waitWhileYielding,
@@ -102,6 +103,37 @@ describe("freezing", () => {
         await background;
 
         expect(backgroundDone).toBe(true);
+    });
+
+    it("lets a waiting background loop go once it is asked for, and only that one", async () => {
+        setYielding(true);
+
+        const asked = { background: true };
+        let askedDone = false;
+        let otherDone = false;
+        const askedFor = runAsBackground(asked, () =>
+            waitWhileYielding().then(() => {
+                askedDone = true;
+            })
+        );
+        const other = runAsBackground(true, () =>
+            waitWhileYielding().then(() => {
+                otherDone = true;
+            })
+        );
+
+        asked.background = false;
+        promotedToRequested();
+        await askedFor;
+        await Promise.resolve();
+
+        expect([askedDone, otherDone]).toEqual([true, false]);
+
+        setYielding(false);
+        await other;
+        requestedJob(-1);
+
+        expect(otherDone).toBe(true);
     });
 });
 

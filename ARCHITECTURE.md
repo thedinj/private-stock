@@ -4166,6 +4166,15 @@ hours stay for Plex, which shares the disks and is invisible to this.
   as before. The model child serves both kinds, so it is frozen only while nothing requested is
   in flight. "Scan now" is now requested work (`requestedByUserId`), so pressing it walks the
   library at once; what it finds is processed after.
+- **Asked for while it runs, it stops standing aside** (2026-12-01). `jobRepo.requestKind` marks a
+  claimed job of the kind as well as a waiting one, the worker's heartbeat sees the mark within a
+  beat (`startHeartbeat`'s `onRequested`), and the job counts as requested from then on: a loop
+  waiting at `breathe` goes on. Found on production the day it was needed: the scheduled Insights
+  pass started right after a deploy, stopped part-way when somebody opened the site, and the
+  Insights page -- polling for that very pass -- kept the site "in use", so it never finished and
+  Refresh, which could only promote a waiting job, did nothing. Only the in-process loop is let
+  go; a child spawned before the ask stays with the background, and nothing that can be asked for
+  while running spawns one.
 - **What it costs, and the app says so.** A long session processes nothing; new files are found
   only after everybody leaves (unless somebody presses Scan now); performer pictures and
   "mentioned in" / OCR suggestions from a tagging session appear after it. The Processing card

@@ -88,10 +88,11 @@ import {
 import { startWatchers, type WatcherHandle } from "./scan/watcher.js";
 import { watchSignature } from "./scan/watchSet.js";
 import { STARTUP_GRACE_MS, firstRunAfter, inStartupGrace, scheduleDeferred } from "./startup.js";
-import { requestedJob, setYielding, somebodyHere } from "./activity.js";
+import { promotedToRequested, requestedJob, setYielding, somebodyHere } from "./activity.js";
 import {
     claimableKinds,
     processingPaused,
+    type BackgroundMode,
     runAsBackground,
     runWithPoliteness,
     throttleState,
@@ -432,16 +433,27 @@ const runJob = async (job: JobRow, throttled: boolean): Promise<void> => {
      * makes the button feel broken has optimised the wrong thing.
      */
     const polite = throttled && !job.requestedByUserId;
-    // Nobody asked: it stands aside while somebody is using the site (§7c).
-    const backgroundWork = !job.requestedByUserId;
+    // Nobody asked: it stands aside while somebody is using the site (§7c) -- until somebody
+    // asks for it while it runs, which turns it into requested work from its next breath.
+    const mode: BackgroundMode = { background: !job.requestedByUserId };
 
-    if (!backgroundWork) requestedJob(1);
+    if (!mode.background) requestedJob(1);
 
     // Every kind, not only the ones with progress to report. A sprite job decodes the whole
     // source file and a restore from the old bin copies it between volumes; both run well past
     // the stale-claim window, and an unheartbeated claim is reclaimed underneath a handler that is still
     // working.
-    const { signal, stop } = startHeartbeat(db, job.id);
+    const { signal, stop } = startHeartbeat(
+        db,
+        job.id,
+        mode.background
+            ? () => {
+                  mode.background = false;
+                  promotedToRequested();
+                  console.log(`Job ${job.kind} ${job.id} asked for while running: no longer waits`);
+              }
+            : undefined
+    );
 
     try {
         const handler = handlers[job.kind];
@@ -524,7 +536,7 @@ const runJob = async (job: JobRow, throttled: boolean): Promise<void> => {
         // signature, so the ffmpeg wrapper can read it at spawn time. See ./throttle.ts for
         // why it cannot be a module-level flag.
         const outcome =
-            (await runAsBackground(backgroundWork, () =>
+            (await runAsBackground(mode, () =>
                 runWithPoliteness(polite, () => handler(job, signal))
             )) ?? "done";
 
@@ -592,7 +604,7 @@ const runJob = async (job: JobRow, throttled: boolean): Promise<void> => {
         stop();
         inFlight.set(job.kind, (inFlight.get(job.kind) ?? 1) - 1);
 
-        if (!backgroundWork) requestedJob(-1);
+        if (!mode.background) requestedJob(-1);
     }
 };
 

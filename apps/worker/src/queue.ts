@@ -195,6 +195,13 @@ export const heartbeat = (db: Db, jobId: string, progress?: number): boolean =>
         )
         .run(progress ?? null, jobId).changes > 0;
 
+/** Whether somebody has asked for this job: queued that way, or asked for while it runs. */
+export const isRequested = (db: Db, jobId: string): boolean =>
+    db
+        .prepare(`SELECT "requestedByUserId" IS NOT NULL FROM "Job" WHERE "id" = ?`)
+        .pluck()
+        .get(jobId) === 1;
+
 /**
  * How often a running job says it is still alive.
  *
@@ -230,8 +237,18 @@ export interface JobLifetime {
  * threaded, so a handler that blocks the event loop — a long synchronous transaction —
  * stops the ticker too, and that job is correctly treated as stuck.
  */
-export const startHeartbeat = (db: Db, jobId: string): JobLifetime => {
+export const startHeartbeat = (
+    db: Db,
+    jobId: string,
+    /**
+     * For background work: called once, on the first beat after somebody asks for this job
+     * while it runs (`jobRepo.requestKind` marks the claimed row). The beat is the one place the
+     * runner already reads its row, so asking costs the page nothing and lands within a beat.
+     */
+    onRequested?: () => void
+): JobLifetime => {
     const controller = new AbortController();
+    let watching = onRequested;
 
     const timer = setInterval(() => {
         if (!heartbeat(db, jobId)) {
@@ -239,6 +256,12 @@ export const startHeartbeat = (db: Db, jobId: string): JobLifetime => {
             // "cancelled" rather than an Error: it is the reason, and a handler that surfaces
             // it in a message should not make this read like a failure.
             controller.abort("cancelled");
+            return;
+        }
+
+        if (watching && isRequested(db, jobId)) {
+            watching();
+            watching = undefined;
         }
     }, HEARTBEAT_INTERVAL_MS);
 
