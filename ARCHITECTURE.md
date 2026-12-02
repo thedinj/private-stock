@@ -10399,7 +10399,13 @@ What it costs, deliberately:
 - **One state change per cue, not per pointer move.** A hundred cues across a tile is a re-render
   every few pixels; a move inside a cue sets the same cue and React drops it.
 
-`useTileScrub` in `apps/web/src/lib`.
+**The frame's shape decides how it is drawn.** From 4:3 to 2.4:1 it fills the tile, trimmed at the
+edges as the cover is -- a quarter of one side at either end, which is edge rather than subject. An
+upright or square frame is drawn whole, full height in the middle, over the same frame enlarged,
+blurred and dimmed to fill the sides: cropped, a 9:16 phone video kept only its middle third. Only
+the skim does this; the cover and preview keep their crop, so a hover does not restyle the grid.
+
+`useTileScrub` in `apps/web/src/lib`, `SkimFrame` in `components/media`.
 
 ### What "watched" means
 

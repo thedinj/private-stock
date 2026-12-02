@@ -1,0 +1,42 @@
+// A skimmed frame over a gallery tile (§14b). No transitions: it has to keep up with the pointer.
+
+.frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.fill,
+.backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+// The same frame, enlarged past the tile's edges so the blur has no soft border, and dimmed so
+// the whole frame in front of it reads as the picture.
+.backdrop {
+    filter: blur(14px) brightness(0.55);
+    transform: scale(1.15);
+}
+
+// An upright or square frame, full height in the middle.
+.upright {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+// Wider than the fill allows, full width in the middle.
+.wide {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    transform: translateY(-50%);
+    pointer-events: none;
+}

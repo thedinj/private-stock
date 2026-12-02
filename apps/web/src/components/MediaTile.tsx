@@ -7,10 +7,10 @@ import { AspectRatio, Badge, Box, Card, Checkbox, Group, Text } from "@mantine/c
 import type { LookMoment, MediaListItem } from "@private-stock/core";
 
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
+import { SkimFrame } from "@/components/media/SkimFrame";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
 import { itemHref } from "@/lib/lookMoment";
 import { rememberReturn } from "@/lib/returnTo";
-import { centreCrop, spriteCropStyle } from "@/lib/spriteCrop";
 import { useHoverIntent, useTilePreview } from "@/lib/useTilePreview";
 import { useTileScrub } from "@/lib/useTileScrub";
 
@@ -312,29 +312,11 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                         />
                     )}
 
-                    {/* The skimmed frame, over the cover and the paused preview. Cropped to the
-                        tile's shape from the centre, as the cover is, so an upright video is not
-                        squashed flat. */}
+                    {/* The skimmed frame, over the cover and the paused preview: filling the
+                        tile when it is near its shape, whole over a blurred fill when not. */}
                     {scrub.frame && (
                         <>
-                            <Box
-                                className={classes.skim}
-                                aria-hidden
-                                style={spriteCropStyle(
-                                    scrub.frame.cue.url,
-                                    centreCrop(
-                                        {
-                                            x: scrub.frame.cue.x,
-                                            y: scrub.frame.cue.y,
-                                            width: scrub.frame.cue.width,
-                                            height: scrub.frame.cue.height,
-                                            sheetWidth: scrub.frame.sheetWidth,
-                                            sheetHeight: scrub.frame.sheetHeight,
-                                        },
-                                        16 / 9
-                                    )
-                                )}
-                            />
+                            <SkimFrame frame={scrub.frame} />
                             <Box
                                 className={classes.skimLine}
                                 aria-hidden

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { centreCrop, centreSquare, spriteCropStyle } from "./spriteCrop";
+import { centreCrop, centreSquare, fillsWideBox, spriteCropStyle } from "./spriteCrop";
 
 /** Cropping a look's matching frame out of a sprite sheet without stretching it (§5e). */
 describe("sprite crops", () => {
@@ -50,5 +50,20 @@ describe("sprite crops", () => {
         const wide = { x: 0, y: 0, width: 160, height: 90, ...sheet };
 
         expect(centreCrop(wide, 16 / 9)).toEqual(wide);
+    });
+});
+
+/** Which skimmed frames fill a gallery tile and which are shown whole (§14b). */
+describe("fillsWideBox", () => {
+    it("fills with frames near 16:9, trimming a little", () => {
+        for (const aspect of [4 / 3, 16 / 10, 16 / 9, 1.85, 2.39]) {
+            expect(fillsWideBox(aspect)).toBe(true);
+        }
+    });
+
+    it("shows upright, square and very wide frames whole", () => {
+        for (const aspect of [9 / 16, 3 / 4, 1, 5 / 4, 2.76]) {
+            expect(fillsWideBox(aspect)).toBe(false);
+        }
     });
 });

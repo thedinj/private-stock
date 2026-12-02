@@ -65,14 +65,6 @@
     pointer-events: none;
 }
 
-// A skimmed frame (Gallery, §14b): over the cover and the paused preview, no transition --
-// it has to keep up with the pointer.
-.skim {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
 // How far along the frame is, along the foot of the picture.
 .skimLine {
     position: absolute;
