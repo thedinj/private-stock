@@ -20,7 +20,7 @@ import {
     useSkipBackSeconds,
     useSkipForwardSeconds,
 } from "@/lib/playbackPrefs";
-import { SKIP_BACK_CHOICES, SKIP_FORWARD_CHOICES } from "@/lib/skipLengths";
+import { SKIP_CHOICES } from "@/lib/skipLengths";
 import { effectiveRate, spanRunMs } from "@private-stock/core";
 
 import { assignSlots, initialSlots } from "@/lib/videoSlots";
@@ -2399,7 +2399,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             <SkipButton
                                 direction="back"
                                 seconds={backSeconds}
-                                choices={SKIP_BACK_CHOICES}
+                                choices={SKIP_CHOICES}
                                 onChoose={setBackSeconds}
                                 hotkey="j"
                                 size={stepSize}
@@ -2456,7 +2456,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             <SkipButton
                                 direction="forward"
                                 seconds={forwardSeconds}
-                                choices={SKIP_FORWARD_CHOICES}
+                                choices={SKIP_CHOICES}
                                 onChoose={setForwardSeconds}
                                 hotkey="l"
                                 size={stepSize}

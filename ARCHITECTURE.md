@@ -9605,8 +9605,9 @@ unmount now.
 **Each jump button chooses its own length, by holding it.** Back and forward were a fixed ten
 seconds; the asks were "back up a tad" and, the other way, getting past a scene, which no one
 length serves. A press jumps; holding the button half a second, or right-clicking it, raises a
-strip of lengths from the button itself — back 1, 2, 3, 5, 10, 15, 30 s, forward 5, 10, 15, 30,
-60, 90 s — and the glyph's number is whatever was picked. Both start at ten, so nothing moved
+strip of lengths from the button itself — 1, 2, 3, 5, 10, 15, 30, 60, 90 s, the same set on both
+(each direction first had its own, and the missing ends were missed) — and the glyph's number is
+whatever was picked. Both start at ten, so nothing moved
 until somebody chose. `j`/`l`, the phone's double-tap and the bar while casting all follow the
 same two lengths; `←`/`→` stay 5 s and 30 s, the fine control. Stored on the device
 (`ps:skipBackSeconds`, `ps:skipForwardSeconds`), like the rest of the playback preferences.

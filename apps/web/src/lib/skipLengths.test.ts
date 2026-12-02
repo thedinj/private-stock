@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     DEFAULT_SKIP_BACK,
     DEFAULT_SKIP_FORWARD,
-    SKIP_BACK_CHOICES,
-    SKIP_FORWARD_CHOICES,
+    SKIP_CHOICES,
     snapSkipBack,
     snapSkipForward,
 } from "./skipLengths";
@@ -16,17 +15,15 @@ import {
 
 describe("skip lengths", () => {
     it("keeps every offered length as it is", () => {
-        for (const seconds of SKIP_BACK_CHOICES) {
+        for (const seconds of SKIP_CHOICES) {
             expect(snapSkipBack(String(seconds))).toBe(seconds);
-        }
-
-        for (const seconds of SKIP_FORWARD_CHOICES) {
             expect(snapSkipForward(String(seconds))).toBe(seconds);
         }
     });
 
-    it("offers a one-second step back", () => {
-        expect(SKIP_BACK_CHOICES[0]).toBe(1);
+    it("offers one second up to ninety, either way", () => {
+        expect(SKIP_CHOICES[0]).toBe(1);
+        expect(SKIP_CHOICES.at(-1)).toBe(90);
     });
 
     it("falls back to ten each way when nothing usable is stored", () => {
@@ -37,10 +34,10 @@ describe("skip lengths", () => {
         expect(DEFAULT_SKIP_FORWARD).toBe(10);
     });
 
-    it("snaps anything else into its own set", () => {
+    it("snaps anything else into the set", () => {
         expect(snapSkipBack("0")).toBe(1);
-        expect(snapSkipBack("3600")).toBe(30);
-        expect(snapSkipForward("1")).toBe(5);
+        expect(snapSkipBack("3600")).toBe(90);
+        expect(snapSkipForward("0")).toBe(1);
         expect(snapSkipForward("3600")).toBe(90);
     });
 });

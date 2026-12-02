@@ -159,11 +159,12 @@ export const SkipButton = <T extends number>({
                     <SkipGlyph direction={direction} seconds={seconds} size={glyphSize} />
                 </ActionIcon>
             </Popover.Target>
-            <Popover.Dropdown p={6}>
+            {/* Nine lengths at 44px would overrun a phone, so the strip wraps inside the screen. */}
+            <Popover.Dropdown p={6} maw="calc(100vw - 16px)">
                 <Text size="xs" c="dimmed" px={4} pb={4}>
                     {word} by
                 </Text>
-                <Group gap={2} wrap="nowrap" role="radiogroup" aria-label={`${word} by`}>
+                <Group gap={2} role="radiogroup" aria-label={`${word} by`}>
                     {choices.map((choice) => (
                         <Button
                             key={choice}

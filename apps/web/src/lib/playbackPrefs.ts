@@ -7,8 +7,7 @@ import {
     DEFAULT_SKIP_FORWARD,
     snapSkipBack,
     snapSkipForward,
-    type SkipBackSeconds,
-    type SkipForwardSeconds,
+    type SkipSeconds,
 } from "./skipLengths";
 import { DEFAULT_DWELL, snapDwellSeconds, type DwellSeconds } from "./stageDwell";
 import {
@@ -195,10 +194,8 @@ export const useTastingPhotoSeconds = (): [TastingSeconds, (value: TastingSecond
  * How far the player's back and forward buttons jump (§14b). On the device like the rest: a
  * thumb on the sofa and a mouse at the desk can want different steps.
  */
-export const useSkipBackSeconds = (): [SkipBackSeconds, (value: SkipBackSeconds) => void] =>
+export const useSkipBackSeconds = (): [SkipSeconds, (value: SkipSeconds) => void] =>
     useChoicePref("ps:skipBackSeconds", DEFAULT_SKIP_BACK, snapSkipBack);
 
-export const useSkipForwardSeconds = (): [
-    SkipForwardSeconds,
-    (value: SkipForwardSeconds) => void,
-] => useChoicePref("ps:skipForwardSeconds", DEFAULT_SKIP_FORWARD, snapSkipForward);
+export const useSkipForwardSeconds = (): [SkipSeconds, (value: SkipSeconds) => void] =>
+    useChoicePref("ps:skipForwardSeconds", DEFAULT_SKIP_FORWARD, snapSkipForward);
