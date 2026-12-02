@@ -94,6 +94,16 @@
     gap: 6px;
 }
 
+// Your ratings of them, under the counts: narrow enough to read as a figure, not a chart.
+.ratings {
+    width: 220px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 2px;
+}
+
 // A phone: the picture above the name, where beside it would leave the name a column of letters.
 @media (max-width: 48em) {
     .heroCopy {

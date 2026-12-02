@@ -138,6 +138,12 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
             } else {
                 void queryClient.invalidateQueries({ queryKey: queryKeys.media.all() });
                 void queryClient.invalidateQueries({ queryKey: queryKeys.home() });
+
+                if (input.action === "rate") {
+                    // A tag's histogram reads the ratings (§6 "A tag's ratings").
+                    void queryClient.invalidateQueries({ queryKey: queryKeys.tags.profileAll() });
+                    void queryClient.invalidateQueries({ queryKey: queryKeys.tags.peekAll() });
+                }
             }
 
             onApplied(describeBulkResult(result));

@@ -713,6 +713,56 @@ describe("browsing a facet", () => {
     });
 
     /**
+     * A tag's histogram (§6 "A tag's ratings"): the viewer's own ratings of its videos, photos
+     * left out as Insights leaves them (§14i), and the room's ratings it is drawn against.
+     */
+    it("counts the viewer's ratings of a tag's videos, and of the room's", () => {
+        const dad = tagRepo.ensureTag("cellar", "performer", "Dad", null);
+        const rate = (userId: string, mediaId: string, rating: number, watched: boolean): void => {
+            sharedDb
+                .prepare(
+                    `INSERT INTO "UserMedia" ("userId", "mediaId", "rating", "watchedAt",
+                                              "lastViewedAt", "updatedAt")
+                     VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
+                )
+                .run(
+                    userId,
+                    mediaId,
+                    rating,
+                    watched ? "2026-11-01 10:00:00" : null,
+                    watched ? "2026-11-01 10:00:00" : null
+                );
+        };
+
+        tag(dad, MEDIA_A);
+        tag(dad, PHOTO);
+        rate(USER, MEDIA_A, 5, true);
+        rate(USER, MEDIA_B, 2, false);
+        rate(USER, PHOTO, 4, true);
+        rate(OTHER_USER, MEDIA_A, 1, true);
+
+        expect(tagRepo.ratingCounts(dad, VIEWER)).toEqual({
+            rating1: 0,
+            rating2: 0,
+            rating3: 0,
+            rating4: 0,
+            rating5: 1,
+            unwatched: 0,
+            lastViewedAt: "2026-11-01 10:00:00",
+        });
+        // Another viewer's own ratings, and they never watched it.
+        expect(tagRepo.ratingCounts(dad, { userId: OTHER_USER, rootIds: [ROOT] })).toEqual(
+            expect.objectContaining({ rating1: 1, rating5: 0 })
+        );
+        expect(tagRepo.roomRatingCounts(VIEWER)).toEqual(
+            expect.objectContaining({ rating2: 1, rating4: 0, rating5: 1 })
+        );
+        expect(tagRepo.roomRatingCounts({ userId: USER, rootIds: [] })).toEqual(
+            expect.objectContaining({ rating5: 0 })
+        );
+    });
+
+    /**
      * Each of these numbers opens a grid, and the grid shows only the viewer's libraries and
      * leaves out what they hid -- so the number has to as well, or it promises items the click
      * cannot produce.

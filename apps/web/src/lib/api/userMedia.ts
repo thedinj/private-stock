@@ -63,6 +63,10 @@ export const useUserMedia = (mediaId: string) => {
              */
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.all() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.home() });
+            // A tag's histogram and "Top rated" read the viewer's ratings (§6 "A tag's
+            // ratings"); marked stale like the rest, so a run of ratings costs one refetch.
+            void queryClient.invalidateQueries({ queryKey: queryKeys.tags.profileAll() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.tags.peekAll() });
         },
     });
 };

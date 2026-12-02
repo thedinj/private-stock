@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { forwardRef, useState } from "react";
 import Link from "next/link";
 import {
     ActionIcon,
@@ -53,6 +53,7 @@ import {
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TileGrid } from "@/components/library/LibraryRoom";
 import { MoreGlyph } from "@/components/media/Glyph";
+import { TagPeek } from "@/components/tags/TagPeek";
 import { LoadFailed } from "@/components/LoadFailed";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { PageLoader } from "@/components/shell/PageLoader";
@@ -68,6 +69,7 @@ import { useTagFavorite } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { untaggedMentionsHref } from "@/lib/libraryQuery";
+import { since } from "@/lib/since";
 
 import classes from "./InsightsPage.module.scss";
 
@@ -85,7 +87,6 @@ import classes from "./InsightsPage.module.scss";
  */
 
 const SHOWN = 5;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const number = (value: number): string => value.toLocaleString();
 
@@ -155,19 +156,6 @@ const ago = (iso: string, now = Date.now()): string => {
     if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h ago`;
 
     return `${Math.round(minutes / 1440)} days ago`;
-};
-
-/** A last view, as a card says it: "11 mo", "3 wk", "never". */
-const since = (sqlite: string | null, now = Date.now()): string => {
-    if (sqlite === null) return "never";
-
-    const days = Math.round((now - Date.parse(`${sqlite.replace(" ", "T")}Z`)) / DAY_MS);
-
-    if (days < 14) return `${days} d`;
-    if (days < 60) return `${Math.round(days / 7)} wk`;
-    if (days < 730) return `${Math.round(days / 30)} mo`;
-
-    return `${Math.round(days / 365)} yr`;
 };
 
 /**
@@ -423,13 +411,18 @@ const Heart: React.FC<{ tagId: string; name: string; stored: boolean }> = ({
  * them -- the performer as a whole, not anything about the list they are on. Read as the page
  * was last fetched; a heart pressed on the page reaches it with the refetch that follows.
  * `side` puts the heart on the left, for the first of a pair, whose right edge the second covers.
+ *
+ * Takes a ref and passes on what it is given, so a `TagPeek` can open over it.
  */
-const Face: React.FC<{ src: string | null; favorite: boolean; side?: "left" | "right" }> = ({
-    src,
-    favorite,
-    side = "right",
-}) => (
-    <span className={classes.face}>
+const Face = forwardRef<
+    HTMLSpanElement,
+    React.HTMLAttributes<HTMLSpanElement> & {
+        src: string | null;
+        favorite: boolean;
+        side?: "left" | "right";
+    }
+>(({ src, favorite, side = "right", className, ...rest }, ref) => (
+    <span ref={ref} className={`${classes.face} ${className ?? ""}`} {...rest}>
         <Avatar src={src} alt="" radius="xl" size={32} className={classes.faceAvatar} />
         {favorite && (
             <span
@@ -442,7 +435,8 @@ const Face: React.FC<{ src: string | null; favorite: boolean; side?: "left" | "r
             </span>
         )}
     </span>
-);
+));
+Face.displayName = "Face";
 
 /**
  * The cards whose rows the heart would say nothing on: every entry on the three Favourites
@@ -463,15 +457,22 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
 
     return (
         <Group gap="sm" wrap="nowrap" className={classes.row}>
-            <Face src={row.pictureUrl} favorite={row.favorite && !HEART_SAYS_NOTHING.has(list)} />
-            <Anchor
-                component={Link}
-                prefetch={false}
-                href={`/tags/${row.tagId}`}
-                className={classes.name}
-            >
-                {row.name}
-            </Anchor>
+            <TagPeek tagId={row.tagId}>
+                <Face
+                    src={row.pictureUrl}
+                    favorite={row.favorite && !HEART_SAYS_NOTHING.has(list)}
+                />
+            </TagPeek>
+            <TagPeek tagId={row.tagId}>
+                <Anchor
+                    component={Link}
+                    prefetch={false}
+                    href={`/tags/${row.tagId}`}
+                    className={classes.name}
+                >
+                    {row.name}
+                </Anchor>
+            </TagPeek>
             {row.rising && (
                 <Badge size="xs" variant="light" color="brass">
                     New
@@ -613,8 +614,12 @@ const PairRow: React.FC<{ pair: InsightPairRow; figure: (pair: InsightPairRow) =
     <Group gap="sm" wrap="nowrap" className={classes.row}>
         {/* Overlapped, as one pair; each heart on the pair's outer edge, where nothing covers it. */}
         <span className={classes.pairFaces}>
-            <Face src={pair.a.pictureUrl} favorite={pair.a.favorite} side="left" />
-            <Face src={pair.b.pictureUrl} favorite={pair.b.favorite} />
+            <TagPeek tagId={pair.a.tagId}>
+                <Face src={pair.a.pictureUrl} favorite={pair.a.favorite} side="left" />
+            </TagPeek>
+            <TagPeek tagId={pair.b.tagId}>
+                <Face src={pair.b.pictureUrl} favorite={pair.b.favorite} />
+            </TagPeek>
         </span>
         <Anchor
             component={Link}
@@ -622,7 +627,14 @@ const PairRow: React.FC<{ pair: InsightPairRow; figure: (pair: InsightPairRow) =
             href={videos({ tags: `${pair.a.tagId},${pair.b.tagId}` })}
             className={classes.name}
         >
-            {pair.a.name} & {pair.b.name}
+            {/* Each name its own card; the link between them is still the pair's set. */}
+            <TagPeek tagId={pair.a.tagId}>
+                <span>{pair.a.name}</span>
+            </TagPeek>{" "}
+            &{" "}
+            <TagPeek tagId={pair.b.tagId}>
+                <span>{pair.b.name}</span>
+            </TagPeek>
         </Anchor>
         <Text size="sm" c="dimmed" className={classes.figure}>
             {figure(pair)}
@@ -639,16 +651,20 @@ const frequentPairFigure = (pair: InsightPairRow): string =>
 /** A keyword's row: its name opens its videos at the end of the scale the card is about. */
 const KeywordRow: React.FC<{ row: InsightKeywordEntry; above: boolean }> = ({ row, above }) => (
     <Group gap="sm" wrap="nowrap" className={classes.row}>
-        <Anchor
-            component={Link}
-            prefetch={false}
-            href={videos(
-                above ? { tags: row.tagId, minRating: "4" } : { tags: row.tagId, maxRating: "2" }
-            )}
-            className={classes.name}
-        >
-            {row.name}
-        </Anchor>
+        <TagPeek tagId={row.tagId}>
+            <Anchor
+                component={Link}
+                prefetch={false}
+                href={videos(
+                    above
+                        ? { tags: row.tagId, minRating: "4" }
+                        : { tags: row.tagId, maxRating: "2" }
+                )}
+                className={classes.name}
+            >
+                {row.name}
+            </Anchor>
+        </TagPeek>
         <Text size="sm" c="dimmed" className={classes.figure}>
             {stars(row.average)} · {number(row.rated)} rated
         </Text>

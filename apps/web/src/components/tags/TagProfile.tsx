@@ -35,6 +35,7 @@ import { useTagSeed } from "@/lib/useTagSeed";
 import { CompanionsSection } from "./CompanionsSection";
 import { TagClipsShelf } from "./TagClipsShelf";
 import { KindCounts } from "./KindCounts";
+import { RatingHistogram } from "./RatingHistogram";
 import { TagPictureInset } from "./TagPictureInset";
 import { TagPicturePicker } from "./TagPicturePicker";
 import { TagRowActions } from "./TagRowActions";
@@ -244,6 +245,32 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             clipCount={data.clipCount}
                             size="lg"
                         />
+                        {data.videoCount > 0 && data.ratings.mine.rated > 0 && (
+                            // Your ratings of their videos against the room's (§6 "A tag's
+                            // ratings"); a column opens the videos at that rating.
+                            <Box className={classes.ratings}>
+                                <RatingHistogram
+                                    counts={data.ratings.mine.counts}
+                                    room={data.ratings.room.counts}
+                                    href={(n) =>
+                                        `/?${new URLSearchParams({
+                                            view: "grid",
+                                            kind: "video",
+                                            tags: tag.id,
+                                            minRating: String(n),
+                                            maxRating: String(n),
+                                        }).toString()}`
+                                    }
+                                />
+                                <Text size="xs" c="oak.3">
+                                    {data.ratings.mine.rated.toLocaleString()} of{" "}
+                                    {data.videoCount.toLocaleString()} rated · avg{" "}
+                                    {data.ratings.mine.average?.toFixed(1)}★
+                                    {data.ratings.room.average !== null &&
+                                        ` · your usual ${data.ratings.room.average.toFixed(1)}★`}
+                                </Text>
+                            </Box>
+                        )}
 
                         <Group gap="xs" wrap="wrap" mt={4}>
                             {/* Play, See all and Organise in the open; on a phone they and the

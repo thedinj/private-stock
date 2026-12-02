@@ -18,6 +18,7 @@ import type {
     TagBrowseSort,
     TagChangeResult,
     TagCompanionsResponse,
+    TagPeek,
     TagPicture,
     TagProfile,
     TagScope,
@@ -230,6 +231,20 @@ export const useTagProfile = (tagId: string, seed: number) =>
     });
 
 /**
+ * The card over a tag's name (§6 "A tag's peek card"), asked for when a pointer settles on the
+ * name rather than when the name is drawn: a list of fifty names costs nothing until one is
+ * hovered. Fresh for five minutes, so passing back over a name does not ask again; a rating,
+ * a favourite or any tagging reaches it sooner (`docs/CACHE_KEYS.md`).
+ */
+export const useTagPeek = (tagId: string, seed: number, enabled: boolean) =>
+    useQuery({
+        queryKey: queryKeys.tags.peek(tagId, seed),
+        queryFn: () => api<TagPeek>(`/api/tags/${encodeURIComponent(tagId)}/peek?seed=${seed}`),
+        enabled,
+        staleTime: 5 * 60_000,
+    });
+
+/**
  * "Appears with" on a tag's page, asked for on its own (§6 "Tags", §20).
  *
  * `enabled` is the page's: true once the profile has drawn, the tag is a library performer and
@@ -282,6 +297,10 @@ export const useTagFavorite = (tagId: string, stored: boolean) => {
         onSuccess: ({ favorite }) => {
             queryClient.setQueriesData<TagProfile>(
                 { queryKey: queryKeys.tags.profileOf(tagId) },
+                (current) => (current ? { ...current, favorite } : current)
+            );
+            queryClient.setQueriesData<TagPeek>(
+                { queryKey: queryKeys.tags.peekOf(tagId) },
                 (current) => (current ? { ...current, favorite } : current)
             );
             queryClient.setQueriesData<InfiniteData<TagBrowseResponse>>(

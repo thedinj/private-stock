@@ -19,6 +19,7 @@ import {
     TAG_STRIP_LENGTH,
     tagKinds,
     tagProfileKind,
+    TAG_PEEK_STRIP,
     type ApplyTagsInput,
     type CreateTagInput,
     type Facet,
@@ -35,6 +36,8 @@ import {
     type TagCompanion,
     type TagCompanionsResponse,
     type TagNamesResponse,
+    type TagPeek,
+    type TagRatings,
     type TagProfile,
     type TagScope,
     type TagSearchResponse,
@@ -1133,6 +1136,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
     const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
+    const ratings = yield* ratingsReads(tagId, auth);
     const recent = yield* shelf({ sort: "addedAt" }, kind);
     // `minRating` for the reason the room's "Top rated" has it: unrated items would otherwise
     // fill the row of things somebody judged.
@@ -1143,9 +1147,97 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         favorite,
         ...counts,
         hero: shuffled[0] ?? null,
+        ratings,
         shelves: { recent, topRated, shuffled },
     };
 }
+
+/** A histogram's columns, how many they hold and their mean, from one row of counts. */
+const histogram = (
+    row: tagRepo.RatingCountsRow
+): { counts: number[]; rated: number; average: number | null } => {
+    const counts = [row.rating1, row.rating2, row.rating3, row.rating4, row.rating5];
+    const rated = counts.reduce((sum, count) => sum + count, 0);
+    const total = counts.reduce((sum, count, index) => sum + count * (index + 1), 0);
+
+    return { counts, rated, average: rated > 0 ? total / rated : null };
+};
+
+/** The viewer's ratings of a tag's videos and of the room's (§6 "A tag's ratings"). */
+function* ratingsReads(tagId: string, auth: AuthContext): ReadPlan<TagRatings> {
+    const mine = yield* read("tagRatingCounts", tagId, viewerOf(auth));
+    const room = yield* read("roomRatingCounts", viewerOf(auth));
+
+    return {
+        mine: { ...histogram(mine), unwatched: mine.unwatched, lastViewedAt: mine.lastViewedAt },
+        room: histogram(room),
+    };
+}
+
+/**
+ * The card that opens over a tag's name (§6 "A tag's peek card"): the tag, its counts, the
+ * viewer's ratings of it and their best-rated few.
+ *
+ * The strip is the page's "Top rated" shelf, cut short -- the same library query, so the card
+ * and the shelf agree -- topped up from the tag's shuffle when fewer than four are rated, so a
+ * tag nobody has judged yet still shows what it is.
+ */
+function* tagPeekReads(tagId: string, seed: number, auth: AuthContext): ReadPlan<TagPeek> {
+    const row = yield* read("findTag", tagId);
+
+    if (!row || !visibleTo(row, auth)) {
+        throw new NotFoundError("Tag not found");
+    }
+
+    const counts = yield* read("tagCountByKind", tagId, viewerOf(auth));
+    const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
+    const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
+    const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
+    const ratings = yield* ratingsReads(tagId, auth);
+    const strip =
+        counts.videoCount > 0 && ratings.mine.rated > 0
+            ? (yield* listMediaReads(
+                  {
+                      page: 0,
+                      direction: "desc",
+                      sort: "rating",
+                      minRating: 1,
+                      kind: "video",
+                      tags: [tagId],
+                      limit: TAG_PEEK_STRIP,
+                  } as MediaQuery,
+                  auth
+              )).items
+            : [];
+
+    if (strip.length < TAG_PEEK_STRIP) {
+        const shown = new Set(strip.map((item) => item.id));
+        const shuffled =
+            (yield* stripsReads([tagId], row.ownerId, seed, TAG_PEEK_STRIP * 2, auth)).get(tagId) ??
+            [];
+
+        strip.push(
+            ...shuffled
+                .filter((item) => !shown.has(item.id))
+                .slice(0, TAG_PEEK_STRIP - strip.length)
+        );
+    }
+
+    return {
+        tag: { ...toTag(row), aliases, picture },
+        favorite,
+        ...counts,
+        ratings,
+        strip,
+    };
+}
+
+/** `tagPeekReads` on a reader thread: it opens on a hover, so it must never hold up a page. */
+export const getTagPeekOffThread = (
+    tagId: string,
+    seed: number,
+    auth: AuthContext
+): Promise<TagPeek> => runOffThread(tagPeekReads(tagId, seed, auth));
 
 export const getTagProfile = (tagId: string, seed: number, auth: AuthContext): TagProfile =>
     inOneSnapshot(() => runNow(tagProfileReads(tagId, seed, auth)));

@@ -57,6 +57,9 @@ export const reads = {
     findTag: tagRepo.findById,
     tagAliases: tagRepo.aliasesByTag,
     tagCountByKind: tagRepo.countByKind,
+    // A tag's ratings histogram and the room's behind it, on its page and its peek card.
+    tagRatingCounts: tagRepo.ratingCounts,
+    roomRatingCounts: tagRepo.roomRatingCounts,
     sampleMediaIdsByTag: tagRepo.sampleMediaIdsByTag,
     isFavoriteTag: userTagRepo.isFavorite,
     // A face search's matches (`faceSearchService`): 150 items, their shown faces and their

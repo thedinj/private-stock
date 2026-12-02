@@ -1,0 +1,68 @@
+.histogram {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.columns {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.column {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    // The whole height is the target, so a short bar still takes a finger (≥44px on a phone).
+    min-height: 44px;
+    border-radius: 3px 3px 0 0;
+    text-decoration: none;
+}
+
+a.column:hover .bar,
+a.column:focus-visible .bar {
+    background: var(--mantine-color-brass-4);
+}
+
+a.column:focus-visible {
+    outline: 1px solid rgba(var(--ps-accent-rgb), 0.7);
+    outline-offset: 2px;
+}
+
+.bar,
+.ghost {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-radius: 3px 3px 0 0;
+}
+
+.bar {
+    left: 14%;
+    right: 14%;
+    background: var(--mantine-color-brass-6);
+    transition: background-color 120ms ease;
+}
+
+// The room's shape at the tag's size: an outline behind the bar, never a second fill that
+// could be read as a second series of the same thing.
+.ghost {
+    border: 1px dashed rgba(var(--ps-accent-rgb), 0.45);
+    border-bottom: none;
+    background: rgba(var(--ps-accent-rgb), 0.06);
+}
+
+.labels {
+    display: flex;
+    gap: 6px;
+
+    span {
+        flex: 1 1 0;
+        text-align: center;
+        font-size: var(--mantine-font-size-xs);
+        color: var(--mantine-color-dimmed);
+    }
+}

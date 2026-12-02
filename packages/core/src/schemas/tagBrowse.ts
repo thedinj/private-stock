@@ -106,6 +106,49 @@ export const tagCompanionsResponseSchema = z.object({
 });
 export type TagCompanionsResponse = z.infer<typeof tagCompanionsResponseSchema>;
 
+/** One histogram: how many videos the viewer rated 1★ to 5★, in that order, and their mean. */
+const ratingCountsSchema = z.object({
+    counts: z.array(z.number()).length(5),
+    rated: z.number(),
+    average: z.number().nullable(),
+});
+
+/**
+ * The viewer's ratings of a tag's videos, beside their ratings of the whole room (§6 "A tag's
+ * ratings"). Descriptive, like Insights (§14i): what the person already said, never a guess.
+ * Videos only, the grid's population, so a column opens the set it counts.
+ */
+export const tagRatingsSchema = z.object({
+    mine: ratingCountsSchema.extend({
+        /** Of the tag's videos, never watched. */
+        unwatched: z.number(),
+        /** The latest view of any of them, or null for never. */
+        lastViewedAt: z.string().nullable(),
+    }),
+    /** Every video in the room they can see: the ghost the tag's columns are drawn against. */
+    room: ratingCountsSchema,
+});
+export type TagRatings = z.infer<typeof tagRatingsSchema>;
+
+/** Thumbnails on a tag's peek card. */
+export const TAG_PEEK_STRIP = 4;
+
+/**
+ * A tag at a glance, for the card that opens over its name (§6 "A tag's peek card"): who or
+ * what it is, the viewer's ratings of it, and their best-rated few.
+ */
+export const tagPeekSchema = z.object({
+    tag: tagSchema,
+    favorite: z.boolean(),
+    videoCount: z.number(),
+    imageCount: z.number(),
+    clipCount: z.number(),
+    ratings: tagRatingsSchema,
+    /** The viewer's top-rated videos of it, topped up from the tag's shuffle. */
+    strip: z.array(mediaListItemSchema),
+});
+export type TagPeek = z.infer<typeof tagPeekSchema>;
+
 /** One tag's page: who or what it is, and a first look at what carries it. */
 export const tagProfileSchema = z.object({
     tag: tagSchema,
@@ -116,6 +159,7 @@ export const tagProfileSchema = z.object({
     clipCount: z.number(),
     /** The picture at the top, from the seed's shuffle. Null when nothing visible carries it. */
     hero: mediaListItemSchema.nullable(),
+    ratings: tagRatingsSchema,
     shelves: z.object({
         recent: z.array(mediaListItemSchema),
         topRated: z.array(mediaListItemSchema),

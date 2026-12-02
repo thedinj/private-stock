@@ -15,7 +15,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
  * Local days rather than UTC, so the change happens overnight wherever the household is rather
  * than at teatime.
  */
-const today = (): number => {
+export const today = (): number => {
     const now = new Date();
 
     return Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);

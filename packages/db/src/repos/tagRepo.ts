@@ -15,6 +15,7 @@ import {
 import { db } from "../db.js";
 import { tagNameMatchSql } from "../tagNameMatch.js";
 import { notHiddenSql } from "./hiddenSql.js";
+import { WATCHED } from "./userMediaRepo.js";
 
 /**
  * Faceted tags and their assignments (§5b).
@@ -1547,6 +1548,76 @@ export const countByKind = (
         imageCount: number;
         clipCount: number;
     };
+};
+
+/** One viewer's ratings of a set of videos, 1★ to 5★, with what the histogram says under it. */
+export interface RatingCountsRow {
+    rating1: number;
+    rating2: number;
+    rating3: number;
+    rating4: number;
+    rating5: number;
+    unwatched: number;
+    lastViewedAt: string | null;
+}
+
+const RATING_COUNTS = `
+    coalesce(sum(um."rating" = 1), 0) AS "rating1",
+    coalesce(sum(um."rating" = 2), 0) AS "rating2",
+    coalesce(sum(um."rating" = 3), 0) AS "rating3",
+    coalesce(sum(um."rating" = 4), 0) AS "rating4",
+    coalesce(sum(um."rating" = 5), 0) AS "rating5"`;
+
+const NO_RATINGS: RatingCountsRow = {
+    rating1: 0,
+    rating2: 0,
+    rating3: 0,
+    rating4: 0,
+    rating5: 0,
+    unwatched: 0,
+    lastViewedAt: null,
+};
+
+/**
+ * The viewer's ratings of one tag's videos, how many of them they never watched, and when they
+ * last saw any (§6 "A tag's ratings"). Videos only, as Insights counts taste (§14i), and the
+ * grid's population, so a column opens as many as it shows.
+ */
+export const ratingCounts = (tagId: string, viewer: TagViewer): RatingCountsRow => {
+    if (viewer.rootIds.length === 0) return NO_RATINGS;
+
+    return db
+        .prepare(
+            `SELECT ${RATING_COUNTS},
+                    coalesce(sum(NOT ${WATCHED}), 0) AS "unwatched",
+                    max(um."lastViewedAt") AS "lastViewedAt"
+               FROM "MediaTag" mt
+               JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
+                    AND m."kind" = 'video'
+               LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
+              WHERE mt."tagId" = :tagId`
+        )
+        .get({ tagId, ...viewerParams(viewer) }) as RatingCountsRow;
+};
+
+/**
+ * The viewer's ratings of every video in the room they can see: the ghost a tag's histogram is
+ * drawn against. Walks only their rated rows (`idx_UserMedia_rating`), not the room.
+ */
+export const roomRatingCounts = (viewer: TagViewer): RatingCountsRow => {
+    if (viewer.rootIds.length === 0) return NO_RATINGS;
+
+    const row = db
+        .prepare(
+            `SELECT ${RATING_COUNTS}
+               FROM "UserMedia" um INDEXED BY "idx_UserMedia_rating"
+               JOIN ${MEDIA_VISIBLE} ON m."id" = um."mediaId" AND ${VISIBLE_TO_VIEWER}
+                    AND m."kind" = 'video'
+              WHERE um."userId" = :viewer AND um."rating" IS NOT NULL`
+        )
+        .get(viewerParams(viewer)) as Omit<RatingCountsRow, "unwatched" | "lastViewedAt">;
+
+    return { ...row, unwatched: 0, lastViewedAt: null };
 };
 
 export interface CompanionRow {

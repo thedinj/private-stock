@@ -3322,6 +3322,53 @@ private state.
   favourite with nothing listable under it leaves the browse page (only tags that carry something
   are listed) but its own page still answers.
 
+### A tag's ratings
+
+**A tag's page shows a histogram of the viewer's ratings of its videos** (decided 2026-12-02). It
+has five brass columns, 1★ to 5★, under the counts. Behind them is a dashed ghost: the viewer's
+ratings across the whole room, scaled to the tag's number of ratings.
+
+- **Scaled, not drawn at its own counts.** At its own counts the room would be a wall the tag's
+  few ratings could not be read against. At the tag's size, each ghost column shows what the tag
+  would have if it were rated like everything else. So a column standing clear of its ghost is a
+  rating this tag gets more often than usual, which is the question the keyword cards on
+  Insights ask (`histogramColumns`).
+- **Descriptive only, like Insights** (§14i, §5e). It shows what the person already said, and
+  never predicts anything. Only videos count, and only the grid's population
+  (`VISIBLE_TO_VIEWER`), so a column opens the set it counts. Each column links to the tag's
+  videos at that rating (`minRating` = `maxRating`).
+- **Read live, not from the Insights snapshot.** The tag's figures are one indexed walk of its
+  assignments. The room's figures walk only the viewer's rated rows (`idx_UserMedia_rating`).
+  A rating marks both stale (`docs/CACHE_KEYS.md`).
+
+### A tag's peek card
+
+**A tag's name can open a card about it** (decided 2026-12-02). `TagPeek` wraps any name or
+picture that leads to a tag. The card shows:
+
+- the picture, the name, the aliases, the facet and the counts
+- the ratings histogram above, with "N rated of M · avg · your usual", and "never watched / last
+  opened"
+- the viewer's four top-rated videos, topped up from the day's shuffle when fewer are rated
+- "Show in library" and "Their page"
+
+One request (`/api/tags/:id/peek`) carries all of it, run off the thread (§20).
+
+- **It is somewhere to go, not a tooltip.** The card stays open while the pointer is over it. The
+  heart, thumbnails, columns and links all work.
+- **Hover intent, not hover.** The card opens after 350 ms on a name. The request goes out the
+  moment the pointer arrives, so the wait and the read overlap. Sweeping past a list of names
+  opens nothing.
+- **A long press on a phone.** There is no hover on a phone, so a long press opens the card and
+  swallows the tap that ends it. A plain tap still navigates as it always did. A tap-to-open card
+  was rejected because it would put an extra tap on every row.
+- **Built on a controlled `Popover`.** Mantine's `HoverCard` can only be opened by a hover.
+- **"Often with" was left off** on purpose. The tag's page carries it, and the card is for
+  recognising someone, not for exploring.
+- **Insights only, for now.** The card covers performer rows (name and face), both halves of a
+  pair, and keyword rows. Library tiles would need tag ids in the tile payload. The item page's
+  tag cards already have their own menu. Each place is a separate decision.
+
 ### A tag's picture
 
 **A tag can have a picture of its own** (decided 2026-10-07). This was deferred at first, on the

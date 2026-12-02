@@ -357,6 +357,24 @@ vi.mock("@private-stock/db", async () => {
                     ])
                 ),
             countByKind: () => ({ videoCount: 1, imageCount: 0 }),
+            ratingCounts: () => ({
+                rating1: 0,
+                rating2: 0,
+                rating3: 0,
+                rating4: 0,
+                rating5: 0,
+                unwatched: 0,
+                lastViewedAt: null,
+            }),
+            roomRatingCounts: () => ({
+                rating1: 0,
+                rating2: 0,
+                rating3: 0,
+                rating4: 0,
+                rating5: 0,
+                unwatched: 0,
+                lastViewedAt: null,
+            }),
             companions: () => {
                 companionCalls++;
 

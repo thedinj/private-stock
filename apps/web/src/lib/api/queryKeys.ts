@@ -258,6 +258,18 @@ export const queryKeys = {
         profile: (tagId: string, seed: number) => ["tags", "profile", tagId, seed],
         /** One tag's page under every seed, for a change that does not depend on the picture. */
         profileOf: (tagId: string) => ["tags", "profile", tagId],
+        /** Every tag's page: a rating moves their histograms and "Top rated" shelves. */
+        profileAll: () => ["tags", "profile"],
+        /**
+         * The card over a tag's name (§6 "A tag's peek card"). The seed chose the strip's top-up.
+         * Under `tags`, so every vocabulary change and tagging reaches it; its own prefix, not
+         * `profileOf`, whose entries the favourite write-in patches as a `TagProfile`.
+         */
+        peek: (tagId: string, seed: number) => ["tags", "peek", tagId, seed],
+        /** One tag's card under every seed, for the favourite write-in. */
+        peekOf: (tagId: string) => ["tags", "peek", tagId],
+        /** Every card: a rating moves their histograms and strips. */
+        peekAll: () => ["tags", "peek"],
         /**
          * Every "appears with" section, for the strokes that change what can be listed at all:
          * a trashed item leaves its companions' counts and strips (`invalidateListable`).
