@@ -110,6 +110,22 @@ describe("tileImage", () => {
         expect(stale.versioned).toBe(false);
     });
 
+    it("cuts nothing for a request that has gone, and the line goes on", async () => {
+        tile = tileAt(0);
+
+        const gone = new AbortController();
+        const reason = new Error("client left");
+        const abandoned = tileImage("m1", 0, "square", null, auth, gone.signal);
+
+        gone.abort(reason);
+
+        await expect(abandoned).rejects.toBe(reason);
+
+        const { bytes } = await tileImage("m1", 0, "square", null, auth);
+
+        expect((await sharp(bytes).metadata()).format).toBe("webp");
+    });
+
     it("answers as for an item it cannot see when there is no sprite", async () => {
         await expect(tileImage("m1", 0, "square", null, auth)).rejects.toBeInstanceOf(
             NotFoundError

@@ -14,9 +14,12 @@ import {
     db,
     faceDecisionRepo,
     mentionRepo,
+    read,
+    runOffThread,
     searchRepo,
     tagBatchRepo,
     tagRepo,
+    type ReadPlan,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -63,6 +66,32 @@ const libraryPerformer = (tagId: string, auth: AuthContext) => {
     }
 
     return tag;
+};
+
+/**
+ * The item's people and their faces, read on a reader thread and let go, so `itemPeople` finds
+ * them in memory (§20 "An item reads ahead"). Its people were up to 0.6 s of the web's thread on
+ * a cold NAS each time the panel opened (2026-12-01, `[stall]`).
+ */
+function* peopleReadAhead(mediaId: string): ReadPlan<void> {
+    const people = yield* read("itemPeople", mediaId);
+
+    yield* read(
+        "appearanceFaces",
+        people.map((row) => row.id)
+    );
+}
+
+/** `itemPeople` after its rows have been read ahead: what the route asks for. */
+export const loadItemPeople = async (
+    mediaId: string,
+    auth: AuthContext,
+    signal?: AbortSignal
+): Promise<ItemPeople> => {
+    requireAdmin(auth);
+    await runOffThread(peopleReadAhead(mediaId), signal);
+
+    return itemPeople(mediaId, auth);
 };
 
 export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {

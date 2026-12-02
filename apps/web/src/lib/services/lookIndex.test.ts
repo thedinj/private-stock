@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { EMBED_DIMS, encodeRepresentatives, quantize, type VectorFile } from "@private-stock/core";
 
-import { currentLookIndex } from "./lookIndex";
+import { currentLookIndex, rankLook, rankLookInSteps, readyLookIndex } from "./lookIndex";
 
 /**
  * The web process's index of representatives (§5e "Search runs in two passes"), kept current from the worker's
@@ -86,5 +86,65 @@ describe("the look index", () => {
 
     it("is empty, not broken, before anything has been embedded", () => {
         expect(currentLookIndex(path.join(dir, "missing.log")).entries).toEqual([]);
+    });
+});
+
+describe("reading and ranking in turns", () => {
+    /** A record whose moments point somewhere different for every item and moment. */
+    const varied = (mediaId: string, seed: number, count: number): Uint8Array => {
+        const vector = (i: number) => {
+            const values = Float32Array.from(
+                { length: EMBED_DIMS },
+                (_, d) => Math.sin(seed * 7.3 + i * 1.9 + d * 0.37) + 0.1
+            );
+            const length = Math.hypot(...values);
+
+            return quantize(values.map((value) => value / length));
+        };
+        const file: VectorFile = {
+            model: "clip-b32-vision-uint8",
+            stageVersion: 1,
+            dims: EMBED_DIMS,
+            vectors: Array.from({ length: count }, (_, i) => ({
+                atMs: i * 1000,
+                square: 0,
+                vector: vector(i),
+            })),
+            representatives: Array.from({ length: count }, (_, i) => i),
+        };
+
+        return encodeRepresentatives(mediaId, file);
+    };
+
+    it("reads the same index a chunk at a turn as in one go", async () => {
+        const stepped = path.join(dir, "stepped.log");
+
+        writeFileSync(
+            stepped,
+            join(...Array.from({ length: 30 }, (_, i) => varied(`m${i}`, i, 1 + (i % 4))))
+        );
+
+        const index = await readyLookIndex(stepped);
+
+        expect(index.entries).toHaveLength(30);
+        // Current now, so the synchronous reader finds it as it is.
+        expect(currentLookIndex(stepped)).toBe(index);
+    });
+
+    it("ranks the same a thousand at a turn as in one go", async () => {
+        const ranked = path.join(dir, "ranked.log");
+
+        writeFileSync(
+            ranked,
+            join(...Array.from({ length: 2500 }, (_, i) => varied(`r${i}`, i, 1 + (i % 3))))
+        );
+
+        const { entries } = currentLookIndex(ranked);
+        const query = new Float32Array(EMBED_DIMS).fill(1 / Math.sqrt(EMBED_DIMS));
+        const once = rankLook(entries, query);
+        const inTurns = await rankLookInSteps(entries, query);
+
+        expect(Array.from(inTurns.order)).toEqual(Array.from(once.order));
+        expect(Array.from(inTurns.atMs)).toEqual(Array.from(once.atMs));
     });
 });

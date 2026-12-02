@@ -28,7 +28,14 @@ import { mediaRepo, read, runNow, type MediaListRow, type ReadPlan } from "@priv
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
-import { currentLookIndex, rankLook, type LookRanking } from "./lookIndex";
+import {
+    currentLookIndex,
+    rankLook,
+    rankLookInSteps,
+    readyLookIndex,
+    type LookEntry,
+    type LookRanking,
+} from "./lookIndex";
 
 /**
  * Ordering the library by a look (§5e "Search runs in two passes").
@@ -135,6 +142,26 @@ const rankings = createTtlCache<LookRanking>(10 * 60_000, 16, {
 });
 
 /**
+ * A ranking from the cache, or worked out a thousand items at a turn and kept (§20): for the
+ * requests that can wait for one, so the process serves others while it ranks.
+ */
+const rankedInSteps = async (
+    key: string,
+    entries: LookEntry[],
+    vector: Float32Array
+): Promise<LookRanking> => {
+    const cached = rankings.peek(key);
+
+    if (cached !== undefined) return cached;
+
+    const ranking = await rankLookInSteps(entries, vector);
+
+    rankings.set(key, ranking);
+
+    return ranking;
+};
+
+/**
  * Make a query's look ready to be listed: its vector, and every item ranked against it.
  *
  * Call before listing, counting or walking a query that asks for a look; a query without one is
@@ -175,9 +202,9 @@ export const prepareLook = async (query: MediaQuery, auth: AuthContext): Promise
         vector = momentVector(file, frame.atMs);
     }
 
-    const index = currentLookIndex(logPath(dataDir));
+    const index = await readyLookIndex(logPath(dataDir));
     const key = lookKey(query);
-    const ranking = rankings.get(`${key}|${index.version}`, () => rankLook(index.entries, vector));
+    const ranking = await rankedInSteps(`${key}|${index.version}`, index.entries, vector);
 
     prepared.delete(key);
     prepared.set(key, { vector, ranking, excludeId: frame?.mediaId ?? null });
@@ -258,13 +285,44 @@ export const rankMoment = (
     return rankSourceMoment(source, atMs);
 };
 
-/**
- * `rankMoment` for a row the caller has already read, and so checked is visible: the ranking
- * itself, in memory, with nothing asked of the database -- which is what lets the neighbourhood
- * read on a reader thread and rank here.
- */
-export const rankSourceMoment = (source: MediaListRow, atMs: number | null): MomentRanking => {
+/** `rankMoment` for a row already read, and so checked visible: the ranking, in memory. */
+const rankSourceMoment = (source: MediaListRow, atMs: number | null): MomentRanking => {
     const { dataDir } = loadConfig();
+    const moment = sourceMoment(dataDir, source, atMs);
+    const index = currentLookIndex(logPath(dataDir));
+    const ranking = rankings.get(`${moment.key}|${index.version}`, () =>
+        rankLook(index.entries, moment.vector)
+    );
+
+    return { source, atMs: moment.atMs, vector: moment.vector, ranking };
+};
+
+/**
+ * `rankSourceMoment` ranked a thousand items at a turn, for the neighbourhood, which has read
+ * the row on a reader thread (§20) and can wait for its ranking.
+ */
+export const rankSourceMomentInSteps = async (
+    source: MediaListRow,
+    atMs: number | null
+): Promise<MomentRanking> => {
+    const { dataDir } = loadConfig();
+    const moment = sourceMoment(dataDir, source, atMs);
+    const index = await readyLookIndex(logPath(dataDir));
+    const ranking = await rankedInSteps(
+        `${moment.key}|${index.version}`,
+        index.entries,
+        moment.vector
+    );
+
+    return { source, atMs: moment.atMs, vector: moment.vector, ranking };
+};
+
+/** The vector a moment of `source` is ranked by, and the ranking cache's key for it. */
+const sourceMoment = (
+    dataDir: string,
+    source: MediaListRow,
+    atMs: number | null
+): { atMs: number | null; vector: Float32Array; key: string } => {
     const file = readVectors(dataDir, source.id);
 
     if (file === null || file.vectors.length === 0 || file.dims !== EMBED_DIMS) {
@@ -274,27 +332,48 @@ export const rankSourceMoment = (source: MediaListRow, atMs: number | null): Mom
     }
 
     const at = source.kind === "video" ? atMs : null;
-    const vector = momentVector(file, at);
-    const index = currentLookIndex(logPath(dataDir));
-    const key = lookKey({ like: at === null ? source.id : `${source.id}@${at}` });
-    const ranking = rankings.get(`${key}|${index.version}`, () => rankLook(index.entries, vector));
 
-    return { source, atMs: at, vector, ranking };
+    return {
+        atMs: at,
+        vector: momentVector(file, at),
+        key: lookKey({ like: at === null ? source.id : `${source.id}@${at}` }),
+    };
 };
 
 /**
  * Every item ranked against one of `mediaId`'s representative moments -- the one nearest `atMs`
  * -- read from the index in memory rather than the item's file: the second ring of a
  * neighbourhood, which must not cost a disk read per node (§5e). Null for an item not in it.
+ * Ranked a thousand items at a turn, so the process serves in between (§20).
  */
-export const rankRepresentative = (mediaId: string, atMs: number | null): LookRanking | null => {
-    const { dataDir } = loadConfig();
-    const index = currentLookIndex(logPath(dataDir));
-    const position = index.positions.get(mediaId);
+export const rankRepresentativeInSteps = async (
+    mediaId: string,
+    atMs: number | null
+): Promise<LookRanking | null> => {
+    const index = await readyLookIndex(logPath(loadConfig().dataDir));
+    const representative = representativeOf(index.entries, index.positions, mediaId, atMs);
+
+    return representative === null
+        ? null
+        : rankedInSteps(
+              `${representative.key}|${index.version}`,
+              index.entries,
+              representative.vector
+          );
+};
+
+/** `mediaId`'s representative nearest `atMs` as a vector, and its ranking's cache key. */
+const representativeOf = (
+    entries: LookEntry[],
+    positions: Map<string, number>,
+    mediaId: string,
+    atMs: number | null
+): { vector: Float32Array; key: string } | null => {
+    const position = positions.get(mediaId);
 
     if (position === undefined) return null;
 
-    const entry = index.entries[position];
+    const entry = entries[position];
     let chosen = 0;
 
     if (atMs !== null) {
@@ -303,16 +382,12 @@ export const rankRepresentative = (mediaId: string, atMs: number | null): LookRa
         }
     }
 
-    const at = entry.atMs[chosen];
+    const values = entry.values.subarray(chosen * EMBED_DIMS, (chosen + 1) * EMBED_DIMS);
 
-    return rankings.get(`rep|${mediaId}@${at}|${index.version}`, () => {
-        const values = entry.values.subarray(chosen * EMBED_DIMS, (chosen + 1) * EMBED_DIMS);
-
-        return rankLook(
-            index.entries,
-            normaliseVector(dequantize({ values, scale: entry.scales[chosen] }))
-        );
-    });
+    return {
+        vector: normaliseVector(dequantize({ values, scale: entry.scales[chosen] })),
+        key: `rep|${mediaId}@${entry.atMs[chosen]}`,
+    };
 };
 
 /**

@@ -17,8 +17,8 @@ import type { LookRanking } from "./lookIndex";
 import {
     bestByLookReads,
     matchedMoment,
-    rankRepresentative,
-    rankSourceMoment,
+    rankRepresentativeInSteps,
+    rankSourceMomentInSteps,
     withCopiesReads,
 } from "./lookService";
 import { lookupMediaReads } from "./mediaService";
@@ -35,8 +35,8 @@ import { spriteTileUrl } from "./spriteThumb";
  * **The statements run on a reader thread, the rankings here, in turn** (§20 "Reads off the
  * thread"). Each ranking is the whole library scored in memory, ~0.2 s of CPU on the NAS; done
  * back to back, with the statements between them inline, a neighbourhood was one 0.6-2.9 s pause
- * of every request (2026-11-29). Now every ranking is followed by an `await` for its statements,
- * so the process serves what queued while it ranked -- the pause is one ranking at most.
+ * of every request (2026-11-29). Now the statements wait on a reader and each ranking is scored a
+ * thousand items at a turn (`rankLookInSteps`), so the process serves what queued meanwhile.
  */
 
 /** How many of the best look matches are considered beside the items sharing tags. */
@@ -128,7 +128,7 @@ export const neighbourhood = async (
 
     if (source === undefined) throw new NotFoundError("Media not found");
 
-    const { atMs: centreAt, vector, ranking } = rankSourceMoment(source, atMs);
+    const { atMs: centreAt, vector, ranking } = await rankSourceMomentInSteps(source, atMs);
     const kind = source.kind;
     const excluded = await runOffThread(withCopiesReads([mediaId]), signal);
     const ring = pickNeighbours(
@@ -155,7 +155,7 @@ export const neighbourhood = async (
 
     // One at a time: each ring's picks are left out of the next.
     for (const { scored, atMs: at } of first) {
-        const childRanking = rankRepresentative(scored.mediaId, at);
+        const childRanking = await rankRepresentativeInSteps(scored.mediaId, at);
 
         if (childRanking === null) {
             children.push([]);

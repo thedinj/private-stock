@@ -4,7 +4,7 @@ import { itemPeopleDecisionSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { decideItemPeople, itemPeople } from "@/lib/services/itemPeopleService";
+import { decideItemPeople, loadItemPeople } from "@/lib/services/itemPeopleService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         const auth = await requireAuth(request);
         const { id } = await context.params;
 
-        return NextResponse.json(itemPeople(id, auth));
+        return NextResponse.json(await loadItemPeople(id, auth, request.signal));
     } catch (error) {
         return toErrorResponse(error, request);
     }

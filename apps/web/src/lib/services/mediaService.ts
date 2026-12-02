@@ -413,6 +413,38 @@ export const resolvePlaybackPlan = (
     return { source: "pending", blockers, directPlay: false };
 };
 
+/**
+ * The rows opening an item reads, read on a reader thread and let go (§20 "An item reads
+ * ahead"), so that the reads which build the page find them in memory.
+ *
+ * The page is some twenty statements across six services -- frames, clips, stages, duplicates,
+ * findings -- and each is small, but cold each is a seek, and inline they were 0.3-2 s of
+ * every request waiting (2026-12-01). Rewriting them all as one plan would put the viewer's
+ * services in the shape of the thread; this moves only the waiting. The answer is still built
+ * where it always was, and decides visibility as it always did: what is read here is thrown away.
+ *
+ * The heaviest ones only. A statement left out is just read cold, as before.
+ */
+export function* itemReadAhead(mediaId: string, auth: AuthContext): ReadPlan<void> {
+    yield* read("mediaDetail", mediaId, auth.userId, auth.accessibleRootIds);
+    yield* read("mediaStages", mediaId);
+    yield* read("tagsForMedia", mediaId, auth.userId);
+    yield* read("mediaAttributes", mediaId);
+    yield* read("mediaText", mediaId, { includeDismissed: true });
+    yield* read("clipsForMedia", mediaId, auth.userId);
+}
+
+/** `getMediaDetail` after its rows have been read ahead: what the viewer's route asks for. */
+export const loadMediaDetail = async (
+    mediaId: string,
+    auth: AuthContext,
+    signal?: AbortSignal
+): Promise<MediaDetail> => {
+    await runOffThread(itemReadAhead(mediaId, auth), signal);
+
+    return getMediaDetail(mediaId, auth);
+};
+
 export const getMediaDetail = (mediaId: string, auth: AuthContext): MediaDetail => {
     const row = mediaRepo.findDetail(mediaId, auth.userId, auth.accessibleRootIds);
 

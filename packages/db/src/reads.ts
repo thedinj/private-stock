@@ -1,12 +1,17 @@
 import * as appearanceRepo from "./repos/appearanceRepo.js";
+import * as clipRepo from "./repos/clipRepo.js";
 import * as collectionPinRepo from "./repos/collectionPinRepo.js";
 import * as dupeRepo from "./repos/dupeRepo.js";
 import * as faceRepo from "./repos/faceRepo.js";
 import * as faceSearchRepo from "./repos/faceSearchRepo.js";
+import * as healthRepo from "./repos/healthRepo.js";
 import * as libraryRepo from "./repos/libraryRepo.js";
+import * as mediaAttributeRepo from "./repos/mediaAttributeRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
+import * as mediaTextRepo from "./repos/mediaTextRepo.js";
 import * as pageRepo from "./repos/pageRepo.js";
 import * as playlistRepo from "./repos/playlistRepo.js";
+import * as stageRepo from "./repos/stageRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
 import * as userTagRepo from "./repos/userTagRepo.js";
@@ -73,6 +78,17 @@ export const reads = {
     tagsForMedia: tagRepo.listForMedia,
     dupeGroupsContaining: dupeRepo.groupsContaining,
     dupeMembersOf: dupeRepo.membersOf,
+    // An item opening in the viewer (`itemReadAhead`): its row, stages, attributes, findings,
+    // clips and people, read here first so the page's own reads find them in memory. 0.3-2 s of
+    // the web's thread on a cold NAS each time one opened (2026-12-01, `[stall]`).
+    mediaDetail: mediaRepo.findDetail,
+    mediaStages: stageRepo.listForMedia,
+    mediaAttributes: mediaAttributeRepo.listForMedia,
+    mediaText: mediaTextRepo.listForMedia,
+    clipsForMedia: clipRepo.listForMedia,
+    itemPeople: appearanceRepo.itemPeople,
+    // The health check (`/api/health`), every 30 s.
+    migrationCount: healthRepo.migrationCount,
     // Where the hot tables sit in the file (`warmUp.ts`), which reads every page of them to say.
     pagesOf: pageRepo.pagesOf,
 };

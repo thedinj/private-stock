@@ -24,11 +24,23 @@ import { spriteTileAtIndex } from "./spriteThumb";
  *
  * **One cut at a time.** Each runs on libuv's thread pool, the same four threads that `stat` and
  * read every cover the grid is asking for in the same moment; sixty at once would queue the
- * covers behind them. A cut is a 50 KB read and a decode, so a page's worth finishes quickly in
- * line. The line is bounded so that a script cannot grow it without limit.
+ * covers behind them. Measured on the NAS (2026-12-01): a sheet is a ~320 KB webp, 100 ms to
+ * read cold (11 s at worst, behind a video) and ~60 ms to decode and cut -- and two cuts at once
+ * took five times as long as two in turn, on its two cores. The line is bounded so that a script
+ * cannot grow it without limit.
+ *
+ * **The next sheet is read while this one is cut.** Read inside the line, a look's sixty tiles
+ * were sixty reads and sixty cuts end to end, the last arriving after up to 9 s; read ahead of it,
+ * the cuts wait on the disk only when the disk is behind. At most `READS_AHEAD` are read ahead,
+ * so a page of tiles is not sixty reads queued in front of a video's.
+ *
+ * **A tile nobody is waiting for is not cut.** A look typed again, or a page scrolled away, leaves
+ * its tiles' requests behind in the line; each is asked as its turn comes, and goes if its
+ * request has.
  */
 
 const MAX_WAITING = 240;
+const READS_AHEAD = 2;
 
 type TileRect = NonNullable<ReturnType<typeof spriteTileAtIndex>>["rect"];
 
@@ -42,17 +54,46 @@ const CROPS: Record<TileCrop, (rect: TileRect) => TileRect> = {
 
 let tail: Promise<unknown> = Promise.resolve();
 let waiting = 0;
+let reading = 0;
+const readTurns: (() => void)[] = [];
 
-const inLine = <T>(work: () => Promise<T>): Promise<T> => {
+/** A sheet's bytes, at most `READS_AHEAD` at once; not read for a request that has gone. */
+const readSheet = async (file: string, signal?: AbortSignal): Promise<Buffer> => {
+    // A finished read hands its turn straight to the next in line, so none can slip in between.
+    if (reading >= READS_AHEAD) {
+        await new Promise<void>((resolve) => readTurns.push(resolve));
+    } else {
+        reading += 1;
+    }
+
+    try {
+        signal?.throwIfAborted();
+
+        return await readFile(file);
+    } finally {
+        const next = readTurns.shift();
+
+        if (next) next();
+        else reading -= 1;
+    }
+};
+
+const inLine = <T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> => {
     if (waiting >= MAX_WAITING) {
         throw new RateLimitError("Too many pictures asked for at once. Try again in a moment.", 2);
     }
 
     waiting += 1;
 
-    const run = tail.then(work).finally(() => {
-        waiting -= 1;
-    });
+    const run = tail
+        .then(() => {
+            signal?.throwIfAborted();
+
+            return work();
+        })
+        .finally(() => {
+            waiting -= 1;
+        });
 
     // The next in line waits for this one to finish, not to succeed.
     tail = run.catch(() => undefined);
@@ -77,7 +118,8 @@ export const tileImage = async (
     index: number,
     crop: TileCrop,
     requestedVersion: string | null,
-    auth: AuthContext
+    auth: AuthContext,
+    signal?: AbortSignal
 ): Promise<TileImage> => {
     const tile = spriteTileAtIndex(mediaId, index);
 
@@ -100,12 +142,20 @@ export const tileImage = async (
     }
 
     // Read here and handed over as bytes: given a path, libvips keeps the file open in its cache,
-    // which holds a purged sheet's handle and, on Windows, stops it being deleted at all.
-    const bytes = await inLine(async () =>
-        sharp(await readFile(sheet.absolutePath))
-            .extract({ left, top, width, height })
-            .webp({ quality: 80 })
-            .toBuffer()
+    // which holds a purged sheet's handle and, on Windows, stops it being deleted at all. Started
+    // before joining the line, so it is read while the tiles ahead of it are cut.
+    const sheetBytes = readSheet(sheet.absolutePath, signal);
+
+    // Settled by the line if the request goes first, rather than left to reject unobserved.
+    sheetBytes.catch(() => undefined);
+
+    const bytes = await inLine(
+        async () =>
+            sharp(await sheetBytes)
+                .extract({ left, top, width, height })
+                .webp({ quality: 80 })
+                .toBuffer(),
+        signal
     );
 
     return {

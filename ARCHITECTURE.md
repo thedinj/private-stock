@@ -13071,6 +13071,33 @@ Rejected: warming the whole file (204 MB of a ~760 MB cache that playback and th
 share), and `cache_size` on the connections (per connection and per thread, and lost with each
 reader; the kernel's cache is shared by all of them and the worker).
 
+### An item reads ahead, and a look ranks in turns (2026-12-01)
+
+Three evenings of logs after the above, the pauses left were these:
+
+- **An item reads ahead.** Opening one in the viewer is some twenty small statements across six
+  services -- the row, stages, tags, attributes, findings, clips, duplicates -- and its people
+  panel a few more; cold, each is a seek, and inline they were 0.3-2 s of every request waiting.
+  Rewriting them all as one plan would put six services in the thread's shape, so instead
+  `itemReadAhead` and `peopleReadAhead` run the heaviest of them on a reader first and throw the
+  answers away; the page is then built exactly as before, from memory. A statement left out is
+  only read cold, as it was. This is the one place a plan's answer is not used, and it is
+  deliberate: it moves the waiting, not the logic.
+- **A look ranks a thousand items at a turn** (`rankLookInSteps`), and the index is read back a
+  chunk at a turn (`readyLookIndex`) by the requests that can wait: a look list and the
+  neighbourhood. Scored in one go the library was 0.2-0.9 s of CPU on the NAS, and reloading
+  the index after a quiet half hour ~0.8 s more, with every request waiting. A loaded index now
+  stays while anybody is on the site (`keepLookIndex` from `markActive`), not only while somebody
+  looks. The synchronous `currentLookIndex` and `rankLook` remain for the callers that rank
+  inside a synchronous read (a kept look order, Closest frame), and find the index current.
+- **A look's tiles are read ahead of their cut** (`spriteTileService`). Sixty tiles in one line
+  of read-then-cut arrived over up to 9 s; measured, a sheet is ~100 ms to read cold and ~60 ms
+  to cut, and two cuts at once were five times slower than two in turn on the NAS's two cores.
+  So the cuts stay one at a time, the next two sheets are read while one is cut, and a tile
+  whose request has gone is neither read nor cut.
+- **The health check reads on a reader thread.** Asked every 30 s, its one-page count was the
+  request most sure to arrive while the disk was busy, and it held everything for up to 1.5 s.
+
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
 The app was built for one kind of collection. It now holds three, on one install: **family**

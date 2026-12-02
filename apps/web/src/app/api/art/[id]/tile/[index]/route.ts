@@ -38,7 +38,7 @@ export async function GET(
             crop: searchParams.get("crop"),
         });
 
-        const tile = await tileImage(id, index, crop, searchParams.get("v"), auth);
+        const tile = await tileImage(id, index, crop, searchParams.get("v"), auth, request.signal);
 
         return new Response(new Uint8Array(tile.bytes), {
             status: 200,
