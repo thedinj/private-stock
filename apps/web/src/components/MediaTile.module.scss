@@ -30,6 +30,15 @@
     }
 }
 
+// An upright video being skimmed in Gallery (§14b). 1.08 because the room's shelves clip at
+// 12px outside a tile (LibraryRoom `.shelf`), and at gallery widths 1.08 stays inside that -- it
+// overlaps no neighbour either, the gap being the same 12px.
+.tile[data-grow="true"] {
+    position: relative;
+    z-index: 1;
+    transform: scale(1.08);
+}
+
 .thumb {
     position: relative;
     width: 100%;
@@ -149,6 +158,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .tile[data-grow="true"] {
+        transform: none;
+    }
+
     .tile {
         transition: none;
 

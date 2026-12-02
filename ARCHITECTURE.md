@@ -10405,6 +10405,13 @@ upright or square frame is drawn whole, full height in the middle, over the same
 blurred and dimmed to fill the sides: cropped, a 9:16 phone video kept only its middle third. Only
 the skim does this; the cover and preview keep their crop, so a hover does not restyle the grid.
 
+An upright tile also grows a little -- 1.08 -- while hovered, so the whole frame is not quite so
+narrow. Small on purpose: the room's shelves clip 12px outside a tile and the gap to a neighbour is
+the same 12px, so it covers nothing and is never cut. It grows when the track arrives, which is
+before skimming starts: a tile growing under a pointer already choosing a moment would move that
+moment. The shape comes from the sprite tiles, not the probed width and height, which ignore a
+phone's rotation. A larger pop-out card was considered and declined for those reasons.
+
 `useTileScrub` in `apps/web/src/lib`, `SkimFrame` in `components/media`.
 
 ### What "watched" means

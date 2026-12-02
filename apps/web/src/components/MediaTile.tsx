@@ -240,6 +240,11 @@ export const MediaTile: React.FC<MediaTileProps> = ({
             // Records the library view being left, so the item has somewhere to send you
             // back to that is not the front door.
             onClick={onOpen}
+            // An upright video's tile grows a little while hovered in Gallery (§14b), so its
+            // whole frame, drawn full height in the middle, is not quite so narrow. Set when the
+            // track arrives, before skimming starts, so the tile does not grow under a pointer
+            // that is already choosing a moment.
+            data-grow={gallery && scrub.upright ? "true" : undefined}
             onMouseEnter={onEnter}
             onMouseLeave={onLeave}
             // A touch device has no hover; tapping navigates, and gallery mode is how someone

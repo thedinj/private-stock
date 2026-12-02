@@ -44,6 +44,12 @@ export const useTileScrub = (
 ): {
     /** The frame to draw over the tile, or null when the tile is not being skimmed. */
     frame: ScrubFrame | null;
+    /**
+     * Whether the video's frames are upright or square, known once the track has loaded. Read
+     * from the sprite tiles rather than the probed width and height, which ignore a phone's
+     * rotation: the sprites are drawn the way the video plays.
+     */
+    upright: boolean;
     onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
     onPointerLeave: () => void;
 } => {
@@ -124,5 +130,8 @@ export const useTileScrub = (
         }
     }
 
-    return { frame: shown.current, onPointerMove, onPointerLeave };
+    const first = cues?.[0];
+    const upright = active && first !== undefined && first.width / first.height < 4 / 3;
+
+    return { frame: shown.current, upright, onPointerMove, onPointerLeave };
 };
