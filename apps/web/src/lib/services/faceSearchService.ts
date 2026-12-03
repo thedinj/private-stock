@@ -33,8 +33,8 @@ import { vocabularyChanged } from "./ocrMatchHooks";
 import { inRoom, roomOf } from "./room";
 
 /**
- * Who is this? (§5f "Who is this?"): the faces on the frame somebody had on screen, and for the one
- * they choose, the items across the library whose faces are most like it — however weak the best
+ * Who is this? (§5f "Who is this?"): the faces on the frame somebody had on screen — a video's
+ * moment, or a photograph whole — and for the one they choose, the items across the library whose faces are most like it — however weak the best
  * of them, since the question is where somebody was seen before.
  *
  * Administrators only, as every face surface is.
@@ -66,7 +66,7 @@ const visibleSearch = (id: string, auth: AuthContext) => {
     const row = faceSearchRepo.find(id);
 
     if (!row) {
-        throw new NotFoundError("That search has gone. Ask again from the video.");
+        throw new NotFoundError("That search has gone. Ask again from the item.");
     }
 
     visibleItem(row.mediaId, auth);
@@ -82,11 +82,10 @@ export const startFaceSearch = (input: FaceSearchStart, auth: AuthContext): Face
 
     const item = visibleItem(input.mediaId, auth);
 
-    if (item.kind !== "video") {
-        throw new ValidationError("Only a video's frame can be asked about");
-    }
+    // A photograph is asked about whole: it has no moment, and the worker reads none.
+    const atMs = item.kind === "video" ? input.atMs : 0;
 
-    return faceSearch(faceSearchRepo.start(item.id, input.atMs, auth.userId), auth);
+    return faceSearch(faceSearchRepo.start(item.id, atMs, auth.userId), auth);
 };
 
 export const faceSearch = (id: string, auth: AuthContext): FaceSearch => {
@@ -180,7 +179,7 @@ function* faceSearchMatchesReads(
     const row = yield* read("findFaceSearch", id);
 
     if (!row) {
-        throw new NotFoundError("That search has gone. Ask again from the video.");
+        throw new NotFoundError("That search has gone. Ask again from the item.");
     }
 
     const face = storedOf(row.resultJson)[index];
@@ -312,7 +311,7 @@ const sourcePerson = (
 
 /**
  * Say who face `index` of the frame is (§5f "Who is this?"): one decision, in History and undone
- * there. The video asked from is always tagged, and the person on its frame confirmed when the
+ * there. The item asked from is always tagged, and the person on its frame confirmed when the
  * search found which of its stored people that is; the candidates said to be them are tagged and
  * their faces confirmed; those said not to be are refused for the performer — the person, not the
  * item. Only candidates this viewer can see, and only faces on their items.

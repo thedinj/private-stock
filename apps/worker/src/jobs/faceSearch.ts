@@ -12,7 +12,7 @@ import {
     nearestPerformers,
     type StoredFaceSearch,
 } from "@private-stock/core";
-import { faceSearchRepo } from "@private-stock/db";
+import { faceSearchRepo, mediaRepo } from "@private-stock/db";
 
 import { facesInChild } from "../embed/embedder.js";
 import { extractFrame, imageDimensions } from "../media/frames.js";
@@ -27,7 +27,9 @@ import { unitFace } from "./faceVectorFiles.js";
  * The `faceSearch` job: who is this? (§5f "Who is this?")
  *
  * The frame somebody had on screen, read from the original at that moment — not the nearest sprite
- * tile, which is seldom the same frame and shows a face at a fifth of the size. Every face on it is
+ * tile, which is seldom the same frame and shows a face at a fifth of the size. A photograph is
+ * read whole from its original, not from the 640 px cover the stage read it from, so a face too
+ * small for the cover can still be asked about. Every face on it is
  * found and recognised with the `faces` stage's own models and code, and each is compared with
  * every face the library has stored, which the references run already holds in memory. Every face
  * on the frame is searched for at once, so choosing between them afterwards costs nothing.
@@ -46,10 +48,13 @@ const FRAME_WIDTH = 2560;
  */
 const KEPT_PER_FACE = Math.round(FACE_SEARCH_RESULTS * 1.5);
 
-/** One search's frame, read and searched for. Exported for its integration test. */
+/**
+ * One search's frame, read and searched for: the moment `atMs` of a video, or a photograph whole
+ * when `atMs` is null. Exported for its integration test.
+ */
 export const searchFrame = async (
     absolutePath: string,
-    search: { id: string; mediaId: string; atMs: number }
+    search: { id: string; mediaId: string; atMs: number | null }
 ): Promise<StoredFaceSearch> => {
     // Wanted once, here, and not kept: outside the data directory, where no sweep must know them.
     const framePath = path.join(os.tmpdir(), `private-stock-face-search-${search.id}.webp`);
@@ -57,7 +62,8 @@ export const searchFrame = async (
 
     try {
         await extractFrame(absolutePath, framePath, {
-            atMs: search.atMs,
+            // A photograph has no moment to seek to.
+            ...(search.atMs !== null ? { atMs: search.atMs } : {}),
             width: FRAME_WIDTH,
             quality: 95,
         });
@@ -65,7 +71,11 @@ export const searchFrame = async (
         const { width, height } = await imageDimensions(framePath);
 
         if (!width || !height) {
-            throw new Error("There is no frame at that moment");
+            throw new Error(
+                search.atMs === null
+                    ? "The picture could not be read"
+                    : "There is no frame at that moment"
+            );
         }
 
         const result = await facesInChild({
@@ -142,6 +152,8 @@ export const runFaceSearch = async (job: JobRow, signal: AbortSignal): Promise<v
     faceSearchRepo.resumeInterrupted(job.mediaId);
 
     const source = resolveSource(job.fileId);
+    // A photograph's searches are of the whole picture; the moment stored for them means nothing.
+    const photograph = mediaRepo.findBasic(job.mediaId)?.kind === "image";
 
     for (
         let row = faceSearchRepo.nextPending(job.mediaId);
@@ -160,7 +172,12 @@ export const runFaceSearch = async (job: JobRow, signal: AbortSignal): Promise<v
         try {
             faceSearchRepo.complete(
                 row.id,
-                JSON.stringify(await searchFrame(source.absolutePath, row))
+                JSON.stringify(
+                    await searchFrame(source.absolutePath, {
+                        ...row,
+                        atMs: photograph ? null : row.atMs,
+                    })
+                )
             );
         } catch (error) {
             // A cancelled job is stopping, not failing; the next one takes the search back.

@@ -45,7 +45,10 @@ import { TOUCH_TARGET } from "@/theme";
  * Who is this? (§5f "Who is this?"): the frame on screen, its faces, and for the one chosen the
  * items across the library whose faces are most like it — "I know I've seen this person before;
  * where?" The video stops on the frame; the worker reads that frame from the original, which takes
- * some seconds, while the picture already shows what is being asked about.
+ * some seconds, while the picture already shows what is being asked about. A photograph is asked
+ * about whole — it has no moment — and read from its original too, not the cover the stage read.
+ *
+ * **A moment of null is a photograph** throughout: `atMs` is what tells the two apart here.
  *
  * **Candidates are examined in place.** A tap opens the closer look over the card — the frame the
  * face was seen in and the same person's other moments there — and "Play it here" plays the item
@@ -73,20 +76,24 @@ interface Picture {
 }
 
 /**
- * The frame the element is showing, or null when it cannot be had: nothing decoded yet, or a
- * picture the browser will not let a page read back.
+ * What `source` is showing, drawn small enough to keep, or null when it cannot be had: nothing
+ * decoded yet, or a picture the browser will not let a page read back.
  */
-const pictureOf = (video: HTMLVideoElement | null): Picture | null => {
-    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return null;
+const drawPicture = (
+    source: HTMLVideoElement | HTMLImageElement,
+    sourceWidth: number,
+    sourceHeight: number
+): Picture | null => {
+    if (sourceWidth === 0 || sourceHeight === 0) return null;
 
-    const scale = Math.min(1, PICTURE_WIDTH / video.videoWidth);
+    const scale = Math.min(1, PICTURE_WIDTH / sourceWidth);
     const canvas = document.createElement("canvas");
 
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.width = Math.round(sourceWidth * scale);
+    canvas.height = Math.round(sourceHeight * scale);
 
     try {
-        canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
 
         return {
             url: canvas.toDataURL("image/jpeg", 0.85),
@@ -97,6 +104,29 @@ const pictureOf = (video: HTMLVideoElement | null): Picture | null => {
         return null;
     }
 };
+
+/** The frame the video is showing. */
+const pictureOfVideo = (video: HTMLVideoElement | null): Picture | null =>
+    video ? drawPicture(video, video.videoWidth, video.videoHeight) : null;
+
+/**
+ * The photograph, as the browser draws it. The stage has already loaded it, so this is a cache
+ * read and a decode; a format the browser cannot show leaves the search with numbers only.
+ */
+const pictureOfPhoto = (src: string | null): Promise<Picture | null> =>
+    new Promise((resolve) => {
+        if (!src) {
+            resolve(null);
+
+            return;
+        }
+
+        const image = new Image();
+
+        image.onload = () => resolve(drawPicture(image, image.naturalWidth, image.naturalHeight));
+        image.onerror = () => resolve(null);
+        image.src = src;
+    });
 
 /**
  * The frame, kept for the visit so that Back from an item a search found shows it again. Session
@@ -274,10 +304,13 @@ const keptNamed = (searchId: string, index: number): { tagId: string; name: stri
 
 const items = (n: number): string => `${n} ${n === 1 ? "item" : "items"}`;
 
+/** The item asked from, as the cards and the save line call it. */
+const sourceNoun = (atMs: number | null): string => (atMs === null ? "photo" : "video");
+
 const CARD = 96;
 
-/** The video asked from: always tagged, so a card that says so and takes no press. */
-const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number }> = ({ crop, atMs }) => (
+/** The item asked from: always tagged, so a card that says so and takes no press. */
+const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number | null }> = ({ crop, atMs }) => (
     <Paper withBorder radius="md" p={4}>
         <Stack gap={0} align="center">
             <Box
@@ -319,7 +352,7 @@ const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number }> = ({ crop, a
             </Box>
             <Group h={44} px={4} w="100%" justify="center">
                 <Text size="xs" c="dimmed" truncate>
-                    This video, at {formatTimecode(atMs)}
+                    {atMs === null ? "This photo" : `This video, at ${formatTimecode(atMs)}`}
                 </Text>
             </Group>
         </Stack>
@@ -328,14 +361,14 @@ const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number }> = ({ crop, a
 
 /**
  * The items whose faces are most like the one chosen, best first, each looked at in place — and
- * saying who the person is: the video asked from always, and each candidate pressed as them. One
+ * saying who the person is: the item asked from always, and each candidate pressed as them. One
  * search names one person: after the first save the name is fixed, and later saves add to it.
  */
 const Matches: React.FC<{
     searchId: string;
     index: number;
     sourceCrop: FaceCrop | null;
-    atMs: number;
+    atMs: number | null;
 }> = ({ searchId, index, sourceCrop, atMs }) => {
     const { data, isPending, isError, error } = useFaceSearchMatches(searchId, index);
     const name = useNameFromSearch(searchId, index);
@@ -500,7 +533,7 @@ const Matches: React.FC<{
                 <Text size="sm">
                     {named && saved.size > 0 && pending.length === 0
                         ? `Saved as ${named.name}.`
-                        : `This video${them > 0 ? ` and ${items(them)} more` : ""}${
+                        : `This ${sourceNoun(atMs)}${them > 0 ? ` and ${items(them)} more` : ""}${
                               notThem > 0 ? `; ${notThem} not them` : ""
                           }`}
                 </Text>
@@ -534,7 +567,7 @@ const Matches: React.FC<{
                                     >
                                         {tag.name}
                                         {tag.here
-                                            ? " · in this video"
+                                            ? ` · in this ${sourceNoun(atMs)}`
                                             : tag.score !== null
                                               ? ` · ${STRENGTH_LABEL[matchStrength(tag.score)].toLowerCase()}`
                                               : ""}
@@ -574,9 +607,10 @@ const Asked: React.FC<{
     onChoose: (index: number) => void;
     failedToStart: string | null;
     onRetry: () => void;
-    atMs: number;
+    atMs: number | null;
 }> = ({ searchId, picture, chosen, onChoose, failedToStart, onRetry, atMs }) => {
     const { data: search } = useFaceSearch(searchId);
+    const what = atMs === null ? "photo" : "frame";
 
     const done = search?.state === "done";
     const faces = done ? search.faces : [];
@@ -601,7 +635,8 @@ const Asked: React.FC<{
             {failure !== null ? (
                 <Group gap="sm" justify="center">
                     <Text size="sm" c="oxblood">
-                        Could not read the frame{failure ? `: ${failure}` : ""}
+                        Could not read the {what}
+                        {failure ? `: ${failure}` : ""}
                     </Text>
                     <Button variant="default" onClick={onRetry}>
                         Try again
@@ -611,13 +646,14 @@ const Asked: React.FC<{
                 <Group gap="sm" justify="center">
                     <Loader size="sm" />
                     <Text size="sm" c="dimmed">
-                        Reading the frame… this can take several seconds.
+                        Reading the {what}… this can take several seconds.
                     </Text>
                 </Group>
             ) : faces.length === 0 ? (
                 <Text size="sm" c="dimmed" ta="center">
-                    No faces found on this frame. A face too small, or turned well away, is not read
-                    — try a moment where it is larger.
+                    {atMs === null
+                        ? "No faces found in this photo. A face too small, or turned well away, is not read."
+                        : "No faces found on this frame. A face too small, or turned well away, is not read — try a moment where it is larger."}
                 </Text>
             ) : (
                 <>
@@ -661,16 +697,22 @@ const Asked: React.FC<{
 
 /**
  * The viewer's "Who is this?" button and what it opens. For administrators, as every face surface
- * is, and for a video: a photograph's faces were read whole by the stage already.
+ * is: on a video, about the frame it is stopped on; on a photograph, about the whole picture.
  */
 export const WhoIsThis: React.FC<{
     mediaId: string;
-    positionRef: { current: number };
-    elementRef: { current: HTMLVideoElement | null };
+    /** What is being asked about: the playing video, or the photograph on the stage. */
+    source:
+        | {
+              kind: "video";
+              positionRef: { current: number };
+              elementRef: { current: HTMLVideoElement | null };
+          }
+        | { kind: "image"; src: string | null };
     iconOnly: boolean;
     /** Open or closed: while open, this view has the keys rather than the player and the page. */
     onOpenChange: (open: boolean) => void;
-}> = ({ mediaId, positionRef, elementRef, iconOnly, onOpenChange }) => {
+}> = ({ mediaId, source, iconOnly, onOpenChange }) => {
     const narrow = useMediaQuery("(max-width: 48em)");
     const router = useRouter();
     const pathname = usePathname();
@@ -678,18 +720,24 @@ export const WhoIsThis: React.FC<{
     const start = useStartFaceSearch();
 
     /** Asked, and waiting for the search to exist: the moment and the frame drawn for it. */
-    const [starting, setStarting] = useState<{ atMs: number; picture: Picture | null } | null>(
-        null
-    );
+    const [starting, setStarting] = useState<{
+        atMs: number | null;
+        picture: Picture | null;
+    } | null>(null);
     /** Whether this page put the search into the history, and so may take it back out by Back. */
     const pushed = useRef(false);
+    /** Which press a photograph's picture is being drawn for: closing before it is drawn asks nothing. */
+    const asking = useRef(0);
 
     const searchId = searchParams.get("who");
     const chosenParam = Number(searchParams.get("whoFace"));
     const chosen =
         searchParams.has("whoFace") && Number.isInteger(chosenParam) ? chosenParam : null;
     const opened = starting !== null || searchId !== null;
-    const atMs = starting?.atMs ?? parseAtParam(searchParams.get("at")) ?? 0;
+    const atMs =
+        source.kind === "image"
+            ? null
+            : (starting?.atMs ?? parseAtParam(searchParams.get("at")) ?? 0);
     // Read once a search, not every render: it is a few hundred kilobytes of text.
     const kept = useMemo(() => (searchId ? keptPicture(searchId) : null), [searchId]);
     const picture = starting ? starting.picture : kept;
@@ -720,16 +768,21 @@ export const WhoIsThis: React.FC<{
         return query ? `${pathname}?${query}` : pathname;
     };
 
-    const ask = (moment: number, drawn: Picture | null) =>
+    const ask = (moment: number | null, drawn: Picture | null) =>
         start.mutate(
-            { mediaId, atMs: moment },
+            // A photograph has no moment; the service reads it whole whatever is sent.
+            { mediaId, atMs: moment ?? 0 },
             {
                 onSuccess: (search) => {
                     keepPicture(search.id, drawn);
                     setStarting(null);
                     // At the moment asked about, so coming back finds the video there too.
                     router.push(
-                        addressWith({ who: search.id, whoFace: null, at: String(moment) }),
+                        addressWith({
+                            who: search.id,
+                            whoFace: null,
+                            ...(moment === null ? {} : { at: String(moment) }),
+                        }),
                         { scroll: false }
                     );
                     pushed.current = true;
@@ -738,19 +791,34 @@ export const WhoIsThis: React.FC<{
         );
 
     const open = () => {
-        const video = elementRef.current;
+        const mine = ++asking.current;
+
+        if (source.kind === "image") {
+            setStarting({ atMs: null, picture: null });
+            void pictureOfPhoto(source.src).then((drawn) => {
+                if (mine !== asking.current) return;
+
+                setStarting((current) => current && { ...current, picture: drawn });
+                ask(null, drawn);
+            });
+
+            return;
+        }
+
+        const video = source.elementRef.current;
 
         // Stopped on the frame being asked about, rather than playing on under the question.
         video?.pause();
 
-        const moment = Math.round(positionRef.current);
-        const drawn = pictureOf(video);
+        const moment = Math.round(source.positionRef.current);
+        const drawn = pictureOfVideo(video);
 
         setStarting({ atMs: moment, picture: drawn });
         ask(moment, drawn);
     };
 
     const close = () => {
+        asking.current += 1;
         setStarting(null);
         start.reset();
 
@@ -796,10 +864,15 @@ export const WhoIsThis: React.FC<{
                 fullScreen={narrow}
                 title={
                     <Text fw={600}>
-                        Who is this?{" "}
-                        <Text component="span" c="dimmed" fw={400}>
-                            at {formatTimecode(atMs)}
-                        </Text>
+                        Who is this?
+                        {atMs !== null && (
+                            <>
+                                {" "}
+                                <Text component="span" c="dimmed" fw={400}>
+                                    at {formatTimecode(atMs)}
+                                </Text>
+                            </>
+                        )}
                     </Text>
                 }
             >

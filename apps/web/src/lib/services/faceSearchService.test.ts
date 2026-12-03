@@ -58,6 +58,10 @@ vi.mock("@private-stock/db", async () => {
                       }
                     : undefined,
             requeueIfStranded: () => undefined,
+            start: (mediaId: string, atMs: number) => {
+                state.calls.push(["start", mediaId, atMs]);
+                return "s1";
+            },
         },
         faceRepo: {
             shownFacesAt: (at: { mediaId: string; vectorIndex: number }[]) =>
@@ -122,12 +126,14 @@ vi.mock("./faceService", () => ({
 
 vi.mock("./mediaService", () => ({
     lookupMedia: (ids: string[]) => ({
-        items: ids.filter((id) => id !== "hidden").map((id) => ({ id, kind: "video", title: id })),
+        items: ids
+            .filter((id) => id !== "hidden")
+            .map((id) => ({ id, kind: id.startsWith("photo") ? "image" : "video", title: id })),
     }),
     toListItem: (row: { id: string; kind: string; title: string }) => row,
 }));
 
-const { faceSearchMatches, nameFromSearch } = await import("./faceSearchService");
+const { faceSearchMatches, nameFromSearch, startFaceSearch } = await import("./faceSearchService");
 
 const admin: AuthContext = {
     userId: "u1",
@@ -153,6 +159,20 @@ beforeEach(() => {
     state.self = { vectorIndex: 0, score: 0.6 };
     state.performers = [];
     state.ownTag = null;
+});
+
+describe("asking", () => {
+    it("asks about a video at the moment on screen", () => {
+        startFaceSearch({ mediaId: "clip", atMs: 1234 }, admin);
+
+        expect(state.calls).toEqual([["start", "clip", 1234]]);
+    });
+
+    it("asks about a photograph whole, whatever moment is sent", () => {
+        startFaceSearch({ mediaId: "photo1", atMs: 1234 }, admin);
+
+        expect(state.calls).toEqual([["start", "photo1", 0]]);
+    });
 });
 
 describe("naming the face on the frame", () => {

@@ -3032,8 +3032,18 @@ lightbox, matched to performers' references — answered a different question:
   for the visit, and later saves add to it; the workflow does not tag anybody else. A candidate
   already confirmed as somebody shows their name and takes no press — that is corrected where it
   was said. Saved cards stay where they were, saying what they became.
-- **Administrators only**, as every face surface is; and films only — a photograph's faces were read
-  whole by the stage already, and Review and People in this item ask about them.
+- **Administrators only**, as every face surface is.
+- **Photographs too** (decided with the owner 2026-12-03; films only until then, on the grounds that
+  the stage had read a photograph whole already). A photograph in the Faces review sometimes needs
+  a name with it, and Review and People in this item suggest from performers' references, not
+  where else the face was seen. On a photograph the button asks about the whole picture: no
+  moment, no `at` in the address, and a running show holds while it is open, as a film pauses. The
+  worker reads **the original**, not the 640 px cover the stage read, so a face too small for the
+  cover can still be asked about; `self` maps the face found back to the stored one it is, so
+  naming it confirms the photograph's person as a video's would. The row still stores a moment of
+  0, which the worker ignores for a photograph. Results are photos and videos alike, as they
+  always were from a film: a confident match on a photograph names someone as well as a video
+  does.
 
 ### What faces give back
 

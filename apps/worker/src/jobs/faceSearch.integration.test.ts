@@ -19,6 +19,7 @@ import { searchFrame } from "./faceSearch.js";
 
 let dir: string;
 let video: string;
+let photo: string;
 
 beforeAll(async () => {
     dir = mkdtempSync(path.join(tmpdir(), "ps-face-search-"));
@@ -34,6 +35,19 @@ beforeAll(async () => {
         "-c:v",
         "mpeg4",
         video,
+    ]);
+    photo = path.join(dir, "test-card.jpg");
+    execFileSync(await resolveFfmpeg(), [
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=1600x1200",
+        "-frames:v",
+        "1",
+        photo,
     ]);
 });
 
@@ -59,5 +73,14 @@ describe("searching from a frame", () => {
         await expect(
             searchFrame(video, { id: "past-the-end", mediaId: "m", atMs: 60_000 })
         ).rejects.toThrow();
+    }, 120_000);
+});
+
+describe("searching from a photograph", () => {
+    it("reads the original whole, with no moment to seek to", async () => {
+        const id = "integration-photo-search";
+
+        await expect(searchFrame(photo, { id, mediaId: "p", atMs: null })).resolves.toEqual([]);
+        expect(existsSync(path.join(tmpdir(), `private-stock-face-search-${id}.webp`))).toBe(false);
     }, 120_000);
 });

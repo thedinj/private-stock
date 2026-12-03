@@ -1490,7 +1490,8 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             alt={data.title}
                             preloadMediaId={sequence.nextId}
                             preloadSrc={warmableStill}
-                            dwellMs={hold}
+                            // Held while "Who is this?" asks about it, as the film is paused.
+                            dwellMs={whoIsThisOpen ? null : hold}
                             onDwellEnded={onDwellEnded}
                             dwellSeconds={dwellSeconds}
                             onDwellSeconds={setDwellSeconds}
@@ -1636,17 +1637,20 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         />
                     )}
 
-                    {/* Who is this? (§5f): this frame's faces, found across the library.
-                        Administrators', as every face surface is; a film's, being a moment. It
-                        takes the keys while open, as the frame view does. */}
+                    {/* Who is this? (§5f): this frame's faces, or this photo's, found across the
+                        library. Administrators', as every face surface is; a film's only while it
+                        plays, being a moment. It takes the keys while open, as the frame view
+                        does. */}
                     {hasScope("admin") &&
                         roomRuns("faces") &&
-                        data.kind === "video" &&
-                        mode === "player" && (
+                        (data.kind === "image" || mode === "player") && (
                             <WhoIsThis
                                 mediaId={data.id}
-                                positionRef={positionRef}
-                                elementRef={elementRef}
+                                source={
+                                    data.kind === "image"
+                                        ? { kind: "image", src: stillSource(data) }
+                                        : { kind: "video", positionRef, elementRef }
+                                }
                                 iconOnly={narrow}
                                 onOpenChange={setWhoIsThisOpen}
                             />
