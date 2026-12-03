@@ -7,29 +7,34 @@ import { read } from "./reads.js";
 import type { TablePages } from "./repos/pageRepo.js";
 
 /**
- * Keeps the tables every tile is built from in memory while somebody is here (§20 "The hot
+ * Reads the tables every tile is built from back into memory when somebody arrives (§20 "The hot
  * tables stay in memory").
  *
  * On the NAS the same statement took 11 ms warm and 4-8 s cold: one random disk read per row,
- * against a page cache of ~760 MB that video streaming refills all evening. So while anybody is
- * active (`markActive`), every couple of minutes, the pages of these tables are read straight
- * through. Read twice, a page is on the kernel's active list, and a video's pages, read once, are
- * evicted ahead of it.
+ * against a page cache of ~760 MB that video streaming refills all evening. So when somebody
+ * turns up after a quiet spell (`markActive`), the pages of these tables are read straight
+ * through, ~56 MB in a second or so, and the first screens they open find them in memory.
  *
- * Cheap only because the file is contiguous since its VACUUM (2026-11-28): ~48 MB in a few dozen
- * runs, a second or less from cold and tens of milliseconds warm. On the fragmented file it was
- * one seek per page, minutes of them.
+ * Only then, and no longer every two minutes while they stay: measured over two days, the pages
+ * were evicted again within two and a half minutes of a pass in half the passes that found them
+ * cold, and two passes in three did -- a second of the disk every two minutes, competing with the
+ * video, for a cache playback emptied anyway (2026-12-02). Once somebody is here the slow reads
+ * run on reader threads, where a cold page delays one request rather than every one.
+ *
+ * Cheap only because the file is contiguous since its VACUUM (2026-11-28): a few dozen runs. On
+ * the fragmented file it was one seek per page, minutes of them.
  *
  * Where the pages are comes from `dbstat` on a reader thread, which reads them all to say. That is
- * redone every half hour, since rows added since land at the end of the file, and always after
- * the known runs have been read with plain file reads, one megabyte at a time: no reader thread
- * held for those, and never more than one read queued ahead of a video's.
+ * redone when it is half an hour old, since rows added since land at the end of the file, and
+ * always after the known runs have been read with plain file reads, one megabyte at a time: no
+ * reader thread held for those, and never more than one read queued ahead of a video's.
  */
 
 /** The tiles' tables: rows, ratings, tags, and the artifacts covers are found through. */
 const HOT_TABLES = ["Media", "UserMedia", "MediaTag", "Tag", "Artifact"] as const;
 
-const WARM_EVERY_MS = 2 * 60_000;
+/** Nobody for this long, and the next sign of somebody is an arrival worth warming for. */
+const ARRIVAL_AFTER_MS = 10 * 60_000;
 const LAYOUT_EVERY_MS = 30 * 60_000;
 const CHUNK_BYTES = 1024 * 1024;
 
@@ -46,14 +51,15 @@ interface Layout {
 }
 
 interface WarmState {
-    at: number;
+    /** The last sign of anybody: `markActive` calls this at most every half minute. */
+    seen: number;
     running: boolean;
     layout: Layout | null;
 }
 
 // On `globalThis`: Next bundles this package more than once into one process.
 const holder = globalThis as unknown as { privateStockWarmUp?: WarmState };
-const state: WarmState = (holder.privateStockWarmUp ??= { at: 0, running: false, layout: null });
+const state: WarmState = (holder.privateStockWarmUp ??= { seen: 0, running: false, layout: null });
 
 /** Sorted page numbers as byte ranges of the file, small gaps bridged. A test seam. */
 export const runsOf = ({ pageSize, pages }: TablePages): [number, number][] => {
@@ -136,18 +142,20 @@ const warm = async (): Promise<void> => {
 };
 
 /**
- * Somebody is here: read the hot tables through, if that has not been done in a while.
+ * Somebody is here: read the hot tables through, if they have just arrived.
  *
  * Never awaited and never throws: a warm-up that fails leaves the next read to the disk, which
  * is where it was anyway.
  */
 export const warmHotTables = (): void => {
     const now = Date.now();
+    const arriving = now - state.seen >= ARRIVAL_AFTER_MS;
 
-    if (state.running || now - state.at < WARM_EVERY_MS || getDb().name === ":memory:") return;
+    state.seen = now;
+
+    if (!arriving || state.running || getDb().name === ":memory:") return;
 
     state.running = true;
-    state.at = now;
 
     void warm()
         .catch((error: unknown) =>

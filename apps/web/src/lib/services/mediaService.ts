@@ -432,6 +432,12 @@ export function* itemReadAhead(mediaId: string, auth: AuthContext): ReadPlan<voi
     yield* read("mediaAttributes", mediaId);
     yield* read("mediaText", mediaId, { includeDismissed: true });
     yield* read("clipsForMedia", mediaId, auth.userId);
+    // Its frames, copies, review marks and the reels its clips are in: still read cold on the
+    // web's thread after the rest had been read ahead, 0.6-0.9 s each (2026-12-02, `[sql]`).
+    yield* read("artifactsForMedia", mediaId);
+    yield* read("activeCopies", mediaId);
+    yield* read("reviewMarks", auth.userId, mediaId);
+    yield* read("clipsAtRisk", mediaId, auth.userId);
 }
 
 /** `getMediaDetail` after its rows have been read ahead: what the viewer's route asks for. */

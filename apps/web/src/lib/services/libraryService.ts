@@ -11,11 +11,11 @@ import {
     type LibrarySummary,
 } from "@private-stock/core";
 import { inspectLibraryPath, loadConfig } from "@private-stock/core/server";
-import { jobRepo, mediaRootRepo, scanRepo } from "@private-stock/db";
+import { jobRepo, mediaRootRepo, type ReadPlan, runOffThread, scanRepo } from "@private-stock/db";
 
 import { forgetAuth } from "../auth/authCache";
 import type { AuthContext } from "../auth/withAuth";
-import { listMedia } from "./mediaService";
+import { listMediaReads } from "./mediaService";
 import { forgetKeptOrders } from "./keptOrders";
 import { clearProcessingCache } from "./pipelineService";
 import { inRoom } from "./room";
@@ -388,6 +388,9 @@ const SUMMARIES_CACHE_MAX = 64;
 
 const summariesCache = new Map<string, { at: number; summaries: LibrariesResponse }>();
 
+/** Bumped by every clear, so a read already under way when something changed is not cached. */
+let summariesGeneration = 0;
+
 /**
  * Throws both cached summaries away.
  *
@@ -399,6 +402,7 @@ const summariesCache = new Map<string, { at: number; summaries: LibrariesRespons
 export const clearLibraryCaches = (): void => {
     statsCache.clear();
     summariesCache.clear();
+    summariesGeneration += 1;
     // Every one of those changes the processing totals too: a library's items join or leave
     // the denominator, a trashed item leaves it, a restored one returns.
     clearProcessingCache();
@@ -444,6 +448,31 @@ const summariesKey = (auth: AuthContext): string =>
     `${auth.userId}|${[...auth.accessibleRootIds].sort().join(",")}`;
 
 /**
+ * Each library this viewer can reach, with its newest item as its face: one read plan on a
+ * reader thread (§20 "Reads off the thread"). Inline, a library's newest item was 0.3-1.2 s of
+ * the web's thread on a cold NAS, asked by the shell of every page (2026-12-02, `[stall]`).
+ */
+function* summariesReads(auth: AuthContext): ReadPlan<LibrariesResponse> {
+    const visible = mediaRootRepo
+        .listRoots()
+        .filter((root) => root.enabled === 1 && auth.accessibleRootIds.includes(root.id));
+    const libraries: LibrarySummary[] = [];
+
+    for (const root of visible) {
+        // Newest first, so a library's face is whatever arrived in it most recently rather than
+        // whichever row the database happened to return.
+        const newest = yield* listMediaReads(
+            { rootId: root.id, limit: 1, page: 0, sort: "addedAt", direction: "desc" },
+            auth
+        );
+
+        libraries.push({ id: root.id, label: root.label, cover: newest.items[0] ?? null });
+    }
+
+    return { libraries };
+}
+
+/**
  * The libraries this viewer can see, each with a face (§14).
  *
  * **No counts** (§20 "Counts nobody acts on"). Each library's item count and the nav's total
@@ -455,7 +484,7 @@ const summariesKey = (auth: AuthContext): string =>
  * Keyed by viewer *and* reach, because both are part of the answer: the same person with a
  * library newly denied must not be handed a count that includes it.
  */
-export const librarySummaries = (auth: AuthContext): LibrariesResponse => {
+export const librarySummaries = async (auth: AuthContext): Promise<LibrariesResponse> => {
     const key = summariesKey(auth);
     const cached = summariesCache.get(key);
     const now = Date.now();
@@ -464,22 +493,10 @@ export const librarySummaries = (auth: AuthContext): LibrariesResponse => {
         return cached.summaries;
     }
 
-    const visible = mediaRootRepo
-        .listRoots()
-        .filter((root) => root.enabled === 1 && auth.accessibleRootIds.includes(root.id));
+    const asked = summariesGeneration;
+    const summaries = await runOffThread(summariesReads(auth));
 
-    const libraries: LibrarySummary[] = visible.map((root) => {
-        // Newest first, so a library's face is whatever arrived in it most recently rather than
-        // whichever row the database happened to return.
-        const newest = listMedia(
-            { rootId: root.id, limit: 1, page: 0, sort: "addedAt", direction: "desc" },
-            auth
-        );
-
-        return { id: root.id, label: root.label, cover: newest.items[0] ?? null };
-    });
-
-    const summaries: LibrariesResponse = { libraries };
+    if (asked !== summariesGeneration) return summaries;
 
     // Re-inserting moves the key to the end, so insertion order stays age order and the first
     // key is the oldest. Nothing subtler is warranted for a bound nobody is expected to reach.

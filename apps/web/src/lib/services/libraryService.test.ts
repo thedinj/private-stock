@@ -61,7 +61,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
  */
 vi.mock("./mediaService", () => ({
     // The library's face, the one read left per library: no counts (§20).
-    listMedia: (query: { rootId?: string }, auth: AuthContext) => {
+    listMediaReads: function* (query: { rootId?: string }, auth: AuthContext) {
         counted.push({
             rootId: query.rootId,
             userId: auth.userId,
@@ -79,6 +79,15 @@ vi.mock("./settingsService", () => ({ playbackCheckEnabled: () => false }));
  * neither (§20), and a call to either would throw rather than quietly cost a thousand pages.
  */
 vi.mock("@private-stock/db", () => ({
+    // The list is a read plan; the face's plan above asks for no statements, so running it to
+    // the end is all a reader would do.
+    runOffThread: async <T>(plan: Generator<unknown, T, unknown>) => {
+        let step = plan.next();
+
+        while (!step.done) step = plan.next();
+
+        return step.value;
+    },
     scanRepo: {
         isAnyRunning: () => {
             scanChecks += 1;
@@ -535,7 +544,7 @@ describe("the library list", () => {
         await addLibrary(path.join(base, "photos"), "cellar");
         rows.push({ id: "r9", path: "/elsewhere", label: "Denied", enabled: 1, lastScanAt: null });
 
-        const summaries = librarySummaries(AUTH);
+        const summaries = await librarySummaries(AUTH);
 
         expect(counted).toEqual([
             { rootId: "r1", userId: "u1", rootIds: ["r1", "r2"] },
@@ -550,7 +559,9 @@ describe("the library list", () => {
         await addLibrary(path.join(base, "photos"), "cellar");
         rows[1]!.enabled = null;
 
-        expect(librarySummaries(AUTH).libraries.map((library) => library.id)).toEqual(["r1"]);
+        expect((await librarySummaries(AUTH)).libraries.map((library) => library.id)).toEqual([
+            "r1",
+        ]);
     });
 });
 
@@ -569,67 +580,67 @@ describe("the cache in front of the library list", () => {
         counted = [];
     });
 
-    it("answers a repeated ask without querying again", () => {
-        expect(librarySummaries(AUTH).libraries).toHaveLength(1);
-        expect(librarySummaries(AUTH).libraries).toHaveLength(1);
-        expect(librarySummaries(AUTH).libraries).toHaveLength(1);
+    it("answers a repeated ask without querying again", async () => {
+        expect((await librarySummaries(AUTH)).libraries).toHaveLength(1);
+        expect((await librarySummaries(AUTH)).libraries).toHaveLength(1);
+        expect((await librarySummaries(AUTH)).libraries).toHaveLength(1);
 
         expect(counted).toHaveLength(1);
     });
 
-    it("gives a different viewer their own answer", () => {
-        librarySummaries(AUTH);
-        librarySummaries({ userId: "u2", accessibleRootIds: ["r1"] } as AuthContext);
+    it("gives a different viewer their own answer", async () => {
+        await librarySummaries(AUTH);
+        await librarySummaries({ userId: "u2", accessibleRootIds: ["r1"] } as AuthContext);
 
         expect(counted).toHaveLength(2);
         expect(counted[1]).toEqual({ rootId: "r1", userId: "u2", rootIds: ["r1"] });
     });
 
     /** Access is part of the answer, so the same person with a different reach is not a hit. */
-    it("does not reuse an answer across a change in reach", () => {
-        librarySummaries(AUTH);
-        librarySummaries({ userId: "u1", accessibleRootIds: ["r1"] } as AuthContext);
+    it("does not reuse an answer across a change in reach", async () => {
+        await librarySummaries(AUTH);
+        await librarySummaries({ userId: "u1", accessibleRootIds: ["r1"] } as AuthContext);
 
         expect(counted).toHaveLength(2);
     });
 
     /** Order must not matter: the same reach listed differently is the same reach. */
-    it("reuses an answer when the roots arrive in another order", () => {
-        librarySummaries(AUTH);
-        librarySummaries({ userId: "u1", accessibleRootIds: ["r2", "r1"] } as AuthContext);
+    it("reuses an answer when the roots arrive in another order", async () => {
+        await librarySummaries(AUTH);
+        await librarySummaries({ userId: "u1", accessibleRootIds: ["r2", "r1"] } as AuthContext);
 
         expect(counted).toHaveLength(1);
     });
 
     it("is thrown away when the libraries change", async () => {
-        librarySummaries(AUTH);
+        await librarySummaries(AUTH);
 
         await addLibrary(path.join(base, "photos"), "cellar");
 
-        expect(librarySummaries(AUTH).libraries).toHaveLength(2);
+        expect((await librarySummaries(AUTH)).libraries).toHaveLength(2);
     });
 
     /** Trashing and hiding call this; the person who did it is watching the number. */
-    it("is thrown away on request", () => {
-        librarySummaries(AUTH);
+    it("is thrown away on request", async () => {
+        await librarySummaries(AUTH);
         clearLibraryCaches();
-        librarySummaries(AUTH);
+        await librarySummaries(AUTH);
 
         expect(counted).toHaveLength(2);
     });
 
     /** The worker's changes reach no cache in this process, so they wait for this. */
-    it("expires on its own after a minute", () => {
+    it("expires on its own after a minute", async () => {
         vi.useFakeTimers();
 
         try {
-            librarySummaries(AUTH);
+            await librarySummaries(AUTH);
             vi.advanceTimersByTime(59_000);
-            librarySummaries(AUTH);
+            await librarySummaries(AUTH);
             expect(counted).toHaveLength(1);
 
             vi.advanceTimersByTime(2_000);
-            librarySummaries(AUTH);
+            await librarySummaries(AUTH);
             expect(counted).toHaveLength(2);
         } finally {
             vi.useRealTimers();

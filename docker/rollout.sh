@@ -215,6 +215,20 @@ step "compose up -d"
 # trash outlive the container, and media roots are read-only apart from the deletable ones.
 compose up -d || die "compose refused to start the new container${PREVIOUS_TAG:+ — roll back with: sh $0 --rollback $PREVIOUS_TAG}"
 
+# The compose file's `mem_swappiness: 0`, applied by hand. Container Station's compose
+# (v2.29.1-qnap2) drops it without a word: the container came up with no swappiness of its own
+# and the cgroup at QTS's 25, and by evening it had 112 MB of Node heap in swap -- a 42 s freeze
+# with 0.16 s of CPU, a 6 s collection on 17 ms of it (2026-12-02, §20). Written to the cgroup
+# directly, as root, right after the container is created. A restart that Docker does on its own
+# (a NAS reboot) makes a new cgroup at 25 again, until the next rollout.
+SWAPPINESS="/sys/fs/cgroup/memory/docker/$("$DOCKER" inspect --format '{{.Id}}' "$CONTAINER" 2> /dev/null)/memory.swappiness"
+
+if [ -w "$SWAPPINESS" ] && echo 0 > "$SWAPPINESS" 2> /dev/null; then
+    echo "  swappiness 0"
+else
+    echo "  WARNING: could not set swappiness 0 at $SWAPPINESS -- the processes can be swapped out"
+fi
+
 # ---------------------------------------------------------------------------
 # Wait for it to actually be up
 # ---------------------------------------------------------------------------

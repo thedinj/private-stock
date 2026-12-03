@@ -13,8 +13,8 @@ import { keepLookIndex } from "./services/lookIndex";
  * requests arrive -- a video plays as a stream of range requests, and every one of them calls
  * this -- and never awaited by a caller: a slow disk delays the touch, not the request.
  *
- * Also what keeps the tiles' tables and a loaded look index in memory while somebody is here
- * (`warmHotTables`, `keepLookIndex`, §20).
+ * Also what reads the tiles' tables back in when somebody arrives, and keeps a loaded look index
+ * while they are here (`warmHotTables`, `keepLookIndex`, §20).
  */
 const TOUCH_EVERY_MS = 30_000;
 

@@ -12334,7 +12334,12 @@ Three causes, each fixed where it starts:
 - **The kernel swapped heap to keep file cache.** A swapped page of the web process is a stall
   on its only thread when next touched, whereas media pages are only passing through.
   `mem_swappiness: 0` in the compose file. Raising `mem_limit` was rejected: at 195 GiB of
-  throughput any cache size is flushed.
+  throughput any cache size is flushed. **That setting never took effect on the NAS**
+  (found 2026-12-02): Container Station's compose drops it silently, the cgroup stayed at QTS's
+  25, and a container up for ten hours had 112 MB in swap -- a 42 s freeze with 0.16 s of CPU
+  and a 6 s collection on 17 ms of it. `rollout.sh` now writes 0 into the container's cgroup
+  itself after `compose up -d`; a restart Docker makes on its own loses it until the next
+  rollout.
 - **Every worker commit emptied the web process's SQLite cache.** In WAL mode a reader discards
   its entire page cache when it sees that another connection has committed, so the 48 MB
   `cache_size` bought the web process almost nothing while the worker was busy, and the worker
@@ -13129,7 +13134,7 @@ from a few dozen runs to hundreds.
 
 With the file contiguous, the cache problem above has a cheap answer. While anybody is active
 (`markActive`, which the activity beacon and every video stream call), every two minutes, the
-web process reads the pages of `Media`, `UserMedia`, `MediaTag`, `Tag` and `Artifact` and all
+web process read -- since 2026-12-02 only when somebody arrives, below -- the pages of `Media`, `UserMedia`, `MediaTag`, `Tag` and `Artifact` and all
 their indexes straight through (`warmHotTables`, `packages/db/src/warmUp.ts`): ~48 MB. Read
 repeatedly, those pages stay on the kernel's active list; a video's, read once, are evicted
 ahead of them -- which is what had been happening the other way round.
@@ -13150,6 +13155,15 @@ ahead of them -- which is what had been happening the other way round.
 Rejected: warming the whole file (204 MB of a ~760 MB cache that playback and the rest of the NAS
 share), and `cache_size` on the connections (per connection and per thread, and lost with each
 reader; the kernel's cache is shared by all of them and the worker).
+
+**Only on arrival, since 2026-12-02.** Two days of `[warm]` lines said the active list did not
+hold: two passes in three found the pages cold again, and of those, half came within two and a
+half minutes of the pass before -- a video's pages, read once, still pushed out tables read every
+two minutes. Each pass was a second or so of the disk, beside the stream, for nothing. So a pass
+now runs only when somebody turns up after ten quiet minutes, which is the one that measurably
+pays: the morning's first screens find the tables in memory. While they stay, the slow reads are
+on reader threads (the plans above and `itemReadAhead`), where a cold page delays the request
+that wanted it and nothing else.
 
 ### An item reads ahead, and a look ranks in turns (2026-12-01)
 
@@ -13177,6 +13191,14 @@ Three evenings of logs after the above, the pauses left were these:
   whose request has gone is neither read nor cut.
 - **The health check reads on a reader thread.** Asked every 30 s, its one-page count was the
   request most sure to arrive while the disk was busy, and it held everything for up to 1.5 s.
+- **And on 2026-12-02, the polled screens.** The Tags screen's pages (`browseTagsOffThread`),
+  the admin's processing view (`statusReads`) and the shell's library list (`summariesReads`)
+  became plans on a reader: 0.4-2.5 s each of the web's thread cold, and the last two are asked
+  every few seconds. The item's read-ahead gained its frames, copies, review marks and reels,
+  still read cold after it. Both caches in front of the polled two keep a generation, so an
+  answer read across a change it raced is served once and not kept. The `[loop]` line now
+  carries the process's memory and how much of it is in swap -- see "What the container's own counters said" for
+  why that number matters.
 
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 

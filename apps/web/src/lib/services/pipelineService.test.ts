@@ -17,37 +17,57 @@ let reads = 0;
 let liveJobs = 0;
 let scanning = false;
 let pending = 0;
-let deferredTransactions = 0;
+let offThread = 0;
 
-vi.mock("@private-stock/db", () => ({
-    db: {
-        transaction: (read: () => unknown) => ({
-            deferred: () => {
-                deferredTransactions += 1;
-
-                return read();
-            },
-        }),
-    },
-    scanRepo: {
+vi.mock("@private-stock/db", () => {
+    const scanRepo = {
         currentRun: () => undefined,
         isAnyRunning: () => scanning,
-    },
-    jobRepo: {
+    };
+    const jobRepo = {
         anyLive: () => liveJobs > 0,
         queueSummary: () => {
             reads += 1;
 
             return { pending, claimed: 0, failed: 0, workerAlive: false, byKind: [] };
         },
-    },
-    mediaRepo: {
+    };
+    const mediaRepo = {
         countProcessable: () => ({ image: 0, video: 0, probedImage: 0, probedVideo: 0 }),
-    },
-    stageRepo: { summary: () => [] },
-    settingRepo: { get: <T>(_key: string, fallback: T) => fallback },
-    mediaRootRepo: { findById: () => undefined },
-}));
+    };
+    const stageRepo = { summary: () => [] };
+
+    // The status is a read plan: each `read` it yields is answered by the repo mock it names.
+    const named: Record<string, () => unknown> = {
+        currentScanRun: scanRepo.currentRun,
+        queueSummary: jobRepo.queueSummary,
+        countProcessable: mediaRepo.countProcessable,
+        stageSummary: stageRepo.summary,
+    };
+    type Request = { name: string; args: unknown[] };
+    const runNow = <T>(plan: Generator<Request, T, unknown>): T => {
+        let step = plan.next();
+
+        while (!step.done) step = plan.next(named[step.value.name]());
+
+        return step.value;
+    };
+
+    return {
+        read: function* (name: string, ...args: unknown[]): Generator<unknown, unknown, unknown> {
+            return yield { name, args };
+        },
+        runOffThread: async <T>(plan: Generator<Request, T, unknown>) => {
+            offThread += 1;
+
+            return runNow(plan);
+        },
+        scanRepo,
+        jobRepo,
+        settingRepo: { get: <T>(_key: string, fallback: T) => fallback },
+        mediaRootRepo: { findById: () => undefined },
+    };
+});
 
 const { clearProcessingCache, getProcessingStatus } = await import("./pipelineService");
 
@@ -67,7 +87,7 @@ beforeEach(() => {
     liveJobs = 0;
     scanning = false;
     pending = 0;
-    deferredTransactions = 0;
+    offThread = 0;
     clearProcessingCache();
 });
 
@@ -76,61 +96,71 @@ afterEach(() => {
 });
 
 describe("getProcessingStatus", () => {
-    it("reads under one deferred transaction, never the web default IMMEDIATE", () => {
-        getProcessingStatus(admin);
+    it("reads on a reader thread, never the web's own", async () => {
+        await getProcessingStatus(admin);
 
-        expect(deferredTransactions).toBe(1);
+        expect(offThread).toBe(1);
     });
 
-    it("reuses an idle answer for a minute", () => {
-        getProcessingStatus(admin);
+    it("does not keep an answer read before a change it raced", async () => {
+        const answer = getProcessingStatus(admin);
+
+        clearProcessingCache();
+        await answer;
+        await getProcessingStatus(admin);
+
+        expect(reads).toBe(2);
+    });
+
+    it("reuses an idle answer for a minute", async () => {
+        await getProcessingStatus(admin);
         vi.advanceTimersByTime(59_000);
-        getProcessingStatus(admin);
+        await getProcessingStatus(admin);
 
         expect(reads).toBe(1);
 
         vi.advanceTimersByTime(2_000);
-        getProcessingStatus(admin);
+        await getProcessingStatus(admin);
 
         expect(reads).toBe(2);
     });
 
-    it("recomputes an idle answer as soon as work has started", () => {
-        getProcessingStatus(admin);
+    it("recomputes an idle answer as soon as work has started", async () => {
+        await getProcessingStatus(admin);
 
         liveJobs = 3;
         pending = 3;
 
-        expect(getProcessingStatus(admin).queue.pending).toBe(3);
+        expect((await getProcessingStatus(admin)).queue.pending).toBe(3);
         expect(reads).toBe(2);
     });
 
-    it("notices a scan starting on an idle library", () => {
-        getProcessingStatus(admin);
+    it("notices a scan starting on an idle library", async () => {
+        await getProcessingStatus(admin);
         scanning = true;
-        getProcessingStatus(admin);
+        await getProcessingStatus(admin);
 
         expect(reads).toBe(2);
     });
 
-    it("never hides a busy answer for longer than one poll", () => {
+    it("never hides a busy answer for longer than one poll", async () => {
         liveJobs = 1;
         pending = 1;
-        getProcessingStatus(admin);
-        getProcessingStatus(admin);
+        await getProcessingStatus(admin);
+        await getProcessingStatus(admin);
 
         expect(reads).toBe(1);
 
         vi.advanceTimersByTime(PROCESSING_POLL_MS);
-        getProcessingStatus(admin);
+        await getProcessingStatus(admin);
 
         expect(reads).toBe(2);
     });
 
-    it("is cleared by anything this process changes", () => {
-        getProcessingStatus(admin);
+    it("is cleared by anything this process changes", async () => {
+        await getProcessingStatus(admin);
         clearProcessingCache();
-        getProcessingStatus(admin);
+        await getProcessingStatus(admin);
 
         expect(reads).toBe(2);
     });

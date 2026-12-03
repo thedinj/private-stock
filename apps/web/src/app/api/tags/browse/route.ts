@@ -4,7 +4,7 @@ import { tagBrowseQuerySchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { browseTags } from "@/lib/services/tagService";
+import { browseTagsOffThread } from "@/lib/services/tagService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -24,7 +24,9 @@ export async function GET(request: Request) {
         const auth = await requireAuth(request);
         const params = Object.fromEntries(new URL(request.url).searchParams);
 
-        return NextResponse.json(browseTags(tagBrowseQuerySchema.parse(params), auth));
+        return NextResponse.json(
+            await browseTagsOffThread(tagBrowseQuerySchema.parse(params), auth, request.signal)
+        );
     } catch (error) {
         return toErrorResponse(error, request);
     }

@@ -1,4 +1,5 @@
 import * as diagnostics from "node:diagnostics_channel";
+import { readFileSync } from "node:fs";
 import { monitorEventLoopDelay, PerformanceObserver } from "node:perf_hooks";
 
 import { enableSqlTally, takeSqlTally, writeDiagnostic } from "@private-stock/db";
@@ -36,6 +37,38 @@ import { enableSqlTally, takeSqlTally, writeDiagnostic } from "@private-stock/db
 
 /** Nanoseconds to milliseconds, one decimal. */
 const ms = (nanoseconds: number): number => Math.round(nanoseconds / 1e5) / 10;
+
+const mb = (bytes: number): string => (bytes / 1048576).toFixed(0);
+
+/**
+ * How much of the process is in swap, from `/proc` -- a page of it is a stall on the only thread
+ * the next time it is touched (§20). Null off Linux, where there is no such file.
+ */
+const swappedBytes = (): number | null => {
+    try {
+        const kb = /^VmSwap:\s+(\d+) kB/m.exec(readFileSync("/proc/self/status", "utf8"));
+
+        return kb ? Number(kb[1]) * 1024 : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * Where the process's memory is: what the heap holds, what sits outside it (look vectors, Buffers),
+ * and how much the kernel has swapped out. Beside the loop's lateness, so a freeze with no CPU and
+ * no SQL can be read against a swap that grew (2026-12-02).
+ */
+const memoryNow = (): string => {
+    const { rss, heapUsed, external, arrayBuffers } = process.memoryUsage();
+    const swap = swappedBytes();
+
+    return (
+        `rss ${mb(rss)} MB, heap ${mb(heapUsed)}, external ${mb(external)} ` +
+        `(buffers ${mb(arrayBuffers)})` +
+        (swap === null ? "" : `, swap ${mb(swap)}`)
+    );
+};
 
 const flagged = (name: string): boolean => {
     const value = process.env[name];
@@ -274,7 +307,7 @@ export const startRequestLog = (): void => {
         writeDiagnostic(
             `[loop] over ${LAG_INTERVAL_MS / 1000}s — ` +
                 `mean ${ms(histogram.mean)}ms, p99 ${ms(histogram.percentile(99))}ms, ` +
-                `max ${ms(histogram.max)}ms`
+                `max ${ms(histogram.max)}ms; ${memoryNow()}`
         );
         histogram.reset();
     }, LAG_INTERVAL_MS);

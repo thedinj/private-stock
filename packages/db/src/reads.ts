@@ -1,16 +1,21 @@
 import * as appearanceRepo from "./repos/appearanceRepo.js";
+import * as artifactRepo from "./repos/artifactRepo.js";
 import * as clipRepo from "./repos/clipRepo.js";
 import * as collectionPinRepo from "./repos/collectionPinRepo.js";
 import * as dupeRepo from "./repos/dupeRepo.js";
 import * as faceRepo from "./repos/faceRepo.js";
 import * as faceSearchRepo from "./repos/faceSearchRepo.js";
 import * as healthRepo from "./repos/healthRepo.js";
+import * as jobRepo from "./repos/jobRepo.js";
 import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaAttributeRepo from "./repos/mediaAttributeRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
 import * as mediaTextRepo from "./repos/mediaTextRepo.js";
 import * as pageRepo from "./repos/pageRepo.js";
 import * as playlistRepo from "./repos/playlistRepo.js";
+import * as reelRepo from "./repos/reelRepo.js";
+import * as reviewPassRepo from "./repos/reviewPassRepo.js";
+import * as scanRepo from "./repos/scanRepo.js";
 import * as stageRepo from "./repos/stageRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
@@ -61,6 +66,9 @@ export const reads = {
     tagRatingCounts: tagRepo.ratingCounts,
     roomRatingCounts: tagRepo.roomRatingCounts,
     sampleMediaIdsByTag: tagRepo.sampleMediaIdsByTag,
+    // The Tags screen's pages (`browseTags`): each tag's counts by kind, 0.4-2.5 s of the web's
+    // thread on a cold NAS, every page (2026-12-02, `[stall]`).
+    browseTags: tagRepo.browseTags,
     isFavoriteTag: userTagRepo.isFavorite,
     // A face search's matches (`faceSearchService`): 150 items, their shown faces and their
     // people, 5.3 s of the web's thread on a cold NAS (2026-11-28).
@@ -90,6 +98,16 @@ export const reads = {
     mediaText: mediaTextRepo.listForMedia,
     clipsForMedia: clipRepo.listForMedia,
     itemPeople: appearanceRepo.itemPeople,
+    artifactsForMedia: artifactRepo.listForMedia,
+    activeCopies: dupeRepo.activeCopies,
+    reviewMarks: reviewPassRepo.marksFor,
+    clipsAtRisk: reelRepo.clipsAtRiskFor,
+    // The admin's processing view (`getProcessingStatus`), polled every couple of seconds while
+    // work runs: ~120 pages cold, 0.5-1.7 s of the web's thread on the NAS (2026-12-02).
+    currentScanRun: scanRepo.currentRun,
+    queueSummary: jobRepo.queueSummary,
+    countProcessable: mediaRepo.countProcessable,
+    stageSummary: stageRepo.summary,
     // The health check (`/api/health`), every 30 s.
     migrationCount: healthRepo.migrationCount,
     // Where the hot tables sit in the file (`warmUp.ts`), which reads every page of them to say.

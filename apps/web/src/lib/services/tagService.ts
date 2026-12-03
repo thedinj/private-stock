@@ -919,9 +919,6 @@ function* stripsReads(
     return yield* visibleStripsReads(sampled, length, auth);
 }
 
-const stripsFor = (...args: Parameters<typeof stripsReads>): Map<string, MediaListItem[]> =>
-    runNow(stripsReads(...args));
-
 /** Who a tag count is for: it has to match the grid this viewer would open from it. */
 const viewerOf = (auth: AuthContext): tagRepo.TagViewer => ({
     userId: auth.userId,
@@ -996,9 +993,9 @@ const companionsFor = (tagId: string, seed: number, auth: AuthContext): TagCompa
  * The private side is only ever the caller's own, through `writesTo`, exactly as the
  * management table resolves it.
  */
-export const browseTags = (query: TagBrowseQuery, auth: AuthContext): TagBrowseResponse => {
+function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<TagBrowseResponse> {
     const owner = writesTo(query.scope, auth);
-    const { rows, total } = tagRepo.browseTags(roomOf(auth), owner, {
+    const { rows, total } = yield* read("browseTags", roomOf(auth), owner, {
         kind: query.kind,
         search: query.search,
         sort: query.sort,
@@ -1009,7 +1006,7 @@ export const browseTags = (query: TagBrowseQuery, auth: AuthContext): TagBrowseR
         offset: query.page * TAG_BROWSE_PAGE_SIZE,
     });
 
-    const strips = stripsFor(
+    const strips = yield* stripsReads(
         rows.map((row) => row.id),
         owner,
         query.seed,
@@ -1017,7 +1014,7 @@ export const browseTags = (query: TagBrowseQuery, auth: AuthContext): TagBrowseR
         auth
     );
 
-    const pictures = picturesFor(
+    const pictures = yield* picturesReads(
         rows.map((row) => row.id),
         auth
     );
@@ -1037,7 +1034,21 @@ export const browseTags = (query: TagBrowseQuery, auth: AuthContext): TagBrowseR
         page: query.page,
         hasMore: (query.page + 1) * TAG_BROWSE_PAGE_SIZE < total,
     };
-};
+}
+
+export const browseTags = (query: TagBrowseQuery, auth: AuthContext): TagBrowseResponse =>
+    runNow(browseTagsReads(query, auth));
+
+/**
+ * `browseTags` on a reader thread, for the route (§20 "Reads off the thread"): the page's counts
+ * and the rows of its filmstrips were 0.5-2.5 s of the web's thread on a cold NAS, every page of
+ * the Tags screen (2026-12-02, `[stall]`).
+ */
+export const browseTagsOffThread = (
+    query: TagBrowseQuery,
+    auth: AuthContext,
+    signal?: AbortSignal
+): Promise<TagBrowseResponse> => runOffThread(browseTagsReads(query, auth), signal);
 
 /**
  * Marks a tag as one of the viewer's favourites, or unmarks it (§6 "Favourite tags").

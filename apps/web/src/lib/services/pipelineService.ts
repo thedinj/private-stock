@@ -18,13 +18,13 @@ import {
 } from "@private-stock/core";
 import { lastActiveAt, loadConfig } from "@private-stock/core/server";
 import {
-    db,
     jobRepo,
-    mediaRepo,
     mediaRootRepo,
+    read,
+    type ReadPlan,
+    runOffThread,
     scanRepo,
     settingRepo,
-    stageRepo,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -54,6 +54,12 @@ type ProcessingSnapshot = {
 let cache: ProcessingSnapshot | null = null;
 
 /**
+ * Bumped by every clear, so a read that was already under way when something changed is not
+ * cached as though it came after: its answer is still served to the request that asked for it.
+ */
+let generation = 0;
+
+/**
  * Throws the cached answer away.
  *
  * Called by everything in this process that changes what the view would say -- a scan asked
@@ -64,6 +70,7 @@ let cache: ProcessingSnapshot | null = null;
  */
 export const clearProcessingCache = (): void => {
     cache = null;
+    generation += 1;
 };
 
 /**
@@ -98,22 +105,37 @@ const yieldingNow = (now: number): ProcessingStatus["yielding"] => {
  * of counting, on the thread that serves every request, and inside an `IMMEDIATE` transaction
  * (the web default) that held the write lock while it read, so the worker's job claim waited
  * behind it too. The stage totals now come from a trigger-maintained tally and the denominator
- * from an index of its own; the whole answer is ~120 pages cold, read under one deferred
- * transaction so the statements share a snapshot and its cache, and never the write lock.
+ * from an index of its own; the whole answer is ~120 pages cold, read as one plan on a reader
+ * thread (`statusReads`), so the statements share a snapshot and its cache, and never the write
+ * lock.
  *
  * Cached for `BUSY_TTL_MS` while work runs and `IDLE_TTL_MS` while it does not; the throttle and
  * the clock are worked out per request from the cached settings, because they move with the
  * time rather than the database.
  */
-export const getProcessingStatus = (auth: AuthContext): ProcessingStatus => {
+export const getProcessingStatus = async (auth: AuthContext): Promise<ProcessingStatus> => {
     const now = Date.now();
     const fresh =
         cache !== null &&
         now - cache.at < (cache.busy ? BUSY_TTL_MS : IDLE_TTL_MS) &&
         (cache.busy || !workStarted());
-    const snapshot = fresh && cache ? cache : readSnapshot(now);
+    let snapshot: ProcessingSnapshot;
 
-    cache = snapshot;
+    if (fresh && cache) {
+        snapshot = cache;
+    } else {
+        const asked = generation;
+        const status = await runOffThread(statusReads());
+
+        snapshot = {
+            at: now,
+            busy: processingIsActive(status),
+            settings: throttleSettings(),
+            status,
+        };
+
+        if (asked === generation) cache = snapshot;
+    }
 
     const date = new Date(now);
     const zone = effectiveTimeZone(snapshot.settings.timeZone);
@@ -136,38 +158,32 @@ export const getProcessingStatus = (auth: AuthContext): ProcessingStatus => {
 };
 
 /**
- * Every statement under one deferred transaction (§20), as `getHome` reads its shelves: one
- * snapshot, so the counts agree with each other and share the pages they read, and deferred
- * rather than the web default `IMMEDIATE`, because a read must not take the write lock.
+ * The aggregates, as one read plan on a reader thread (§20 "Reads off the thread"): one snapshot,
+ * so the counts agree with each other and share the pages they read, and never the write lock.
+ *
+ * Inline under a deferred transaction it was still ~120 pages cold on the web's thread, polled
+ * every couple of seconds while anything ran: 0.5-1.7 s at a time on the NAS (2026-12-02,
+ * `[stall]`).
  */
-const readSnapshot = (now: number): ProcessingSnapshot =>
-    db
-        .transaction((): ProcessingSnapshot => {
-            const running = scanRepo.currentRun();
-            const queue = jobRepo.queueSummary();
-            const status = {
-                scan: running ? describeScan(running) : null,
-                // With what is queued, so a stage whose items all have an outcome but which has
-                // work queued again -- a repair, a re-run -- does not claim to be complete.
-                stages: stageProgress(
-                    mediaRepo.countProcessable(),
-                    stageRepo.summary(),
-                    STAGES,
-                    Object.fromEntries(
-                        queue.byKind.map((row) => [row.kind, row.pending + row.claimed])
-                    )
-                ),
-                queue,
-            };
+function* statusReads(): ReadPlan<ProcessingSnapshot["status"]> {
+    const running = yield* read("currentScanRun");
+    const queue = yield* read("queueSummary");
+    const processable = yield* read("countProcessable");
+    const stages = yield* read("stageSummary");
 
-            return {
-                at: now,
-                busy: processingIsActive(status),
-                settings: throttleSettings(),
-                status,
-            };
-        })
-        .deferred();
+    return {
+        scan: running ? describeScan(running) : null,
+        // With what is queued, so a stage whose items all have an outcome but which has work
+        // queued again -- a repair, a re-run -- does not claim to be complete.
+        stages: stageProgress(
+            processable,
+            stages,
+            STAGES,
+            Object.fromEntries(queue.byKind.map((row) => [row.kind, row.pending + row.claimed]))
+        ),
+        queue,
+    };
+}
 
 /**
  * The stored window, or the defaults when the row is absent or unparseable.
