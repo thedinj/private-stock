@@ -51,11 +51,12 @@ import {
     useUntagClips,
 } from "@/lib/api/reels";
 import { describeBulkResult } from "@/components/library/describeBulkResult";
-import { GALLERY_TRACKS, GRID_GAP, GRID_TRACKS, PRIORITY_TILES } from "@/lib/gridGeometry";
+import { GRID_GAP, PRIORITY_TILES, SIZED_TRACKS } from "@/lib/gridGeometry";
 import { effectiveSort, libraryRequestParams, type LibraryView } from "@/lib/libraryQuery";
 import { useOpenClip } from "@/lib/clipPage";
 import { useDwellSeconds } from "@/lib/playbackPrefs";
 import { settling } from "@/lib/settling";
+import { tileGridVars, type TileStep } from "@/lib/tileSize";
 
 import selectionClasses from "./SelectionBar.module.scss";
 
@@ -86,6 +87,8 @@ const plural = (count: number, one: string, many = `${one}s`): string =>
 interface LibraryEntriesProps {
     view: LibraryView;
     gallery: boolean;
+    /** How big the tiles are (§14b, "Tile size"): the cellar's, which holds the control. */
+    tileStep: TileStep;
     touch: boolean;
     onPage: (page: number) => void;
     canDelete: boolean;
@@ -97,6 +100,7 @@ interface LibraryEntriesProps {
 export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     view,
     gallery,
+    tileStep,
     touch,
     onPage,
     canDelete,
@@ -231,8 +235,9 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                     {...settling(page.isPlaceholderData)}
                     style={{
                         display: "grid",
-                        gridTemplateColumns: gallery ? GALLERY_TRACKS : GRID_TRACKS,
+                        gridTemplateColumns: SIZED_TRACKS,
                         gap: GRID_GAP,
+                        ...tileGridVars(tileStep, gallery),
                     }}
                 >
                     {entries.map((entry, index) => {

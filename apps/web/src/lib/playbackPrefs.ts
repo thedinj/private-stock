@@ -16,6 +16,7 @@ import {
     snapTastingSeconds,
     type TastingSeconds,
 } from "./tasting/lengths";
+import { DEFAULT_TILE_STEP, snapTileStep, type TileStep } from "./tileSize";
 
 /**
  * Playback preferences, per device (§14b).
@@ -199,3 +200,10 @@ export const useSkipBackSeconds = (): [SkipSeconds, (value: SkipSeconds) => void
 
 export const useSkipForwardSeconds = (): [SkipSeconds, (value: SkipSeconds) => void] =>
     useChoicePref("ps:skipForwardSeconds", DEFAULT_SKIP_FORWARD, snapSkipForward);
+
+/**
+ * How big the library's and a playlist's tiles are drawn (§14b, "Tile size"). On the device: a
+ * phone held at arm's length and a monitor across a desk want different sizes for the same rack.
+ */
+export const useTileStep = (): [TileStep, (value: TileStep) => void] =>
+    useChoicePref("ps:tileStep", DEFAULT_TILE_STEP, snapTileStep);

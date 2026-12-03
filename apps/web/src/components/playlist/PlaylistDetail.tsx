@@ -22,6 +22,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { MediaTile } from "@/components/MediaTile";
 import { PlayMenu } from "@/components/PlayMenu";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
+import { TileSizeControl } from "@/components/library/TileSizeControl";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
@@ -36,7 +37,7 @@ import {
 } from "@/lib/api/playlists";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useLiveUpdates } from "@/lib/events/useLiveUpdates";
-import { GALLERY_TRACKS, GRID_GAP, GRID_TRACKS, PRIORITY_TILES } from "@/lib/gridGeometry";
+import { GRID_GAP, PRIORITY_TILES, SIZED_TRACKS } from "@/lib/gridGeometry";
 import {
     newSeed,
     parsePlaylistView,
@@ -50,7 +51,9 @@ import { useRememberedHref } from "@/lib/rememberedPages";
 import { useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import { withReview } from "@/lib/reviewMode";
+import { useTileStep } from "@/lib/playbackPrefs";
 import { settling } from "@/lib/settling";
+import { tileGridVars } from "@/lib/tileSize";
 import { fetchShowcasePage } from "@/lib/showcase/pages";
 import { playlistSetParams } from "@/lib/showcase/set";
 
@@ -73,6 +76,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
     const openItem = useOpenItem();
     const searchParams = useSearchParams();
     const wide = useMediaQuery("(min-width: 62em)");
+    const [tileStep, setTileStep] = useTileStep();
 
     /**
      * A playlist is a view of the library too (§13b).
@@ -421,14 +425,18 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                     )}
                 </Group>
 
-                <LayoutSwitch
-                    value={view.mode}
-                    onChange={(mode) => {
-                        rememberLayout(mode);
-                        apply({ ...view, mode });
-                    }}
-                    touch={!wide}
-                />
+                <Group gap="xs" wrap="nowrap">
+                    <TileSizeControl value={tileStep} onChange={setTileStep} touch={!wide} />
+
+                    <LayoutSwitch
+                        value={view.mode}
+                        onChange={(mode) => {
+                            rememberLayout(mode);
+                            apply({ ...view, mode });
+                        }}
+                        touch={!wide}
+                    />
+                </Group>
             </Group>
 
             {itemsQuery.isLoading || !view.decided ? (
@@ -468,7 +476,8 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                     {...settling(itemsQuery.isPlaceholderData)}
                     style={{
                         display: "grid",
-                        gridTemplateColumns: view.mode === "gallery" ? GALLERY_TRACKS : GRID_TRACKS,
+                        gridTemplateColumns: SIZED_TRACKS,
+                        ...tileGridVars(tileStep, view.mode === "gallery"),
                         gap: GRID_GAP,
                     }}
                 >

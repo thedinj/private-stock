@@ -9143,7 +9143,8 @@ than by looking:
 - `minmax(190px, 1fr)` resolved to **one column** on a phone. A Pixel 10 is 412px, the content
   box is 388, and two 190px tracks plus the gap need 392. Four pixels, failing silently,
   because `auto-fill` has no way to report that it wanted two. Grid minimums are capped at
-  half the container now, so the grid is never narrower than two across.
+  half the container now, so the grid is never narrower than two across — and a sized grid
+  (below) carries its own floor on columns, the same cap generalised.
 - `viewport-fit=cover` was set with no `env(safe-area-inset-*)` anywhere. That flag is what
   lets the ground colour reach the edges of a notched phone, and its price is paying the
   insets back in the shell — otherwise the header draws under the status bar and the library
@@ -9153,6 +9154,27 @@ than by looking:
   the filter drawer below `62em`; search and grid/gallery earn the space. The kind was in the
   drawer too, and came out of it: it is the choice made first and most often, and it is now the
   tabs under the title on every screen size (§14e, "The cellar's header").
+
+### Tile size
+
+The library's tiles, and a playlist's, are as big as the viewer makes them: a six-notch slider
+beside Grid/Gallery, behind a 44px button on a phone, where it opens over the grid so each notch
+can be seen taking effect.
+
+- **Steps, not pixels.** The grid fills its rows (`auto-fill` with `1fr`), so a tile's width
+  changes only when a column comes or goes; a continuous slider would do nothing for most of its
+  travel. Each step is a width and a floor on columns. The width decides on a desktop, so a tile
+  keeps its size as the window or the filter column changes; the floor decides on a phone, which
+  gets three, two or one across for certain (the four-pixel fault above, generalised).
+- **One size for both layouts.** Gallery is Grid at 320/190 and one column fewer, so the default
+  step is what the two layouts were before they could be sized, and the largest step stops
+  Gallery at 640px, the width covers are made.
+- **Per device, in `localStorage`** like the playback preferences: a phone at arm's length and a
+  monitor across a desk want different sizes for the same rack, and nothing syncs.
+- The browser still does the arithmetic. The step is three custom properties on the grid
+  (`tileGridVars`) read by one track definition (`SIZED_TRACKS`), so nothing measures. Shelves and
+  sheets keep the fixed grid. Below 160px a tile's corner badges close up, by a container query on
+  the tile's own width rather than the viewport's.
 
 ### Installing
 

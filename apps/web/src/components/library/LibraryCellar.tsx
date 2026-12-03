@@ -40,6 +40,7 @@ import { BulkTagDialog, type SuggestedTag } from "@/components/library/BulkTagDi
 import { KindTabs } from "@/components/library/KindTabs";
 import { LibraryEntries } from "@/components/library/LibraryEntries";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
+import { TileSizeControl } from "@/components/library/TileSizeControl";
 import { MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { LibraryEmptyState } from "@/components/LibraryEmptyState";
@@ -51,7 +52,7 @@ import selectionClasses from "@/components/library/SelectionBar.module.scss";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useEnterOpensFirst } from "@/lib/useEnterOpensFirst";
 import { useLegacyReviewedAddress } from "@/lib/useLegacyReviewedAddress";
-import { GALLERY_TRACKS, GRID_GAP, GRID_TRACKS, PRIORITY_TILES } from "@/lib/gridGeometry";
+import { GRID_GAP, PRIORITY_TILES, SIZED_TRACKS } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
 import { useSavedFilters } from "@/lib/api/savedFilters";
 import { SavedViewControl } from "@/components/library/SavedViewControl";
@@ -81,7 +82,9 @@ import { queryKeys } from "@/lib/api/queryKeys";
 import { rememberTagNames } from "@/lib/rememberedPages";
 import { usePlayClipsFromTop } from "@/lib/clipPage";
 import { fetchLibraryPage, usePlayFromTop } from "@/lib/playFromTop";
+import { useTileStep } from "@/lib/playbackPrefs";
 import { settling } from "@/lib/settling";
+import { tileGridVars } from "@/lib/tileSize";
 import { useFlipGrid } from "@/lib/useFlipGrid";
 import { DIRECTION_LABELS, SORT_LABELS } from "@/lib/sortWords";
 import { SearchInput } from "@/components/SearchInput";
@@ -242,6 +245,7 @@ export const LibraryCellar: React.FC = () => {
      */
     const matching = useMentionsMatching(view.mentions).data?.matching ?? false;
     const gallery = view.mode === "gallery";
+    const [tileStep, setTileStep] = useTileStep();
 
     // The names behind this search's tags, for the sidebar's "Last search" line, which cannot
     // ask for them without paying for the search again (`rememberTagNames`).
@@ -879,6 +883,8 @@ export const LibraryCellar: React.FC = () => {
                             />
                         )}
 
+                        <TileSizeControl value={tileStep} onChange={setTileStep} touch={touch} />
+
                         <LayoutSwitch
                             value={gallery ? "gallery" : "grid"}
                             onChange={(mode) => applyView({ ...view, mode })}
@@ -983,6 +989,7 @@ export const LibraryCellar: React.FC = () => {
                     <LibraryEntries
                         view={view}
                         gallery={gallery}
+                        tileStep={tileStep}
                         touch={touch}
                         canDelete={hasScope("delete")}
                         playing={playingSmall && view.kind === "capture"}
@@ -1083,8 +1090,9 @@ export const LibraryCellar: React.FC = () => {
                                     display: "grid",
                                     // The browser does the column arithmetic, so there is nothing
                                     // to measure and nothing to get wrong on the first render.
-                                    gridTemplateColumns: gallery ? GALLERY_TRACKS : GRID_TRACKS,
+                                    gridTemplateColumns: SIZED_TRACKS,
                                     gap: GRID_GAP,
+                                    ...tileGridVars(tileStep, gallery),
                                 }}
                             >
                                 {items.map((item, index) => (

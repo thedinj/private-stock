@@ -169,6 +169,14 @@ export const GalleryGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/** Tile size: a small tile and a large one, corner to corner. */
+export const TileSizeGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3" y="13" width="7" height="7" rx="1" />
+        <rect x="12" y="3" width="9" height="9" rx="1.2" />
+    </Glyph>
+);
+
 /** More actions, behind a menu: three dots, drawn rather than typed. */
 export const MoreGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

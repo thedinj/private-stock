@@ -19,14 +19,6 @@ export const GRID_GAP = 12;
 export const MIN_TILE_WIDTH = 190;
 
 /**
- * Gallery mode wants fewer, larger tiles.
- *
- * The point of gallery mode is watching the previews, and a 190px tile is too small to tell
- * one clip from another — the mode would cost decoder slots and show nothing for them.
- */
-export const GALLERY_MIN_TILE_WIDTH = 320;
-
-/**
  * The grid, as a `grid-template-columns` value.
  *
  * **The minimum is capped at half the container, and that is the whole point.** A bare
@@ -39,19 +31,24 @@ export const GALLERY_MIN_TILE_WIDTH = 320;
  * grid is never narrower than two across at any width, and is unchanged from 404px up. It is
  * resolved against the grid's own box rather than the viewport, so it stays correct inside
  * the filter sidebar's remaining width without anything having to measure.
+ *
+ * The grids whose size is not the viewer's to choose: shelves and sheets. The library's and a
+ * playlist's are `SIZED_TRACKS`.
  */
 export const GRID_TRACKS = `repeat(auto-fill, minmax(min(${MIN_TILE_WIDTH}px, calc(50% - ${
     GRID_GAP / 2
 }px)), 1fr))`;
 
 /**
- * Gallery mode's tracks.
+ * A grid the viewer sizes (§14b, "Tile size"): `GRID_TRACKS` with its two numbers read from
+ * custom properties, which `tileGridVars` in `tileSize.ts` sets on the grid's own style.
  *
- * Capped at the full container rather than half of it: one large preview per row is the
- * correct answer on a phone, where two 188px videos would defeat the point of the mode and
- * cost two decoder slots to do it (§14).
+ * The same cap, generalised: "this wide, unless that would cost the `--tile-cols`th column".
+ * `--tile-gaps` is the gaps between that many columns, so they fit to the pixel. Still resolved
+ * by the browser against the grid's own box, so nothing measures.
  */
-export const GALLERY_TRACKS = `repeat(auto-fill, minmax(min(${GALLERY_MIN_TILE_WIDTH}px, 100%), 1fr))`;
+export const SIZED_TRACKS =
+    "repeat(auto-fill, minmax(min(var(--tile-w), calc((100% - var(--tile-gaps)) / var(--tile-cols))), 1fr))";
 
 /**
  * How many leading tiles fetch their cover at high priority.
