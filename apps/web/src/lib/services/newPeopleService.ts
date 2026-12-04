@@ -174,20 +174,9 @@ export const newPerson = (id: string, auth: AuthContext): NewPerson => {
     };
 };
 
-const setAsideCursor = (press: { decidedAt: string; decisionId: string }): string =>
-    `${press.decidedAt}|${press.decisionId}`;
-
-const parseSetAsideCursor = (raw: string | undefined): { at: string; id: string } | null => {
-    if (!raw) return null;
-
-    const at = raw.indexOf("|");
-
-    return at > 0 ? { at: raw.slice(0, at), id: raw.slice(at + 1) } : null;
-};
-
 /**
  * Set aside (§5f "New people"): who "Not naming them" was said of and nobody has named since, a
- * press at a time, the latest first — from New people, or from an item's page — to look at again
+ * press at a time, those on the most items first — from New people, or from an item's page — to look at again
  * and name, or ask about again.
  */
 export const setAside = (query: SetAsideQuery, auth: AuthContext): SetAsidePage => {
@@ -195,7 +184,7 @@ export const setAside = (query: SetAsideQuery, auth: AuthContext): SetAsidePage 
 
     const { rows, more } = appearanceRepo.setAsidePeopleByPress(
         auth.accessibleRootIds,
-        parseSetAsideCursor(query.before),
+        query.offset,
         query.limit
     );
     const cards = new Map(cardsOf(rows).map((card) => [card.id, card]));
@@ -213,12 +202,7 @@ export const setAside = (query: SetAsideQuery, auth: AuthContext): SetAsidePage 
             auth
         ),
     }));
-    const last = rows[rows.length - 1];
-
-    return {
-        people,
-        next: more && last ? setAsideCursor(last) : null,
-    };
+    return { people, next: more ? query.offset + query.limit : null };
 };
 
 /**
@@ -242,12 +226,8 @@ export const decideNewPeople = (
     const faceIds = people.flatMap((person) => person.faceIds);
 
     if (decision.action === "askAgain") {
-        const changed = askAgain(faceIds, auth.userId);
-
-        // Gathered again with everybody else, to be asked about in New people.
-        jobRepo.enqueueKind("faceAnchors", 200, 60);
-
-        return { changed, tagId: null, name: null };
+        // Still gathered (§5f "Set aside stays gathered"): back in New people as it is next read.
+        return { changed: askAgain(faceIds, auth.userId), tagId: null, name: null };
     }
 
     const named = decision.action === "name" ? decision.performer : null;
@@ -303,7 +283,7 @@ export const decideNewPeople = (
 
     // Their reference is built from what was confirmed; what was scattered leaves the gatherings.
     confirmationsChanged();
-    if (decision.action !== "name") jobRepo.enqueueKind("faceAnchors", 200, 60);
+    if (decision.action === "notOnePerson") jobRepo.enqueueKind("faceAnchors", 200, 60);
     // A new name: until the rematch, nothing names them, so their Find untagged is empty (§5b).
     if (coins) vocabularyChanged("performer", null);
 

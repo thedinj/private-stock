@@ -444,7 +444,7 @@ export const useNewPeople = (visit: number) =>
  * performer, so it moves what any vocabulary change does; History lists it either way. The block
  * itself is settled in place by the page.
  */
-export const useDecideNewPeople = () => {
+export const useDecideNewPeople = (visit: number) => {
     const queryClient = useQueryClient();
 
     return useMutation({
@@ -453,9 +453,16 @@ export const useDecideNewPeople = () => {
                 "/api/faces/new-people",
                 { method: "POST", body: JSON.stringify(decision) }
             ),
-        onSuccess: () => {
+        onSuccess: (_result, decision) => {
             invalidateVocabulary(queryClient);
             void queryClient.invalidateQueries({ queryKey: queryKeys.faceHistory.all() });
+            // Asked about again from Set aside: back in New people's list, which is read again
+            // when next shown — it is another view's, so nothing on screen moves.
+            if (decision.action === "askAgain") {
+                void queryClient.invalidateQueries({
+                    queryKey: queryKeys.faceReview.newPeople(visit),
+                });
+            }
         },
     });
 };
@@ -480,10 +487,8 @@ export const useSetAside = (visit: number) =>
     useInfiniteQuery({
         queryKey: queryKeys.faceReview.setAside(visit),
         queryFn: ({ pageParam }) =>
-            api<SetAsidePage>(
-                `/api/faces/set-aside${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`
-            ),
-        initialPageParam: null as string | null,
+            api<SetAsidePage>(`/api/faces/set-aside${pageParam ? `?offset=${pageParam}` : ""}`),
+        initialPageParam: 0,
         getNextPageParam: (last) => last.next,
         staleTime: Infinity,
         refetchOnWindowFocus: false,

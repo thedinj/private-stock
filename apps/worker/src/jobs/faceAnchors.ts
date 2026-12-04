@@ -325,7 +325,7 @@ interface Person {
     bestFaceId: string;
     legible: boolean;
     centre: Float32Array;
-    /** Clear enough and nobody decided about: a new person, if they match nobody. */
+    /** Clear enough and confirmed as nobody: a new person, if they match nobody. */
     stranger: boolean;
     ranked: Ranked;
     /** Their item's room (§21): whose performers they are scored against. Null for none. */
@@ -388,7 +388,7 @@ const gatherItem = (
             stranger:
                 best.eyes >= NEW_PERSON_EYES &&
                 best.score >= NEW_PERSON_SCORE &&
-                person.members.every((index) => people[index].face.decided === 0),
+                person.members.every((index) => people[index].face.confirmed === 0),
             ranked: UNRANKED,
             domain: best.domain,
         };

@@ -12,7 +12,7 @@ export const revalidate = 0;
 export const runtime = "nodejs";
 export const fetchCache = "force-no-store";
 
-/** People set aside and not named since (§5f "New people"), a press at a time, latest first. */
+/** People set aside and not named since (§5f "New people"), a press at a time, the most items first. */
 export async function GET(request: Request) {
     try {
         const auth = await requireAuth(request);

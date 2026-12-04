@@ -46,7 +46,7 @@ const state = vi.hoisted(() => ({
     >(),
     confirmed: [] as { tagId: string; mediaId: string; vectorIndex: number }[],
     tagged: [] as { tagId: string; faceId: string; mediaId: string; vectorIndex: number }[],
-    faces: [] as { id: string; mediaId: string; vectorIndex: number; decided?: 0 | 1 }[],
+    faces: [] as { id: string; mediaId: string; vectorIndex: number; confirmed?: 0 | 1 }[],
     /** Each item's room (§21), and each performer's; the cellar where unsaid. */
     itemRooms: new Map<string, string>(),
     tagRooms: new Map<string, string>(),
@@ -113,7 +113,7 @@ vi.mock("@private-stock/db", () => ({
                     score: 0.9,
                     kind: "video",
                     scattered: 0,
-                    decided: face.decided ?? 0,
+                    confirmed: face.confirmed ?? 0,
                     domain: state.itemRooms.get(face.mediaId) ?? "cellar",
                 }));
         },
@@ -442,7 +442,7 @@ describe("face references", () => {
                 vectorIndex: 0,
             }));
             for (const mediaId of ["x1", "x2", "x3"]) {
-                state.faces.find((face) => face.id === `${mediaId}-0`)!.decided = 1;
+                state.faces.find((face) => face.id === `${mediaId}-0`)!.confirmed = 1;
             }
             state.stale = { tags: ["lee"], items: ["x1", "x2", "x3"] };
             state.sourced = [];
@@ -588,7 +588,7 @@ describe("face references", () => {
                             mediaId: pick,
                             vectorIndex: face.vectorIndex,
                         });
-                        face.decided = 1;
+                        face.confirmed = 1;
                         stale.tags.push(tagId);
                         stale.items.push(pick);
                     } else if (action === 1) {

@@ -508,8 +508,8 @@ export type NewPerson = z.infer<typeof newPersonSchema>;
 
 /** People set aside ("Not naming them"), a press at a time, the latest first. */
 export const setAsideQuerySchema = z.object({
-    /** The page after this press: its time and id, as `next` gave them. */
-    before: z.string().min(1).max(120).optional(),
+    /** Where the page starts, as `next` gave it. */
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
     limit: z.coerce.number().int().min(1).max(20).default(8),
 });
 export type SetAsideQuery = z.infer<typeof setAsideQuerySchema>;
@@ -524,7 +524,7 @@ export const setAsidePageSchema = z.object({
             clues: z.array(nameClueSchema),
         })
     ),
-    next: z.string().nullable(),
+    next: z.number().int().nullable(),
 });
 export type SetAsidePage = z.infer<typeof setAsidePageSchema>;
 

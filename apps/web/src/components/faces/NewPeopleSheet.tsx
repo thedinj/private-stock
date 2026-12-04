@@ -84,7 +84,7 @@ const doneText = (done: Done): string =>
           ? "Set aside"
           : done.said === "notOnePerson"
             ? "Not one person: left out for good"
-            : "Asked about again";
+            : "Back in New people";
 
 /** The people a view lists, and what was said of them, kept for the visit. */
 const useDone = (view: NewPeopleView, visit: number) =>
@@ -239,7 +239,7 @@ const PersonWork: React.FC<{
 }> = ({ person, view, visit, nextId, onPerson }) => {
     const isPhone = useMediaQuery("(max-width: 48em)");
     const size = isPhone ? 96 : 112;
-    const decide = useDecideNewPeople();
+    const decide = useDecideNewPeople(visit);
     const [done, setDone] = useDone(view, visit);
     // Pressed: left out of what is said. Kept for the visit.
     const [left, setLeft] = useKeptState<string[]>(

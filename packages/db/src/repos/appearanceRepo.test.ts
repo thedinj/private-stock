@@ -420,7 +420,22 @@ describe("new people", () => {
         ).toEqual(["a2:jane:tagged", "a3:jane:filename", "a3:jane:screen"]);
     });
 
-    it("lists who was set aside a press at a time, the latest first, until named or asked again", () => {
+    it("keeps a face set aside a stranger to the run, and only a confirmed one not", () => {
+        const set = stranger("a1", "np-a");
+        const named = stranger("a2", "np-a");
+
+        appearanceRepo.setAsidePeople(set, "someone");
+        db.prepare(`UPDATE "Face" SET "tagId" = 'jane' WHERE "id" = ?`).run(named[0]);
+
+        const confirmed = new Map(
+            appearanceRepo.sourceFaces(["a1", "a2"]).map((face) => [face.id, face.confirmed])
+        );
+
+        expect(confirmed.get(set[0])).toBe(0);
+        expect(confirmed.get(named[0])).toBe(1);
+    });
+
+    it("lists who was set aside a press at a time, the most items first, until named or asked again", () => {
         const a = stranger("a1", "np-a");
         const b = stranger("a2", "np-a");
         const c = stranger("b1", "np-b");
@@ -437,26 +452,28 @@ describe("new people", () => {
             () => appearanceRepo.setAsidePeople(c, "someone")
         );
 
-        const page = appearanceRepo.setAsidePeopleByPress(["root"], null, 1);
+        // The first press holds two items, the later one one: the most items come first.
+        const page = appearanceRepo.setAsidePeopleByPress(["root"], 0, 1);
 
         expect(page.more).toBe(true);
-        expect(page.rows.map((row) => [row.decisionId, row.mediaId])).toEqual([
+        expect(page.rows.map((row) => row.decisionId)).toEqual([
+            first.decisionId,
+            first.decisionId,
+        ]);
+        expect(page.rows.map((row) => row.mediaId).sort()).toEqual(["a1", "a2"]);
+
+        const next = appearanceRepo.setAsidePeopleByPress(["root"], 1, 1);
+
+        expect(next.more).toBe(false);
+        expect(next.rows.map((row) => [row.decisionId, row.mediaId])).toEqual([
             [second.decisionId, "b1"],
         ]);
-
-        const next = appearanceRepo.setAsidePeopleByPress(
-            ["root"],
-            { at: page.rows[0].decidedAt, id: second.decisionId },
-            1
-        );
-
-        expect(next.rows.map((row) => row.mediaId).sort()).toEqual(["a1", "a2"]);
 
         // Named since, or asked again: no longer set aside.
         appearanceRepo.confirmPerson(a, a[0], "kim", "someone");
         appearanceRepo.unsetAsidePeople(c);
         expect(
-            appearanceRepo.setAsidePeopleByPress(["root"], null, 10).rows.map((row) => row.mediaId)
+            appearanceRepo.setAsidePeopleByPress(["root"], 0, 10).rows.map((row) => row.mediaId)
         ).toEqual(["a2"]);
     });
 });

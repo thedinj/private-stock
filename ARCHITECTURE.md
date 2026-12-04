@@ -2695,10 +2695,17 @@ on two items. New people asks only of strangers seen often enough to be somebody
   only those ticked, since the rest would be gathered and asked about again (until 2026-12-03 it
   was only the eight shown). Each is one decision in History. The two are under ⋯ on the bar.
 - **Set aside is a place** (2026-12-03): New people's other view lists who "Not naming them" was
-  said of and nobody has named since, a press at a time, the latest first, paged
-  (`setAsidePeopleByPress`) — from New people or an item's page. Opened, they are worked as anybody
-  is, names and Elsewhere included; named straight from there, or **Ask again** puts them back
-  among New people (as People in this item's does: the press undone where it held only them).
+  said of and nobody has named since, a press at a time, those on the most items first as New
+  people's own are (until 2026-12-04 the latest press first, which hid who was worth another look),
+  paged (`setAsidePeopleByPress`) — from New people or an item's page. Opened, they are worked as
+  anybody is, names and Elsewhere included; named straight from there, or **Ask again** puts them
+  back among New people (as People in this item's does: the press undone where it held only them).
+- **Set aside stays gathered** (2026-12-04). A face set aside is still a stranger to the
+  `faceAnchors` run and keeps its gathering; New people and the person's page leave set-aside faces
+  out when they read. So Ask again is back in the list at once, on the next Refresh — when setting
+  aside took a person out of gathering, they came back only after the next run, which waits behind
+  other work and while the site is in use (an hour, the first time it was tried). Only a confirmed
+  face takes a person out of gathering.
 - **It holds still for the visit**: the list, what was said of each person and of their cards, and
   what was picked elsewhere are kept for the session, so leaving for an item and coming Back finds
   them as they were. Refresh reads the list again.

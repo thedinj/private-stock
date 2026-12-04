@@ -230,12 +230,12 @@ describe("new people", () => {
     });
 
     it("lists who was set aside a press at a time, and asks about them again", () => {
-        const page = setAside({ limit: 8 }, admin);
+        const page = setAside({ offset: 8, limit: 8 }, admin);
 
         expect(page.people).toEqual([
             expect.objectContaining({ id: "d9", cards: [expect.objectContaining({ id: "p1" })] }),
         ]);
-        expect(page.next).toBe("2026-12-01 10:00:00|d9");
+        expect(page.next).toBe(16);
 
         // A press that set aside only them is undone, as History's Undo would.
         expect(decideNewPeople({ action: "askAgain", people }, admin).changed).toBe(2);

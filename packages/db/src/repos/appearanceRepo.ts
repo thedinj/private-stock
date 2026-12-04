@@ -20,8 +20,12 @@ export interface AppearanceSourceFace {
     kind: MediaKind;
     /** Taken out of grouping as "not one person": scored, but nobody's person. */
     scattered: 0 | 1;
-    /** Confirmed as somebody, or set aside as "later": not a new person to ask about. */
-    decided: 0 | 1;
+    /**
+     * Confirmed as somebody: not a new person. One set aside ("Not naming them") still is, and is
+     * gathered with the rest — the list and the person's page leave set-aside faces out when they
+     * read, so "Ask again" puts them back at once rather than after the next run (§5f).
+     */
+    confirmed: 0 | 1;
     /** The item's room (§21), whose performers alone it is scored against; null for none. */
     domain: string | null;
 }
@@ -36,7 +40,7 @@ export const sourceFaces = (mediaIds: readonly string[] | null): AppearanceSourc
         .prepare(
             `SELECT f."id", f."mediaId", f."vectorIndex", f."eyes", f."score", m."kind",
                     f."scatteredAt" IS NOT NULL AS "scattered",
-                    (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL) AS "decided",
+                    f."tagId" IS NOT NULL AS "confirmed",
                     r."domain"
                FROM "Face" f JOIN "Media" m ON m."id" = f."mediaId"
                LEFT JOIN "MediaRoot" r ON r."id" = m."listRootId"
@@ -731,33 +735,31 @@ export interface SetAsideRow {
 }
 
 /**
- * People set aside and not named since (§5f "New people", "Set aside"), a press at a time, the
- * latest first: each "Not naming them" with the people in items it still holds, on items this
- * viewer can see. `before` is the last press of the page before: its time and id.
+ * People set aside and not named since (§5f "New people", "Set aside"), a press at a time: those
+ * still on the most items first, as New people orders its own, the latest press first among
+ * equals. Each "Not naming them" with the people in items it still holds, on items this viewer can
+ * see; a page from `offset`.
  */
 export const setAsidePeopleByPress = (
     rootIds: readonly string[],
-    before: { at: string; id: string } | null,
+    offset: number,
     limit: number
 ): { rows: SetAsideRow[]; more: boolean } => {
-    const params: Record<string, unknown> = {
-        limit: limit + 1,
-        at: before?.at ?? null,
-        id: before?.id ?? null,
-    };
+    const params: Record<string, unknown> = { limit: limit + 1, offset };
     const where = visible(rootIds, params);
     const held = `f."skippedAt" IS NOT NULL AND f."tagId" IS NULL AND f."scatteredAt" IS NULL`;
     const presses = db
         .prepare(
-            `SELECT d."id", d."createdAt" FROM "FaceDecision" d
-              WHERE d."verdict" = 'later' AND d."undoneAt" IS NULL
-                AND (:at IS NULL OR d."createdAt" < :at OR (d."createdAt" = :at AND d."id" < :id))
-                AND EXISTS (SELECT 1 FROM "Face" f JOIN "Media" m ON m."id" = f."mediaId"
-                             WHERE f."decisionId" = d."id" AND ${held} AND ${where})
-              ORDER BY d."createdAt" DESC, d."id" DESC
-              LIMIT :limit`
+            `SELECT d."id", count(DISTINCT f."mediaId") AS "items"
+               FROM "FaceDecision" d
+               JOIN "Face" f ON f."decisionId" = d."id"
+               JOIN "Media" m ON m."id" = f."mediaId"
+              WHERE d."verdict" = 'later' AND d."undoneAt" IS NULL AND ${held} AND ${where}
+              GROUP BY d."id"
+              ORDER BY "items" DESC, d."createdAt" DESC, d."id" DESC
+              LIMIT :limit OFFSET :offset`
         )
-        .all(params) as { id: string; createdAt: string }[];
+        .all(params) as { id: string; items: number }[];
     const page = presses.slice(0, limit);
     const rowsParams: Record<string, unknown> = {
         ids: JSON.stringify(page.map((press) => press.id)),
@@ -766,19 +768,23 @@ export const setAsidePeopleByPress = (
     const rows =
         page.length === 0
             ? []
-            : (db
-                  .prepare(
-                      `SELECT DISTINCT f."decisionId", d."createdAt" AS "decidedAt", a."id", a."mediaId",
-                              m."kind", m."title", a."bestFaceId", a."faceCount" AS "moments"
+            : (
+                  db
+                      .prepare(
+                          // In the page's order: "at" is the press's place in it.
+                          `SELECT DISTINCT f."decisionId", d."createdAt" AS "decidedAt", a."id", a."mediaId",
+                              m."kind", m."title", a."bestFaceId", a."faceCount" AS "moments",
+                              CAST(p."key" AS INTEGER) AS "at"
                          FROM "Face" f
+                         JOIN json_each(:ids) p ON p."value" = f."decisionId"
                          JOIN "FaceDecision" d ON d."id" = f."decisionId"
                          JOIN "FaceAppearance" a ON a."id" = f."appearanceId"
                          JOIN "Media" m ON m."id" = a."mediaId"
-                        WHERE f."decisionId" IN (SELECT value FROM json_each(:ids))
-                          AND ${held} AND ${rowsWhere}
-                        ORDER BY 2 DESC, 1 DESC, 8 DESC, 3`
-                  )
-                  .all(rowsParams) as SetAsideRow[]);
+                        WHERE ${held} AND ${rowsWhere}
+                        ORDER BY "at", "moments" DESC, a."id"`
+                      )
+                      .all(rowsParams) as (SetAsideRow & { at: number })[]
+              ).map(({ at: _at, ...row }) => row);
 
     return { rows, more: presses.length > limit };
 };
