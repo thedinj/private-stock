@@ -283,8 +283,11 @@ export const useCastItem = ({
             muted: cast.tv.muted,
             // A TV with nothing loaded -- its queue ran out, or the session was picked up idle --
             // is given this item, since nothing else starts one now (`castSync`'s `adopt`).
+            // Decided by whether anything is loaded, not by whether its id can be read: the id
+            // goes missing for a moment now and then, and pause then loaded the item again from
+            // the top.
             togglePlay: () => {
-                if (cast.tv.mediaId !== null) cast.togglePlay();
+                if (cast.tv.loaded) cast.togglePlay();
                 else if (!cast.busy) void load(0);
             },
             seekTo: cast.seekTo,

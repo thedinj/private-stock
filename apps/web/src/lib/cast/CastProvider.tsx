@@ -33,6 +33,12 @@ export type CastLink = MediaTokens["links"][number];
 export interface TvState {
     /** The item it has loaded, from the `customData` we sent with it; null when it has none. */
     mediaId: string | null;
+    /**
+     * The TV has an item loaded -- playing, paused or buffering -- whether or not it is one we
+     * recognise. What play/pause goes by: an item whose `mediaId` cannot be read for a moment is
+     * still to be paused, not loaded again from the top.
+     */
+    loaded: boolean;
     playing: boolean;
     positionMs: number;
     durationMs: number;
@@ -91,6 +97,7 @@ interface CastValue {
 
 const IDLE_TV: TvState = {
     mediaId: null,
+    loaded: false,
     playing: false,
     positionMs: 0,
     durationMs: 0,
@@ -170,6 +177,9 @@ const PROBE_EVERY_MS = 10_000;
 const PROBE_TIMEOUT_MS = 8_000;
 const PROBE_MISSES = 2;
 
+/** The media channel: what a TV with nothing loaded is asked on, to see whether it is there. */
+const MEDIA_NAMESPACE = "urn:x-cast:com.google.cast.media";
+
 const mediaIdOf = (info: chrome.cast.media.MediaInfo | null | undefined): string | null => {
     const data: unknown = info?.customData;
 
@@ -219,12 +229,17 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 const finished =
                     media?.playerState === chrome.cast.media.PlayerState.IDLE &&
                     media.idleReason === chrome.cast.media.IdleReason.FINISHED;
+                const loaded =
+                    (player.isMediaLoaded &&
+                        player.playerState !== chrome.cast.media.PlayerState.IDLE) ||
+                    (media !== null && media.playerState !== chrome.cast.media.PlayerState.IDLE);
 
                 setDeviceName(session?.getCastDevice().friendlyName ?? null);
                 setTv(
                     player.isConnected
                         ? {
                               mediaId: mediaIdOf(player.mediaInfo) ?? mediaIdOf(media?.media),
+                              loaded,
                               playing:
                                   !player.isPaused &&
                                   player.playerState !== chrome.cast.media.PlayerState.IDLE,
@@ -248,6 +263,62 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     setBusy(false);
                 }
 
+                watch();
+                read();
+            };
+
+            /**
+             * A session ended from elsewhere -- the TV's remote, the phone's notification, another
+             * sender -- is not always passed on as a change of cast state: the TV went back to its
+             * home screen and the bar here stayed a remote until the page was reloaded. So the
+             * session's own word is heard as well, and when it says it has stopped while the
+             * framework still says connected, the framework is told.
+             */
+            let watched: chrome.cast.Session | null = null;
+
+            const onAlive = (alive: boolean) => {
+                if (alive) return;
+
+                book.current = emptyBook();
+                setBusy(false);
+
+                if (context.getCastState() === cast.framework.CastState.CONNECTED) {
+                    // `false`: the TV has already stopped; there is nothing to ask it.
+                    context.endCurrentSession(false);
+                }
+
+                setCastState(context.getCastState());
+                read();
+            };
+
+            const watch = () => {
+                const current = context.getCurrentSession()?.getSessionObj() ?? null;
+
+                if (current === watched) return;
+
+                watched?.removeUpdateListener(onAlive);
+                watched = current;
+                watched?.addUpdateListener(onAlive);
+            };
+
+            const onSession = (event: cast.framework.SessionStateEventData) => {
+                if (event.sessionState === cast.framework.SessionState.SESSION_ENDED) {
+                    book.current = emptyBook();
+                    setBusy(false);
+                }
+
+                watch();
+                setCastState(context.getCastState());
+                read();
+            };
+
+            // A page Android froze in the background can come back having missed the end of the
+            // session; it looks again on its return rather than trusting what it last heard.
+            const onShow = () => {
+                if (document.visibilityState !== "visible") return;
+
+                watch();
+                setCastState(context.getCastState());
                 read();
             };
 
@@ -255,8 +326,14 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 cast.framework.CastContextEventType.CAST_STATE_CHANGED,
                 onState
             );
+            context.addEventListener(
+                cast.framework.CastContextEventType.SESSION_STATE_CHANGED,
+                onSession
+            );
             controller.addEventListener(cast.framework.RemotePlayerEventType.ANY_CHANGE, read);
+            document.addEventListener("visibilitychange", onShow);
             setCastState(context.getCastState());
+            watch();
             read();
 
             unbind = () => {
@@ -264,6 +341,12 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     cast.framework.CastContextEventType.CAST_STATE_CHANGED,
                     onState
                 );
+                context.removeEventListener(
+                    cast.framework.CastContextEventType.SESSION_STATE_CHANGED,
+                    onSession
+                );
+                document.removeEventListener("visibilitychange", onShow);
+                watched?.removeUpdateListener(onAlive);
                 controller.removeEventListener(
                     cast.framework.RemotePlayerEventType.ANY_CHANGE,
                     read
@@ -293,28 +376,39 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (asking || document.visibilityState !== "visible") return;
 
             const context = cast.framework.CastContext.getInstance();
-            // Only a TV with media loaded can be asked; one that has finished its queue is
-            // showing its idle screen, and a stuck session there costs nothing but a cover.
-            const media = context.getCurrentSession()?.getMediaSession();
+            const session = context.getCurrentSession();
 
-            if (!media) {
-                misses = 0;
+            if (!session) return;
 
-                return;
-            }
+            // A TV with media loaded is asked for its status. One with nothing loaded -- its
+            // queue finished, or the media was stopped on the way to the session ending -- is
+            // asked the same thing on the media channel: it was not asked at all, and a session
+            // whose end was never passed on kept the bar a remote for good.
+            const media = session.getMediaSession();
 
             asking = true;
             call(
                 (done, fail) =>
-                    media.getStatus(new chrome.cast.media.GetStatusRequest(), done, fail),
+                    media
+                        ? media.getStatus(new chrome.cast.media.GetStatusRequest(), done, fail)
+                        : session
+                              .getSessionObj()
+                              .sendMessage(
+                                  MEDIA_NAMESPACE,
+                                  { type: "GET_STATUS", requestId: 0 },
+                                  done,
+                                  fail
+                              ),
                 PROBE_TIMEOUT_MS
             )
                 .then(() => {
                     misses = 0;
-                    heard = {
-                        mediaId: mediaIdOf(media.media),
-                        positionMs: media.getEstimatedTime() * 1000,
-                    };
+                    heard = media
+                        ? {
+                              mediaId: mediaIdOf(media.media),
+                              positionMs: media.getEstimatedTime() * 1000,
+                          }
+                        : null;
                 })
                 .catch(() => {
                     misses += 1;
