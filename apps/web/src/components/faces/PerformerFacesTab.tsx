@@ -23,6 +23,7 @@ import { facetLabel } from "@/lib/facetLabels";
 import { useDecidePerformerPeople, usePerformerPeople, useSetNoSingleFace } from "@/lib/api/faces";
 
 import { FaceViewDrawer } from "./FaceViewDrawer";
+import { SAVE_BAR_LAYER } from "./ReviewParts";
 import { MARKS, PersonCardView } from "./PersonCardView";
 
 /**
@@ -333,7 +334,7 @@ const SectionView: React.FC<{
             )}
 
             {chosen.length > 0 && (
-                <Affix position={{ bottom: 16, left: 16, right: 16 }} zIndex={200}>
+                <Affix position={{ bottom: 16, left: 16, right: 16 }} zIndex={SAVE_BAR_LAYER}>
                     <Paper withBorder shadow="md" radius="md" p="sm" maw={640} mx="auto">
                         <Stack gap={6}>
                             {failure && (

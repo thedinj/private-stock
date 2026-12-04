@@ -27,6 +27,12 @@ export const CardRows: React.FC<{ children: React.ReactNode }> = ({ children }) 
 );
 
 /**
+ * Above the page, below anything opened over it: Mantine's dialogs, sheets and popovers sit at 200
+ * and up, and a bar at 200 drawn after them covered the foot of Full frame, where a watermark is.
+ */
+export const SAVE_BAR_LAYER = 150;
+
+/**
  * The bar a review is saved from, held at the bottom of the screen so its button is always in
  * reach — on a phone the cards run far below the fold. The page under it leaves room for it
  * (`SAVE_BAR_ROOM`).
@@ -35,7 +41,7 @@ export const SaveBar: React.FC<{ failure?: string | null; children: React.ReactN
     failure,
     children,
 }) => (
-    <Affix position={{ bottom: 12, left: 12, right: 12 }} zIndex={200}>
+    <Affix position={{ bottom: 12, left: 12, right: 12 }} zIndex={SAVE_BAR_LAYER}>
         <Paper withBorder shadow="md" radius="md" p="sm" maw={720} mx="auto">
             <Stack gap={6}>
                 {failure && (
