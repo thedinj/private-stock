@@ -1886,6 +1886,16 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                         event.preventDefault();
                         captureHere();
                         break;
+                    default: {
+                        // The number row, as below: 0-90% of the TV's item.
+                        const digit = /^Digit([0-9])$/.exec(event.code);
+
+                        if (digit && tv.durationMs > 0) {
+                            tv.seekTo((tv.durationMs * Number(digit[1])) / 10);
+                        }
+
+                        break;
+                    }
                 }
 
                 return;
