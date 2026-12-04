@@ -7738,6 +7738,17 @@ express that.
   some collections are not pinned: one row and a count, not the rows themselves — listing them
   is the unscannable sidebar pinning prevents — so the sidebar no longer looks like everything
   there is.
+- **One dialog names either kind, and it takes a description** (2026-12-04, `NameDialog`).
+  Making a view or a playlist and changing what one is called open the same form: a name, an
+  optional description, and on a create "Pin to the sidebar". The description is the owner's own
+  line under the name — on the plate of the open view in the library and of a playlist's page,
+  and on its entry in Views & playlists, where it already showed but nothing could set it.
+  "Rename" became "Name and description", since it now changes both.
+- **Pinning is offered in the same places for both kinds** (2026-12-04): the open view's or
+  playlist's ⋯, its ⋯ on Views & playlists, and every way one is made (the item's quick "New
+  playlist…" included, on by default). On one somebody shared, the page's ⋯ offers Pin alone,
+  through the pin route — this viewer's own pin, as the list's ⋯ already did; the page used to
+  hide its whole menu from anyone but the owner, and the pin with it.
 - **The index is the only list of every view, so it is searchable.** The library's ⋯ menu used
   to list every saved view as well, and was where people actually went to open one. It could
   not list playlists (the grid cannot open a hand-ordered list), and at eighty views it ran off
@@ -11734,7 +11745,10 @@ everything put away in this room, grouped by list, each with "Bring back". It is
 rather than greyed rows on each card. An entry put away may no longer qualify for its card, and a
 card whose entries were all put away is not drawn at all, so there would be nowhere to show them.
 Brought back, an entry returns to its list on the next read, if it still qualifies. Entries on a
-list that has since been dropped are not offered.
+list that has since been dropped are not offered. A card with entries put away also says so at its foot
+("2 put away", 2026-12-04), opening that card's alone: the header's button went unnoticed, and
+the card is where somebody looks for what is missing from it. A card with all of its entries put
+away is not drawn, so those are reached only from the header.
 
 A card unfolded with "See all" **stays unfolded for the tab** (`sessionStorage`, per room) until
 "Show fewer" (2026-11-30). Every card is worked by leaving the page, and coming back found it

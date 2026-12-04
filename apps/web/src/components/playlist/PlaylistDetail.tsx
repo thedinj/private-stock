@@ -13,11 +13,11 @@ import {
     SegmentedControl,
     Stack,
     Text,
-    TextInput,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { NameDialog } from "@/components/collections/NameDialog";
 import { LoadFailed } from "@/components/LoadFailed";
 import { MediaTile } from "@/components/MediaTile";
 import { PlayMenu } from "@/components/PlayMenu";
@@ -33,6 +33,7 @@ import {
     usePlaylist,
     usePlaylistItems,
     useRemovePlaylistItem,
+    useSetPlaylistPin,
     useUpdatePlaylist,
 } from "@/lib/api/playlists";
 import { useAuth } from "@/lib/api/AuthProvider";
@@ -147,7 +148,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
     const itemsQuery = usePlaylistItems(playlistId, view.page, view.seed, view.decided);
 
     const [reordering, setReordering] = useState(false);
-    const [renaming, setRenaming] = useState<string | null>(null);
+    const [renaming, setRenaming] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
 
     const queryClient = useQueryClient();
@@ -181,6 +182,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
     };
 
     const update = useUpdatePlaylist();
+    const pin = useSetPlaylistPin();
     const remove = useDeletePlaylist(() => router.push("/collections"));
     const removeItem = useRemovePlaylistItem();
     const move = useMovePlaylistItem();
@@ -266,6 +268,12 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
             <PagePlate
                 eyebrow={summary()}
                 title={playlist.name}
+                // The playlist's own line under its name (§14c), as its owner wrote it.
+                lede={
+                    playlist.description ? (
+                        <span style={{ whiteSpace: "pre-line" }}>{playlist.description}</span>
+                    ) : undefined
+                }
                 back={back}
                 actions={
                     <Group gap="xs" wrap="nowrap">
@@ -277,101 +285,117 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                             empty={total === 0}
                         />
 
-                        {editable && (
-                            <Menu position="bottom-end" withinPortal>
-                                <Menu.Target>
-                                    <Button
-                                        variant="subtle"
-                                        color="gray"
-                                        aria-label="Playlist actions"
-                                    >
-                                        <MoreGlyph size={18} />
-                                    </Button>
-                                </Menu.Target>
+                        {/* Everyone's: a pin is your own sidebar, so a playlist somebody
+                            shared is pinned from here too — through the pin route, as the
+                            Collections list does, so it is your pin and not the owner's (§14c).
+                            The rest is the owner's, and absent for anyone else. */}
+                        <Menu position="bottom-end" withinPortal>
+                            <Menu.Target>
+                                <Button variant="subtle" color="gray" aria-label="Playlist actions">
+                                    <MoreGlyph size={18} />
+                                </Button>
+                            </Menu.Target>
 
-                                <Menu.Dropdown>
-                                    <Menu.Item onClick={() => setRenaming(playlist.name)}>
-                                        Rename
-                                    </Menu.Item>
-
+                            <Menu.Dropdown>
+                                {!editable && (
                                     <Menu.Item
                                         onClick={() =>
-                                            update.mutate({
+                                            pin.mutate({
                                                 id: playlistId,
-                                                patch: { pinned: !playlist.pinned },
+                                                pinned: !playlist.pinned,
                                             })
                                         }
                                     >
                                         {playlist.pinned ? "Unpin from sidebar" : "Pin to sidebar"}
                                     </Menu.Item>
+                                )}
+                                {editable && (
+                                    <>
+                                        <Menu.Item onClick={() => setRenaming(true)}>
+                                            Name and description
+                                        </Menu.Item>
 
-                                    {/* Sharing is curation, so the control is an administrator's
+                                        <Menu.Item
+                                            onClick={() =>
+                                                update.mutate({
+                                                    id: playlistId,
+                                                    patch: { pinned: !playlist.pinned },
+                                                })
+                                            }
+                                        >
+                                            {playlist.pinned
+                                                ? "Unpin from sidebar"
+                                                : "Pin to sidebar"}
+                                        </Menu.Item>
+
+                                        {/* Sharing is curation, so the control is an administrator's
                                         (§14b) — and absent rather than disabled for everyone else,
                                         because "why is this greyed" is answered by a paragraph
                                         about what "shared" has to be able to mean. Withdrawing is
                                         never gated: whoever owns it can always make it private
                                         again, or a demoted administrator would leave something
                                         shared that nobody could take back. */}
-                                    {canShare && (
+                                        {canShare && (
+                                            <Menu.Item
+                                                onClick={() =>
+                                                    update.mutate({
+                                                        id: playlistId,
+                                                        patch: {
+                                                            visibility:
+                                                                playlist.visibility === "shared"
+                                                                    ? "private"
+                                                                    : "shared",
+                                                        },
+                                                    })
+                                                }
+                                            >
+                                                {playlist.visibility === "shared"
+                                                    ? "Make private"
+                                                    : "Share with everyone"}
+                                            </Menu.Item>
+                                        )}
+
+                                        <Menu.Divider />
+
+                                        {/* The stored default, which is a different statement from
+                                        the toggle below: that one is about this visit, this one
+                                        is about how the list opens from now on. */}
+                                        <Menu.Label>Opens in</Menu.Label>
                                         <Menu.Item
+                                            disabled={playlist.sortMode !== "shuffle"}
                                             onClick={() =>
                                                 update.mutate({
                                                     id: playlistId,
-                                                    patch: {
-                                                        visibility:
-                                                            playlist.visibility === "shared"
-                                                                ? "private"
-                                                                : "shared",
-                                                    },
+                                                    patch: { sortMode: null },
                                                 })
                                             }
                                         >
-                                            {playlist.visibility === "shared"
-                                                ? "Make private"
-                                                : "Share with everyone"}
+                                            The order I arranged
                                         </Menu.Item>
-                                    )}
+                                        <Menu.Item
+                                            disabled={playlist.sortMode === "shuffle"}
+                                            onClick={() =>
+                                                update.mutate({
+                                                    id: playlistId,
+                                                    patch: { sortMode: "shuffle" },
+                                                })
+                                            }
+                                        >
+                                            A fresh shuffle
+                                        </Menu.Item>
 
-                                    <Menu.Divider />
+                                        <Menu.Divider />
 
-                                    {/* The stored default, which is a different statement from
-                                        the toggle below: that one is about this visit, this one
-                                        is about how the list opens from now on. */}
-                                    <Menu.Label>Opens in</Menu.Label>
-                                    <Menu.Item
-                                        disabled={playlist.sortMode !== "shuffle"}
-                                        onClick={() =>
-                                            update.mutate({
-                                                id: playlistId,
-                                                patch: { sortMode: null },
-                                            })
-                                        }
-                                    >
-                                        The order I arranged
-                                    </Menu.Item>
-                                    <Menu.Item
-                                        disabled={playlist.sortMode === "shuffle"}
-                                        onClick={() =>
-                                            update.mutate({
-                                                id: playlistId,
-                                                patch: { sortMode: "shuffle" },
-                                            })
-                                        }
-                                    >
-                                        A fresh shuffle
-                                    </Menu.Item>
-
-                                    <Menu.Divider />
-
-                                    <Menu.Item
-                                        color="oxblood"
-                                        onClick={() => setConfirmingDelete(true)}
-                                    >
-                                        Delete playlist
-                                    </Menu.Item>
-                                </Menu.Dropdown>
-                            </Menu>
-                        )}
+                                        <Menu.Item
+                                            color="oxblood"
+                                            onClick={() => setConfirmingDelete(true)}
+                                        >
+                                            Delete playlist
+                                        </Menu.Item>
+                                    </>
+                                )}
+                            </Menu.Dropdown>
+                        </Menu>
                     </Group>
                 }
             />
@@ -527,44 +551,22 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                 </Center>
             )}
 
-            <Modal
-                opened={renaming !== null}
-                onClose={() => setRenaming(null)}
-                title="Rename playlist"
-                centered
-            >
-                <Stack gap="md">
-                    <TextInput
-                        label="Name"
-                        data-autofocus
-                        value={renaming ?? ""}
-                        onChange={(event) => {
-                            const name = event.currentTarget.value;
-
-                            setRenaming(name);
-                        }}
-                    />
-                    <Group justify="flex-end" gap="sm">
-                        <Button variant="default" onClick={() => setRenaming(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="brass"
-                            disabled={!renaming?.trim()}
-                            loading={update.isPending}
-                            onClick={() => {
-                                update.mutate({
-                                    id: playlistId,
-                                    patch: { name: renaming!.trim() },
-                                });
-                                setRenaming(null);
-                            }}
-                        >
-                            Rename
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+            <NameDialog
+                opened={renaming}
+                onClose={() => setRenaming(false)}
+                title="This playlist's name and description"
+                initial={playlist}
+                submitLabel="Save"
+                loading={update.isPending}
+                error={update.isError ? (update.error as Error).message : null}
+                onSubmit={({ name, description }) =>
+                    update.mutate(
+                        { id: playlistId, patch: { name, description } },
+                        // Closed once the server has agreed, so a name already taken is shown.
+                        { onSuccess: () => setRenaming(false) }
+                    )
+                }
+            />
 
             <Modal
                 opened={confirmingDelete}

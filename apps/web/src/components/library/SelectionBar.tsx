@@ -1,24 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import {
-    Alert,
-    ActionIcon,
-    Button,
-    Group,
-    Menu,
-    Modal,
-    Paper,
-    Rating,
-    Stack,
-    Switch,
-    Text,
-    TextInput,
-} from "@mantine/core";
+import { ActionIcon, Button, Group, Menu, Modal, Paper, Rating, Stack, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { type BulkActionInput, type BulkActionResult } from "@private-stock/core";
 
+import { NameDialog } from "@/components/collections/NameDialog";
 import { api, ApiError } from "@/lib/api/client";
 import { useAddPlaylistItems, useCreatePlaylist, usePlaylists } from "@/lib/api/playlists";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -163,10 +151,10 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
      * is nearly always the one about to be reached for, and finding it absent from the sidebar
      * reads as the create having failed.
      */
-    const [naming, setNaming] = useState<null | { name: string; pinned: boolean }>(null);
+    const [naming, setNaming] = useState(false);
 
     const createPlaylist = useCreatePlaylist((playlist) => {
-        setNaming(null);
+        setNaming(false);
         onApplied(`Added ${count} to ${playlist.name}`);
     });
 
@@ -309,9 +297,7 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                             {/* First, and present whether or not any exist: the commonest
                                 reason to open this menu with things selected is to make a
                                 playlist out of them. */}
-                            <Menu.Item onClick={() => setNaming({ name: "", pinned: true })}>
-                                New playlist…
-                            </Menu.Item>
+                            <Menu.Item onClick={() => setNaming(true)}>New playlist…</Menu.Item>
 
                             {mineToAddTo.length > 0 && <Menu.Divider />}
 
@@ -419,87 +405,34 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                 busy={busy}
             />
 
-            <Modal
-                opened={naming !== null}
-                onClose={() => setNaming(null)}
+            <NameDialog
+                opened={naming}
+                onClose={() => setNaming(false)}
                 title={`New playlist from ${count} item${count === 1 ? "" : "s"}`}
-                centered
-            >
-                <Stack gap="md">
-                    <TextInput
-                        label="Name"
-                        placeholder="Evening"
-                        value={naming?.name ?? ""}
-                        maxLength={200}
-                        data-autofocus
-                        // Read here rather than inside the updater: React clears
-                        // `currentTarget` once the handler returns, and a functional update
-                        // runs later.
-                        onChange={(event) => {
-                            const name = event.currentTarget.value;
-
-                            setNaming((prev) => (prev ? { ...prev, name } : prev));
-                        }}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter" && naming?.name.trim()) {
-                                createPlaylist.mutate({
-                                    name: naming.name.trim(),
-                                    mediaIds: selected,
-                                    visibility: "private",
-                                    pinned: naming.pinned,
-                                });
-                            }
-                        }}
-                    />
-
-                    <Switch
-                        label="Pin to the sidebar"
-                        color="brass"
-                        checked={naming?.pinned ?? false}
-                        onChange={(event) => {
-                            const pinned = event.currentTarget.checked;
-
-                            setNaming((prev) => (prev ? { ...prev, pinned } : prev));
-                        }}
-                    />
-
-                    {createPlaylist.error && (
-                        <Alert color="oxblood" variant="light">
-                            {createPlaylist.error instanceof ApiError
-                                ? createPlaylist.error.message
-                                : "Could not create the playlist"}
-                        </Alert>
-                    )}
-
-                    {/* Said plainly: the items are added to a list, not moved out of the
-                        library, and "new playlist" beside a selection could read either way. */}
-                    <Text size="xs" c="dimmed">
-                        The items stay where they are. A playlist is an order, not a place.
-                    </Text>
-
-                    <Group justify="flex-end">
-                        <Button variant="subtle" onClick={() => setNaming(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="brass"
-                            loading={createPlaylist.isPending}
-                            disabled={!naming?.name.trim()}
-                            onClick={() =>
-                                naming?.name.trim() &&
-                                createPlaylist.mutate({
-                                    name: naming.name.trim(),
-                                    mediaIds: selected,
-                                    visibility: "private",
-                                    pinned: naming.pinned,
-                                })
-                            }
-                        >
-                            Create with {count} item{count === 1 ? "" : "s"}
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+                placeholder="Evening"
+                withPin
+                // Said plainly: the items are added to a list, not moved out of the library,
+                // and "new playlist" beside a selection could read either way.
+                note="The items stay where they are. A playlist is an order, not a place."
+                submitLabel={`Create with ${count} item${count === 1 ? "" : "s"}`}
+                loading={createPlaylist.isPending}
+                error={
+                    createPlaylist.error
+                        ? createPlaylist.error instanceof ApiError
+                            ? createPlaylist.error.message
+                            : "Could not create the playlist"
+                        : null
+                }
+                onSubmit={({ name, description, pinned }) =>
+                    createPlaylist.mutate({
+                        name,
+                        description,
+                        mediaIds: selected,
+                        visibility: "private",
+                        pinned,
+                    })
+                }
+            />
 
             <Modal
                 opened={confirmTrash}

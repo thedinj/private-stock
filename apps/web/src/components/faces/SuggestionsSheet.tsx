@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
     Alert,
+    Anchor,
     Badge,
     Box,
     Button,
@@ -200,9 +202,18 @@ export const PerformerSuggestions: React.FC<{
             {performer && (
                 <Group gap="sm" wrap="nowrap">
                     <PerformerPicture url={performer.pictureUrl} width={56} />
-                    <Text fw={600} size="lg" style={{ minWidth: 0 }} truncate>
+                    {/* Their page, to check who they are; what is said of the cards is kept. */}
+                    <Anchor
+                        component={Link}
+                        href={`/tags/${performer.id}`}
+                        prefetch={false}
+                        fw={600}
+                        size="lg"
+                        style={{ minWidth: 0 }}
+                        truncate
+                    >
                         {performer.name}
-                    </Text>
+                    </Anchor>
                 </Group>
             )}
 

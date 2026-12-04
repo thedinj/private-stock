@@ -848,6 +848,12 @@ export const LibraryCellar: React.FC = () => {
             <PagePlate
                 eyebrow={eyebrow}
                 title={libraryLabel}
+                // The view's own line under its name (§14c), as its owner wrote it.
+                lede={
+                    currentFilter?.description ? (
+                        <span style={{ whiteSpace: "pre-line" }}>{currentFilter.description}</span>
+                    ) : undefined
+                }
                 // A phone's alone: there the navigation is behind the burger. On a wide screen
                 // Home is in the sidebar beside it, and the link was a second copy of it.
                 back={{ href: "/", label: "Home", phoneOnly: true }}

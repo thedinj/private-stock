@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ActionIcon, Button, Group, Menu, Modal, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Group, Menu, Modal, Stack, Text } from "@mantine/core";
 
+import { NameDialog } from "@/components/collections/NameDialog";
 import { useAddPlaylistItems, useCreatePlaylist, usePlaylists } from "@/lib/api/playlists";
 import { TOUCH_TARGET } from "@/theme";
 
@@ -27,12 +28,12 @@ export const AddToPlaylist: React.FC<{ mediaId: string; iconOnly?: boolean }> = 
 }) => {
     const { data } = usePlaylists();
 
-    const [naming, setNaming] = useState<string | null>(null);
+    const [naming, setNaming] = useState(false);
     const [added, setAdded] = useState<string | null>(null);
 
     const add = useAddPlaylistItems();
     const create = useCreatePlaylist((playlist) => {
-        setNaming(null);
+        setNaming(false);
         addTo(playlist.id, playlist.name);
     });
 
@@ -95,59 +96,24 @@ export const AddToPlaylist: React.FC<{ mediaId: string; iconOnly?: boolean }> = 
                         </>
                     )}
 
-                    <Menu.Item onClick={() => setNaming("")}>New playlist…</Menu.Item>
+                    <Menu.Item onClick={() => setNaming(true)}>New playlist…</Menu.Item>
                 </Menu.Dropdown>
             </Menu>
 
-            <Modal
-                opened={naming !== null}
-                onClose={() => setNaming(null)}
+            <NameDialog
+                opened={naming}
+                onClose={() => setNaming(false)}
                 title="New playlist"
-                centered
-            >
-                <Stack gap="md">
-                    <TextInput
-                        label="Name"
-                        placeholder="Sunday evening"
-                        data-autofocus
-                        value={naming ?? ""}
-                        onChange={(event) => setNaming(event.currentTarget.value)}
-                        onKeyDown={(event) =>
-                            event.key === "Enter" &&
-                            naming?.trim() &&
-                            create.mutate({
-                                name: naming.trim(),
-                                visibility: "private",
-                                pinned: true,
-                            })
-                        }
-                        error={create.isError ? (create.error as Error).message : null}
-                    />
-                    <Text size="xs" c="dimmed">
-                        This item goes in as its first entry.
-                    </Text>
-                    <Group justify="flex-end" gap="sm">
-                        <Button variant="subtle" color="gray" onClick={() => setNaming(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="brass"
-                            loading={create.isPending}
-                            disabled={!naming?.trim()}
-                            onClick={() =>
-                                naming?.trim() &&
-                                create.mutate({
-                                    name: naming.trim(),
-                                    visibility: "private",
-                                    pinned: true,
-                                })
-                            }
-                        >
-                            Create and add
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+                placeholder="Sunday evening"
+                withPin
+                note="This item goes in as its first entry."
+                submitLabel="Create and add"
+                loading={create.isPending}
+                error={create.isError ? (create.error as Error).message : null}
+                onSubmit={({ name, description, pinned }) =>
+                    create.mutate({ name, description, visibility: "private", pinned })
+                }
+            />
 
             <Modal
                 opened={added !== null}

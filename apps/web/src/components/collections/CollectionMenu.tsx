@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ActionIcon, Button, Group, Menu, Modal, Stack, Text, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Group, Menu, Modal, Stack, Text } from "@mantine/core";
 
 import type { CollectionKind } from "@private-stock/core";
 
@@ -11,6 +11,8 @@ import {
     useSetSavedFilterPin,
     useUpdateSavedFilter,
 } from "@/lib/api/savedFilters";
+
+import { NameDialog, type Named } from "./NameDialog";
 
 /**
  * A view's or a playlist's ⋯ on the Views & playlists page, in its row or on its tile (§14c).
@@ -28,11 +30,17 @@ import {
 
 interface CollectionMenuProps {
     kind: CollectionKind;
-    collection: { id: string; name: string; pinned: boolean; editable: boolean };
+    collection: {
+        id: string;
+        name: string;
+        description: string | null;
+        pinned: boolean;
+        editable: boolean;
+    };
 }
 
 export const CollectionMenu: React.FC<CollectionMenuProps> = ({ kind, collection }) => {
-    const [renaming, setRenaming] = useState<string | null>(null);
+    const [renaming, setRenaming] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const noun = kind === "filter" ? "view" : "playlist";
 
@@ -56,19 +64,12 @@ export const CollectionMenu: React.FC<CollectionMenuProps> = ({ kind, collection
         }
     };
 
-    const rename = () => {
-        const name = renaming?.trim();
-
-        if (!name) {
-            return;
-        }
-
+    const rename = ({ name, description }: Named) =>
         update.mutate(
-            { id: collection.id, patch: { name } },
+            { id: collection.id, patch: { name, description } },
             // Closed once the server has agreed, so a name already taken is shown, not lost.
-            { onSuccess: () => setRenaming(null) }
+            { onSuccess: () => setRenaming(false) }
         );
-    };
 
     return (
         <>
@@ -91,8 +92,8 @@ export const CollectionMenu: React.FC<CollectionMenuProps> = ({ kind, collection
                     </Menu.Item>
                     {collection.editable && (
                         <>
-                            <Menu.Item onClick={() => setRenaming(collection.name)}>
-                                Rename…
+                            <Menu.Item onClick={() => setRenaming(true)}>
+                                Name and description…
                             </Menu.Item>
                             <Menu.Item color="oxblood" onClick={() => setDeleting(true)}>
                                 Delete…
@@ -102,36 +103,16 @@ export const CollectionMenu: React.FC<CollectionMenuProps> = ({ kind, collection
                 </Menu.Dropdown>
             </Menu>
 
-            <Modal
-                opened={renaming !== null}
-                onClose={() => setRenaming(null)}
-                title={`Rename this ${noun}`}
-                centered
-            >
-                <Stack gap="md">
-                    <TextInput
-                        label="Name"
-                        data-autofocus
-                        value={renaming ?? ""}
-                        onChange={(event) => setRenaming(event.currentTarget.value)}
-                        onKeyDown={(event) => event.key === "Enter" && rename()}
-                        error={update.isError ? (update.error as Error).message : null}
-                    />
-                    <Group justify="flex-end" gap="sm">
-                        <Button variant="default" onClick={() => setRenaming(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="brass"
-                            disabled={!renaming?.trim()}
-                            loading={update.isPending}
-                            onClick={rename}
-                        >
-                            Rename
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+            <NameDialog
+                opened={renaming}
+                onClose={() => setRenaming(false)}
+                title={`This ${noun}'s name and description`}
+                initial={collection}
+                submitLabel="Save"
+                loading={update.isPending}
+                error={update.isError ? (update.error as Error).message : null}
+                onSubmit={rename}
+            />
 
             <Modal
                 opened={deleting}

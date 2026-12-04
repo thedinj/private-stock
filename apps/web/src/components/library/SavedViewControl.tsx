@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Group, Menu, Modal, Stack, Switch, Text, TextInput } from "@mantine/core";
+import { Button, Group, Menu, Text } from "@mantine/core";
 
 import type { SavedFilter } from "@private-stock/core";
 
+import { NameDialog, type Named } from "@/components/collections/NameDialog";
 import {
     useCreateSavedFilter,
     useDeleteSavedFilter,
     useSavedFilters,
+    useSetSavedFilterPin,
     useUpdateSavedFilter,
 } from "@/lib/api/savedFilters";
 import { useAuth } from "@/lib/api/AuthProvider";
@@ -72,13 +74,14 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
         onApply(openSavedFilter(view, filter.id, viewToSavedQuery(view)));
         closeNaming();
     });
-    const [renaming, setRenaming] = useState<string | null>(null);
-    const update = useUpdateSavedFilter(() => setRenaming(null));
+    const [renaming, setRenaming] = useState(false);
+    const update = useUpdateSavedFilter(() => setRenaming(false));
     const remove = useDeleteSavedFilter();
+    const pin = useSetSavedFilterPin();
 
-    const [naming, setNaming] = useState<null | { name: string; pinned: boolean }>(null);
+    const [naming, setNaming] = useState(false);
 
-    const closeNaming = () => setNaming(null);
+    const closeNaming = () => setNaming(false);
 
     const current: SavedFilter | undefined = view.filterId
         ? data?.filters.find((filter) => filter.id === view.filterId)
@@ -122,23 +125,21 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
         onApply(openSavedFilter(view, current.id, current.query));
     };
 
-    const submitRename = () => {
-        if (!current || !renaming?.trim()) return;
+    const submitRename = ({ name, description }: Named) => {
+        if (!current) return;
 
-        update.mutate({ id: current.id, patch: { name: renaming.trim() } });
+        update.mutate({ id: current.id, patch: { name, description } });
     };
 
-    const submitName = () => {
-        if (!naming?.name.trim()) return;
-
+    const submitName = ({ name, description, pinned }: Named) =>
         create.mutate({
-            name: naming.name.trim(),
+            name,
+            description,
             query: viewToSavedQuery(view),
-            pinned: naming.pinned,
+            pinned,
             visibility: "private",
             resolveAs: "viewer",
         });
-    };
 
     return (
         <>
@@ -196,12 +197,7 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                     a name produces an entry that means "everything", which the Library tab
                     already says too. */}
                 {!current && hasClearableFilters(view) && !looking && (
-                    <Button
-                        size="xs"
-                        variant="light"
-                        color="brass"
-                        onClick={() => setNaming({ name: "", pinned: true })}
-                    >
+                    <Button size="xs" variant="light" color="brass" onClick={() => setNaming(true)}>
                         Save view
                     </Button>
                 )}
@@ -228,9 +224,7 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                             {edited && (
                                 <>
                                     {!looking && (
-                                        <Menu.Item
-                                            onClick={() => setNaming({ name: "", pinned: true })}
-                                        >
+                                        <Menu.Item onClick={() => setNaming(true)}>
                                             Save as a new filter
                                         </Menu.Item>
                                     )}
@@ -244,6 +238,24 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                                     <Menu.Item onClick={() => onApply(closeSavedFilter(view))}>
                                         Close this view
                                     </Menu.Item>
+                                    {/* A pin is your own sidebar, so a view somebody shared is
+                                        pinned from here too -- through the pin route, so it is
+                                        your pin and not the owner's (§14c). Your own pins below,
+                                        with the rest of what is yours to change. */}
+                                    {!mine && (
+                                        <Menu.Item
+                                            onClick={() =>
+                                                pin.mutate({
+                                                    id: current.id,
+                                                    pinned: !current.pinned,
+                                                })
+                                            }
+                                        >
+                                            {current.pinned
+                                                ? "Unpin from sidebar"
+                                                : "Pin to sidebar"}
+                                        </Menu.Item>
+                                    )}
                                     <Menu.Divider />
                                 </>
                             )}
@@ -252,8 +264,8 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                             server refuses the rest, so they are absent rather than disabled. */}
                             {current && mine && (
                                 <>
-                                    <Menu.Item onClick={() => setRenaming(current.name)}>
-                                        Rename
+                                    <Menu.Item onClick={() => setRenaming(true)}>
+                                        Name and description
                                     </Menu.Item>
 
                                     <Menu.Item
@@ -322,94 +334,31 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                 )}
             </Group>
 
-            <Modal
-                opened={renaming !== null}
-                onClose={() => setRenaming(null)}
-                title="Rename this view"
-                centered
-            >
-                <Stack gap="md">
-                    <TextInput
-                        label="Name"
-                        data-autofocus
-                        value={renaming ?? ""}
-                        onChange={(event) => setRenaming(event.currentTarget.value)}
-                        onKeyDown={(event) => event.key === "Enter" && submitRename()}
-                        error={update.isError ? (update.error as Error).message : null}
-                    />
+            <NameDialog
+                opened={renaming && current !== undefined}
+                onClose={() => setRenaming(false)}
+                title="This view's name and description"
+                initial={current}
+                note="The sidebar and anyone you have shared it with see them. Nothing about what it shows changes."
+                submitLabel="Save"
+                loading={update.isPending}
+                error={update.isError ? (update.error as Error).message : null}
+                onSubmit={submitRename}
+            />
 
-                    <Text size="xs" c="dimmed">
-                        The sidebar and anyone you have shared it with see the new name. Nothing
-                        about what it shows changes.
-                    </Text>
-
-                    <Group justify="flex-end" gap="sm">
-                        <Button variant="subtle" color="gray" onClick={() => setRenaming(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="brass"
-                            onClick={submitRename}
-                            loading={update.isPending}
-                            disabled={!renaming?.trim()}
-                        >
-                            Rename
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
-
-            <Modal opened={naming !== null} onClose={closeNaming} title="Save this view" centered>
-                <Stack gap="md">
-                    <TextInput
-                        label="Name"
-                        placeholder="Unrated 4K"
-                        data-autofocus
-                        value={naming?.name ?? ""}
-                        // The value is read here, not inside the updater. React clears
-                        // `currentTarget` once the handler returns, and a functional update
-                        // runs later — reading it in there throws on null.
-                        onChange={(event) => {
-                            const name = event.currentTarget.value;
-
-                            setNaming((prev) => (prev ? { ...prev, name } : prev));
-                        }}
-                        onKeyDown={(event) => event.key === "Enter" && submitName()}
-                        error={
-                            create.isError
-                                ? // The server refuses a duplicate name rather than resolving
-                                  // it, so this is the one error worth showing in place.
-                                  (create.error as Error).message
-                                : null
-                        }
-                    />
-
-                    <Switch
-                        label="Pin to the sidebar"
-                        checked={naming?.pinned ?? false}
-                        color="brass"
-                        onChange={(event) => {
-                            const pinned = event.currentTarget.checked;
-
-                            setNaming((prev) => (prev ? { ...prev, pinned } : prev));
-                        }}
-                    />
-
-                    <Group justify="flex-end" gap="sm">
-                        <Button variant="default" onClick={closeNaming}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="brass"
-                            onClick={submitName}
-                            loading={create.isPending}
-                            disabled={!naming?.name.trim()}
-                        >
-                            Save
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+            <NameDialog
+                opened={naming}
+                onClose={closeNaming}
+                title="Save this view"
+                placeholder="Unrated 4K"
+                withPin
+                submitLabel="Save"
+                loading={create.isPending}
+                // The server refuses a duplicate name rather than resolving it, so this is the
+                // one error worth showing in place.
+                error={create.isError ? (create.error as Error).message : null}
+                onSubmit={submitName}
+            />
         </>
     );
 };

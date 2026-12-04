@@ -598,6 +598,7 @@ const TagCards: React.FC<{ view: InsightsView }> = ({ view }) => (
                     rows={view.tags.performer[list]}
                     render={(row) => <TagRow key={row.tagId} row={row} list={list} />}
                 />
+                <CardPutAway list={list} rows={view.dismissed} />
             </Card>
         ))}
     </>
@@ -990,20 +991,74 @@ const Headline: React.FC<{ view: InsightsView }> = ({ view }) => {
 };
 
 /**
- * Everything put away, grouped by list, each with "Bring back" (§14i). A list of its own rather
+ * What was put away, grouped by list, each with "Bring back" (§14i). A list of its own rather
  * than greyed rows on each card: an entry put away may no longer qualify for its card, and a
- * card whose every entry was put away is not drawn at all.
+ * card whose every entry was put away is not drawn at all. Reached from the page's header, for
+ * everything, and from a card's foot, for that card's.
  */
-const PutAway: React.FC<{ rows: InsightDismissedRow[] }> = ({ rows }) => {
-    const [opened, setOpened] = useState(false);
+const PutAwayDialog: React.FC<{
+    rows: InsightDismissedRow[];
+    opened: boolean;
+    onClose: () => void;
+    title: string;
+    /** Each list's rows under its title: for everything, not for one card's own. */
+    grouped: boolean;
+}> = ({ rows, opened, onClose, title, grouped }) => {
     const bringBack = useBringBackInsight();
-
-    if (rows.length === 0 && !opened) return null;
-
     const groups = LIST_ORDER.map((list) => ({
         list,
         rows: rows.filter((row) => row.list === list),
     })).filter((group) => group.rows.length > 0);
+
+    return (
+        <Modal opened={opened} onClose={onClose} title={title} centered>
+            <Stack gap="md">
+                <Text size="sm" c="dimmed">
+                    What you marked “Not interested”. Bring one back and it returns to its list, if
+                    it still belongs there.
+                </Text>
+                {groups.length === 0 && <Text size="sm">Nothing put away.</Text>}
+                {groups.map((group) => (
+                    <Stack key={group.list} gap={2}>
+                        {grouped && (
+                            <span className={classes.eyebrow}>{LISTS[group.list].title}</span>
+                        )}
+                        {group.rows.map((row) => (
+                            <Group key={row.tagId} gap="sm" wrap="nowrap" className={classes.row}>
+                                <Face src={row.pictureUrl} favorite={row.favorite} />
+                                <Anchor
+                                    component={Link}
+                                    prefetch={false}
+                                    href={`/tags/${row.tagId}`}
+                                    size="sm"
+                                    className={classes.name}
+                                >
+                                    {row.name}
+                                </Anchor>
+                                <Button
+                                    variant="subtle"
+                                    color="brass"
+                                    h={36}
+                                    onClick={() =>
+                                        bringBack.mutate({ list: group.list, tagId: row.tagId })
+                                    }
+                                >
+                                    Bring back
+                                </Button>
+                            </Group>
+                        ))}
+                    </Stack>
+                ))}
+            </Stack>
+        </Modal>
+    );
+};
+
+/** Everything put away, from the page's header. */
+const PutAway: React.FC<{ rows: InsightDismissedRow[] }> = ({ rows }) => {
+    const [opened, setOpened] = useState(false);
+
+    if (rows.length === 0 && !opened) return null;
 
     return (
         <>
@@ -1016,43 +1071,47 @@ const PutAway: React.FC<{ rows: InsightDismissedRow[] }> = ({ rows }) => {
             >
                 Put away ({number(rows.length)})
             </Button>
-            <Modal opened={opened} onClose={() => setOpened(false)} title="Put away" centered>
-                <Stack gap="md">
-                    <Text size="sm" c="dimmed">
-                        What you marked “Not interested”. Bring one back and it returns to its list,
-                        if it still belongs there.
-                    </Text>
-                    {groups.length === 0 && <Text size="sm">Nothing put away.</Text>}
-                    {groups.map((group) => (
-                        <Stack key={group.list} gap={2}>
-                            <span className={classes.eyebrow}>{LISTS[group.list].title}</span>
-                            {group.rows.map((row) => (
-                                <Group
-                                    key={row.tagId}
-                                    gap="sm"
-                                    wrap="nowrap"
-                                    className={classes.row}
-                                >
-                                    <Face src={row.pictureUrl} favorite={row.favorite} />
-                                    <Text size="sm" className={classes.name}>
-                                        {row.name}
-                                    </Text>
-                                    <Button
-                                        variant="subtle"
-                                        color="brass"
-                                        size="compact-sm"
-                                        onClick={() =>
-                                            bringBack.mutate({ list: group.list, tagId: row.tagId })
-                                        }
-                                    >
-                                        Bring back
-                                    </Button>
-                                </Group>
-                            ))}
-                        </Stack>
-                    ))}
-                </Stack>
-            </Modal>
+            <PutAwayDialog
+                rows={rows}
+                opened={opened}
+                onClose={() => setOpened(false)}
+                title="Put away"
+                grouped
+            />
+        </>
+    );
+};
+
+/** A card's own put away, at its foot: "2 put away", which opens them to bring back. */
+const CardPutAway: React.FC<{ list: InsightListKind; rows: InsightDismissedRow[] }> = ({
+    list,
+    rows,
+}) => {
+    const [opened, setOpened] = useState(false);
+    const own = rows.filter((row) => row.list === list);
+
+    if (own.length === 0 && !opened) return null;
+
+    return (
+        <>
+            <Group justify="flex-end" mt={4}>
+                <Button
+                    variant="subtle"
+                    color="gray"
+                    size="compact-sm"
+                    onClick={() => setOpened(true)}
+                    disabled={own.length === 0}
+                >
+                    {number(own.length)} put away
+                </Button>
+            </Group>
+            <PutAwayDialog
+                rows={own}
+                opened={opened}
+                onClose={() => setOpened(false)}
+                title={`Put away from “${LISTS[list].title}”`}
+                grouped={false}
+            />
         </>
     );
 };

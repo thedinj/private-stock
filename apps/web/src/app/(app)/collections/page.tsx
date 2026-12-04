@@ -2,18 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-    Button,
-    Group,
-    Modal,
-    SegmentedControl,
-    Stack,
-    Switch,
-    Text,
-    TextInput,
-    Title,
-} from "@mantine/core";
+import { Button, SegmentedControl, Stack, Switch, Text, Title } from "@mantine/core";
 
+import { NameDialog } from "@/components/collections/NameDialog";
 import {
     BROWSE_TOUCH_HEIGHT,
     BrowseToolbar,
@@ -112,9 +103,9 @@ const CollectionsPage: React.FC = () => {
     // catches up once typing pauses.
     const [search, setSearch] = useUrlSearch(view.search, (settled) => apply({ search: settled }));
 
-    const [naming, setNaming] = useState<null | { name: string; pinned: boolean }>(null);
+    const [naming, setNaming] = useState(false);
     const create = useCreatePlaylist((playlist) => {
-        setNaming(null);
+        setNaming(false);
         router.push(`/playlists/${playlist.id}`);
     });
 
@@ -218,7 +209,7 @@ const CollectionsPage: React.FC = () => {
                      * "New view" button here could only send you to the library to do the
                      * narrowing — which is what the empty state says in words instead.
                      */
-                    <Button color="brass" onClick={() => setNaming({ name: "", pinned: true })}>
+                    <Button color="brass" onClick={() => setNaming(true)}>
                         New playlist
                     </Button>
                 }
@@ -343,71 +334,19 @@ const CollectionsPage: React.FC = () => {
                 </>
             )}
 
-            <Modal
-                opened={naming !== null}
-                onClose={() => setNaming(null)}
+            <NameDialog
+                opened={naming}
+                onClose={() => setNaming(false)}
                 title="New playlist"
-                centered
-            >
-                <Stack gap="md">
-                    <TextInput
-                        label="Name"
-                        placeholder="Sunday evening"
-                        data-autofocus
-                        value={naming?.name ?? ""}
-                        // Read here rather than inside the updater: React clears
-                        // `currentTarget` once the handler returns, and a functional update
-                        // runs later.
-                        onChange={(event) => {
-                            const name = event.currentTarget.value;
-
-                            setNaming((prev) => (prev ? { ...prev, name } : prev));
-                        }}
-                        onKeyDown={(event) =>
-                            event.key === "Enter" &&
-                            naming?.name.trim() &&
-                            create.mutate({
-                                name: naming.name.trim(),
-                                visibility: "private",
-                                pinned: naming.pinned,
-                            })
-                        }
-                        error={create.isError ? (create.error as Error).message : null}
-                    />
-
-                    <Switch
-                        label="Pin to the sidebar"
-                        color="brass"
-                        checked={naming?.pinned ?? false}
-                        onChange={(event) => {
-                            const pinned = event.currentTarget.checked;
-
-                            setNaming((prev) => (prev ? { ...prev, pinned } : prev));
-                        }}
-                    />
-
-                    <Group justify="flex-end" gap="sm">
-                        <Button variant="subtle" color="gray" onClick={() => setNaming(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="brass"
-                            loading={create.isPending}
-                            disabled={!naming?.name.trim()}
-                            onClick={() =>
-                                naming?.name.trim() &&
-                                create.mutate({
-                                    name: naming.name.trim(),
-                                    visibility: "private",
-                                    pinned: naming.pinned,
-                                })
-                            }
-                        >
-                            Create
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+                placeholder="Sunday evening"
+                withPin
+                submitLabel="Create"
+                loading={create.isPending}
+                error={create.isError ? (create.error as Error).message : null}
+                onSubmit={({ name, description, pinned }) =>
+                    create.mutate({ name, description, visibility: "private", pinned })
+                }
+            />
         </Stack>
     );
 };
