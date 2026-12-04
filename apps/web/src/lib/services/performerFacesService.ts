@@ -4,6 +4,7 @@ import {
     ValidationError,
     type FaceComparison,
     type FaceReviewFace,
+    type ItemFile,
     type PerformerPeopleDecision,
     type PerformerPeoplePage,
     type PerformerPeopleQuery,
@@ -12,8 +13,8 @@ import {
 import { appearanceRepo, db, faceDecisionRepo, faceRepo, tagRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import { cardFiles, visiblePeople } from "./facePeople";
 import { confirmationsChanged, reviewFace } from "./faceService";
-import { lookupMedia } from "./mediaService";
 import { inRoom } from "./room";
 
 /**
@@ -69,7 +70,8 @@ const card = (
     row: { mediaId: string; kind: "video" | "image"; title: string; moments: number },
     bestFaceId: string,
     faces: readonly { id: string }[],
-    crops: ReadonlyMap<string, FaceReviewFace>
+    crops: ReadonlyMap<string, FaceReviewFace>,
+    files: ReadonlyMap<string, ItemFile>
 ): PersonCard[] => {
     const best = crops.get(bestFaceId);
 
@@ -87,6 +89,7 @@ const card = (
                       .slice(0, OTHERS)
                       .flatMap((face) => crops.get(face.id) ?? []),
                   faceIds: faces.map((face) => face.id),
+                  file: files.get(row.mediaId)!,
               },
           ]
         : [];
@@ -130,12 +133,20 @@ export const performerPeople = (
         }
 
         const onItem = byItem(people);
+        const files = cardFiles(people);
 
         return {
             groups: mediaIds.flatMap((mediaId) => {
                 const here = onItem.get(mediaId) ?? [];
                 const cards = here.flatMap((person) =>
-                    card(person.id, person, person.bestFaceId, facesOf.get(person.id) ?? [], crops)
+                    card(
+                        person.id,
+                        person,
+                        person.bestFaceId,
+                        facesOf.get(person.id) ?? [],
+                        crops,
+                        files
+                    )
                 );
 
                 return cards.length > 0 ? [{ mediaId, title: here[0].title, people: cards }] : [];
@@ -159,6 +170,7 @@ export const performerPeople = (
     );
     const crops = new Map(faces.flatMap(reviewFace).map((face) => [face.id, face]));
     const onItem = byItem(faces);
+    const files = cardFiles(rows);
 
     return {
         groups: rows.flatMap((row) => {
@@ -167,7 +179,8 @@ export const performerPeople = (
                 row,
                 row.bestFaceId,
                 onItem.get(row.mediaId) ?? [],
-                crops
+                crops,
+                files
             );
 
             return cards.length > 0
@@ -193,19 +206,7 @@ export const decidePerformerPeople = (
     requireAdmin(auth);
 
     const tag = libraryPerformer(tagId, auth);
-    const visible = new Set(
-        lookupMedia(
-            decision.people.map((person) => person.mediaId),
-            auth
-        ).items.map((item) => item.id)
-    );
-    const people = decision.people.flatMap((person) => {
-        if (!visible.has(person.mediaId)) return [];
-
-        const faceIds = appearanceRepo.facesOnItem(person.mediaId, person.faceIds);
-
-        return faceIds.length > 0 ? [{ ...person, faceIds }] : [];
-    });
+    const people = visiblePeople(decision.people, auth);
 
     if (people.length === 0) {
         throw new ValidationError("None of those are there to decide about any more");

@@ -8,6 +8,7 @@ import {
     type FaceSearch,
     type FaceSearchMatches,
     type FaceSearchName,
+    type ElsewhereStart,
     type FaceSearchStart,
     type StoredFaceSearch,
 } from "@private-stock/core";
@@ -20,17 +21,21 @@ import {
     read,
     runNow,
     runOffThread,
-    searchRepo,
-    tagBatchRepo,
-    tagRepo,
     type ReadPlan,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import {
+    cardFilesReads,
+    performerNamed,
+    sayWhoTheyAre,
+    visiblePeople,
+    wouldCoin,
+} from "./facePeople";
 import { confirmationsChanged, reviewFace } from "./faceService";
 import { lookupMedia, toListItem } from "./mediaService";
 import { vocabularyChanged } from "./ocrMatchHooks";
-import { inRoom, roomOf } from "./room";
+import { inRoom } from "./room";
 
 /**
  * Who is this? (§5f "Who is this?"): the faces on the frame somebody had on screen — a video's
@@ -86,6 +91,27 @@ export const startFaceSearch = (input: FaceSearchStart, auth: AuthContext): Face
     const atMs = item.kind === "video" ? input.atMs : 0;
 
     return faceSearch(faceSearchRepo.start(item.id, atMs, auth.userId), auth);
+};
+
+/**
+ * Where else a person is seen (§5f "New people", "Elsewhere"): a search from their stored faces —
+ * the worker averages them and asks the library, leaving their own items out. Only faces on items
+ * the asker can see; the search belongs to the first of those items, as a frame's does to its item.
+ */
+export const startElsewhere = (input: ElsewhereStart, auth: AuthContext): FaceSearch => {
+    requireAdmin(auth);
+
+    const refs = faceRepo.vectorRefs(input.faceIds);
+    const visible = new Set(
+        lookupMedia([...new Set(refs.map((ref) => ref.mediaId))], auth).items.map((item) => item.id)
+    );
+    const asked = refs.filter((ref) => visible.has(ref.mediaId));
+
+    if (asked.length === 0) {
+        throw new ValidationError("None of those faces are there to search from any more");
+    }
+
+    return faceSearch(faceSearchRepo.start(asked[0].mediaId, 0, auth.userId, asked), auth);
 };
 
 export const faceSearch = (id: string, auth: AuthContext): FaceSearch => {
@@ -249,6 +275,10 @@ function* faceSearchMatchesReads(
         }
     }
 
+    const files = yield* cardFilesReads(
+        found.map((shown) => ({ mediaId: shown.mediaId, title: items.get(shown.mediaId)!.title }))
+    );
+
     return {
         likely: yield* likelyPerformersReads(row.mediaId, face, found, auth),
         matches: found.flatMap((shown) =>
@@ -268,6 +298,7 @@ function* faceSearchMatchesReads(
                     faceIds: (shown.appearanceId ? everyFace.get(shown.appearanceId) : null) ?? [
                         shown.id,
                     ],
+                    file: files.get(shown.mediaId)!,
                 };
             })
         ),
@@ -333,22 +364,11 @@ export const nameFromSearch = (
         throw new ValidationError("A name needs at least one letter or digit");
     }
 
-    const coins =
-        decision.performer.by === "name" &&
-        !tagRepo.resolveName(roomOf(auth), "performer", decision.performer.name, null);
-    const visible = new Set(
-        lookupMedia(
-            decision.people.map((person) => person.mediaId),
-            auth
-        ).items.map((item) => item.id)
+    const coins = decision.performer.by === "name" && wouldCoin(decision.performer.name, auth);
+    const people = visiblePeople(
+        decision.people.filter((person) => person.mediaId !== row.mediaId),
+        auth
     );
-    const people = decision.people.flatMap((person) => {
-        if (!visible.has(person.mediaId) || person.mediaId === row.mediaId) return [];
-
-        const faceIds = appearanceRepo.facesOnItem(person.mediaId, person.faceIds);
-
-        return faceIds.length > 0 ? [{ ...person, faceIds }] : [];
-    });
     const source = sourcePerson(row.mediaId, face.self);
     const them = people.filter((person) => person.verdict === "is");
     const notThem = people.filter((person) => person.verdict === "isNot");
@@ -363,60 +383,18 @@ export const nameFromSearch = (
         },
         () =>
             db.transaction(() => {
-                const tagId =
-                    decision.performer.by === "id"
-                        ? decision.performer.tagId
-                        : tagRepo.ensureTag(
-                              roomOf(auth),
-                              "performer",
-                              decision.performer.name,
-                              null,
-                              auth.userId
-                          );
-                const tag = tagRepo.findById(tagId);
-
-                if (
-                    !tag ||
-                    tag.kind !== "performer" ||
-                    tag.ownerId !== null ||
-                    !inRoom(tag, auth)
-                ) {
-                    throw new NotFoundError("Performer not found");
-                }
-
-                faceDecisionRepo.nameActive(tag.id);
-
-                for (const person of [...(source ? [source] : []), ...them]) {
-                    appearanceRepo.confirmPerson(
-                        person.faceIds,
-                        person.shownFaceId,
-                        tag.id,
-                        auth.userId
-                    );
-                }
-
-                for (const person of notThem) {
-                    appearanceRepo.refusePerson(
-                        person.faceIds,
-                        person.shownFaceId,
-                        tag.id,
-                        auth.userId
-                    );
-                }
-
-                const mediaIds = [row.mediaId, ...new Set(them.map((person) => person.mediaId))];
-                const { assigned } = tagBatchRepo.applyAssignments({
+                const tag = performerNamed(decision.performer, auth);
+                const tagged = sayWhoTheyAre({
+                    tag,
+                    them: [...(source ? [{ ...source, mediaId: row.mediaId }] : []), ...them],
+                    notThem,
+                    // The item asked from is tagged whether or not its person was found.
+                    alsoTag: [row.mediaId],
+                    from: "from Who is this?",
                     userId: auth.userId,
-                    scope: null,
-                    summary: `${tag.name} on ${mediaIds.length} ${
-                        mediaIds.length === 1 ? "item" : "items"
-                    }, from Who is this?`,
-                    assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: tag.id })),
                 });
 
-                searchRepo.requestReindex(mediaIds);
-
-                return { tagId: tag.id, name: tag.name, tagged: assigned, refused: notThem.length };
+                return { tagId: tag.id, name: tag.name, tagged, refused: notThem.length };
             })()
     );
 

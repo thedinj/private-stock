@@ -2497,6 +2497,29 @@ export const favoriteTagCount = (
 };
 
 /**
+ * The files of these items, with their library's label, for a face card to name (§5f): one
+ * primary-key probe an id, driven from the ids as `listByIds` is. Visibility is the caller's — the
+ * ids come from a read that already kept to the viewer's libraries.
+ */
+export const filesOf = (
+    ids: readonly string[]
+): { id: string; relPath: string | null; rootLabel: string | null }[] =>
+    ids.length === 0
+        ? []
+        : (db
+              .prepare(
+                  `SELECT m."id", m."listRelPath" AS "relPath", r."label" AS "rootLabel"
+                     FROM json_each(?) wanted
+                    CROSS JOIN "Media" m ON m."id" = wanted."value"
+                     LEFT JOIN "MediaRoot" r ON r."id" = m."listRootId"`
+              )
+              .all(JSON.stringify([...new Set(ids)])) as {
+              id: string;
+              relPath: string | null;
+              rootLabel: string | null;
+          }[]);
+
+/**
  * Hydrates a known set of items, in the order asked for.
  *
  * For lists whose membership is decided elsewhere — a playlist, a shelf — where the order is

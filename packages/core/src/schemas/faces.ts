@@ -40,6 +40,17 @@ export const faceReviewFaceSchema = z.object({
 export type FaceReviewFace = z.infer<typeof faceReviewFaceSchema>;
 
 /**
+ * The file an item is, as a face card names it (§5f "A person in a video"): the file name whole,
+ * and the folders it sits in, the library's label first. The title can be a scraped one; the file
+ * name is often where a performer or a studio is written.
+ */
+export const itemFileSchema = z.object({
+    name: z.string(),
+    folders: z.array(z.string()),
+});
+export type ItemFile = z.infer<typeof itemFileSchema>;
+
+/**
  * Every face confirmed as a performer, a page at a time, largest first: what their picture is
  * chosen from (§6 "A tag's picture"). Every moment, not one an item: the best picture of somebody
  * is often a second look in the same video.
@@ -250,23 +261,41 @@ export const suggestionsQuerySchema = z.object({
 });
 export type SuggestionsQuery = z.infer<typeof suggestionsQuerySchema>;
 
-export const suggestionSchema = z.object({
-    /** The appearance: one person in one item. */
+export const personCardSchema = z.object({
+    /** What the card is: an appearance, or an item's person as decided. */
     id: z.string(),
     mediaId: z.string(),
     kind: mediaKindSchema,
     title: z.string(),
-    /** How many of the item's faces are this person. */
     moments: z.number(),
-    /** Their clearest face: what the card shows. */
     face: faceReviewFaceSchema,
-    /** A few more of their faces in the item, for a closer look. */
     others: z.array(faceReviewFaceSchema),
-    /** Every face of theirs in the item: what a decision is about. */
+    /** Every face of theirs on the item the card speaks for. */
     faceIds: z.array(z.string()),
+    /** The item's file, named on the card. */
+    file: itemFileSchema,
+});
+export type PersonCard = z.infer<typeof personCardSchema>;
+
+/**
+ * How an item names a performer (§5f "New people", "Names on their items"): carried as a tag, or
+ * found in its own text — the file name, its title, the screen (OCR) or its metadata.
+ */
+export const nameClueSourceSchema = z.enum(["tagged", "filename", "title", "screen", "metadata"]);
+export type NameClueSource = z.infer<typeof nameClueSourceSchema>;
+
+/** A suggestion is a person card with how alike they are, and whether the item's text names them. */
+export const suggestionSchema = personCardSchema.extend({
     score: z.number(),
     /** The item's own text names them too. */
     named: z.boolean(),
+    /**
+     * The performers the item already names, and how: a name in the file or on screen backs the
+     * suggestion; another performer tagged there may be who this is instead.
+     */
+    itemNames: z.array(
+        z.object({ tagId: z.string(), name: z.string(), sources: z.array(nameClueSourceSchema) })
+    ),
 });
 export type Suggestion = z.infer<typeof suggestionSchema>;
 
@@ -302,19 +331,6 @@ export type SuggestionDecision = z.infer<typeof suggestionDecisionSchema>;
  * A performer's Faces tab (§5f "Their faces"): their confirmed people, their own items with
  * nobody confirmed to pick from, and the people ruled out — every one a card, each correctable.
  */
-export const personCardSchema = z.object({
-    /** What the card is: an appearance, or an item's person as decided. */
-    id: z.string(),
-    mediaId: z.string(),
-    kind: mediaKindSchema,
-    title: z.string(),
-    moments: z.number(),
-    face: faceReviewFaceSchema,
-    others: z.array(faceReviewFaceSchema),
-    /** Every face of theirs on the item the card speaks for. */
-    faceIds: z.array(z.string()),
-});
-export type PersonCard = z.infer<typeof personCardSchema>;
 
 export const performerPeopleQuerySchema = z.object({
     section: z.enum(["confirmed", "items", "ruledOut"]),
@@ -437,29 +453,80 @@ export const itemPeopleDecisionSchema = z.discriminatedUnion("action", [
 export type ItemPeopleDecision = z.infer<typeof itemPeopleDecisionSchema>;
 
 /**
+ * The most of a new person's items opened at once (§5f "New people"): all of them for nearly
+ * everybody — a median of four — and what "Not naming them" covers.
+ */
+export const MAX_PERSON_ITEMS = 60;
+
+/**
  * New people (§5f "New people"): people in items who match nobody known, gathered across the
- * library, a few cards each. What replaces Unnamed.
+ * library, a row each to open one at a time. What replaces Unnamed.
  */
 export const newPeopleQuerySchema = z.object({
     page: z.coerce.number().int().min(0).default(0),
-    limit: z.coerce.number().int().min(1).max(20).default(6),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 export type NewPeopleQuery = z.infer<typeof newPeopleQuerySchema>;
 
+/** A performer a person's items already name, and on how many of them: a name to offer. */
+export const nameClueSchema = z.object({
+    tagId: z.string(),
+    name: z.string(),
+    /** Of the person's items, how many name them. */
+    items: z.number(),
+    sources: z.array(nameClueSourceSchema),
+});
+export type NameClue = z.infer<typeof nameClueSchema>;
+
+/** The list: a row each, the most items first, to open one at a time. */
 export const newPeoplePageSchema = z.object({
     people: z.array(
         z.object({
             /** The gathering: made anew each references run, so only good for this visit. */
             id: z.string(),
-            /** Items it is on; its cards are a few of them. */
+            /** Items it is on. */
             items: z.number(),
-            cards: z.array(personCardSchema),
+            /** Their clearest face. */
+            face: faceReviewFaceSchema,
+            /** The name their items most often carry, if any does. */
+            clue: nameClueSchema.nullable(),
         })
     ),
     hasMore: z.boolean(),
     total: z.number(),
 });
 export type NewPeoplePage = z.infer<typeof newPeoplePageSchema>;
+
+/** One new person, opened: a card for each of their items, and the names those items carry. */
+export const newPersonSchema = z.object({
+    id: z.string(),
+    items: z.number(),
+    cards: z.array(personCardSchema),
+    clues: z.array(nameClueSchema),
+});
+export type NewPerson = z.infer<typeof newPersonSchema>;
+
+/** People set aside ("Not naming them"), a press at a time, the latest first. */
+export const setAsideQuerySchema = z.object({
+    /** The page after this press: its time and id, as `next` gave them. */
+    before: z.string().min(1).max(120).optional(),
+    limit: z.coerce.number().int().min(1).max(20).default(8),
+});
+export type SetAsideQuery = z.infer<typeof setAsideQuerySchema>;
+
+export const setAsidePageSchema = z.object({
+    people: z.array(
+        z.object({
+            /** The press that set them aside. */
+            id: z.string(),
+            decidedAt: z.string(),
+            cards: z.array(personCardSchema),
+            clues: z.array(nameClueSchema),
+        })
+    ),
+    next: z.string().nullable(),
+});
+export type SetAsidePage = z.infer<typeof setAsidePageSchema>;
 
 const newPeoplePeople = z
     .array(
@@ -470,17 +537,30 @@ const newPeoplePeople = z
         })
     )
     .min(1)
-    .max(20);
+    // Their items, and up to a hundred more found where else they were seen.
+    .max(MAX_PERSON_ITEMS + 100);
+
+/** A performer as a decision names them: one picked, or a name typed — coined if new. */
+export const performerNamedSchema = z.discriminatedUnion("by", [
+    z.object({ by: z.literal("name"), name: tagNameSchema }),
+    z.object({ by: z.literal("id"), tagId: z.string().min(1).max(64) }),
+]);
+export type PerformerNamed = z.infer<typeof performerNamedSchema>;
 
 /**
- * What is said of a new person's cards, those ticked: `name` — they are this performer, coined if
- * new: their items tagged and their faces confirmed; `notOnePerson` — out of every gathering for
- * good; `later` — set aside. One decision.
+ * What is said of a new person's cards, those ticked: `name` — they are this performer, picked or
+ * coined — `notOnePerson` — out of every gathering for good — `later` — set aside, not named — or
+ * `askAgain`, of people set aside: asked about again.
  */
 export const newPeopleDecisionSchema = z.discriminatedUnion("action", [
-    z.object({ action: z.literal("name"), name: tagNameSchema, people: newPeoplePeople }),
+    z.object({
+        action: z.literal("name"),
+        performer: performerNamedSchema,
+        people: newPeoplePeople,
+    }),
     z.object({ action: z.literal("notOnePerson"), people: newPeoplePeople }),
     z.object({ action: z.literal("later"), people: newPeoplePeople }),
+    z.object({ action: z.literal("askAgain"), people: newPeoplePeople }),
 ]);
 export type NewPeopleDecision = z.infer<typeof newPeopleDecisionSchema>;
 
@@ -496,6 +576,15 @@ export const faceSearchStartSchema = z.object({
     atMs: z.number().int().min(0),
 });
 export type FaceSearchStart = z.infer<typeof faceSearchStartSchema>;
+
+/**
+ * Where else a person is seen (§5f "New people", "Elsewhere"): a search of the library from their
+ * faces already stored, rather than a frame. Answered as a search with one face, the person.
+ */
+export const elsewhereStartSchema = z.object({
+    faceIds: z.array(z.string().min(1).max(64)).min(1).max(300),
+});
+export type ElsewhereStart = z.infer<typeof elsewhereStartSchema>;
 
 const faceBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
 
@@ -542,6 +631,8 @@ export const faceSearchMatchesSchema = z.object({
             others: z.array(faceReviewFaceSchema),
             /** Every face of that person in the item: what saying who they are is about. */
             faceIds: z.array(z.string()),
+            /** The item's file, named on the card. */
+            file: itemFileSchema,
         })
     ),
     /**
@@ -567,10 +658,7 @@ export type FaceSearchMatches = z.infer<typeof faceSearchMatchesSchema>;
  * the performer. The video asked from is always tagged.
  */
 export const faceSearchNameSchema = z.object({
-    performer: z.discriminatedUnion("by", [
-        z.object({ by: z.literal("name"), name: tagNameSchema }),
-        z.object({ by: z.literal("id"), tagId: z.string().min(1).max(64) }),
-    ]),
+    performer: performerNamedSchema,
     people: z
         .array(
             z.object({

@@ -28,6 +28,8 @@ import type {
     FaceSearchStart,
     NewPeopleDecision,
     NewPeoplePage,
+    NewPerson,
+    SetAsidePage,
     PerformerPeopleDecision,
     PerformerPeoplePage,
     SuggestionDecision,
@@ -201,6 +203,27 @@ export const useStartFaceSearch = () => {
     });
 };
 
+/**
+ * Where else a person is seen (§5f "Elsewhere"): a search from their stored faces, started when
+ * their page is opened — read as a query, so it starts once a visit and opening them again finds
+ * it — and then followed as any search is.
+ */
+export const useElsewhere = (personId: string, visit: number, faceIds: readonly string[]) =>
+    useQuery({
+        queryKey: queryKeys.faceSearch.elsewhere(personId, visit),
+        queryFn: () =>
+            api<FaceSearch>("/api/faces/search/elsewhere", {
+                method: "POST",
+                body: JSON.stringify({ faceIds: faceIds.slice(0, 300) }),
+            }),
+        enabled: faceIds.length > 0,
+        staleTime: Infinity,
+        gcTime: Infinity,
+        retry: false,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+    });
+
 /** A search, asked about again until the worker has answered. */
 export const useFaceSearch = (id: string | null) =>
     useQuery({
@@ -314,12 +337,14 @@ export const useUndoFaceDecision = () => {
 const mediaParam = (media: ReviewMedia): string => (media === "all" ? "" : `media=${media}`);
 
 /** Suggestions' performers, most first (§5f "Suggestions"): asked again whenever shown. */
-export const useSuggestionPeople = (media: ReviewMedia) =>
+export const useSuggestionPeople = (media: ReviewMedia, beside = false) =>
     useQuery({
         queryKey: queryKeys.faceReview.suggestionPeople(media),
         queryFn: () =>
             api<SuggestionPerformers>(`/api/faces/suggestions/people?${mediaParam(media)}`),
-        refetchOnMount: "always",
+        // The list itself is read afresh each time it is shown; a performer's page only asks who
+        // comes after them, from the list it was opened from.
+        refetchOnMount: beside ? false : "always",
     });
 
 /**
@@ -424,16 +449,46 @@ export const useDecideNewPeople = () => {
 
     return useMutation({
         mutationFn: (decision: NewPeopleDecision) =>
-            api<{ changed: number; name: string | null }>("/api/faces/new-people", {
-                method: "POST",
-                body: JSON.stringify(decision),
-            }),
+            api<{ changed: number; tagId: string | null; name: string | null }>(
+                "/api/faces/new-people",
+                { method: "POST", body: JSON.stringify(decision) }
+            ),
         onSuccess: () => {
             invalidateVocabulary(queryClient);
             void queryClient.invalidateQueries({ queryKey: queryKeys.faceHistory.all() });
         },
     });
 };
+
+/**
+ * One new person, opened from the list of `visit` (§5f "New people"): holds still with it. Gone —
+ * named, set aside, gathered anew — is said by the page, so it is not retried.
+ */
+export const useNewPerson = (id: string | null, visit: number) =>
+    useQuery({
+        queryKey: queryKeys.faceReview.newPerson(id ?? "", visit),
+        queryFn: () => api<NewPerson>(`/api/faces/new-people/${encodeURIComponent(id ?? "")}`),
+        enabled: id !== null,
+        staleTime: Infinity,
+        retry: false,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+    });
+
+/** People set aside, a press at a time, the latest first; holds still until a new `visit`. */
+export const useSetAside = (visit: number) =>
+    useInfiniteQuery({
+        queryKey: queryKeys.faceReview.setAside(visit),
+        queryFn: ({ pageParam }) =>
+            api<SetAsidePage>(
+                `/api/faces/set-aside${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`
+            ),
+        initialPageParam: null as string | null,
+        getNextPageParam: (last) => last.next,
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+    });
 
 /**
  * The frames a video's face may really be, and the one its sprite tile looks like (§9 "What a

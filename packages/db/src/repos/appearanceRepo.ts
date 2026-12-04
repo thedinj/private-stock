@@ -681,6 +681,109 @@ export const newPersonPeople = (
 };
 
 /**
+ * The library performers these items already name, each with how (§5f "New people", "Names on
+ * their items"): carried as a tag, or named by the item's own text — its file name, title, the
+ * screen (OCR) or its metadata. Leaves out a performer confirmed on another face in that item —
+ * then the item's tag is about somebody else there — and a name refused for the item.
+ */
+export const namesOnItems = (
+    mediaIds: readonly string[]
+): {
+    tagId: string;
+    mediaId: string;
+    source: "tagged" | "filename" | "title" | "screen" | "metadata";
+}[] =>
+    mediaIds.length === 0
+        ? []
+        : (db
+              .prepare(
+                  `WITH "wanted" AS (SELECT value AS "mediaId" FROM json_each(:ids))
+                   SELECT mt."tagId", mt."mediaId", 'tagged' AS "source"
+                     FROM "wanted" w
+                     JOIN "MediaTag" mt ON mt."mediaId" = w."mediaId" AND mt."userId" IS NULL
+                     JOIN "Tag" t ON t."id" = mt."tagId" AND t."kind" = 'performer' AND t."ownerId" IS NULL
+                    WHERE NOT EXISTS (SELECT 1 FROM "Face" f
+                                       WHERE f."tagId" = mt."tagId" AND f."mediaId" = mt."mediaId")
+                   UNION
+                   SELECT mm."tagId", mm."mediaId", mm."field" AS "source"
+                     FROM "wanted" w
+                     JOIN "MediaMention" mm ON mm."mediaId" = w."mediaId"
+                     JOIN "Tag" t ON t."id" = mm."tagId" AND t."kind" = 'performer' AND t."ownerId" IS NULL
+                    WHERE NOT EXISTS (SELECT 1 FROM "Face" f
+                                       WHERE f."tagId" = mm."tagId" AND f."mediaId" = mm."mediaId")
+                      AND NOT EXISTS (SELECT 1 FROM "ItemRefusal" r
+                                       WHERE r."mediaId" = mm."mediaId" AND r."tagId" = mm."tagId")`
+              )
+              .all({ ids: JSON.stringify([...new Set(mediaIds)]) }) as ReturnType<
+              typeof namesOnItems
+          >);
+
+/** A person in an item set aside ("Not naming them"), with the press that did it. */
+export interface SetAsideRow {
+    decisionId: string;
+    decidedAt: string;
+    id: string;
+    mediaId: string;
+    kind: MediaKind;
+    title: string;
+    bestFaceId: string;
+    moments: number;
+}
+
+/**
+ * People set aside and not named since (§5f "New people", "Set aside"), a press at a time, the
+ * latest first: each "Not naming them" with the people in items it still holds, on items this
+ * viewer can see. `before` is the last press of the page before: its time and id.
+ */
+export const setAsidePeopleByPress = (
+    rootIds: readonly string[],
+    before: { at: string; id: string } | null,
+    limit: number
+): { rows: SetAsideRow[]; more: boolean } => {
+    const params: Record<string, unknown> = {
+        limit: limit + 1,
+        at: before?.at ?? null,
+        id: before?.id ?? null,
+    };
+    const where = visible(rootIds, params);
+    const held = `f."skippedAt" IS NOT NULL AND f."tagId" IS NULL AND f."scatteredAt" IS NULL`;
+    const presses = db
+        .prepare(
+            `SELECT d."id", d."createdAt" FROM "FaceDecision" d
+              WHERE d."verdict" = 'later' AND d."undoneAt" IS NULL
+                AND (:at IS NULL OR d."createdAt" < :at OR (d."createdAt" = :at AND d."id" < :id))
+                AND EXISTS (SELECT 1 FROM "Face" f JOIN "Media" m ON m."id" = f."mediaId"
+                             WHERE f."decisionId" = d."id" AND ${held} AND ${where})
+              ORDER BY d."createdAt" DESC, d."id" DESC
+              LIMIT :limit`
+        )
+        .all(params) as { id: string; createdAt: string }[];
+    const page = presses.slice(0, limit);
+    const rowsParams: Record<string, unknown> = {
+        ids: JSON.stringify(page.map((press) => press.id)),
+    };
+    const rowsWhere = visible(rootIds, rowsParams);
+    const rows =
+        page.length === 0
+            ? []
+            : (db
+                  .prepare(
+                      `SELECT DISTINCT f."decisionId", d."createdAt" AS "decidedAt", a."id", a."mediaId",
+                              m."kind", m."title", a."bestFaceId", a."faceCount" AS "moments"
+                         FROM "Face" f
+                         JOIN "FaceDecision" d ON d."id" = f."decisionId"
+                         JOIN "FaceAppearance" a ON a."id" = f."appearanceId"
+                         JOIN "Media" m ON m."id" = a."mediaId"
+                        WHERE f."decisionId" IN (SELECT value FROM json_each(:ids))
+                          AND ${held} AND ${rowsWhere}
+                        ORDER BY 2 DESC, 1 DESC, 8 DESC, 3`
+                  )
+                  .all(rowsParams) as SetAsideRow[]);
+
+    return { rows, more: presses.length > limit };
+};
+
+/**
  * "Not one person", of people gathered as a new person: their faces taken out of every person and
  * gathering for good — turned away, obscured, or several people. Returns the faces changed.
  */

@@ -26,6 +26,8 @@ vi.mock("@private-stock/db", async () => {
         mediaRepo: {
             listByIds: (ids: string[]) =>
                 ids.filter((id) => id !== "hidden").map((id) => ({ id, kind: "video", title: id })),
+            filesOf: (ids: string[]) =>
+                ids.map((id) => ({ id, relPath: `${id}/${id}.mp4`, rootLabel: "Films" })),
         },
         db: { transaction: <T>(fn: () => T) => fn },
         faceDecisionRepo: {
@@ -58,12 +60,16 @@ vi.mock("@private-stock/db", async () => {
                       }
                     : undefined,
             requeueIfStranded: () => undefined,
-            start: (mediaId: string, atMs: number) => {
-                state.calls.push(["start", mediaId, atMs]);
+            start: (mediaId: string, atMs: number, _userId: string, fromFaces?: unknown) => {
+                state.calls.push(
+                    fromFaces ? ["start", mediaId, atMs, fromFaces] : ["start", mediaId, atMs]
+                );
                 return "s1";
             },
         },
         faceRepo: {
+            vectorRefs: (faceIds: string[]) =>
+                faceIds.map((id) => ({ mediaId: id.split("-")[0], vectorIndex: 0 })),
             shownFacesAt: (at: { mediaId: string; vectorIndex: number }[]) =>
                 at.map((face) => ({
                     ...face,
@@ -133,7 +139,8 @@ vi.mock("./mediaService", () => ({
     toListItem: (row: { id: string; kind: string; title: string }) => row,
 }));
 
-const { faceSearchMatches, nameFromSearch, startFaceSearch } = await import("./faceSearchService");
+const { faceSearchMatches, nameFromSearch, startElsewhere, startFaceSearch } =
+    await import("./faceSearchService");
 
 const admin: AuthContext = {
     userId: "u1",
@@ -166,6 +173,23 @@ describe("asking", () => {
         startFaceSearch({ mediaId: "clip", atMs: 1234 }, admin);
 
         expect(state.calls).toEqual([["start", "clip", 1234]]);
+    });
+
+    it("asks where else a person is from their stored faces, on items the asker can see", () => {
+        startElsewhere({ faceIds: ["hidden-a", "m1-a", "m2-a"] }, admin);
+
+        expect(state.calls).toEqual([
+            [
+                "start",
+                "m1",
+                0,
+                [
+                    { mediaId: "m1", vectorIndex: 0 },
+                    { mediaId: "m2", vectorIndex: 0 },
+                ],
+            ],
+        ]);
+        expect(() => startElsewhere({ faceIds: ["hidden-a"] }, admin)).toThrow(/any more/);
     });
 
     it("asks about a photograph whole, whatever moment is sent", () => {

@@ -19,9 +19,11 @@ export interface FaceSearchRow {
     state: FaceSearchState;
     resultJson: string | null;
     error: string | null;
+    /** Searched from these stored faces of a person, not a frame (§5f "Elsewhere"): JSON. */
+    fromFacesJson: string | null;
 }
 
-const SELECT_COLUMNS = `"id", "mediaId", "atMs", "state", "resultJson", "error"`;
+const SELECT_COLUMNS = `"id", "mediaId", "atMs", "state", "resultJson", "error", "fromFacesJson"`;
 
 /** Somebody is waiting with the item open, as at the OCR bench (§7c). */
 const SEARCH_PRIORITY = 20;
@@ -41,10 +43,16 @@ const enqueue = (mediaId: string, userId: string): void => {
 };
 
 /**
- * Ask who is at `atMs` in the item; returns the search's id. Searches are kept a day — long enough
+ * Ask who is at `atMs` in the item — or, given `fromFaces`, where else the person those stored
+ * faces are is seen (§5f "Elsewhere"); returns the search's id. Searches are kept a day — long enough
  * to come back to from an item one found — and the old ones go as new ones come.
  */
-export const start = (mediaId: string, atMs: number, userId: string): string => {
+export const start = (
+    mediaId: string,
+    atMs: number,
+    userId: string,
+    fromFaces: readonly { mediaId: string; vectorIndex: number }[] | null = null
+): string => {
     const id = randomUUID();
 
     db.transaction(() => {
@@ -52,9 +60,9 @@ export const start = (mediaId: string, atMs: number, userId: string): string => 
             `DELETE FROM "FaceSearch" WHERE "requestedAt" < datetime('now', '-1 day')`
         ).run();
         db.prepare(
-            `INSERT INTO "FaceSearch" ("id", "mediaId", "atMs", "requestedByUserId")
-             VALUES (?, ?, ?, ?)`
-        ).run(id, mediaId, atMs, userId);
+            `INSERT INTO "FaceSearch" ("id", "mediaId", "atMs", "requestedByUserId", "fromFacesJson")
+             VALUES (?, ?, ?, ?, ?)`
+        ).run(id, mediaId, atMs, userId, fromFaces ? JSON.stringify(fromFaces) : null);
         enqueue(mediaId, userId);
     })();
 

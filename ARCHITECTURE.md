@@ -2600,6 +2600,19 @@ made the same person into several rows and several people into one.
   up kept, by the `faceAnchors` run. Nothing is filed against an appearance: decisions land on its
   faces, so a run may make them anew, with new ids, and lose nothing — though a person gathered
   from the same faces as before keeps their row (§5f "Only what changed").
+- **A card names its file** (decided with the owner 2026-12-03). Where somebody is asked who a
+  person is — Suggestions, New people, Who is this? — a card is a row: the face, and beside it the
+  item's file name whole, never cut, and the folders it is in under it, the library first. The
+  title can be a scraped one; the file name is often where a performer or a studio is written,
+  and a name cut to fit a tile hid exactly that. Sent with the page (`itemFile`, `filesOf`, one
+  probe an item), not fetched as each card is drawn. A performer's Faces tab and People in this
+  item keep tiles: there the item is already named above them.
+- **Look goes further** (2026-12-03). Besides the frame, the file and "Play it here": **Full
+  frame**, the moment read from the original at 1,280 px with Actual size and pinch-zoom (the
+  `still` route the picture dialogue uses) — a sprite tile is too small to read a watermark by —
+  and **Who is this?** at that moment, the viewer's search and results in a dialogue over the
+  review rather than a trip to the item (`useWhoIsThisAt`). On a phone Look is a sheet from the
+  foot of the screen; a popover ran off it.
 
 ### Suggestions
 
@@ -2628,6 +2641,12 @@ backs:
   on Refresh, or the next visit.
 - **Matches stays for now**, off the tab list, behind a link in Suggestions, and goes once
   Suggestions has carried the work for a while.
+- **Shaped as New people is** (2026-12-03), the two sharing their parts — the card, the save bar
+  held at the foot of the screen, the decision's writes (`facePeople.ts`): what is said of the
+  cards is kept for the session (`useKeptState`), so leaving for an item and coming Back finds it;
+  after a save the bar links to the performer's page and offers the next performer. Each card
+  says what its item already names and how — "✓ Jane: file name, on screen" backs the suggestion,
+  "Ann: tagged" may be who this is instead.
 
 ### New people
 
@@ -2646,13 +2665,43 @@ on two items. New people asks only of strangers seen often enough to be somebody
   land on faces, so nothing depends on a gathering surviving; a gathering keeps the id most of its
   people already had, so an unchanged one is not rewritten. Measured: about 110 gatherings of three or more,
   covering some 460 videos, median four items.
-- **Asked a few at a time**: up to eight of a gathering's items, one card each, all ticked; press
-  one that is somebody else to leave it out. **Name** them — picked, or coined with the typo check
-  — and the ticked items are tagged and the people's faces confirmed, which is a reference the
-  next run matches all their other items against. **Not one person** takes their faces out of
-  every person and gathering for good (`scatteredAt`); **Not naming them** ("Later" until
-  2026-11-11) sets them aside (`skippedAt`): not asked about in New people, Suggestions or the
-  item's page until asked again there or undone in History. Each is one decision in History.
+- **A list, then one person at a time** (decided with the owner 2026-12-03, shaped like
+  Suggestions; until then six people a page, each with up to eight cards, a name box and two
+  buttons, which ran off a phone and lost its ticks on leaving). The list is a row each: their
+  clearest face, how many items, and the name their items most carry. Opened — the person in the
+  address, so Back and an item's Back return to them — every item of theirs is a card (up to
+  `MAX_PERSON_ITEMS` 60; the median is four), all ticked; press one that is somebody else to leave
+  it out. A gathering is made anew whenever anything changed, so one opened from an older list may
+  have gone, and the page says so rather than showing somebody else.
+- **Names on their items** — performers their items carry as a tag, or name in their own text: the
+  file name, title, on screen (OCR) or metadata (`namesOnItems`, the `MediaMention` rows) — are
+  offered as names, the most items first, with how: "Jane · 3 of 4 · tagged, file name". Leaving
+  out a performer confirmed on another face in that item, who is somebody else there. Most of
+  what gives a stranger away is already in the data: one query, no vectors.
+- **Elsewhere**: the faces across the library most like theirs, on items not among theirs, best
+  first — asked when the page opens, of their **stored** faces, averaged, rather than a frame read
+  from an original (`FaceSearch."fromFacesJson"`; the worker holds every item's vectors, so it
+  answers in well under a second, behind the item's `faceSearch` job). One person at a time, on
+  request: computing it for every gathering at each references run would be work while somebody
+  is using the app. A face confirmed as somebody, or on an item tagged with somebody, says so — often
+  the answer. A press says a face is them too, and naming them tags and confirms those with the
+  rest; nothing pressed is nothing said.
+- **Name** them — a name their items carry, one press then the button; or picked, or coined with
+  the typo check — and the ticked items and those found elsewhere are tagged and the people's faces
+  confirmed, which is a reference the next run matches all their other items against. After the
+  save the bar links to the performer's page and offers the next person. **Not one person** takes
+  their faces out of every person and gathering for good (`scatteredAt`); **Not naming them**
+  ("Later" until 2026-11-11) sets them aside (`skippedAt`) — every item of theirs as opened, not
+  only those ticked, since the rest would be gathered and asked about again (until 2026-12-03 it
+  was only the eight shown). Each is one decision in History. The two are under ⋯ on the bar.
+- **Set aside is a place** (2026-12-03): New people's other view lists who "Not naming them" was
+  said of and nobody has named since, a press at a time, the latest first, paged
+  (`setAsidePeopleByPress`) — from New people or an item's page. Opened, they are worked as anybody
+  is, names and Elsewhere included; named straight from there, or **Ask again** puts them back
+  among New people (as People in this item's does: the press undone where it held only them).
+- **It holds still for the visit**: the list, what was said of each person and of their cards, and
+  what was picked elsewhere are kept for the session, so leaving for an item and coming Back finds
+  them as they were. Refresh reads the list again.
 - **What went with the groups**: `Face.groupId`, `FaceGroupStat`, `FaceGroupDissolved`,
   `faces/groups.bin` (swept as an orphan), the `faceGroups` job — the faces stage now queues the
   references run itself, once a burst has settled — and with them Matches, Unnamed, Likely (a face
@@ -3044,6 +3093,11 @@ lightbox, matched to performers' references — answered a different question:
   0, which the worker ignores for a photograph. Results are photos and videos alike, as they
   always were from a film: a confident match on a photograph names someone as well as a video
   does.
+- **From a review too** (2026-12-03): Look on any face card asks Who is this? at the moment that
+  face was seen, and shows the search over the review, so the list is not left. It is kept in the
+  dialogue rather than the address — the review's own place is what Back returns to — and the
+  picture shown while it reads is that moment from the original. The results' cards name their
+  files, and after a save the bar links to the performer's page.
 
 ### What faces give back
 

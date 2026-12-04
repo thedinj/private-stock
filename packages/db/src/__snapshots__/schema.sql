@@ -245,6 +245,7 @@ CREATE TABLE "FaceSearch" (
             "requestedByUserId" TEXT,
             "requestedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             "finishedAt" DATETIME,
+            "fromFacesJson" TEXT CHECK("fromFacesJson" IS NULL OR length("fromFacesJson") <= 20000),
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE,
             FOREIGN KEY ("requestedByUserId") REFERENCES "User" ("id") ON DELETE SET NULL
         );

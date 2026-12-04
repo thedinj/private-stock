@@ -38,6 +38,8 @@ export const reads = {
     pageKeys: mediaRepo.pageKeys,
     countMedia: mediaRepo.countMedia,
     listByIds: mediaRepo.listByIds,
+    // The files face cards name (§5f): a page of cards' items, one probe each.
+    filesOf: mediaRepo.filesOf,
     orderedRowids: mediaRepo.orderedRowids,
     stillMatching: mediaRepo.stillMatching,
     facetCountsForTags: mediaRepo.facetCountsForTags,

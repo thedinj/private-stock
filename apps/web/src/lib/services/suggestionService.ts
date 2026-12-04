@@ -13,18 +13,11 @@ import {
     type SuggestionsPage,
     type SuggestionsQuery,
 } from "@private-stock/core";
-import {
-    appearanceRepo,
-    db,
-    faceDecisionRepo,
-    searchRepo,
-    tagBatchRepo,
-    tagRepo,
-} from "@private-stock/db";
+import { appearanceRepo, db, faceDecisionRepo, tagRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import { cardFiles, itemNames, sayWhoTheyAre, visiblePeople } from "./facePeople";
 import { confirmationsChanged, reviewFace } from "./faceService";
-import { lookupMedia } from "./mediaService";
 import { inRoom } from "./room";
 import { picturesFor } from "./tagPictureService";
 
@@ -116,6 +109,11 @@ export const suggestions = (query: SuggestionsQuery, auth: AuthContext): Suggest
         limit: query.limit + 1,
     });
     const page = rows.slice(0, query.limit);
+    const files = cardFiles(page);
+    const names = itemNames(
+        page.map((row) => row.mediaId),
+        auth
+    );
     const faces = new Map<string, FaceReviewFace[]>();
     const ids = new Map<string, string[]>();
 
@@ -148,8 +146,10 @@ export const suggestions = (query: SuggestionsQuery, auth: AuthContext): Suggest
                           face: best,
                           others: own.filter((face) => face.id !== best.id).slice(0, OTHERS),
                           faceIds: ids.get(row.id) ?? [],
+                          file: files.get(row.mediaId)!,
                           score: row.score,
                           named: row.named === 1,
+                          itemNames: names.get(row.mediaId) ?? [],
                       },
                   ]
                 : [];
@@ -171,19 +171,7 @@ export const decideSuggestions = (
     requireAdmin(auth);
 
     const tag = libraryPerformer(decision.tagId, auth);
-    const visible = new Set(
-        lookupMedia(
-            decision.people.map((person) => person.mediaId),
-            auth
-        ).items.map((item) => item.id)
-    );
-    const people = decision.people.flatMap((person) => {
-        if (!visible.has(person.mediaId)) return [];
-
-        const faceIds = appearanceRepo.facesOnItem(person.mediaId, person.faceIds);
-
-        return faceIds.length > 0 ? [{ ...person, faceIds }] : [];
-    });
+    const people = visiblePeople(decision.people, auth);
 
     if (people.length === 0) {
         throw new ValidationError("None of those are there to decide about any more");
@@ -201,40 +189,16 @@ export const decideSuggestions = (
             surface: "review",
         },
         () =>
-            db.transaction(() => {
-                for (const person of them) {
-                    appearanceRepo.confirmPerson(
-                        person.faceIds,
-                        person.shownFaceId,
-                        tag.id,
-                        auth.userId
-                    );
-                }
-
-                for (const person of notThem) {
-                    appearanceRepo.refusePerson(
-                        person.faceIds,
-                        person.shownFaceId,
-                        tag.id,
-                        auth.userId
-                    );
-                }
-
-                const mediaIds = [...new Set(them.map((person) => person.mediaId))];
-                const tagged =
-                    mediaIds.length > 0
-                        ? tagBatchRepo.applyAssignments({
-                              userId: auth.userId,
-                              scope: null,
-                              summary: `${tag.name} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, from Suggestions`,
-                              assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: tag.id })),
-                          }).assigned
-                        : 0;
-
-                searchRepo.requestReindex(mediaIds);
-
-                return { tagged, refused: notThem.length };
-            })()
+            db.transaction(() => ({
+                tagged: sayWhoTheyAre({
+                    tag,
+                    them,
+                    notThem,
+                    from: "from Suggestions",
+                    userId: auth.userId,
+                }),
+                refused: notThem.length,
+            }))()
     );
 
     confirmationsChanged();

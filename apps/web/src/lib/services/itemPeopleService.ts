@@ -23,6 +23,7 @@ import {
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import { askAgain, cardFiles } from "./facePeople";
 import { confirmationsChanged, reviewFace } from "./faceService";
 import { lookupMedia } from "./mediaService";
 import { notThem } from "./notThem";
@@ -152,6 +153,8 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
             );
     };
 
+    // One item: its file, once, for every card.
+    const file = cardFiles([{ mediaId, title: item.title }]).get(mediaId)!;
     const people = rows.flatMap((row): ItemPeople["people"] => {
         const own = faces.filter((face) => face.appearanceId === row.id);
         const best = crops.get(row.bestFaceId);
@@ -170,6 +173,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                 .slice(0, OTHERS)
                 .flatMap((face) => crops.get(face.id) ?? []),
             faceIds: own.map((face) => face.id),
+            file,
         };
 
         if (row.confirmedTagId) {
@@ -255,22 +259,6 @@ const tagItem = (mediaId: string, tagId: string, name: string, userId: string): 
 
     return assigned;
 };
-
-/**
- * "Ask again", of a person set aside: a press that set aside only them is undone, as History's
- * Undo would; one that set aside others too keeps those, and lets go of these faces alone.
- */
-const askAgain = (faceIds: string[], userId: string): number =>
-    db.transaction((): number => {
-        let changed = 0;
-
-        for (const { decisionId, elsewhere } of appearanceRepo.setAsideDecisions(faceIds)) {
-            if (elsewhere === 0) changed += faceDecisionRepo.undo(decisionId, userId).faces;
-        }
-
-        // Whatever is still set aside: a wider press's, or one from before decisions were kept.
-        return changed + appearanceRepo.unsetAsidePeople(faceIds);
-    })();
 
 export const decideItemPeople = (
     mediaId: string,

@@ -30,12 +30,18 @@ export const FacePeek: React.FC<{
     threeWay: boolean;
     onSet?: (state: TickState) => void;
     onPlay: () => void;
+    /** The moment whole, from the original: for a watermark the sprite tile is too small to read. */
+    onWhole?: () => void;
+    /** Who is this?, asked at this moment. */
+    onWho?: () => void;
     /** The performer it may be, to compare with. */
     compare?: { tagId: string; name: string };
-}> = ({ others, face, state, threeWay, onSet, onPlay, compare }) => {
+    /** As wide as what holds it — a sheet across a phone — rather than a popover's width. */
+    fill?: boolean;
+}> = ({ others, face, state, threeWay, onSet, onPlay, onWhole, onWho, compare, fill }) => {
     const isPhone = useMediaQuery("(max-width: 48em)");
     const { frame, rect } = face.crop;
-    const width = isPhone ? 260 : 380;
+    const width = fill ? "100%" : isPhone ? 260 : 380;
     // The square around the face, as fractions of the frame.
     const mark = {
         left: `${((rect.x - frame.x) / frame.width) * 100}%`,
@@ -99,23 +105,33 @@ export const FacePeek: React.FC<{
                 />
             )}
 
-            <Group gap="xs">
-                {state && onSet && (
-                    <SegmentedControl
-                        size="xs"
-                        color="brass"
-                        value={state}
-                        onChange={(value) => onSet(value as TickState)}
-                        data={[
-                            { value: "in", label: "Them" },
-                            { value: "out", label: "Not them" },
-                            ...(threeWay ? [{ value: "unsure", label: "Unsure" }] : []),
-                        ]}
-                    />
-                )}
-                <Button size="compact-sm" variant="default" onClick={onPlay}>
+            {state && onSet && (
+                <SegmentedControl
+                    size="xs"
+                    color="brass"
+                    value={state}
+                    onChange={(value) => onSet(value as TickState)}
+                    data={[
+                        { value: "in", label: "Them" },
+                        { value: "out", label: "Not them" },
+                        ...(threeWay ? [{ value: "unsure", label: "Unsure" }] : []),
+                    ]}
+                />
+            )}
+            <Group gap="xs" wrap="wrap">
+                <Button size="compact-sm" variant="default" mih={36} onClick={onPlay}>
                     {face.kind === "video" ? "Play it here" : "See it here"}
                 </Button>
+                {onWhole && (
+                    <Button size="compact-sm" variant="default" mih={36} onClick={onWhole}>
+                        Full frame
+                    </Button>
+                )}
+                {onWho && (
+                    <Button size="compact-sm" variant="default" mih={36} onClick={onWho}>
+                        Who is this?
+                    </Button>
+                )}
             </Group>
         </Stack>
     );

@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     }
 }
 
-/** Name a new person, or say they are not one person, or later. */
+/** Name a new person, say they are not one person, set them aside, or ask again. */
 export async function POST(request: Request) {
     try {
         const auth = await requireAuth(request);

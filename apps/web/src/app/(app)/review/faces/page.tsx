@@ -18,8 +18,8 @@ import { defineView, enumField, textField, useUrlView } from "@/lib/urlView";
  *
  * - **Suggestions**: people in items who look clearly like a performer, a performer at a time,
  *   one card for each person in each item (§5f "Suggestions").
- * - **New people**: people who match nobody known, seen on three or more items — "Who is this?"
- *   (§5f "New people").
+ * - **New people**: people who match nobody known, seen on three or more items, a list to open one
+ *   at a time, and those set aside (§5f "New people").
  * - **Would tag**: what faces would tag by themselves, checked before they are allowed to, and
  *   the switch that allows them.
  * - **History**: every face decision, yours and the app's, each undoable (§5f "Decisions you can
@@ -33,6 +33,9 @@ const facesView = defineView("/review/faces", {
     tab: enumField("tab", ["suggestions", "newPeople", "wouldTag", "history"], "suggestions"),
     // A performer's page links here narrowed to them.
     performer: textField("performer"),
+    // New people: the list or Set aside, and the person open, so Back and an item's Back find it.
+    people: enumField("people", ["toName", "setAside"], "toName"),
+    person: textField("person"),
     media: enumField("media", reviewMedia, "video"),
 });
 
@@ -40,6 +43,8 @@ const FacesReview: React.FC = () => {
     const [view, apply] = useUrlView(facesView);
     // Whether this visit went into a performer from the list, so "Everyone" can be Back.
     const drilledIn = useRef(false);
+    // The same, for a person opened in New people.
+    const openedPerson = useRef(false);
 
     return (
         <Stack gap="lg">
@@ -52,6 +57,7 @@ const FacesReview: React.FC = () => {
                     apply({
                         tab: facesView.parse(new URLSearchParams({ tab: value })).tab,
                         performer: "",
+                        person: "",
                     })
                 }
                 color="brass"
@@ -68,7 +74,10 @@ const FacesReview: React.FC = () => {
                     <SuggestionsSheet
                         performer={view.performer || null}
                         onPerformer={(performer) => {
-                            if (performer) {
+                            if (performer && view.performer) {
+                                // One performer to the next: everyone is still one Back away.
+                                apply({ performer });
+                            } else if (performer) {
                                 // A step into one performer: Back returns to everyone.
                                 drilledIn.current = true;
                                 apply({ performer }, { push: true });
@@ -87,7 +96,25 @@ const FacesReview: React.FC = () => {
                 </Tabs.Panel>
 
                 <Tabs.Panel value="newPeople">
-                    <NewPeopleSheet />
+                    <NewPeopleSheet
+                        view={view.people}
+                        onView={(people) => apply({ people, person: "" })}
+                        person={view.person || null}
+                        onPerson={(person) => {
+                            if (person && view.person) {
+                                // One person to the next: the list is still one Back away.
+                                apply({ person });
+                            } else if (person) {
+                                openedPerson.current = true;
+                                apply({ person }, { push: true });
+                            } else if (openedPerson.current) {
+                                openedPerson.current = false;
+                                window.history.back();
+                            } else {
+                                apply({ person: "" });
+                            }
+                        }}
+                    />
                 </Tabs.Panel>
 
                 <Tabs.Panel value="wouldTag">

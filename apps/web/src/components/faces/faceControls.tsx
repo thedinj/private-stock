@@ -107,7 +107,11 @@ export const NameBox: React.FC<{
                 />
                 <Button
                     color="brass"
-                    h={36}
+                    // A touch target, and a label that wraps rather than running off a phone.
+                    mih={44}
+                    h="auto"
+                    maw="100%"
+                    styles={{ label: { whiteSpace: "normal", textAlign: "start" } }}
                     disabled={!name || disabled}
                     loading={busy}
                     onClick={() => onName(name)}

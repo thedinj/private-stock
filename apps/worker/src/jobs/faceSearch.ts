@@ -10,6 +10,7 @@ import {
     findStage,
     nearestFaces,
     nearestPerformers,
+    normaliseVector,
     type StoredFaceSearch,
 } from "@private-stock/core";
 import { faceSearchRepo, mediaRepo } from "@private-stock/db";
@@ -144,6 +145,69 @@ export const searchFrame = async (
     }
 };
 
+/**
+ * Where else a person is seen (§5f "New people", "Elsewhere"): searched from their faces already
+ * stored — every item's vectors are in memory — rather than a frame read from an original, so it
+ * answers in well under a second. The faces' average is the question: a person is better asked
+ * about by all of their faces than by any one. Their own items are left out. One "face" in the
+ * result, with no box: the person, not a face on a frame. Exported for its test.
+ */
+export const searchFromFaces = async (
+    fromFaces: readonly { mediaId: string; vectorIndex: number }[]
+): Promise<StoredFaceSearch> => {
+    const { faces: library, anchors } = await libraryFaces();
+    const vectors = fromFaces.flatMap((face) => {
+        const stored = library.get(face.mediaId)?.[face.vectorIndex];
+
+        return stored ? [unitFace(stored)] : [];
+    });
+
+    if (vectors.length === 0) {
+        throw new Error("Their faces have been read again since. Open them again from the list.");
+    }
+
+    const sum = new Float32Array(vectors[0]!.length);
+
+    for (const vector of vectors) {
+        for (let i = 0; i < sum.length; i += 1) sum[i] += vector[i]!;
+    }
+
+    const query = normaliseVector(sum);
+    const own = new Set(fromFaces.map((face) => face.mediaId));
+    const round = (score: number) => Math.round(score * 1000) / 1000;
+
+    return [
+        {
+            x: 0,
+            y: 0,
+            w: 0,
+            h: 0,
+            self: null,
+            performers: nearestPerformers(query, anchors.values(), FACE_SEARCH_PERFORMERS).map(
+                (match) => ({ ...match, score: round(match.score) })
+            ),
+            matches: nearestFaces(query, library, { count: KEPT_PER_FACE + own.size })
+                .filter((match) => !own.has(match.mediaId))
+                .slice(0, KEPT_PER_FACE)
+                .map((match) => ({ ...match, score: round(match.score) })),
+        },
+    ];
+};
+
+/** The stored faces a search was asked from, or null for a frame's. */
+const fromFacesOf = (json: string | null): { mediaId: string; vectorIndex: number }[] | null => {
+    if (!json) return null;
+
+    const parsed = JSON.parse(json) as unknown;
+
+    return Array.isArray(parsed)
+        ? parsed.filter(
+              (face): face is { mediaId: string; vectorIndex: number } =>
+                  typeof face?.mediaId === "string" && Number.isInteger(face?.vectorIndex)
+          )
+        : null;
+};
+
 export const runFaceSearch = async (job: JobRow, signal: AbortSignal): Promise<void> => {
     if (!job.mediaId || !job.fileId) {
         throw new Error("faceSearch job requires both mediaId and fileId");
@@ -161,6 +225,21 @@ export const runFaceSearch = async (job: JobRow, signal: AbortSignal): Promise<v
         row = faceSearchRepo.nextPending(job.mediaId)
     ) {
         if (!faceSearchRepo.markRunning(row.id)) {
+            continue;
+        }
+
+        const fromFaces = fromFacesOf(row.fromFacesJson);
+
+        if (fromFaces) {
+            // From faces already stored: nothing to read from the file.
+            try {
+                faceSearchRepo.complete(row.id, JSON.stringify(await searchFromFaces(fromFaces)));
+            } catch (error) {
+                if (signal.aborted) throw error;
+
+                faceSearchRepo.fail(row.id, error instanceof Error ? error.message : String(error));
+            }
+
             continue;
         }
 

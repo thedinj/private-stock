@@ -865,3 +865,21 @@ export const gatherNewPeople = (
 
     return joined.map((index) => (items[index].size >= minItems ? index : null));
 };
+
+/**
+ * The file a face card names (§5f "A person in a video"): the file name whole, and the folders
+ * above it with the library's label first. Without a path — an item whose file has gone — the
+ * title stands in for the name.
+ */
+export const itemFile = (
+    relPath: string | null,
+    rootLabel: string | null,
+    title: string
+): { name: string; folders: string[] } => {
+    if (!relPath) return { name: title, folders: rootLabel ? [rootLabel] : [] };
+
+    const parts = relPath.split(/[\\/]/).filter((part) => part !== "");
+    const name = parts.pop() ?? relPath;
+
+    return { name, folders: [...(rootLabel ? [rootLabel] : []), ...parts] };
+};

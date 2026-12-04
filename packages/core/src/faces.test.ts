@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     gatherNewPeople,
+    itemFile,
     LEGIBLE_EYES,
     appearancesInItem,
     FACE_SIDE,
@@ -374,5 +375,22 @@ describe("searching the library's faces", () => {
         expect(matchStrength(0.5)).toBe("likely");
         expect(matchStrength(0.42)).toBe("possible");
         expect(matchStrength(0.2)).toBe("weak");
+    });
+});
+
+describe("the file a card names", () => {
+    it("names the file whole and its folders, the library first", () => {
+        // A Windows separator and a forward one, as a library's paths may mix them.
+        expect(itemFile("Studio X\\2019/Scene_04_Jane.mp4", "Films", "Scene 04")).toEqual({
+            name: "Scene_04_Jane.mp4",
+            folders: ["Films", "Studio X", "2019"],
+        });
+    });
+
+    it("falls back on the title where the file has gone", () => {
+        expect(itemFile(null, "Films", "Scene 04")).toEqual({
+            name: "Scene 04",
+            folders: ["Films"],
+        });
     });
 });

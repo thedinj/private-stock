@@ -19,6 +19,11 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@private-stock/db", () => ({
+    // The files the cards name (§5f): each item in a folder of its own name.
+    mediaRepo: {
+        filesOf: (ids: string[]) =>
+            ids.map((id) => ({ id, relPath: `${id}/${id}.mp4`, rootLabel: "Films" })),
+    },
     db: { transaction: <T>(fn: () => T) => fn },
     faceDecisionRepo: {
         record: (decision: Record<string, unknown>, write: () => unknown) => {

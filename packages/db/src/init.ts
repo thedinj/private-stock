@@ -1579,6 +1579,8 @@ export function initializeDatabase(db: Database): void {
         -- "Who is this?" (§5f): the faces on the frame somebody had on screen, and for each the
         -- stored faces most like it across the library. Scratch, like a trial: read back whole,
         -- to be shown, so JSON; kept a day, long enough to come back to from an item it found.
+        -- "fromFacesJson": searched from a person's stored faces rather than a frame (§5f
+        -- "Elsewhere"), the faces as [{ mediaId, vectorIndex }].
         CREATE TABLE IF NOT EXISTS "FaceSearch" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "mediaId" TEXT NOT NULL,
@@ -1589,6 +1591,7 @@ export function initializeDatabase(db: Database): void {
             "requestedByUserId" TEXT,
             "requestedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             "finishedAt" DATETIME,
+            "fromFacesJson" TEXT CHECK("fromFacesJson" IS NULL OR length("fromFacesJson") <= 20000),
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE,
             FOREIGN KEY ("requestedByUserId") REFERENCES "User" ("id") ON DELETE SET NULL
         );

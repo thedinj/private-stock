@@ -17,6 +17,11 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@private-stock/db", () => ({
+    // The files the cards name (§5f): each item in a folder of its own name.
+    mediaRepo: {
+        filesOf: (ids: string[]) =>
+            ids.map((id) => ({ id, relPath: `${id}/${id}.mp4`, rootLabel: "Films" })),
+    },
     db: { transaction: <T>(fn: () => T) => fn },
     faceDecisionRepo: {
         record: (decision: Record<string, unknown>, write: () => unknown) => {
@@ -27,6 +32,10 @@ vi.mock("@private-stock/db", () => ({
     appearanceRepo: {
         suggestedPerformers: () => [{ tagId: "jane", count: 2 }],
         suggestions: () => state.rows,
+        namesOnItems: () => [
+            { tagId: "jane", mediaId: "m1", source: "filename" },
+            { tagId: "jane", mediaId: "m1", source: "tagged" },
+        ],
         appearanceFaces: () => state.faces,
         facesOnItem: (mediaId: string, faceIds: string[]) =>
             faceIds.filter((id) => id.startsWith(mediaId)),
@@ -124,6 +133,8 @@ describe("a performer's suggestions", () => {
             moments: 3,
             faceIds: ["m1-a", "m1-b", "m1-c"],
             named: false,
+            // What the item already names, and how: its file, and a tag.
+            itemNames: [{ tagId: "jane", name: "Jane", sources: ["tagged", "filename"] }],
         });
         expect(page.suggestions[0].face.id).toBe("m1-b");
         expect(page.suggestions[0].others.map((face) => face.id)).toEqual(["m1-a", "m1-c"]);

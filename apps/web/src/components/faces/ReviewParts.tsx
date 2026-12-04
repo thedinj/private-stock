@@ -1,0 +1,77 @@
+"use client";
+
+import Link from "next/link";
+import { Affix, Anchor, Box, Paper, Stack, Text } from "@mantine/core";
+
+import type { MatchStrength, NameClueSource } from "@private-stock/core";
+
+import { ROW_MIN } from "./PersonCardView";
+
+/**
+ * What the face reviews that say who people are share (§5f): Suggestions, New people and Who is
+ * this? ask different questions of the same cards, and lay them out, save them and say what was
+ * saved the same way.
+ */
+
+/** Cards as rows naming their files: one a line on a phone, side by side where there is room. */
+export const CardRows: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <Box
+        style={{
+            display: "grid",
+            gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${ROW_MIN}px), 1fr))`,
+            gap: 8,
+        }}
+    >
+        {children}
+    </Box>
+);
+
+/**
+ * The bar a review is saved from, held at the bottom of the screen so its button is always in
+ * reach — on a phone the cards run far below the fold. The page under it leaves room for it
+ * (`SAVE_BAR_ROOM`).
+ */
+export const SaveBar: React.FC<{ failure?: string | null; children: React.ReactNode }> = ({
+    failure,
+    children,
+}) => (
+    <Affix position={{ bottom: 12, left: 12, right: 12 }} zIndex={200}>
+        <Paper withBorder shadow="md" radius="md" p="sm" maw={720} mx="auto">
+            <Stack gap={6}>
+                {failure && (
+                    <Text size="xs" c="oxblood.4">
+                        {failure}
+                    </Text>
+                )}
+                {children}
+            </Stack>
+        </Paper>
+    </Affix>
+);
+
+/** How much room a page leaves at its foot for the save bar, so the last cards are not under it. */
+export const SAVE_BAR_ROOM = 160;
+
+/** The performer something was saved as, linked to their page: where to go on with them. */
+export const PerformerLink: React.FC<{ tagId: string; name: string }> = ({ tagId, name }) => (
+    <Anchor component={Link} href={`/tags/${tagId}`} prefetch={false} size="sm" fw={600}>
+        {name} ›
+    </Anchor>
+);
+
+/** How an item names a performer, in a card's words (§5f "Names on their items"). */
+export const SOURCE_WORD: Record<NameClueSource, string> = {
+    tagged: "tagged",
+    screen: "on screen",
+    filename: "file name",
+    title: "title",
+    metadata: "metadata",
+};
+
+/** How alike a face found by a search is, in words (§5f "Who is this?"). */
+export const STRENGTH_LABEL: Record<MatchStrength, string> = {
+    strong: "Very alike",
+    likely: "Alike",
+    possible: "Somewhat alike",
+    weak: "Faintly alike",
+};

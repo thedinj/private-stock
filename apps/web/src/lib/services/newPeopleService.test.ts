@@ -10,9 +10,16 @@ import type { AuthContext } from "../auth/withAuth";
 const state = vi.hoisted(() => ({
     decisions: [] as Record<string, unknown>[],
     calls: [] as unknown[][],
+    names: [] as { tagId: string; mediaId: string; source: string }[],
+    gone: false,
 }));
 
 vi.mock("@private-stock/db", () => ({
+    // The files the cards name (§5f): each item in a folder of its own name.
+    mediaRepo: {
+        filesOf: (ids: string[]) =>
+            ids.map((id) => ({ id, relPath: `${id}/${id}.mp4`, rootLabel: "Films" })),
+    },
     db: { transaction: <T>(fn: () => T) => fn },
     faceDecisionRepo: {
         record: (decision: Record<string, unknown>, write: () => unknown) => {
@@ -20,20 +27,48 @@ vi.mock("@private-stock/db", () => ({
             return { decisionId: "d1", result: write() };
         },
         nameActive: (tagId: string) => state.calls.push(["named", tagId]),
+        undo: (decisionId: string) => {
+            state.calls.push(["undo", decisionId]);
+            return { faces: 2 };
+        },
     },
     appearanceRepo: {
         newPeople: () => ({ rows: [{ newPersonId: "np", items: 5 }], total: 1 }),
-        newPersonPeople: () => [
-            {
-                id: "p1",
-                newPersonId: "np",
-                mediaId: "m1",
-                kind: "video",
-                title: "One",
-                bestFaceId: "f1",
-                moments: 3,
-            },
-        ],
+        newPersonPeople: () =>
+            state.gone
+                ? []
+                : [
+                      {
+                          id: "p1",
+                          newPersonId: "np",
+                          mediaId: "m1",
+                          kind: "video",
+                          title: "One",
+                          bestFaceId: "f1",
+                          moments: 3,
+                      },
+                  ],
+        namesOnItems: () => state.names,
+        setAsidePeopleByPress: () => ({
+            rows: [
+                {
+                    decisionId: "d9",
+                    decidedAt: "2026-12-01 10:00:00",
+                    id: "p1",
+                    mediaId: "m1",
+                    kind: "video",
+                    title: "One",
+                    bestFaceId: "f1",
+                    moments: 3,
+                },
+            ],
+            more: true,
+        }),
+        setAsideDecisions: () => [{ decisionId: "d9", elsewhere: 0 }],
+        unsetAsidePeople: (...args: unknown[]) => {
+            state.calls.push(["unset", ...args]);
+            return 0;
+        },
         appearanceFaces: () => [
             { appearanceId: "p1", id: "f1", mediaId: "m1" },
             { appearanceId: "p1", id: "f2", mediaId: "m1" },
@@ -63,7 +98,7 @@ vi.mock("@private-stock/db", () => ({
         findById: (id: string) => ({
             id,
             kind: "performer",
-            name: "New One",
+            name: id === "jane" ? "Jane" : id === "kim" ? "Kim" : "New One",
             ownerId: null,
             domain: "cellar",
         }),
@@ -85,7 +120,7 @@ vi.mock("./mediaService", () => ({
     }),
 }));
 
-const { decideNewPeople, newPeople } = await import("./newPeopleService");
+const { decideNewPeople, newPeople, newPerson, setAside } = await import("./newPeopleService");
 
 const admin: AuthContext = {
     userId: "u1",
@@ -102,27 +137,43 @@ const people = [{ mediaId: "m1", faceIds: ["f1", "f2"], shownFaceId: "f1" }];
 beforeEach(() => {
     state.decisions = [];
     state.calls = [];
+    state.names = [];
+    state.gone = false;
 });
 
 describe("new people", () => {
-    it("shows each gathering with its cards, every face of the person on each", () => {
-        const page = newPeople({ page: 0, limit: 6 }, admin);
-
-        expect(page.people).toEqual([
+    it("lists each gathering as a row, and opens one with a card for each item", () => {
+        expect(newPeople({ page: 0, limit: 20 }, admin).people).toEqual([
+            expect.objectContaining({ id: "np", items: 5, clue: null }),
+        ]);
+        expect(newPerson("np", admin)).toEqual(
             expect.objectContaining({
                 id: "np",
-                items: 5,
-                cards: [expect.objectContaining({ id: "p1", faceIds: ["f1", "f2"] })],
-            }),
-        ]);
+                items: 1,
+                cards: [
+                    expect.objectContaining({
+                        id: "p1",
+                        faceIds: ["f1", "f2"],
+                        // Named by its file, whole, under its folders.
+                        file: { name: "m1.mp4", folders: ["Films", "m1"] },
+                    }),
+                ],
+            })
+        );
         expect(() => newPeople({ page: 0, limit: 6 }, { ...admin, scopes: [] })).toThrow(
             /administrator/
         );
     });
 
     it("names them — tagging the items and confirming the faces — as one decision", () => {
-        expect(decideNewPeople({ action: "name", name: "New One", people }, admin)).toEqual({
+        expect(
+            decideNewPeople(
+                { action: "name", performer: { by: "name", name: "New One" }, people },
+                admin
+            )
+        ).toEqual({
             changed: 1,
+            tagId: "new",
             name: "New One",
         });
         expect(state.decisions).toEqual([expect.objectContaining({ verdict: "is" })]);
@@ -140,5 +191,55 @@ describe("new people", () => {
                 admin
             )
         ).toThrow(/any more/);
+    });
+
+    it("names them as a performer picked from what their items carry", () => {
+        expect(
+            decideNewPeople(
+                { action: "name", performer: { by: "id", tagId: "jane" }, people },
+                admin
+            )
+        ).toEqual({ changed: 1, tagId: "jane", name: "Jane" });
+        expect(state.decisions).toEqual([
+            expect.objectContaining({ verdict: "is", tagId: "jane" }),
+        ]);
+    });
+
+    it("offers the names their items carry, the most items first, with how", () => {
+        state.names = [
+            { tagId: "jane", mediaId: "m1", source: "tagged" },
+            { tagId: "jane", mediaId: "m1", source: "filename" },
+            { tagId: "kim", mediaId: "m1", source: "screen" },
+        ];
+
+        expect(newPerson("np", admin).clues).toEqual([
+            { tagId: "jane", name: "Jane", items: 1, sources: ["tagged", "filename"] },
+            { tagId: "kim", name: "Kim", items: 1, sources: ["screen"] },
+        ]);
+        expect(newPeople({ page: 0, limit: 20 }, admin).people[0]).toMatchObject({
+            id: "np",
+            face: expect.objectContaining({ id: "f1" }),
+            clue: expect.objectContaining({ tagId: "jane" }),
+        });
+    });
+
+    it("says a person opened from an older list has changed", () => {
+        state.gone = true;
+
+        expect(() => newPerson("np", admin)).toThrow(/has changed/);
+    });
+
+    it("lists who was set aside a press at a time, and asks about them again", () => {
+        const page = setAside({ limit: 8 }, admin);
+
+        expect(page.people).toEqual([
+            expect.objectContaining({ id: "d9", cards: [expect.objectContaining({ id: "p1" })] }),
+        ]);
+        expect(page.next).toBe("2026-12-01 10:00:00|d9");
+
+        // A press that set aside only them is undone, as History's Undo would.
+        expect(decideNewPeople({ action: "askAgain", people }, admin).changed).toBe(2);
+        expect(state.calls.map((call) => call[0])).toEqual(["undo", "unset"]);
+        expect(state.decisions).toEqual([]);
     });
 });

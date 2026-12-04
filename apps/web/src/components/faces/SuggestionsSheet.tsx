@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-    Affix,
     Alert,
     Badge,
     Box,
@@ -21,11 +20,13 @@ import type { FaceReviewFace, ReviewMedia, Suggestion } from "@private-stock/cor
 import { facetLabel } from "@/lib/facetLabels";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { useDecideSuggestions, useSuggestionPeople, useSuggestions } from "@/lib/api/faces";
+import { useKeptState, useReviewVisit } from "@/lib/useKeptState";
 
 import { nextTick, type TickState } from "./faceControls";
 import { FaceViewDrawer } from "./FaceViewDrawer";
 import { MARKS, PersonCardView } from "./PersonCardView";
 import { PerformerPicture } from "./PerformerPicture";
+import { CardRows, PerformerLink, SAVE_BAR_ROOM, SOURCE_WORD, SaveBar } from "./ReviewParts";
 
 /**
  * Suggestions (§5f "Suggestions"): people in items whose faces together look clearly like a
@@ -65,20 +66,34 @@ const SuggestionCard: React.FC<{
                         : "faded"
             }
             caption={
-                (saved
+                saved
                     ? saved === "is"
                         ? "Tagged"
                         : "Not them"
                     : suggestion.kind === "image"
                       ? "Photo"
-                      : `${suggestion.moments} moments`) +
-                (suggestion.named && !saved ? " · name on file" : "")
+                      : `${suggestion.moments} moments`
             }
             label={`${suggestion.title}: ${state === "in" ? "them" : state === "out" ? "not them" : "unsure"}`}
             onPress={saved ? undefined : () => onSet(nextTick(state, true))}
             peekState={saved ? undefined : { state, threeWay: true, onSet }}
             onPlay={onPlay}
             compare={compare}
+            file={suggestion.file}
+            note={
+                suggestion.itemNames.length > 0 && (
+                    <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                        {suggestion.itemNames
+                            .map(
+                                (named) =>
+                                    `${named.tagId === compare?.tagId ? "✓ " : ""}${named.name}: ${named.sources
+                                        .map((source) => SOURCE_WORD[source])
+                                        .join(", ")}`
+                            )
+                            .join(" · ")}
+                    </Text>
+                )
+            }
         />
     );
 };
@@ -92,15 +107,37 @@ export const PerformerSuggestions: React.FC<{
     media: ReviewMedia;
     /** Back to everybody, where there is a list of everybody to go back to. */
     onBack?: () => void;
-}> = ({ tagId, media, onBack }) => {
+    /** On to the next performer with suggestions, where there is a list of them. */
+    onNext?: (tagId: string) => void;
+}> = ({ tagId, media, onBack, onNext }) => {
     const isPhone = useMediaQuery("(max-width: 48em)");
-    const size = isPhone ? 140 : 156;
-    // When the list was opened: a new one is the only way it changes.
-    const [visit, setVisit] = useState(() => Date.now());
+    const size = isPhone ? 96 : 112;
+    // When the list was opened, and what was said of its cards: kept for the session, so leaving
+    // for an item and coming Back finds them as they were. Refresh is the only way it changes.
+    const [visit, renew] = useReviewVisit(`suggestions:${tagId}:${media}`);
     const list = useSuggestions(tagId, media, visit);
     const decide = useDecideSuggestions();
-    const [states, setStates] = useState<ReadonlyMap<string, TickState>>(new Map());
-    const [saved, setSaved] = useState<ReadonlyMap<string, "is" | "isNot">>(new Map());
+    const [stateMarks, setStateMarks] = useKeptState<Record<string, TickState>>(
+        `ps:review:suggestions:${tagId}:${visit}:states`,
+        {}
+    );
+    const [savedMarks, setSavedMarks] = useKeptState<Record<string, "is" | "isNot">>(
+        `ps:review:suggestions:${tagId}:${visit}:saved`,
+        {}
+    );
+    const states: ReadonlyMap<string, TickState> = new Map(Object.entries(stateMarks));
+    const saved: ReadonlyMap<string, "is" | "isNot"> = new Map(Object.entries(savedMarks));
+    const setStates = (
+        next: (current: ReadonlyMap<string, TickState>) => ReadonlyMap<string, TickState>
+    ) => setStateMarks((current) => Object.fromEntries(next(new Map(Object.entries(current)))));
+    const setSaved = (
+        next: (current: ReadonlyMap<string, "is" | "isNot">) => ReadonlyMap<string, "is" | "isNot">
+    ) => setSavedMarks((current) => Object.fromEntries(next(new Map(Object.entries(current)))));
+    // Who comes next, from the list of everyone (already read, so no new request).
+    const everyone = useSuggestionPeople(media, true);
+    const rows = everyone.data?.performers ?? [];
+    const at = rows.findIndex((row) => row.tagId === tagId);
+    const next = onNext ? (rows.slice(at + 1).find((row) => row.tagId !== tagId) ?? null) : null;
     const [viewing, setViewing] = useState<FaceReviewFace | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const cards = list.data?.pages.flatMap((page) => page.suggestions) ?? [];
@@ -138,7 +175,7 @@ export const PerformerSuggestions: React.FC<{
     };
 
     return (
-        <Stack gap="md" pb={96}>
+        <Stack gap="md" pb={SAVE_BAR_ROOM}>
             <Group gap="sm" justify="space-between" wrap="wrap">
                 {onBack && (
                     <Button variant="subtle" color="gray" h={44} onClick={onBack}>
@@ -151,9 +188,7 @@ export const PerformerSuggestions: React.FC<{
                         color="gray"
                         size="compact-sm"
                         onClick={() => {
-                            setSaved(new Map());
-                            setStates(new Map());
-                            setVisit(Date.now());
+                            renew();
                         }}
                     >
                         Refresh
@@ -188,13 +223,7 @@ export const PerformerSuggestions: React.FC<{
                     Nothing left to suggest for {name}.
                 </Text>
             ) : (
-                <Box
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: `repeat(auto-fill, minmax(${size + 12}px, 1fr))`,
-                        gap: 8,
-                    }}
-                >
+                <CardRows>
                     {cards.map((card) => (
                         <SuggestionCard
                             key={card.id}
@@ -209,7 +238,7 @@ export const PerformerSuggestions: React.FC<{
                             compare={performer && { tagId: performer.id, name: performer.name }}
                         />
                     ))}
-                </Box>
+                </CardRows>
             )}
 
             {list.hasNextPage && (
@@ -224,35 +253,51 @@ export const PerformerSuggestions: React.FC<{
                 </Button>
             )}
 
-            {open.length > 0 && (
-                <Affix position={{ bottom: 16, left: 16, right: 16 }} zIndex={200}>
-                    <Paper withBorder shadow="md" radius="md" p="sm" maw={640} mx="auto">
-                        <Stack gap={6}>
-                            {failure && (
-                                <Text size="xs" c="oxblood.4">
-                                    {failure}
-                                </Text>
-                            )}
-                            <Group gap="sm" justify="space-between" wrap="nowrap">
-                                <Text size="sm" c="dimmed">
-                                    {them.length} them · {notThem.length} not ·{" "}
-                                    {open.length - them.length - notThem.length} unsure
-                                </Text>
-                                <Button
-                                    color="brass"
-                                    h={44}
-                                    loading={decide.isPending}
-                                    disabled={them.length + notThem.length === 0}
-                                    onClick={save}
-                                >
-                                    {them.length > 0
-                                        ? `Tag ${items(them.length)} as ${name}`
-                                        : `Not ${name} on ${items(notThem.length)}`}
+            {open.length > 0 ? (
+                <SaveBar failure={failure}>
+                    <Group gap="sm" justify="space-between" wrap="wrap">
+                        <Text size="sm" c="dimmed">
+                            {them.length} them · {notThem.length} not ·{" "}
+                            {open.length - them.length - notThem.length} unsure
+                        </Text>
+                        <Button
+                            color="brass"
+                            h={44}
+                            loading={decide.isPending}
+                            disabled={them.length + notThem.length === 0}
+                            onClick={save}
+                            style={{ maxWidth: "100%" }}
+                        >
+                            {them.length > 0
+                                ? `Tag ${items(them.length)}`
+                                : `Not them on ${items(notThem.length)}`}
+                        </Button>
+                    </Group>
+                </SaveBar>
+            ) : (
+                // Everything on the page said: where to go on with them.
+                performer &&
+                saved.size > 0 && (
+                    <SaveBar>
+                        <Group gap="sm" justify="space-between" wrap="wrap">
+                            <Text size="sm">
+                                ✓ Saved. Open{" "}
+                                <PerformerLink tagId={performer.id} name={performer.name} />
+                            </Text>
+                            {next && onNext ? (
+                                <Button color="brass" h={44} onClick={() => onNext(next.tagId)}>
+                                    Next: {next.name} ›
                                 </Button>
-                            </Group>
-                        </Stack>
-                    </Paper>
-                </Affix>
+                            ) : (
+                                onBack && (
+                                    <Button variant="default" h={44} onClick={onBack}>
+                                        Everyone
+                                    </Button>
+                                )
+                            )}
+                        </Group>
+                    </SaveBar>
+                )
             )}
 
             <FaceViewDrawer face={viewing} onClose={() => setViewing(null)} />
@@ -342,6 +387,7 @@ export const SuggestionsSheet: React.FC<{
                 tagId={performer}
                 media={media}
                 onBack={() => onPerformer(null)}
+                onNext={(tagId) => onPerformer(tagId)}
             />
         ) : (
             <>

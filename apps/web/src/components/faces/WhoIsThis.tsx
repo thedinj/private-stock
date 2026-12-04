@@ -2,18 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-    ActionIcon,
-    Box,
-    Button,
-    Group,
-    Loader,
-    Modal,
-    Paper,
-    SimpleGrid,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { ActionIcon, Box, Button, Group, Loader, Modal, Paper, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
 import {
@@ -22,12 +11,12 @@ import {
     type FaceReviewFace,
     type FaceSearch,
     type FaceSearchName,
-    type MatchStrength,
 } from "@private-stock/core";
 
 import { FaceCropView } from "@/components/faces/FaceCropView";
 import { FaceViewDrawer } from "@/components/faces/FaceViewDrawer";
 import { MARKS, PersonCardView } from "@/components/faces/PersonCardView";
+import { CardRows, PerformerLink, STRENGTH_LABEL } from "@/components/faces/ReviewParts";
 import { NameBox, type TickState } from "@/components/faces/faceControls";
 import { SomebodyGlyph } from "@/components/media/Glyph";
 import {
@@ -39,6 +28,7 @@ import {
 import { faceSquare } from "@/lib/faceSquare";
 import { parseAtParam } from "@/lib/resumePoint";
 import { formatTimecode } from "@/lib/timecode";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 import { TOUCH_TARGET } from "@/theme";
 
 /**
@@ -55,13 +45,6 @@ import { TOUCH_TARGET } from "@/theme";
  * beside the results. Leaving for an item is still one step away, and does not lose the search:
  * it is in the page's address (`who`, `whoFace`), so Back from that item reopens it as it was.
  */
-
-const STRENGTH_LABEL: Record<MatchStrength, string> = {
-    strong: "Very alike",
-    likely: "Alike",
-    possible: "Somewhat alike",
-    weak: "Faintly alike",
-};
 
 const BOX = "var(--mantine-color-brass-4)";
 
@@ -312,10 +295,11 @@ const CARD = 96;
 /** The item asked from: always tagged, so a card that says so and takes no press. */
 const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number | null }> = ({ crop, atMs }) => (
     <Paper withBorder radius="md" p={4}>
-        <Stack gap={0} align="center">
+        <Group gap="sm" wrap="nowrap">
             <Box
                 pos="relative"
                 style={{
+                    flex: "0 0 auto",
                     borderRadius: 8,
                     padding: 2,
                     outline: "2px solid var(--mantine-color-brass-6)",
@@ -350,12 +334,15 @@ const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number | null }> = ({ 
                     {MARKS.them.symbol}
                 </Box>
             </Box>
-            <Group h={44} px={4} w="100%" justify="center">
-                <Text size="xs" c="dimmed" truncate>
+            <Stack gap={2} style={{ minWidth: 0 }}>
+                <Text size="sm" fw={500}>
                     {atMs === null ? "This photo" : `This video, at ${formatTimecode(atMs)}`}
                 </Text>
-            </Group>
-        </Stack>
+                <Text size="xs" c="dimmed">
+                    Always tagged with whoever you name
+                </Text>
+            </Stack>
+        </Group>
     </Paper>
 );
 
@@ -435,7 +422,7 @@ const Matches: React.FC<{
                 The {data.matches.length} most alike, best first. Press a face that is them; press
                 again for not them. &ldquo;Look&rdquo; shows where it was seen.
             </Text>
-            <SimpleGrid cols={{ base: 2, xs: 3, sm: 4, md: 6 }} spacing="sm" verticalSpacing="sm">
+            <CardRows>
                 <SourceCard crop={sourceCrop} atMs={atMs} />
                 {data.matches.map((match) => {
                     const id = match.face.id;
@@ -457,6 +444,7 @@ const Matches: React.FC<{
                                 caption={`${done === "them" ? "Tagged" : "Not"} ${named?.name ?? ""}`}
                                 label={`${match.title}: saved`}
                                 onPlay={setViewing}
+                                file={match.file}
                             />
                         );
                     }
@@ -474,6 +462,7 @@ const Matches: React.FC<{
                                 caption={match.confirmed.name}
                                 label={`${match.title}: confirmed as ${match.confirmed.name}`}
                                 onPlay={setViewing}
+                                file={match.file}
                             />
                         );
                     }
@@ -515,10 +504,11 @@ const Matches: React.FC<{
                                 onSet: (tick) => press(id, SAID_OF[tick]),
                             }}
                             onPlay={setViewing}
+                            file={match.file}
                         />
                     );
                 })}
-            </SimpleGrid>
+            </CardRows>
 
             <Stack
                 gap={6}
@@ -531,11 +521,15 @@ const Matches: React.FC<{
                 }}
             >
                 <Text size="sm">
-                    {named && saved.size > 0 && pending.length === 0
-                        ? `Saved as ${named.name}.`
-                        : `This ${sourceNoun(atMs)}${them > 0 ? ` and ${items(them)} more` : ""}${
-                              notThem > 0 ? `; ${notThem} not them` : ""
-                          }`}
+                    {named && saved.size > 0 && pending.length === 0 ? (
+                        <>
+                            ✓ Saved. Open <PerformerLink tagId={named.tagId} name={named.name} />
+                        </>
+                    ) : (
+                        `This ${sourceNoun(atMs)}${them > 0 ? ` and ${items(them)} more` : ""}${
+                            notThem > 0 ? `; ${notThem} not them` : ""
+                        }`
+                    )}
                 </Text>
                 {named ? (
                     <Button
@@ -896,4 +890,111 @@ export const WhoIsThis: React.FC<{
             </Modal>
         </>
     );
+};
+
+/** A face's moment, read from the original: what a review's "Who is this?" points at. */
+const stillOf = (face: FaceReviewFace): string =>
+    `/api/media/${encodeURIComponent(face.mediaId)}/still${
+        face.kind === "video" ? `?at=${Math.round(face.atMs ?? 0)}` : ""
+    }`;
+
+/**
+ * Who is this?, asked of a face a review shows (§5f "Who is this?"): the moment that face was seen,
+ * asked about without leaving the review — the same search, frame and results as the viewer's, in
+ * a dialogue over the list. Kept here rather than in the address: the review's own place is what
+ * Back returns to, and closing the dialogue is Back.
+ *
+ * A hook, not a component, so the dialogue can sit outside whatever asked — a closer look that
+ * closes as the dialogue opens would otherwise take the dialogue with it.
+ */
+export const useWhoIsThisAt = (): {
+    ask: (face: FaceReviewFace) => void;
+    dialogue: React.ReactNode;
+} => {
+    const narrow = useMediaQuery("(max-width: 48em)");
+    const start = useStartFaceSearch();
+    const [asked, setAsked] = useState<{
+        face: FaceReviewFace;
+        picture: Picture | null;
+        searchId: string | null;
+    } | null>(null);
+    const [chosen, setChosen] = useState<number | null>(null);
+    /** Which press is current: an answer to one since closed is dropped. */
+    const asking = useRef(0);
+
+    const close = () => {
+        asking.current += 1;
+        setAsked(null);
+        setChosen(null);
+        start.reset();
+    };
+
+    useCloseOnBack(asked !== null, close);
+
+    const send = (face: FaceReviewFace, mine: number) =>
+        start.mutate(
+            // A photograph has no moment; the service reads it whole whatever is sent.
+            { mediaId: face.mediaId, atMs: Math.round(face.atMs ?? 0) },
+            {
+                onSuccess: (search) => {
+                    if (mine !== asking.current) return;
+
+                    setAsked((current) => current && { ...current, searchId: search.id });
+                },
+            }
+        );
+
+    const ask = (face: FaceReviewFace) => {
+        const mine = ++asking.current;
+
+        setChosen(null);
+        setAsked({ face, picture: null, searchId: null });
+        // The search and the picture shown while it runs go at once: neither waits on the other.
+        send(face, mine);
+        void pictureOfPhoto(stillOf(face)).then((picture) => {
+            if (mine === asking.current) {
+                setAsked((current) => current && { ...current, picture });
+            }
+        });
+    };
+
+    const atMs = asked && asked.face.kind === "video" ? Math.round(asked.face.atMs ?? 0) : null;
+
+    return {
+        ask,
+        dialogue: (
+            <Modal
+                opened={asked !== null}
+                onClose={close}
+                size="80rem"
+                fullScreen={narrow}
+                title={
+                    <Text fw={600}>
+                        Who is this?
+                        {atMs !== null && (
+                            <>
+                                {" "}
+                                <Text component="span" c="dimmed" fw={400}>
+                                    at {formatTimecode(atMs)}
+                                </Text>
+                            </>
+                        )}
+                    </Text>
+                }
+            >
+                {asked && (
+                    <Asked
+                        key={asked.searchId ?? "starting"}
+                        searchId={asked.searchId}
+                        picture={asked.picture}
+                        chosen={chosen}
+                        onChoose={setChosen}
+                        failedToStart={start.isError ? start.error.message : null}
+                        onRetry={() => send(asked.face, asking.current)}
+                        atMs={atMs}
+                    />
+                )}
+            </Modal>
+        ),
+    };
 };

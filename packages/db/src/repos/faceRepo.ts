@@ -316,6 +316,18 @@ export const shownFaces = (faceIds: readonly string[]): ShownFace[] =>
         )
         .all(JSON.stringify(faceIds)) as ShownFace[];
 
+/** Where these faces' vectors are (§5f "Elsewhere"): what a search from stored faces reads. */
+export const vectorRefs = (
+    faceIds: readonly string[]
+): { mediaId: string; vectorIndex: number }[] =>
+    db
+        .prepare(
+            `SELECT f."mediaId", f."vectorIndex" FROM "Face" f
+              WHERE f."id" IN (SELECT value FROM json_each(?))
+              ORDER BY f."mediaId", f."vectorIndex"`
+        )
+        .all(JSON.stringify(faceIds)) as { mediaId: string; vectorIndex: number }[];
+
 /**
  * Faces as a list shows them, by where their vectors are (§5f "Who is this?"): what a search of the
  * library's faces found, with who each is confirmed as and which person in its item it is. A face

@@ -333,6 +333,16 @@ export const queryKeys = {
     faceSearch: {
         detail: (id: string) => ["faceSearch", id],
         matches: (id: string, index: number) => ["faceSearch", id, "matches", index],
+        /**
+         * Where else a person opened in New people is seen (§5f "Elsewhere"): the search started
+         * for them, once a visit. Its own root's child, reached by nothing.
+         */
+        elsewhere: (personId: string, visit: number) => [
+            "faceSearch",
+            "elsewhere",
+            personId,
+            visit,
+        ],
     },
 
     /**
@@ -360,6 +370,10 @@ export const queryKeys = {
         ) => ["faceReview", "performerPeople", tagId, section, all, visit],
         /** New people (§5f), every page loaded; holds still until a new `visit`. */
         newPeople: (visit: number) => ["faceReview", "newPeople", visit],
+        /** One new person, opened from the list of `visit`; holds still with it. */
+        newPerson: (id: string, visit: number) => ["faceReview", "newPerson", id, visit],
+        /** People set aside (§5f "New people"), every page loaded; holds still until a new `visit`. */
+        setAside: (visit: number) => ["faceReview", "setAside", visit],
         /** One performer's suggestions, every page loaded; holds still until a new `visit`. */
         suggestions: (tagId: string, media: ReviewMedia, visit: number) => [
             "faceReview",

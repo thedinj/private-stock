@@ -19,6 +19,7 @@ vi.mock("../db", async () => {
 const appearanceRepo = await import("./appearanceRepo.js");
 const faceRepo = await import("./faceRepo.js");
 const faceDecisionRepo = await import("./faceDecisionRepo.js");
+const mediaRepo = await import("./mediaRepo.js");
 const { db: sharedDb } = await import("../db.js");
 
 let db: Database.Database;
@@ -373,5 +374,89 @@ describe("new people", () => {
         expect(appearanceRepo.newPeople(["root"], 1, 0, 10).rows).toEqual([
             { newPersonId: "np-a", items: 1 },
         ]);
+    });
+
+    it("names each card's file and its library", () => {
+        stranger("a1", "np-a");
+
+        expect(mediaRepo.filesOf(["a1", "a1", "gone"])).toEqual([
+            { id: "a1", relPath: "a1.mp4", rootLabel: "Media" },
+        ]);
+    });
+
+    it("finds the performers their items name: tagged, or in the item's text", () => {
+        const confirmedHere = stranger("a1", "np-a");
+        stranger("a2", "np-a");
+        stranger("a3", "np-a");
+
+        const tag = (mediaId: string, tagId: string): void => {
+            db.prepare(
+                `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source")
+                 VALUES (?, ?, ?, 'user')`
+            ).run(`${mediaId}-${tagId}`, mediaId, tagId);
+        };
+        const mention = (mediaId: string, tagId: string, field: string): void => {
+            db.prepare(
+                `INSERT INTO "MediaMention" ("mediaId", "tagId", "field") VALUES (?, ?, ?)`
+            ).run(mediaId, tagId, field);
+        };
+
+        tag("a2", "jane");
+        mention("a3", "jane", "filename");
+        mention("a3", "jane", "screen");
+        // On a1 Kim is somebody else there, confirmed on another face: not a clue about this one.
+        tag("a1", "kim");
+        faceRepo.replaceForMedia("a1", [face(0), face(1), face(2)]);
+        db.prepare(
+            `UPDATE "Face" SET "tagId" = 'kim' WHERE "mediaId" = 'a1' AND "vectorIndex" = 2`
+        ).run();
+
+        expect(confirmedHere).toHaveLength(2);
+        expect(
+            appearanceRepo
+                .namesOnItems(["a1", "a2", "a3"])
+                .map((row) => `${row.mediaId}:${row.tagId}:${row.source}`)
+                .sort()
+        ).toEqual(["a2:jane:tagged", "a3:jane:filename", "a3:jane:screen"]);
+    });
+
+    it("lists who was set aside a press at a time, the latest first, until named or asked again", () => {
+        const a = stranger("a1", "np-a");
+        const b = stranger("a2", "np-a");
+        const c = stranger("b1", "np-b");
+
+        const first = faceDecisionRepo.record(
+            { actor: "user", userId: "someone", verdict: "later", tagId: null, surface: "review" },
+            () => appearanceRepo.setAsidePeople([...a, ...b], "someone")
+        );
+        db.prepare(
+            `UPDATE "FaceDecision" SET "createdAt" = '2026-01-01 00:00:00' WHERE "id" = ?`
+        ).run(first.decisionId);
+        const second = faceDecisionRepo.record(
+            { actor: "user", userId: "someone", verdict: "later", tagId: null, surface: "item" },
+            () => appearanceRepo.setAsidePeople(c, "someone")
+        );
+
+        const page = appearanceRepo.setAsidePeopleByPress(["root"], null, 1);
+
+        expect(page.more).toBe(true);
+        expect(page.rows.map((row) => [row.decisionId, row.mediaId])).toEqual([
+            [second.decisionId, "b1"],
+        ]);
+
+        const next = appearanceRepo.setAsidePeopleByPress(
+            ["root"],
+            { at: page.rows[0].decidedAt, id: second.decisionId },
+            1
+        );
+
+        expect(next.rows.map((row) => row.mediaId).sort()).toEqual(["a1", "a2"]);
+
+        // Named since, or asked again: no longer set aside.
+        appearanceRepo.confirmPerson(a, a[0], "kim", "someone");
+        appearanceRepo.unsetAsidePeople(c);
+        expect(
+            appearanceRepo.setAsidePeopleByPress(["root"], null, 10).rows.map((row) => row.mediaId)
+        ).toEqual(["a2"]);
     });
 });
