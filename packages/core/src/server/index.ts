@@ -146,6 +146,7 @@ export const dataPaths = (config: Config) => ({
     tileprints: path.join(config.dataDir, "tileprints"),
     segments: path.join(config.dataDir, "segments"),
     tags: path.join(config.dataDir, "tags"),
+    tastes: path.join(config.dataDir, "tastes"),
 });
 
 export type DataDirName = keyof ReturnType<typeof dataPaths>;
@@ -216,6 +217,11 @@ export const DATA_DIR_KIND: Record<DataDirName, "derived" | "irreplaceable"> = {
      * small files, and the orphan sweep takes any a reset leaves without a row.
      */
     tags: "irreplaceable",
+    /**
+     * A few seconds of a film each, cut for a tasting on a TV (§14g, "On a TV"). A bounded cache
+     * the web process trims itself; a missing one is cut again on the next request.
+     */
+    tastes: "derived",
 };
 
 /**
@@ -388,6 +394,8 @@ export {
     resolveFfmpeg,
     resolveFfprobe,
     resolveTesseract,
+    TASTE_TIMEOUT_MS,
+    tasteArgs,
     type ExtractFrameOptions,
 } from "./ffmpeg.js";
 

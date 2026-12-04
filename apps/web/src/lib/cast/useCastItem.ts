@@ -152,7 +152,13 @@ export const useCastItem = ({
         }
     }, []);
 
-    const connected = cast?.connected ?? false;
+    /**
+     * The TV is on a tasting's queue (§14g, "On a TV"): not this page's business. Its items carry
+     * the same ids, and following them would walk this page through the tasting a taste at a time.
+     * The page plays here, and Cast replaces the tasting with this item.
+     */
+    const tasting = cast?.tv.tasting ?? false;
+    const connected = (cast?.connected ?? false) && !tasting;
     const busy = cast?.busy ?? false;
     const tvId = cast?.tv.mediaId ?? null;
 
@@ -243,7 +249,7 @@ export const useCastItem = ({
     useEffect(() => {
         const session = latest.current.cast;
 
-        if (session?.connected && !autoplayNext) {
+        if (session?.connected && !session.tv.tasting && !autoplayNext) {
             session.trimAfterCurrent();
         }
     }, [autoplayNext]);
@@ -258,8 +264,8 @@ export const useCastItem = ({
             // Busy through the device picker, so the sync above does not start the item from
             // the top while the person is still choosing a TV.
             session.setBusy(true);
-            void session
-                .connect()
+            // Already connected -- to a TV that is tasting -- is no reason to open the picker.
+            void (session.connected ? Promise.resolve(true) : session.connect())
                 .then((ok) => (ok ? load(positionMs) : undefined))
                 .finally(() => session.setBusy(false));
         },
@@ -271,7 +277,7 @@ export const useCastItem = ({
     }
 
     return {
-        active: cast.connected,
+        active: connected,
         deviceName: cast.deviceName,
         blocked,
         message,

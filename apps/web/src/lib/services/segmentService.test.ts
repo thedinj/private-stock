@@ -27,6 +27,7 @@ const file: ResolvedFile = {
     relPath: "show.mpg",
     kind: "video",
     container: "mpegts",
+    codec: "h264",
     isVariant: false,
     segments: true,
 };

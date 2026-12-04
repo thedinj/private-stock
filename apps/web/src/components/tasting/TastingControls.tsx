@@ -3,6 +3,7 @@
 import { ActionIcon, Popover, SegmentedControl, Stack, Text, Tooltip } from "@mantine/core";
 
 import {
+    CastGlyph,
     CloseGlyph,
     FullscreenGlyph,
     MutedGlyph,
@@ -53,6 +54,11 @@ interface TastingControlsProps {
     onClose: () => void;
     /** The pointer is over a pill, which holds the controls up. */
     onPointerOnControls: (on: boolean) => void;
+    /**
+     * Tasting on a TV (§14g, "On a TV"), where one can be reached: whether it is, what the
+     * control says, and what it does -- start it, or stop casting. Null where there is no TV.
+     */
+    cast: { active: boolean; label: string; onCast: () => void } | null;
 }
 
 export const TastingControls: React.FC<TastingControlsProps> = ({
@@ -75,6 +81,7 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
     onToggleFullscreen,
     onClose,
     onPointerOnControls,
+    cast,
 }) => {
     const hasItem = itemId !== null;
     const pointer = {
@@ -105,6 +112,20 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
                         <OpenGlyph />
                     </ActionIcon>
                 </Tooltip>
+                {cast && (
+                    <Tooltip label={cast.label} position="bottom">
+                        <ActionIcon
+                            variant={cast.active ? "light" : "subtle"}
+                            color={cast.active ? "brass" : "gray"}
+                            size={44}
+                            aria-label={cast.label}
+                            onClick={cast.onCast}
+                            disabled={!hasItem && !cast.active}
+                        >
+                            <CastGlyph />
+                        </ActionIcon>
+                    </Tooltip>
+                )}
                 <Tooltip
                     label={isFullscreen ? "Leave full screen (F)" : "Full screen (F)"}
                     position="bottom"

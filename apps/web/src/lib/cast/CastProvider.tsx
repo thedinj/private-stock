@@ -45,6 +45,17 @@ export interface TvState {
     muted: boolean;
     /** The item played to its end and the TV stopped there -- the end of a queue, or of one item. */
     finished: boolean;
+    /**
+     * What the TV is playing is a tasting's queue of cut tastes (§14g, "On a TV"), not an item
+     * page's films. From the `customData` sent with it, so a reloaded tab still knows.
+     */
+    tasting: boolean;
+}
+
+/** A few seconds of a film, cut by the server, for a tasting on a TV. */
+export interface TasteCut {
+    startMs: number;
+    lengthMs: number;
 }
 
 /**
@@ -83,6 +94,14 @@ interface CastValue {
     append: (links: CastLink[]) => Promise<void>;
     /** Drop whatever is queued after the item playing. */
     trimAfterCurrent: () => void;
+    /** Replace whatever the TV has with these tastes, round and round. */
+    playTastes: (tastes: Array<{ link: CastLink; cut: TasteCut }>) => Promise<void>;
+    /** Add these tastes to the end of the TV's queue. */
+    appendTastes: (tastes: Array<{ link: CastLink; cut: TasteCut }>) => Promise<void>;
+    /** Move the TV's queue on, or back, by one. */
+    stepQueue: (direction: 1 | -1) => void;
+    /** Drop all but `keep` of what the TV has already played, so a long tasting's queue stays short. */
+    trimPlayed: (keep: number) => void;
     togglePlay: () => void;
     seekTo: (ms: number) => void;
     toggleMute: () => void;
@@ -103,6 +122,7 @@ const IDLE_TV: TvState = {
     durationMs: 0,
     muted: false,
     finished: false,
+    tasting: false,
 };
 
 const emptyBook = (): CastBook => ({
@@ -180,6 +200,37 @@ const PROBE_MISSES = 2;
 /** The media channel: what a TV with nothing loaded is asked on, to see whether it is there. */
 const MEDIA_NAMESPACE = "urn:x-cast:com.google.cast.media";
 
+/**
+ * A taste: the item's stream with `taste=<startMs>-<lengthMs>`, which the server answers with a
+ * short MP4 that ends where the taste does -- the Default Media Receiver has no out point of its
+ * own (§14g, "On a TV").
+ */
+const tasteItemFor = (link: CastLink, cut: TasteCut): chrome.cast.media.QueueItem => {
+    const url = new URL(castUrl(link));
+
+    url.searchParams.set("taste", `${cut.startMs}-${cut.lengthMs}`);
+
+    const info = new chrome.cast.media.MediaInfo(url.href, "video/mp4");
+
+    info.streamType = chrome.cast.media.StreamType.BUFFERED;
+    info.customData = { mediaId: link.mediaId, taste: true };
+
+    const item = new chrome.cast.media.QueueItem(info);
+
+    item.autoplay = true;
+    item.startTime = 0;
+    // Fetched while the one before plays, so the server's cut is made before it is needed.
+    item.preloadTime = Math.min(8, cut.lengthMs / 2000);
+
+    return item;
+};
+
+const isTaste = (info: chrome.cast.media.MediaInfo | null | undefined): boolean => {
+    const data: unknown = info?.customData;
+
+    return Boolean(data && typeof data === "object" && "taste" in data && data.taste === true);
+};
+
 const mediaIdOf = (info: chrome.cast.media.MediaInfo | null | undefined): string | null => {
     const data: unknown = info?.customData;
 
@@ -240,6 +291,7 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         ? {
                               mediaId: mediaIdOf(player.mediaInfo) ?? mediaIdOf(media?.media),
                               loaded,
+                              tasting: isTaste(player.mediaInfo ?? media?.media),
                               playing:
                                   !player.isPaused &&
                                   player.playerState !== chrome.cast.media.PlayerState.IDLE,
@@ -509,6 +561,98 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
         book.current.queuedIds = kept === -1 ? [] : book.current.queuedIds.slice(0, kept + 1);
     }, []);
 
+    const playTastes = useCallback(async (tastes: Array<{ link: CastLink; cut: TasteCut }>) => {
+        const session = cast.framework.CastContext.getInstance().getCurrentSession();
+
+        if (!session) throw new Error("No cast session");
+
+        const request = new chrome.cast.media.QueueLoadRequest(
+            tastes.map(({ link, cut }) => tasteItemFor(link, cut))
+        );
+
+        request.startIndex = 0;
+        // Round and round, as the tasting goes: a phone asleep in a pocket adds nothing, and the
+        // TV carries on through what it has.
+        request.repeatMode = chrome.cast.media.RepeatMode.ALL;
+
+        await call((done, fail) => session.getSessionObj().queueLoad(request, done, fail));
+        book.current = {
+            ...emptyBook(),
+            queuedIds: tastes.map(({ link }) => link.mediaId),
+        };
+    }, []);
+
+    const appendTastes = useCallback(async (tastes: Array<{ link: CastLink; cut: TasteCut }>) => {
+        const media = cast.framework.CastContext.getInstance()
+            .getCurrentSession()
+            ?.getMediaSession();
+
+        if (!media || tastes.length === 0) return;
+
+        const request = new chrome.cast.media.QueueInsertItemsRequest(
+            tastes.map(({ link, cut }) => tasteItemFor(link, cut))
+        );
+
+        await call((done, fail) => media.queueInsertItems(request, done, fail));
+        book.current.queuedIds = [
+            ...book.current.queuedIds,
+            ...tastes.map(({ link }) => link.mediaId),
+        ];
+    }, []);
+
+    const stepQueue = useCallback((direction: 1 | -1) => {
+        const media = cast.framework.CastContext.getInstance()
+            .getCurrentSession()
+            ?.getMediaSession();
+
+        if (!media) return;
+
+        if (direction === 1) {
+            media.queueNext(
+                () => undefined,
+                () => undefined
+            );
+        } else {
+            media.queuePrev(
+                () => undefined,
+                () => undefined
+            );
+        }
+    }, []);
+
+    const trimPlayed = useCallback((keep: number) => {
+        const media = cast.framework.CastContext.getInstance()
+            .getCurrentSession()
+            ?.getMediaSession();
+
+        if (!media) return;
+
+        // Decided from the book, in the order this tab queued them: the TV's own list may be
+        // only the part of the queue around what it is playing.
+        const queued = book.current.queuedIds;
+        const at = queued.indexOf(mediaIdOf(media.media) ?? "");
+
+        if (at - keep <= 0) return;
+
+        const played = new Set(queued.slice(0, at - keep));
+
+        // One at a time, as `trimAfterCurrent` does. An item the TV did not list stays queued
+        // there, and plays again on the next lap: harmless.
+        for (const item of media.items ?? []) {
+            const id = mediaIdOf(item.media);
+
+            if (id !== null && played.has(id)) {
+                media.queueRemoveItem(
+                    item.itemId,
+                    () => undefined,
+                    () => undefined
+                );
+            }
+        }
+
+        book.current.queuedIds = queued.slice(at - keep);
+    }, []);
+
     const takeLostPosition = useCallback(() => {
         const lost = lostRef.current;
 
@@ -548,6 +692,10 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
             play,
             append,
             trimAfterCurrent,
+            playTastes,
+            appendTastes,
+            stepQueue,
+            trimPlayed,
             togglePlay,
             seekTo,
             toggleMute,
@@ -565,6 +713,10 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
             play,
             append,
             trimAfterCurrent,
+            playTastes,
+            appendTastes,
+            stepQueue,
+            trimPlayed,
             togglePlay,
             seekTo,
             toggleMute,

@@ -5,7 +5,7 @@ import { Button, Loader, Stack, Text } from "@mantine/core";
 
 import { domainTailMs, type MediaListItem } from "@private-stock/core";
 
-import { PlayGlyph } from "@/components/media/Glyph";
+import { CastGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { StillSlots } from "@/components/media/StillSlots";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import {
@@ -17,9 +17,10 @@ import { getActiveDomain } from "@/lib/activeDomain";
 import { useItemWarming, useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import { type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
+import { tasteCut } from "@/lib/tasting/castTastes";
 import { readTastingPosition, saveTastingPosition } from "@/lib/tasting/restore";
 import { pickRoomSegment, type Segment, segmentAt, segmentProgress } from "@/lib/tasting/segment";
-import { seek, type Cursor, type Seek } from "@/lib/tasting/sequence";
+import { seek, type Cursor, type Position, type Seek } from "@/lib/tasting/sequence";
 import { stageTargets } from "@/lib/tasting/targets";
 import { isTypingTarget } from "@/lib/typingTarget";
 import { useDismissableIdleControls } from "@/lib/useIdleControls";
@@ -29,6 +30,7 @@ import { usePictureTap } from "@/lib/useWakingTap";
 import { mayWarmNextItem } from "@/lib/videoWarming";
 
 import { TastingControls } from "./TastingControls";
+import { useTastingCast } from "./useTastingCast";
 import { useTastingPages } from "./useTastingPages";
 
 import classes from "./Tasting.module.scss";
@@ -261,6 +263,49 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
 
     const upcomingReservation = upcoming?.kind === "video" ? reserve(upcoming) : null;
 
+    // --- On a TV (§14g, "On a TV") ---
+
+    /** A film's taste for the TV: its match in a look's set, a random moment otherwise. */
+    const cutFor = (item: MediaListItem) => {
+        const matchedAt = momentOf(item.id);
+
+        return tasteCut(
+            matchedAt === undefined
+                ? pickRoomSegment(item.durationMs, clipMs, domainTailMs(getActiveDomain()))
+                : segmentAt(item.durationMs, clipMs, matchedAt),
+            clipMs
+        );
+    };
+
+    const followTv = useCallback((position: Position, itemId: string) => {
+        setCursor((previous) => ({
+            value: { kind: "anchor", page: position.page, itemId },
+            nonce: (previous?.nonce ?? 0) + 1,
+        }));
+    }, []);
+
+    const tv = useTastingCast({
+        current,
+        pages,
+        failed,
+        ensure,
+        cutFor,
+        follow: followTv,
+    });
+    const onTv = tv?.active ?? false;
+    const wasOnTv = useRef(false);
+
+    /**
+     * A tasting that leaves the TV -- stopped here, from the TV's remote, or the TV gone -- carries
+     * on here from the item the TV was on, held: a show starting with sound on its own is the
+     * surprise a stop does not ask for.
+     */
+    useEffect(() => {
+        if (wasOnTv.current && !onTv) setHeld(true);
+
+        wasOnTv.current = onTv;
+    }, [onTv]);
+
     /**
      * Stepping. A step is a new cursor, so it is a new arrival even at the same item -- a set
      * of one plays a fresh moment of itself each time round.
@@ -324,7 +369,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     const photoOnStage = current?.item.kind === "image";
     const dwell = useStillDwell({
         arrivalKey: serial ?? "",
-        dwellMs: photoOnStage && visit ? visit.holdMs : null,
+        dwellMs: photoOnStage && visit && !onTv ? visit.holdMs : null,
         held,
         onEnded: () => finished(serial),
     });
@@ -451,7 +496,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
      * count rather than adding to it.
      */
     useEffect(() => {
-        if (!current || held) return;
+        if (!current || held || onTv) return;
 
         const id = current.item.id;
         let lastPosition = positionRef.current;
@@ -474,14 +519,15 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         }, 1_000);
 
         return () => clearInterval(timer);
-    }, [current, held, giveUp]);
+    }, [current, held, onTv, giveUp]);
 
     // --- Controls ---
 
     const [pointerOnControls, setPointerOnControls] = useState(false);
     const holdControls = useCallback(
-        () => held || lengthsOpen || pointerOnControls || !current,
-        [held, lengthsOpen, pointerOnControls, current]
+        // On a TV the controls are the remote, and stay up.
+        () => held || lengthsOpen || pointerOnControls || !current || onTv,
+        [held, lengthsOpen, pointerOnControls, current, onTv]
     );
     const { idle, dismiss: dismissControls } = useDismissableIdleControls(true, holdControls);
 
@@ -489,6 +535,11 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         setRefused(false);
         setHeld((value) => !value);
     }, []);
+
+    /** The transport, which drives the TV while the tasting is on one. */
+    const playPause = onTv && tv ? tv.togglePlay : togglePlay;
+    const move = (direction: 1 | -1) => (onTv && tv ? tv.step(direction) : step(direction));
+    const toggleMute = () => (onTv && tv ? tv.toggleMute() : setMuted(!muted));
 
     const openItem = useCallback(() => {
         if (!current) return;
@@ -509,18 +560,27 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
          * warmed, and the viewer is navigated to with its details in hand. The show plays on
          * meanwhile; the item opened is the one on screen when it was asked for.
          */
-        open({
-            id: current.item.id,
-            href: `/media/${encodeURIComponent(current.item.id)}`,
-            marker: stageRef.current,
-            picture: current.item.coverUrl,
-        });
-    }, [current, filter, open]);
+        const go = () =>
+            open({
+                id: current.item.id,
+                href: `/media/${encodeURIComponent(current.item.id)}`,
+                marker: stageRef.current,
+                picture: current.item.coverUrl,
+            });
+
+        // On a TV, the TV goes too: the whole film from the moment the taste was at, and the
+        // item page arrives agreed with it.
+        if (onTv && tv) {
+            void tv.playWhole(current.item.id).then(go);
+        } else {
+            go();
+        }
+    }, [current, filter, open, onTv, tv]);
 
     // Read from the key handler, which is bound once.
-    const keys = useRef({ step, togglePlay, openItem, toggleFullscreen, onExit, setMuted, muted });
+    const keys = useRef({ move, playPause, openItem, toggleFullscreen, onExit, toggleMute });
 
-    keys.current = { step, togglePlay, openItem, toggleFullscreen, onExit, setMuted, muted };
+    keys.current = { move, playPause, openItem, toggleFullscreen, onExit, toggleMute };
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
@@ -533,20 +593,20 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
             switch (event.key) {
                 case " ":
                     event.preventDefault();
-                    act.togglePlay();
+                    act.playPause();
                     break;
                 case "ArrowRight":
                 case "n":
                     event.preventDefault();
-                    act.step(1);
+                    act.move(1);
                     break;
                 case "ArrowLeft":
                 case "p":
                     event.preventDefault();
-                    act.step(-1);
+                    act.move(-1);
                     break;
                 case "m":
-                    act.setMuted(!act.muted);
+                    act.toggleMute();
                     break;
                 case "o":
                     act.openItem();
@@ -595,7 +655,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
 
         if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
             swiped.current = true;
-            step(dx < 0 ? 1 : -1);
+            move(dx < 0 ? 1 : -1);
         }
     };
 
@@ -605,7 +665,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         // A swipe has already done its work. What the tap recorded is overwritten by the next one.
         if (swiped.current || !current) return;
 
-        pictureTap.tap(togglePlay);
+        pictureTap.tap(playPause);
     };
 
     // --- What is on screen ---
@@ -624,7 +684,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
             onClick={onClick}
         >
             <div className={classes.layer} data-live={videoLayer?.live || undefined}>
-                {videoLayer && (
+                {videoLayer && !onTv && (
                     <VideoPlayer
                         bare
                         warmSource="tasting"
@@ -656,7 +716,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
             </div>
 
             <div className={classes.layer} data-live={photoLayer?.live || undefined}>
-                {photoLayer && (
+                {photoLayer && !onTv && (
                     <StillSlots
                         warmSource="tasting-still"
                         cued={!photoLayer.live}
@@ -671,7 +731,34 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                 )}
             </div>
 
-            {current && (
+            {onTv && tv && (
+                <div className={classes.castCover}>
+                    {current?.item.coverUrl && (
+                        // The cover the grid already fetched, as the stills are (§14).
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={current.item.coverUrl} alt="" />
+                    )}
+                    <CastGlyph size={36} />
+                    <Text size="sm">{tv.message ?? `Tasting on ${tv.deviceName ?? "the TV"}`}</Text>
+                </div>
+            )}
+
+            {tv?.message && !onTv && (
+                <Text size="sm" className={classes.castNote}>
+                    {tv.message}
+                </Text>
+            )}
+
+            {current && onTv && tv && (
+                <div className={classes.progress} aria-hidden>
+                    <div
+                        className={classes.progressFill}
+                        style={{ transform: `scaleX(${tv.progress})` }}
+                    />
+                </div>
+            )}
+
+            {current && !onTv && (
                 <div className={classes.progress} aria-hidden>
                     {videoOnStage ? (
                         <div ref={progressRef} className={classes.progressFill} />
@@ -713,7 +800,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                 </div>
             )}
 
-            {refused && held && current && (
+            {refused && held && current && !onTv && (
                 <button
                     type="button"
                     className={classes.start}
@@ -729,8 +816,8 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
 
             <TastingControls
                 title={current?.item.title ?? null}
-                held={held}
-                muted={muted}
+                held={onTv && tv ? !tv.playing : held}
+                muted={onTv && tv ? tv.muted : muted}
                 itemId={current?.item.id ?? null}
                 isFullscreen={isFullscreen}
                 clipSeconds={clipSeconds}
@@ -739,14 +826,25 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                 onLengthsOpen={setLengthsOpen}
                 onClipSeconds={setClipSeconds}
                 onPhotoSeconds={setPhotoSeconds}
-                onTogglePlay={togglePlay}
-                onPrevious={() => step(-1)}
-                onNext={() => step(1)}
-                onToggleMute={() => setMuted(!muted)}
+                onTogglePlay={playPause}
+                onPrevious={() => move(-1)}
+                onNext={() => move(1)}
+                onToggleMute={toggleMute}
                 onOpen={openItem}
                 onToggleFullscreen={toggleFullscreen}
                 onClose={onExit}
                 onPointerOnControls={setPointerOnControls}
+                cast={
+                    tv
+                        ? {
+                              active: onTv,
+                              label: onTv
+                                  ? `Stop casting to ${tv.deviceName ?? "the TV"}`
+                                  : "Taste on a TV",
+                              onCast: onTv ? tv.stop : tv.start,
+                          }
+                        : null
+                }
             />
         </div>
     );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { frameArgs } from "./ffmpeg.js";
+import { frameArgs, tasteArgs } from "./ffmpeg.js";
 
 /**
  * The frame arguments, which two processes now share (§13).
@@ -105,5 +105,32 @@ describe("frames for recognition", () => {
         });
 
         expect(args[args.indexOf("-vf") + 1]).not.toContain("eq=");
+    });
+});
+
+describe("tasteArgs", () => {
+    it("seeks before opening the input and copies rather than encodes", () => {
+        const args = tasteArgs("/media/film.mkv", "/data/tastes/x.mp4", {
+            startMs: 754_250,
+            lengthMs: 10_000,
+            codec: "h264",
+        });
+
+        expect(args.indexOf("-ss")).toBeLessThan(args.indexOf("-i"));
+        expect(args[args.indexOf("-ss") + 1]).toBe("754.250");
+        expect(args[args.indexOf("-t") + 1]).toBe("10.000");
+        expect(args[args.indexOf("-c") + 1]).toBe("copy");
+        expect(args).not.toContain("-tag:v");
+        expect(args.at(-1)).toBe("/data/tastes/x.mp4");
+    });
+
+    it("tags HEVC as hvc1", () => {
+        const args = tasteArgs("/in.mkv", "/out.mp4", {
+            startMs: 0,
+            lengthMs: 5000,
+            codec: "HEVC",
+        });
+
+        expect(args[args.indexOf("-tag:v") + 1]).toBe("hvc1");
     });
 });

@@ -36,6 +36,7 @@ import { PLAY_REFUSED_EVENT, useWarmReport, videoProbe } from "@/lib/useWarmRepo
 import type { WarmGate, WarmSource } from "@/lib/warmMonitor";
 
 import {
+    CastGlyph,
     CheckGlyph,
     CloseGlyph,
     FullscreenGlyph,
@@ -321,19 +322,6 @@ interface VideoPlayerProps {
      */
     caption?: StageCaptionContent | null;
 }
-
-/**
- * Cast: a screen with the waves of a signal reaching its corner -- the mark every Cast sender
- * uses, so it is recognised without a label.
- */
-const CastGlyph: React.FC<{ size?: number }> = ({ size }) => (
-    <Glyph size={size}>
-        <path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
-        <path d="M3 12a8 8 0 0 1 8 8" />
-        <path d="M3 16a4 4 0 0 1 4 4" />
-        <path d="M3 20h.01" />
-    </Glyph>
-);
 
 /** Playback rates the speed control offers. The hotkeys can reach anything between. */
 const ReplayGlyph = () => (

@@ -93,6 +93,19 @@ export const NextGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/**
+ * Cast: a screen with the waves of a signal reaching its corner -- the mark every Cast sender
+ * uses, so it is recognised without a label.
+ */
+export const CastGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
+        <path d="M3 12a8 8 0 0 1 8 8" />
+        <path d="M3 16a4 4 0 0 1 4 4" />
+        <path d="M3 20h.01" />
+    </Glyph>
+);
+
 /** Out of the show and into the item: a box with an arrow leaving it. */
 export const OpenGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

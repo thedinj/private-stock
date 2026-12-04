@@ -135,6 +135,60 @@ export const frameArgs = (
     ];
 };
 
+/** A taste that takes longer than this to cut means a broken file, not a slow one. */
+export const TASTE_TIMEOUT_MS = 30_000;
+
+export interface TasteOptions {
+    startMs: number;
+    lengthMs: number;
+    /** The source's video codec as probed, so HEVC can be tagged as MP4 players expect. */
+    codec: string | null;
+}
+
+/**
+ * The ffmpeg arguments that copy a few seconds of `inputPath` into an MP4 of their own: a taste
+ * a TV plays to its end and moves on from (§14g, "On a TV").
+ *
+ * Stream copy, never an encode: the work is a seek and a copy of a few megabytes, which is what
+ * lets it run inside a request. `-ss` before `-i` seeks by the container's index, so the taste
+ * begins at the keyframe at or before `startMs` -- up to a few seconds early, which a random
+ * moment does not mind. One video and one audio stream: subtitles and data streams are what MP4
+ * refuses to carry. `+faststart` puts the index first, so the TV can begin before the end.
+ *
+ * Pure, as `frameArgs` is, so the ordering can be asserted rather than discovered.
+ */
+export const tasteArgs = (
+    inputPath: string,
+    outputPath: string,
+    options: TasteOptions
+): string[] => [
+    "-v",
+    "error",
+    "-y",
+    "-ss",
+    (options.startMs / 1000).toFixed(3),
+    "-i",
+    inputPath,
+    "-t",
+    (options.lengthMs / 1000).toFixed(3),
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0?",
+    "-c",
+    "copy",
+    // HEVC in MP4 is only played as `hvc1`; ffmpeg's default `hev1` is refused by Apple and some
+    // Android decoders.
+    ...(options.codec?.toLowerCase() === "hevc" ? ["-tag:v", "hvc1"] : []),
+    "-avoid_negative_ts",
+    "make_zero",
+    "-movflags",
+    "+faststart",
+    "-f",
+    "mp4",
+    outputPath,
+];
+
 /**
  * Locating ffmpeg and ffprobe.
  *

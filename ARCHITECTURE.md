@@ -5164,6 +5164,11 @@ one hard timeout, and nothing else. `frameArgs` and the ffmpeg lookup therefore 
 `core/server`, so the worker and the web app cannot disagree about the argument order that
 makes it affordable.
 
+The hwaccel probe (§12b) and a tasting's cut for a TV (§14g, "On a TV") were later admitted on the
+same terms: each a seek and a bounded piece of work -- one second encoded, or a few seconds
+copied without encoding -- with a hard timeout, a ceiling on how many run at once, and a caller
+who is waiting on the answer.
+
 **Capturing and choosing are two presses, not one — except for the first capture.** The
 primitive is the capture; making it the cover is a pointer update on top, and the two have
 completely different costs and lifecycles. So the player captures, and the strip of frames on
@@ -6611,6 +6616,19 @@ session that ends any other way -- the TV's own remote -- leaves it at the TV's 
 Every other call to the TV has a timeout too: the SDK answers neither way when the TV has gone,
 and one load that never settled used to hold the session busy for good, so the page silently
 stopped following the TV.
+
+**A session ended from elsewhere is heard three ways** (2026-12-04). Ending a cast from the TV's
+remote or the phone's notification was not always passed on as a change of cast state, and the
+ask above skipped a TV with nothing loaded -- stopping a cast usually stops its media first -- so
+the bar stayed a remote until the page was reloaded. The session's own update listener and the
+framework's session-state events are heard as well, the state is read again whenever the page is
+shown, and a TV with nothing loaded is asked on the media channel rather than not at all.
+**Play and pause go by whether anything is loaded**, not by whether the TV's item id can be read:
+the id goes missing for a moment now and then, and pause then loaded the item again from the top.
+
+**The tasting casts too** (§14g, "On a TV"), from the same session. Its queue items say so in
+their `customData`, and an item page leaves a TV that is tasting alone: it plays here, and Cast
+replaces the tasting with its item.
 
 Both force the `websafe` variant rather than the original wherever the original failed
 playback assessment — Samsung and Chromecast disagree about HEVC, subtitles, and HLS variants.
@@ -11531,6 +11549,41 @@ a reload — shows one large play button rather than a show silently waiting for
 **Coming back.** Opening an item records the tasting's page and item; the viewer rewrites it
 with the item it was last on (`leaveViewer`), and the tasting resumes there, playing. Entering
 from the library forgets it and starts at the beginning.
+
+### On a TV
+
+The tasting casts (2026-12-04), from a Cast control in its own top pill -- nowhere else. **Films
+only**: a picture in a TV's queue never ends, so the TV's tasting passes the photographs by.
+
+**Each taste is a file of its own.** The Default Media Receiver plays a URL from a start time and
+has no out point: told one per queue item (`playbackDuration`) it echoed it back and played
+straight on, on the TV this was built for. The page cannot stop it either -- the whole point is a
+phone asleep in a pocket, and a hidden page's timers are throttled. So the server cuts the taste:
+the stream route with `taste=<startMs>-<lengthMs>` answers with a short MP4 copied out of the
+file the TV would be given (`lib/services/tasteService.ts`), which the TV plays to its end and
+moves on from. On the stream route rather than one of its own because the cast port passes that
+path and no other (§11). A cut is a stream copy, never an encode -- `-ss` before `-i`, so it
+starts at the keyframe at or before the moment -- with a hard timeout, two at a time and a short
+wait for a third; the queue items carry a `preloadTime`, so the TV asks for the next cut while
+the current one plays. Starts are whole seconds and lengths the tasting's own, so the cache under
+`dataDir/tastes` is keyed by a small set of names; it holds half a gigabyte, least recently used
+first, and its names carry the source's size and mtime. A custom receiver was the alternative and
+was rejected: a receiver page of our own must be served over HTTPS the TV trusts, which is the
+problem the plain-HTTP cast port exists to avoid.
+
+**The queue goes round.** It is built as the item page's is (§11) -- a batch of twenty, topped up
+below forty ahead whenever the page is awake -- from the tasting's walk (`lib/tasting/castTastes.ts`),
+and played with repeat-all, so a sleeping phone's TV goes round what it has. As it is topped up,
+all but the last three played are dropped, and come round again at the tail with a fresh moment;
+a set smaller than a queue is queued once and loops.
+
+**The phone is the remote.** The stage plays nothing while the TV tastes: the item the TV is on,
+dimmed, under the TV's name, with the TV's progress along the bottom. Hold, previous, next and
+mute drive the TV, and the stage follows the TV's item, so the title is its. **Open hands the TV
+the whole film** from the moment the taste had reached, and the item page arrives agreed with it.
+Closing the tasting leaves the TV tasting, as leaving an item page leaves the TV playing; a
+tasting that leaves the TV carries on here, held, from the TV's item. Nothing is written, as
+nothing is when it plays here.
 
 **Known limits.** A background tab may overrun a segment, since the out point is watched by the
 page. On a phone every join is cold.

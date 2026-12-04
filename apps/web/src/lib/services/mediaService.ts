@@ -617,6 +617,8 @@ export interface ResolvedFile {
     relPath: string;
     kind: "image" | "video";
     container: string | null;
+    /** The video codec of these bytes, as probed: what a taste cut from them is tagged by. */
+    codec: string | null;
     /** Whether these bytes are the web-safe rendition rather than the original. */
     isVariant: boolean;
     /**
@@ -711,6 +713,7 @@ export const resolveMediaFile = async (
                         relPath: variant.relPath,
                         kind: row.kind,
                         container: "mp4",
+                        codec: "h264",
                         isVariant: true,
                         segments: false,
                     };
@@ -771,6 +774,7 @@ export const resolveMediaFile = async (
         relPath: row.relPath,
         kind: row.kind,
         container: row.container,
+        codec: row.codec,
         isVariant: false,
         segments: !options.original && plan.source === "segments",
     };

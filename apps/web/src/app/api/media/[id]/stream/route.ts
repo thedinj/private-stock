@@ -1,7 +1,12 @@
 import { createReadStream } from "node:fs";
 
 import { markActive } from "@/lib/activity";
-import { corsHeadersFor, requireMediaAuth, type MediaAuthVia } from "@/lib/auth/withAuth";
+import {
+    corsHeadersFor,
+    requireMediaAuth,
+    type AuthContext,
+    type MediaAuthVia,
+} from "@/lib/auth/withAuth";
 import { parseRange, STREAM_CHUNK_BYTES } from "@/lib/byteRange";
 import { contentTypeFor, PLAYLIST_TYPE } from "@/lib/contentTypes";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
@@ -9,6 +14,7 @@ import { toWebStream } from "@/lib/fileStream";
 import { fileEtag, isNotModified, lastModified, rangeStillValid } from "@/lib/httpValidators";
 import { resolveMediaFile, type ResolvedFile } from "@/lib/services/mediaService";
 import { segmentPlaylist } from "@/lib/services/segmentService";
+import { parseTaste, tasteFile } from "@/lib/services/tasteService";
 import { traceStream } from "@/lib/streamTrace";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
@@ -45,7 +51,30 @@ export const fetchCache = "force-no-store";
  * route. This address is "what this browser should play", which was already more than one file
  * -- the original or a rendition -- and the player keeps not knowing which. `?raw=1` is the
  * stored file's bytes whatever else exists, which is also what a player outside the browser wants.
+ *
+ * **`?taste=<startMs>-<lengthMs>` answers with a few seconds of the film instead** (§14g, "On a
+ * TV"): a short MP4 cut from it, which a TV plays to its end and moves on from. On this route
+ * rather than one of its own because the cast port (docker/Caddyfile) passes this path and no
+ * other, and a taste is one more answer to "what should this device play".
  */
+
+/** The file this request is for: a taste of the item, or the item as it plays. */
+const fileFor = async (
+    request: Request,
+    id: string,
+    auth: AuthContext,
+    via: MediaAuthVia
+): Promise<ResolvedFile> => {
+    const params = new URL(request.url).searchParams;
+    const taste = parseTaste(params.get("taste"));
+
+    return taste
+        ? tasteFile(id, auth, taste)
+        : resolveMediaFile(id, auth, {
+              requireCastReady: via === "token",
+              original: params.get("raw") === "1",
+          });
+};
 
 /**
  * The playlist for a file that plays as segments, or null to serve its bytes.
@@ -113,10 +142,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         // Watching is using the site, the TV included: background work stands aside (§7c).
         markActive();
 
-        const file = await resolveMediaFile(id, auth, {
-            requireCastReady: via === "token",
-            original: new URL(request.url).searchParams.get("raw") === "1",
-        });
+        const file = await fileFor(request, id, auth, via);
         const playlist = playlistFor(request, id, file, via);
 
         if (playlist) {
@@ -204,10 +230,7 @@ export async function HEAD(request: Request, context: { params: Promise<{ id: st
     try {
         const { id } = await context.params;
         const { auth, via } = await requireMediaAuth(request, id);
-        const file = await resolveMediaFile(id, auth, {
-            requireCastReady: via === "token",
-            original: new URL(request.url).searchParams.get("raw") === "1",
-        });
+        const file = await fileFor(request, id, auth, via);
         const playlist = playlistFor(request, id, file, via);
 
         if (playlist) {

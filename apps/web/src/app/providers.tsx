@@ -13,6 +13,7 @@ import { DomainGate } from "@/components/shell/DomainGate";
 import { RoomCheck } from "@/components/shell/RoomCheck";
 import { ScreenLockProvider } from "@/components/shell/ScreenLock";
 import { AuthProvider } from "@/lib/api/AuthProvider";
+import { CastProvider } from "@/lib/cast/CastProvider";
 import { getActiveDomain } from "@/lib/activeDomain";
 import { roomThemes } from "@/theme";
 
@@ -133,7 +134,12 @@ export const Providers: React.FC<{ children: React.ReactNode }> = ({ children })
                             before the gate is reached, so a fallback into a guarded room
                             still meets it. */}
                         <RoomCheck>
-                            <DomainGate>{children}</DomainGate>
+                            <DomainGate>
+                                {/* Here rather than on the item page or in the app shell, so a
+                                    cast survives Next and Prev moving to another item, and the
+                                    tasting outside the shell shares it (§11, §14g). */}
+                                <CastProvider>{children}</CastProvider>
+                            </DomainGate>
                         </RoomCheck>
                     </ScreenLockProvider>
                     {/* Here rather than in the app shell, so it is over the tasting too. */}
