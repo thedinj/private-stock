@@ -15,6 +15,7 @@ import { api } from "./api/client";
 import { PAGE_SIZE, effectiveSort, parseView, viewToRequestParams } from "./libraryQuery";
 import { parsePlaylistView, playlistIdFromPath } from "./playlistView";
 import { pathOf, readShelf, type Carried } from "./returnTo";
+import { useScreen } from "./useScreen";
 import {
     adjacentPagesNeeded,
     detourNeighbours,
@@ -400,13 +401,19 @@ export const useViewerSequence = (
      * render. The address changes under a standing viewer only when the viewer means it to: a
      * private screening putting a new set behind the video playing (§14h).
      */
-    const parsed = useRef<{ returnTo: string | null; set: ViewerSet | null }>({
+    const parsed = useRef<{ returnTo: string | null; screen: string; set: ViewerSet | null }>({
         returnTo: null,
+        screen: "",
         set: null,
     });
+    /**
+     * And by the screen as held: a set filtered to "Fits screen" is a different set once the
+     * screen is turned (§14h), and its request is built for the screen when it is parsed.
+     */
+    const screen = useScreen();
 
-    if (parsed.current.returnTo !== returnTo) {
-        parsed.current = { returnTo, set: returnTo ? parseSet(returnTo) : null };
+    if (parsed.current.returnTo !== returnTo || parsed.current.screen !== screen) {
+        parsed.current = { returnTo, screen, set: returnTo ? parseSet(returnTo) : null };
     }
 
     const set = parsed.current.set;

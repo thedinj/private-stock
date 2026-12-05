@@ -10728,8 +10728,8 @@ is parsed.
 something a person can read and edit; `?minDuration=60000` is something they get wrong. The
 conversion happens in the one function that builds the SQL.
 
-Plus three that are not ranges: `orientation` (landscape, portrait, square), `animated` for
-stills, and `maxRating` to close the rating band.
+Plus three that are not ranges: `orientation` (landscape, portrait, square, or **fits screen**
+-- §14h), `animated` for stills, and `maxRating` to close the rating band.
 
 No schema change. Everything above is already on `Media`, `listSize` included.
 
@@ -11608,9 +11608,10 @@ page. On a phone every join is cold.
 
 ## 14h. Private screening
 
-One press from anywhere in the shell to something playing: the room's videos, freshly shuffled,
-opened at the first one in the viewer, full screen. It is exactly the Videos tab, Shuffle and
-Play › From the top -- a shortcut to a path that already existed, not a new mode (2026-11-10).
+One press from anywhere in the shell to something playing: the room's videos that fit the
+screen, freshly shuffled, opened at the first one in the viewer, full screen. It is exactly the
+Videos tab, Orientation › Fits screen, Shuffle and Play › From the top -- a shortcut to a path
+that already existed, not a new mode (2026-11-10).
 
 - **The viewer, not the tasting or the showcase.** It is a film from the beginning, with the set
   behind it, so `n` is the next random one and everything the viewer does still works.
@@ -11618,36 +11619,36 @@ Play › From the top -- a shortcut to a path that already existed, not a new mo
   pressed on: a button whose meaning changed with the page would stop being one press. Play on a
   filtered set is the Play menu's job.
 - **Only what fills the screen as it is held** (2026-11-10). The wrong way up plays full screen
-  as a strip between black bars, so a deal keeps to `fits` -- the window's orientation from
-  `matchMedia`, read at the press, or square, which fits both -- on every device, monitors
-  included. It follows the screen, not the page, so the press still means one thing. `fits` is
-  its own query field rather than `orientation` with two values: it asks whether a picture fills
-  a screen, not which way up it is. It is in the address like any filter, so the grid Back lands
-  on shows it as a chip.
-- **Turning the screen** (2026-11-20). The screening follows the screen, not just the press: it
-  read the way up once, so a tablet turned mid-screening kept dealing the old way up until the
-  next press. Now the set behind the viewer is made to agree with the screen when it is turned
-  and has settled (700 ms, so a wobble on a lap is not a turn), on each arrival in case a turn
-  fell between items, and when "Fits" is pressed. Agreeing never stops a video that suits the
-  new set: the new set -- a fresh shuffle -- is put behind it and it plays on, **carried**: it
-  stands before the new set's top, so Next is that set's first item (`rememberCarried`, beside
-  the return address like the shelf, so a reload keeps it). Only a video the wrong way up for a
-  screen just turned is moved on from, to the first that fits, since that is what the turn
-  asked for. Rejected: one unfiltered set, skipping what does not fit while advancing. The
-  viewer holds ids, not sizes, so every skip is a lookup -- dozens in a room mostly one way up
-  -- and the up-next strip, the warmed next video, Previous and the count would all show
-  videos that are then skipped; a filtered set keeps all of them honest for nothing.
-- **Nothing that fits is the whole room**, not an empty one: a room whose videos are all one
-  way up, like the Game Room, plays everything on a screen held the other way.
-- **"Fits" is the room's choice, set from the viewer.** A toggle on the player's bar during a
-  screening (on the bar so it is there in full screen) turns the rule off or on and puts the
-  matching set behind the video at once -- which plays on unless it is the wrong way up for the
-  new set (above). It used to deal again on every press, stopping a video that already fit. Its icon is the screen as it is held, tall or wide, ticked while on, so it says what
-  "fits" is measured against without a tooltip a phone cannot show. The caption was "This way
-  up" first, which was long for the bar and read as an instruction. Remembered per room in this browser (`roomKey`), like the reel target -- losing
-  it costs a tap -- and on until a room is told otherwise. In the viewer rather than in a setting
-  because the bars are noticed there, and a room that has no use for it never gives anyone a
-  reason to touch it.
+  as a strip between black bars, so a deal keeps to what fits: the window's orientation from
+  `matchMedia`, or square, which fits both -- on every device, monitors included. It follows
+  the screen, not the page, so the press still means one thing.
+- **"Fits screen" is an Orientation choice like any other** (2026-12-05). It began as a
+  screening's own: a `fits` field in the address set from the window at the press, a "Fits"
+  toggle on the player's bar, an on/off remembered per room, and a fallback to the whole room
+  when nothing fit. Now it is the fourth Orientation choice in the filter panel, beside
+  Landscape, Portrait and Square, and the screening is a shortcut to it -- Videos, Orientation ›
+  Fits screen, Shuffle, Play › From the top. The toggle, the room memory and the fallback went
+  with it: if nothing fits, nothing fits, as with any filter.
+    - **The address holds the choice, not a direction**: `?orientation=fits`.
+      `viewToRequestParams` turns it into the server's `fits=landscape|portrait` (that way up
+      or square) from the screen as held when the request is built (`lib/screenFit.ts`), so the
+      server never hears "fits" as a way up, and the address need not change when the screen
+      turns. An older address's `fits=<way up>` reads as Fits screen.
+    - **Saved filters** store the direction it resolved to when saved -- a stored query is the
+      server's -- and open as Fits screen again, on whichever screen opens them. Advanced
+      filter groups do not offer it: a rule is evaluated by the server, which has no screen.
+- **Turning the screen** (2026-11-20; simpler 2026-12-05). A turn, once settled (700 ms, so a
+  wobble on a lap is not a turn), is a different set wherever Fits screen is on: the grid and
+  the viewer's set rebuild their requests for the screen as held now (`useScreen` (`lib/useScreen.ts`)). In the
+  viewer the item on screen may not be in the new set. A video that suits it plays on,
+  **carried**: it stands before the new set's top, so Next is that set's first item
+  (`rememberCarried`, beside the return address like the shelf, so a reload keeps it). A video
+  the wrong way up for the turned screen is moved on from, to the first that fits, since that
+  is what the turn asked for (`useFitsFollowsScreen`). Rejected: one unfiltered set, skipping
+  what does not fit while advancing. The viewer holds ids, not sizes, so every skip is a lookup
+  -- dozens in a room mostly one way up -- and the up-next strip, the warmed next video,
+  Previous and the count would all show videos that are then skipped; a filtered set keeps all
+  of them honest for nothing.
 - **A new seed every press** (`newShuffleSeed`), recorded in the address the viewer returns to,
   so Back lands on that shuffle's grid. Pressed in the viewer it deals again without leaving,
   and replaces the item in the history rather than adding to it, as stepping does: pushed, each
@@ -11665,11 +11666,8 @@ Play › From the top -- a shortcut to a path that already existed, not a new mo
 
 ### Not yet
 
-- **A long press on the projector** (right-click on a desktop) opening a menu of the two, as a
-  shortcut to the chip. A menu rather than starting anything, because full screen needs the
-  press itself and a timer firing is not one.
-- **Upright phone video is filed as landscape**, which `fits` inherits and the Orientation
-  filter already gets wrong. `probe.ts` stores the coded frame size and ignores the
+- **Upright phone video is filed as landscape**, which Fits screen and the rest of the
+  Orientation filter get wrong. `probe.ts` stores the coded frame size and ignores the
   rotation in the stream's display matrix, so a 1920×1080 frame tagged 90° is landscape in the
   catalogue. The fix is to swap width and height for ±90° and re-probe the videos.
 

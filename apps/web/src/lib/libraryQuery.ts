@@ -13,6 +13,8 @@ import {
     type SortDirection,
 } from "@private-stock/core";
 
+import { currentScreen } from "./screenFit";
+
 /**
  * How many items a page of the library holds.
  *
@@ -138,13 +140,12 @@ export interface LibraryView {
      * and collapsing the two would make the control unable to express its own lower end.
      */
     measures: MeasureRanges;
-    /** Which way up the picture is, or null for any. */
-    orientation: Orientation | null;
     /**
-     * What fills a screen held this way up: that orientation or square (§14h). Set by a private
-     * screening from the window, and shown on the grid it returns to like any other filter.
+     * Which way up the picture is, or null for any. "fits" is what fills the screen as it is
+     * held -- its way up, or square (§14h) -- resolved to a direction only when a request is built
+     * (`viewToRequestParams`), so the address follows the screen rather than the moment it was set.
      */
-    fits: ScreenFit | null;
+    orientation: OrientationFilter | null;
     /** Moving stills, still stills, or don't care. Images only. */
     animated: "yes" | "no" | null;
     /**
@@ -208,11 +209,8 @@ export type MeasureRanges = Record<Measure, { min: number | null; max: number | 
 
 export type Orientation = "landscape" | "portrait" | "square";
 
-/** Which way up a screen is. A square picture fits both. */
-export type ScreenFit = "landscape" | "portrait";
-
-const isScreenFit = (value: string | null): value is ScreenFit =>
-    value === "landscape" || value === "portrait";
+/** The Orientation filter's choices: a way up, or whatever fills the screen as it is held. */
+export type OrientationFilter = Orientation | "fits";
 
 /**
  * The two dates the library can be filtered by (§14e "Dates"): when the item was added and when
@@ -327,7 +325,6 @@ export const DEFAULT_VIEW: LibraryView = {
     maxRating: null,
     measures: NO_MEASURES,
     orientation: null,
-    fits: null,
     animated: null,
     dates: NO_DATES,
     mode: "room",
@@ -350,8 +347,8 @@ const isDirection = (value: string | null): value is SortDirection =>
 const isMode = (value: string | null): value is LibraryMode =>
     value !== null && (MODES as string[]).includes(value);
 
-const isOrientation = (value: string | null): value is Orientation =>
-    value === "landscape" || value === "portrait" || value === "square";
+const isOrientation = (value: string | null): value is OrientationFilter =>
+    value === "landscape" || value === "portrait" || value === "square" || value === "fits";
 
 const idList = (value: string | null): string[] =>
     (value ?? "")
@@ -428,8 +425,13 @@ export const parseView = (params: URLSearchParams): LibraryView => {
                 },
             ])
         ) as MeasureRanges,
-        orientation: isOrientation(rawOrientation) ? rawOrientation : null,
-        fits: isScreenFit(params.get("fits")) ? (params.get("fits") as ScreenFit) : null,
+        // `fits=<way up>` is an older address -- a screening's from before "Fits screen" was an
+        // Orientation choice -- and reads as the choice it became.
+        orientation: isOrientation(rawOrientation)
+            ? rawOrientation
+            : params.has("fits")
+              ? "fits"
+              : null,
         animated:
             params.get("animated") === "yes"
                 ? "yes"
@@ -507,7 +509,6 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     }
 
     if (view.orientation) params.set("orientation", view.orientation);
-    if (view.fits) params.set("fits", view.fits);
     if (view.animated) params.set("animated", view.animated);
 
     for (const axis of DATE_AXES) {
@@ -574,6 +575,13 @@ export const viewToRequestParams = (view: LibraryView): URLSearchParams => {
     // its owner's ratings, and only the server may decide that (§6) -- without the id, the
     // grid, its count and its facets all silently used the viewer's instead, while the same
     // filter on a home shelf used the owner's. One cache miss is the price of one answer.
+
+    // "Fits screen" is a direction only now, for the screen as it is held (§14h). The server
+    // has its own field for it -- that way up or square -- and never hears "fits" as a way up.
+    if (view.orientation === "fits") {
+        params.delete("orientation");
+        params.set("fits", currentScreen());
+    }
 
     return params;
 };
@@ -656,7 +664,6 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.minRating !== null ||
     view.maxRating !== null ||
     view.orientation !== null ||
-    view.fits !== null ||
     view.animated !== null ||
     (view.kind === "clip" && view.unused) ||
     DATE_AXES.some((axis) => isDateSet(view.dates[axis])) ||
@@ -806,7 +813,6 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     maxRating: null,
     measures: NO_MEASURES,
     orientation: null,
-    fits: null,
     animated: null,
     dates: NO_DATES,
     orVideo: false,
@@ -1002,7 +1008,9 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     }
 
     if (query.orientation) params.set("orientation", query.orientation);
-    if (query.fits) params.set("fits", query.fits);
+    // A stored `fits` was "Fits screen" resolved on the screen it was saved from; opened, it is
+    // "Fits screen" again, on whichever screen opens it.
+    if (query.fits && !query.orientation) params.set("orientation", "fits");
     if (query.animated) params.set("animated", query.animated);
 
     for (const axis of DATE_AXES) {
@@ -1064,7 +1072,6 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         maxRating: parsed.maxRating,
         measures: parsed.measures,
         orientation: parsed.orientation,
-        fits: parsed.fits,
         animated: parsed.animated,
         dates: parsed.dates,
         seed: parsed.seed,

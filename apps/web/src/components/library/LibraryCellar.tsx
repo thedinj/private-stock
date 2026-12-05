@@ -86,6 +86,7 @@ import { useTileStep } from "@/lib/playbackPrefs";
 import { settling } from "@/lib/settling";
 import { tileGridVars } from "@/lib/tileSize";
 import { useFlipGrid } from "@/lib/useFlipGrid";
+import { useScreen } from "@/lib/useScreen";
 import { DIRECTION_LABELS, SORT_LABELS } from "@/lib/sortWords";
 import { SearchInput } from "@/components/SearchInput";
 
@@ -406,7 +407,11 @@ export const LibraryCellar: React.FC = () => {
      * All three must ask the same question or they disagree with each other — a panel offering
      * counts the grid cannot reproduce, or a page count that does not match the pages you can
      * actually reach.
+     *
+     * Built again when a turn of the screen settles: "Fits screen" is the screen's way up, read
+     * as the request is built (§14h), so a turned screen is a different set.
      */
+    useScreen();
     const filterParams = viewToRequestParams({ ...view, sort: effectiveSort(view) });
 
     const fetchPage = (page: number) => fetchLibraryPage(filterParams, page);

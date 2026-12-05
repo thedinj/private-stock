@@ -43,7 +43,7 @@ import {
     type FileFilterRow,
     type LibraryView,
     type Measure,
-    type Orientation,
+    type OrientationFilter,
 } from "@/lib/libraryQuery";
 import { roomRuns } from "@/lib/activeDomain";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
@@ -237,10 +237,15 @@ const leadPick = (
 /** Whether this chip is an alternative to an earlier one: picked, in "any of", and not first. */
 const isAlternative = (lead: string | null, key: string): boolean => lead !== null && lead !== key;
 
-const ORIENTATIONS: { value: Orientation; label: string }[] = [
+/**
+ * "Fits screen" is the screen's way up or square, as the screen is held now and after it is
+ * turned (§14h) -- what plays full screen without bars down the sides.
+ */
+const ORIENTATIONS: { value: OrientationFilter; label: string }[] = [
     { value: "landscape", label: "Landscape" },
     { value: "portrait", label: "Portrait" },
     { value: "square", label: "Square" },
+    { value: "fits", label: "Fits screen" },
 ];
 
 export const FilterPanel: React.FC<FilterPanelProps> = ({

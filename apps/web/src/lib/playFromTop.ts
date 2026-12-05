@@ -55,10 +55,10 @@ export const setAddress = (view: LibraryView, screening: boolean): string => {
  * after its dwell (see `stageDwell`), so skipping ahead to the first video would start somewhere
  * other than the top -- which Showcase and Tasting never do.
  *
- * `screening` marks the address returned to as a private screening's (§14h), and a screening
- * dealt from inside the viewer replaces the item it is leaving rather than adding to the
- * history -- as stepping does -- or Back would walk through every earlier deal instead of
- * leaving. Resolves to whether there was a first item to open.
+ * `screening` marks the address returned to as a private screening's (§14h). Played from
+ * inside the viewer -- a screening dealt there, or a turned screen moving on to what fits --
+ * the item it is leaving is replaced rather than added to the history, as stepping does, or
+ * Back would walk through every earlier deal instead of leaving. Resolves to whether there was a first item to open.
  */
 export const usePlayFromTop = (): ((
     view: LibraryView,
@@ -83,7 +83,7 @@ export const usePlayFromTop = (): ((
         rememberReturnTo(setAddress(view, screening));
 
         const href = withReview(`/media/${encodeURIComponent(target.id)}`, review);
-        const inViewer = screening && window.location.pathname.startsWith("/media/");
+        const inViewer = window.location.pathname.startsWith("/media/");
 
         // Warmed before it goes, like any item opened from a tile (§14, "Waiting").
         openItem({

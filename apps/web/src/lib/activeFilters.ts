@@ -50,6 +50,7 @@ const ORIENTATION_LABELS = {
     landscape: "Landscape",
     portrait: "Portrait",
     square: "Square",
+    fits: "Fits screen",
 } as const;
 
 const withMeasureCleared =
@@ -235,14 +236,6 @@ export const activeFilters = (
             id: "orientation",
             label: ORIENTATION_LABELS[view.orientation],
             clear: (current) => ({ ...current, orientation: null, page: 0 }),
-        });
-    }
-
-    if (view.fits) {
-        filters.push({
-            id: "fits",
-            label: view.fits === "portrait" ? "Fits upright" : "Fits sideways",
-            clear: (current) => ({ ...current, fits: null, page: 0 }),
         });
     }
 

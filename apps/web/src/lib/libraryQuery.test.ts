@@ -103,7 +103,6 @@ describe("parseView", () => {
             maxRating: null,
             measures: NO_MEASURES,
             orientation: null,
-            fits: null,
             animated: null,
             // One end open is "on or after": no `addedTo` in the URL, so none here.
             dates: {
@@ -253,6 +252,32 @@ describe("viewToRequestParams", () => {
 
     it("sends tags as one comma-separated parameter", () => {
         expect(viewToRequestParams(view({ tags: ["a", "b"] })).get("tags")).toBe("a,b");
+    });
+
+    it("sends Fits screen as the screen's way up, never as an orientation (§14h)", () => {
+        // No window under test: the screen reads as landscape.
+        const params = viewToRequestParams(view({ orientation: "fits" }));
+
+        expect(params.get("fits")).toBe("landscape");
+        expect(params.has("orientation")).toBe(false);
+    });
+});
+
+describe("Fits screen in an address", () => {
+    it("keeps the choice, not a direction, so it follows the screen", () => {
+        expect(viewToParams(view({ orientation: "fits" })).get("orientation")).toBe("fits");
+        expect(parseView(new URLSearchParams("orientation=fits")).orientation).toBe("fits");
+    });
+
+    it("reads an older screening's `fits=` as Fits screen", () => {
+        expect(parseView(new URLSearchParams("fits=portrait")).orientation).toBe("fits");
+    });
+
+    it("opens a saved `fits` as Fits screen, on whichever screen opens it", () => {
+        const params = savedQueryToParams({ sort: "addedAt", limit: 60, fits: "portrait" });
+
+        expect(params.get("orientation")).toBe("fits");
+        expect(params.has("fits")).toBe(false);
     });
 });
 

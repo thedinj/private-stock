@@ -310,12 +310,6 @@ interface VideoPlayerProps {
     /** Where somebody captured a still, in ms: pins on the frames shown while casting. */
     captureMarks?: number[];
     /**
-     * A control about the set rather than the item, on its own row at the top of the bar: the
-     * private screening's "Fits" (§14h). On the bar so it is there in fullscreen, where
-     * a screening plays, and goes when the bar does.
-     */
-    setControl?: React.ReactNode;
-    /**
      * What is playing -- its title, who is in it, its tags -- across the top of a full screen
      * while the bar is up (`StageCaption`). Only in full screen: in the page the title is under
      * the picture already.
@@ -459,7 +453,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     menuItems,
     cast = null,
     captureMarks,
-    setControl,
     caption = null,
 }) => {
     /**
@@ -2314,8 +2307,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                         barHoveredRef.current = false;
                     }}
                 >
-                    {setControl && <Group pt={4}>{setControl}</Group>}
-
                     {compact && !casting ? (
                         /* On a phone the time reads off the ends of the scrubber, which leaves the
                            row below it to the targets -- and the contact sheet at its end, since that row

@@ -278,7 +278,8 @@ export const mediaQuerySchema = z.object({
      *
      * Not `orientation` with two values, because it answers a different question -- not "which
      * way up is the picture" but "will it play without bars down the sides" -- and a square
-     * picture is as good on either screen. A private screening sets it from the window.
+     * picture is as good on either screen. The web app's Orientation › "Fits screen" sends it,
+     * resolved from the screen as held when the request is built.
      */
     fits: z.enum(["landscape", "portrait"]).optional(),
 

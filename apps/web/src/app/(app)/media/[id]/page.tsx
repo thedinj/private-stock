@@ -64,7 +64,7 @@ import { useAuth } from "@/lib/api/AuthProvider";
 import { api } from "@/lib/api/client";
 import { BACKGROUND } from "@/lib/api/background";
 import { mediaDetailQuery } from "@/lib/api/media";
-import { DEFAULT_VIEW, SCREENING_PARAM, viewToParams } from "@/lib/libraryQuery";
+import { DEFAULT_VIEW, viewToParams } from "@/lib/libraryQuery";
 import { itemHref } from "@/lib/lookMoment";
 import {
     readLastReviewPass,
@@ -98,7 +98,7 @@ import { useWarmIntent } from "@/lib/warmMonitor";
 import { useStudyRoom } from "@/lib/useStudyRoom";
 import { getActiveDomain, roomRuns } from "@/lib/activeDomain";
 import { usePlaybackPref, useDwellSeconds } from "@/lib/playbackPrefs";
-import { useScreeningFit } from "@/lib/privateScreening";
+import { useFitsFollowsScreen } from "@/lib/privateScreening";
 import { DWELL_CHOICES, dwellMs, snapDwellSeconds, stageMode, stillSource } from "@/lib/stageDwell";
 import {
     ratingAfterPressing,
@@ -109,7 +109,6 @@ import {
 import { useReviewPasses, useSetReviewMark } from "@/lib/api/reviewPasses";
 import { NameReviewPass } from "@/components/media/NameReviewPass";
 import { ReviewControl } from "@/components/media/ReviewControl";
-import { ScreeningFitChip } from "@/components/media/ScreeningFitChip";
 import { TOUCH_TARGET } from "@/theme";
 
 import classes from "@/components/media/PlayerStage.module.scss";
@@ -155,9 +154,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
      * looking. `useState` with an initialiser reads it after hydration, so the server and the
      * client render the same thing.
      *
-     * The one change is the viewer's own: a private screening putting a new set behind the
-     * video on screen when the screen is turned or "Fits" is pressed (§14h). The item is then
-     * carried -- it stands before the new set's top, so Next is its first item.
+     * The one change is the viewer's own: a set filtered to "Fits screen" put behind the video
+     * on screen again when the screen is turned (§14h). The item is then carried -- it stands
+     * before the new set's top, so Next is its first item.
      */
     const [returnTo, setReturnTo] = useState<string | null>(() =>
         typeof window === "undefined" ? null : readReturn()
@@ -174,10 +173,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     /** While casting, the set is held a page ahead, for the TV's queue (§11). */
     const casting = useCast()?.connected ?? false;
     const sequence = useViewerSequence(returnTo, id, carried, casting);
-
-    /** Opened by a private screening (§14h), which offers "Fits" on the bar. */
-    const screening =
-        returnTo !== null && new URLSearchParams(returnTo.split("?")[1] ?? "").has(SCREENING_PARAM);
 
     /**
      * A moment the address names, `?at=<ms>` — how the Captures page opens a video where a
@@ -532,9 +527,8 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         refetchInterval: stageWorkInterval,
     });
 
-    /** "Fits", kept true as the screen is turned (§14h): only for the video on screen. */
-    const screeningFit = useScreeningFit({
-        active: screening,
+    /** "Fits screen", as the screen is turned (§14h): only for the video on screen. */
+    useFitsFollowsScreen({
         returnTo,
         item: data && data.id === id && data.kind === "video" ? data : null,
         carry,
@@ -1468,14 +1462,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             menuItems={stageMenu}
                             cast={castControl}
                             captureMarks={captureMarks}
-                            setControl={
-                                screening ? (
-                                    <ScreeningFitChip
-                                        fit={screeningFit.fit}
-                                        onToggle={screeningFit.toggle}
-                                    />
-                                ) : undefined
-                            }
                             caption={{
                                 title: data.title,
                                 tags: data.tags,

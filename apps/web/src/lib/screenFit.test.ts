@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pictureFits } from "./privateScreening";
+import { pictureFits } from "./screenFit";
 
 describe("pictureFits", () => {
     it("fits a picture the same way up as the screen", () => {

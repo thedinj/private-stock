@@ -75,8 +75,8 @@ export const rememberShelf = (items: MediaListItem[]): void => {
 
 /**
  * A new set put behind the item already on screen, which is not in it (§14h, "Turning the
- * screen"): a private screening turned the other way up, or told to keep to what fits, while a
- * video that still suits it plays on.
+ * screen"): a set filtered to "Fits screen" turned the other way up, while a video that still
+ * suits it plays on.
  *
  * The item stands just before the top of the new set, so Next is the set's first item. Recorded
  * beside the address like the shelf, and matched against it the same way, so a reload of the

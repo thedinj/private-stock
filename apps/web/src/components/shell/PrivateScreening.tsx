@@ -10,17 +10,15 @@ import { isTypingTarget } from "@/lib/typingTarget";
 import { keyPress } from "@/lib/viewerKeys";
 
 /**
- * Private screening (§14h): the room's videos, freshly shuffled, opened at the first one in the
- * viewer, full screen. Exactly the Videos tab, Shuffle and Play › From the top, from anywhere in
- * one press -- kept to the videos that fill the screen as it is held, unless the room was told
- * otherwise from the viewer (`ScreeningFitChip`).
+ * Private screening (§14h): the room's videos that fit the screen, freshly shuffled, opened at
+ * the first one in the viewer, full screen. Exactly the Videos tab, Orientation › Fits screen,
+ * Shuffle and Play › From the top, from anywhere in one press.
  *
  * In the header, beside search, and on `Shift+S` from any page of the shell -- the viewer
  * included, where it deals a new shuffle without leaving.
  */
 export const PrivateScreening: React.FC = () => {
-    const deal = useScreening();
-    const screen = () => deal();
+    const screen = useScreening();
 
     // The latest `screen` for the listener, which is added once.
     const screenRef = useRef(screen);
