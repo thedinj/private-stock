@@ -495,12 +495,15 @@ export const sharedFace = (
  * Per person in an item (an appearance), not per face: a video person seen at least
  * `AUTO_TAG_MIN_MOMENTS` times whose faces together match them at `AUTO_TAG_LINE`, `AUTO_TAG_MARGIN`
  * more than anybody else, their reference resting on `AUTO_TAG_MIN_ITEMS` items; nothing on the
- * item refused for them, and no face of the person refused by somebody who saw it. Photographs
- * never: there is no measure of them yet. A name never tags.
+ * item refused for them, and no face of the person refused by somebody who saw it. A person in a
+ * photograph is seen once, so the count does not apply to them; the line, margin and reference do.
+ * A name never tags.
  *
  * Measured 2026-10-10, leave-one-item-out: no person people refused scored above 0.552 (failing
  * the margin), and this rule takes in 73% of the people they confirmed — the rule it replaces, two
- * strong faces each on their own, 29%.
+ * strong faces each on their own, 29%. Photographs measured the same way 2026-12-05: of 1,777
+ * people decided on, none refused scored above 0.349, and the same line takes in 84% of those
+ * confirmed who scored 0.5 or more.
  */
 export const AUTO_TAG_LINE = 0.6;
 export const AUTO_TAG_MARGIN = 0.1;
@@ -529,8 +532,7 @@ export interface AutoTagEvidence {
 
 /** Whether the rule tags this item as this performer. */
 export const autoTags = (evidence: AutoTagEvidence): boolean =>
-    evidence.kind === "video" &&
-    evidence.moments >= AUTO_TAG_MIN_MOMENTS &&
+    (evidence.kind === "image" || evidence.moments >= AUTO_TAG_MIN_MOMENTS) &&
     evidence.score >= AUTO_TAG_LINE &&
     evidence.anchorItems >= AUTO_TAG_MIN_ITEMS;
 

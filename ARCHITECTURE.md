@@ -2959,9 +2959,27 @@ the production library's 12,000 people.
 faces together match them at `AUTO_TAG_LINE` (0.6) with `AUTO_TAG_MARGIN` (0.1) over anybody else,
 their reference resting on `AUTO_TAG_MIN_ITEMS` (5) items; legible; the item not refused for them,
 and no face of the person confirmed as anybody or refused for them by somebody who saw it. It takes
-in 73% of the people confirmed, and no person refused scored above 0.552. **Photographs never** —
-there is no measure of them yet — and a name never tags here: names have their own rule, by the
-name's shape, since 2026-11-30 (§5d "Tagging from a name, by itself").
+in 73% of the people confirmed, and no person refused scored above 0.552. A name never tags here:
+names have their own rule, by the name's shape, since 2026-11-30 (§5d "Tagging from a name, by
+itself").
+
+**Photographs too, since 2026-12-05** (decided with the owner: obvious photos were going untagged,
+and they wanted no new queue for them). A person in a photograph is seen once, so the count is
+waived for them; the line, the margin, the reference's five items and every refusal still hold.
+Measured on production as the video rule was, each photo's own item left out of the references:
+3,859 photos, 1,777 people in them decided on. **No refused person scored above 0.349**, and at
+0.6 with 0.1 margin the rule takes in 1,267 of the 1,503 confirmed at 0.5 or more (84%), with 782
+untagged people waiting for it. The margin decided nothing at any line from 0.5 to 0.8, so it stays
+at 0.1 for both kinds.
+
+- **Same rule, same switch, same trust.** Photos are `FaceAutoTag.rule` 2, under "Tag
+  automatically", and ride the trial that rule already passed (32 right, none wrong) — a new rule
+  number would have sent them through thirty checks in Would tag, the queue the owner did not
+  want. They land in History like any face-made tag, Wrong takes one back, and they count toward
+  the brake with the videos.
+- **Not their own threshold.** A stricter line for photos was the obvious hedge; the measurement
+  gave it nothing to guard against — the highest refused photo is 0.25 below the line, further
+  than refused videos do.
 
 - **A new rule earns tagging by itself.** Its proposals go to Would tag as before; it tags by
   itself, with the switch on, only once `AUTO_TAG_TRIAL` (30) of _its own_ proposals were checked

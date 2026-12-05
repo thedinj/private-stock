@@ -693,16 +693,22 @@ describe("face references", () => {
             expect(state.batches).toEqual([]);
         });
 
-        it("never tags a photograph, or a person seen fewer than three times", async () => {
+        it("never tags a person in a video seen fewer than three times", async () => {
             state.setting = { enabled: true, byUserId: "admin-1" };
-            state.candidates = [
-                { ...proposal("photo", "jane"), kind: "image" },
-                { ...proposal("brief", "jane"), strongFaces: 2 },
-            ];
+            state.candidates = [{ ...proposal("brief", "jane"), strongFaces: 2 }];
 
             await runFaceAnchors();
 
             expect(state.batches).toEqual([]);
+        });
+
+        it("tags a person in a photograph, seen once", async () => {
+            state.setting = { enabled: true, byUserId: "admin-1" };
+            state.candidates = [{ ...proposal("photo", "jane"), kind: "image", strongFaces: 1 }];
+
+            await runFaceAnchors();
+
+            expect(state.batches.map((b) => b.assignments.length)).toEqual([1]);
         });
 
         it("stops when too much of what it tagged was taken back", async () => {

@@ -249,11 +249,18 @@ describe("one face, one score", () => {
 describe("tagging by itself", () => {
     const evidence = { kind: "video" as const, moments: 3, score: 0.65, anchorItems: 6 };
 
-    it("tags a person in a video seen often enough and clearly them, never a photograph", () => {
+    it("tags a person in a video seen often enough and clearly them", () => {
         expect(autoTags(evidence)).toBe(true);
         expect(autoTags({ ...evidence, moments: 2 })).toBe(false);
         expect(autoTags({ ...evidence, score: 0.59 })).toBe(false);
-        expect(autoTags({ ...evidence, kind: "image" })).toBe(false);
+    });
+
+    it("tags a person in a photograph, seen once, at the same line", () => {
+        const photo = { ...evidence, kind: "image" as const, moments: 1 };
+
+        expect(autoTags(photo)).toBe(true);
+        expect(autoTags({ ...photo, score: 0.59 })).toBe(false);
+        expect(autoTags({ ...photo, anchorItems: 4 })).toBe(false);
     });
 
     it("needs a reference resting on enough items", () => {
