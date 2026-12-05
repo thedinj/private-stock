@@ -107,7 +107,11 @@ export const frameArgs = (
     // encoders require and none object to.
     const scale = `scale='min(${options.width},iw)':-2:flags=lanczos`;
     const cropped = options.crop ? `${cropFilter(options.crop)},${scale}` : scale;
-    const staged = options.representative ? `thumbnail=${THUMBNAIL_BATCH},${cropped}` : cropped;
+    // Chosen *after* scaling: `thumbnail` holds its whole batch decoded, and at the source's
+    // size 60 frames of 4K 10-bit were 922 MB for one candidate (230 MB scaled first). Covers
+    // of such files in a 1.5 GB container took the NAS down for hours (2026-12-05, §20). The
+    // histograms it compares barely change at 640 px.
+    const staged = options.representative ? `${cropped},thumbnail=${THUMBNAIL_BATCH}` : cropped;
     const recognise = options.strongContrast
         ? "format=gray,eq=contrast=1.6:brightness=0.02,unsharp=5:5:1.0"
         : "format=gray,eq=contrast=1.15";

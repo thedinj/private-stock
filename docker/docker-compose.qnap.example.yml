@@ -141,12 +141,9 @@ services:
         mem_limit: 1536m
         cpus: 2.0
 
-        # Never swap the processes out to make room for file cache. Measured at the cap, with
-        # ~195 GB of media streamed through a 1.2 GB page cache, the kernel had swapped 53 MB of
-        # Node heap -- and a swapped-out page of the web process is a stall on its only thread
-        # the next time it is touched. File pages are the ones to give back: they are only
-        # media passing through (§20).
-        mem_swappiness: 0
+        # No `mem_swappiness: 0`. Container Station's compose drops it anyway, and applied by
+        # hand it held ffmpeg in memory as well as the web process: 4K HEVC covers then left
+        # the whole NAS unreachable for hours (2026-12-05, §20).
 
         # QuickSync/VAAPI. This box is an i3-4170 (Haswell, HD Graphics 4400), which does
         # H.264 in hardware -- worth having on a 4-core CPU that also runs QTS, where software

@@ -12465,9 +12465,19 @@ Three causes, each fixed where it starts:
   throughput any cache size is flushed. **That setting never took effect on the NAS**
   (found 2026-12-02): Container Station's compose drops it silently, the cgroup stayed at QTS's
   25, and a container up for ten hours had 112 MB in swap -- a 42 s freeze with 0.16 s of CPU
-  and a 6 s collection on 17 ms of it. `rollout.sh` now writes 0 into the container's cgroup
-  itself after `compose up -d`; a restart Docker makes on its own loses it until the next
-  rollout.
+  and a 6 s collection on 17 ms of it. From 2026-12-03 `rollout.sh` wrote 0 into the
+  container's cgroup itself. **Withdrawn 2026-12-05:** the cgroup holds ffmpeg as well as Node.
+  A scan brought in 4K HEVC 10-bit sources (up to 104 Mb/s), which this CPU decodes in software.
+  Their covers ran in a 1.5 GB container that could no longer swap, so the kernel pushed out
+  Plex and QTS instead. The whole NAS stopped answering, its own admin page included, from
+  about 14:00 to 16:45 UTC. Over that time the web process froze for up to 15 minutes at a
+  time, and the worker missed its heartbeat twelve times, so its jobs were reclaimed and run
+  again. Swappiness is back at QTS's 25. A swapped heap page is a stall in one process; a box
+  that cannot swap stalls all of them. The memory itself was the cover's `thumbnail` filter,
+  which keeps its 60-frame batch decoded and ran _before_ the scale. At 4K 10-bit that is
+  922 MB of ffmpeg for one candidate, against 230 MB with the scale first, which is the order
+  now (`frameArgs`). One CPU-bound job at a time was already the rule on the NAS (`cpuSlots`
+  under a 2-core quota), so no separate limit for large sources was added.
 - **Every worker commit emptied the web process's SQLite cache.** In WAL mode a reader discards
   its entire page cache when it sees that another connection has committed, so the 48 MB
   `cache_size` bought the web process almost nothing while the worker was busy, and the worker

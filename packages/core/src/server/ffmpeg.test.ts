@@ -64,6 +64,24 @@ describe("frameArgs", () => {
         expect(capture.join(" ")).not.toContain("thumbnail");
     });
 
+    it("scales before choosing, so the batch is held at the cover's size", () => {
+        const filters = (options: Parameters<typeof frameArgs>[2]): string => {
+            const args = frameArgs("/in.mkv", "/out.webp", options);
+
+            return args[args.indexOf("-vf") + 1];
+        };
+
+        // `thumbnail` keeps its whole batch decoded. At the source's size that was 60 frames of
+        // 4K 10-bit -- 922 MB for one candidate against 230 MB scaled first -- and it took the
+        // NAS down (2026-12-05).
+        expect(filters({ atMs: 0, width: 640, representative: true })).toBe(
+            "scale='min(640,iw)':-2:flags=lanczos,thumbnail=60"
+        );
+        expect(
+            filters({ atMs: 0, width: 640, representative: true, forRecognition: true })
+        ).toMatch(/^scale=.*,thumbnail=60,format=gray/);
+    });
+
     it("never enlarges a source smaller than the target", () => {
         const args = frameArgs("/in.mkv", "/out.webp", { atMs: 0, width: 640 }).join(" ");
 
