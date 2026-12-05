@@ -1520,6 +1520,32 @@ export const sampleMediaIdsByTag = (
     return byTag;
 };
 
+/**
+ * One tag's photographs, in the seed's order: the photos shelf on the page of a tag that has
+ * videos, whose strip (`sampleMediaIdsByTag`) keeps to those. The same permutation the shuffled
+ * grid sorts by, so the shelf is the first page of the photos' shuffled grid, and the same cost:
+ * this tag's assignments, not the library. Access and hiding are the caller's.
+ */
+export const samplePhotoIdsOfTag = (
+    tagId: string,
+    owner: TagOwner,
+    shuffle: { a: number; b: number; prime: number },
+    limit: number
+): string[] =>
+    (
+        db
+            .prepare(
+                `SELECT mt."mediaId" FROM "MediaTag" mt
+                   JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1
+                  WHERE mt."tagId" = :tagId AND mt."userId" IS :owner AND m."kind" = 'image'
+                  ORDER BY (m.rowid * :a + :b) % :prime
+                  LIMIT :limit`
+            )
+            .all({ tagId, owner, a: shuffle.a, b: shuffle.b, prime: shuffle.prime, limit }) as {
+            mediaId: string;
+        }[]
+    ).map((row) => row.mediaId);
+
 /** Items carrying one tag that the viewer's grid would show, videos and photos apart. */
 export const countByKind = (
     tagId: string,

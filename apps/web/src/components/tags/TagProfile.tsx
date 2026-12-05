@@ -46,8 +46,8 @@ import classes from "./TagProfile.module.scss";
  *
  * What the browse row's name leads to, and the answer to "show me Dad". A picture window like
  * the room's, the counts as ways straight into the grid, the set put on screen as a tasting or
- * a showcase, and three short shelves. The whole set is always one click away -- this page is
- * a way in, not a second grid.
+ * a showcase, and short shelves -- three of what it shows, and a tag's photos when it shows its
+ * videos. The whole set is always one click away -- this page is a way in, not a second grid.
  *
  * For a performer, the people they appear with, because that is the next question -- below the
  * shelves, and fetched on its own once it nears the viewport (`CompanionsSection`).
@@ -147,6 +147,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const setParams = new URLSearchParams({ view: "grid", tags: tag.id });
     if (kind === "image") setParams.set("kind", "image");
     const allHref = `/?${setParams.toString()}`;
+    const photosParams = new URLSearchParams({ view: "grid", tags: tag.id, kind: "image" });
     const back = browseHref[tag.kind] ?? manageHref;
     /**
      * Their confirmed faces are offered as pictures to an administrator, for a library performer:
@@ -348,18 +349,16 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 </Box>
             </Box>
 
-            {/* The one place a picture is chosen (§6 "A tag's picture"): their faces, the page's
-                own shelves -- nothing new to ask for, and the shuffled one changes with the
-                seed -- or the stand-in, kept. */}
+            {/* The one place a picture is chosen (§6 "A tag's picture"): their faces, their
+                photos or their videos, largest first, or the stand-in, kept. */}
             <TagPicturePicker
                 opened={choosingPicture}
                 onClose={() => setChoosingPicture(false)}
                 tag={tag}
                 faces={facesToChoose}
                 standIn={standIn}
-                items={[...shelves.shuffled, ...shelves.recent, ...shelves.topRated].filter(
-                    (item, index, all) => all.findIndex((other) => other.id === item.id) === index
-                )}
+                photos={data.imageCount > 0}
+                videos={data.videoCount > 0}
             />
 
             {done && (
@@ -378,6 +377,12 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 {shelf("Recently added", shelves.recent, allHref)}
                 {shelf("Top rated", shelves.topRated, `${allHref}&sort=rating`)}
                 {shelf("Shuffled", shelves.shuffled, `${allHref}&sort=random&seed=${seed}`)}
+                {/* The photos of a tag with videos, which the shelves above keep to (§14e). */}
+                {shelf(
+                    "Photos",
+                    shelves.photos,
+                    `/?${photosParams.toString()}&sort=random&seed=${seed}`
+                )}
 
                 {/* Your own clips, after the items and in a lane of their own (§14e). */}
                 {data.clipCount > 0 && <TagClipsShelf tagId={tag.id} />}

@@ -385,6 +385,26 @@ describe("a performer's faces", () => {
         expect(faceRepo.everyConfirmedFace("jane", [ROOT], 2, 2).faces).toHaveLength(1);
         expect(faceRepo.everyConfirmedFace("jane", [], 2, 0)).toEqual({ faces: [], total: 0 });
     });
+
+    it("offers a photograph's faces before a video's, however large the video's", () => {
+        setUp([
+            { id: "clip", faces: 3 },
+            { id: "photo", faces: 2 },
+        ]);
+        db.prepare(`UPDATE "Media" SET "kind" = 'image' WHERE "id" = 'photo'`).run();
+
+        for (const row of [...faces("clip"), ...faces("photo")]) confirm(row.id, "jane");
+
+        const { faces: shown } = faceRepo.everyConfirmedFace("jane", [ROOT], 10, 0);
+
+        expect(shown.map((face) => face.kind)).toEqual([
+            "image",
+            "image",
+            "video",
+            "video",
+            "video",
+        ]);
+    });
 });
 
 describe("faces for a performer's picture", () => {

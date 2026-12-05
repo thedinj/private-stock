@@ -569,9 +569,10 @@ export const anchorOf = (tagId: string): AnchorRow | undefined =>
         .get(tagId) as AnchorRow | undefined;
 
 /**
- * Every face confirmed as the performer on items this viewer can see, largest and surest first —
- * every moment, not one an item — a page at a time, with how many there are: what their picture
- * is chosen from (§6 "A tag's picture").
+ * Every face confirmed as the performer on items this viewer can see — every moment, not one an
+ * item — a page at a time, with how many there are: what their picture is chosen from (§6 "A
+ * tag's picture"). Photographs' faces first, because a photograph is nearly always sharper than
+ * a frame of a video; within each, largest and surest first.
  */
 export const everyConfirmedFace = (
     tagId: string,
@@ -589,7 +590,7 @@ export const everyConfirmedFace = (
             .prepare(
                 `SELECT f."id", f."mediaId", m."kind", f."atMs", f."x", f."y", f."w", f."h"
                    ${from}
-                  ORDER BY f."h" * f."score" DESC, f."id"
+                  ORDER BY m."kind" = 'image' DESC, f."h" * f."score" DESC, f."id"
                   LIMIT :limit OFFSET :offset`
             )
             .all(params) as ShownFace[],

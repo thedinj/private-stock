@@ -946,6 +946,24 @@ describe("sampleMediaIdsByTag", () => {
         expect(sample.get(mum)).toHaveLength(6);
         expect(sample.get(mum)?.every((id) => photos.has(id))).toBe(true);
     });
+
+    it("draws a tag's photographs alone for its photos shelf, the same for the same seed", () => {
+        const dad = tagRepo.ensureTag("cellar", "performer", "Dad", null);
+        const photos = new Set(ids.slice(2));
+
+        sharedDb
+            .prepare(`UPDATE "Media" SET "kind" = 'image' WHERE "id" NOT IN (?, ?)`)
+            .run(ids[0], ids[1]);
+        for (const id of ids) {
+            tagRepo.assign({ mediaId: id, tagId: dad, userId: null, createdById: USER });
+        }
+
+        const sample = tagRepo.samplePhotoIdsOfTag(dad, null, shuffle(3), 6);
+
+        expect(sample).toHaveLength(6);
+        expect(sample.every((id) => photos.has(id))).toBe(true);
+        expect(tagRepo.samplePhotoIdsOfTag(dad, null, shuffle(3), 6)).toEqual(sample);
+    });
 });
 
 describe("companions", () => {

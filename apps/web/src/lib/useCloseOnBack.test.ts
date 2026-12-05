@@ -11,7 +11,18 @@ const fakeWindow = () => {
     let index = 0;
     const listeners = new Set<() => void>();
 
-    const win = {
+    const win: {
+        history: {
+            readonly state: unknown;
+            readonly length: number;
+            pushState: (state: unknown) => void;
+            back: () => void;
+            go: (delta: number) => void;
+        };
+        addEventListener: (type: string, listener: () => void) => void;
+        removeEventListener: (type: string, listener: () => void) => void;
+        setTimeout: (fn: () => void, ms: number) => void;
+    } = {
         history: {
             get state() {
                 return entries[index];
@@ -23,9 +34,10 @@ const fakeWindow = () => {
                 entries.splice(index + 1, entries.length, state);
                 index += 1;
             },
-            back: () => {
+            back: () => win.history.go(-1),
+            go: (delta: number) => {
                 setTimeout(() => {
-                    index = Math.max(0, index - 1);
+                    index = Math.min(entries.length - 1, Math.max(0, index + delta));
                     for (const listener of [...listeners]) listener();
                 }, 0);
             },
@@ -96,6 +108,129 @@ describe("closing overlays on Back", () => {
 
         expect(drawer.current).toHaveBeenCalledOnce();
         expect(look.current).not.toHaveBeenCalled();
+        expect(win.history.length).toBe(1);
+    });
+});
+
+describe("stepping back inside an overlay", () => {
+    it("undoes the newest step on Back and keeps the overlay open", async () => {
+        const close = { current: vi.fn() };
+        const item = { current: vi.fn() };
+        const moment = { current: vi.fn() };
+
+        overlayHistory.register(close);
+        overlayHistory.registerStep(item);
+        overlayHistory.registerStep(moment);
+        expect(win.history.length).toBe(4);
+
+        win.history.back();
+        await vi.runAllTimersAsync();
+
+        expect(moment.current).toHaveBeenCalledOnce();
+        expect(item.current).not.toHaveBeenCalled();
+        expect(close.current).not.toHaveBeenCalled();
+        expect(win.history.length).toBe(3);
+
+        win.history.back();
+        await vi.runAllTimersAsync();
+
+        expect(item.current).toHaveBeenCalledOnce();
+        expect(close.current).not.toHaveBeenCalled();
+
+        win.history.back();
+        await vi.runAllTimersAsync();
+
+        expect(close.current).toHaveBeenCalledOnce();
+        expect(win.history.length).toBe(1);
+    });
+
+    it("takes a step's entry off when it is stepped back from by a button", async () => {
+        const close = { current: vi.fn() };
+        const item = { current: vi.fn() };
+
+        overlayHistory.register(close);
+        overlayHistory.registerStep(item);
+        overlayHistory.unregisterStep(item);
+        await vi.runAllTimersAsync();
+
+        expect(item.current).not.toHaveBeenCalled();
+        expect(close.current).not.toHaveBeenCalled();
+        expect(win.history.length).toBe(2);
+
+        overlayHistory.unregister(close);
+        await vi.runAllTimersAsync();
+
+        expect(win.history.length).toBe(1);
+    });
+
+    it("leaves the history as it began when closed two steps in", async () => {
+        const close = { current: vi.fn() };
+        const item = { current: vi.fn() };
+        const moment = { current: vi.fn() };
+
+        overlayHistory.register(close);
+        overlayHistory.registerStep(item);
+        overlayHistory.registerStep(moment);
+        // Saved: everything closes in one render.
+        overlayHistory.unregisterStep(moment);
+        overlayHistory.unregisterStep(item);
+        overlayHistory.unregister(close);
+        await vi.runAllTimersAsync();
+
+        expect(win.history.length).toBe(1);
+        expect(close.current).not.toHaveBeenCalled();
+    });
+
+    it("reuses the entry of a step undone in the same render as another is taken", async () => {
+        const close = { current: vi.fn() };
+        const first = { current: vi.fn() };
+        const second = { current: vi.fn() };
+
+        overlayHistory.register(close);
+        overlayHistory.registerStep(first);
+        overlayHistory.unregisterStep(first);
+        overlayHistory.registerStep(second);
+        await vi.runAllTimersAsync();
+
+        expect(win.history.length).toBe(3);
+
+        win.history.back();
+        await vi.runAllTimersAsync();
+
+        expect(second.current).toHaveBeenCalledOnce();
+        expect(close.current).not.toHaveBeenCalled();
+
+        overlayHistory.unregister(close);
+        await vi.runAllTimersAsync();
+
+        expect(win.history.length).toBe(1);
+    });
+
+    it("keeps a step taken while stepping back by a button is still travelling", async () => {
+        const close = { current: vi.fn() };
+        const first = { current: vi.fn() };
+        const second = { current: vi.fn() };
+
+        overlayHistory.register(close);
+        overlayHistory.registerStep(first);
+        // "← Back", then another pick before the traversal lands.
+        overlayHistory.unregisterStep(first);
+        await vi.advanceTimersToNextTimerAsync();
+        overlayHistory.registerStep(second);
+        await vi.runAllTimersAsync();
+
+        expect(second.current).not.toHaveBeenCalled();
+        expect(win.history.length).toBe(3);
+
+        win.history.back();
+        await vi.runAllTimersAsync();
+
+        expect(second.current).toHaveBeenCalledOnce();
+        expect(close.current).not.toHaveBeenCalled();
+
+        overlayHistory.unregister(close);
+        await vi.runAllTimersAsync();
+
         expect(win.history.length).toBe(1);
     });
 });

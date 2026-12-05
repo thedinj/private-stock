@@ -164,6 +164,11 @@ export const tagProfileSchema = z.object({
         recent: z.array(mediaListItemSchema),
         topRated: z.array(mediaListItemSchema),
         shuffled: z.array(mediaListItemSchema),
+        /**
+         * Its photographs, shuffled by the same seed: for a tag with videos, whose other shelves
+         * keep to those (§14e). Empty when the shelves are the photos already.
+         */
+        photos: z.array(mediaListItemSchema),
     }),
 });
 export type TagProfile = z.infer<typeof tagProfileSchema>;

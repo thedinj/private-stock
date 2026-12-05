@@ -68,6 +68,7 @@ export const reads = {
     tagRatingCounts: tagRepo.ratingCounts,
     roomRatingCounts: tagRepo.roomRatingCounts,
     sampleMediaIdsByTag: tagRepo.sampleMediaIdsByTag,
+    samplePhotoIdsOfTag: tagRepo.samplePhotoIdsOfTag,
     // The Tags screen's pages (`browseTags`): each tag's counts by kind, 0.4-2.5 s of the web's
     // thread on a cold NAS, every page (2026-12-02, `[stall]`).
     browseTags: tagRepo.browseTags,

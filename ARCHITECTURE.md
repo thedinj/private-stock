@@ -3383,6 +3383,10 @@ the first one a table of names with a count column.
   tasting and a showcase of the set, three shelves (recent, top rated, shuffled) that are ordinary
   library queries, and for a performer the people they appear with. "See all" is the library
   filtered to the tag; the page is a way in, not a second grid.
+- **A tag with videos has a Photos shelf too** (2026-12-05). The three shelves keep to the
+  videos (§14e), so a performer's photographs were only a count away. The shelf is the tag's
+  photos shuffled by the page's seed — a sample of its own assignments, as a strip is
+  (`samplePhotoIdsOfTag`) — and its "See all" is the photos' shuffled grid in the same order.
 
 **The thumbnails change daily, not per visit.** A strip is a seeded sample: one windowed query
 per page of tags, ordered by the same computed permutation the shuffled grid uses (`shuffle.ts`),
@@ -3521,6 +3525,16 @@ TagPicture  tagId → Tag (cascade), source ('user' | 'auto'), relPath, smallRel
   stand-in. Choosing used to start from three places — those two and a "Choose their picture"
   mode of "Their face" — each with some of the sources. On an item's page the tag's menu still
   frames the moment the player is at; that is a different question, asked where the player is.
+- **Photos first** (2026-12-05). The dialogue offers Faces, Photos and Videos, in that order,
+  opening on the first there is. A photograph is nearly always sharper than a frame of a video,
+  so the confirmed faces list photographs' faces first (under "From photos", then "From videos"),
+  and Photos lists the tag's photographs largest first (`sort=resolution`), a page at a time,
+  each going straight to the framing. Before this the items were the page's shelves, which are
+  videos whenever the tag has any (§14e), so a performer's photographs were never offered.
+- **Back undoes a step, not the dialogue** (2026-12-05). Each choice in it — an item, a face, a
+  video's frame, the stand-in kept — is a history entry of its own (`useStepOnBack`), so a
+  phone's Back from the framing returns to the list it was chosen from, and from the list closes
+  the dialogue; it never leaves the tag's page. The framing's button reads "← Back" there.
 - **A merge carries the folded tag's chosen picture to the survivor**, unless the survivor has a
   chosen one of its own. Publishing onto an existing name does the same. The folded tag's
   automatic picture goes with it, and the job reads the survivor's faces again.
@@ -9570,6 +9584,14 @@ rule is now the same everywhere a list is browsed:
     hands over to the played item in a single render, and an entry each would take one off and push
     the next together — the pending `back()` then popped the new one and closed it as it opened. The
     entry comes off a tick after the last overlay closes, so one opening meanwhile keeps it.
+
+    **Steps inside a dialogue get an entry each** (`useStepOnBack`, 2026-12-05), above the
+    overlay's: a tag's picture dialogue goes list → item → frame → framing, and on a phone Back
+    from the framing meant the list, not the page. Back undoes the newest step and the dialogue
+    stays; a step undone by its own button takes its entry off. Whatever is no longer wanted comes
+    off in one `history.go(-n)`, because two `back()` calls in a row are not reliably two steps,
+    and nothing is pushed until that traversal lands, or a step taken straight after "← Back"
+    would be the entry it pops.
 
 - **A pinch zooms inside a drawer or lightbox** (`removeScrollProps={{ allowPinchZoom: true }}`):
   Mantine's scroll lock otherwise swallows two-finger gestures, and zooming in is how a watermark

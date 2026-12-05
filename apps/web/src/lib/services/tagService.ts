@@ -1096,7 +1096,8 @@ const visibleTag = (tagId: string, auth: AuthContext): tagRepo.TagRow => {
 };
 
 /**
- * One tag's page: the picture, the counts and three shelves (§6 "Tags").
+ * One tag's page: the picture, the counts and its shelves (§6 "Tags") -- three of the kind the
+ * page shows, and the photographs of a tag with videos.
  *
  * One request for all of it, for the room's reason (`homeService`): a page assembling itself
  * shelf by shelf over a slow link reads as broken rather than as loading. The recent and
@@ -1152,6 +1153,27 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     // `minRating` for the reason the room's "Top rated" has it: unrated items would otherwise
     // fill the row of things somebody judged.
     const topRated = yield* shelf({ sort: "rating", minRating: 1 }, kind);
+    // The photographs of a tag with videos, which the shelves above keep to (§14e): shuffled
+    // by the same seed, so "See all" opens on the same order.
+    const photos =
+        kind === "video" && counts.imageCount > 0
+            ? ((yield* visibleStripsReads(
+                  new Map([
+                      [
+                          tagId,
+                          yield* read(
+                              "samplePhotoIdsOfTag",
+                              tagId,
+                              row.ownerId,
+                              rowidShuffleParams(seed),
+                              PROFILE_SHELF * SAMPLE_OVERSAMPLE
+                          ),
+                      ],
+                  ]),
+                  PROFILE_SHELF,
+                  auth
+              )).get(tagId) ?? [])
+            : [];
 
     return {
         tag: { ...toTag(row), aliases, picture },
@@ -1159,7 +1181,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         ...counts,
         hero: shuffled[0] ?? null,
         ratings,
-        shelves: { recent, topRated, shuffled },
+        shelves: { recent, topRated, shuffled, photos },
     };
 }
 

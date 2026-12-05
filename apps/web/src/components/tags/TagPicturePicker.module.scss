@@ -1,14 +1,20 @@
-// A tag's items, then one item's frames: pictures to press, as many across as fit.
+// A tag's items, then one item's frames: pictures to press, as many across as fit, each in the
+// shape of the tag's picture (`--choice-aspect`) -- a portrait for a performer.
 
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 8px;
+
+    &[data-shape="portrait"] {
+        grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    }
 }
 
 .choice {
+    position: relative;
     display: block;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: var(--choice-aspect, 16 / 9);
     overflow: hidden;
     border-radius: var(--mantine-radius-xs);
     background-color: var(--ps-well);
@@ -29,6 +35,35 @@
     }
 }
 
+// How large a photograph is, so the sharpest are seen to be.
+.size {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 0 5px;
+    border-radius: var(--mantine-radius-xs);
+    background-color: rgb(0 0 0 / 60%);
+    color: var(--mantine-color-white);
+    font-size: var(--mantine-font-size-xs);
+    line-height: 18px;
+}
+
+// Faces at a touch target's size and more, as many across as fit.
+.faces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.face {
+    border-radius: var(--mantine-radius-xs);
+    outline-offset: 2px;
+
+    &:focus-visible {
+        outline: 2px solid var(--mantine-color-brass-5);
+    }
+}
+
 .blank {
     width: 100%;
     height: 100%;
@@ -37,5 +72,9 @@
 @media (max-width: 48em) {
     .grid {
         grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+
+        &[data-shape="portrait"] {
+            grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        }
     }
 }

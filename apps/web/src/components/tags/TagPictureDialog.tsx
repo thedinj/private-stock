@@ -12,6 +12,7 @@ import {
     Text,
     UnstyledButton,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -28,6 +29,7 @@ import { faceMomentsQuery, matchedMoment } from "@/lib/api/faces";
 import { useSetTagPicture } from "@/lib/api/tags";
 import { spriteCropStyle } from "@/lib/spriteCrop";
 import { formatTimecode } from "@/lib/timecode";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 
 import classes from "./TagPictureDialog.module.scss";
 
@@ -50,6 +52,11 @@ import classes from "./TagPictureDialog.module.scss";
 interface TagPictureDialogProps {
     opened: boolean;
     onClose: () => void;
+    /**
+     * Back to the list the moment was chosen from, when there is one: the button reads "Back"
+     * rather than "Cancel", and only the close button leaves altogether.
+     */
+    onBack?: () => void;
     tag: { id: string; name: string; kind: string };
     mediaId: string;
     /** The moment of a video; null for a photograph. */
@@ -172,6 +179,7 @@ const CropPreview: React.FC<{
 export const TagPictureDialog: React.FC<TagPictureDialogProps> = ({
     opened,
     onClose,
+    onBack,
     tag,
     mediaId,
     atMs,
@@ -179,6 +187,14 @@ export const TagPictureDialog: React.FC<TagPictureDialogProps> = ({
     faceTile,
     onDone,
 }) => {
+    const narrow = useMediaQuery("(max-width: 48em)", undefined, {
+        getInitialValueInEffect: false,
+    });
+
+    // Opened on its own, from an item's tag menu, Back closes it; opened from the picker, the
+    // picker's step is what Back undoes, and this shares its entry.
+    useCloseOnBack(opened, onClose);
+
     const aspect = tagPictureAspect(tag.kind);
     const finding = Boolean(faceTile) && atMs !== null;
     const moments = useQuery({
@@ -221,9 +237,21 @@ export const TagPictureDialog: React.FC<TagPictureDialogProps> = ({
         setChosen(null);
     }, [mediaId, atMs, opened]);
 
+    // A save still on its way when the dialogue is stepped back from still says so when it lands,
+    // but closes nothing: the list it was left for is what is on screen by then.
+    const shown = useRef(true);
+
+    useEffect(() => {
+        shown.current = true;
+
+        return () => {
+            shown.current = false;
+        };
+    }, []);
+
     const save = useSetTagPicture(tag.id, () => {
         onDone?.(`${tag.name} has a new picture`);
-        onClose();
+        if (shown.current) onClose();
     });
 
     const onLoad = () => {
@@ -353,7 +381,8 @@ export const TagPictureDialog: React.FC<TagPictureDialogProps> = ({
             onClose={onClose}
             title={`Picture for ${tag.name}`}
             size="xl"
-            centered
+            centered={!narrow}
+            fullScreen={narrow}
         >
             <Stack gap="md">
                 <Box className={classes.layout}>
@@ -455,12 +484,13 @@ export const TagPictureDialog: React.FC<TagPictureDialogProps> = ({
                     </Alert>
                 )}
 
-                <Group justify="flex-end">
-                    <Button variant="default" onClick={onClose}>
-                        Cancel
+                <Group justify="flex-end" className={classes.actions}>
+                    <Button variant="default" h={44} onClick={onBack ?? onClose}>
+                        {onBack ? "← Back" : "Cancel"}
                     </Button>
                     <Button
                         color="brass"
+                        h={44}
                         disabled={!crop || moment === undefined}
                         loading={save.isPending}
                         onClick={() =>

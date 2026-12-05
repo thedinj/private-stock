@@ -83,10 +83,25 @@
     border: 1px solid var(--ps-hairline);
 }
 
-// A phone: the previews under the frame, side by side.
+// A phone: the previews under the frame, side by side, and the frame short enough that they
+// and the buttons fit under it. The buttons stay on the screen's foot whatever scrolls.
 @media (max-width: 48em) {
     .layout {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .still {
+        max-height: 50vh;
+    }
+
+    .actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        margin-inline: calc(var(--mantine-spacing-md) * -1);
+        padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+        background-color: var(--mantine-color-body);
+        border-top: 1px solid var(--ps-hairline);
     }
 
     .previews {
