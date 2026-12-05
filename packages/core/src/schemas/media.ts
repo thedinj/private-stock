@@ -816,6 +816,22 @@ export const mediaDetailSchema = mediaListItemSchema.extend({
     container: z.string().nullable(),
     bitrate: z.number().nullable(),
     fps: z.number().nullable(),
+    /** Whether the frame rate varies (phone footage); `fps` is then an average. */
+    variableFrameRate: z.boolean(),
+    videoProfile: z.string().nullable(),
+    pixFmt: z.string().nullable(),
+    /** The default audio track's codec, or null when there is none -- or no probe yet. */
+    audioCodec: z.string().nullable(),
+    audioChannels: z.number().nullable(),
+    /**
+     * The original file's modification time, ISO 8601.
+     *
+     * The nearest thing the catalogue has to "when it was downloaded": `addedAt` is when the
+     * scanner first saw it, which for a library's first scan is one day for every file. Not
+     * called a download date, because it is not always one -- some downloaders set it to the
+     * upload date, and a copy between disks may reset it.
+     */
+    fileModifiedAt: z.string(),
     relPath: z.string(),
     rootLabel: z.string(),
     /**

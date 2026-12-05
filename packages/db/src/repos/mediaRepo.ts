@@ -2058,6 +2058,10 @@ export interface MediaDetailRow extends MediaListRow {
     spriteVttGeneratedAt: string | null;
     bitrate: number | null;
     fps: number | null;
+    isVfr: 1 | null;
+    audioChannels: number | null;
+    /** The original file's mtime in epoch milliseconds, as the scanner recorded it. */
+    fileMtime: number;
     rootId: string;
     rootLabel: string;
     rootWritable: number | null;
@@ -2120,7 +2124,8 @@ export const findDetail = (
             `SELECT m."id", m."kind", m."title", m."durationMs", m."width", m."height",
                     m."addedAt", m."capturedAt", m."probedAt", m."codec", m."container",
                     m."bitrate", m."fps", m."videoProfile", m."pixFmt", m."audioCodec",
-                    f."size" AS "sizeBytes", f."relPath", f."rootId",
+                    m."audioChannels", m."isVfr",
+                    f."size" AS "sizeBytes", f."mtime" AS "fileMtime", f."relPath", f."rootId",
                     r."label" AS "rootLabel", r."writable" AS "rootWritable",
                     ${COVER_SELECTION},
                     spriteVtt."relPath" AS "spriteVttPath",

@@ -68,6 +68,33 @@ const formatDuration = (ms: number | null): string | null => {
         : `${minutes}:${String(seconds).padStart(2, "0")}`;
 };
 
+/** Bits per second, the way a player's stats overlay says it. */
+const formatBitrate = (bitsPerSecond: number | null): string | null => {
+    if (!bitsPerSecond || bitsPerSecond <= 0) return null;
+
+    return bitsPerSecond >= 1_000_000
+        ? `${(bitsPerSecond / 1_000_000).toFixed(1)} Mb/s`
+        : `${Math.round(bitsPerSecond / 1000)} kb/s`;
+};
+
+/** "29.97 fps", and whether that is an average of a rate that wanders (phone footage). */
+const formatFrameRate = (fps: number | null, variable: boolean): string | null =>
+    fps && fps > 0 ? `${Number(fps.toFixed(2))} fps${variable ? ", variable" : ""}` : null;
+
+/**
+ * Bit depth from the pixel format, said only when it is not the ordinary 8.
+ *
+ * `yuv420p10le` is ffprobe's way of saying 10-bit; a format with no depth suffix is 8-bit, which
+ * is nearly everything and not worth a word.
+ */
+const bitDepth = (pixFmt: string | null): string | null => {
+    const depth = Number(pixFmt?.match(/(\d+)(?:le|be)$/)?.[1]);
+
+    return depth > 8 ? `${depth}-bit` : null;
+};
+
+const CHANNEL_NAMES: Record<number, string> = { 1: "mono", 2: "stereo", 6: "5.1", 8: "7.1" };
+
 /**
  * Rendered by the browser, which knows the reader's zone (§12c).
  *
@@ -336,7 +363,26 @@ export const MediaDetailsDrawer: React.FC<MediaDetailsDrawerProps> = ({
     const dimensions = detail.width && detail.height ? `${detail.width} × ${detail.height}` : null;
 
     const video =
-        [detail.codec, containerName(detail.container)].filter(Boolean).join(" · ") || null;
+        [detail.codec, bitDepth(detail.pixFmt), containerName(detail.container)]
+            .filter(Boolean)
+            .join(" · ") || null;
+
+    /**
+     * The default audio track, or "None" -- worth knowing before pressing play. "None" only once
+     * the probe has run: before that, no codec means nobody has looked.
+     */
+    const audio = detail.audioCodec
+        ? [
+              detail.audioCodec,
+              detail.audioChannels
+                  ? (CHANNEL_NAMES[detail.audioChannels] ?? `${detail.audioChannels} channels`)
+                  : null,
+          ]
+              .filter(Boolean)
+              .join(" · ")
+        : detail.probed
+          ? "None"
+          : null;
 
     /** What the viewer is actually being served, and why (§8). */
     const playbackNote = (): string => {
@@ -390,12 +436,27 @@ export const MediaDetailsDrawer: React.FC<MediaDetailsDrawerProps> = ({
                 <Box className={classes.list}>
                     <Row label="Captured" value={formatDay(detail.capturedAt)} />
                     <Row label="Added" value={formatDay(detail.addedAt)} />
+                    {/* The file's own date, which `Added` is not: that is when the scanner
+                        first saw it, the same day for a whole first scan. Usually the day it
+                        was downloaded or copied in -- but not always, so not called that. */}
+                    <Row label="File date" value={formatDay(detail.fileModifiedAt)} />
                     {/* A photograph has no length; its probe reports one frame. */}
                     {detail.kind === "video" && (
                         <Row label="Duration" value={formatDuration(detail.durationMs)} />
                     )}
                     <Row label="Dimensions" value={dimensions} />
                     <Row label="Video" value={video} />
+                    {detail.kind === "video" && (
+                        <>
+                            <Row
+                                label="Frame rate"
+                                value={formatFrameRate(detail.fps, detail.variableFrameRate)}
+                            />
+                            {/* What tells two copies at one resolution apart (§10c). */}
+                            <Row label="Bitrate" value={formatBitrate(detail.bitrate)} />
+                            <Row label="Audio" value={audio} />
+                        </>
+                    )}
                     <Row label="Size" value={formatBytes(detail.sizeBytes)} />
                     <Row label="Path" value={detail.relPath} />
                 </Box>
