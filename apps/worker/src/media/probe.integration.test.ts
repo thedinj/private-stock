@@ -149,6 +149,46 @@ describe("probeFile timing facts for editor export", () => {
             fpsDen: 1,
             isVfr: false,
             timecodeStart: "10:00:00:00",
+            width: 64,
+            height: 64,
         });
+    });
+});
+
+describe("the frame size the way up a player shows it (§14h)", () => {
+    /** A coded 64x48 landscape frame carrying a display rotation, as a phone writes one. */
+    const turned = async (name: string, rotation: string): Promise<string> => {
+        const coded = await encode(`coded-${name}`, "testsrc=size=64x48:rate=5");
+        const file = path.join(workDir, name);
+
+        await execFileAsync(await resolveFfmpeg(), [
+            "-v",
+            "error",
+            "-display_rotation",
+            rotation,
+            "-i",
+            coded,
+            "-c",
+            "copy",
+            file,
+        ]);
+
+        return file;
+    };
+
+    it("files a quarter-turned frame as upright, either way round", async () => {
+        for (const rotation of ["90", "-90"]) {
+            const file = await turned(`quarter${rotation}.mp4`, rotation);
+            const probe = await probeFile(file);
+
+            expect([probe.width, probe.height]).toEqual([48, 64]);
+            expect(await readTiming(file)).toMatchObject({ width: 48, height: 64 });
+        }
+    });
+
+    it("leaves a half-turned frame as coded", async () => {
+        const probe = await probeFile(await turned("half.mp4", "180"));
+
+        expect([probe.width, probe.height]).toEqual([64, 48]);
     });
 });

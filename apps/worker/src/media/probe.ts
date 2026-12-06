@@ -48,6 +48,7 @@ interface FfprobeStream {
     nb_frames?: string;
     disposition?: Record<string, number>;
     tags?: Record<string, string>;
+    side_data_list?: { rotation?: number }[];
 }
 
 interface FfprobeOutput {
@@ -140,10 +141,40 @@ const timingOf = (
 };
 
 /**
- * Only the timing facts, for the `timing` stage's sweep over items probed before they were
- * recorded. Streams and container tags, never frames: one header read.
+ * The frame size the way up a player shows it.
+ *
+ * A phone records upright video as a landscape frame and a flag saying "turn this a quarter",
+ * and ffprobe's `width` and `height` are the frame as coded. Players, and every cover, sprite
+ * and preview ffmpeg makes here, honour the flag -- so storing the coded size filed upright
+ * phone video as landscape, and the Orientation filter and the tile's shape inherited it
+ * (§14h). The display matrix's `rotation` is the current spelling; the `rotate` tag is the one
+ * older ffmpeg wrote and still reads.
  */
-export const readTiming = async (absolutePath: string): Promise<ReturnType<typeof timingOf>> => {
+const uprightSize = (
+    stream: FfprobeStream | undefined
+): { width: number | null; height: number | null } => {
+    const width = stream?.width ?? null;
+    const height = stream?.height ?? null;
+    const rotation =
+        stream?.side_data_list?.find((entry) => typeof entry.rotation === "number")?.rotation ??
+        Number(stream?.tags?.rotate ?? 0);
+    const quarterTurned = Number.isFinite(rotation) && Math.abs(Math.round(rotation)) % 180 === 90;
+
+    return quarterTurned ? { width: height, height: width } : { width, height };
+};
+
+/**
+ * Only the timing facts, for the `timing` stage's sweep over items probed before they were
+ * recorded, and the upright frame size of items probed before the rotation was read. Streams
+ * and container tags, never frames: one header read.
+ *
+ * `-show_streams` whole rather than a list of entries: the side data that carries the rotation
+ * is addressed by a section name that differs between ffprobe versions, and the selector that
+ * does match on older ones matches *frame* side data too -- which reads every frame.
+ */
+export const readTiming = async (
+    absolutePath: string
+): Promise<ReturnType<typeof timingOf> & ReturnType<typeof uprightSize>> => {
     const ffprobe = await resolveFfprobe();
 
     const { stdout } = await execFileAsync(
@@ -151,8 +182,9 @@ export const readTiming = async (absolutePath: string): Promise<ReturnType<typeo
         [
             "-v",
             "error",
+            "-show_streams",
             "-show_entries",
-            "stream=codec_type,r_frame_rate,avg_frame_rate:stream_tags=timecode:format_tags=timecode",
+            "format_tags=timecode",
             "-of",
             "json",
             absolutePath,
@@ -160,7 +192,12 @@ export const readTiming = async (absolutePath: string): Promise<ReturnType<typeo
         { timeout: PROBE_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024 }
     );
 
-    return timingOf(JSON.parse(stdout) as FfprobeOutput);
+    const output = JSON.parse(stdout) as FfprobeOutput;
+
+    return {
+        ...timingOf(output),
+        ...uprightSize(output.streams?.find((stream) => stream.codec_type === "video")),
+    };
 };
 
 /**
@@ -292,8 +329,7 @@ export const probeFile = async (absolutePath: string): Promise<FullProbe> => {
             Number.isFinite(durationSeconds) && durationSeconds > 0
                 ? Math.round(durationSeconds * 1000)
                 : null,
-        width: video?.width ?? null,
-        height: video?.height ?? null,
+        ...uprightSize(video),
         codec: video?.codec_name ?? null,
         // ffprobe reports the profile as a string for H.264 ("High 10") but as a number for
         // some codecs; the playability check reads it as text either way.

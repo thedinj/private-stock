@@ -242,10 +242,15 @@ export const STAGES: StageDefinition[] = [
      *
      * Last but one in priority: nothing on screen waits for it, only a reel's export, which
      * falls back to the rounded rate meanwhile.
+     *
+     * 2: the same header read corrects the frame size of upright phone video, which the probe
+     * used to store as coded -- landscape -- ignoring the rotation flag (§14h). A version bump
+     * rather than a re-probe for the reason above, and the job only writes, and only tells a
+     * tile, when the size actually turns.
      */
     {
         name: "timing",
-        version: 1,
+        version: 2,
         mode: "automatic",
         appliesTo: "video",
         priority: 210,

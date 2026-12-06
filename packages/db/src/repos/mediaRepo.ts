@@ -250,6 +250,23 @@ export const applyProbe = (mediaId: string, probe: ProbeResult): void => {
     );
 };
 
+/**
+ * The upright frame size, from the `timing` stage's header read (§14h): items probed before the
+ * rotation was read hold the coded size, turned a quarter for upright phone video. Says whether
+ * anything changed, so a tile is told only when its shape did.
+ */
+export const applyUprightSize = (
+    mediaId: string,
+    size: Pick<ProbeResult, "width" | "height">
+): boolean =>
+    db
+        .prepare(
+            `UPDATE "Media"
+                SET "width" = ?, "height" = ?, "updatedAt" = CURRENT_TIMESTAMP
+              WHERE "id" = ? AND ("width" IS NOT ? OR "height" IS NOT ?)`
+        )
+        .run(size.width, size.height, mediaId, size.width, size.height).changes > 0;
+
 /** The `timing` stage's write: the editor-export facts alone (§14d). */
 export const applyTiming = (
     mediaId: string,

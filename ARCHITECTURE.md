@@ -11686,12 +11686,16 @@ that already existed, not a new mode (2026-11-10).
   the burger. The name is the app's own: private stock, privately screened. "I'm feeling lucky"
   and dice were the obvious alternatives and say nothing about video.
 
+**Upright phone video is upright in the catalogue** (fixed 2026-12-06). The probe used to store
+the coded frame size and ignore the rotation in the stream's display matrix, so a 1920×1080 frame
+tagged 90° was landscape, and Fits screen and the Orientation filter inherited it. `probe.ts`
+now swaps width and height for a quarter turn -- the display matrix's `rotation`, or the
+`rotate` tag older ffmpeg wrote. Items already probed are corrected by the `timing` stage's
+version 2, the same single header read, not a re-probe: a re-probe chains a cover, a hash and a
+transcode check behind every video. It writes, and tells the tile, only when the size turns.
+
 ### Not yet
 
-- **Upright phone video is filed as landscape**, which Fits screen and the rest of the
-  Orientation filter get wrong. `probe.ts` stores the coded frame size and ignores the
-  rotation in the stream's display matrix, so a 1920×1080 frame tagged 90° is landscape in the
-  catalogue. The fix is to swap width and height for ±90° and re-probe the videos.
 
 ## 14i. Insights
 
