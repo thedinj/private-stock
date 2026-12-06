@@ -42,6 +42,8 @@ import { SectionLabel } from "@/components/media/SectionLabel";
 import { isGrand, StageFlash } from "@/components/media/StageFlash";
 import { ClipBar } from "@/components/media/ClipBar";
 import { ClipStrip } from "@/components/media/ClipStrip";
+import { StageAsk } from "@/components/stage/StageAsk";
+import { captionNames } from "@/components/stage/StageCaption";
 import { AddToPlaylist } from "@/components/playlist/AddToPlaylist";
 import { ClosestFrameButton } from "@/components/media/ClosestFrameButton";
 import { Neighbourhood, type NeighbourhoodCentre } from "@/components/media/Neighbourhood";
@@ -70,6 +72,7 @@ import {
 } from "@/lib/reviewMode";
 import {
     readCarried,
+    pathOf,
     readReturn,
     rememberCarried,
     rememberDetour,
@@ -78,6 +81,7 @@ import {
     returnAtPage,
     returnLabel,
 } from "@/lib/returnTo";
+import { walksShowcaseSet } from "@/lib/showcase/set";
 import { leaveViewer } from "@/lib/viewerReturn";
 import { openingPicture } from "@/lib/openItem";
 import { morphOutOfStage } from "@/lib/viewTransitions";
@@ -1066,22 +1070,57 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
               }
             : null;
 
+    /** The rating in the bar of a full screen, where the row under the stage is gone (§14b). */
+    const stageJudge = (
+        <RatingControl
+            rating={shownRating}
+            favorite={shownFavorite}
+            onChange={setOpinion}
+            celebration={flash && isGrand(flash) ? flash : null}
+            large
+        />
+    );
+
+    /** The performer to ask about, on a full screen, where the People panel is gone. */
+    const stageAsk = (
+        <StageAsk
+            itemId={data.id}
+            flash={flashControl}
+            hotkeys={!overlayOpen && !trashOpen && !helpOpen && !whoIsThisOpen}
+        />
+    );
+
+    /** Out of a full screen and back to the set, as the link above the stage goes. */
+    const closeStage = returnTo
+        ? () => {
+              // The wall and the tasting have the whole screen themselves; nothing else does.
+              if (!walksShowcaseSet(pathOf(returnTo)) && document.fullscreenElement) {
+                  void document.exitFullscreen().catch(() => undefined);
+              }
+
+              leaveViewer(returnTo, id, sequence.page, router);
+          }
+        : undefined;
+
     /**
-     * The rating and the bin, in the bar's "more" menu: in fullscreen the row under the stage is
-     * gone, and without a keyboard these were out of reach there. The same save and the same
-     * confirmation as the row's.
+     * The bin, in the bar's "more" menu: in fullscreen the row under the stage is gone, and
+     * without a keyboard it was out of reach there. And the rating, while casting, when the bar is
+     * the TV's remote and has no room for it.
      */
-    const stageMenu = (
+    const ratingInMenu = castControl?.active ?? false;
+    const stageMenu = (ratingInMenu || trashable === "allowed") && (
         <>
             <Menu.Label>This item</Menu.Label>
-            <Box px="sm" py={4}>
-                <RatingControl
-                    rating={shownRating}
-                    favorite={shownFavorite}
-                    onChange={setOpinion}
-                    celebration={null}
-                />
-            </Box>
+            {ratingInMenu && (
+                <Box px="sm" py={4}>
+                    <RatingControl
+                        rating={shownRating}
+                        favorite={shownFavorite}
+                        onChange={setOpinion}
+                        celebration={null}
+                    />
+                </Box>
+            )}
             {trashable === "allowed" && (
                 <Menu.Item
                     color="oxblood"
@@ -1393,11 +1432,14 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             onUnplayable={() => setPlayerFailed(true)}
                             steps={steps}
                             menuItems={stageMenu}
+                            judge={stageJudge}
+                            suggestion={stageAsk}
+                            onClose={closeStage}
                             cast={castControl}
                             captureMarks={captureMarks}
                             caption={{
                                 title: data.title,
-                                tags: data.tags,
+                                ...captionNames(data.tags),
                                 rating: shownRating,
                                 favorite: shownFavorite,
                             }}
@@ -1419,9 +1461,12 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             hotkeys={!overlayOpen && !trashOpen && !helpOpen}
                             steps={steps}
                             menuItems={stageMenu}
+                            judge={stageJudge}
+                            suggestion={stageAsk}
+                            onClose={closeStage}
                             caption={{
                                 title: data.title,
-                                tags: data.tags,
+                                ...captionNames(data.tags),
                                 rating: shownRating,
                                 favorite: shownFavorite,
                             }}

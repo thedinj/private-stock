@@ -8,8 +8,11 @@ import { CastSheet } from "@/components/CastSheet";
 import { FrameGrid } from "@/components/FrameGrid";
 import { ViewerKeyTip } from "@/components/KeyTip";
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
-import { StageCaption, type StageCaptionContent } from "@/components/media/StageCaption";
+import { StageCaption, type StageCaptionContent } from "@/components/stage/StageCaption";
 import { SkipButton } from "@/components/SkipButton";
+import { StageBar } from "@/components/stage/StageBar";
+import { StageButton } from "@/components/stage/StageButton";
+import { StageCorner } from "@/components/stage/StageCorner";
 import { SpriteScrubber } from "@/components/SpriteScrubber";
 import type { ViewerAction } from "@/lib/viewerKeys";
 import { api } from "@/lib/api/client";
@@ -23,6 +26,8 @@ import {
 import { SKIP_CHOICES } from "@/lib/skipLengths";
 import { effectiveRate, spanRunMs } from "@private-stock/core";
 
+import { fasterRate, SPEEDS, slowerRate } from "@/lib/playbackRate";
+import { useDoubleTap, useSwipe } from "@/lib/stage/useStageGestures";
 import { assignSlots, initialSlots } from "@/lib/videoSlots";
 import { useOutPoint } from "@/lib/useOutPoint";
 import { useDismissableIdleControls } from "@/lib/useIdleControls";
@@ -50,6 +55,8 @@ import {
     ScissorsGlyph,
     SoundGlyph,
 } from "./media/Glyph";
+
+import stageClasses from "@/components/stage/Stage.module.scss";
 
 import classes from "./VideoPlayer.module.scss";
 
@@ -269,6 +276,8 @@ interface VideoPlayerProps {
      * the tasting has the next film ready on the right frame before its turn. Letting go plays.
      */
     held?: boolean;
+    /** How fast to play, for a stage whose speed control is its own (§14g). */
+    rate?: number;
     /** Mute from outside, for a stage whose mute button is its own. */
     muted?: boolean;
     /**
@@ -315,6 +324,13 @@ interface VideoPlayerProps {
      * the picture already.
      */
     caption?: StageCaptionContent | null;
+    /**
+     * What a full screen adds (§14b "One overlay"): the glasses and the heart, in the bar; the
+     * performer it asks about, over it; and the way back to the set, in the corner.
+     */
+    judge?: React.ReactNode;
+    suggestion?: React.ReactNode;
+    onClose?: () => void;
 }
 
 /** Playback rates the speed control offers. The hotkeys can reach anything between. */
@@ -360,18 +376,6 @@ const NowGlyph: React.FC = () => (
         <circle cx="12" cy="11" r="2" fill="currentColor" stroke="none" />
     </Glyph>
 );
-
-/**
- * The speeds on offer.
- *
- * Down to a tenth: the slow end is for studying a moment -- a fall, a trick, a face -- frame by
- * frame without pausing, and a quarter speed is often still too quick for that. Browsers
- * accept rates down to about 0.0625; a tenth is the slowest that still reads as motion.
- */
-const SPEEDS = ["0.1", "0.25", "0.5", "0.75", "1", "1.25", "1.5", "2"];
-
-/** The slowest rate the keys step down to, matching the menu's slowest. */
-const MIN_RATE = 0.1;
 
 const formatTime = (ms: number): string => {
     const total = Math.max(0, Math.round(ms / 1000));
@@ -447,6 +451,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     fit = "contain",
     held = false,
     muted: mutedProp,
+    rate: rateProp,
     onPlayRefused,
     warmSource,
     steps = null,
@@ -454,6 +459,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     cast = null,
     captureMarks,
     caption = null,
+    judge,
+    suggestion,
+    onClose,
 }) => {
     /**
      * The element on screen, held in state as well as in a ref.
@@ -764,7 +772,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
      * overshoot lands on the join — see `useOutPoint`. Null outside reel mode, where the file's
      * own end is the end.
      */
-    useOutPoint(videoEl, span, 1, () => onSpanEnded?.());
+    useOutPoint(videoEl, span, rateProp ?? 1, () => onSpanEnded?.());
 
     /**
      * Playback state mirrored into React.
@@ -915,6 +923,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
      * "more" menu. Seven targets of 44px are what fits across a 400px portrait screen.
      */
     const compact = useMediaQuery("(max-width: 48em)") ?? false;
+    /** Upright, a phone gives the glasses a row of their own; on its side it has no height to. */
+    const narrow = useMediaQuery("(max-width: 36em)") ?? false;
     /** A finger rather than a pointer: every target in the bar stands 44px (CLAUDE.md). */
     const coarse = useMediaQuery("(pointer: coarse)") ?? false;
     const iconSize = coarse ? "xl" : "lg";
@@ -1011,16 +1021,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const { idle: controlsIdle, dismiss: dismissControls } = useDismissableIdleControls(
         isFullscreen && !bare,
         () => {
-            const bar = barRef.current;
-
-            return (
-                !playing ||
-                scrubbingRef.current ||
-                barHoveredRef.current ||
-                (bar !== null &&
-                    (bar.querySelector("[data-expanded]") !== null ||
-                        bar.querySelector(":focus-visible") !== null))
+            const inUse = containerRef.current?.querySelector(
+                "[data-stage-controls] [data-expanded], [data-stage-controls] :focus-visible"
             );
+
+            return !playing || scrubbingRef.current || barHoveredRef.current || inUse != null;
         }
     );
 
@@ -1291,6 +1296,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     );
 
     /**
+     * The ways out stand in the top corner of a full screen, as in every mode (§14b "One
+     * overlay"). Not while casting, when the top of the screen is the TV's cover and its own way
+     * out: the bar, docked as the TV's remote, keeps them then.
+     */
+    const cornered = isFullscreen && !bare && !casting;
+    const swipe = useSwipe(
+        cornered && steps
+            ? (direction) => (direction === 1 ? steps.next?.() : steps.previous?.())
+            : null
+    );
+
+    /**
      * Tell the server about a view that counted: the watched threshold, or the end (§14b).
      *
      * Reel mode records nothing, and the gate is here rather than at each of the callers so that
@@ -1441,6 +1458,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 : (durationPropRef.current ?? 0)
         );
     }, [mediaId, videoEl, positionRef]);
+
+    /**
+     * A speed that belongs to the stage around the player (§14g). Declared after the arrival and
+     * the reset above, both of which put the rate back to normal, and run again with each span:
+     * a seek in the tasting is a new one of the same film.
+     */
+    useEffect(() => {
+        if (videoEl && rateProp !== undefined) videoEl.playbackRate = rateProp;
+    }, [videoEl, rateProp, mediaId, spanToken]);
 
     useEffect(() => {
         const video = videoRef.current;
@@ -1969,16 +1995,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     break;
                 case "-":
                 case "_":
-                    // Quarters, and below a quarter the one slower step the menu offers.
-                    video.playbackRate =
-                        video.playbackRate <= 0.25
-                            ? MIN_RATE
-                            : Math.max(0.25, video.playbackRate - 0.25);
+                    video.playbackRate = slowerRate(video.playbackRate);
                     break;
                 case "+":
                 case "=":
-                    video.playbackRate =
-                        video.playbackRate < 0.25 ? 0.25 : Math.min(4, video.playbackRate + 0.25);
+                    video.playbackRate = fasterRate(video.playbackRate);
                     break;
                 default: {
                     /**
@@ -2011,39 +2032,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         // conversion from being inlined back into this handler.
     }, [captureHere, onMarkIn, onMarkOut, backSeconds, forwardSeconds]);
 
-    /**
-     * Touch: double-tap the left or right third to seek.
-     *
-     * Implemented on the container rather than fighting the native controls, and only in the
-     * outer thirds so a double-tap in the middle still reaches the play button.
-     */
-    const lastTapRef = useRef<{ time: number; x: number } | null>(null);
-
-    const onTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    /** Touch: double-tap the left or right third to seek. */
+    const onTouchEnd = useDoubleTap((direction) => {
         const video = videoRef.current;
         // Casting: the cover takes taps as play and pause, and the bar does the rest.
         if (!video || casting) return;
 
-        const touch = event.changedTouches[0];
-        if (!touch) return;
-
-        const now = Date.now();
-        const previous = lastTapRef.current;
-        lastTapRef.current = { time: now, x: touch.clientX };
-
-        if (!previous || now - previous.time > 300 || Math.abs(touch.clientX - previous.x) > 40) {
-            return;
-        }
-
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const relative = (touch.clientX - bounds.left) / bounds.width;
-
-        if (relative < 0.33) {
-            video.currentTime = Math.max(0, video.currentTime - backSeconds);
-        } else if (relative > 0.67) {
-            video.currentTime = Math.min(video.duration || 0, video.currentTime + forwardSeconds);
-        }
-    };
+        video.currentTime =
+            direction === -1
+                ? Math.max(0, video.currentTime - backSeconds)
+                : Math.min(video.duration || 0, video.currentTime + forwardSeconds);
+    });
 
     const shownPositionMs = timeline ? reelPositionMs : remote ? remote.positionMs : positionMs;
     const shownDurationMs = timeline
@@ -2160,10 +2159,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               }
             : null;
 
+    /** A pointer resting on the controls keeps them up; a finger that tapped does not. */
+    const barHover = {
+        onPointerEnter: (event: React.PointerEvent) => {
+            barHoveredRef.current = event.pointerType !== "touch";
+        },
+        onPointerLeave: () => {
+            barHoveredRef.current = false;
+        },
+    };
+
     return (
         <Box
             ref={attachContainer}
             onTouchEnd={bare ? undefined : onTouchEnd}
+            onPointerDown={bare ? undefined : swipe.onPointerDown}
+            onPointerUp={bare ? undefined : swipe.onPointerUp}
+            onPointerCancel={bare ? undefined : swipe.onPointerCancel}
             className={classes.player}
             // Full screen while casting, the frames take what the cover and the remote leave
             // (`CastSheet`), and its stylesheet cannot see this module's data attributes.
@@ -2267,7 +2279,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                            and nothing after it. */
                         preload={live && !bare ? "metadata" : "auto"}
                         onPointerDown={live && !bare ? pictureTap.onPointerDown : undefined}
-                        onClick={live && !bare ? onPictureClick : undefined}
+                        onClick={
+                            live && !bare
+                                ? () => {
+                                      // A swipe has already done its work.
+                                      if (!swipe.wasSwipe()) onPictureClick();
+                                  }
+                                : undefined
+                        }
                         onError={live ? reportUnplayable : undefined}
                         /* A refusal that raises no error: a browser that can decode the sound
                            but not the picture -- HEVC without a decoder for it -- plays the
@@ -2290,23 +2309,47 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             })}
 
             {caption && isFullscreen && !bare && (
-                <StageCaption {...caption} hidden={controlsIdle} />
+                <StageCaption
+                    {...caption}
+                    hidden={controlsIdle}
+                    cornerButtons={cornered ? 1 + (cast ? 1 : 0) + (onClose ? 1 : 0) : 0}
+                />
+            )}
+
+            {cornered && (
+                <StageCorner hidden={controlsIdle} {...barHover}>
+                    {cast && (
+                        <StageButton label={castLabel} disabled={castOff} onClick={toggleCast}>
+                            <CastGlyph />
+                        </StageButton>
+                    )}
+                    <StageButton
+                        action="fullscreen"
+                        label="Leave full screen"
+                        onClick={toggleFullscreen}
+                    >
+                        <FullscreenGlyph />
+                    </StageButton>
+                    {onClose && (
+                        <StageButton label="Close" onClick={onClose}>
+                            <CloseGlyph />
+                        </StageButton>
+                    )}
+                </StageCorner>
             )}
 
             {!bare && (
-                <Box
+                <StageBar
                     ref={barRef}
-                    px="sm"
-                    pb="xs"
+                    overlay={isFullscreen}
+                    hidden={controlsIdle}
                     className={classes.controls}
-                    data-hidden={controlsIdle || undefined}
-                    onPointerEnter={(event) => {
-                        barHoveredRef.current = event.pointerType !== "touch";
-                    }}
-                    onPointerLeave={() => {
-                        barHoveredRef.current = false;
-                    }}
+                    {...barHover}
                 >
+                    {cornered && suggestion}
+                    {cornered && narrow && judge && (
+                        <div className={stageClasses.judgeRow}>{judge}</div>
+                    )}
                     {compact && !casting ? (
                         /* On a phone the time reads off the ends of the scrubber, which leaves the
                            row below it to the targets -- and the contact sheet at its end, since that row
@@ -2510,6 +2553,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                         )}
 
                         {!casting && <Box style={{ flex: 1 }} />}
+                        {cornered && !narrow && judge && (
+                            <>
+                                {judge}
+                                <Box style={{ flex: 1 }} />
+                            </>
+                        )}
 
                         {/* Capturing belongs with the picture, not under it (§13). The title
                         row below the player is off-screen at ordinary window heights, which
@@ -2614,7 +2663,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             phone it is in the "more" menu -- the row is full. The title sits on
                             a wrapper because a disabled button shows none, and an item that
                             cannot be cast has to say why. */}
-                        {cast && !compact && (
+                        {cast && !compact && !cornered && (
                             <span title={castLabel}>
                                 <ActionIcon
                                     variant={remote ? "light" : "subtle"}
@@ -2629,19 +2678,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             </span>
                         )}
 
-                        {keyTip(
-                            "fullscreen",
-                            isFullscreen ? "Leave full screen" : "Full screen",
-                            <ActionIcon
-                                variant="subtle"
-                                color="brass"
-                                size={iconSize}
-                                onClick={toggleFullscreen}
-                                aria-label={isFullscreen ? "Leave fullscreen" : "Fullscreen"}
-                            >
-                                <FullscreenGlyph />
-                            </ActionIcon>
-                        )}
+                        {!cornered &&
+                            keyTip(
+                                "fullscreen",
+                                isFullscreen ? "Leave full screen" : "Full screen",
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="brass"
+                                    size={iconSize}
+                                    onClick={toggleFullscreen}
+                                    aria-label={isFullscreen ? "Leave fullscreen" : "Fullscreen"}
+                                >
+                                    <FullscreenGlyph />
+                                </ActionIcon>
+                            )}
 
                         {/* On a phone, what did not fit; everywhere, the page's own actions --
                             the rating and the bin, which fullscreen otherwise puts out of reach
@@ -2680,7 +2730,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                         <>
                                             {compact && (
                                                 <>
-                                                    {cast && (
+                                                    {cast && !cornered && (
                                                         <Menu.Item
                                                             onClick={toggleCast}
                                                             disabled={castOff}
@@ -2754,7 +2804,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             </Menu>
                         )}
                     </Group>
-                </Box>
+                </StageBar>
             )}
 
             {/* In the page, scrolling with it; the remote is docked below it all. */}

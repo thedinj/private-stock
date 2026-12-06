@@ -1,6 +1,6 @@
 /**
  * The bottom bar's counterpart: over the top of the picture on a gradient, there while the bar is
- * and gone when it goes, by the same slide (VideoPlayer.module.scss, `.controls`).
+ * and gone when it goes, by the same slide (Stage.module.scss, `.bar`).
  *
  * Never takes the pointer, shown or not: a tap on the top of the picture is a tap on the picture.
  */
@@ -15,7 +15,7 @@
     padding-block: calc(var(--mantine-spacing-sm) + var(--ps-safe-top))
         calc(var(--mantine-spacing-xl) * 1.5);
     padding-inline: calc(var(--mantine-spacing-md) + var(--ps-safe-left))
-        calc(var(--mantine-spacing-md) + var(--ps-safe-right));
+        calc(var(--mantine-spacing-md) + var(--ps-safe-right) + var(--ps-stage-corner, 0px));
     color: #fff;
     background: linear-gradient(
         to bottom,

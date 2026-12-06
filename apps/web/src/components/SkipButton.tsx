@@ -75,6 +75,8 @@ interface SkipButtonProps<T extends number> {
     /** The TV's remote draws its buttons larger, on a ground of their own (§11). */
     className?: string;
     glyphSize?: number;
+    /** Nothing to jump about in: a photograph in the tasting. */
+    disabled?: boolean;
 }
 
 export const SkipButton = <T extends number>({
@@ -88,6 +90,7 @@ export const SkipButton = <T extends number>({
     coarse,
     className,
     glyphSize,
+    disabled = false,
 }: SkipButtonProps<T>): React.ReactElement => {
     const [choosing, setChoosing] = useState(false);
     const holdRef = useRef<number | null>(null);
@@ -130,6 +133,7 @@ export const SkipButton = <T extends number>({
                     variant="subtle"
                     color="brass"
                     size={size}
+                    disabled={disabled}
                     className={className ? `${classes.skip} ${className}` : classes.skip}
                     onPointerDown={(event) => {
                         heldRef.current = false;

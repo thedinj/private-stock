@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { locateInReel, type ReelEntry } from "@private-stock/core";
 
+import { captionNames } from "@/components/stage/StageCaption";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ClipThumb } from "@/components/media/ClipThumb";
 import { mediaDetailQuery } from "@/lib/api/media";
@@ -271,7 +272,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                     title: current.clip.label ?? current.media.title,
                     // Only once the details are this span's: a join keeps the last item's
                     // until its own arrive, and naming the wrong people is worse than none.
-                    tags: source.data?.id === current.media.id ? source.data.tags : null,
+                    ...captionNames(source.data?.id === current.media.id ? source.data.tags : null),
                 }}
             />
 

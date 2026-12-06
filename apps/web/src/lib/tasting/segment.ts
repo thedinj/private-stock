@@ -138,6 +138,31 @@ export const segmentAt = (durationMs: number | null, clipMs: number, atMs: numbe
     return { startMs, endMs: startMs + Math.round(clipMs) };
 };
 
+/** The least of a film left to play after a seek to its end. */
+const TAIL_MS = 500;
+
+/**
+ * The segment from a moment somebody seeked to: a clip's length from there, or what is left of
+ * the film. Not pulled back to fit, as a match is: the moment asked for is where it starts.
+ */
+export const segmentFrom = (durationMs: number | null, clipMs: number, atMs: number): Segment => {
+    const known = durationMs !== null && Number.isFinite(durationMs) && durationMs > 0;
+    const latest = known ? Math.max(0, durationMs - TAIL_MS) : Infinity;
+    const startMs = Math.round(Math.max(0, Math.min(atMs, latest)));
+    const endMs = startMs + Math.round(clipMs);
+
+    return { startMs, endMs: known ? Math.min(endMs, Math.round(durationMs)) : endMs };
+};
+
+/**
+ * Where a seek is measured from: the playhead, or the segment's start while the element has not
+ * got there yet -- a film still arriving reads zero.
+ */
+export const seekBase = (positionMs: number, segment: Segment): number =>
+    positionMs < segment.startMs - TAIL_MS || positionMs > segment.endMs + TAIL_MS
+        ? segment.startMs
+        : positionMs;
+
 /** How far through its segment a playhead is, from 0 to 1. */
 export const segmentProgress = (positionMs: number, segment: Segment): number => {
     const length = segment.endMs - segment.startMs;

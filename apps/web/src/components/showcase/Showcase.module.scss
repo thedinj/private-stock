@@ -211,25 +211,6 @@
     pointer-events: none;
 }
 
-.chrome {
-    position: absolute;
-    top: calc(12px + var(--ps-safe-top));
-    right: calc(12px + var(--ps-safe-right));
-    z-index: 3;
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 999px;
-    background-color: rgba(11, 8, 6, 0.55);
-    backdrop-filter: blur(8px);
-    transition: opacity 420ms ease;
-
-    .stage[data-idle] & {
-        opacity: 0;
-        pointer-events: none;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .tile {
         animation: none;

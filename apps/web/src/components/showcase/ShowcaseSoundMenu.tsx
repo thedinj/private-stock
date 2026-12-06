@@ -42,10 +42,10 @@ export const ShowcaseSoundMenu: React.FC<ShowcaseSoundMenuProps> = ({
         <Popover.Target>
             <ActionIcon
                 variant={sound ? "light" : "subtle"}
-                color={sound ? "brass" : "gray"}
+                color="brass"
                 size={44}
-                radius="xl"
-                aria-label="Spotlight (S)"
+                aria-label="Spotlight (v)"
+                title="Spotlight (v)"
                 aria-pressed={sound}
                 onClick={() => onOpened(!opened)}
             >
@@ -75,7 +75,7 @@ export const ShowcaseSoundMenu: React.FC<ShowcaseSoundMenuProps> = ({
                     />
                 </div>
                 <Group justify="space-between">
-                    <Text size="sm">Mute (M)</Text>
+                    <Text size="sm">Mute (m)</Text>
                     <Switch
                         size="md"
                         color="brass"

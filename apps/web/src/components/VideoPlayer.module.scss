@@ -46,6 +46,8 @@
     flex-direction: column;
     border-radius: 0;
     background: #000;
+    // A swipe across steps through the set (`useSwipe`).
+    touch-action: pan-y pinch-zoom;
 }
 
 /**
@@ -63,77 +65,7 @@
     object-fit: contain;
 }
 
-/**
- * The control bar, in the page.
- *
- * Nothing but a stacking position: above the held frame (§14d), which is absolutely positioned
- * over the picture and would otherwise paint across the top of the scrubber during a join.
- * Fullscreen is where this class does its real work, below.
- */
-.controls {
-    position: relative;
-    z-index: 2;
-}
-
-/**
- * On a full screen the bar is *over* the picture, not under it.
- *
- * In the page the two are stacked and neither hides the other. Given the whole screen, a strip
- * of controls in the flow costs the film a band of its height for as long as it plays — so the
- * bar comes out of the flow, the picture takes every pixel, and the bar floats on a gradient
- * that keeps it legible over whatever is behind it.
- *
- * Which is only tolerable because it leaves: `data-hidden` is written after a few seconds of
- * nothing happening and cleared by the first sign of a viewer (`useIdleControls`). It slides
- * rather than blinks, and stops taking the pointer while it is gone, so a click aimed at the
- * picture is not caught by a bar nobody can see.
- */
-.player[data-fullscreen] .controls {
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 0;
-    // Deep enough to read a timecode against a bright frame: the scrim was half this and the
-    // dimmed text sat on a sunlit sky. It is the picture's own bottom edge that pays, and only
-    // for the seconds the bar is up.
-    padding-block-start: calc(var(--mantine-spacing-xl) * 1.5);
-    background: linear-gradient(
-        to top,
-        rgb(0 0 0 / 0.92),
-        rgb(0 0 0 / 0.75) 40%,
-        rgb(0 0 0 / 0.35) 72%,
-        transparent
-    );
-    transition:
-        opacity 180ms ease,
-        transform 180ms ease;
-}
-
-/**
- * Clear of the phone's own buttons.
- *
- * Fullscreen hides the system bars, and the same tap that brings this bar back brings them back
- * too -- drawn over the bottom of the screen, where the bar is, so Back, Home and Recents sat on
- * the timecode and the clip button. The safe-area insets are what a phone reports for that,
- * and the floor beside them is for the phones that report nothing while the bars are only
- * passing: 48px is the height Android gives its three-button bar. Touch only, as the bars are;
- * the sides pay the insets too, for a notch in landscape.
- */
-.player[data-fullscreen] .controls {
-    padding-block-end: var(--ps-safe-bottom);
-    padding-inline: var(--ps-safe-left) var(--ps-safe-right);
-}
-
-@media (pointer: coarse) {
-    .player[data-fullscreen] .controls {
-        padding-block-end: max(var(--ps-safe-bottom), 48px);
-    }
-}
-
-.player[data-fullscreen] .controls[data-hidden] {
-    opacity: 0;
-    transform: translateY(100%);
-    pointer-events: none;
-}
+/** The control bar is `StageBar`'s (components/stage/Stage.module.scss); casting docks it, below. */
 
 /**
  * The pointer goes with the bar.
@@ -143,13 +75,6 @@
  */
 .player[data-idle] {
     cursor: none;
-}
-
-/** Someone who asked not to be moved gets the same bar, appearing and disappearing outright. */
-@media (prefers-reduced-motion: reduce) {
-    .controls {
-        transition: none;
-    }
 }
 
 /**

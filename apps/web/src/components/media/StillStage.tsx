@@ -9,9 +9,14 @@ import { usePlayerFullscreen } from "@/lib/usePlayerFullscreen";
 import { useStillDwell } from "@/lib/useStillDwell";
 import { usePictureTap } from "@/lib/useWakingTap";
 import { DWELL_CHOICES, type DwellSeconds } from "@/lib/stageDwell";
+import { StageBar } from "@/components/stage/StageBar";
+import { StageButton } from "@/components/stage/StageButton";
+import { StageCorner } from "@/components/stage/StageCorner";
+import { useSwipe } from "@/lib/stage/useStageGestures";
 import { isTypingTarget } from "@/lib/typingTarget";
 
 import {
+    CloseGlyph,
     FullscreenGlyph,
     MoreGlyph,
     NextGlyph,
@@ -19,8 +24,10 @@ import {
     PlayGlyph,
     PreviousGlyph,
 } from "./Glyph";
-import { StageCaption, type StageCaptionContent } from "./StageCaption";
+import { StageCaption, type StageCaptionContent } from "@/components/stage/StageCaption";
 import { StillSlots } from "./StillSlots";
+
+import stageClasses from "@/components/stage/Stage.module.scss";
 
 import classes from "./StillStage.module.scss";
 
@@ -71,6 +78,10 @@ interface StillStageProps {
     menuItems?: React.ReactNode;
     /** What is on show, across the top of a full screen while the bar is up (`StageCaption`). */
     caption?: StageCaptionContent | null;
+    /** What a full screen adds -- as the player's (`VideoPlayer`). */
+    judge?: React.ReactNode;
+    suggestion?: React.ReactNode;
+    onClose?: () => void;
 }
 
 export const StillStage: React.FC<StillStageProps> = ({
@@ -87,6 +98,9 @@ export const StillStage: React.FC<StillStageProps> = ({
     steps = null,
     menuItems,
     caption = null,
+    judge,
+    suggestion,
+    onClose,
 }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const {
@@ -94,6 +108,14 @@ export const StillStage: React.FC<StillStageProps> = ({
         toggle: toggleFullscreen,
         attachContainer,
     } = usePlayerFullscreen(containerRef);
+
+    /** Upright, a phone gives the glasses a row of their own; on its side it has no height to. */
+    const narrow = useMediaQuery("(max-width: 36em)") ?? false;
+    const swipe = useSwipe(
+        isFullscreen && steps
+            ? (direction) => (direction === 1 ? steps.next?.() : steps.previous?.())
+            : null
+    );
 
     const [failed, setFailed] = useState(false);
     const [aspect, setAspect] = useState<string | null>(null);
@@ -172,7 +194,7 @@ export const StillStage: React.FC<StillStageProps> = ({
                 return;
             }
 
-            if (event.key === " ") {
+            if (event.key === " " || event.key === "k") {
                 // Only when there is a clock to hold. Otherwise space belongs to the page, where
                 // it scrolls.
                 if (dwellMs !== null) {
@@ -192,9 +214,18 @@ export const StillStage: React.FC<StillStageProps> = ({
 
     const showEmpty = src === null || failed;
 
+    const barHover = {
+        onPointerEnter: (event: React.PointerEvent) =>
+            setPointerOnBar(event.pointerType !== "touch"),
+        onPointerLeave: () => setPointerOnBar(false),
+    };
+
     return (
         <div
             ref={attachContainer}
+            onPointerDown={swipe.onPointerDown}
+            onPointerUp={swipe.onPointerUp}
+            onPointerCancel={swipe.onPointerCancel}
             className={classes.viewer}
             data-fullscreen={isFullscreen || undefined}
             data-idle={(isFullscreen && controlsIdle) || undefined}
@@ -224,7 +255,13 @@ export const StillStage: React.FC<StillStageProps> = ({
                  */
                 data-toggles={dwellMs !== null || undefined}
                 onPointerDown={dwellMs !== null ? pictureTap.onPointerDown : undefined}
-                onClick={dwellMs !== null ? () => pictureTap.tap(dwell.toggle) : undefined}
+                onClick={
+                    dwellMs !== null
+                        ? () => {
+                              if (!swipe.wasSwipe()) pictureTap.tap(dwell.toggle);
+                          }
+                        : undefined
+                }
             >
                 <StillSlots
                     mediaId={mediaId}
@@ -248,145 +285,176 @@ export const StillStage: React.FC<StillStageProps> = ({
                 )}
             </div>
 
-            {caption && isFullscreen && <StageCaption {...caption} hidden={controlsIdle} />}
+            {caption && isFullscreen && (
+                <StageCaption {...caption} hidden={controlsIdle} cornerButtons={onClose ? 2 : 1} />
+            )}
+
+            {isFullscreen && (
+                <StageCorner hidden={controlsIdle} {...barHover}>
+                    <StageButton
+                        action="fullscreen"
+                        label="Leave full screen"
+                        onClick={toggleFullscreen}
+                    >
+                        <FullscreenGlyph />
+                    </StageButton>
+                    {onClose && (
+                        <StageButton label="Close" onClick={onClose}>
+                            <CloseGlyph />
+                        </StageButton>
+                    )}
+                </StageCorner>
+            )}
 
             {/* Always here, for full screen: a photograph with no show running used to have no
                 bar at all, so `f` was the only way to give it the screen while a film always
                 had a button. The hold and its line appear only while a show runs -- a pause
                 button for a clock that is not counting is a lie. */}
-            <div
-                className={classes.controls}
-                data-hidden={controlsIdle || undefined}
-                onPointerEnter={() => setPointerOnBar(true)}
-                onPointerLeave={() => setPointerOnBar(false)}
-            >
-                {/* Beside the transport, as the player's are, so the set is walked the same
-                    way whichever kind of item is on the stage. */}
-                {steps && (
-                    <Tooltip label="Previous item (p)">
-                        <ActionIcon
-                            size={iconSize}
-                            variant="subtle"
-                            color="brass"
-                            className={classes.step}
-                            disabled={!steps.previous}
-                            onClick={steps.previous ?? undefined}
-                            aria-label="Previous item (p)"
-                        >
-                            <PreviousGlyph />
-                        </ActionIcon>
-                    </Tooltip>
+            <StageBar overlay={isFullscreen} hidden={controlsIdle} {...barHover}>
+                {isFullscreen && suggestion}
+                {isFullscreen && narrow && judge && (
+                    <div className={stageClasses.judgeRow}>{judge}</div>
                 )}
-
-                {dwellMs !== null && (
-                    <>
-                        <Tooltip label={dwell.paused ? "Resume the show" : "Hold here"}>
+                <div className={classes.controls}>
+                    {/* Beside the transport, as the player's are, so the set is walked the same
+                    way whichever kind of item is on the stage. */}
+                    {steps && (
+                        <Tooltip label="Previous item (p)">
                             <ActionIcon
                                 size={iconSize}
                                 variant="subtle"
                                 color="brass"
-                                onClick={dwell.toggle}
-                                aria-label={dwell.paused ? "Resume the show" : "Hold here"}
+                                className={classes.step}
+                                disabled={!steps.previous}
+                                onClick={steps.previous ?? undefined}
+                                aria-label="Previous item (p)"
                             >
-                                {dwell.paused ? <PlayGlyph /> : <PauseGlyph />}
+                                <PreviousGlyph />
                             </ActionIcon>
                         </Tooltip>
-                    </>
-                )}
+                    )}
 
-                {steps && (
-                    <Tooltip label="Next item (n)">
-                        <ActionIcon
-                            size={iconSize}
-                            variant="subtle"
-                            color="brass"
-                            className={classes.step}
-                            disabled={!steps.next}
-                            onClick={steps.next ?? undefined}
-                            aria-label="Next item (n)"
-                        >
-                            <NextGlyph />
-                        </ActionIcon>
-                    </Tooltip>
-                )}
+                    {dwellMs !== null && (
+                        <>
+                            <Tooltip label={dwell.paused ? "Resume the show" : "Hold here"}>
+                                <ActionIcon
+                                    size={iconSize}
+                                    variant="subtle"
+                                    color="brass"
+                                    onClick={dwell.toggle}
+                                    aria-label={dwell.paused ? "Resume the show" : "Hold here"}
+                                >
+                                    {dwell.paused ? <PlayGlyph /> : <PauseGlyph />}
+                                </ActionIcon>
+                            </Tooltip>
+                        </>
+                    )}
 
-                {dwellMs !== null && (
-                    <>
-                        <div
-                            /*
-                             * Remounted per picture and per dwell length, which is what
-                             * restarts the sweep. Deliberately *not* per resume: the line
-                             * pauses where it is and carries on, because a bar that jumped
-                             * back to empty after a hold would be describing a clock nobody
-                             * is running.
-                             */
-                            key={`${mediaId}:${dwellMs}`}
-                            className={classes.dwell}
-                            data-held={!dwell.running || undefined}
-                            style={{ "--ps-dwell": `${dwellMs}ms` } as React.CSSProperties}
-                        />
-
-                        {dwellSeconds !== undefined && onDwellSeconds && (
-                            <Menu position="top-end" withinPortal>
-                                <Menu.Target>
-                                    <Button
-                                        size="compact-sm"
-                                        variant="subtle"
-                                        color="gray"
-                                        aria-label="How long each picture is held"
-                                    >
-                                        {dwellSeconds}s
-                                    </Button>
-                                </Menu.Target>
-                                <Menu.Dropdown>
-                                    <Menu.Label>Hold each picture</Menu.Label>
-                                    {DWELL_CHOICES.map((seconds) => (
-                                        <Menu.Item
-                                            key={seconds}
-                                            onClick={() => onDwellSeconds(seconds)}
-                                            c={seconds === dwellSeconds ? "brass.4" : undefined}
-                                        >
-                                            {seconds} seconds
-                                        </Menu.Item>
-                                    ))}
-                                </Menu.Dropdown>
-                            </Menu>
-                        )}
-                    </>
-                )}
-
-                {/* Pushes full screen to the far end when there is no line to do it. */}
-                {dwellMs === null && <div style={{ flex: 1 }} />}
-
-                <Tooltip label={isFullscreen ? "Leave full screen (f)" : "Full screen (f)"}>
-                    <ActionIcon
-                        size={iconSize}
-                        variant="subtle"
-                        color="brass"
-                        onClick={toggleFullscreen}
-                        aria-label={isFullscreen ? "Leave full screen" : "Full screen"}
-                    >
-                        <FullscreenGlyph />
-                    </ActionIcon>
-                </Tooltip>
-
-                {menuItems && (
-                    <Menu position="top-end" withinPortal classNames={{ item: classes.menuItem }}>
-                        <Menu.Target>
+                    {steps && (
+                        <Tooltip label="Next item (n)">
                             <ActionIcon
                                 size={iconSize}
                                 variant="subtle"
                                 color="brass"
-                                aria-label="More"
-                                title="More"
+                                className={classes.step}
+                                disabled={!steps.next}
+                                onClick={steps.next ?? undefined}
+                                aria-label="Next item (n)"
                             >
-                                <MoreGlyph />
+                                <NextGlyph />
                             </ActionIcon>
-                        </Menu.Target>
-                        <Menu.Dropdown>{menuItems}</Menu.Dropdown>
-                    </Menu>
-                )}
-            </div>
+                        </Tooltip>
+                    )}
+
+                    {dwellMs !== null && (
+                        <>
+                            <div
+                                /*
+                                 * Remounted per picture and per dwell length, which is what
+                                 * restarts the sweep. Deliberately *not* per resume: the line
+                                 * pauses where it is and carries on, because a bar that jumped
+                                 * back to empty after a hold would be describing a clock nobody
+                                 * is running.
+                                 */
+                                key={`${mediaId}:${dwellMs}`}
+                                className={classes.dwell}
+                                data-held={!dwell.running || undefined}
+                                style={{ "--ps-dwell": `${dwellMs}ms` } as React.CSSProperties}
+                            />
+
+                            {dwellSeconds !== undefined && onDwellSeconds && (
+                                <Menu position="top-end" withinPortal>
+                                    <Menu.Target>
+                                        <Button
+                                            size="compact-sm"
+                                            variant="subtle"
+                                            color="gray"
+                                            aria-label="How long each picture is held"
+                                        >
+                                            {dwellSeconds}s
+                                        </Button>
+                                    </Menu.Target>
+                                    <Menu.Dropdown>
+                                        <Menu.Label>Hold each picture</Menu.Label>
+                                        {DWELL_CHOICES.map((seconds) => (
+                                            <Menu.Item
+                                                key={seconds}
+                                                onClick={() => onDwellSeconds(seconds)}
+                                                c={seconds === dwellSeconds ? "brass.4" : undefined}
+                                            >
+                                                {seconds} seconds
+                                            </Menu.Item>
+                                        ))}
+                                    </Menu.Dropdown>
+                                </Menu>
+                            )}
+                        </>
+                    )}
+
+                    {/* Pushes full screen to the far end when there is no line to do it. */}
+                    {dwellMs === null && <div style={{ flex: 1 }} />}
+
+                    {isFullscreen && !narrow && judge}
+                    {isFullscreen && !narrow && judge && dwellMs === null && (
+                        <div style={{ flex: 1 }} />
+                    )}
+
+                    {!isFullscreen && (
+                        <Tooltip label="Full screen (f)">
+                            <ActionIcon
+                                size={iconSize}
+                                variant="subtle"
+                                color="brass"
+                                onClick={toggleFullscreen}
+                                aria-label="Full screen"
+                            >
+                                <FullscreenGlyph />
+                            </ActionIcon>
+                        </Tooltip>
+                    )}
+
+                    {menuItems && (
+                        <Menu
+                            position="top-end"
+                            withinPortal
+                            classNames={{ item: classes.menuItem }}
+                        >
+                            <Menu.Target>
+                                <ActionIcon
+                                    size={iconSize}
+                                    variant="subtle"
+                                    color="brass"
+                                    aria-label="More"
+                                    title="More"
+                                >
+                                    <MoreGlyph />
+                                </ActionIcon>
+                            </Menu.Target>
+                            <Menu.Dropdown>{menuItems}</Menu.Dropdown>
+                        </Menu>
+                    )}
+                </div>
+            </StageBar>
         </div>
     );
 };

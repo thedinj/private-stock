@@ -6,6 +6,8 @@ import {
     pickSegment,
     segmentAt,
     segmentProgress,
+    seekBase,
+    segmentFrom,
 } from "./segment";
 
 const at = (value: number) => () => value;
@@ -139,5 +141,34 @@ describe("pickAnotherSegment", () => {
         const whole = { startMs: 0, endMs: 8_000 };
 
         expect(pickAnotherSegment(8_000, 10_000, null, whole, at(0.3))).toEqual(whole);
+    });
+});
+
+describe("segmentFrom", () => {
+    it("runs a whole clip from the moment seeked to", () => {
+        expect(segmentFrom(600_000, 10_000, 42_000)).toEqual({ startMs: 42_000, endMs: 52_000 });
+    });
+
+    it("stops at either end of the film", () => {
+        expect(segmentFrom(600_000, 10_000, -5_000)).toEqual({ startMs: 0, endMs: 10_000 });
+        expect(segmentFrom(600_000, 10_000, 597_000)).toEqual({ startMs: 597_000, endMs: 600_000 });
+        expect(segmentFrom(600_000, 10_000, 700_000)).toEqual({ startMs: 599_500, endMs: 600_000 });
+    });
+
+    it("runs on where the length is not known", () => {
+        expect(segmentFrom(null, 10_000, 42_000)).toEqual({ startMs: 42_000, endMs: 52_000 });
+    });
+});
+
+describe("seekBase", () => {
+    const segment = { startMs: 40_000, endMs: 50_000 };
+
+    it("is the playhead", () => {
+        expect(seekBase(44_000, segment)).toBe(44_000);
+    });
+
+    it("is the segment's start while the playhead is somewhere else", () => {
+        expect(seekBase(0, segment)).toBe(40_000);
+        expect(seekBase(90_000, segment)).toBe(40_000);
     });
 });

@@ -7,11 +7,14 @@ import { domainTailMs, type MediaListItem } from "@private-stock/core";
 
 import { CastGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { isGrand, StageFlash } from "@/components/media/StageFlash";
+import { ViewerKeysHelp } from "@/components/media/ViewerKeysHelp";
 import { StillSlots } from "@/components/media/StillSlots";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import {
     useTastingClipSeconds,
     usePlaybackPref,
+    useSkipBackSeconds,
+    useSkipForwardSeconds,
     useTastingPhotoSeconds,
 } from "@/lib/playbackPrefs";
 import { getActiveDomain } from "@/lib/activeDomain";
@@ -23,9 +26,13 @@ import {
 import type { TasteCut } from "@/lib/cast/CastProvider";
 import { useItemWarming, useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
+import { saveShowcasePosition } from "@/lib/showcase/restore";
 import { type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
+import { fasterRate, slowerRate } from "@/lib/playbackRate";
+import { useStageKeys } from "@/lib/stage/useStageKeys";
 import { useStageFlash } from "@/lib/stage/useStageFlash";
 import { useStageOpinion } from "@/lib/stage/useStageOpinion";
+import { useDoubleTap, useSwipe } from "@/lib/stage/useStageGestures";
 import { useStageSuggestion } from "@/lib/stage/useStageSuggestion";
 import { tasteCut } from "@/lib/tasting/castTastes";
 import { readTastingPosition, saveTastingPosition } from "@/lib/tasting/restore";
@@ -33,12 +40,13 @@ import {
     pickAnotherSegment,
     pickRoomSegment,
     type Segment,
+    seekBase,
     segmentAt,
+    segmentFrom,
     segmentProgress,
 } from "@/lib/tasting/segment";
 import { passedOver, seek, type Cursor, type Position, type Seek } from "@/lib/tasting/sequence";
 import { stageTargets } from "@/lib/tasting/targets";
-import { isTypingTarget } from "@/lib/typingTarget";
 import { useDismissableIdleControls } from "@/lib/useIdleControls";
 import { usePlayerFullscreen } from "@/lib/usePlayerFullscreen";
 import { useStillDwell } from "@/lib/useStillDwell";
@@ -75,6 +83,8 @@ interface TastingStageProps {
     /** What is being tasted. Memoised by the caller: a new object is a new set. */
     set: ShowcaseSet;
     onExit: () => void;
+    /** The same set as a wall. */
+    onShowcase: () => void;
 }
 
 /** How long the layers take to cross, and how long the outgoing one is left alone meanwhile. */
@@ -89,23 +99,6 @@ const FADE_MS = 420;
  * at the end to arrive.
  */
 const STALL_MS = 15_000;
-
-/** Horizontal travel that makes a touch a swipe to the next or previous item. */
-const SWIPE_PX = 60;
-
-/** The rating a key gives: the numpad's, as in the viewer, and the number row's here too. */
-const RATING_KEYS: Readonly<Record<string, number>> = {
-    Numpad1: 1,
-    Numpad2: 2,
-    Numpad3: 3,
-    Numpad4: 4,
-    Numpad5: 5,
-    Digit1: 1,
-    Digit2: 2,
-    Digit3: 3,
-    Digit4: 4,
-    Digit5: 5,
-};
 
 const addTo = (set: ReadonlySet<string>, id: string): ReadonlySet<string> =>
     set.has(id) ? set : new Set([...set, id]);
@@ -135,7 +128,7 @@ const streamUrl = (id: string): string => `/api/media/${id}/stream`;
 const needed = (result: Seek | null): number | null =>
     result?.kind === "need" ? result.page : null;
 
-export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
+export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowcase }) => {
     const filter = showcaseSetKey(set);
     const open = useOpenItem();
 
@@ -169,7 +162,8 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         serial: string | null;
         ids: ReadonlySet<string>;
     }>(() => ({ serial: null, ids: new Set() }));
-    const [lengthsOpen, setLengthsOpen] = useState(false);
+    const [menu, setMenu] = useState<"settings" | "speed" | null>(null);
+    const [helpOpen, setHelpOpen] = useState(false);
     const [mayCue, setMayCue] = useState(false);
 
     // Asked after mount: it reads `navigator.connection`, which the server does not have.
@@ -377,6 +371,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         // What has been judged is not queued again, on the TV as here; what is queued plays out.
         failed: passedOver(failed, new Set([...judged, ...judgedHere.ids]), null),
         ensure,
+        clipMs,
         cutFor,
         anotherCutFor,
         follow: followTv,
@@ -459,7 +454,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     const dwell = useStillDwell({
         arrivalKey: serial ?? "",
         dwellMs: photoOnStage && visit && !onTv ? visit.holdMs : null,
-        held,
+        held: held || helpOpen,
         onEnded: () => finished(serial),
     });
     const { begin } = dwell;
@@ -585,7 +580,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
      * count rather than adding to it.
      */
     useEffect(() => {
-        if (!current || held || onTv) return;
+        if (!current || held || helpOpen || onTv) return;
 
         const id = current.item.id;
         let lastPosition = positionRef.current;
@@ -608,7 +603,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         }, 1_000);
 
         return () => clearInterval(timer);
-    }, [current, held, onTv, giveUp]);
+    }, [current, held, helpOpen, onTv, giveUp]);
 
     // --- Judging (§14g "Judging while tasting") ---
 
@@ -671,7 +666,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         [current, judge, saveOpinion]
     );
 
-    const rate = (value: number) => {
+    const rateItem = (value: number) => {
         const before = shownRef.current;
 
         if (before) setOpinion({ rating: ratingAfterPressing(value, before.rating) });
@@ -719,11 +714,76 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         setRerolls((count) => count + 1);
     };
 
+    // --- Seeking, and speed: the viewer's keys, in a taste ---
+
+    const elementRef = useRef<HTMLVideoElement | null>(null);
+    const [backSeconds, setBackSeconds] = useSkipBackSeconds();
+    const [forwardSeconds, setForwardSeconds] = useSkipForwardSeconds();
+
+    /** The speed is the item's, as it is in the viewer. */
+    const [rate, setRate] = useState(1);
+    const [rateFor, setRateFor] = useState(currentId);
+
+    if (rateFor !== currentId) {
+        setRateFor(currentId);
+        setRate(1);
+    }
+
+    /**
+     * To a place in the film on stage, and a whole taste from there: a new segment under a new
+     * token, as another moment is. A hold is kept -- a held taste is being looked through.
+     */
+    const seekTaste = (atMs: number) => {
+        if (onTv && tv) {
+            tv.seekTo(atMs);
+
+            return;
+        }
+
+        const existing = serial ? visits.current.get(serial) : undefined;
+
+        if (!current || !serial || !existing?.segment) return;
+
+        const next = segmentFrom(current.item.durationMs, clipMs, atMs);
+
+        tokens.current += 1;
+        visits.current.set(serial, { ...existing, segment: next, token: tokens.current });
+        // At once, so a second press before the player has moved adds to the first.
+        positionRef.current = next.startMs;
+        setRerolls((count) => count + 1);
+    };
+
+    const seekBy = (ms: number) => {
+        if (onTv && tv) {
+            tv.seekTo(tv.filmPositionMs() + ms);
+
+            return;
+        }
+
+        const here = serial ? visits.current.get(serial)?.segment : null;
+
+        if (here) seekTaste(seekBase(positionRef.current, here) + ms);
+    };
+
+    const filmMs = (): number | null => {
+        if (current?.item.kind !== "video") return null;
+        if (current.item.durationMs) return current.item.durationMs;
+
+        const seconds = elementRef.current?.duration ?? NaN;
+
+        return Number.isFinite(seconds) ? seconds * 1_000 : null;
+    };
+
+    /** Performers said yes to here, for the caption: the rows are never refetched. */
+    const [tagged, setTagged] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map());
+
     const suggestion = useStageSuggestion({
         itemId: currentId,
         nextId: upcoming?.id ?? null,
         flash: flashControl,
         onYes: (id) => judge(id, true),
+        onTagged: (id, name) =>
+            setTagged((previous) => new Map(previous).set(id, [...(previous.get(id) ?? []), name])),
     });
 
     // --- Controls ---
@@ -731,8 +791,16 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     const [pointerOnControls, setPointerOnControls] = useState(false);
     const holdControls = useCallback(
         // On a TV the controls are the remote, and stay up.
-        () => held || lengthsOpen || pointerOnControls || !current || onTv,
-        [held, lengthsOpen, pointerOnControls, current, onTv]
+        () =>
+            held ||
+            helpOpen ||
+            menu !== null ||
+            pointerOnControls ||
+            !current ||
+            onTv ||
+            // A jump button's own strip of lengths.
+            stageRef.current?.querySelector("[data-expanded]") != null,
+        [held, helpOpen, menu, pointerOnControls, current, onTv]
     );
     const { idle, dismiss: dismissControls } = useDismissableIdleControls(true, holdControls);
 
@@ -782,123 +850,85 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         }
     }, [current, filter, open, onTv, tv]);
 
-    // Read from the key handler, which is bound once.
-    const actions = {
-        move,
-        playPause,
-        openItem,
-        toggleFullscreen,
-        onExit,
-        toggleMute,
-        rate,
-        toggleFavorite,
-        reroll,
-        confirm: () => suggestion?.onYes(),
+    /** The same set as a wall, at this item (§14f). */
+    const toShowcase = () => {
+        if (current) {
+            saveShowcasePosition({
+                filter,
+                page: current.position.page,
+                fraction: 0,
+                itemId: current.item.id,
+            });
+        }
+
+        onShowcase();
     };
-    const keys = useRef(actions);
 
-    keys.current = actions;
+    // The viewer's keys (§14 "Hotkeys"), wherever a taste has something for them to do.
+    useStageKeys(
+        "tasting",
+        {
+            play: playPause,
+            next: () => move(1),
+            previous: () => move(-1),
+            seek: (press) =>
+                seekBy(
+                    (press.startsWith("Shift+") ? 30 : 5) *
+                        (press.endsWith("Left") ? -1 : 1) *
+                        1_000
+                ),
+            jump: (press) => seekBy((press === "j" ? -backSeconds : forwardSeconds) * 1_000),
+            percent: (press) => {
+                const length = filmMs();
 
-    useEffect(() => {
-        const onKey = (event: KeyboardEvent) => {
-            if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
-                return;
-            }
-
-            const act = keys.current;
-            const rating = RATING_KEYS[event.code];
-
-            // By where the key is rather than what it types, so Shift or a layout cannot move it.
-            if (rating !== undefined && !event.shiftKey) {
-                event.preventDefault();
-                act.rate(rating);
-
-                return;
-            }
-
-            switch (event.key) {
-                case " ":
-                    event.preventDefault();
-                    act.playPause();
-                    break;
-                case "ArrowRight":
-                case "n":
-                    event.preventDefault();
-                    act.move(1);
-                    break;
-                case "ArrowLeft":
-                case "p":
-                    event.preventDefault();
-                    act.move(-1);
-                    break;
-                case "m":
-                    act.toggleMute();
-                    break;
-                case "o":
-                    act.openItem();
-                    break;
-                case "h":
-                    act.toggleFavorite();
-                    break;
-                case "r":
-                    act.reroll();
-                    break;
-                case "y":
-                    act.confirm();
-                    break;
-                case "f":
-                case "F":
-                    act.toggleFullscreen();
-                    break;
-                case "Escape":
-                    // In full screen the browser takes Escape to leave it; only after that does
-                    // it mean leaving the tasting.
-                    if (!document.fullscreenElement) act.onExit();
-                    break;
-            }
-        };
-
-        document.addEventListener("keydown", onKey);
-
-        return () => document.removeEventListener("keydown", onKey);
-    }, []);
+                if (length !== null) seekTaste((length * Number(press.slice(-1))) / 10);
+            },
+            frame: (press) => {
+                if (held && !onTv) seekBy((press === "," ? -1_000 : 1_000) / 30);
+            },
+            speed: (press) => {
+                if (videoOnStage && !onTv) {
+                    setRate(press === "-" || press === "_" ? slowerRate : fasterRate);
+                }
+            },
+            mute: toggleMute,
+            fullscreen: toggleFullscreen,
+            rate: (press) => rateItem(Number(press.slice(-1))),
+            favourite: toggleFavorite,
+            confirm: () => suggestion?.onYes(),
+            anotherMoment: reroll,
+            open: openItem,
+            help: () => setHelpOpen(true),
+            close: () => {
+                // In full screen the browser takes Escape to leave it; only after that does it
+                // mean leaving the tasting.
+                if (!document.fullscreenElement) onExit();
+            },
+        },
+        !helpOpen && menu === null
+    );
 
     /**
-     * A click on the picture pauses, and a swipe steps.
+     * A click on the picture pauses, a swipe steps, and a double-tap on a side seeks.
      *
      * A finger on the picture shows the controls or hides them and never pauses -- the player's
      * rule, YouTube's (`usePictureTap`): somebody reaching for the transport should not stop the
      * show on the way.
      */
-    const pointerStart = useRef<{ x: number; y: number } | null>(null);
-    const swiped = useRef(false);
     const pictureTap = usePictureTap(idle, true, dismissControls);
+    const swipe = useSwipe(move);
+    const onTouchEnd = useDoubleTap((direction) =>
+        seekBy((direction === -1 ? -backSeconds : forwardSeconds) * 1_000)
+    );
 
     const onPointerDown = (event: React.PointerEvent) => {
-        pointerStart.current = { x: event.clientX, y: event.clientY };
-        swiped.current = false;
+        swipe.onPointerDown(event);
         pictureTap.onPointerDown(event);
     };
 
-    const onPointerUp = (event: React.PointerEvent) => {
-        const start = pointerStart.current;
-
-        if (!start || event.pointerType === "mouse") return;
-
-        const dx = event.clientX - start.x;
-        const dy = event.clientY - start.y;
-
-        if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
-            swiped.current = true;
-            move(dx < 0 ? 1 : -1);
-        }
-    };
-
     const onClick = () => {
-        pointerStart.current = null;
-
         // A swipe has already done its work. What the tap recorded is overwritten by the next one.
-        if (swiped.current || !current) return;
+        if (swipe.wasSwipe() || !current) return;
 
         pictureTap.tap(playPause);
     };
@@ -910,194 +940,235 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     const waitingOn = !current && result?.kind === "need" ? result.page : null;
 
     return (
-        <div
-            ref={attachContainer}
-            className={classes.stage}
-            data-idle={idle || undefined}
-            onPointerDown={onPointerDown}
-            onPointerUp={onPointerUp}
-            onClick={onClick}
-        >
-            <div className={classes.layer} data-live={videoLayer?.live || undefined}>
-                {videoLayer && !onTv && (
-                    <VideoPlayer
-                        bare
-                        warmSource="tasting"
-                        mediaId={videoLayer.item.id}
-                        durationMs={videoLayer.item.durationMs}
-                        spriteVttUrl={null}
-                        poster={videoLayer.item.coverUrl}
-                        span={videoLayer.span}
-                        held={!videoLayer.live || held}
-                        muted={muted}
-                        reportProgress={false}
-                        positionRef={videoLayer.live ? positionRef : undefined}
-                        freezeRef={freezeRef}
-                        preloadMediaId={videoLayer.preload?.id ?? null}
-                        preloadStartMs={videoLayer.preload?.startMs ?? null}
-                        onSpanEnded={videoLayer.live ? () => finished(serial) : undefined}
-                        onEnded={videoLayer.live ? () => finished(serial) : undefined}
-                        onUnplayable={() => videoLayerId && giveUp(videoLayerId)}
-                        onPlayRefused={
-                            videoLayer.live
-                                ? () => {
-                                      setHeld(true);
-                                      setRefused(true);
-                                  }
-                                : undefined
-                        }
-                    />
-                )}
-            </div>
-
-            <div className={classes.layer} data-live={photoLayer?.live || undefined}>
-                {photoLayer && !onTv && (
-                    <StillSlots
-                        warmSource="tasting-still"
-                        cued={!photoLayer.live}
-                        mediaId={photoLayer.item.id}
-                        src={streamUrl(photoLayer.item.id)}
-                        alt={photoLayer.item.title}
-                        preloadMediaId={photoPreload?.id ?? null}
-                        preloadSrc={photoPreload ? streamUrl(photoPreload.id) : null}
-                        onPaintable={setPaintedId}
-                        onFailed={giveUp}
-                    />
-                )}
-            </div>
-
-            {onTv && tv && (
-                <div className={classes.castCover}>
-                    {current?.item.coverUrl && (
-                        // The cover the grid already fetched, as the stills are (§14).
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={current.item.coverUrl} alt="" />
-                    )}
-                    <CastGlyph size={36} />
-                    <Text size="sm">{tv.message ?? `Tasting on ${tv.deviceName ?? "the TV"}`}</Text>
-                </div>
-            )}
-
-            {tv?.message && !onTv && (
-                <Text size="sm" className={classes.castNote}>
-                    {tv.message}
-                </Text>
-            )}
-
-            {current && onTv && tv && (
-                <div className={classes.progress} aria-hidden>
-                    <div
-                        className={classes.progressFill}
-                        style={{ transform: `scaleX(${tv.progress})` }}
-                    />
-                </div>
-            )}
-
-            {current && !onTv && (
-                <div className={classes.progress} aria-hidden>
-                    {videoOnStage ? (
-                        <div ref={progressRef} className={classes.progressFill} />
-                    ) : (
-                        <div
-                            // Remounted per arrival, which is what restarts the sweep; paused in
-                            // place rather than reset, as the viewer's dwell line is.
-                            key={serial}
-                            className={classes.progressDwell}
-                            data-held={!dwell.running || undefined}
-                            style={
-                                { "--ps-dwell": `${visit?.holdMs ?? 0}ms` } as React.CSSProperties
+        <>
+            <div
+                ref={attachContainer}
+                className={classes.stage}
+                data-idle={idle || undefined}
+                onPointerDown={onPointerDown}
+                onPointerUp={swipe.onPointerUp}
+                onPointerCancel={swipe.onPointerCancel}
+                onTouchEnd={onTouchEnd}
+                onClick={onClick}
+            >
+                <div className={classes.layer} data-live={videoLayer?.live || undefined}>
+                    {videoLayer && !onTv && (
+                        <VideoPlayer
+                            bare
+                            warmSource="tasting"
+                            mediaId={videoLayer.item.id}
+                            durationMs={videoLayer.item.durationMs}
+                            spriteVttUrl={null}
+                            poster={videoLayer.item.coverUrl}
+                            span={videoLayer.span}
+                            held={!videoLayer.live || held || helpOpen}
+                            muted={muted}
+                            rate={videoLayer.live ? rate : 1}
+                            elementRef={videoLayer.live ? elementRef : undefined}
+                            reportProgress={false}
+                            positionRef={videoLayer.live ? positionRef : undefined}
+                            freezeRef={freezeRef}
+                            preloadMediaId={videoLayer.preload?.id ?? null}
+                            preloadStartMs={videoLayer.preload?.startMs ?? null}
+                            onSpanEnded={videoLayer.live ? () => finished(serial) : undefined}
+                            onEnded={videoLayer.live ? () => finished(serial) : undefined}
+                            onUnplayable={() => videoLayerId && giveUp(videoLayerId)}
+                            onPlayRefused={
+                                videoLayer.live
+                                    ? () => {
+                                          setHeld(true);
+                                          setRefused(true);
+                                      }
+                                    : undefined
                             }
                         />
                     )}
                 </div>
-            )}
 
-            {!current && (
-                <div className={classes.centre}>
-                    {waitingOn !== null && errorPage === waitingOn ? (
-                        <Stack align="center" gap="sm">
-                            <Text c="dimmed" size="sm">
-                                The next part of this set did not load.
-                            </Text>
-                            <Button variant="light" onClick={retry}>
-                                Try again
-                            </Button>
-                        </Stack>
-                    ) : result?.kind === "none" ? (
-                        <Text c="dimmed" size="sm" ta="center" px="md">
-                            {emptySet
-                                ? "Nothing here to taste."
-                                : judged.size > 0
-                                  ? "Everything here has been judged."
-                                  : "Nothing here can be played in this browser yet."}
-                        </Text>
-                    ) : (
-                        <Loader color="brass" type="dots" />
+                <div className={classes.layer} data-live={photoLayer?.live || undefined}>
+                    {photoLayer && !onTv && (
+                        <StillSlots
+                            warmSource="tasting-still"
+                            cued={!photoLayer.live}
+                            mediaId={photoLayer.item.id}
+                            src={streamUrl(photoLayer.item.id)}
+                            alt={photoLayer.item.title}
+                            preloadMediaId={photoPreload?.id ?? null}
+                            preloadSrc={photoPreload ? streamUrl(photoPreload.id) : null}
+                            onPaintable={setPaintedId}
+                            onFailed={giveUp}
+                        />
                     )}
                 </div>
-            )}
 
-            {refused && held && current && !onTv && (
-                <button
-                    type="button"
-                    className={classes.start}
-                    aria-label="Start the tasting"
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        togglePlay();
+                {onTv && tv && (
+                    <div className={classes.castCover}>
+                        {current?.item.coverUrl && (
+                            // The cover the grid already fetched, as the stills are (§14).
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={current.item.coverUrl} alt="" />
+                        )}
+                        <CastGlyph size={36} />
+                        <Text size="sm">
+                            {tv.message ?? `Tasting on ${tv.deviceName ?? "the TV"}`}
+                        </Text>
+                    </div>
+                )}
+
+                {tv?.message && !onTv && (
+                    <Text size="sm" className={classes.castNote}>
+                        {tv.message}
+                    </Text>
+                )}
+
+                {current && onTv && tv && (
+                    <div className={classes.progress} aria-hidden>
+                        <div
+                            className={classes.progressFill}
+                            style={{ transform: `scaleX(${tv.progress})` }}
+                        />
+                    </div>
+                )}
+
+                {current && !onTv && (
+                    <div className={classes.progress} aria-hidden>
+                        {videoOnStage ? (
+                            <div ref={progressRef} className={classes.progressFill} />
+                        ) : (
+                            <div
+                                // Remounted per arrival, which is what restarts the sweep; paused in
+                                // place rather than reset, as the viewer's dwell line is.
+                                key={serial}
+                                className={classes.progressDwell}
+                                data-held={!dwell.running || undefined}
+                                style={
+                                    {
+                                        "--ps-dwell": `${visit?.holdMs ?? 0}ms`,
+                                    } as React.CSSProperties
+                                }
+                            />
+                        )}
+                    </div>
+                )}
+
+                {!current && (
+                    <div className={classes.centre}>
+                        {waitingOn !== null && errorPage === waitingOn ? (
+                            <Stack align="center" gap="sm">
+                                <Text c="dimmed" size="sm">
+                                    The next part of this set did not load.
+                                </Text>
+                                <Button variant="light" onClick={retry}>
+                                    Try again
+                                </Button>
+                            </Stack>
+                        ) : result?.kind === "none" ? (
+                            <Text c="dimmed" size="sm" ta="center" px="md">
+                                {emptySet
+                                    ? "Nothing here to taste."
+                                    : judged.size > 0
+                                      ? "Everything here has been judged."
+                                      : "Nothing here can be played in this browser yet."}
+                            </Text>
+                        ) : (
+                            <Loader color="brass" type="dots" />
+                        )}
+                    </div>
+                )}
+
+                {refused && held && current && !onTv && (
+                    <button
+                        type="button"
+                        className={classes.start}
+                        aria-label="Start the tasting"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            togglePlay();
+                        }}
+                    >
+                        <PlayGlyph />
+                    </button>
+                )}
+
+                <StageFlash message={flash} />
+
+                <TastingControls
+                    hidden={idle}
+                    caption={
+                        current && shown
+                            ? {
+                                  title: current.item.title,
+                                  performers: [
+                                      ...new Set([
+                                          ...current.item.performers,
+                                          ...(tagged.get(current.item.id) ?? []),
+                                      ]),
+                                  ],
+                                  morePerformers:
+                                      current.item.performerCount - current.item.performers.length,
+                                  tags: current.item.tags.map((tag) => tag.name),
+                                  moreTags: current.item.tagCount - current.item.tags.length,
+                                  rating: shown.rating,
+                                  favorite: shown.favorite,
+                              }
+                            : null
+                    }
+                    held={onTv && tv ? !tv.playing : held}
+                    muted={onTv && tv ? tv.muted : muted}
+                    itemId={current?.item.id ?? null}
+                    isFullscreen={isFullscreen}
+                    clipSeconds={clipSeconds}
+                    photoSeconds={photoSeconds}
+                    menu={menu}
+                    onMenu={setMenu}
+                    onClipSeconds={setClipSeconds}
+                    onPhotoSeconds={setPhotoSeconds}
+                    onTogglePlay={playPause}
+                    onPrevious={() => move(-1)}
+                    onNext={() => move(1)}
+                    onToggleMute={toggleMute}
+                    skip={{
+                        backSeconds,
+                        forwardSeconds,
+                        onBackSeconds: setBackSeconds,
+                        onForwardSeconds: setForwardSeconds,
+                        onSkip: seekBy,
+                        possible: current?.item.kind === "video",
                     }}
-                >
-                    <PlayGlyph />
-                </button>
-            )}
-
-            <StageFlash message={flash} />
-
-            <TastingControls
-                title={current?.item.title ?? null}
-                held={onTv && tv ? !tv.playing : held}
-                muted={onTv && tv ? tv.muted : muted}
-                itemId={current?.item.id ?? null}
-                isFullscreen={isFullscreen}
-                clipSeconds={clipSeconds}
-                photoSeconds={photoSeconds}
-                lengthsOpen={lengthsOpen}
-                onLengthsOpen={setLengthsOpen}
-                onClipSeconds={setClipSeconds}
-                onPhotoSeconds={setPhotoSeconds}
-                onTogglePlay={playPause}
-                onPrevious={() => move(-1)}
-                onNext={() => move(1)}
-                onToggleMute={toggleMute}
-                onOpen={openItem}
-                onToggleFullscreen={toggleFullscreen}
-                onClose={onExit}
-                onPointerOnControls={setPointerOnControls}
-                cast={
-                    tv
-                        ? {
-                              active: onTv,
-                              label: onTv
-                                  ? `Stop casting to ${tv.deviceName ?? "the TV"}`
-                                  : "Taste on a TV",
-                              onCast: onTv ? tv.stop : tv.start,
-                          }
-                        : null
-                }
-                judge={
-                    current && shown
-                        ? {
-                              rating: shown.rating,
-                              favorite: shown.favorite,
-                              onOpinion: setOpinion,
-                              celebration: flash && isGrand(flash) ? flash : null,
-                              canReroll: current.item.kind === "video",
-                              onReroll: reroll,
-                          }
-                        : null
-                }
-                suggestion={suggestion}
-            />
-        </div>
+                    speed={videoOnStage && !onTv ? { rate, onRate: setRate } : null}
+                    onOpen={openItem}
+                    onShowcase={toShowcase}
+                    onToggleFullscreen={toggleFullscreen}
+                    onClose={onExit}
+                    onPointerOnControls={setPointerOnControls}
+                    cast={
+                        tv
+                            ? {
+                                  active: onTv,
+                                  label: onTv
+                                      ? `Stop casting to ${tv.deviceName ?? "the TV"}`
+                                      : "Taste on a TV",
+                                  onCast: onTv ? tv.stop : tv.start,
+                              }
+                            : null
+                    }
+                    judge={
+                        current && shown
+                            ? {
+                                  rating: shown.rating,
+                                  favorite: shown.favorite,
+                                  onOpinion: setOpinion,
+                                  celebration: flash && isGrand(flash) ? flash : null,
+                                  canReroll: current.item.kind === "video",
+                                  onReroll: reroll,
+                              }
+                            : null
+                    }
+                    suggestion={suggestion}
+                />
+            </div>
+            {/* Beside the stage rather than in it: a click in it is not a click on the picture. */}
+            <ViewerKeysHelp opened={helpOpen} onClose={() => setHelpOpen(false)} mode="tasting" />
+        </>
     );
 };

@@ -1,9 +1,11 @@
 import type { TagScope } from "@private-stock/core";
 
 /**
- * The item viewer's keys, in one table (§14 "Hotkeys").
+ * The keys of everything that plays, in one table (§14 "Hotkeys"): the item viewer's, and which
+ * of them the tasting and the showcase answer too. A key means one thing: a mode answers it the
+ * viewer's way or not at all, and a test fails if two modes give one press two meanings.
  *
- * Three handlers answer them -- the page (items, review, fields), the player (transport, clip
+ * Three handlers answer the viewer's -- the page (items, review, fields), the player (transport, clip
  * marks) and the still stage (space, f) -- and each grew its keys on its own, so nothing could
  * say whether a new key was free. This is the list they are checked against: the help view is
  * drawn from it, the fields' tooltips read their key from it, the page looks the field keys up
@@ -14,6 +16,12 @@ import type { TagScope } from "@private-stock/core";
  * `Numpad0`–`Numpad9` by physical key (the number row seeks and the numpad rates, and both give
  * the same `key`), `Space`, and anything else by its `key` with `Shift+` when Shift is held.
  */
+
+/** Where keys are answered: the item viewer, the tasting (§14g) and the showcase (§14f). */
+export type StageMode = "viewer" | "tasting" | "showcase";
+
+const EVERYWHERE: readonly StageMode[] = ["viewer", "tasting", "showcase"];
+const PLAYING: readonly StageMode[] = ["viewer", "tasting"];
 
 type ViewerKeyGroup = "transport" | "items" | "clips" | "review" | "fields" | "page";
 
@@ -38,7 +46,18 @@ export type ViewerAction =
     | "rate"
     | "favourite"
     | "trash"
-    | "screening";
+    | "screening"
+    | "seek"
+    | "jump"
+    | "frame"
+    | "percent"
+    | "scroll"
+    | "confirm"
+    | "anotherMoment"
+    | "spotlight"
+    | "open"
+    | "close"
+    | "help";
 
 /** The fields a key jumps into. A facet's are named by the facet, not by the room's word. */
 export type ViewerField = "performer" | "source" | "tag" | "privateTag" | "note";
@@ -52,6 +71,10 @@ interface ViewerKey {
     /** What it does. A field's binding leaves this to `fieldTitle`, which knows the room. */
     does: string;
     field?: ViewerField;
+    /** Where it is answered; the viewer alone when absent. */
+    modes?: readonly StageMode[];
+    /** What the help calls it where that differs: the showcase's "next" is a tile. */
+    doesIn?: Partial<Record<StageMode, string>>;
     /** The control whose tooltip shows this key, and the keys it shows. */
     action?: ViewerAction;
     /** How a tooltip writes the keys; several are alternatives, not a chord. */
@@ -78,32 +101,45 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         shown: "Space / k",
         does: "Play or pause",
         action: "play",
+        modes: EVERYWHERE,
+        doesIn: { showcase: "Pause the wall, or let it go on" },
         tip: ["Space", "k"],
     },
     {
         group: "transport",
-        presses: ["ArrowLeft", "ArrowRight"],
+        presses: ["ArrowLeft", "ArrowRight", "Shift+ArrowLeft", "Shift+ArrowRight"],
         shown: "← →",
-        does: "Back or on 5 seconds",
-    },
-    {
-        group: "transport",
-        presses: ["Shift+ArrowLeft", "Shift+ArrowRight"],
-        shown: "Shift ← →",
-        does: "Back or on 30 seconds",
+        does: "Back or on 5 seconds, or 30 with Shift",
+        action: "seek",
+        tip: ["←", "→"],
+        modes: PLAYING,
     },
     {
         group: "transport",
         presses: ["j", "l"],
         shown: "j / l",
         does: "Back or on by the bar's jump lengths",
+        action: "jump",
+        tip: ["j", "l"],
+        modes: PLAYING,
     },
-    { group: "transport", presses: [",", "."], shown: ", .", does: "A frame back or on, paused" },
+    {
+        group: "transport",
+        presses: [",", "."],
+        shown: ", .",
+        does: "A frame back or on, paused",
+        action: "frame",
+        tip: [",", "."],
+        modes: PLAYING,
+    },
     {
         group: "transport",
         presses: digits("Digit", 0, 9),
         shown: "0–9",
         does: "Jump to 0–90% of the way through",
+        action: "percent",
+        tip: ["0–9"],
+        modes: PLAYING,
     },
     {
         group: "transport",
@@ -111,15 +147,25 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         shown: "- +",
         does: "Slower or faster",
         action: "speed",
+        modes: PLAYING,
         tip: ["−", "+"],
     },
-    { group: "transport", presses: ["m"], shown: "m", does: "Mute", action: "mute", tip: ["m"] },
+    {
+        group: "transport",
+        presses: ["m"],
+        shown: "m",
+        does: "Mute",
+        action: "mute",
+        modes: EVERYWHERE,
+        tip: ["m"],
+    },
     {
         group: "transport",
         presses: ["f"],
         shown: "f",
         does: "Full screen",
         action: "fullscreen",
+        modes: EVERYWHERE,
         tip: ["f"],
     },
     {
@@ -139,13 +185,24 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         tip: ["g"],
     },
 
-    { group: "items", presses: ["n"], shown: "n", does: "Next item", action: "next", tip: ["n"] },
+    {
+        group: "items",
+        presses: ["n"],
+        shown: "n",
+        does: "Next item",
+        action: "next",
+        modes: EVERYWHERE,
+        doesIn: { showcase: "Spotlight the next tile" },
+        tip: ["n"],
+    },
     {
         group: "items",
         presses: ["p"],
         shown: "p",
         does: "Previous item",
         action: "previous",
+        modes: EVERYWHERE,
+        doesIn: { showcase: "Spotlight the previous tile" },
         tip: ["p"],
     },
 
@@ -197,6 +254,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         shown: "Numpad 1–5",
         does: "Rate it. The same number again clears it",
         action: "rate",
+        modes: PLAYING,
         tip: ["Numpad 1–5"],
     },
     {
@@ -205,6 +263,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         shown: "h",
         does: "Favourite",
         action: "favourite",
+        modes: PLAYING,
         tip: ["h"],
     },
     {
@@ -214,6 +273,65 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Move to trash, then Enter to confirm",
         action: "trash",
         tip: ["Delete"],
+    },
+
+    {
+        group: "review",
+        presses: ["y"],
+        shown: "y",
+        does: "Yes, the performer it asks about",
+        action: "confirm",
+        tip: ["y"],
+        modes: PLAYING,
+        doesIn: { viewer: "In full screen: yes, the performer it asks about" },
+    },
+
+    // The tasting's and the showcase's own, on keys the viewer leaves alone.
+    {
+        group: "items",
+        presses: ["a"],
+        shown: "a",
+        does: "Another moment of this film",
+        action: "anotherMoment",
+        tip: ["a"],
+        modes: ["tasting"],
+    },
+    {
+        group: "items",
+        presses: ["Enter"],
+        shown: "Enter",
+        does: "Open the item's page",
+        action: "open",
+        tip: ["Enter"],
+        modes: ["tasting", "showcase"],
+        doesIn: { showcase: "Open the tile that has the focus (Tab)" },
+    },
+    {
+        group: "items",
+        presses: ["v"],
+        shown: "v",
+        does: "Spotlight on or off: one tile at a time plays with sound",
+        action: "spotlight",
+        tip: ["v"],
+        modes: ["showcase"],
+    },
+    {
+        group: "items",
+        presses: ["ArrowUp", "ArrowDown", "PageUp", "PageDown"],
+        shown: "↑ ↓ PgUp PgDn",
+        does: "Move the wall",
+        action: "scroll",
+        tip: ["↑", "↓"],
+        modes: ["showcase"],
+    },
+    {
+        group: "page",
+        presses: ["Escape"],
+        shown: "Esc",
+        does: "Leave full screen; again, close",
+        action: "close",
+        tip: ["Esc"],
+        modes: ["tasting", "showcase"],
     },
 
     // One letter per field, by what the field is rather than what the room calls it: w for who,
@@ -231,7 +349,15 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
     },
 
     { group: "page", presses: ["/"], shown: "/", does: "Search" },
-    { group: "page", presses: ["?"], shown: "?", does: "These keys" },
+    {
+        group: "page",
+        presses: ["?"],
+        shown: "?",
+        does: "These keys",
+        action: "help",
+        tip: ["?"],
+        modes: EVERYWHERE,
+    },
     {
         group: "page",
         // `s` is the frame capture, so the screening takes the shifted letter (§14h).
@@ -247,6 +373,14 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
 export const actionKeys = (action: ViewerAction): string[] => [
     ...(VIEWER_KEYS.find((binding) => binding.action === action)?.tip ?? []),
 ];
+
+/** The bindings a mode answers. */
+export const stageKeys = (mode: StageMode): readonly ViewerKey[] =>
+    VIEWER_KEYS.filter((binding) => (binding.modes ?? ["viewer"]).includes(mode));
+
+/** What a press does in a mode, if that is a control's action. */
+export const stageAction = (mode: StageMode, press: string): ViewerAction | null =>
+    stageKeys(mode).find((binding) => binding.presses.includes(press))?.action ?? null;
 
 /** The facts about a keystroke that name it. A `KeyboardEvent` has all three. */
 interface KeyFacts {

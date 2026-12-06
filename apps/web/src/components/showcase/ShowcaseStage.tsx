@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ActionIcon, Loader, Text, Tooltip } from "@mantine/core";
+import { Loader, Text } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { MediaListItem } from "@private-stock/core";
@@ -24,7 +24,20 @@ import {
 } from "@/lib/showcase/restore";
 import { fetchShowcasePage } from "@/lib/showcase/pages";
 import { type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
-import { CloseGlyph, FullscreenGlyph, SoundGlyph } from "@/components/media/Glyph";
+import {
+    CloseGlyph,
+    FullscreenGlyph,
+    PauseGlyph,
+    PlayGlyph,
+    SoundGlyph,
+    TastingGlyph,
+} from "@/components/media/Glyph";
+import { StageButton } from "@/components/stage/StageButton";
+import { StageCorner } from "@/components/stage/StageCorner";
+import { saveTastingPosition } from "@/lib/tasting/restore";
+import { ViewerKeysHelp } from "@/components/media/ViewerKeysHelp";
+import { useStageKeys } from "@/lib/stage/useStageKeys";
+import { useScreenWakeLock } from "@/lib/useScreenWakeLock";
 import { usePlaybackPref, useTastingClipSeconds } from "@/lib/playbackPrefs";
 import { useIdleControls } from "@/lib/useIdleControls";
 import { useWakingTap } from "@/lib/useWakingTap";
@@ -48,6 +61,8 @@ interface ShowcaseStageProps {
     /** What the wall shows. Memoised by the caller: a new object is a new wall. */
     set: ShowcaseSet;
     onExit: () => void;
+    /** The same set one at a time. */
+    onTasting: () => void;
 }
 
 const GAP = 4;
@@ -113,7 +128,7 @@ const prefersReducedMotion = (): boolean =>
     typeof window !== "undefined" &&
     (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
-export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => {
+export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit, onTasting }) => {
     /** The identity of the wall: what it resets on, and what a saved position belongs to. */
     const filter = showcaseSetKey(set);
     const queryClient = useQueryClient();
@@ -170,6 +185,9 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
     const [muted, setMuted] = usePlaybackPref("muted");
     const [clipSeconds, setClipSeconds] = useTastingClipSeconds();
     const [soundOpen, setSoundOpen] = useState(false);
+    const [helpOpen, setHelpOpen] = useState(false);
+    /** Stopped on purpose -- the drift and the voice both -- until let go. */
+    const [paused, setPaused] = useState(false);
     const soundOpenRef = useRef(soundOpen);
     soundOpenRef.current = soundOpen;
     /** Every mounted tile and where it is on screen, rewritten by the loop each frame. */
@@ -186,7 +204,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
         attachContainer,
     } = usePlayerFullscreen(stageRef);
 
-    const controlsIdle = useIdleControls(true, () => soundOpenRef.current);
+    const controlsIdle = useIdleControls(true, () => soundOpenRef.current || paused || helpOpen);
     /**
      * A tap while the controls are hidden only brings them back (`useWakingTap`, the tasting's
      * rule too). Every tap on the wall lands on a tile, so without this, reaching for the controls
@@ -198,7 +216,11 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
         () => pointedRef.current && performance.now() - lastInput.current < HOVER_HOLD_MS,
         DRIFT_IDLE_MS
     );
-    const drifting = driftIdle && !reducedMotion;
+    const drifting = driftIdle && !reducedMotion && !paused && !helpOpen;
+
+    // The wall moving by itself is being watched; a phone would otherwise dim on it (§14b).
+    useScreenWakeLock(drifting);
+
     const driftingRef = useRef(drifting);
     driftingRef.current = drifting;
 
@@ -206,6 +228,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
         enabled: sound && !reducedMotion,
         clipMs: clipSeconds * 1_000,
         muted,
+        paused: paused || helpOpen,
         tilesRef,
         driftRef: driftVelocity,
         momentsRef: moments,
@@ -213,8 +236,57 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
     });
     const unlockRef = useRef(voice.unlock);
     unlockRef.current = voice.refused ? voice.unlock : () => undefined;
-    const soundKeysRef = useRef({ sound, muted, setSound, setMuted });
-    soundKeysRef.current = { sound, muted, setSound, setMuted };
+
+    /** Any key is a touch of the wall, as a pointer is: the input effect says what that does. */
+    const touchedRef = useRef<() => void>(() => undefined);
+
+    const togglePaused = () => {
+        touchedRef.current();
+        setPaused((value) => !value);
+    };
+
+    const stepVoice = (move: () => void) => {
+        touchedRef.current();
+        // As stepping does in the tasting: somebody asking for the next one wants to see it.
+        setPaused(false);
+        move();
+    };
+
+    // The viewer's keys (§14 "Hotkeys"), and the wall's own.
+    useStageKeys(
+        "showcase",
+        {
+            play: togglePaused,
+            next: () => stepVoice(voice.next),
+            previous: () => stepVoice(voice.previous),
+            scroll: (press) => {
+                const page = size.height * 0.8;
+                const moves: Record<string, number> = {
+                    ArrowDown: 140,
+                    ArrowUp: -140,
+                    PageDown: page,
+                    PageUp: -page,
+                };
+
+                touchedRef.current();
+                wheelPending.current += moves[press] ?? 0;
+            },
+            mute: () => {
+                touchedRef.current();
+                setMuted(!muted);
+            },
+            spotlight: () => {
+                touchedRef.current();
+                setSound(!sound);
+            },
+            fullscreen: toggleFullscreen,
+            help: () => setHelpOpen(true),
+            close: () => {
+                if (!document.fullscreenElement) onExit();
+            },
+        },
+        !helpOpen && !soundOpen
+    );
 
     /** Read fresh on every call: the page count and the first block both arrive late. */
     const span = (): ConveyorSpan => {
@@ -664,42 +736,13 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
             drag.current = null;
         };
 
-        const onKey = (event: KeyboardEvent) => {
-            // The sound menu's own keys — Space on its switches, Escape to close it — are its.
-            if (soundOpenRef.current) return;
-
-            const page = stage.clientHeight * 0.8;
-            const moves: Record<string, number> = {
-                ArrowDown: 140,
-                ArrowUp: -140,
-                PageDown: page,
-                PageUp: -page,
-                " ": event.shiftKey ? -page : page,
-            };
-
-            if (event.key in moves) {
-                event.preventDefault();
-                touched();
-                wheelPending.current += moves[event.key];
-            } else if (event.key === "Escape" && !document.fullscreenElement) {
-                onExit();
-            } else if (event.key === "f" || event.key === "F") {
-                toggleFullscreen();
-            } else if (event.key === "s" || event.key === "S") {
-                touched();
-                soundKeysRef.current.setSound(!soundKeysRef.current.sound);
-            } else if (event.key === "m" || event.key === "M") {
-                touched();
-                soundKeysRef.current.setMuted(!soundKeysRef.current.muted);
-            }
-        };
+        touchedRef.current = touched;
 
         stage.addEventListener("wheel", onWheel, { passive: true });
         stage.addEventListener("pointerdown", onPointerDown);
         stage.addEventListener("pointermove", onPointerMove);
         stage.addEventListener("pointerup", onPointerUp);
         stage.addEventListener("pointercancel", onPointerUp);
-        document.addEventListener("keydown", onKey);
 
         return () => {
             stage.removeEventListener("wheel", onWheel);
@@ -707,9 +750,8 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
             stage.removeEventListener("pointermove", onPointerMove);
             stage.removeEventListener("pointerup", onPointerUp);
             stage.removeEventListener("pointercancel", onPointerUp);
-            document.removeEventListener("keydown", onKey);
         };
-    }, [onExit, noteTapStart, toggleFullscreen]);
+    }, [noteTapStart]);
 
     // Any pointer movement over the wall counts as looking at it.
     useEffect(() => {
@@ -784,103 +826,117 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
         [filter, tapOnlyWoke, openItem]
     );
 
+    /** The same set one at a time (§14g), from the tile speaking or the middle of the screen. */
+    const toTasting = () => {
+        const base = tops.current.get(frame.base) ?? 0;
+        const fromMiddle = (row: RenderRow) =>
+            Math.abs(base + row.top + row.height / 2 - size.height / 2);
+        const speaking = (row: RenderRow) =>
+            row.tiles.find((tile) => `${row.key}:${tile.item.id}` === voice.liveKey);
+        const row =
+            frame.rows.find(speaking) ??
+            [...frame.rows].sort((a, b) => fromMiddle(a) - fromMiddle(b))[0];
+        const tile = row && (speaking(row) ?? row.tiles[0]);
+
+        if (tile) saveTastingPosition({ filter, page: row.page, itemId: tile.item.id });
+
+        onTasting();
+    };
+
     const loading = frame.rows.length === 0 && pageCount !== 0;
 
     return (
-        <div
-            ref={attachContainer}
-            className={classes.stage}
-            data-idle={controlsIdle || undefined}
-            data-drifting={drifting || undefined}
-            data-voicing={voice.liveKey !== null || undefined}
-            onDragStart={(event) => event.preventDefault()}
-        >
-            <div ref={layerRef} className={classes.layer}>
-                {/* One flat list, not a list of rows. Nested, each row's tiles are keyed only
+        <>
+            <div
+                ref={attachContainer}
+                className={classes.stage}
+                data-idle={controlsIdle || undefined}
+                data-drifting={drifting || undefined}
+                data-voicing={voice.liveKey !== null || undefined}
+                onDragStart={(event) => event.preventDefault()}
+            >
+                <div ref={layerRef} className={classes.layer}>
+                    {/* One flat list, not a list of rows. Nested, each row's tiles are keyed only
                     within their row, and the row itself by its position — so a row drifting off
                     the top shifted every row below it, React remounted every tile on the wall,
                     and each one replayed its arrival fade and restarted its clip. */}
-                {frame.rows.flatMap((row) =>
-                    row.tiles.map((tile) => (
-                        <ShowcaseTile
-                            key={`${row.key}:${tile.item.id}`}
-                            item={tile.item}
-                            x={tile.x}
-                            y={row.top}
-                            width={tile.width}
-                            height={row.height}
-                            autoplay={row.central}
-                            drifting={drifting}
-                            page={row.page}
-                            onOpen={onOpen}
-                            voice={voice.voiceFor(`${row.key}:${tile.item.id}`)}
-                            voiceHandlers={voice.handlers}
-                            voicePositionRef={voice.positionRef}
-                        />
-                    ))
+                    {frame.rows.flatMap((row) =>
+                        row.tiles.map((tile) => (
+                            <ShowcaseTile
+                                key={`${row.key}:${tile.item.id}`}
+                                item={tile.item}
+                                x={tile.x}
+                                y={row.top}
+                                width={tile.width}
+                                height={row.height}
+                                autoplay={row.central}
+                                drifting={drifting}
+                                page={row.page}
+                                onOpen={onOpen}
+                                voice={voice.voiceFor(`${row.key}:${tile.item.id}`)}
+                                voiceHandlers={voice.handlers}
+                                voicePositionRef={voice.positionRef}
+                            />
+                        ))
+                    )}
+                </div>
+
+                {loading && (
+                    <div className={classes.centre}>
+                        <Loader color="brass" type="dots" />
+                    </div>
                 )}
-            </div>
 
-            {loading && (
-                <div className={classes.centre}>
-                    <Loader color="brass" type="dots" />
-                </div>
-            )}
+                {pageCount === 0 && (
+                    <div className={classes.centre}>
+                        <Text c="dimmed" size="sm">
+                            Nothing here to show.
+                        </Text>
+                    </div>
+                )}
 
-            {pageCount === 0 && (
-                <div className={classes.centre}>
-                    <Text c="dimmed" size="sm">
-                        Nothing here to show.
-                    </Text>
-                </div>
-            )}
+                {voice.refused && (
+                    <button type="button" className={classes.unlock} onClick={voice.unlock}>
+                        <SoundGlyph size={16} />
+                        Tap for sound
+                    </button>
+                )}
 
-            {voice.refused && (
-                <button type="button" className={classes.unlock} onClick={voice.unlock}>
-                    <SoundGlyph size={16} />
-                    Tap for sound
-                </button>
-            )}
-
-            <div className={classes.chrome}>
-                <ShowcaseSoundMenu
-                    opened={soundOpen}
-                    onOpened={setSoundOpen}
-                    sound={sound}
-                    onSound={setSound}
-                    muted={muted}
-                    onMuted={setMuted}
-                    clipSeconds={clipSeconds}
-                    onClipSeconds={setClipSeconds}
-                />
-                <Tooltip
-                    label={isFullscreen ? "Leave full screen (F)" : "Full screen (F)"}
-                    position="bottom"
-                >
-                    <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        size={44}
-                        radius="xl"
-                        aria-label="Toggle full screen"
+                <StageCorner hidden={controlsIdle}>
+                    <StageButton
+                        action="play"
+                        label={paused ? "Let the wall go on" : "Pause the wall"}
+                        active={paused}
+                        onClick={togglePaused}
+                    >
+                        {paused ? <PlayGlyph /> : <PauseGlyph />}
+                    </StageButton>
+                    <ShowcaseSoundMenu
+                        opened={soundOpen}
+                        onOpened={setSoundOpen}
+                        sound={sound}
+                        onSound={setSound}
+                        muted={muted}
+                        onMuted={setMuted}
+                        clipSeconds={clipSeconds}
+                        onClipSeconds={setClipSeconds}
+                    />
+                    <StageButton label="Taste these one at a time" onClick={toTasting}>
+                        <TastingGlyph />
+                    </StageButton>
+                    <StageButton
+                        action="fullscreen"
+                        label={isFullscreen ? "Leave full screen" : "Full screen"}
                         onClick={toggleFullscreen}
                     >
                         <FullscreenGlyph />
-                    </ActionIcon>
-                </Tooltip>
-                <Tooltip label="Close (Esc)" position="bottom">
-                    <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        size={44}
-                        radius="xl"
-                        aria-label="Close the showcase"
-                        onClick={onExit}
-                    >
+                    </StageButton>
+                    <StageButton action="close" label="Close the showcase" onClick={onExit}>
                         <CloseGlyph />
-                    </ActionIcon>
-                </Tooltip>
+                    </StageButton>
+                </StageCorner>
             </div>
-        </div>
+            <ViewerKeysHelp opened={helpOpen} onClose={() => setHelpOpen(false)} mode="showcase" />
+        </>
     );
 };

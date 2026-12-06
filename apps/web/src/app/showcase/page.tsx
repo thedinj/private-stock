@@ -7,7 +7,7 @@ import { ShowcaseStage } from "@/components/showcase/ShowcaseStage";
 import { CandleArrival } from "@/components/shell/CandleArrival";
 import { RequireAuth } from "@/lib/api/AuthProvider";
 import { cameFromLibrary } from "@/lib/fullScreenEntry";
-import { showcaseOriginHref, showcaseSet } from "@/lib/showcase/set";
+import { TASTING_PATH, showcaseOriginHref, showcaseSet } from "@/lib/showcase/set";
 
 /**
  * The showcase (§14f): the filtered library or a playlist, full screen, as a moving wall of
@@ -41,7 +41,15 @@ const Showcase: React.FC = () => {
         }
     }, [router, libraryHref]);
 
-    return <ShowcaseStage set={set} onExit={onExit} />;
+    // The same set the other way, in this entry's place: Back still leads to the library.
+    const onTasting = () => {
+        const params = new URLSearchParams(address);
+
+        params.delete("page");
+        router.replace(`${TASTING_PATH}?${params.toString()}`);
+    };
+
+    return <ShowcaseStage set={set} onExit={onExit} onTasting={onTasting} />;
 };
 
 const ShowcasePage: React.FC = () => (

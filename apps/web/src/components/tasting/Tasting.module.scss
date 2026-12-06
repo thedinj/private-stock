@@ -84,7 +84,7 @@
     }
 }
 
-/** Why the TV could not start the tasting, above the judgement, until the next try. */
+/** Why the TV could not start the tasting, above the bar, until the next try. */
 .castNote {
     position: absolute;
     z-index: 3;
@@ -124,84 +124,6 @@
     }
 }
 
-// The pills share the showcase's look: glass over the picture, gone when nobody is using them.
-.chrome,
-.transport,
-.judge,
-.suggestion {
-    position: absolute;
-    z-index: 3;
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 999px;
-    background-color: rgba(11, 8, 6, 0.55);
-    backdrop-filter: blur(8px);
-    cursor: default;
-    transition: opacity 420ms ease;
-
-    .stage[data-idle] & {
-        opacity: 0;
-        pointer-events: none;
-    }
-}
-
-.chrome {
-    top: calc(12px + var(--ps-safe-top));
-    right: calc(12px + var(--ps-safe-right));
-}
-
-.transport {
-    bottom: calc(16px + var(--ps-safe-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-}
-
-/** The glasses, the heart and another moment, above the transport (§14g "Judging while tasting"). */
-.judge {
-    bottom: calc(76px + var(--ps-safe-bottom));
-    left: 50%;
-    align-items: center;
-    padding-inline-start: 14px;
-    transform: translateX(-50%);
-}
-
-/** "Jane?" -- the one performer to ask about, above the judgement, for an administrator. */
-.suggestion {
-    bottom: calc(136px + var(--ps-safe-bottom));
-    left: 50%;
-    align-items: center;
-    max-width: calc(100% - 32px);
-    padding-inline-start: 10px;
-    border-radius: 14px;
-    transform: translateX(-50%);
-}
-
-.suggestionName {
-    min-width: 0;
-    max-width: 14rem;
-    margin-inline: 6px 2px;
-    color: var(--mantine-color-gray-2);
-}
-
-/** The item's name, top left, for as long as the controls are up. */
-.title {
-    position: absolute;
-    z-index: 3;
-    top: calc(22px + var(--ps-safe-top));
-    left: calc(20px + var(--ps-safe-left));
-    // Clear of the top-right pill (four 44px buttons and their padding) on a phone.
-    max-width: calc(100% - 250px - var(--ps-safe-left) - var(--ps-safe-right));
-    color: var(--mantine-color-gray-3);
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
-    pointer-events: none;
-    transition: opacity 420ms ease;
-
-    .stage[data-idle] & {
-        opacity: 0;
-    }
-}
-
 /**
  * How much of this item is left, along the bottom edge.
  *
@@ -210,7 +132,8 @@
  */
 .progress {
     position: absolute;
-    z-index: 2;
+    // Over the bar, along its foot.
+    z-index: 4;
     left: 0;
     right: 0;
     bottom: 0;
@@ -253,12 +176,7 @@
 // Cuts instead of dissolves. The progress line keeps moving: it is information, and one slow
 // linear sweep is not the kind of motion the preference is about.
 @media (prefers-reduced-motion: reduce) {
-    .layer,
-    .chrome,
-    .transport,
-    .judge,
-    .suggestion,
-    .title {
+    .layer {
         transition: none;
     }
 }

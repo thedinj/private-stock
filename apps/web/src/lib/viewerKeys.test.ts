@@ -9,6 +9,9 @@ import {
     fieldKey,
     fieldTitle,
     keyPress,
+    stageAction,
+    stageKeys,
+    type StageMode,
     type ViewerField,
 } from "./viewerKeys";
 
@@ -19,12 +22,38 @@ import {
 
 const FIELDS: ViewerField[] = ["performer", "source", "tag", "privateTag", "note"];
 
+const MODES: StageMode[] = ["viewer", "tasting", "showcase"];
+
 describe("the viewer's keys", () => {
-    it("claims no press twice", () => {
-        const presses = VIEWER_KEYS.flatMap((binding) => binding.presses);
+    it.each(MODES)("claims no press twice in the %s", (mode) => {
+        const presses = stageKeys(mode).flatMap((binding) => binding.presses);
         const repeated = presses.filter((press, index) => presses.indexOf(press) !== index);
 
         expect(repeated).toEqual([]);
+    });
+
+    it("gives a press one meaning in every mode", () => {
+        // In the viewer these two belong to a field being typed in or a clip being marked.
+        const fieldKeys = new Set(["Enter", "Escape"]);
+        const presses = new Set(VIEWER_KEYS.flatMap((binding) => binding.presses));
+        const clashes = [...presses].filter(
+            (press) =>
+                !fieldKeys.has(press) &&
+                VIEWER_KEYS.filter((binding) => binding.presses.includes(press)).length > 1
+        );
+
+        expect(clashes).toEqual([]);
+    });
+
+    it("answers the viewer's playing keys in the tasting, and rates only with the numpad", () => {
+        expect(stageAction("tasting", "Space")).toBe("play");
+        expect(stageAction("tasting", "Shift+ArrowLeft")).toBe("seek");
+        expect(stageAction("tasting", "Digit3")).toBe("percent");
+        expect(stageAction("tasting", "Numpad3")).toBe("rate");
+        expect(stageAction("tasting", "r")).toBeNull();
+        expect(stageAction("showcase", "Space")).toBe("play");
+        expect(stageAction("showcase", "Digit3")).toBeNull();
+        expect(stageAction("showcase", "s")).toBeNull();
     });
 
     it("gives each tooltip's control one binding, with keys to show", () => {

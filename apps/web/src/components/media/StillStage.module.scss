@@ -54,6 +54,8 @@
     display: flex;
     flex-direction: column;
     background: #000;
+    // A swipe across steps through the set (`useSwipe`).
+    touch-action: pan-y pinch-zoom;
 }
 
 /** Only when there is a show to hold — see the handler for why the cursor follows the action. */
@@ -93,29 +95,10 @@
  * bargain the player strikes.
  */
 .controls {
-    position: relative;
-    z-index: 2;
     display: flex;
     align-items: center;
     gap: var(--mantine-spacing-sm);
-    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-}
-
-.viewer[data-fullscreen] .controls {
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 0;
-    padding-bottom: max(var(--mantine-spacing-xs), var(--ps-safe-bottom, 0px));
-    background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.35) 72%, transparent);
-    transition:
-        opacity 180ms ease,
-        transform 180ms ease;
-}
-
-.viewer[data-fullscreen] .controls[data-hidden] {
-    opacity: 0;
-    transform: translateY(100%);
-    pointer-events: none;
+    padding-block-start: var(--mantine-spacing-xs);
 }
 
 /** The pointer goes with the bar, as it does over a film. */
@@ -177,8 +160,7 @@
  * is about.
  */
 @media (prefers-reduced-motion: reduce) {
-    .plate,
-    .controls {
+    .plate {
         transition: none;
     }
 }

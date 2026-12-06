@@ -40,6 +40,8 @@ export interface TileVoice {
     token: number;
     span: { startMs: number; endMs: number; speed: null; token: string };
     muted: boolean;
+    /** The wall is paused: hold still. */
+    held: boolean;
 }
 
 /** Stable across renders, so passing them to every tile does not wake the memoised ones. */
@@ -56,6 +58,8 @@ interface Options {
     enabled: boolean;
     clipMs: number;
     muted: boolean;
+    /** Hold the speaking tile where it is, and choose nobody else. */
+    paused: boolean;
     tilesRef: { current: Map<string, TileGeometry> };
     /** Signed px/s the wall is carrying tiles upwards, read fresh at every tick. */
     driftRef: { current: number };
@@ -76,6 +80,9 @@ const STALL_MS = 15_000;
 /** Items voiced recently, kept from being picked again straight away in a short set. */
 const RECENT = 8;
 
+/** How many voices back "previous" remembers. */
+const HISTORY = 20;
+
 interface State {
     live: VoiceSlot | null;
     cued: VoiceSlot | null;
@@ -91,13 +98,19 @@ const remember = (recent: { current: string[] }, slot: VoiceSlot): void => {
     );
 };
 
-const toTileVoice = (slot: VoiceSlot | null, role: TileVoice["role"], muted: boolean) =>
+const toTileVoice = (
+    slot: VoiceSlot | null,
+    role: TileVoice["role"],
+    muted: boolean,
+    held: boolean
+) =>
     slot
         ? {
               role,
               token: slot.token,
               span: { ...slot.segment, speed: null, token: `${slot.item.id}:${slot.token}` },
               muted,
+              held,
           }
         : null;
 
@@ -105,6 +118,7 @@ export const useShowcaseVoice = ({
     enabled,
     clipMs,
     muted,
+    paused,
     tilesRef,
     driftRef,
     momentsRef,
@@ -116,6 +130,8 @@ export const useShowcaseVoice = ({
     refused: boolean;
     unlock: () => void;
     liveKey: string | null;
+    next: () => void;
+    previous: () => void;
 } => {
     const [state, setState] = useState<State>(EMPTY);
     const [refused, setRefused] = useState(false);
@@ -127,6 +143,7 @@ export const useShowcaseVoice = ({
     const positionRef = useRef(0);
     const failed = useRef(new Set<string>());
     const recent = useRef<string[]>([]);
+    const history = useRef<VoiceSlot[]>([]);
     const tokens = useRef(0);
     const options = useRef({ clipMs, viewport });
     options.current = { clipMs, viewport };
@@ -200,11 +217,35 @@ export const useShowcaseVoice = ({
             cued && tilesRef.current.has(cued.key) ? cued : pick(0, [live?.key, live?.item.id]);
 
         if (next) remember(recent, next);
+        if (live) history.current = [...history.current, live].slice(-HISTORY);
 
         positionRef.current = 0;
         stateRef.current = { live: next, cued: null };
         setState(stateRef.current);
     }, [pick, tilesRef]);
+
+    /** On to the next tile, by hand. Nothing while nobody is speaking. */
+    const next = useCallback(() => {
+        if (stateRef.current.live) advance();
+    }, [advance]);
+
+    /** Back to the last tile to speak that is still in the middle of the wall. */
+    const previous = useCallback(() => {
+        if (!stateRef.current.live) return;
+
+        for (let last = history.current.pop(); last; last = history.current.pop()) {
+            const there = tilesRef.current.get(last.key);
+
+            if (!there || voiceLeaving(there.top, there.height, options.current.viewport)) continue;
+
+            tokens.current += 1;
+            positionRef.current = 0;
+            stateRef.current = { live: { ...last, token: tokens.current }, cued: null };
+            setState(stateRef.current);
+
+            return;
+        }
+    }, [tilesRef]);
 
     // Off, or the filter was changed under it: nothing plays.
     useEffect(() => {
@@ -217,7 +258,7 @@ export const useShowcaseVoice = ({
 
     // --- The ticker ---
     useEffect(() => {
-        if (!enabled || refused || viewport === 0) return;
+        if (!enabled || refused || paused || viewport === 0) return;
 
         let lastPosition = -1;
         let lastMotion = Date.now();
@@ -300,7 +341,7 @@ export const useShowcaseVoice = ({
         const timer = setInterval(tick, TICK_MS);
 
         return () => clearInterval(timer);
-    }, [enabled, refused, viewport, mayCue, pick, advance, tilesRef]);
+    }, [enabled, refused, paused, viewport, mayCue, pick, advance, tilesRef]);
 
     // --- What tiles say back ---
     const handlers = useMemo<VoiceHandlers>(
@@ -341,8 +382,14 @@ export const useShowcaseVoice = ({
 
     // Built once per change rather than per call, so the two tiles concerned are handed the
     // same object on every render of the stage and their memo holds.
-    const liveVoice = useMemo(() => toTileVoice(state.live, "live", muted), [state.live, muted]);
-    const cuedVoice = useMemo(() => toTileVoice(state.cued, "cued", muted), [state.cued, muted]);
+    const liveVoice = useMemo(
+        () => toTileVoice(state.live, "live", muted, paused),
+        [state.live, muted, paused]
+    );
+    const cuedVoice = useMemo(
+        () => toTileVoice(state.cued, "cued", muted, paused),
+        [state.cued, muted, paused]
+    );
 
     const voiceFor = useCallback(
         (key: string): TileVoice | null =>
@@ -357,5 +404,7 @@ export const useShowcaseVoice = ({
         refused,
         unlock,
         liveKey: state.live?.key ?? null,
+        next,
+        previous,
     };
 };

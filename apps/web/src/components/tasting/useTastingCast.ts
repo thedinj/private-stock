@@ -7,7 +7,8 @@ import type { MediaListItem } from "@private-stock/core";
 import { useCastLinks } from "@/lib/api/media";
 import { QUEUE_BATCH, QUEUE_LOW_WATER } from "@/lib/cast/castQueue";
 import { useCast, type TasteCut } from "@/lib/cast/CastProvider";
-import { nextFilms } from "@/lib/tasting/castTastes";
+import { nextFilms, tasteCut } from "@/lib/tasting/castTastes";
+import { segmentFrom } from "@/lib/tasting/segment";
 import type { Pages, Position } from "@/lib/tasting/sequence";
 
 /**
@@ -30,6 +31,7 @@ interface TastingCastOptions {
     pages: Pages;
     failed: ReadonlySet<string>;
     ensure: (page: number) => void;
+    clipMs: number;
     /** The cut for a film's taste: its moment, for the clip length as it is now. */
     cutFor: (item: MediaListItem) => TasteCut;
     /** A different cut of the same film than `previous`, for "another moment". */
@@ -59,6 +61,10 @@ export interface TastingCast {
     playWhole: (itemId: string) => Promise<void>;
     /** Another moment of the film the TV is on. */
     reroll: () => void;
+    /** Where in its film the TV is. */
+    filmPositionMs: () => number;
+    /** The film the TV is on, from here: a fresh cut. Nothing while one is being made. */
+    seekTo: (atMs: number) => void;
 }
 
 export const useTastingCast = (options: TastingCastOptions): TastingCast | null => {
@@ -256,14 +262,15 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
         }
     }, []);
 
-    const reroll = useCallback(() => {
-        const { cast: session, mint: links, current, anotherCutFor } = latest.current;
+    /** The taste on the TV, cut afresh from another part of the same film. */
+    const recut = useCallback((choose: (item: MediaListItem, now: TasteCut | null) => TasteCut) => {
+        const { cast: session, mint: links, current } = latest.current;
 
-        if (!session || !current || current.item.kind !== "video") return;
+        if (!session || session.busy || !current || current.item.kind !== "video") return;
 
         const id = current.item.id;
         const known = queued.current.get(id);
-        const cut = anotherCutFor(current.item, known?.cut ?? null);
+        const cut = choose(current.item, known?.cut ?? null);
 
         // Busy so the page leaves the TV alone while its queue is rearranged under it.
         session.setBusy(true);
@@ -287,6 +294,26 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
             .finally(() => session.setBusy(false));
     }, []);
 
+    const filmPositionMs = (): number => {
+        const { cast: session, current } = latest.current;
+        const cut = current ? queued.current.get(current.item.id)?.cut : undefined;
+
+        return (cut?.startMs ?? 0) + (session?.tv.positionMs ?? 0);
+    };
+
+    const seekTo = (atMs: number) =>
+        recut((item, now) => {
+            const lengthMs = now?.lengthMs ?? latest.current.clipMs;
+            const { startMs, endMs } = segmentFrom(item.durationMs, lengthMs, atMs);
+
+            // A whole taste of it: a cut runs to a length of its own, and the film's last half
+            // second is not worth a trip to the server.
+            return tasteCut(
+                { startMs: Math.max(0, Math.min(startMs, endMs - lengthMs)), endMs },
+                lengthMs
+            );
+        });
+
     if (!cast || (!cast.available && !cast.connected)) {
         return null;
     }
@@ -309,6 +336,8 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
         step: cast.stepQueue,
         toggleMute: cast.toggleMute,
         playWhole,
-        reroll,
+        reroll: () => recut(latest.current.anotherCutFor),
+        filmPositionMs,
+        seekTo,
     };
 };

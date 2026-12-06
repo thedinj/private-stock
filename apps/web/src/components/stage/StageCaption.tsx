@@ -5,6 +5,7 @@ import { Text } from "@mantine/core";
 import type { MediaDetail } from "@private-stock/core";
 
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
+import { TOUCH_TARGET } from "@/theme";
 
 import classes from "./StageCaption.module.scss";
 
@@ -32,8 +33,12 @@ import classes from "./StageCaption.module.scss";
  */
 export type StageCaptionContent = {
     title: string;
-    /** The item's tags, or null while they are on their way -- the title is shown regardless. */
-    tags: MediaDetail["tags"] | null;
+    /** Who is in it, and its other tags; empty while they are on their way. */
+    performers: readonly string[];
+    tags: readonly string[];
+    /** How many more there are than were named: a list row carries only the first two of each. */
+    morePerformers?: number;
+    moreTags?: number;
     /**
      * This viewer's marks, the page's optimistic values so they agree with the flash. Absent
      * where they cannot be given -- a reel's caption names a clip, not an item to rate.
@@ -42,24 +47,51 @@ export type StageCaptionContent = {
     favorite?: boolean;
 };
 
+/** An item's tags, as the caption wants them. Null while they are on their way. */
+export const captionNames = (
+    tags: MediaDetail["tags"] | null
+): Pick<StageCaptionContent, "performers" | "tags"> => {
+    const names = (wanted: boolean) =>
+        (tags ?? []).filter((tag) => (tag.kind === "performer") === wanted).map((tag) => tag.name);
+
+    return { performers: names(true), tags: names(false) };
+};
+
 const STARS = [1, 2, 3, 4, 5] as const;
 
 /** Past this, the rest are counted rather than named: a line of forty tags is not read. */
 const TAGS_SHOWN = 6;
 
-export const StageCaption: React.FC<StageCaptionContent & { hidden: boolean }> = ({
+export const StageCaption: React.FC<
+    StageCaptionContent & {
+        hidden: boolean;
+        /** How many controls stand in the top right corner, for the caption to stop short of. */
+        cornerButtons?: number;
+    }
+> = ({
     title,
+    performers,
     tags,
+    morePerformers = 0,
+    moreTags = 0,
     rating = null,
     favorite = false,
     hidden,
+    cornerButtons = 0,
 }) => {
-    const performers = (tags ?? []).filter((tag) => tag.kind === "performer");
-    const others = (tags ?? []).filter((tag) => tag.kind !== "performer");
-    const extra = others.length - TAGS_SHOWN;
+    const extra = Math.max(0, tags.length - TAGS_SHOWN) + moreTags;
 
     return (
-        <div className={classes.caption} data-hidden={hidden || undefined} aria-hidden={hidden}>
+        <div
+            className={classes.caption}
+            data-hidden={hidden || undefined}
+            aria-hidden={hidden}
+            style={
+                {
+                    "--ps-stage-corner": `${cornerButtons * (TOUCH_TARGET + 4)}px`,
+                } as React.CSSProperties
+            }
+        >
             <div className={classes.titleLine}>
                 <MiddleEllipsis text={title} fw={600} className={classes.title} />
 
@@ -89,16 +121,14 @@ export const StageCaption: React.FC<StageCaptionContent & { hidden: boolean }> =
 
             {performers.length > 0 && (
                 <Text size="sm" fw={500} truncate="end" className={classes.people}>
-                    {performers.map((tag) => tag.name).join(" · ")}
+                    {performers.join(" · ")}
+                    {morePerformers > 0 && ` · +${morePerformers} more`}
                 </Text>
             )}
 
-            {others.length > 0 && (
+            {tags.length > 0 && (
                 <Text size="xs" truncate="end" className={classes.tags}>
-                    {others
-                        .slice(0, TAGS_SHOWN)
-                        .map((tag) => tag.name)
-                        .join(" · ")}
+                    {tags.slice(0, TAGS_SHOWN).join(" · ")}
                     {extra > 0 && ` · +${extra} more`}
                 </Text>
             )}

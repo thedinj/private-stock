@@ -7,7 +7,7 @@ import { TastingStage } from "@/components/tasting/TastingStage";
 import { CandleArrival } from "@/components/shell/CandleArrival";
 import { RequireAuth } from "@/lib/api/AuthProvider";
 import { cameFromLibrary } from "@/lib/fullScreenEntry";
-import { showcaseOriginHref, showcaseSet } from "@/lib/showcase/set";
+import { SHOWCASE_PATH, showcaseOriginHref, showcaseSet } from "@/lib/showcase/set";
 
 /**
  * The tasting (§14g): the filtered library or a playlist, full screen, a few seconds of each
@@ -40,7 +40,15 @@ const Tasting: React.FC = () => {
         }
     }, [router, libraryHref]);
 
-    return <TastingStage set={set} onExit={onExit} />;
+    // The same set the other way, in this entry's place: Back still leads to the library.
+    const onShowcase = () => {
+        const params = new URLSearchParams(address);
+
+        params.delete("page");
+        router.replace(`${SHOWCASE_PATH}?${params.toString()}`);
+    };
+
+    return <TastingStage set={set} onExit={onExit} onShowcase={onShowcase} />;
 };
 
 const TastingPage: React.FC = () => (
