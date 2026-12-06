@@ -9078,7 +9078,8 @@ parser checks `?sort=` against it rather than keeping its own, because a copy th
 behind and read `?sort=bitrate` back as the default, so the menu choice was silently ignored.
 
 **Hotkeys** -- the item viewer's, as one map (2026-11-08). `lib/viewerKeys.ts` is the table; the
-`?` help view is drawn from it, every control's tooltip reads its key from it (the fields, and the
+`?` help view is drawn from it, the tasting and the showcase answer it ("One map, every full
+screen", below), every control's tooltip reads its key from it (the fields, and the
 player's play, previous, next, mark, capture, speed, mute and full screen, Review, trash, Save
 clip -- `ViewerKeyTip`, by an `action` in the table), and a unit test fails if any press is
 claimed twice or a tooltip's action has no keys. `?` is the one way to the help: the user knows it
@@ -9095,6 +9096,18 @@ free.
 | Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating (the same number again clears it) · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                 |
 | Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · shift `t` the private keyword box · `r` the note · `Esc` leaves a field                                                                                            |
 | Anywhere         | `/` search · `?` these keys · shift `s` Private screening (§14h)                                                                                                                                                                      |
+
+**One map, every full screen** (2026-12-06). The tasting (§14g) and the showcase (§14f) had grown
+keys of their own that meant other things in the viewer: arrows stepped, the number row rated, `o`
+opened, `s` was Spotlight. Now the viewer's meaning wins: a key means the same in every mode or
+does nothing there, and a unit test fails on one that does not. Each binding names its modes; the
+tasting and the wall look presses up in the table (`useStageKeys`) instead of keeping lists, and
+`?` shows each mode's own. The tasting takes everything in Playing but `s`, plus `n` `p`, the
+numpad, `h`, `y`, `a` for another moment and `Enter` to open. The wall takes `space`/`k` to pause,
+`n` `p` to step Spotlight, `v` to turn it on, `m`, `f`, the arrows and page keys to scroll, and
+`Enter` to open. **Only the numpad rates and only the number row seeks**; where there is nothing
+to seek the number row is ignored. The keys replaced were dropped, not kept as aliases. `y` -- yes
+to the performer asked about -- works in the viewer's full screen too.
 
 Outside the viewer: `1`–`5` rate in the grid, and `Enter` with nothing focused opens a library
 grid's first item (`useEnterOpensFirst`) -- the keyboard's way into a backlog view, whose first tile
@@ -9291,7 +9304,8 @@ Three things that are genuinely different on a phone, not just narrower:
   back to animated-WebP or static covers when the cap is hit. Building this desktop-first and
   discovering it later would mean rewriting gallery mode, which is why it belongs in phase 1.
 - **Hotkeys need touch equivalents.** Double-tap sides to seek by the bar's jump lengths
-  (§14b), vertical drag for volume, long-press for speed, swipe down to dismiss the player,
+  (§14b), swipe across a full screen to step through the set (`lib/stage/useStageGestures.ts`,
+  both in the viewer and the tasting), vertical drag for volume, long-press for speed, swipe down to dismiss the player,
   and a tap-to-reveal control bar. The keymap (§14) stays the desktop path; neither is a
   translation of the other.
 - **Bandwidth and data.** The `remote-720p` profile (§18.8) is the default on a cellular
@@ -9541,7 +9555,7 @@ plainly as a wall of pictures. It marks the list `aria-busy`. Under reduced moti
 
 **Opening an item** (`lib/openItem.ts`) is one path for every way into the viewer: a tile in the
 cellar, a shelf, a playlist or a filmstrip row, a title in Duplicates or Captures, a picture on
-the showcase's wall, the tasting's Open control and its `O` key. Measured on the NAS, the server
+the showcase's wall, the tasting's Open control and its `Enter` key. Measured on the NAS, the server
 answered the viewer's two requests quickly -- the item's details in about 250 ms, the route's
 payload in about 450 -- and the time went on the client, in series: the click started a view
 transition, which froze the screen; the route was fetched inside the freeze; the details only
@@ -9991,6 +10005,27 @@ seconds and comes back on the first pointer move, key or touch — the rule ever
 already know uses — and the cursor goes with it. What holds it open is everything that says the
 viewer is still using it: a paused video, a scrub in progress, the pointer resting on the bar,
 an open menu.
+
+### One overlay
+
+The viewer, the tasting (§14g) and the showcase (§14f) draw their full-screen controls from one
+place, `components/stage/` (2026-12-06). Each had its own -- a bar, four floating pills, one pill
+-- and each lacked things another had. The viewer's won, as the one used most:
+
+- **The caption, top left** (`StageCaption`): title, marks, people, tags. The tasting fills it from
+  the list row, so stepping costs no request; a performer said yes to is added there by hand.
+- **The corner, top right** (`StageCorner`): the ways out, always in the same place, always ending
+  in full screen and close. The viewer's close goes where "← Back to…" goes, and is absent without
+  somewhere to go. Its full-screen and cast buttons stand here rather than in the bar, but only on
+  a full screen; while casting the bar is the TV's remote and keeps them.
+- **The bar, bottom** (`StageBar`), on a gradient. On a full screen the viewer's gains the glasses
+  and the heart, which had been in "more"; upright, a phone gives them a row of their own.
+- **The performer to ask about**, over the bar, for an administrator (§14g "Judging while
+  tasting"): in the viewer's full screen too, where the People panel is out of reach.
+
+The showcase has only the corner. **The wall has no item actions**: it shows many things at once,
+so a rating would have to say which, and opening a tile is one tap. Merging the three routes was
+not considered worth it: they share an overlay, not a purpose.
 
 ### The screen stays on while something is being watched
 
@@ -11496,7 +11531,9 @@ real clips won.
 on a desktop). Any input stops it at once. Resting on a tile holds it — for twelve seconds, not
 forever, since a parked cursor is always over some tile. While drifting the layer ignores the
 pointer, so a tile sliding under a still cursor does not start its clip as if it had been
-chosen. Wheel, drag with momentum, and the arrow and page keys all move it by hand.
+chosen. Wheel, drag with momentum, and the arrow and page keys all move it by hand. `space`, `k`
+or the button in the corner pauses the drift and the voice until pressed again; `n` and `p` move the
+voice to another tile and back. The screen is kept awake while it drifts.
 `prefers-reduced-motion` turns the drift off, and the budget already refuses clips.
 
 **A tap while the controls are hidden only brings them back** — the tasting's rule too (§14g),
@@ -11530,9 +11567,12 @@ there was no next at all, so nothing was warmed.
 The set still ends where the showcase's wrap would begin; the viewer does not go round.
 The tasting walks this same set, and the viewer recognises its address the same way (§14g).
 
+**To the tasting and back.** A button here and one there show the same set the other way, from the
+same item, replacing the address rather than adding one: Back still leads to the library.
+
 ### A voice in the wall
 
-A per-device switch — **Spotlight**, behind the sound button in the chrome, or `s` — gives the
+A per-device switch — **Spotlight**, behind the sound button in the corner, or `v` — gives the
 wall one voice: a
 single tile at a time plays a taste of its film **with sound**, the tasting's few seconds
 (§14g) in the middle of the showcase's silence. When its taste is over the next tile, already
@@ -11609,7 +11649,8 @@ and reads the same address through the same `showcaseFilter`: the grid's filter 
 pages of two hundred, the same cache keys. So the viewer opened from a tasting walks a set it
 has already cached, and `walksShowcaseSet` is the one test both the viewer and the way back use.
 A switch that turned the showcase into a tasting was considered and rejected: the two are
-different moods, and a wall with a mode toggle is two screens sharing a URL. The showcase's
+different moods, and a wall with a mode toggle is two screens sharing a URL. (A button leads from
+each to the other, §14f; they are still two addresses.) The showcase's
 voice (§14f) is not that switch — the wall stays a wall and gains one tile with sound — and it
 borrows the tasting's segment, player and clip length rather than its stage.
 
@@ -11672,9 +11713,16 @@ photographs — a few seconds of the middle of something is not watching it (§1
 written is a judgement somebody gives while tasting (below): a rating, which marks the item
 watched as every rating does, a heart, and a performer said yes to.
 
-**Controls.** Space holds and resumes, → or `n` next, ← or `p` previous, `m` mute, `f` full
-screen, `o` opens the item in the viewer, Escape closes (after the browser has had it to leave
-full screen); the judging keys are below. Clicking the picture holds; a horizontal swipe steps; stepping lets go of a hold.
+**Controls.** The viewer's overlay (§14b "One overlay") and the viewer's keys (§14 "Hotkeys").
+Escape closes, after the browser has had it to leave full screen. Clicking the picture holds; a
+horizontal swipe steps, and a double-tap on either side seeks; stepping lets go of a hold.
+
+**Seeking** (2026-12-06) starts the taste again from where it lands: the clip length is counted
+from there, so a seek is never cut short by the old out point, and a held taste stays held. Near
+the end it plays what is left. On a TV a seek is a new cut, as another moment is (below), and
+presses while it is made are ignored; speed and frame step are not offered there. A photograph
+ignores all of them, and their buttons dim in place rather than leave.
+
 On a touch screen a tap on the picture shows or hides the controls and never holds (§14f,
 `usePictureTap`); a mouse click always holds, since the pointer moving to make it has already
 brought them.
@@ -11688,7 +11736,7 @@ from the library forgets it and starts at the beginning.
 
 ### On a TV
 
-The tasting casts (2026-12-04), from a Cast control in its own top pill -- nowhere else. **Films
+The tasting casts (2026-12-04), from a Cast control in its own corner -- nowhere else. **Films
 only**: a picture in a TV's queue never ends, so the TV's tasting passes the photographs by.
 
 **Each taste is a file of its own.** The Default Media Receiver plays a URL from a start time and
@@ -11736,10 +11784,9 @@ the item on stage.
 - **Rate and heart**, with the viewer's write (`useUserMedia`) and the viewer's answer over the
   picture (`StageFlash`). A rating marks the item watched, as every rating does (§14b "What
   watched means"), though a taste is not watching: decided by the owner, because a judgement is
-  what was being asked for. Keys: the numpad's 1–5 as in the viewer, and the number row's too —
-  the tasting has no seeking by digit, and a laptop has no numpad — and `h`. The same number again
-  clears it. On screen, a third pill above the transport: the glasses and the heart.
-- **Another moment** (`r`, and a button in the same pill): a fresh random segment of the same
+  what was being asked for. Keys: the numpad's 1–5 and `h`, as in the viewer. The same number again
+  clears it. On screen, the glasses and the heart in the bar.
+- **Another moment** (`a`, and a button in the bar): a fresh random segment of the same
   film, at least a clip away from the one on screen (`pickAnotherSegment`), under a new token so
   the player seeks to it. The answer to a random ten seconds landing on nothing, and to a clip too
   short to judge from. Never the look's match, which would come back unchanged. On a TV the new
@@ -11747,7 +11794,7 @@ the item on stage.
   (`replaceCurrentTaste`); it is not preloaded, so the TV takes a moment.
 - **Confirm a performer**, for an administrator: the first person the item's People panel would
   ask about — looks clearly like a performer the item does not carry — as "‹name›?" over the
-  judgement, with yes (`y`) and no. The same request as the panel's (`facesOf`), so it is one
+  bar, with yes (`y`) and no. The same request as the panel's (`facesOf`), so it is one
   decision in History; the next item's people are read ahead. This is the one exception to §5f's
   "who is on screen during playback is not built": it serves the backlog, not the watching.
 - **What was judged is passed over** on every lap after (`passedOver`), so a set like Unrated only
