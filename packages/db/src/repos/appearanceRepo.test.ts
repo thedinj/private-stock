@@ -324,6 +324,10 @@ describe("settled by a tag (§5f)", () => {
             "faint",
         ]);
         expect(appearanceRepo.itemPeople("hand")[0].byTag).toBe(1);
+        // Their picture may be chosen from any of those, with nobody confirmed.
+        const { faces, total } = faceRepo.everyFaceOf("jane", ["root"], 10, 0);
+        expect(new Set(faces.map((face) => face.mediaId))).toEqual(new Set(["hand", "text"]));
+        expect(total).toBe(4);
         expect(appearanceRepo.itemPeople("face")[0].byTag).toBe(0);
     });
 

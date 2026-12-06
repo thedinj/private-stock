@@ -2674,7 +2674,8 @@ performers about 3 times in 1,000. It settles about 1,550 of 2,210 undecided peo
   word in a reference.
 - **Where**: the item's page shows the face on the performer's card as theirs (`byTag`) rather than
   asking "Their face?", "Also Jane?" or "Who is this?"; their Faces tab leaves the item out of Their
-  items; New people leaves the person out.
+  items; New people leaves the person out; the picture dialogue offers their faces beside the
+  confirmed ones (`everyFaceOf`).
 - **Corrected** on the item's card ("Not their face"), or on the Faces tab under **By tag**, every
   one of them with the least alike first. Either is a decision in History, undoable there.
 - **Not the tag alone**: one tag and one face, unmatched, was right 1,030 of 1,046 times, but the
@@ -3610,7 +3611,7 @@ TagPicture  tagId → Tag (cascade), source ('user' | 'auto'), relPath, smallRel
   back to the automatic one as it does for any choice.
 - **One picture dialogue on the tag's page** (2026-10-09). The ⋯ menu's "Choose a picture…" and
   the inset's menu open the same dialogue (`TagPicturePicker`), with every way to a picture in
-  it: their confirmed faces (a library performer, to an administrator — every moment, largest
+  it: their faces, confirmed or settled by a tag (a library performer, to an administrator — every moment, largest
   first, the box starting around the face pressed, on the frame it was really seen in, with the
   other frames it may be offered beside it: §9 "What a tile shows"), their items' frames, and keeping the
   stand-in. Choosing used to start from three places — those two and a "Choose their picture"

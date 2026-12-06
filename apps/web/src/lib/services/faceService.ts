@@ -149,7 +149,7 @@ export const setNoSingleFace = (
     return { noSingleFace: input.noSingleFace };
 };
 
-/** Every face confirmed as them, a page at a time: what their picture is chosen from. */
+/** Every face confirmed as them or settled by a tag, a page at a time: what their picture is chosen from. */
 export const confirmedFacesPage = (
     tagId: string,
     query: ConfirmedFacesQuery,
@@ -159,7 +159,7 @@ export const confirmedFacesPage = (
     libraryPerformer(tagId, auth);
 
     const start = query.page * query.limit;
-    const { faces, total } = faceRepo.everyConfirmedFace(
+    const { faces, total } = faceRepo.everyFaceOf(
         tagId,
         auth.accessibleRootIds,
         query.limit,

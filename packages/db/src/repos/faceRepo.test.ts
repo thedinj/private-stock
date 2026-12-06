@@ -378,12 +378,12 @@ describe("a performer's faces", () => {
 
         for (const row of [...faces("a"), ...faces("b")]) confirm(row.id, "jane");
 
-        const first = faceRepo.everyConfirmedFace("jane", [ROOT], 2, 0);
+        const first = faceRepo.everyFaceOf("jane", [ROOT], 2, 0);
 
         expect(first.total).toBe(3);
         expect(first.faces).toHaveLength(2);
-        expect(faceRepo.everyConfirmedFace("jane", [ROOT], 2, 2).faces).toHaveLength(1);
-        expect(faceRepo.everyConfirmedFace("jane", [], 2, 0)).toEqual({ faces: [], total: 0 });
+        expect(faceRepo.everyFaceOf("jane", [ROOT], 2, 2).faces).toHaveLength(1);
+        expect(faceRepo.everyFaceOf("jane", [], 2, 0)).toEqual({ faces: [], total: 0 });
     });
 
     it("offers a photograph's faces before a video's, however large the video's", () => {
@@ -395,7 +395,7 @@ describe("a performer's faces", () => {
 
         for (const row of [...faces("clip"), ...faces("photo")]) confirm(row.id, "jane");
 
-        const { faces: shown } = faceRepo.everyConfirmedFace("jane", [ROOT], 10, 0);
+        const { faces: shown } = faceRepo.everyFaceOf("jane", [ROOT], 10, 0);
 
         expect(shown.map((face) => face.kind)).toEqual([
             "image",

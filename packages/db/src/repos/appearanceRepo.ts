@@ -55,7 +55,7 @@ export const sourceFaces = (mediaIds: readonly string[] | null): AppearanceSourc
  * written: take the tag off or say "not them" and it is open again, and it is never mistaken for a
  * person's confirmation. An EXISTS, so never null and safe under NOT.
  */
-const SETTLED_BY_TAG = `EXISTS (
+export const SETTLED_BY_TAG = `EXISTS (
     SELECT 1 FROM "MediaTag" st
      WHERE st."mediaId" = a."mediaId" AND st."tagId" = a."matchTagId"
        AND st."userId" IS NULL AND st."source" <> 'ai'

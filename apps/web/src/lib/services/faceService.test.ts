@@ -20,7 +20,7 @@ vi.mock("@private-stock/db", () => ({
                 : undefined,
     },
     faceRepo: {
-        everyConfirmedFace: (_tagId: string, _roots: string[], limit: number, offset: number) => ({
+        everyFaceOf: (_tagId: string, _roots: string[], limit: number, offset: number) => ({
             faces: state.confirmed.slice(offset, offset + limit),
             total: state.confirmed.length,
         }),

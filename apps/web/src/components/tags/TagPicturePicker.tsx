@@ -38,7 +38,7 @@ import classes from "./TagPicturePicker.module.scss";
  * Choosing a tag's picture (§6 "A tag's picture"): the one place it is chosen from, whichever
  * menu opened it.
  *
- * - **Faces**, for a library performer, to an administrator: every face confirmed as them,
+ * - **Faces**, for a library performer, to an administrator: every face confirmed as them or settled by a tag,
  *   every moment, photographs' first -- a photograph is nearly always sharper than a frame of a
  *   video -- and within each the largest first. The box starts around the face pressed.
  * - **Photos**: the tag's photographs, the largest first, a page at a time, each going straight
@@ -69,7 +69,7 @@ interface TagPicturePickerProps {
     photos: boolean;
     /** Whether the tag has videos to offer. */
     videos: boolean;
-    /** Offer the faces confirmed as them: a library performer, to an administrator. */
+    /** Offer the faces confirmed as them or settled by a tag: a library performer, to an administrator. */
     faces: boolean;
     /** The picture shown while the tag has none, to keep as it is. */
     standIn: (MediaListItem & { coverUrl: string }) | null;
@@ -181,7 +181,7 @@ const FaceChoices: React.FC<{
     if (faces.length === 0) {
         return (
             <Text size="sm" c="dimmed">
-                No face is confirmed as {name} yet. Confirm some on{" "}
+                No face is known to be {name} yet. Confirm some on{" "}
                 {/* Replacing the dialogue's entry, so Back from there is the tag's page. */}
                 <Anchor component={Link} href={`/tags/${tagId}/organise`} replace>
                     their Organise page
@@ -191,7 +191,7 @@ const FaceChoices: React.FC<{
         );
     }
 
-    // Photographs' faces come first (`everyConfirmedFace`), so each kind is one run under a head.
+    // Photographs' faces come first (`everyFaceOf`), so each kind is one run under a head.
     const runs = (["image", "video"] as const)
         .map((kind) => ({ kind, faces: faces.filter((face) => face.kind === kind) }))
         .filter((run) => run.faces.length > 0);

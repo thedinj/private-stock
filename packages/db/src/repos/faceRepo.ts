@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { db } from "../db.js";
 
+import { SETTLED_BY_TAG } from "./appearanceRepo.js";
 import { activeDecision } from "./faceDecisionRepo.js";
 
 /**
@@ -569,12 +570,12 @@ export const anchorOf = (tagId: string): AnchorRow | undefined =>
         .get(tagId) as AnchorRow | undefined;
 
 /**
- * Every face confirmed as the performer on items this viewer can see — every moment, not one an
- * item — a page at a time, with how many there are: what their picture is chosen from (§6 "A
+ * Every face confirmed as the performer, or settled as them by a tag (§5f), on items this viewer
+ * can see — every moment, not one an item — a page at a time, with how many there are: what their picture is chosen from (§6 "A
  * tag's picture"). Photographs' faces first, because a photograph is nearly always sharper than
  * a frame of a video; within each, largest and surest first.
  */
-export const everyConfirmedFace = (
+export const everyFaceOf = (
     tagId: string,
     rootIds: readonly string[],
     limit: number,
@@ -583,7 +584,13 @@ export const everyConfirmedFace = (
     const params: Record<string, unknown> = { tagId, limit, offset };
     const where = visible(rootIds, params);
     const from = `FROM "Face" f JOIN "Media" m ON m."id" = f."mediaId"
-                  WHERE f."tagId" = :tagId AND ${where}`;
+                  WHERE f."id" IN (
+                            SELECT "id" FROM "Face" WHERE "tagId" = :tagId
+                            UNION ALL
+                            SELECT t."id" FROM "FaceAppearance" a
+                              JOIN "Face" t ON t."appearanceId" = a."id"
+                             WHERE a."matchTagId" = :tagId AND ${SETTLED_BY_TAG})
+                    AND ${where}`;
 
     return {
         faces: db
