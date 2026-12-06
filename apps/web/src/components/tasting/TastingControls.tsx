@@ -4,10 +4,10 @@ import { Button, Group, Menu, Popover, SegmentedControl, Stack, Text } from "@ma
 import { useMediaQuery } from "@mantine/hooks";
 
 import {
-    AnotherMomentGlyph,
     CastGlyph,
     CheckGlyph,
     CloseGlyph,
+    DieGlyph,
     FullscreenGlyph,
     MoreGlyph,
     MutedGlyph,
@@ -295,7 +295,7 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
                         disabled={!judge?.canReroll}
                         onClick={() => judge?.onReroll()}
                     >
-                        <AnotherMomentGlyph />
+                        <DieGlyph />
                     </StageButton>
 
                     {!compact && (

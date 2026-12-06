@@ -301,12 +301,17 @@ export const PencilGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
-/** Another moment of the same film (§14g "Judging while tasting"): going round for another. */
-export const AnotherMomentGlyph: React.FC<GlyphProps> = ({ size }) => (
+/** Another moment of the same film (§14g "Judging while tasting"): a roll of the die. */
+export const DieGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
-        <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
-        <path d="M19.8 4.5v3.6h-3.6" />
-        <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
+        <rect x="4" y="4" width="16" height="16" rx="3" />
+        <g fill="currentColor" stroke="none">
+            <circle cx="8.4" cy="8.4" r="1.5" />
+            <circle cx="15.6" cy="8.4" r="1.5" />
+            <circle cx="12" cy="12" r="1.5" />
+            <circle cx="8.4" cy="15.6" r="1.5" />
+            <circle cx="15.6" cy="15.6" r="1.5" />
+        </g>
     </Glyph>
 );
 
