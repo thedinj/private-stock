@@ -6,7 +6,7 @@ import { Button, Loader, Stack, Text } from "@mantine/core";
 import { domainTailMs, type MediaListItem } from "@private-stock/core";
 
 import { CastGlyph, PlayGlyph } from "@/components/media/Glyph";
-import { pickAccolade, StageFlash, type StageFlashMessage } from "@/components/media/StageFlash";
+import { isGrand, StageFlash } from "@/components/media/StageFlash";
 import { StillSlots } from "@/components/media/StillSlots";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import {
@@ -15,19 +15,18 @@ import {
     useTastingPhotoSeconds,
 } from "@/lib/playbackPrefs";
 import { getActiveDomain } from "@/lib/activeDomain";
-import { useAuth } from "@/lib/api/AuthProvider";
-import { useDecideItemPeople, useItemPeople } from "@/lib/api/faces";
 import {
     ratingAfterPressing,
-    useUserMedia,
     type UserMediaPatch,
     type UserMediaResult,
 } from "@/lib/api/userMedia";
 import type { TasteCut } from "@/lib/cast/CastProvider";
-import { facesOf, tastingSuggestion } from "@/lib/faces/itemPerson";
 import { useItemWarming, useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import { type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
+import { useStageFlash } from "@/lib/stage/useStageFlash";
+import { useStageOpinion } from "@/lib/stage/useStageOpinion";
+import { useStageSuggestion } from "@/lib/stage/useStageSuggestion";
 import { tasteCut } from "@/lib/tasting/castTastes";
 import { readTastingPosition, saveTastingPosition } from "@/lib/tasting/restore";
 import {
@@ -613,9 +612,6 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
 
     // --- Judging (§14g "Judging while tasting") ---
 
-    const { hasScope } = useAuth();
-    const isAdmin = hasScope("admin");
-
     /**
      * What this viewer thinks of each item, as pressed here.
      *
@@ -630,22 +626,10 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
 
     shownRef.current = shown;
 
-    const { mutate: saveOpinion } = useUserMedia(currentId ?? "");
-
-    /**
-     * The answer over the picture, as the viewer gives it -- see `StageFlash`. Dropped when the
-     * item changes, during render, so a save that settles after the walk has moved on does not
-     * appear over the next picture claiming to be about it.
-     */
-    const [flash, setFlash] = useState<StageFlashMessage | null>(null);
-    const [flashFor, setFlashFor] = useState(currentId);
-
-    if (flashFor !== currentId) {
-        setFlashFor(currentId);
-        setFlash(null);
-    }
-
-    const flashCount = useRef(0);
+    /** The answer over the picture, as the viewer gives it -- see `StageFlash`. */
+    const flashControl = useStageFlash(currentId);
+    const { flash } = flashControl;
+    const { setOpinion: saveOpinion } = useStageOpinion(currentId ?? "", flashControl);
 
     /** Judged on this arrival, or -- a rating taken back -- not any more. */
     const judge = useCallback((id: string, done: boolean) => {
@@ -667,8 +651,6 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
 
             if (!item || !before) return;
 
-            flashCount.current += 1;
-            const key = flashCount.current;
             const after: UserMediaResult = {
                 rating: "rating" in patch ? (patch.rating ?? null) : before.rating,
                 favorite: patch.favorite ?? before.favorite,
@@ -676,33 +658,13 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
 
             setOpinions((previous) => new Map(previous).set(item.id, after));
             judge(item.id, after.rating !== null || after.favorite);
-            setFlash(
-                "rating" in patch
-                    ? {
-                          key,
-                          state: "pending",
-                          subject: "rating",
-                          rating: patch.rating ?? null,
-                          accolade: pickAccolade(),
-                      }
-                    : { key, state: "pending", subject: "favorite", favorite: !!patch.favorite }
-            );
-
-            const settle = (state: StageFlashMessage["state"]) =>
-                setFlash((shownFlash) =>
-                    shownFlash?.key === key ? { ...shownFlash, state } : shownFlash
-                );
-
             saveOpinion(patch, {
-                onSuccess: (stored) => {
-                    setOpinions((previous) => new Map(previous).set(item.id, stored));
-                    settle("saved");
-                },
-                onError: () => {
+                onStored: (stored) =>
+                    setOpinions((previous) => new Map(previous).set(item.id, stored)),
+                onFailed: () => {
                     // Back to what it was: the press did not take.
                     setOpinions((previous) => new Map(previous).set(item.id, before));
                     judge(item.id, before.rating !== null || before.favorite);
-                    settle("failed");
                 },
             });
         },
@@ -757,77 +719,12 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         setRerolls((count) => count + 1);
     };
 
-    /**
-     * The one performer to ask about, for an administrator (§5f): the item's people, read as the
-     * item page reads them, and the next item's read ahead so the question is there on arrival.
-     */
-    const people = useItemPeople(currentId ?? "", isAdmin && currentId !== null);
-
-    useItemPeople(upcoming?.id ?? "", isAdmin && upcoming !== null);
-
-    const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
-    const [dismissedFor, setDismissedFor] = useState(currentId);
-
-    if (dismissedFor !== currentId) {
-        setDismissedFor(currentId);
-        setDismissed(new Set());
-    }
-
-    const suggested = isAdmin ? tastingSuggestion(people.data?.people, dismissed) : null;
-    const decide = useDecideItemPeople(currentId ?? "");
-
-    const answer = (yes: boolean) => {
-        const item = current?.item;
-
-        if (!item || !suggested || decide.isPending) return;
-
-        const { performer } = suggested;
-
-        flashCount.current += 1;
-        const key = flashCount.current;
-
-        setDismissed((previous) => addTo(previous, performer.id));
-        if (yes) judge(item.id, true);
-        setFlash({
-            key,
-            state: "pending",
-            subject: "note",
-            text: yes ? `Tagged ${performer.name}` : `Not ${performer.name}`,
-        });
-
-        decide.mutate(
-            {
-                action: yes ? "is" : "isNot",
-                tagId: performer.id,
-                person: facesOf(suggested),
-            },
-            {
-                onSuccess: () =>
-                    setFlash((shownFlash) =>
-                        shownFlash?.key === key ? { ...shownFlash, state: "saved" } : shownFlash
-                    ),
-                onError: () => {
-                    setDismissed((previous) => {
-                        const next = new Set(previous);
-
-                        next.delete(performer.id);
-
-                        return next;
-                    });
-                    setFlash((shownFlash) =>
-                        shownFlash?.key === key
-                            ? {
-                                  key,
-                                  state: "failed",
-                                  subject: "refused",
-                                  text: `Could not save ${performer.name}.`,
-                              }
-                            : shownFlash
-                    );
-                },
-            }
-        );
-    };
+    const suggestion = useStageSuggestion({
+        itemId: currentId,
+        nextId: upcoming?.id ?? null,
+        flash: flashControl,
+        onYes: (id) => judge(id, true),
+    });
 
     // --- Controls ---
 
@@ -896,7 +793,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         rate,
         toggleFavorite,
         reroll,
-        confirm: () => answer(true),
+        confirm: () => suggestion?.onYes(),
     };
     const keys = useRef(actions);
 
@@ -1193,23 +1090,13 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                               rating: shown.rating,
                               favorite: shown.favorite,
                               onOpinion: setOpinion,
-                              celebration: flash,
+                              celebration: flash && isGrand(flash) ? flash : null,
                               canReroll: current.item.kind === "video",
                               onReroll: reroll,
                           }
                         : null
                 }
-                suggestion={
-                    suggested
-                        ? {
-                              name: suggested.performer.name,
-                              pictureUrl: suggested.performer.pictureUrl,
-                              busy: decide.isPending,
-                              onYes: () => answer(true),
-                              onNo: () => answer(false),
-                          }
-                        : null
-                }
+                suggestion={suggestion}
             />
         </div>
     );

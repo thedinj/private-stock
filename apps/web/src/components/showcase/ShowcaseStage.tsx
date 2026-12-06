@@ -113,14 +113,6 @@ const prefersReducedMotion = (): boolean =>
     typeof window !== "undefined" &&
     (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
-const toggleFullscreen = (): void => {
-    if (document.fullscreenElement) {
-        void document.exitFullscreen().catch(() => undefined);
-    } else {
-        void document.documentElement.requestFullscreen?.().catch(() => undefined);
-    }
-};
-
 export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => {
     /** The identity of the wall: what it resets on, and what a saved position belongs to. */
     const filter = showcaseSetKey(set);
@@ -130,7 +122,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
     // Outside the shell, so `PageTurn` is not here to warm a tile that is pressed or rested on.
     useItemWarming();
 
-    const stageRef = useRef<HTMLDivElement>(null);
+    const stageRef = useRef<HTMLDivElement | null>(null);
     const layerRef = useRef<HTMLDivElement>(null);
 
     const [size, setSize] = useState({ width: 0, height: 0 });
@@ -188,7 +180,11 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
      * The voice mounts and unmounts players all the time, and the last player out of a full
      * screen the viewer asked for would otherwise take the wall out of it with them.
      */
-    usePlayerFullscreen(stageRef);
+    const {
+        isFullscreen,
+        toggle: toggleFullscreen,
+        attachContainer,
+    } = usePlayerFullscreen(stageRef);
 
     const controlsIdle = useIdleControls(true, () => soundOpenRef.current);
     /**
@@ -713,7 +709,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
             stage.removeEventListener("pointercancel", onPointerUp);
             document.removeEventListener("keydown", onKey);
         };
-    }, [onExit, noteTapStart]);
+    }, [onExit, noteTapStart, toggleFullscreen]);
 
     // Any pointer movement over the wall counts as looking at it.
     useEffect(() => {
@@ -792,7 +788,7 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
 
     return (
         <div
-            ref={stageRef}
+            ref={attachContainer}
             className={classes.stage}
             data-idle={controlsIdle || undefined}
             data-drifting={drifting || undefined}
@@ -857,7 +853,10 @@ export const ShowcaseStage: React.FC<ShowcaseStageProps> = ({ set, onExit }) => 
                     clipSeconds={clipSeconds}
                     onClipSeconds={setClipSeconds}
                 />
-                <Tooltip label="Full screen (F)" position="bottom">
+                <Tooltip
+                    label={isFullscreen ? "Leave full screen (F)" : "Full screen (F)"}
+                    position="bottom"
+                >
                     <ActionIcon
                         variant="subtle"
                         color="gray"

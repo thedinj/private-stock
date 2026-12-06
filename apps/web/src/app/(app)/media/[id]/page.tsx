@@ -39,12 +39,7 @@ import {
     TrashGlyph,
 } from "@/components/media/Glyph";
 import { SectionLabel } from "@/components/media/SectionLabel";
-import {
-    isGrand,
-    pickAccolade,
-    StageFlash,
-    type StageFlashMessage,
-} from "@/components/media/StageFlash";
+import { isGrand, StageFlash } from "@/components/media/StageFlash";
 import { ClipBar } from "@/components/media/ClipBar";
 import { ClipStrip } from "@/components/media/ClipStrip";
 import { AddToPlaylist } from "@/components/playlist/AddToPlaylist";
@@ -95,17 +90,14 @@ import { isTypingTarget } from "@/lib/typingTarget";
 import { fieldForPress, keyPress, type ViewerField } from "@/lib/viewerKeys";
 import { useSpillLight } from "@/lib/useSpillLight";
 import { useWarmIntent } from "@/lib/warmMonitor";
+import { useStageFlash } from "@/lib/stage/useStageFlash";
+import { useStageOpinion } from "@/lib/stage/useStageOpinion";
 import { useStudyRoom } from "@/lib/useStudyRoom";
 import { getActiveDomain, roomRuns } from "@/lib/activeDomain";
 import { usePlaybackPref, useDwellSeconds } from "@/lib/playbackPrefs";
 import { useFitsFollowsScreen } from "@/lib/privateScreening";
 import { DWELL_CHOICES, dwellMs, snapDwellSeconds, stageMode, stillSource } from "@/lib/stageDwell";
-import {
-    ratingAfterPressing,
-    ratingWhilePending,
-    useUserMedia,
-    type UserMediaPatch,
-} from "@/lib/api/userMedia";
+import { ratingAfterPressing, ratingWhilePending } from "@/lib/api/userMedia";
 import { useReviewPasses, useSetReviewMark } from "@/lib/api/reviewPasses";
 import { NameReviewPass } from "@/components/media/NameReviewPass";
 import { ReviewControl } from "@/components/media/ReviewControl";
@@ -551,7 +543,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
      * The cascade is the hook's, shared with the stars: a rating is a membership test as
      * well as a property, so the same set of caches has to move whichever control set it.
      */
-    const rate = useUserMedia(id);
+    const flashControl = useStageFlash(id);
+    const { flash, show: showFlash } = flashControl;
+    const { setOpinion, pending: pendingOpinion } = useStageOpinion(id, flashControl);
 
     /**
      * The next item, fetched while you are still watching this one (§8b).
@@ -708,7 +702,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
      * said the second press would do. The rating needs the helper because clearing sends null
      * (see there).
      */
-    const pendingOpinion = rate.isPending ? rate.variables : undefined;
     const shownRating = ratingWhilePending(data?.rating ?? null, pendingOpinion);
     const shownFavorite = pendingOpinion?.favorite ?? data?.favorite ?? false;
     ratingRef.current = shownRating;
@@ -724,26 +717,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     const trashRef = useRef<"allowed" | "readOnly" | null>(null);
     const trashable = !data || !hasScope("delete") ? null : data.deletable ? "allowed" : "readOnly";
     trashRef.current = trashable;
-
-    /**
-     * The answer to every rating and favourite, over the picture (§14b) -- see `StageFlash`.
-     *
-     * Every one, keys and clicks alike, goes through `setOpinion`, so there is one save, one
-     * message and one celebration however it was given.
-     *
-     * Dropped when the item changes, during render rather than in an effect so the next item
-     * never paints with the last one's message: a save that settles after you have moved on
-     * must not appear over the next picture claiming to be about it, and coming back must not
-     * replay a burst.
-     */
-    const [flash, setFlash] = useState<StageFlashMessage | null>(null);
-    const [flashFor, setFlashFor] = useState(id);
-    if (flashFor !== id) {
-        setFlashFor(id);
-        setFlash(null);
-    }
-    const flashCount = useRef(0);
-    const { mutate: saveOpinion } = rate;
 
     /**
      * Into review mode or out of it, on this item: `true` is the pass last used here, a pass
@@ -797,9 +770,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             { mediaId: id, passId: pass.id, reviewed: true },
             {
                 onError: () => {
-                    flashCount.current += 1;
-                    setFlash({
-                        key: flashCount.current,
+                    showFlash({
                         state: "failed",
                         subject: "refused",
                         text: nextId
@@ -813,50 +784,13 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         if (nextId) {
             go(nextId);
         } else {
-            flashCount.current += 1;
-            setFlash({
-                key: flashCount.current,
+            showFlash({
                 state: "saved",
                 subject: "note",
                 text: `Reviewed for ${pass.name}. That was the last one.`,
             });
         }
-    }, [go, id, saveMark, sequence.nextId]);
-
-    const setOpinion = useCallback(
-        (patch: UserMediaPatch) => {
-            flashCount.current += 1;
-            const key = flashCount.current;
-
-            setFlash(
-                "rating" in patch
-                    ? {
-                          key,
-                          state: "pending",
-                          subject: "rating",
-                          rating: patch.rating ?? null,
-                          accolade: pickAccolade(),
-                      }
-                    : {
-                          key,
-                          state: "pending",
-                          subject: "favorite",
-                          favorite: !!patch.favorite,
-                      }
-            );
-
-            // Only the message this press put up: a later press has replaced it, and its own
-            // answer is the one worth showing.
-            const settle = (state: StageFlashMessage["state"]) =>
-                setFlash((current) => (current?.key === key ? { ...current, state } : current));
-
-            saveOpinion(patch, {
-                onSuccess: () => settle("saved"),
-                onError: () => settle("failed"),
-            });
-        },
-        [saveOpinion]
-    );
+    }, [go, id, saveMark, sequence.nextId, showFlash]);
 
     /**
      * n and p, not the arrow keys.
@@ -1000,9 +934,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                 if (trashRef.current === "allowed") {
                     trashDialog.open();
                 } else if (trashRef.current === "readOnly") {
-                    flashCount.current += 1;
-                    setFlash({
-                        key: flashCount.current,
+                    showFlash({
                         state: "failed",
                         subject: "refused",
                         text: "This library is read-only.",
@@ -1026,6 +958,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         openHelp,
         jumpToField,
         setOpinion,
+        showFlash,
         reviewAndNext,
         toggleReviewMode,
         selection,

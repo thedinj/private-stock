@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { tastingSuggestion } from "./itemPerson";
+import { stageSuggestion } from "./itemPerson";
 
 const jane = { id: "jane", name: "Jane", pictureUrl: null };
 const ann = { id: "ann", name: "Ann", pictureUrl: null };
 
-describe("tastingSuggestion", () => {
+describe("stageSuggestion", () => {
     it("asks about the first person who looks like a performer the item does not carry", () => {
         const people = [
             { state: "confirmed" as const, tagged: true, performer: ann },
@@ -14,13 +14,13 @@ describe("tastingSuggestion", () => {
             { state: "suggested" as const, tagged: false, performer: jane },
         ];
 
-        expect(tastingSuggestion(people, new Set())?.performer.id).toBe("jane");
+        expect(stageSuggestion(people, new Set())?.performer.id).toBe("jane");
     });
 
     it("asks nothing about a performer already answered here, or with nobody suggested", () => {
         const people = [{ state: "suggested" as const, tagged: false, performer: jane }];
 
-        expect(tastingSuggestion(people, new Set(["jane"]))).toBeNull();
-        expect(tastingSuggestion(undefined, new Set())).toBeNull();
+        expect(stageSuggestion(people, new Set(["jane"]))).toBeNull();
+        expect(stageSuggestion(undefined, new Set())).toBeNull();
     });
 });

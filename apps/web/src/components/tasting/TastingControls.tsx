@@ -22,6 +22,7 @@ import type { StageFlashMessage } from "@/components/media/StageFlash";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
 import { RatingControl } from "@/components/RatingControl";
 import type { UserMediaPatch } from "@/lib/api/userMedia";
+import type { StageSuggestionCard } from "@/lib/stage/useStageSuggestion";
 import {
     TASTING_LENGTH_DATA,
     snapTastingSeconds,
@@ -54,15 +55,6 @@ export interface TastingJudge {
     onReroll: () => void;
 }
 
-/** A performer the item looks clearly like and does not carry: "Jane?" -- yes or no. */
-export interface TastingSuggestionCard {
-    name: string;
-    pictureUrl: string | null;
-    busy: boolean;
-    onYes: () => void;
-    onNo: () => void;
-}
-
 interface TastingControlsProps {
     title: string | null;
     held: boolean;
@@ -92,7 +84,7 @@ interface TastingControlsProps {
     cast: { active: boolean; label: string; onCast: () => void } | null;
     /** Null while there is no item to judge. */
     judge: TastingJudge | null;
-    suggestion: TastingSuggestionCard | null;
+    suggestion: StageSuggestionCard | null;
 }
 
 export const TastingControls: React.FC<TastingControlsProps> = ({

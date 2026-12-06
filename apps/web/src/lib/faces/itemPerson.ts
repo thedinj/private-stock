@@ -17,11 +17,11 @@ export const facesOf = (person: ItemPerson) => ({
 });
 
 /**
- * The one performer worth asking about while tasting (§14g "Judging while tasting"): the first
+ * The one performer worth asking about on a full screen (§14g "Judging while tasting"): the first
  * person who looks clearly like a performer the item does not carry. In the order the item's
- * panel lists them, so the tasting asks the question the panel would ask first.
+ * panel lists them, so the stage asks the question the panel would ask first.
  */
-export const tastingSuggestion = <P extends Pick<ItemPerson, "state" | "tagged" | "performer">>(
+export const stageSuggestion = <P extends Pick<ItemPerson, "state" | "tagged" | "performer">>(
     people: readonly P[] | undefined,
     dismissed: ReadonlySet<string>
 ): (P & { performer: NonNullable<P["performer"]> }) | null => {
