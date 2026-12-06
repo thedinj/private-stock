@@ -1760,6 +1760,17 @@ the OCR matches and the face matches (§5f); the OCR section already lists that 
 - **Unsupervised piles of whole videos.** Clustering the sample into twelve piles produced two of
   six that could be tagged as one, for either model. A pile that needs picking through costs more
   than tagging its members one at a time.
+- **Looks the app discovers, from frames** (probed 2026-12-06). The hope was that piles of
+  _moments_ would succeed where piles of videos failed, since one video can hold several looks.
+  The Cellar's 65,774 representative frames (8,230 videos) were clustered into 48 piles off the
+  NAS, and twelve random frames from different videos of each were judged blind, blurred: **none
+  of the 48 was a meaningful grouping.** The numbers had warned of it -- a frame sat almost as
+  close to its second-nearest pile as its nearest (median gap 0.015 in cosine): the space is a
+  continuum, not islands. Pixel statistics went with it, being only for this. The one tight pile
+  was not a look but title cards, watermarks and black frames, present in 4,400 videos -- frames
+  worth leaving out of looks, tastes and covers, which is a separate question. A caveat for
+  anyone reopening it: the representatives are chosen to be unlike each other, so they spread
+  each video across piles by design; a rerun would sample the full frame files.
 - **A separate voyage mode.** A drift through the library by similarity reduces to tasting a `like`
   set, which the addresses above already give. **Half reversed 2026-11-29:** a `like` set is a
   star — every item is measured against the one starting frame, so the fortieth still resembles
@@ -1843,14 +1854,6 @@ the single best match of `like` at the current moment, at its moment, with no gr
 
 ### Deferred
 
-- **Looks the app discovers.** Piles of _videos_ failed, but a look belongs to moments — one video
-  can hold a lamp-lit bedroom and a white bathroom — so clustering _frames_ might find recurring
-  looks worth naming and keeping as channels. Unproven; it waits for words and moments to show
-  what they cannot do, and then for its own blind bake-off.
-- **Pixel statistics.** Brightness, colour temperature, saturation and dominant hues per frame,
-  computed from the sprites with no model, about 16 bytes a frame. CLIP knows "neon" and is vague
-  about "dim and warm"; these are exact. Their use is the discovered looks above, so they wait
-  with them.
 - **The same scene in another file.** With every frame embedded, whether a run of A's frames
   appears in B costs nothing new to ask. It would link compilations to their sources and find
   re-cropped copies pHash misses, and it serves culling rather than watching.
@@ -1863,7 +1866,8 @@ the single best match of `like` at the current moment, at its moment, with no gr
 2. Find untagged by look — **deferred** (2026-10-06): a look replaces visual tags rather than
    feeding them (above), so faces come first.
 3. Faces (§5f), after their own bake-off.
-4. Whatever of the deferred list the first three leave wanting.
+4. Whatever of the deferred list the first three leave wanting. (Discovered looks: ruled out
+   2026-12-06, below "Ruled out".)
 
 ### The model
 
