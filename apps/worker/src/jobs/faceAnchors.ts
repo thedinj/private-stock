@@ -323,6 +323,8 @@ interface Person {
     mediaId: string;
     faceIds: string[];
     bestFaceId: string;
+    /** Where the clearest face's vector sits in the item's stored faces. */
+    bestVectorIndex: number;
     legible: boolean;
     centre: Float32Array;
     /** Clear enough and confirmed as nobody: a new person, if they match nobody. */
@@ -383,6 +385,7 @@ const gatherItem = (
             mediaId: best.mediaId,
             faceIds,
             bestFaceId: best.id,
+            bestVectorIndex: best.vectorIndex,
             legible: person.legible,
             centre: person.centre,
             stranger:
@@ -439,9 +442,17 @@ const newPersonIds = (
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** A person as their row: matched wherever there is any reference at all. */
-const asRow = (person: Person, newPersonId: string | null): NewAppearance => {
-    const { tagId, score, second } = person.ranked;
+/**
+ * A person as their row: matched wherever there is any reference at all. The clearest face is
+ * scored alone against the match here rather than kept, since it is one product per person and
+ * its reference may have moved since the person was ranked.
+ */
+const asRow = (person: Person, newPersonId: string | null, state: Kept): NewAppearance => {
+    const { tagId, score, secondTagId, second } = person.ranked;
+    const anchor = tagId === null ? undefined : state.anchors.get(tagId);
+    const stored = state.faces.get(person.mediaId)?.[person.bestVectorIndex];
+    const bestFaceScore =
+        anchor && stored ? round(vectorSimilarity(anchor.centre, unitFace(stored))) : null;
 
     return {
         id: person.id,
@@ -452,6 +463,8 @@ const asRow = (person: Person, newPersonId: string | null): NewAppearance => {
         matchTagId: tagId,
         score: tagId === null ? null : round(score),
         second: tagId === null ? null : round(second === -Infinity ? 0 : second),
+        secondTagId: tagId === null ? null : secondTagId,
+        bestFaceScore,
         newPersonId,
     };
 };
@@ -518,10 +531,20 @@ const appearanceChanges = (
             row.matchTagId !== before.matchTagId ||
             row.score !== before.score ||
             row.second !== before.second ||
+            row.secondTagId !== before.secondTagId ||
+            row.bestFaceScore !== before.bestFaceScore ||
             row.newPersonId !== before.newPersonId
         ) {
-            const { id, matchTagId, score, second, newPersonId } = row;
-            rescored.push({ id, matchTagId, score, second, newPersonId });
+            const { id, matchTagId, score, second, secondTagId, bestFaceScore, newPersonId } = row;
+            rescored.push({
+                id,
+                matchTagId,
+                score,
+                second,
+                secondTagId,
+                bestFaceScore,
+                newPersonId,
+            });
         }
     }
 
@@ -739,7 +762,7 @@ const writeChanges = async (
 
     for (const people of state.people.values()) {
         for (const person of people) {
-            rows.set(person.id, asRow(person, newPersonOf.get(person.id) ?? null));
+            rows.set(person.id, asRow(person, newPersonOf.get(person.id) ?? null, state));
         }
     }
 

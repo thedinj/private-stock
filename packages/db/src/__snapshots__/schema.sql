@@ -191,7 +191,9 @@ CREATE TABLE "FaceAppearance" (
             "matchTagId" TEXT REFERENCES "Tag" ("id") ON DELETE SET NULL,
             "score" REAL,
             "second" REAL,
-            "newPersonId" TEXT CHECK(length("newPersonId") <= 64)
+            "newPersonId" TEXT CHECK(length("newPersonId") <= 64),
+            "secondTagId" TEXT REFERENCES "Tag" ("id") ON DELETE SET NULL,
+            "bestFaceScore" REAL
         );
 
 CREATE TABLE "FaceAutoTag" (

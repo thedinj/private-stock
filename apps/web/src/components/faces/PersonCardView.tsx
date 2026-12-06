@@ -66,6 +66,8 @@ export const PersonCardView: React.FC<{
     file?: ItemFile;
     /** Something more the row says under the file, such as a name the item's text holds. */
     note?: React.ReactNode;
+    /** A line more for the closer look, such as how alike the clearest face is alone. */
+    lookNote?: string;
 }> = ({
     face,
     others,
@@ -80,6 +82,7 @@ export const PersonCardView: React.FC<{
     compare,
     file,
     note,
+    lookNote,
 }) => {
     const picture = (
         <UnstyledButton
@@ -138,6 +141,7 @@ export const PersonCardView: React.FC<{
             peekState={peekState}
             onPlay={onPlay}
             compare={compare}
+            note={lookNote}
         />
     );
 

@@ -31,7 +31,9 @@ export const LookButton: React.FC<{
     onPlay: (face: FaceReviewFace) => void;
     /** The performer it may be: their face from other items is shown to compare. */
     compare?: { tagId: string; name: string };
-}> = ({ face, others, peekState, onPlay, compare }) => {
+    /** A line more about the match, shown in the look. */
+    note?: string;
+}> = ({ face, others, peekState, onPlay, compare, note }) => {
     const isPhone = useMediaQuery("(max-width: 48em)");
     const [peeking, setPeeking] = useState(false);
     const [whole, setWhole] = useState<FaceReviewFace | null>(null);
@@ -54,6 +56,7 @@ export const LookButton: React.FC<{
             threeWay={peekState?.threeWay ?? false}
             onSet={peekState?.onSet}
             compare={compare}
+            note={note}
             fill={isPhone}
             onPlay={() => {
                 setPeeking(false);

@@ -19,6 +19,7 @@ import {
     matchStrength,
     type FaceReviewFace,
     type NameClue,
+    type NewPerson,
     type NewPeopleDecision,
     type PersonCard,
 } from "@private-stock/core";
@@ -45,6 +46,7 @@ import {
     SOURCE_WORD,
     STRENGTH_LABEL,
     SaveBar,
+    trackRecordWords,
 } from "./ReviewParts";
 
 /**
@@ -96,6 +98,8 @@ interface Opened {
     items: number;
     cards: PersonCard[];
     clues: NameClue[];
+    /** The known performer nearest them, short of a match: New people's alone. */
+    closest?: NewPerson["closest"];
 }
 
 /** A face found elsewhere, said to be them: what naming them tags and confirms besides. */
@@ -304,6 +308,18 @@ const PersonWork: React.FC<{
                 leave it out. &ldquo;Look&rdquo; shows the frame, the full frame from the original,
                 and Who is this? at that moment.
             </Text>
+
+            {person.closest && (
+                <Text size="sm" c="dimmed">
+                    Closest known: {person.closest.name}.{" "}
+                    {trackRecordWords(
+                        person.closest.kind,
+                        person.closest.score,
+                        person.closest.second
+                    )}
+                    .
+                </Text>
+            )}
 
             {person.clues.length > 0 && !said && (
                 <Stack gap={6}>

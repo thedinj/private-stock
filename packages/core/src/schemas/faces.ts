@@ -287,6 +287,10 @@ export type NameClueSource = z.infer<typeof nameClueSourceSchema>;
 /** A suggestion is a person card with how alike they are, and whether the item's text names them. */
 export const suggestionSchema = personCardSchema.extend({
     score: z.number(),
+    /** The runner-up's score: with `score` and the kind, how often matches like it were right. */
+    second: z.number(),
+    /** The clearest face alone against them, for the closer look; null until a run fills it. */
+    bestFaceScore: z.number().nullable(),
     /** The item's own text names them too. */
     named: z.boolean(),
     /**
@@ -399,6 +403,18 @@ export const itemPeopleSchema = z.object({
             performer: z
                 .object({ id: z.string(), name: z.string(), pictureUrl: z.string().nullable() })
                 .nullable(),
+            /**
+             * How sure a suggestion is (§5f "How sure"): the person's score and the runner-up's,
+             * who the runner-up is, and the clearest face alone. Null unless suggested.
+             */
+            match: z
+                .object({
+                    score: z.number(),
+                    second: z.number(),
+                    runnerUp: z.object({ id: z.string(), name: z.string() }).nullable(),
+                    bestFaceScore: z.number().nullable(),
+                })
+                .nullable(),
             /** Confirmed, and the item's tag was made by the app's own matching. */
             byApp: z.boolean(),
             /** The item already carries them. */
@@ -503,6 +519,19 @@ export const newPersonSchema = z.object({
     items: z.number(),
     cards: z.array(personCardSchema),
     clues: z.array(nameClueSchema),
+    /**
+     * The known performer nearest them on any of their items, short of a match (§5f "How sure"):
+     * with the score, runner-up and kind it was measured on. Null where no reference is near.
+     */
+    closest: z
+        .object({
+            tagId: z.string(),
+            name: z.string(),
+            kind: mediaKindSchema,
+            score: z.number(),
+            second: z.number(),
+        })
+        .nullable(),
 });
 export type NewPerson = z.infer<typeof newPersonSchema>;
 

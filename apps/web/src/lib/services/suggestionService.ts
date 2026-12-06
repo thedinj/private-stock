@@ -147,6 +147,8 @@ export const suggestions = (query: SuggestionsQuery, auth: AuthContext): Suggest
                           faceIds: ids.get(row.id) ?? [],
                           file: files.get(row.mediaId)!,
                           score: row.score,
+                          second: row.second,
+                          bestFaceScore: row.bestFaceScore,
                           named: row.named === 1,
                           itemNames: names.get(row.mediaId) ?? [],
                       },

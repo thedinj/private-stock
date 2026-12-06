@@ -16,6 +16,8 @@ import {
     autoTags,
     bestMatch,
     matchStrength,
+    runnerUpGap,
+    trackRecord,
     nearestFaces,
     nearestPerformers,
     decodeFaceAnchors,
@@ -384,6 +386,24 @@ describe("searching the library's faces", () => {
         expect(matchStrength(0.5)).toBe("likely");
         expect(matchStrength(0.42)).toBe("possible");
         expect(matchStrength(0.2)).toBe("weak");
+    });
+
+    it("says how often matches like one were right, by kind, score and lead", () => {
+        // A clear lead in a video at 0.62, and one just under the line that tags by itself.
+        expect(trackRecord("video", 0.62, 0.3)).toEqual({ right: 3295, of: 3315 });
+        expect(trackRecord("video", 0.47, 0.3)).toEqual({ right: 102, of: 109 });
+        // The same score neck and neck with somebody else is a coin toss.
+        expect(trackRecord("video", 0.47, 0.42)).toEqual({ right: 19, of: 38 });
+        // No runner-up is a clear lead; photos have their own measurement.
+        expect(trackRecord("image", 0.52, null)).toEqual({ right: 88, of: 93 });
+        // Below every band's floor is the lowest band, never nothing.
+        expect(trackRecord("image", 0.1, 0.05)).toEqual({ right: 3, of: 46 });
+    });
+
+    it("puts the runner-up's distance into steps", () => {
+        expect(runnerUpGap(0.6, 0.35)).toBe("far");
+        expect(runnerUpGap(0.6, 0.45)).toBe("less");
+        expect(runnerUpGap(0.6, 0.55)).toBe("near");
     });
 });
 

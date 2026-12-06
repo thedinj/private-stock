@@ -28,7 +28,15 @@ import { nextTick, type TickState } from "./faceControls";
 import { FaceViewDrawer } from "./FaceViewDrawer";
 import { MARKS, PersonCardView } from "./PersonCardView";
 import { PerformerPicture } from "./PerformerPicture";
-import { CardRows, PerformerLink, SAVE_BAR_ROOM, SOURCE_WORD, SaveBar } from "./ReviewParts";
+import {
+    CardRows,
+    clearestFaceWords,
+    PerformerLink,
+    SAVE_BAR_ROOM,
+    SOURCE_WORD,
+    SaveBar,
+    trackRecordWords,
+} from "./ReviewParts";
 
 /**
  * Suggestions (§5f "Suggestions"): people in items whose faces together look clearly like a
@@ -82,19 +90,25 @@ const SuggestionCard: React.FC<{
             onPlay={onPlay}
             compare={compare}
             file={suggestion.file}
+            lookNote={clearestFaceWords(suggestion.bestFaceScore)}
             note={
-                suggestion.itemNames.length > 0 && (
-                    <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
-                        {suggestion.itemNames
-                            .map(
-                                (named) =>
-                                    `${named.tagId === compare?.tagId ? "✓ " : ""}${named.name}: ${named.sources
-                                        .map((source) => SOURCE_WORD[source])
-                                        .join(", ")}`
-                            )
-                            .join(" · ")}
+                <>
+                    <Text size="xs" c="dimmed">
+                        {trackRecordWords(suggestion.kind, suggestion.score, suggestion.second)}
                     </Text>
-                )
+                    {suggestion.itemNames.length > 0 && (
+                        <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                            {suggestion.itemNames
+                                .map(
+                                    (named) =>
+                                        `${named.tagId === compare?.tagId ? "✓ " : ""}${named.name}: ${named.sources
+                                            .map((source) => SOURCE_WORD[source])
+                                            .join(", ")}`
+                                )
+                                .join(" · ")}
+                        </Text>
+                    )}
+                </>
             }
         />
     );

@@ -36,6 +36,8 @@ const state = vi.hoisted(() => ({
             matchTagId: string | null;
             score: number | null;
             second: number | null;
+            secondTagId: string | null;
+            bestFaceScore: number | null;
             newPersonId: string | null;
         }
     >(),
@@ -304,6 +306,22 @@ describe("face references", () => {
         expect(people[0].matchTagId).toBe("jane");
         expect(people[0].score).toBeGreaterThan(0.9);
         expect(people[1].score ?? 0).toBeLessThan(0.3);
+    });
+
+    it('names the runner-up, and scores the clearest face alone (§5f "How sure")', async () => {
+        // Jane (1) and Kim (2), each with somebody different beside them in every item.
+        ["a1", "a2", "a3"].forEach((id, i) => item(id, [1, 5 + i]));
+        ["b1", "b2", "b3"].forEach((id, i) => item(id, [2, 10 + i]));
+        item("both", [1, 1]);
+        for (const id of ["a1", "a2", "a3"]) tag("jane", id, 2);
+        for (const id of ["b1", "b2", "b3"]) tag("kim", id, 2);
+
+        await runFaceAnchors();
+
+        const [person] = peopleOf("both");
+
+        expect(person).toMatchObject({ matchTagId: "jane", secondTagId: "kim" });
+        expect(person.bestFaceScore).toBeGreaterThan(0.9);
     });
 
     it("scores a person only against the performers of their item's room (§21)", async () => {

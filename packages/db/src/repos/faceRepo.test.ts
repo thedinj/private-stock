@@ -676,6 +676,8 @@ describe('what changed, for the references run (§5f "Only what changed")', () =
                     matchTagId: "jane",
                     score: 0.7,
                     second: 0.2,
+                    secondTagId: null,
+                    bestFaceScore: 0.66,
                     newPersonId: null,
                 },
             ],
@@ -690,10 +692,22 @@ describe('what changed, for the references run (§5f "Only what changed")', () =
         appearanceRepo.writeAppearances({
             removed: [],
             added: [],
-            rescored: [{ id: "p1", matchTagId: "kim", score: 0.6, second: 0.5, newPersonId: "n1" }],
+            rescored: [
+                {
+                    id: "p1",
+                    matchTagId: "kim",
+                    score: 0.6,
+                    second: 0.5,
+                    secondTagId: "jane",
+                    bestFaceScore: 0.58,
+                    newPersonId: "n1",
+                },
+            ],
         });
         expect(appearanceRepo.writtenAppearances()[0]).toMatchObject({
             matchTagId: "kim",
+            secondTagId: "jane",
+            bestFaceScore: 0.58,
             newPersonId: "n1",
         });
 

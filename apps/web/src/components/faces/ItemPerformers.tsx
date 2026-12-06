@@ -13,7 +13,14 @@ import {
     UnstyledButton,
 } from "@mantine/core";
 
-import type { FaceReviewFace, ItemPeople, MediaTag, MentionField } from "@private-stock/core";
+import {
+    runnerUpGap,
+    type FaceReviewFace,
+    type ItemPeople,
+    type MediaKind,
+    type MediaTag,
+    type MentionField,
+} from "@private-stock/core";
 
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { SectionLabel } from "@/components/media/SectionLabel";
@@ -28,6 +35,7 @@ import { NameBox } from "./faceControls";
 import { LookButton } from "./LookButton";
 import { MARKS, PersonCardView } from "./PersonCardView";
 import { PerformerPicture } from "./PerformerPicture";
+import { clearestFaceWords, RUNNER_UP_WORD, trackRecordWords } from "./ReviewParts";
 
 /**
  * Performers, on the item's page (§5f "People in this item"): who it is tagged with and who the
@@ -131,6 +139,30 @@ const Maybe: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 /**
+ * How sure a suggestion is (§5f "How sure"): how often matches like it were right, and who else
+ * it could be — "nearly as alike" in the warning colour, since that is when to look twice.
+ */
+const HowSure: React.FC<{ kind: MediaKind; match: NonNullable<Person["match"]> }> = ({
+    kind,
+    match,
+}) => {
+    const gap = runnerUpGap(match.score, match.second);
+
+    return (
+        <>
+            <Text size="xs" c="dimmed">
+                {trackRecordWords(kind, match.score, match.second)}
+            </Text>
+            {match.runnerUp && (
+                <Text size="xs" c={gap === "near" ? "yellow.5" : "dimmed"}>
+                    Next closest: {match.runnerUp.name}, {RUNNER_UP_WORD[gap]}
+                </Text>
+            )}
+        </>
+    );
+};
+
+/**
  * A face that looks clearly like a performer the item does not carry: "Jane?" — Yes / No. Or,
  * `also`, a second person in it who looks like a performer it does carry — one person the faces
  * stage split in two: "Also Jane?", whose No leaves the tag where it is.
@@ -166,6 +198,11 @@ const SuggestedCard: React.FC<{
                             others={card.others}
                             onPlay={onSeek}
                             compare={{ tagId: performer.id, name: performer.name }}
+                            note={
+                                person.match
+                                    ? clearestFaceWords(person.match.bestFaceScore)
+                                    : undefined
+                            }
                         />
                     </Group>
                     <Text size="xs" c={decide.error ? "oxblood.4" : "dimmed"}>
@@ -177,6 +214,7 @@ const SuggestedCard: React.FC<{
                                 ? "Looks like them too"
                                 : "Looks clearly like them"}
                     </Text>
+                    {person.match && <HowSure kind={card.kind} match={person.match} />}
                     <Group gap="xs" wrap="nowrap">
                         <Button
                             size="compact-md"

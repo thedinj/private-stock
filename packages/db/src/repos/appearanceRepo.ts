@@ -59,6 +59,10 @@ export interface NewAppearance {
     matchTagId: string | null;
     score: number | null;
     second: number | null;
+    /** Who `second` is (§5f "How sure"); null where there is no runner-up. */
+    secondTagId: string | null;
+    /** The clearest face alone against the match, beside the person's `score`. */
+    bestFaceScore: number | null;
     /** The new person it is part of (§5f "New people"), if any worth asking about. */
     newPersonId: string | null;
 }
@@ -66,7 +70,7 @@ export interface NewAppearance {
 /** What a run may change of an appearance it keeps: its match, and its new person. */
 export type AppearanceScore = Pick<
     NewAppearance,
-    "id" | "matchTagId" | "score" | "second" | "newPersonId"
+    "id" | "matchTagId" | "score" | "second" | "secondTagId" | "bestFaceScore" | "newPersonId"
 >;
 
 /**
@@ -91,7 +95,7 @@ export const writtenAppearances = (): NewAppearance[] => {
         db
             .prepare(
                 `SELECT "id", "mediaId", "bestFaceId", "legible", "matchTagId", "score", "second",
-                        "newPersonId"
+                        "secondTagId", "bestFaceScore", "newPersonId"
                    FROM "FaceAppearance"`
             )
             .all() as (Omit<NewAppearance, "faceIds" | "legible"> & { legible: 1 | null })[]
@@ -114,16 +118,18 @@ export const writeAppearances = (changes: {
     const insert = db.prepare(
         `INSERT INTO "FaceAppearance"
              ("id", "mediaId", "faceCount", "bestFaceId", "legible", "matchTagId", "score", "second",
-              "newPersonId")
+              "secondTagId", "bestFaceScore", "newPersonId")
          SELECT @id, @mediaId, @faceCount, @bestFaceId, @legible,
-                (SELECT "id" FROM "Tag" WHERE "id" = @matchTagId), @score, @second, @newPersonId
+                (SELECT "id" FROM "Tag" WHERE "id" = @matchTagId), @score, @second,
+                (SELECT "id" FROM "Tag" WHERE "id" = @secondTagId), @bestFaceScore, @newPersonId
           WHERE EXISTS (SELECT 1 FROM "Media" WHERE "id" = @mediaId)`
     );
     const member = db.prepare(`UPDATE "Face" SET "appearanceId" = ? WHERE "id" = ?`);
     const rescore = db.prepare(
         `UPDATE "FaceAppearance"
             SET "matchTagId" = @matchTagId, "score" = @score, "second" = @second,
-                "newPersonId" = @newPersonId
+                "secondTagId" = (SELECT "id" FROM "Tag" WHERE "id" = @secondTagId),
+                "bestFaceScore" = @bestFaceScore, "newPersonId" = @newPersonId
           WHERE "id" = @id AND (@matchTagId IS NULL
                                 OR EXISTS (SELECT 1 FROM "Tag" WHERE "id" = @matchTagId))`
     );
@@ -144,6 +150,8 @@ export const writeAppearances = (changes: {
                 matchTagId: row.matchTagId,
                 score: row.score,
                 second: row.second,
+                secondTagId: row.secondTagId,
+                bestFaceScore: row.bestFaceScore,
                 newPersonId: row.newPersonId,
             });
 
@@ -219,6 +227,8 @@ export interface SuggestionRow {
     faceCount: number;
     bestFaceId: string;
     score: number;
+    second: number;
+    bestFaceScore: number | null;
     named: 0 | 1;
 }
 
@@ -246,6 +256,7 @@ export const suggestions = (query: {
     return db
         .prepare(
             `SELECT a."id", a."mediaId", m."kind", m."title", a."faceCount", a."bestFaceId", a."score",
+                    a."second", a."bestFaceScore",
                     EXISTS (SELECT 1 FROM "MediaMention" mm
                              WHERE mm."mediaId" = a."mediaId" AND mm."tagId" = a."matchTagId") AS "named"
                FROM "FaceAppearance" a JOIN "Media" m ON m."id" = a."mediaId"
@@ -566,6 +577,8 @@ export interface ItemPersonRow {
     matchTagId: string | null;
     score: number | null;
     second: number | null;
+    secondTagId: string | null;
+    bestFaceScore: number | null;
     /** The performer any of their faces is confirmed as, if one is. */
     confirmedTagId: string | null;
     /** Whether a face of theirs somebody saw was refused for the match. */
@@ -579,7 +592,7 @@ export const itemPeople = (mediaId: string): ItemPersonRow[] =>
     db
         .prepare(
             `SELECT a."id", a."bestFaceId", a."faceCount" AS "moments", a."legible" IS NOT NULL AS "legible",
-                    a."matchTagId", a."score", a."second",
+                    a."matchTagId", a."score", a."second", a."secondTagId", a."bestFaceScore",
                     (SELECT f."tagId" FROM "Face" f
                       WHERE f."appearanceId" = a."id" AND f."tagId" IS NOT NULL
                       GROUP BY f."tagId" ORDER BY count(*) DESC LIMIT 1) AS "confirmedTagId",
@@ -655,20 +668,28 @@ export const newPersonPeople = (
     title: string;
     bestFaceId: string;
     moments: number;
+    /** The performer they are nearest, short of matching (§5f "How sure"), and by how much. */
+    matchTagId: string | null;
+    matchName: string | null;
+    score: number | null;
+    second: number | null;
 }[] => {
     const params: Record<string, unknown> = { ids: JSON.stringify(newPersonIds), each };
     const where = visible(rootIds, params);
 
     return db
         .prepare(
-            `SELECT "id", "newPersonId", "mediaId", "kind", "title", "bestFaceId", "moments" FROM (
+            `SELECT "id", "newPersonId", "mediaId", "kind", "title", "bestFaceId", "moments",
+                    "matchTagId", "matchName", "score", "second" FROM (
                  SELECT a."id", a."newPersonId", a."mediaId", m."kind", m."title", a."bestFaceId",
-                        a."faceCount" AS "moments",
+                        a."faceCount" AS "moments", t."id" AS "matchTagId", t."name" AS "matchName",
+                        a."score", a."second",
                         row_number() OVER (PARTITION BY a."newPersonId", a."mediaId"
                                            ORDER BY a."faceCount" DESC) AS "perItem",
                         row_number() OVER (PARTITION BY a."newPersonId"
                                            ORDER BY a."legible" IS NULL, a."faceCount" DESC, a."id") AS "n"
                    FROM "FaceAppearance" a JOIN "Media" m ON m."id" = a."mediaId"
+                   LEFT JOIN "Tag" t ON t."id" = a."matchTagId"
                   WHERE a."newPersonId" IN (SELECT value FROM json_each(:ids)) AND ${where}
                     AND NOT EXISTS (SELECT 1 FROM "Face" f
                                      WHERE f."appearanceId" = a."id"

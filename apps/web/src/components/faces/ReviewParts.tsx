@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { Affix, Anchor, Box, Paper, Stack, Text } from "@mantine/core";
 
-import type { MatchStrength, NameClueSource } from "@private-stock/core";
+import {
+    matchStrength,
+    trackRecord,
+    type MatchStrength,
+    type MediaKind,
+    type NameClueSource,
+    type RunnerUpGap,
+} from "@private-stock/core";
 
 import { ROW_MIN } from "./PersonCardView";
 
@@ -81,3 +88,32 @@ export const STRENGTH_LABEL: Record<MatchStrength, string> = {
     possible: "Somewhat alike",
     weak: "Faintly alike",
 };
+
+/**
+ * How often matches like this one were right, in words (§5f "How sure"): a count in a hundred
+ * where the measurement had a hundred cases to say it with, a rough one in ten where it did not,
+ * and never "all", which no measurement shows.
+ */
+export const trackRecordWords = (kind: MediaKind, score: number, second: number | null): string => {
+    const { right, of } = trackRecord(kind, score, second);
+    const rate = right / of;
+
+    if (rate < 0.2) return "Matches like this were rarely right";
+
+    return of >= 100
+        ? `Matches like this were right ${Math.min(99, Math.round(rate * 100))} times in 100`
+        : `Matches like this were right about ${Math.min(9, Math.round(rate * 10))} in 10`;
+};
+
+/** How the runner-up compares with the match, in words (§5f "How sure"). */
+export const RUNNER_UP_WORD: Record<RunnerUpGap, string> = {
+    far: "far less alike",
+    less: "less alike",
+    near: "nearly as alike",
+};
+
+/** What the closer look says of the clearest face alone, beside the person as a whole. */
+export const clearestFaceWords = (bestFaceScore: number | null): string | undefined =>
+    bestFaceScore === null
+        ? undefined
+        : `Clearest face alone: ${STRENGTH_LABEL[matchStrength(bestFaceScore)].toLowerCase()}`;

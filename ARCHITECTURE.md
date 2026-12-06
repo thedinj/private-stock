@@ -2659,6 +2659,35 @@ backs:
   says what its item already names and how — "✓ Jane: file name, on screen" backs the suggestion,
   "Ann: tagged" may be who this is instead.
 
+### How sure
+
+**A card says how often matches like it were right** (asked by the owner and chosen in a round of
+mockups, 2026-12-06). Match strength stays in words: a number reads as a probability and a score
+is not one — at 0.62 a match was right 98 times in 100. What a card can honestly say is the track
+record, so it does:
+
+- **The track record** (`trackRecord`, `TRACK_RECORDS` in core): fixed figures from the
+  measurement of 2026-12-06 — 6,878 people, each scored with their own item left out of every
+  reference, right where the performer they matched best is tagged on the item by a person (by
+  name, on-screen text or by hand). By kind, by score band, and by whether the match led the
+  runner-up by `SUGGEST_MARGIN` or less: a narrow lead is a coin toss at 0.45-0.5 in a video, a
+  clear one right 94 times in 100. Bands with too few cases are pooled with the one below. Said
+  "N times in 100" where a band has a hundred cases, "about N in 10" where it has fewer, never
+  "all", and "rarely right" under two in ten. **Not counted live**: what a person decides covers
+  only what was put to them, so a live tally would vouch for itself. Measured on performers the
+  library knows — a stranger who resembles one is wrong more often — so it is measured again when
+  the library has changed a lot.
+- **The runner-up** (`FaceAppearance."secondTagId"`, kept by the references run beside
+  `"second"`): "Next closest: Ann, far less alike / less alike / nearly as alike" for a lead of 0.2
+  or more, 0.1 or more, or less; "nearly as alike" in the warning colour.
+- **The person and the clearest face**: the card speaks for the person — the centre of their
+  faces, what the rules decide by; Look adds the clearest face alone
+  (`FaceAppearance."bestFaceScore"`), in the words of match strength.
+- **Where**: a Suggestions card says the track record (its lead is always clear); a suggestion in
+  People in this item says the track record and the runner-up; an opened new person says the
+  closest known performer on any of their items and how rarely matches that faint were right.
+  Would tag and History do not: what they show is already decided by the rule.
+
 ### New people
 
 **Replaces Unnamed** (2026-10-11). Unnamed asked "Who is this?" of library-wide groups, which

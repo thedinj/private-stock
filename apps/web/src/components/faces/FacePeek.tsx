@@ -36,9 +36,11 @@ export const FacePeek: React.FC<{
     onWho?: () => void;
     /** The performer it may be, to compare with. */
     compare?: { tagId: string; name: string };
+    /** A line more about the match, such as how alike the clearest face is alone. */
+    note?: string;
     /** As wide as what holds it — a sheet across a phone — rather than a popover's width. */
     fill?: boolean;
-}> = ({ others, face, state, threeWay, onSet, onPlay, onWhole, onWho, compare, fill }) => {
+}> = ({ others, face, state, threeWay, onSet, onPlay, onWhole, onWho, compare, note, fill }) => {
     const isPhone = useMediaQuery("(max-width: 48em)");
     const { frame, rect } = face.crop;
     const width = fill ? "100%" : isPhone ? 260 : 380;
@@ -103,6 +105,12 @@ export const FacePeek: React.FC<{
                     name={compare.name}
                     mediaId={face.mediaId}
                 />
+            )}
+
+            {note && (
+                <Text size="xs" c="dimmed">
+                    {note}
+                </Text>
             )}
 
             {state && onSet && (

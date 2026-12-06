@@ -183,6 +183,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                     card,
                     state: "confirmed" as const,
                     performer,
+                    match: null,
                     byApp: tag?.source === "ai",
                     tagged: tag !== undefined,
                     inItem: [],
@@ -206,6 +207,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                     card,
                     state: "setAside",
                     performer: null,
+                    match: null,
                     byApp: false,
                     tagged: false,
                     inItem: [],
@@ -218,6 +220,15 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                 card,
                 state: performer ? ("suggested" as const) : ("unknown" as const),
                 performer,
+                match:
+                    performer && row.score !== null && row.second !== null
+                        ? {
+                              score: row.score,
+                              second: row.second,
+                              runnerUp: row.secondTagId ? nameOf(row.secondTagId) : null,
+                              bestFaceScore: row.bestFaceScore,
+                          }
+                        : null,
                 byApp: false,
                 tagged: performer ? carried.has(performer.id) : false,
                 inItem: performer ? [] : inItemFor(row, card.faceIds),

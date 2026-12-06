@@ -163,6 +163,15 @@ export const newPerson = (id: string, auth: AuthContext): NewPerson => {
         );
     }
 
+    // Nearest across their items: the closest any of their faces came to somebody known.
+    const nearest = people
+        .flatMap(({ matchTagId, matchName, kind, score, second }) =>
+            matchTagId !== null && matchName !== null && score !== null
+                ? [{ tagId: matchTagId, name: matchName, kind, score, second: second ?? 0 }]
+                : []
+        )
+        .sort((a, b) => b.score - a.score)[0];
+
     return {
         id,
         items: people.length,
@@ -171,6 +180,7 @@ export const newPerson = (id: string, auth: AuthContext): NewPerson => {
             people.map((person) => person.mediaId),
             auth
         ),
+        closest: nearest ?? null,
     };
 };
 

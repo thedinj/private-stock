@@ -740,6 +740,76 @@ export const matchStrength = (score: number): MatchStrength =>
             ? "possible"
             : "weak";
 
+/** How often matches like one were right: `right` of `of` (§5f "How sure"). */
+export interface TrackRecord {
+    right: number;
+    of: number;
+}
+
+/** A band of the measurement: the scores from `from` up to the next band's. */
+type Band = readonly [from: number, right: number, of: number];
+
+/**
+ * How often a match was right, measured 2026-12-06 on 6,878 people: each scored with their own
+ * item left out of every reference, and right where the performer it matched best is tagged on the
+ * item by a person -- by name, by on-screen text or by hand. By kind, and by whether the match led
+ * the runner-up clearly (`SUGGEST_MARGIN`) or narrowly. Bands with too few cases are pooled with
+ * the one below, so none rests on fewer than 17. Measured on performers the library knows: a
+ * stranger who resembles one is wrong more often than this says, which is why New people says
+ * "closest known". Fixed rather than counted live: what a person decides covers only what was put
+ * to them, so a live count would vouch for itself. Measure again when the library has changed a
+ * lot.
+ */
+const TRACK_RECORDS: Record<MediaKind, { clear: readonly Band[]; close: readonly Band[] }> = {
+    video: {
+        clear: [
+            [0.6, 3295, 3315],
+            [0.55, 296, 297],
+            [0.5, 186, 190],
+            [0.45, 102, 109],
+            [0.4, 61, 67],
+            [0, 28, 38],
+        ],
+        close: [
+            [0.5, 17, 17],
+            [0.45, 19, 38],
+            [0.4, 44, 125],
+            [0.35, 41, 205],
+            [0.3, 48, 240],
+            [0, 26, 230],
+        ],
+    },
+    image: {
+        clear: [
+            [0.6, 1494, 1512],
+            [0.55, 250, 251],
+            [0.5, 88, 93],
+            [0.45, 37, 38],
+            [0, 33, 35],
+        ],
+        close: [
+            [0.3, 15, 32],
+            [0, 3, 46],
+        ],
+    },
+};
+
+/** How often matches like this one were right, by kind, score and lead over the runner-up. */
+export const trackRecord = (kind: MediaKind, score: number, second: number | null): TrackRecord => {
+    const lead = second === null || score - second >= SUGGEST_MARGIN ? "clear" : "close";
+    const [, right, of] = TRACK_RECORDS[kind][lead].find(([from]) => score >= from)!;
+
+    return { right, of };
+};
+
+/** How far ahead of the runner-up a match is, in words' steps: far ahead, ahead, or neck and neck. */
+export type RunnerUpGap = "far" | "less" | "near";
+
+const FAR_AHEAD = 0.2;
+
+export const runnerUpGap = (score: number, second: number): RunnerUpGap =>
+    score - second >= FAR_AHEAD ? "far" : score - second >= SUGGEST_MARGIN ? "less" : "near";
+
 /**
  * Appearances (§5f "A person in a video"): one person in one item — what is shown and asked
  * about, rather than each face the stage happened to keep. Within one item a looser line than

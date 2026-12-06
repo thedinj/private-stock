@@ -1325,6 +1325,8 @@ export function initializeDatabase(db: Database): void {
         -- filed against one -- decisions land on its faces -- so a run may make them anew.
         -- "newPersonId": the gathering of people who match nobody known it is part of (§5f "New
         -- people"), null where none worth asking about.
+        -- "secondTagId": who "second" is; "bestFaceScore": the clearest face alone against the
+        -- match -- what a card says of how sure (§5f "How sure").
         CREATE TABLE IF NOT EXISTS "FaceAppearance" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "mediaId" TEXT NOT NULL REFERENCES "Media" ("id") ON DELETE CASCADE,
@@ -1334,7 +1336,9 @@ export function initializeDatabase(db: Database): void {
             "matchTagId" TEXT REFERENCES "Tag" ("id") ON DELETE SET NULL,
             "score" REAL,
             "second" REAL,
-            "newPersonId" TEXT CHECK(length("newPersonId") <= 64)
+            "newPersonId" TEXT CHECK(length("newPersonId") <= 64),
+            "secondTagId" TEXT REFERENCES "Tag" ("id") ON DELETE SET NULL,
+            "bestFaceScore" REAL
         );
 
         CREATE INDEX IF NOT EXISTS "idx_FaceAppearance_media" ON "FaceAppearance" ("mediaId");
