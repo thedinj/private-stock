@@ -1,4 +1,4 @@
-import type { ReviewMedia } from "@private-stock/core";
+import type { PerformerPeopleQuery, ReviewMedia } from "@private-stock/core";
 
 /**
  * Every TanStack Query cache key, declared once.
@@ -364,7 +364,7 @@ export const queryKeys = {
          */
         performerPeople: (
             tagId: string,
-            section: "confirmed" | "items" | "ruledOut",
+            section: PerformerPeopleQuery["section"],
             all: boolean,
             visit: number
         ) => ["faceReview", "performerPeople", tagId, section, all, visit],

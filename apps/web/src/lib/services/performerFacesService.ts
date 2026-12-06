@@ -22,7 +22,8 @@ import { inRoom } from "./room";
  * correctable where it is seen.
  *
  * - **Confirmed**: one card an item, the faces confirmed as them; ✕ takes it back.
- * - **Their items**: their own items with nobody on them confirmed, each with its people; pick the
+ * - **By tag**: the people taken to be them because the item is tagged with them; ✕ says not.
+ * - **Their items**: their own items with nobody on them confirmed or settled, each with its people; pick the
  *   one that is them. Always there, not only until a few are confirmed.
  * - **Ruled out**: one card an item, the faces refused for them; restore what was wrong.
  *
@@ -115,6 +116,27 @@ export const performerPeople = (
     const offset = query.page * query.limit;
     const noFace = faceRepo.noSingleFace(tag.id);
     const noSingleFace = noFace ? { since: noFace.decidedAt } : null;
+
+    if (query.section === "byTag") {
+        const { rows, total } = appearanceRepo.settledPeople(tag.id, roots, offset, query.limit);
+        const faces = appearanceRepo.appearanceFaces(rows.map((row) => row.id));
+        const crops = new Map(faces.flatMap(reviewFace).map((face) => [face.id, face]));
+        const files = cardFiles(rows);
+
+        return {
+            groups: rows.flatMap((row) => {
+                const own = faces.filter((face) => face.appearanceId === row.id);
+                const people = card(row.id, row, row.bestFaceId, own, crops, files);
+
+                return people.length > 0
+                    ? [{ mediaId: row.mediaId, title: row.title, people }]
+                    : [];
+            }),
+            hasMore: offset + query.limit < total,
+            total,
+            noSingleFace,
+        };
+    }
 
     if (query.section === "items") {
         const { mediaIds, total } = appearanceRepo.unconfirmedItems(

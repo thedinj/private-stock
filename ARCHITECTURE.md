@@ -2659,6 +2659,27 @@ backs:
   says what its item already names and how — "✓ Jane: file name, on screen" backs the suggestion,
   "Ann: tagged" may be who this is instead.
 
+### Settled by a tag
+
+**A person on a tagged item is not asked about** (asked by the owner, 2026-12-06: faces were put to
+them on items a name or a hand had already tagged). Somebody whose best match in the whole library
+is a performer their item carries — tagged by hand, file name or OCR, never by a face, which would
+vouch for itself — is taken to be them at `TAG_SETTLES_LINE` 0.35, no margin. Lower than any other
+line because the tag has already narrowed some 450 performers to one or two. Measured on 1,308
+people confirmed on items tagged first: 1,305 right. A stranger reaches it for another item's
+performers about 3 times in 1,000. It settles about 1,550 of 2,210 undecided people.
+
+- **Read, not written** (`SETTLED_BY_TAG` in `appearanceRepo`): no confirmation is stored. Take the
+  tag off, or say "not them", and the person is open again; a mistake never counts as a person's
+  word in a reference.
+- **Where**: the item's page shows the face on the performer's card as theirs (`byTag`) rather than
+  asking "Their face?", "Also Jane?" or "Who is this?"; their Faces tab leaves the item out of Their
+  items; New people leaves the person out.
+- **Corrected** on the item's card ("Not their face"), or on the Faces tab under **By tag**, every
+  one of them with the least alike first. Either is a decision in History, undoable there.
+- **Not the tag alone**: one tag and one face, unmatched, was right 1,030 of 1,046 times, but the
+  extras nobody names leave no verdict to count against it.
+
 ### How sure
 
 **A card says how often matches like it were right** (asked by the owner and chosen in a round of

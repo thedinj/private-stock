@@ -32,6 +32,7 @@ import type {
     SetAsidePage,
     PerformerPeopleDecision,
     PerformerPeoplePage,
+    PerformerPeopleQuery,
     SuggestionDecision,
     SuggestionPerformers,
     SuggestionsPage,
@@ -389,7 +390,7 @@ export const useDecideSuggestions = () => {
 /** One section of a performer's Faces tab, a page at a time; holds still until a new `visit`. */
 export const usePerformerPeople = (
     tagId: string,
-    section: "confirmed" | "items" | "ruledOut",
+    section: PerformerPeopleQuery["section"],
     all: boolean,
     visit: number
 ) =>

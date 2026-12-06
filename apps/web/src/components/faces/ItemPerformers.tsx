@@ -70,6 +70,7 @@ const FaceOnCard: React.FC<{
     const decide = useDecideItemPeople(mediaId);
     const { face } = person.card;
     const confirmed = person.state === "confirmed";
+    const settled = confirmed || person.state === "byTag";
     const send = (action: "is" | "isNot"): void =>
         decide.mutate({ action, tagId, person: facesOf(person) });
 
@@ -84,7 +85,7 @@ const FaceOnCard: React.FC<{
                         <Box
                             style={{
                                 borderRadius: 8,
-                                outline: confirmed
+                                outline: settled
                                     ? "2px solid var(--mantine-color-brass-6)"
                                     : "2px dashed var(--mantine-color-yellow-6)",
                             }}
@@ -94,7 +95,7 @@ const FaceOnCard: React.FC<{
                         <Text size="xs" c={decide.error ? "oxblood.4" : "dimmed"} lh={1.2}>
                             {decide.error
                                 ? "Not saved"
-                                : confirmed
+                                : settled
                                   ? person.byApp
                                       ? `Tagged from their face, ${momentOf(face)}`
                                       : `Seen ${face.kind === "video" ? "at " : "in the "}${momentOf(face)}`
@@ -599,13 +600,20 @@ export const ItemPerformers: React.FC<{
             (person) =>
                 person.performer?.id === tagId &&
                 person.tagged &&
-                (person.state === "confirmed" || person.state === "suggested")
+                (person.state === "confirmed" ||
+                    person.state === "byTag" ||
+                    person.state === "suggested")
         );
-    // On a tagged performer's card: their face, confirmed if one is, else awaiting a yes.
+    // On a tagged performer's card: their face, confirmed if one is, else settled by the tag, else
+    // awaiting a yes.
     const onCard = (tagId: string) => {
         const theirs = ofTag(tagId);
 
-        return theirs.find((person) => person.state === "confirmed") ?? theirs[0];
+        return (
+            theirs.find((person) => person.state === "confirmed") ??
+            theirs.find((person) => person.state === "byTag") ??
+            theirs[0]
+        );
     };
     // Anybody else in it who looks like a tagged performer, not yet confirmed: one person split
     // in two, asked about rather than left out because the item already carries the tag.

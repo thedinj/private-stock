@@ -191,6 +191,23 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
             ];
         }
 
+        // The item is tagged with who they look most like: them, without being asked.
+        const settled = row.byTag === 1 && row.matchTagId ? nameOf(row.matchTagId) : null;
+
+        if (settled) {
+            return [
+                {
+                    card,
+                    state: "byTag" as const,
+                    performer: settled,
+                    match: null,
+                    byApp: false,
+                    tagged: true,
+                    inItem: [],
+                },
+            ];
+        }
+
         const suggested =
             row.matchTagId !== null &&
             row.legible === 1 &&

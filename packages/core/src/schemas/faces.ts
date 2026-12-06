@@ -332,12 +332,12 @@ export const suggestionDecisionSchema = z.object({
 export type SuggestionDecision = z.infer<typeof suggestionDecisionSchema>;
 
 /**
- * A performer's Faces tab (§5f "Their faces"): their confirmed people, their own items with
+ * A performer's Faces tab (§5f "Their faces"): their confirmed people, those their items' tags settle, their own items with
  * nobody confirmed to pick from, and the people ruled out — every one a card, each correctable.
  */
 
 export const performerPeopleQuerySchema = z.object({
-    section: z.enum(["confirmed", "items", "ruledOut"]),
+    section: z.enum(["confirmed", "byTag", "items", "ruledOut"]),
     /** Ruled out: also the faces refused along with others, nobody saw. */
     all: z.coerce.boolean().default(false),
     page: z.coerce.number().int().min(0).default(0),
@@ -346,7 +346,7 @@ export const performerPeopleQuerySchema = z.object({
 export type PerformerPeopleQuery = z.infer<typeof performerPeopleQuerySchema>;
 
 export const performerPeoplePageSchema = z.object({
-    /** Confirmed and ruled out: a card an item. Their items: an item's people, to pick one. */
+    /** Confirmed and ruled out: a card an item. By tag: a card a person. Their items: an item's people, to pick one. */
     groups: z.array(
         z.object({ mediaId: z.string(), title: z.string(), people: z.array(personCardSchema) })
     ),
@@ -359,7 +359,7 @@ export type PerformerPeoplePage = z.infer<typeof performerPeoplePageSchema>;
 
 /**
  * What a performer's Faces tab says, a page of cards at once: one decision, except a restore.
- * `takeBack` — confirmed but not them; `pick` — this person on their item is them; `restore` —
+ * `takeBack` — confirmed, or settled by a tag, but not them; `pick` — this person on their item is them; `restore` —
  * ruled out by mistake, undecided again.
  */
 export const performerPeopleDecisionSchema = z.object({
@@ -397,8 +397,11 @@ export const itemPeopleSchema = z.object({
     people: z.array(
         z.object({
             card: personCardSchema,
-            /** `setAside`: "Not naming them" — nobody to ask about until asked again. */
-            state: z.enum(["confirmed", "suggested", "unknown", "setAside"]),
+            /**
+             * `byTag`: taken to be them because the item is tagged with them (§5f "Settled by a
+             * tag"). `setAside`: "Not naming them" — nobody to ask about until asked again.
+             */
+            state: z.enum(["confirmed", "byTag", "suggested", "unknown", "setAside"]),
             /** Who: confirmed as, or suggested; with their picture, to compare the face with. */
             performer: z
                 .object({ id: z.string(), name: z.string(), pictureUrl: z.string().nullable() })

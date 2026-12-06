@@ -17,7 +17,7 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
-import type { FaceReviewFace, PersonCard } from "@private-stock/core";
+import type { FaceReviewFace, PerformerPeopleQuery, PersonCard } from "@private-stock/core";
 
 import { facetLabel } from "@/lib/facetLabels";
 import { useDecidePerformerPeople, usePerformerPeople, useSetNoSingleFace } from "@/lib/api/faces";
@@ -31,7 +31,9 @@ import { MARKS, PersonCardView } from "./PersonCardView";
  * person in each item, each correctable where it is seen.
  *
  * - **Confirmed**: the people confirmed as them. Press one that is not, and take it back.
- * - **Their items**: their own items with nobody on them confirmed — press whoever is them, more
+ * - **By tag**: the people taken to be them because the item is tagged with them. Press one that
+ *   is not.
+ * - **Their items**: their own items with nobody on them settled — press whoever is them, more
  *   than one in an item where the faces stage split them in two.
  * - **Ruled out**: the people refused for them, those somebody saw or every one. Press one that is
  *   them after all, and restore it: undecided, to be suggested again.
@@ -40,7 +42,7 @@ import { MARKS, PersonCardView } from "./PersonCardView";
  * they are, saying so; nothing moves until the section is opened again.
  */
 
-type Section = "confirmed" | "items" | "ruledOut";
+type Section = PerformerPeopleQuery["section"];
 
 const items = (n: number): string => `${n.toLocaleString()} ${n === 1 ? "item" : "items"}`;
 
@@ -49,6 +51,7 @@ const SAY: Record<
     { action: "takeBack" | "pick" | "restore"; verb: string; done: string }
 > = {
     confirmed: { action: "takeBack", verb: "Take back", done: "Taken back" },
+    byTag: { action: "takeBack", verb: "Not them:", done: "Not them" },
     items: { action: "pick", verb: "Confirm", done: "Confirmed" },
     ruledOut: { action: "restore", verb: "Restore", done: "Restored" },
 };
@@ -56,8 +59,10 @@ const SAY: Record<
 const INTRO: Record<Section, (name: string) => string> = {
     confirmed: (name) =>
         `The people confirmed as ${name}, one an item. Press any that is not them, then take them back.`,
+    byTag: (name) =>
+        `Settled without asking: the item is tagged ${name}, and this face is more like ${name} than anybody else. The least alike come first. Press any that is not them.`,
     items: (name) =>
-        `${name}'s own items with nobody on them confirmed yet. Press the people who are them — more than one in an item where their face was split.`,
+        `${name}'s own items where nobody has been matched to them yet. Press the people who are them — more than one in an item where their face was split.`,
     ruledOut: (name) =>
         `The people said not to be ${name}. Press any that are them after all, then restore them: they are suggested again.`,
 };
@@ -222,7 +227,10 @@ const SectionView: React.FC<{
     const markOf = (card: PersonCard) => {
         const on = pressed.has(card.id);
 
-        if (section === "confirmed") return on ? MARKS.notThem : MARKS.them;
+        if (section === "confirmed" || section === "byTag") {
+            return on ? MARKS.notThem : MARKS.them;
+        }
+
         if (section === "ruledOut") return on ? MARKS.unsure : MARKS.notThem;
 
         return on ? MARKS.them : MARKS.open;
@@ -231,7 +239,7 @@ const SectionView: React.FC<{
     const lookOf = (card: PersonCard) => {
         const on = pressed.has(card.id);
 
-        if (section === "confirmed") return on ? "faded" : "chosen";
+        if (section === "confirmed" || section === "byTag") return on ? "faded" : "chosen";
         if (section === "ruledOut") return on ? "unsure" : "plain";
 
         return on ? "chosen" : "plain";
@@ -261,9 +269,11 @@ const SectionView: React.FC<{
                 <Text size="sm" c="dimmed">
                     {section === "confirmed"
                         ? `Nobody confirmed as ${name} yet. Their Suggestions are on the other tab, and their own items here under "Their items".`
-                        : section === "items"
-                          ? `Every one of ${name}'s items with people on it has them confirmed.`
-                          : `Nobody ruled out for ${name}.`}
+                        : section === "byTag"
+                          ? `No face settled by a ${name} tag.`
+                          : section === "items"
+                            ? `Every one of ${name}'s items with people on it has their face.`
+                            : `Nobody ruled out for ${name}.`}
                 </Text>
             ) : section === "items" ? (
                 <Stack gap="sm">
@@ -387,6 +397,7 @@ export const PerformerFacesTab: React.FC<{ tagId: string; name: string }> = ({ t
                     onChange={(value) => setSection(value as Section)}
                     data={[
                         { value: "confirmed", label: "Confirmed" },
+                        { value: "byTag", label: "By tag" },
                         { value: "items", label: "Their items" },
                         { value: "ruledOut", label: "Ruled out" },
                     ]}

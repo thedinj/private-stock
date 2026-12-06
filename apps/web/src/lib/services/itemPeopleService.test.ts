@@ -177,6 +177,19 @@ describe("who is in it", () => {
         expect(itemPeople("m1", admin).people[1]!.inItem.map((p) => p.id)).toEqual(["kim"]);
     });
 
+    it("takes the item's tag as settling who somebody is, below Suggestions' line", () => {
+        state.rows = [row("p2", "g1", { matchTagId: "jane", score: 0.37, second: 0.33, byTag: 1 })];
+        state.carried = [{ tagId: "jane", kind: "performer", source: "user", private: null }];
+
+        const [person] = itemPeople("m1", admin).people;
+
+        expect([person!.state, person!.performer?.id, person!.tagged]).toEqual([
+            "byTag",
+            "jane",
+            true,
+        ]);
+    });
+
     it("shows somebody set aside as set aside, asking nothing", () => {
         state.rows = [
             row("p2", "g1", { setAside: 1, matchTagId: "jane", score: 0.7, second: 0.1 }),

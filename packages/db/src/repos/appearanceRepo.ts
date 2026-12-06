@@ -1,4 +1,4 @@
-import type { MediaKind } from "@private-stock/core";
+import { TAG_SETTLES_LINE, type MediaKind } from "@private-stock/core";
 
 import { db } from "../db.js";
 
@@ -48,6 +48,26 @@ export const sourceFaces = (mediaIds: readonly string[] | null): AppearanceSourc
               ORDER BY f."mediaId", f."vectorIndex"`
         )
         .all(...(mediaIds === null ? [] : [JSON.stringify(mediaIds)])) as AppearanceSourceFace[];
+
+/**
+ * Settled by a tag (§5f): appearance `a` is taken to be its match, because its item is tagged with
+ * them by something other than a face, and nobody has said anything else of it. Read, never
+ * written: take the tag off or say "not them" and it is open again, and it is never mistaken for a
+ * person's confirmation. An EXISTS, so never null and safe under NOT.
+ */
+const SETTLED_BY_TAG = `EXISTS (
+    SELECT 1 FROM "MediaTag" st
+     WHERE st."mediaId" = a."mediaId" AND st."tagId" = a."matchTagId"
+       AND st."userId" IS NULL AND st."source" <> 'ai'
+       AND a."legible" = 1 AND a."score" >= ${TAG_SETTLES_LINE}
+       AND NOT EXISTS (SELECT 1 FROM "PerformerNoFace" nf WHERE nf."tagId" = a."matchTagId")
+       AND NOT EXISTS (SELECT 1 FROM "Face" f
+                        WHERE f."appearanceId" = a."id"
+                          AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL
+                               OR f."scatteredAt" IS NOT NULL
+                               OR EXISTS (SELECT 1 FROM "FaceRefusal" r
+                                           WHERE r."faceId" = f."id" AND r."tagId" = a."matchTagId"
+                                             AND r."how" IS NOT 'inferred'))))`;
 
 /** One appearance as a run made it. */
 export interface NewAppearance {
@@ -475,7 +495,7 @@ export const performerFacesOn = (
     >;
 
 /**
- * A performer's own items with nobody on them confirmed as them, and people to pick from (§5f
+ * A performer's own items with nobody on them confirmed or settled as them, and people to pick from (§5f
  * "Their faces"): tagged by hand or by name — never by a face, or a face would vouch for itself —
  * newest tag first.
  */
@@ -491,6 +511,9 @@ export const unconfirmedItems = (
                   WHERE mt."tagId" = :tagId AND mt."userId" IS NULL AND mt."source" <> 'ai' AND ${where}
                     AND NOT EXISTS (SELECT 1 FROM "Face" f
                                      WHERE f."mediaId" = mt."mediaId" AND f."tagId" = :tagId)
+                    AND NOT EXISTS (SELECT 1 FROM "FaceAppearance" a
+                                     WHERE a."mediaId" = mt."mediaId" AND a."matchTagId" = :tagId
+                                       AND ${SETTLED_BY_TAG})
                     AND EXISTS (SELECT 1 FROM "FaceAppearance" a WHERE a."mediaId" = mt."mediaId")`;
 
     return {
@@ -501,6 +524,32 @@ export const unconfirmedItems = (
             )
             .pluck()
             .all(params) as string[],
+        total: db.prepare(`SELECT count(*) ${from}`).pluck().get(params) as number,
+    };
+};
+
+/**
+ * The people taken to be a performer because their item is tagged with them (§5f "Settled by a
+ * tag"), the least alike first: where a wrong one would be.
+ */
+export const settledPeople = (
+    tagId: string,
+    rootIds: readonly string[],
+    offset: number,
+    limit: number
+): { rows: (PersonRow & { id: string })[]; total: number } => {
+    const params: Record<string, unknown> = { tagId, offset, limit };
+    const from = `FROM "FaceAppearance" a JOIN "Media" m ON m."id" = a."mediaId"
+                  WHERE a."matchTagId" = :tagId AND ${visible(rootIds, params)} AND ${SETTLED_BY_TAG}`;
+
+    return {
+        rows: db
+            .prepare(
+                `SELECT a."id", a."mediaId", m."kind", m."title", a."bestFaceId",
+                        a."faceCount" AS "moments" ${from}
+                  ORDER BY a."score", a."id" LIMIT :limit OFFSET :offset`
+            )
+            .all(params) as (PersonRow & { id: string })[],
         total: db.prepare(`SELECT count(*) ${from}`).pluck().get(params) as number,
     };
 };
@@ -585,6 +634,8 @@ export interface ItemPersonRow {
     refusedMatch: 0 | 1;
     /** Whether a face of theirs is set aside ("Not naming them"), as New people reads it. */
     setAside: 0 | 1;
+    /** Whether the item's tag settles that they are their match. */
+    byTag: 0 | 1;
 }
 
 /** The people in one item (§5f "People in this item"), the most seen first. */
@@ -600,7 +651,8 @@ export const itemPeople = (mediaId: string): ItemPersonRow[] =>
                              WHERE f."appearanceId" = a."id" AND r."tagId" = a."matchTagId"
                                AND r."how" IS NOT 'inferred') AS "refusedMatch",
                     EXISTS (SELECT 1 FROM "Face" f
-                             WHERE f."appearanceId" = a."id" AND f."skippedAt" IS NOT NULL) AS "setAside"
+                             WHERE f."appearanceId" = a."id" AND f."skippedAt" IS NOT NULL) AS "setAside",
+                    ${SETTLED_BY_TAG} AS "byTag"
                FROM "FaceAppearance" a
               WHERE a."mediaId" = ?
               ORDER BY a."faceCount" DESC, a."id"`
@@ -635,7 +687,7 @@ export const newPeople = (
     const gathered = `
         SELECT a."newPersonId", count(DISTINCT a."mediaId") AS "items"
           FROM "FaceAppearance" a JOIN "Media" m ON m."id" = a."mediaId"
-         WHERE a."newPersonId" IS NOT NULL AND ${where}
+         WHERE a."newPersonId" IS NOT NULL AND ${where} AND NOT ${SETTLED_BY_TAG}
            AND NOT EXISTS (SELECT 1 FROM "Face" f
                             WHERE f."appearanceId" = a."id"
                               AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL
@@ -691,6 +743,7 @@ export const newPersonPeople = (
                    FROM "FaceAppearance" a JOIN "Media" m ON m."id" = a."mediaId"
                    LEFT JOIN "Tag" t ON t."id" = a."matchTagId"
                   WHERE a."newPersonId" IN (SELECT value FROM json_each(:ids)) AND ${where}
+                    AND NOT ${SETTLED_BY_TAG}
                     AND NOT EXISTS (SELECT 1 FROM "Face" f
                                      WHERE f."appearanceId" = a."id"
                                        AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL

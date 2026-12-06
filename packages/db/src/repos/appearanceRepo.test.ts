@@ -79,6 +79,9 @@ const person = (mediaId: string, tagId: string, score: number, extra = {}): stri
                 matchTagId: tagId,
                 score,
                 second: 0.2,
+                secondTagId: null,
+                bestFaceScore: null,
+                newPersonId: null,
                 ...extra,
             },
         ],
@@ -269,7 +272,7 @@ describe("a performer's Faces tab", () => {
     });
 
     it("lists their own items with nobody confirmed, tagged by hand and not by a face", () => {
-        person("mine", "jane", 0.8);
+        person("mine", "jane", 0.3);
         person("auto", "jane", 0.8);
         const done = person("done", "jane", 0.8);
 
@@ -291,6 +294,65 @@ describe("a performer's Faces tab", () => {
         expect(appearanceRepo.peopleOn(mediaIds)).toEqual([
             expect.objectContaining({ mediaId: "mine", moments: 2 }),
         ]);
+    });
+});
+
+describe("settled by a tag (§5f)", () => {
+    const tagged = (mediaId: string, source: string): void => {
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source") VALUES (?, ?, 'jane', ?)`
+        ).run(`t-${mediaId}`, mediaId, source);
+    };
+    const settled = (): string[] =>
+        appearanceRepo.settledPeople("jane", ["root"], 0, 10).rows.map((row) => row.mediaId);
+
+    it("takes somebody to be who their item is tagged with, by name or hand and not by a face", () => {
+        for (const [id, score, source] of [
+            ["hand", 0.6, "user"],
+            ["text", 0.36, "ocr"],
+            ["face", 0.8, "ai"],
+            ["faint", 0.34, "user"],
+        ] as const) {
+            person(id, "jane", score);
+            tagged(id, source);
+        }
+        person("untagged", "jane", 0.8);
+
+        // The least alike first.
+        expect(settled()).toEqual(["text", "hand"]);
+        expect(appearanceRepo.unconfirmedItems("jane", ["root"], 0, 10).mediaIds).toEqual([
+            "faint",
+        ]);
+        expect(appearanceRepo.itemPeople("hand")[0].byTag).toBe(1);
+        expect(appearanceRepo.itemPeople("face")[0].byTag).toBe(0);
+    });
+
+    it("is open again once the tag goes or somebody says not them", () => {
+        const faces = person("a", "jane", 0.6);
+        person("b", "jane", 0.6);
+        tagged("a", "user");
+        tagged("b", "user");
+        expect(settled()).toHaveLength(2);
+
+        appearanceRepo.takeBackPerson(faces, faces[0], "jane", "someone");
+        expect(settled()).toEqual(["b"]);
+        expect(appearanceRepo.unconfirmedItems("jane", ["root"], 0, 10).mediaIds).toEqual(["a"]);
+
+        db.prepare(`DELETE FROM "MediaTag" WHERE "mediaId" = 'b'`).run();
+        expect(settled()).toEqual([]);
+    });
+
+    it("is nobody new", () => {
+        person("a", "jane", 0.38, { newPersonId: "np" });
+        person("b", "jane", 0.38, { newPersonId: "np" });
+        tagged("a", "user");
+
+        expect(appearanceRepo.newPeople(["root"], 1, 0, 10).rows).toEqual([
+            { newPersonId: "np", items: 1 },
+        ]);
+        expect(
+            appearanceRepo.newPersonPeople(["np"], ["root"], 5).map((row) => row.mediaId)
+        ).toEqual(["b"]);
     });
 });
 
