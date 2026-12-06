@@ -215,8 +215,15 @@ describe("the None chip", () => {
     const labels = (current: LibraryView) =>
         activeFilters(current, names).map((filter) => filter.label);
 
-    it("goes off, some performer, nobody yet, off", () => {
-        const some = cycleNone(view(), "performer", kindOf);
+    it("goes off, nobody yet, some performer, off", () => {
+        const nobody = cycleNone(view(), "performer", kindOf);
+
+        expect(noneState(nobody, "performer")).toBe("with");
+        expect(nobody.groups).toEqual([
+            { match: "any", facet: "performer", rules: [{ t: "untagged", kind: "performer" }] },
+        ]);
+
+        const some = cycleNone(nobody, "performer", kindOf);
 
         expect(noneState(some, "performer")).toBe("without");
         expect(some.groups).toEqual([
@@ -224,14 +231,7 @@ describe("the None chip", () => {
         ]);
         expect(normalizeTagLogic(some)).toEqual(some);
 
-        const nobody = cycleNone(some, "performer", kindOf);
-
-        expect(noneState(nobody, "performer")).toBe("with");
-        expect(nobody.groups).toEqual([
-            { match: "any", facet: "performer", rules: [{ t: "untagged", kind: "performer" }] },
-        ]);
-
-        const off = cycleNone(nobody, "performer", kindOf);
+        const off = cycleNone(some, "performer", kindOf);
 
         expect(noneState(off, "performer")).toBe("off");
         expect(off.groups).toEqual([]);

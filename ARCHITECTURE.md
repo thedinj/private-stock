@@ -11332,9 +11332,10 @@ works for everything else is one level of groups behind a door.
       — oxblood outline, minus, the face struck through — it read as "not nobody", a double
       negative. It is drawn as what it means instead: the face whole, the word "any", filled like
       a "with" (`TriChip`'s `opposite`). The pill above the grid says "With any performer".
-    - **"Any performer" is the first click, "nobody yet" the second** (`cycleNone`). Having some
-      performer is the question asked more often, and it narrows the library without moving the
-      facet into "any of"; the other chips keep with-then-without.
+    - **"Nobody yet" is the first click, "any performer" the second** (`cycleNone`; reversed
+      2026-12-06). It was the other way round, on the grounds that having some performer was the
+      question asked more often; the owner's actual use is the untagged, which is where the
+      items nobody has found yet are. It is now the same with-then-without as every other chip.
     - **It is always an alternative.** "chris and no performer" matches nothing, so turning None
       on moves the facet into "any of" — "chris, or nobody tagged yet" — and switching the facet
       back to "all of" drops it. The mode is still read off the group: a facet group holding

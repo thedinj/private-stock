@@ -19,8 +19,8 @@ import classes from "./TriChip.module.scss";
  *
  * **None is the exception** (`opposite`): its without is "no performer -- not", which said as a
  * negation was a struck-through face of nobody. It has a positive of its own, "has some
- * performer", so that state is drawn as that, filled like any other "with". It also comes first:
- * off, some performer, nobody yet, off (`cycleNone`), and the tooltips follow that order.
+ * performer", so that state is drawn as that, filled like any other "with". Its cycle is the
+ * ordinary one -- off, nobody yet, some performer, off (`cycleNone`) -- and the tooltips say so.
  */
 
 interface TriChipProps {
@@ -78,8 +78,8 @@ export const TriChip: React.FC<TriChipProps> = ({
                 onChange={onCycle}
                 color={accent}
                 variant="filled"
-                aria-label={`${opposite.name}: click for ${name.toLowerCase()} instead`}
-                title={`${opposite.name} — click for ${name.toLowerCase()} instead`}
+                aria-label={`${opposite.name}: click to clear`}
+                title={`${opposite.name} — click to clear`}
                 classNames={{ label: classes.label }}
             >
                 {opposite.display}
@@ -90,8 +90,8 @@ export const TriChip: React.FC<TriChipProps> = ({
     const next = !opposite
         ? NEXT[state]
         : state === "off"
-          ? `click for ${opposite.name.toLowerCase()}`
-          : "click to clear";
+          ? "click to show only items with it"
+          : `click for ${opposite.name.toLowerCase()} instead`;
     const marker =
         state === "without" ? (
             <span className={classes.minus}>−</span>

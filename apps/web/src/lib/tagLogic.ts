@@ -356,15 +356,15 @@ export const setNone = (
     return { ...normalizeTagLogic(next), page: 0 };
 };
 
-/** Off, with, without, off -- the same cycle as every chip beside it. */
+/** Off, with, without, off -- the same cycle as every chip beside it (§14e). */
 export const cycleNone = (
     view: LibraryView,
     kind: string,
     kindOf: (tagId: string) => string | undefined
 ): LibraryView => {
-    // "Has some performer" first: it is the question asked more often, and the one that narrows
-    // a library without tipping its facet into "any of". "Nobody yet" is the second click.
-    const next: Record<ChipState, ChipState> = { off: "without", without: "with", with: "off" };
+    // "Nobody yet" first (reversed 2026-12-06): the untagged are where the unfound items are, and
+    // finding them is what the chip is mostly pressed for. "Has some performer" is the second.
+    const next: Record<ChipState, ChipState> = { off: "with", with: "without", without: "off" };
 
     return setNone(view, kind, next[noneState(view, kind)], kindOf);
 };
