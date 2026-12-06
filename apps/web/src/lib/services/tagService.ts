@@ -12,6 +12,7 @@ import {
     type LibraryTab,
     normalizeName,
     SELECTION_TAG_LIMIT,
+    SHARP_OR_SMOOTH,
     SHELF_TILES,
     orderTagMatches,
     rowidShuffleParams,
@@ -1153,6 +1154,12 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     // `minRating` for the reason the room's "Top rated" has it: unrated items would otherwise
     // fill the row of things somebody judged.
     const topRated = yield* shelf({ sort: "rating", minRating: 1 }, kind);
+    // Sharpest first, so the 4K leads and the 60 fps 1080p follows. Videos only: a photo has
+    // no frame rate, and nearly every photo is over 1080 pixels.
+    const sharpOrSmooth =
+        kind === "video"
+            ? yield* shelf({ sort: "resolution", groups: [SHARP_OR_SMOOTH] }, kind)
+            : [];
     // The photographs of a tag with videos, which the shelves above keep to (§14e): shuffled
     // by the same seed, so "See all" opens on the same order.
     const photos =
@@ -1181,7 +1188,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         ...counts,
         hero: shuffled[0] ?? null,
         ratings,
-        shelves: { recent, topRated, shuffled, photos },
+        shelves: { recent, topRated, shuffled, photos, sharpOrSmooth },
     };
 }
 

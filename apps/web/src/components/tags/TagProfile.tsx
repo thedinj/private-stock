@@ -17,7 +17,7 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
-import { tagProfileKind, type MediaListItem } from "@private-stock/core";
+import { SHARP_OR_SMOOTH, tagProfileKind, type MediaListItem } from "@private-stock/core";
 
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -148,6 +148,9 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     if (kind === "image") setParams.set("kind", "image");
     const allHref = `/?${setParams.toString()}`;
     const photosParams = new URLSearchParams({ view: "grid", tags: tag.id, kind: "image" });
+    const sharpParams = new URLSearchParams(setParams);
+    sharpParams.set("groups", JSON.stringify([SHARP_OR_SMOOTH]));
+    sharpParams.set("sort", "resolution");
     const back = browseHref[tag.kind] ?? manageHref;
     /**
      * Their confirmed faces are offered as pictures to an administrator, for a library performer:
@@ -377,6 +380,8 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 {shelf("Recently added", shelves.recent, allHref)}
                 {shelf("Top rated", shelves.topRated, `${allHref}&sort=rating`)}
                 {shelf("Shuffled", shelves.shuffled, `${allHref}&sort=random&seed=${seed}`)}
+                {/* Above 1080p or above 30 fps, sharpest first; its videos only. */}
+                {shelf("Sharp & smooth", shelves.sharpOrSmooth, `/?${sharpParams.toString()}`)}
                 {/* The photos of a tag with videos, which the shelves above keep to (§14e). */}
                 {shelf(
                     "Photos",

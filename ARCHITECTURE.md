@@ -3451,6 +3451,12 @@ the first one a table of names with a count column.
   videos (§14e), so a performer's photographs were only a count away. The shelf is the tag's
   photos shuffled by the page's seed — a sample of its own assignments, as a strip is
   (`samplePhotoIdsOfTag`) — and its "See all" is the photos' shuffled grid in the same order.
+- **A "Sharp & smooth" shelf** (2026-12-06): the tag's videos above 1080p _or_ above 30 fps,
+  sharpest first. An OR, so it is one "any of" filter group (`SHARP_OR_SMOOTH`) rather than two
+  flat bounds, and "See all" sends the same group with the resolution sort, so the shelf is that
+  grid's first page. The bounds are the panel's band edges -- 1440 is the next tier, 31 sits past
+  29.97 and 30 -- so the shelf agrees with the chips. Videos only: a photo has no frame rate, and
+  nearly every photo is over 1080 pixels.
 
 **The thumbnails change daily, not per visit.** A strip is a seeded sample: one windowed query
 per page of tags, ordered by the same computed permutation the shuffled grid uses (`shuffle.ts`),

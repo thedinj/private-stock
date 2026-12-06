@@ -6,7 +6,9 @@ import {
     ConflictError,
     NotFoundError,
     SELECTION_TAG_LIMIT,
+    SHARP_OR_SMOOTH,
     ValidationError,
+    type MediaQuery,
 } from "@private-stock/core";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -58,6 +60,8 @@ let visibleMedia: Set<string> = new Set();
 /** What `tagRepo.companions` answers, and how often it was asked. */
 let companionRows: { tagId: string; name: string; shared: number }[] = [];
 let companionCalls = 0;
+/** What each of a tag page's library-query shelves asked for, in order. */
+let shelfQueries: Partial<MediaQuery>[] = [];
 /** Shared items per companion, as `sampleSharedMediaIds` would sample them. */
 let sharedSamples: Map<string, string[]> = new Map();
 /** Rows `listForSelection` should answer with, in the order the repo would. */
@@ -453,7 +457,8 @@ vi.mock("./mediaService", () => ({
     listPage: function* (rows: { id: string }[]) {
         return rows.map((row) => ({ id: row.id }));
     },
-    listMediaReads: function* () {
+    listMediaReads: function* (query: Partial<MediaQuery>) {
+        shelfQueries.push(query);
         return { items: [] };
     },
 }));
@@ -514,6 +519,7 @@ beforeEach(() => {
     selectionRows = [];
     companionRows = [];
     companionCalls = 0;
+    shelfQueries = [];
     sharedSamples = new Map();
 });
 
@@ -1119,6 +1125,21 @@ describe("browsing and a tag's page", () => {
 
         expect(profile.shelves.shuffled.map((item) => item.id)).toEqual(["m2"]);
         expect(profile.hero?.id).toBe("m2");
+    });
+
+    it("asks its sharp-or-smooth shelf as one any-of group, sharpest first", () => {
+        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+
+        getTagProfile(tags[0].id, 1, BEN);
+
+        expect(shelfQueries).toContainEqual(
+            expect.objectContaining({
+                kind: "video",
+                tags: [tags[0].id],
+                sort: "resolution",
+                groups: [SHARP_OR_SMOOTH],
+            })
+        );
     });
 
     /**

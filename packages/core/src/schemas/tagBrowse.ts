@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { FilterGroup } from "./filterLogic.js";
 import { mediaListItemSchema } from "./media.js";
 import { facetKindSchema, tagPictureSchema, tagScopeSchema, tagSchema } from "./tags.js";
 
@@ -169,9 +170,31 @@ export const tagProfileSchema = z.object({
          * keep to those (§14e). Empty when the shelves are the photos already.
          */
         photos: z.array(mediaListItemSchema),
+        /**
+         * Its sharpest and smoothest videos, sharpest first (`SHARP_OR_SMOOTH`). Empty on the
+         * page of a tag that shows photos: a frame rate is a video's, and nearly every photo is
+         * over 1080 pixels.
+         */
+        sharpOrSmooth: z.array(mediaListItemSchema),
     }),
 });
 export type TagProfile = z.infer<typeof tagProfileSchema>;
+
+/**
+ * The "Sharp & smooth" shelf on a tag's page: above 1080p, or above 30 fps.
+ *
+ * One "any of" group rather than two flat bounds, which would AND. The bounds are the panel's
+ * band edges (`ranges.ts`): 1440 is where the tier above 1080p starts, and 31 sits in the gap
+ * past 29.97 and 30, so a phone's 30.02 average is not counted as smooth. The page's "See all"
+ * sends the same group, so the shelf is that grid's first page.
+ */
+export const SHARP_OR_SMOOTH: FilterGroup = {
+    match: "any",
+    rules: [
+        { t: "measure", measure: "resolution", min: 1_440 },
+        { t: "measure", measure: "fps", min: 31 },
+    ],
+};
 
 /**
  * Which kind a tag's page shows: its videos, or its photos when it has no videos (§14e "Videos
