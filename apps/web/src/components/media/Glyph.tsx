@@ -301,6 +301,15 @@ export const PencilGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/** Another moment of the same film (§14g "Judging while tasting"): going round for another. */
+export const AnotherMomentGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+        <path d="M19.8 4.5v3.6h-3.6" />
+        <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
+    </Glyph>
+);
+
 export const UndoGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
         <path d="M9 7L4.5 11.5 9 16" />

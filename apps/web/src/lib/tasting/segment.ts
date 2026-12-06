@@ -82,6 +82,41 @@ export const pickRoomSegment = (
     return { startMs, endMs: startMs + Math.round(clipMs) };
 };
 
+/** How many draws a re-roll makes looking for a moment clear of the one it replaces. */
+const REROLL_DRAWS = 8;
+
+/**
+ * Another moment of the same film, for "another moment" (§14g "Judging while tasting").
+ *
+ * A fresh random segment, drawn the way the room draws one, that does not overlap the one on
+ * screen: a re-roll that lands a second away shows the same scene and reads as a button that did
+ * nothing. A few draws, keeping the first that starts at least a clip away; failing that -- a
+ * film only a little longer than a taste -- the draw farthest from it. Never the look's match,
+ * which `segmentAt` would give back unchanged.
+ */
+export const pickAnotherSegment = (
+    durationMs: number | null,
+    clipMs: number,
+    tailMs: number | null,
+    previous: Segment,
+    random: () => number = Math.random
+): Segment => {
+    let farthest: Segment | null = null;
+
+    for (let draw = 0; draw < REROLL_DRAWS; draw += 1) {
+        const candidate = pickRoomSegment(durationMs, clipMs, tailMs, random);
+        const distance = Math.abs(candidate.startMs - previous.startMs);
+
+        if (distance >= clipMs) return candidate;
+
+        if (!farthest || distance > Math.abs(farthest.startMs - previous.startMs)) {
+            farthest = candidate;
+        }
+    }
+
+    return farthest ?? pickRoomSegment(durationMs, clipMs, tailMs, random);
+};
+
 /**
  * The segment that starts at a look's matching moment (§5e "Three ways in, one way out").
  *

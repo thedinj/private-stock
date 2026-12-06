@@ -6,6 +6,7 @@ import { Button, Loader, Stack, Text } from "@mantine/core";
 import { domainTailMs, type MediaListItem } from "@private-stock/core";
 
 import { CastGlyph, PlayGlyph } from "@/components/media/Glyph";
+import { pickAccolade, StageFlash, type StageFlashMessage } from "@/components/media/StageFlash";
 import { StillSlots } from "@/components/media/StillSlots";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import {
@@ -14,13 +15,29 @@ import {
     useTastingPhotoSeconds,
 } from "@/lib/playbackPrefs";
 import { getActiveDomain } from "@/lib/activeDomain";
+import { useAuth } from "@/lib/api/AuthProvider";
+import { useDecideItemPeople, useItemPeople } from "@/lib/api/faces";
+import {
+    ratingAfterPressing,
+    useUserMedia,
+    type UserMediaPatch,
+    type UserMediaResult,
+} from "@/lib/api/userMedia";
+import type { TasteCut } from "@/lib/cast/CastProvider";
+import { facesOf, tastingSuggestion } from "@/lib/faces/itemPerson";
 import { useItemWarming, useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import { type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
 import { tasteCut } from "@/lib/tasting/castTastes";
 import { readTastingPosition, saveTastingPosition } from "@/lib/tasting/restore";
-import { pickRoomSegment, type Segment, segmentAt, segmentProgress } from "@/lib/tasting/segment";
-import { seek, type Cursor, type Position, type Seek } from "@/lib/tasting/sequence";
+import {
+    pickAnotherSegment,
+    pickRoomSegment,
+    type Segment,
+    segmentAt,
+    segmentProgress,
+} from "@/lib/tasting/segment";
+import { passedOver, seek, type Cursor, type Position, type Seek } from "@/lib/tasting/sequence";
 import { stageTargets } from "@/lib/tasting/targets";
 import { isTypingTarget } from "@/lib/typingTarget";
 import { useDismissableIdleControls } from "@/lib/useIdleControls";
@@ -48,8 +65,11 @@ import classes from "./Tasting.module.scss";
  * gets the next item ready -- see `stageTargets` -- so a join is a change of which layer is
  * lit rather than a download.
  *
- * **Nothing is written.** No resume position and no watched mark, for films or photographs: a
- * few seconds from the middle of something is not watching it, exactly as a reel is not (§14d).
+ * **Only what you press is written** (§14g "Judging while tasting"): a rating -- which marks the
+ * item watched, as every rating does -- a heart, and, for an administrator, a performer said yes
+ * to. No resume position and no watched mark of its own: a few seconds from the middle of
+ * something is not watching it, exactly as a reel is not (§14d). What was judged here is passed
+ * over on every lap after, so a set like "Unrated only" drains as it is worked through.
  */
 
 interface TastingStageProps {
@@ -73,6 +93,23 @@ const STALL_MS = 15_000;
 
 /** Horizontal travel that makes a touch a swipe to the next or previous item. */
 const SWIPE_PX = 60;
+
+/** The rating a key gives: the numpad's, as in the viewer, and the number row's here too. */
+const RATING_KEYS: Readonly<Record<string, number>> = {
+    Numpad1: 1,
+    Numpad2: 2,
+    Numpad3: 3,
+    Numpad4: 4,
+    Numpad5: 5,
+    Digit1: 1,
+    Digit2: 2,
+    Digit3: 3,
+    Digit4: 4,
+    Digit5: 5,
+};
+
+const addTo = (set: ReadonlySet<string>, id: string): ReadonlySet<string> =>
+    set.has(id) ? set : new Set([...set, id]);
 
 interface Visit {
     segment: Segment | null;
@@ -120,6 +157,19 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     const [held, setHeld] = useState(false);
     const [refused, setRefused] = useState(false);
     const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+    /**
+     * What has been judged here, and is passed over from now on -- see `passedOver`.
+     *
+     * The item on stage is judged into `judgedHere`, with the arrival it was judged on, and moves
+     * into `judged` once that arrival is over: passed over at once, the stage would move off the
+     * thing just rated. By arrival rather than by id, so a set of one, stepped round to itself,
+     * still finds it judged.
+     */
+    const [judged, setJudged] = useState<ReadonlySet<string>>(() => new Set());
+    const [judgedHere, setJudgedHere] = useState<{
+        serial: string | null;
+        ids: ReadonlySet<string>;
+    }>(() => ({ serial: null, ids: new Set() }));
     const [lengthsOpen, setLengthsOpen] = useState(false);
     const [mayCue, setMayCue] = useState(false);
 
@@ -144,6 +194,8 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
             nonce: 0,
         });
         setFailed(new Set());
+        setJudged(new Set());
+        setJudgedHere({ serial: null, ids: new Set() });
     }, [filter]);
 
     /**
@@ -152,18 +204,27 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
      * Derived so that giving up on an item is nothing more than adding it to `failed`: the same
      * cursor then resolves to the next thing that can be tasted, with no second path for "skip".
      */
+    const anchoredId = cursor?.value.kind === "anchor" ? cursor.value.itemId : null;
+    const skip = useMemo(
+        () => passedOver(failed, judged, anchoredId),
+        [failed, judged, anchoredId]
+    );
     const result = useMemo(
-        () => (cursor ? seek(cursor.value, pages, failed) : null),
-        [cursor, pages, failed]
+        () => (cursor ? seek(cursor.value, pages, skip) : null),
+        [cursor, pages, skip]
     );
     const current = result?.kind === "found" ? result : null;
 
     const upcomingResult = useMemo(
         () =>
             current
-                ? seek({ kind: "step", from: current.position, direction: 1 }, pages, failed)
+                ? seek(
+                      { kind: "step", from: current.position, direction: 1 },
+                      pages,
+                      passedOver(failed, new Set([...judged, ...judgedHere.ids]), null)
+                  )
                 : null,
-        [current, pages, failed]
+        [current, pages, failed, judged, judgedHere]
     );
     const upcoming = upcomingResult?.kind === "found" ? upcomingResult.item : null;
 
@@ -187,6 +248,18 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     const serialRef = useRef(serial);
 
     serialRef.current = serial;
+
+    const currentId = current?.item.id ?? null;
+
+    // The arrival something was judged on is over: from now on it is passed over.
+    useEffect(() => {
+        if (judgedHere.serial === serial || judgedHere.ids.size === 0) return;
+
+        const leaving = judgedHere.ids;
+
+        setJudged((previous) => new Set([...previous, ...leaving]));
+        setJudgedHere({ serial, ids: new Set() });
+    }, [serial, judgedHere]);
 
     /**
      * Segments, chosen once per arrival and kept.
@@ -277,6 +350,21 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         );
     };
 
+    /** Another moment of a film for the TV, clear of the one it was showing. */
+    const anotherCutFor = (item: MediaListItem, previous: TasteCut | null) => {
+        const tailMs = domainTailMs(getActiveDomain());
+
+        return tasteCut(
+            previous
+                ? pickAnotherSegment(item.durationMs, clipMs, tailMs, {
+                      startMs: previous.startMs,
+                      endMs: previous.startMs + previous.lengthMs,
+                  })
+                : pickRoomSegment(item.durationMs, clipMs, tailMs),
+            clipMs
+        );
+    };
+
     const followTv = useCallback((position: Position, itemId: string) => {
         setCursor((previous) => ({
             value: { kind: "anchor", page: position.page, itemId },
@@ -287,9 +375,11 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     const tv = useTastingCast({
         current,
         pages,
-        failed,
+        // What has been judged is not queued again, on the TV as here; what is queued plays out.
+        failed: passedOver(failed, new Set([...judged, ...judgedHere.ids]), null),
         ensure,
         cutFor,
+        anotherCutFor,
         follow: followTv,
     });
     const onTv = tv?.active ?? false;
@@ -322,8 +412,8 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
             // Back from the very first item before the end of the set is known has nowhere to go.
             if (
                 direction === -1 &&
-                seek({ kind: "step", from: current.position, direction: -1 }, pages, failed)
-                    .kind === "none"
+                seek({ kind: "step", from: current.position, direction: -1 }, pages, skip).kind ===
+                    "none"
             ) {
                 return;
             }
@@ -338,7 +428,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                 nonce: (previous?.nonce ?? 0) + 1,
             }));
         },
-        [current, pages, failed]
+        [current, pages, skip]
     );
 
     /** The thing on stage has had its time. Only the arrival that is still on stage may say so. */
@@ -521,6 +611,224 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
         return () => clearInterval(timer);
     }, [current, held, onTv, giveUp]);
 
+    // --- Judging (§14g "Judging while tasting") ---
+
+    const { hasScope } = useAuth();
+    const isAdmin = hasScope("admin");
+
+    /**
+     * What this viewer thinks of each item, as pressed here.
+     *
+     * The rows are the pages' first answers and are never refetched (`useTastingPages`), so after
+     * a press the row is stale: what was pressed is kept here, over it, for the visit.
+     */
+    const [opinions, setOpinions] = useState<ReadonlyMap<string, UserMediaResult>>(() => new Map());
+    const opinionOf = (item: MediaListItem): UserMediaResult =>
+        opinions.get(item.id) ?? { rating: item.rating, favorite: item.favorite };
+    const shown = current ? opinionOf(current.item) : null;
+    const shownRef = useRef(shown);
+
+    shownRef.current = shown;
+
+    const { mutate: saveOpinion } = useUserMedia(currentId ?? "");
+
+    /**
+     * The answer over the picture, as the viewer gives it -- see `StageFlash`. Dropped when the
+     * item changes, during render, so a save that settles after the walk has moved on does not
+     * appear over the next picture claiming to be about it.
+     */
+    const [flash, setFlash] = useState<StageFlashMessage | null>(null);
+    const [flashFor, setFlashFor] = useState(currentId);
+
+    if (flashFor !== currentId) {
+        setFlashFor(currentId);
+        setFlash(null);
+    }
+
+    const flashCount = useRef(0);
+
+    /** Judged on this arrival, or -- a rating taken back -- not any more. */
+    const judge = useCallback((id: string, done: boolean) => {
+        const on = serialRef.current;
+
+        setJudgedHere((here) => {
+            const ids = here.serial === on ? here.ids : new Set<string>();
+
+            if (done) return { serial: on, ids: addTo(ids, id) };
+
+            return { serial: on, ids: new Set([...ids].filter((other) => other !== id)) };
+        });
+    }, []);
+
+    const setOpinion = useCallback(
+        (patch: UserMediaPatch) => {
+            const item = current?.item;
+            const before = shownRef.current;
+
+            if (!item || !before) return;
+
+            flashCount.current += 1;
+            const key = flashCount.current;
+            const after: UserMediaResult = {
+                rating: "rating" in patch ? (patch.rating ?? null) : before.rating,
+                favorite: patch.favorite ?? before.favorite,
+            };
+
+            setOpinions((previous) => new Map(previous).set(item.id, after));
+            judge(item.id, after.rating !== null || after.favorite);
+            setFlash(
+                "rating" in patch
+                    ? {
+                          key,
+                          state: "pending",
+                          subject: "rating",
+                          rating: patch.rating ?? null,
+                          accolade: pickAccolade(),
+                      }
+                    : { key, state: "pending", subject: "favorite", favorite: !!patch.favorite }
+            );
+
+            const settle = (state: StageFlashMessage["state"]) =>
+                setFlash((shownFlash) =>
+                    shownFlash?.key === key ? { ...shownFlash, state } : shownFlash
+                );
+
+            saveOpinion(patch, {
+                onSuccess: (stored) => {
+                    setOpinions((previous) => new Map(previous).set(item.id, stored));
+                    settle("saved");
+                },
+                onError: () => {
+                    // Back to what it was: the press did not take.
+                    setOpinions((previous) => new Map(previous).set(item.id, before));
+                    judge(item.id, before.rating !== null || before.favorite);
+                    settle("failed");
+                },
+            });
+        },
+        [current, judge, saveOpinion]
+    );
+
+    const rate = (value: number) => {
+        const before = shownRef.current;
+
+        if (before) setOpinion({ rating: ratingAfterPressing(value, before.rating) });
+    };
+
+    const toggleFavorite = () => {
+        const before = shownRef.current;
+
+        if (before) setOpinion({ favorite: !before.favorite });
+    };
+
+    /**
+     * Another moment of the film on stage: a fresh segment in place of this arrival's, under a
+     * new token, which is what makes the player seek to it. Here, or on the TV.
+     */
+    const [, setRerolls] = useState(0);
+
+    const reroll = () => {
+        if (onTv && tv) {
+            tv.reroll();
+
+            return;
+        }
+
+        if (!current || current.item.kind !== "video" || !serial) return;
+
+        const existing = visits.current.get(serial);
+
+        if (!existing?.segment) return;
+
+        tokens.current += 1;
+        visits.current.set(serial, {
+            ...existing,
+            segment: pickAnotherSegment(
+                current.item.durationMs,
+                clipMs,
+                domainTailMs(getActiveDomain()),
+                existing.segment
+            ),
+            token: tokens.current,
+        });
+        freezeRef.current?.();
+        setHeld(false);
+        setRefused(false);
+        setRerolls((count) => count + 1);
+    };
+
+    /**
+     * The one performer to ask about, for an administrator (§5f): the item's people, read as the
+     * item page reads them, and the next item's read ahead so the question is there on arrival.
+     */
+    const people = useItemPeople(currentId ?? "", isAdmin && currentId !== null);
+
+    useItemPeople(upcoming?.id ?? "", isAdmin && upcoming !== null);
+
+    const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+    const [dismissedFor, setDismissedFor] = useState(currentId);
+
+    if (dismissedFor !== currentId) {
+        setDismissedFor(currentId);
+        setDismissed(new Set());
+    }
+
+    const suggested = isAdmin ? tastingSuggestion(people.data?.people, dismissed) : null;
+    const decide = useDecideItemPeople(currentId ?? "");
+
+    const answer = (yes: boolean) => {
+        const item = current?.item;
+
+        if (!item || !suggested || decide.isPending) return;
+
+        const { performer } = suggested;
+
+        flashCount.current += 1;
+        const key = flashCount.current;
+
+        setDismissed((previous) => addTo(previous, performer.id));
+        if (yes) judge(item.id, true);
+        setFlash({
+            key,
+            state: "pending",
+            subject: "note",
+            text: yes ? `Tagged ${performer.name}` : `Not ${performer.name}`,
+        });
+
+        decide.mutate(
+            {
+                action: yes ? "is" : "isNot",
+                tagId: performer.id,
+                person: facesOf(suggested),
+            },
+            {
+                onSuccess: () =>
+                    setFlash((shownFlash) =>
+                        shownFlash?.key === key ? { ...shownFlash, state: "saved" } : shownFlash
+                    ),
+                onError: () => {
+                    setDismissed((previous) => {
+                        const next = new Set(previous);
+
+                        next.delete(performer.id);
+
+                        return next;
+                    });
+                    setFlash((shownFlash) =>
+                        shownFlash?.key === key
+                            ? {
+                                  key,
+                                  state: "failed",
+                                  subject: "refused",
+                                  text: `Could not save ${performer.name}.`,
+                              }
+                            : shownFlash
+                    );
+                },
+            }
+        );
+    };
+
     // --- Controls ---
 
     const [pointerOnControls, setPointerOnControls] = useState(false);
@@ -578,9 +886,21 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
     }, [current, filter, open, onTv, tv]);
 
     // Read from the key handler, which is bound once.
-    const keys = useRef({ move, playPause, openItem, toggleFullscreen, onExit, toggleMute });
+    const actions = {
+        move,
+        playPause,
+        openItem,
+        toggleFullscreen,
+        onExit,
+        toggleMute,
+        rate,
+        toggleFavorite,
+        reroll,
+        confirm: () => answer(true),
+    };
+    const keys = useRef(actions);
 
-    keys.current = { move, playPause, openItem, toggleFullscreen, onExit, toggleMute };
+    keys.current = actions;
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
@@ -589,6 +909,15 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
             }
 
             const act = keys.current;
+            const rating = RATING_KEYS[event.code];
+
+            // By where the key is rather than what it types, so Shift or a layout cannot move it.
+            if (rating !== undefined && !event.shiftKey) {
+                event.preventDefault();
+                act.rate(rating);
+
+                return;
+            }
 
             switch (event.key) {
                 case " ":
@@ -610,6 +939,15 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                     break;
                 case "o":
                     act.openItem();
+                    break;
+                case "h":
+                    act.toggleFavorite();
+                    break;
+                case "r":
+                    act.reroll();
+                    break;
+                case "y":
+                    act.confirm();
                     break;
                 case "f":
                 case "F":
@@ -792,7 +1130,9 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                         <Text c="dimmed" size="sm" ta="center" px="md">
                             {emptySet
                                 ? "Nothing here to taste."
-                                : "Nothing here can be played in this browser yet."}
+                                : judged.size > 0
+                                  ? "Everything here has been judged."
+                                  : "Nothing here can be played in this browser yet."}
                         </Text>
                     ) : (
                         <Loader color="brass" type="dots" />
@@ -813,6 +1153,8 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                     <PlayGlyph />
                 </button>
             )}
+
+            <StageFlash message={flash} />
 
             <TastingControls
                 title={current?.item.title ?? null}
@@ -842,6 +1184,29 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit }) => {
                                   ? `Stop casting to ${tv.deviceName ?? "the TV"}`
                                   : "Taste on a TV",
                               onCast: onTv ? tv.stop : tv.start,
+                          }
+                        : null
+                }
+                judge={
+                    current && shown
+                        ? {
+                              rating: shown.rating,
+                              favorite: shown.favorite,
+                              onOpinion: setOpinion,
+                              celebration: flash,
+                              canReroll: current.item.kind === "video",
+                              onReroll: reroll,
+                          }
+                        : null
+                }
+                suggestion={
+                    suggested
+                        ? {
+                              name: suggested.performer.name,
+                              pictureUrl: suggested.performer.pictureUrl,
+                              busy: decide.isPending,
+                              onYes: () => answer(true),
+                              onNo: () => answer(false),
                           }
                         : null
                 }

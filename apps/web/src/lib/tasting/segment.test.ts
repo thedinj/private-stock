@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { pickSegment, segmentAt, segmentProgress, pickRoomSegment } from "./segment";
+import {
+    pickAnotherSegment,
+    pickRoomSegment,
+    pickSegment,
+    segmentAt,
+    segmentProgress,
+} from "./segment";
 
 const at = (value: number) => () => value;
 
@@ -101,5 +107,37 @@ describe("pickRoomSegment (§21)", () => {
             pickSegment(100_000, 6_000, () => 0)
         );
         expect(pickRoomSegment(null, 6_000, 10_000)).toEqual({ startMs: 0, endMs: 6_000 });
+    });
+});
+
+describe("pickAnotherSegment", () => {
+    const sequence = (...values: number[]) => {
+        let at = 0;
+
+        return () => values[Math.min(at++, values.length - 1)] ?? 0;
+    };
+
+    it("keeps the first draw at least a clip away from the moment on screen", () => {
+        // 600s film: the window is 30s-560s. 0.5 lands on 295s, beside the 290s on screen;
+        // 0.9 lands on 507s.
+        const previous = { startMs: 290_000, endMs: 300_000 };
+        const next = pickAnotherSegment(600_000, 10_000, null, previous, sequence(0.5, 0.9));
+
+        expect(next.startMs).toBe(507_000);
+        expect(next.endMs - next.startMs).toBe(10_000);
+    });
+
+    it("settles for the farthest draw when none is clear of it", () => {
+        // 30s film, 10s taste: the window is 1.5s-18.5s, never a whole clip from 9s both ways.
+        const previous = { startMs: 9_000, endMs: 19_000 };
+        const next = pickAnotherSegment(30_000, 10_000, null, previous, sequence(0.5, 0, 0.6));
+
+        expect(next.startMs).toBe(1_500);
+    });
+
+    it("plays the whole of a film no longer than a taste again", () => {
+        const whole = { startMs: 0, endMs: 8_000 };
+
+        expect(pickAnotherSegment(8_000, 10_000, null, whole, at(0.3))).toEqual(whole);
     });
 });

@@ -2,8 +2,11 @@
 
 import { ActionIcon, Popover, SegmentedControl, Stack, Text, Tooltip } from "@mantine/core";
 
+import { PerformerPicture } from "@/components/faces/PerformerPicture";
 import {
+    AnotherMomentGlyph,
     CastGlyph,
+    CheckGlyph,
     CloseGlyph,
     FullscreenGlyph,
     MutedGlyph,
@@ -15,7 +18,10 @@ import {
     SoundGlyph,
     TimerGlyph,
 } from "@/components/media/Glyph";
+import type { StageFlashMessage } from "@/components/media/StageFlash";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
+import { RatingControl } from "@/components/RatingControl";
+import type { UserMediaPatch } from "@/lib/api/userMedia";
 import {
     TASTING_LENGTH_DATA,
     snapTastingSeconds,
@@ -30,7 +36,32 @@ import classes from "./Tasting.module.scss";
  * Two pills, like the showcase's one: the ways out at the top, where the showcase keeps them,
  * and the show's own controls at the bottom, where every player keeps them. Every target is
  * 44px, because this is as likely to be run from a phone propped on a table as from a desk.
+ *
+ * Above the transport, a third: the judgement (§14g "Judging while tasting") -- the glasses and
+ * the heart, and another moment of the same film -- and over it, for an administrator, the one
+ * performer the item looks like and does not carry.
  */
+
+/** What can be said about the item on stage, and the controls that say it. */
+export interface TastingJudge {
+    rating: number | null;
+    favorite: boolean;
+    onOpinion: (patch: UserMediaPatch) => void;
+    /** The press being celebrated, for the controls' own burst. */
+    celebration: StageFlashMessage | null;
+    /** A film: another moment can be shown. */
+    canReroll: boolean;
+    onReroll: () => void;
+}
+
+/** A performer the item looks clearly like and does not carry: "Jane?" -- yes or no. */
+export interface TastingSuggestionCard {
+    name: string;
+    pictureUrl: string | null;
+    busy: boolean;
+    onYes: () => void;
+    onNo: () => void;
+}
 
 interface TastingControlsProps {
     title: string | null;
@@ -59,6 +90,9 @@ interface TastingControlsProps {
      * control says, and what it does -- start it, or stop casting. Null where there is no TV.
      */
     cast: { active: boolean; label: string; onCast: () => void } | null;
+    /** Null while there is no item to judge. */
+    judge: TastingJudge | null;
+    suggestion: TastingSuggestionCard | null;
 }
 
 export const TastingControls: React.FC<TastingControlsProps> = ({
@@ -82,6 +116,8 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
     onClose,
     onPointerOnControls,
     cast,
+    judge,
+    suggestion,
 }) => {
     const hasItem = itemId !== null;
     const pointer = {
@@ -152,6 +188,63 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
                     </ActionIcon>
                 </Tooltip>
             </div>
+
+            {suggestion && (
+                <div className={classes.suggestion} {...pointer}>
+                    <PerformerPicture url={suggestion.pictureUrl} width={28} />
+                    <Text size="sm" fw={600} truncate className={classes.suggestionName}>
+                        {suggestion.name}?
+                    </Text>
+                    <Tooltip label={`Yes, ${suggestion.name} (Y)`}>
+                        <ActionIcon
+                            variant="subtle"
+                            color="brass"
+                            size={44}
+                            aria-label={`Yes, this is ${suggestion.name}`}
+                            loading={suggestion.busy}
+                            onClick={suggestion.onYes}
+                        >
+                            <CheckGlyph />
+                        </ActionIcon>
+                    </Tooltip>
+                    <Tooltip label="Not them">
+                        <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size={44}
+                            aria-label={`Not ${suggestion.name}`}
+                            disabled={suggestion.busy}
+                            onClick={suggestion.onNo}
+                        >
+                            <CloseGlyph />
+                        </ActionIcon>
+                    </Tooltip>
+                </div>
+            )}
+
+            {judge && (
+                <div className={classes.judge} {...pointer}>
+                    <RatingControl
+                        large
+                        rating={judge.rating}
+                        favorite={judge.favorite}
+                        onChange={judge.onOpinion}
+                        celebration={judge.celebration}
+                    />
+                    <Tooltip label="Another moment (R)">
+                        <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size={44}
+                            aria-label="Another moment of this film"
+                            onClick={judge.onReroll}
+                            disabled={!judge.canReroll}
+                        >
+                            <AnotherMomentGlyph />
+                        </ActionIcon>
+                    </Tooltip>
+                </div>
+            )}
 
             <div className={classes.transport} {...pointer}>
                 <Tooltip label="Previous (←)">

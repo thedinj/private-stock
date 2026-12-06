@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MediaListItem } from "@private-stock/core";
 
-import { seek, tastable, type Pages, type Seek } from "./sequence";
+import { passedOver, seek, tastable, type Pages, type Seek } from "./sequence";
 
 const item = (id: string, over: Partial<MediaListItem> = {}): MediaListItem => ({
     id,
@@ -198,5 +198,48 @@ describe("seek", () => {
                 page: 4,
             });
         });
+    });
+});
+
+describe("passedOver", () => {
+    const none = new Set<string>();
+
+    it("is the failed set itself while nothing has been judged", () => {
+        const failed = new Set(["x"]);
+
+        expect(passedOver(failed, none, "a")).toBe(failed);
+    });
+
+    it("passes judged items by on the walk, but lands on the one a cursor names", () => {
+        const pages = pagesOf({ items: [item("a"), item("b"), item("c")], hasMore: false });
+        const judged = new Set(["a", "b"]);
+
+        const onward = seek(
+            { kind: "step", from: { page: 0, index: 2 }, direction: 1 },
+            pages,
+            passedOver(none, judged, null)
+        );
+
+        expect(onward.kind === "found" && onward.item.id).toBe("c");
+
+        const anchored = seek(
+            { kind: "anchor", page: 0, itemId: "b" },
+            pages,
+            passedOver(none, judged, "b")
+        );
+
+        expect(anchored.kind === "found" && anchored.item.id).toBe("b");
+    });
+
+    it("finds nothing once everything has been judged", () => {
+        const pages = pagesOf({ items: [item("a"), item("b")], hasMore: false });
+
+        expect(
+            seek({ kind: "start" }, pages, passedOver(none, new Set(["a", "b"]), null)).kind
+        ).toBe("none");
+    });
+
+    it("never brings back a failed item by naming it", () => {
+        expect([...passedOver(new Set(["a"]), new Set(["b"]), "a")].sort()).toEqual(["a", "b"]);
     });
 });

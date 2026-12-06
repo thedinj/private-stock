@@ -14,9 +14,9 @@ import type { Pages, Position } from "@/lib/tasting/sequence";
  * The tasting on a TV (§14g, "On a TV"): its films, a taste of each, played by the TV from a
  * queue of cuts the server makes, round and round -- so the show goes on with the phone asleep.
  *
- * The phone is the remote while it lasts: hold, previous, next, mute, and Open, which hands the
- * TV the whole film from the moment it was showing. Nothing is written, as nothing is when the
- * tasting plays here.
+ * The phone is the remote while it lasts: hold, previous, next, mute, another moment, and Open,
+ * which hands the TV the whole film from the moment it was showing. A rating or a heart given
+ * from the remote is the stage's, about the item the TV is on (§14g "Judging while tasting").
  */
 
 /**
@@ -32,6 +32,8 @@ interface TastingCastOptions {
     ensure: (page: number) => void;
     /** The cut for a film's taste: its moment, for the clip length as it is now. */
     cutFor: (item: MediaListItem) => TasteCut;
+    /** A different cut of the same film than `previous`, for "another moment". */
+    anotherCutFor: (item: MediaListItem, previous: TasteCut | null) => TasteCut;
     /** The TV has moved to this item: the stage follows it, so Open and the title are its. */
     follow: (position: Position, itemId: string) => void;
 }
@@ -55,6 +57,8 @@ export interface TastingCast {
     toggleMute: () => void;
     /** Put the whole film on the TV, from the moment the taste was at; resolves once it is. */
     playWhole: (itemId: string) => Promise<void>;
+    /** Another moment of the film the TV is on. */
+    reroll: () => void;
 }
 
 export const useTastingCast = (options: TastingCastOptions): TastingCast | null => {
@@ -252,6 +256,37 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
         }
     }, []);
 
+    const reroll = useCallback(() => {
+        const { cast: session, mint: links, current, anotherCutFor } = latest.current;
+
+        if (!session || !current || current.item.kind !== "video") return;
+
+        const id = current.item.id;
+        const known = queued.current.get(id);
+        const cut = anotherCutFor(current.item, known?.cut ?? null);
+
+        // Busy so the page leaves the TV alone while its queue is rearranged under it.
+        session.setBusy(true);
+
+        void links
+            .mutateAsync([id])
+            .then(async ({ links: minted }) => {
+                const link = minted[0];
+
+                if (link?.mediaId !== id) {
+                    setMessage("This item can't be played on a TV yet.");
+
+                    return;
+                }
+
+                await session.replaceCurrentTaste({ link, cut });
+                // Open hands the TV the whole film from this moment now.
+                queued.current.set(id, { position: known?.position ?? current.position, cut });
+            })
+            .catch(() => setMessage("The TV couldn't play another moment."))
+            .finally(() => session.setBusy(false));
+    }, []);
+
     if (!cast || (!cast.available && !cast.connected)) {
         return null;
     }
@@ -274,5 +309,6 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
         step: cast.stepQueue,
         toggleMute: cast.toggleMute,
         playWhole,
+        reroll,
     };
 };

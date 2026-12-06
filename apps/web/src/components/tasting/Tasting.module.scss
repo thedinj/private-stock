@@ -84,11 +84,11 @@
     }
 }
 
-/** Why the TV could not start the tasting, above the transport, until the next try. */
+/** Why the TV could not start the tasting, above the judgement, until the next try. */
 .castNote {
     position: absolute;
     z-index: 3;
-    bottom: calc(76px + var(--ps-safe-bottom));
+    bottom: calc(196px + var(--ps-safe-bottom));
     left: 50%;
     max-width: calc(100% - 32px);
     padding: 6px 14px;
@@ -126,7 +126,9 @@
 
 // The pills share the showcase's look: glass over the picture, gone when nobody is using them.
 .chrome,
-.transport {
+.transport,
+.judge,
+.suggestion {
     position: absolute;
     z-index: 3;
     display: flex;
@@ -153,6 +155,33 @@
     bottom: calc(16px + var(--ps-safe-bottom));
     left: 50%;
     transform: translateX(-50%);
+}
+
+/** The glasses, the heart and another moment, above the transport (§14g "Judging while tasting"). */
+.judge {
+    bottom: calc(76px + var(--ps-safe-bottom));
+    left: 50%;
+    align-items: center;
+    padding-inline-start: 14px;
+    transform: translateX(-50%);
+}
+
+/** "Jane?" -- the one performer to ask about, above the judgement, for an administrator. */
+.suggestion {
+    bottom: calc(136px + var(--ps-safe-bottom));
+    left: 50%;
+    align-items: center;
+    max-width: calc(100% - 32px);
+    padding-inline-start: 10px;
+    border-radius: 14px;
+    transform: translateX(-50%);
+}
+
+.suggestionName {
+    min-width: 0;
+    max-width: 14rem;
+    margin-inline: 6px 2px;
+    color: var(--mantine-color-gray-2);
 }
 
 /** The item's name, top left, for as long as the controls are up. */
@@ -227,6 +256,8 @@
     .layer,
     .chrome,
     .transport,
+    .judge,
+    .suggestion,
     .title {
         transition: none;
     }

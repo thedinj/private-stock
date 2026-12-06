@@ -20,6 +20,7 @@ import { SectionLabel } from "@/components/media/SectionLabel";
 import { FacetBox } from "@/components/TagEditor";
 import type { ItemMoment } from "@/components/tags/ItemTagChip";
 import { useDecideItemPeople, useItemPeople, useSeekToFace } from "@/lib/api/faces";
+import { facesOf, type ItemPerson } from "@/lib/faces/itemPerson";
 import { formatTimecode } from "@/lib/timecode";
 
 import { FaceCropView } from "./FaceCropView";
@@ -46,12 +47,7 @@ const FIELD_WORDS: Record<MentionField, string> = {
     metadata: "file metadata",
 };
 
-type Person = ItemPeople["people"][number];
-
-const facesOf = (person: Person) => ({
-    faceIds: person.card.faceIds,
-    shownFaceId: person.card.face.id,
-});
+type Person = ItemPerson;
 
 const momentOf = (face: FaceReviewFace): string =>
     face.kind === "video" && face.atMs !== null ? formatTimecode(face.atMs) : "photo";

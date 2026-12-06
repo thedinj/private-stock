@@ -100,6 +100,8 @@ interface CastValue {
     appendTastes: (tastes: Array<{ link: CastLink; cut: TasteCut }>) => Promise<void>;
     /** Move the TV's queue on, or back, by one. */
     stepQueue: (direction: 1 | -1) => void;
+    /** Play another taste of the film the TV is on, in its place in the queue. */
+    replaceCurrentTaste: (taste: { link: CastLink; cut: TasteCut }) => Promise<void>;
     /** Drop all but `keep` of what the TV has already played, so a long tasting's queue stays short. */
     trimPlayed: (keep: number) => void;
     togglePlay: () => void;
@@ -620,6 +622,48 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     }, []);
 
+    /**
+     * Another moment of the film on the TV (§14g "Judging while tasting").
+     *
+     * The receiver cannot change a queued item's address, so the new cut goes in straight after
+     * the one playing, the queue steps onto it, and the old one is taken out. Stepping rather than
+     * jumping by id: the inserted item's id is the receiver's to assign and arrives with a later
+     * status, while "the next one" is already known. The book does not change -- the same film
+     * holds the same place -- and the new cut is not preloaded, so the TV takes a moment.
+     */
+    const replaceCurrentTaste = useCallback(
+        async ({ link, cut }: { link: CastLink; cut: TasteCut }) => {
+            const media = cast.framework.CastContext.getInstance()
+                .getCurrentSession()
+                ?.getMediaSession();
+
+            if (!media) throw new Error("No cast session");
+
+            const playing = media.currentItemId;
+            const items = media.items ?? [];
+            const at = items.findIndex((item) => item.itemId === playing);
+            const request = new chrome.cast.media.QueueInsertItemsRequest([
+                tasteItemFor(link, cut),
+            ]);
+            const after = at === -1 ? undefined : items[at + 1];
+
+            // Before whatever follows; at the end, which is straight after, when nothing does.
+            if (after) request.insertBefore = after.itemId;
+
+            await call((done, fail) => media.queueInsertItems(request, done, fail));
+            await call((done, fail) => media.queueNext(done, fail));
+
+            if (playing !== null && playing !== undefined) {
+                media.queueRemoveItem(
+                    playing,
+                    () => undefined,
+                    () => undefined
+                );
+            }
+        },
+        []
+    );
+
     const trimPlayed = useCallback((keep: number) => {
         const media = cast.framework.CastContext.getInstance()
             .getCurrentSession()
@@ -695,6 +739,7 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
             playTastes,
             appendTastes,
             stepQueue,
+            replaceCurrentTaste,
             trimPlayed,
             togglePlay,
             seekTo,
@@ -716,6 +761,7 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
             playTastes,
             appendTastes,
             stepQueue,
+            replaceCurrentTaste,
             trimPlayed,
             togglePlay,
             seekTo,

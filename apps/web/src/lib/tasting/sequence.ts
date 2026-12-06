@@ -65,6 +65,28 @@ export const tastable = (item: MediaListItem, failed: ReadonlySet<string>): bool
     return item.kind === "image" || (item.kind === "video" && item.directPlay);
 };
 
+/**
+ * What the walk passes over: the items that failed, and the ones judged while tasting (§14g
+ * "Judging while tasting") -- except `keep`, the item a cursor asks for by name.
+ *
+ * An anchor is an explicit "land on this one" -- coming back from the viewer, or following the
+ * TV to the item it is on -- and must land even on an item already rated; only the walk onward
+ * and back passes judged items by.
+ */
+export const passedOver = (
+    failed: ReadonlySet<string>,
+    judged: ReadonlySet<string>,
+    keep: string | null
+): ReadonlySet<string> => {
+    if (judged.size === 0) return failed;
+
+    const skip = new Set([...failed, ...judged]);
+
+    if (keep !== null && !failed.has(keep)) skip.delete(keep);
+
+    return skip;
+};
+
 /** The last page of the set, once a page has said so. */
 export const lastPage = (pages: Pages): number | null => {
     for (const [page, data] of pages) {

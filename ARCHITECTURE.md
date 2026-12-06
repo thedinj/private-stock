@@ -2347,7 +2347,8 @@ faces".)
   the performers the item's own text names who are not on it, with "Add" and "Not them" (`notThem`,
   as an untag by hand). Pressing a face goes to its moment. Each is one decision in History. Above
   the item's tags, for administrators. Who is on screen _now_, during playback, is not built: it
-  is a way of watching more than of organising.
+  is a way of watching more than of organising. The tasting asks about one performer per item
+  (§14g "Judging while tasting", 2026-12-06), which is organising the backlog rather than watching.
 - **Comparing, and which file** (2026-10-11). A face asked about as somebody is set beside them:
   their picture next to the name on the card (Would tag, the item page's "‹name›?", the head of a
   performer's Suggestions), and in "Look" their face from up to four of their other items
@@ -9118,7 +9119,8 @@ replacing it, because restoring from the trash is an administrator's act (§10):
 `delete` would be offered an undo they could not use. Without the `delete` scope the key does
 nothing and the icon is absent (§18.1). With the scope on a read-only library, the key says so over
 the picture, because a documented key that silently does nothing reads as a broken one. The tasting
-(§14g) does not take the key: it is for sitting back, not weeding.
+(§14g) does not take the key: it rates and hearts (§14g "Judging while tasting"), but it is for
+sitting back, not weeding.
 
 `space` and `f` reach a photograph too: `space` holds and resumes its dwell, `f` gives it the whole
 screen. Everything else in that list is a video verb and stays one. A key the table documents that
@@ -11608,12 +11610,14 @@ the player from styling itself full screen, which would lift it over the tasting
 The full-screen handoff now counts mounted holders, so a layer unmounting while the stage and
 the other layer remain does not drop out of full screen.
 
-**Nothing is written.** No position and no watched mark, for films or photographs — a
-few seconds of the middle of something is not watching it (§14d).
+**Only what you press is written.** No position and no watched mark of its own, for films or
+photographs — a few seconds of the middle of something is not watching it (§14d). What is
+written is a judgement somebody gives while tasting (below): a rating, which marks the item
+watched as every rating does, a heart, and a performer said yes to.
 
 **Controls.** Space holds and resumes, → or `n` next, ← or `p` previous, `m` mute, `f` full
 screen, `o` opens the item in the viewer, Escape closes (after the browser has had it to leave
-full screen). Clicking the picture holds; a horizontal swipe steps; stepping lets go of a hold.
+full screen); the judging keys are below. Clicking the picture holds; a horizontal swipe steps; stepping lets go of a hold.
 On a touch screen a tap on the picture shows or hides the controls and never holds (§14f,
 `usePictureTap`); a mouse click always holds, since the pointer moving to make it has already
 brought them.
@@ -11657,11 +11661,46 @@ dimmed, under the TV's name, with the TV's progress along the bottom. Hold, prev
 mute drive the TV, and the stage follows the TV's item, so the title is its. **Open hands the TV
 the whole film** from the moment the taste had reached, and the item page arrives agreed with it.
 Closing the tasting leaves the TV tasting, as leaving an item page leaves the TV playing; a
-tasting that leaves the TV carries on here, held, from the TV's item. Nothing is written, as
-nothing is when it plays here.
+tasting that leaves the TV carries on here, held, from the TV's item. What is written is what is
+pressed on the remote, as it is when the tasting plays here; another moment re-cuts the TV's
+taste (below).
 
 **Known limits.** A background tab may overrun a segment, since the out point is watched by the
 page. On a phone every join is cold.
+
+### Judging while tasting (2026-12-06)
+
+The items nobody has rated, hearted or tagged are where the unfound ones are, and the filters
+already say which those are — Unrated only, and the performer chip's first click, No performer
+(§14e). The tasting already shows any such set lean-back. So the tasting became the place to
+judge them, a few seconds each, without a new mode or a new address: four things can be done to
+the item on stage.
+
+- **Rate and heart**, with the viewer's write (`useUserMedia`) and the viewer's answer over the
+  picture (`StageFlash`). A rating marks the item watched, as every rating does (§14b "What
+  watched means"), though a taste is not watching: decided by the owner, because a judgement is
+  what was being asked for. Keys: the numpad's 1–5 as in the viewer, and the number row's too —
+  the tasting has no seeking by digit, and a laptop has no numpad — and `h`. The same number again
+  clears it. On screen, a third pill above the transport: the glasses and the heart.
+- **Another moment** (`r`, and a button in the same pill): a fresh random segment of the same
+  film, at least a clip away from the one on screen (`pickAnotherSegment`), under a new token so
+  the player seeks to it. The answer to a random ten seconds landing on nothing, and to a clip too
+  short to judge from. Never the look's match, which would come back unchanged. On a TV the new
+  cut is inserted after the one playing, the queue steps onto it and the old one is removed
+  (`replaceCurrentTaste`); it is not preloaded, so the TV takes a moment.
+- **Confirm a performer**, for an administrator: the first person the item's People panel would
+  ask about — looks clearly like a performer the item does not carry — as "‹name›?" over the
+  judgement, with yes (`y`) and no. The same request as the panel's (`facesOf`), so it is one
+  decision in History; the next item's people are read ahead. This is the one exception to §5f's
+  "who is on screen during playback is not built": it serves the backlog, not the watching.
+- **What was judged is passed over** on every lap after (`passedOver`), so a set like Unrated only
+  drains as it is worked through. Not at once — the item on stage stays until the walk leaves it,
+  or rating it would move the stage off it — and not when a cursor names it: coming back from the
+  viewer, or following the TV, lands on it. On a TV it is not queued again; what is queued plays
+  out. A set judged to the end says so.
+
+Not here: Delete (§14b), keyword tags, and a shortcut to a "blind spots" set — the filters are
+that already.
 
 ## 14h. Private screening
 
