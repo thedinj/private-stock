@@ -158,7 +158,6 @@ export const writeAppearances = (changes: {
 export interface SuggestLines {
     line: number;
     margin: number;
-    namedLine: number;
 }
 
 const visible = (rootIds: readonly string[], params: Record<string, unknown>): string => {
@@ -178,10 +177,7 @@ const visible = (rootIds: readonly string[], params: Record<string, unknown>): s
  */
 const SUGGESTED = `
     a."matchTagId" IS NOT NULL AND a."legible" = 1 AND a."score" - a."second" >= :margin
-    AND (a."score" >= :line
-         OR (a."score" >= :namedLine
-             AND EXISTS (SELECT 1 FROM "MediaMention" mm
-                          WHERE mm."mediaId" = a."mediaId" AND mm."tagId" = a."matchTagId")))
+    AND a."score" >= :line
     AND NOT EXISTS (SELECT 1 FROM "MediaTag" mt
                      WHERE mt."mediaId" = a."mediaId" AND mt."tagId" = a."matchTagId")
     AND NOT EXISTS (SELECT 1 FROM "ItemRefusal" ir

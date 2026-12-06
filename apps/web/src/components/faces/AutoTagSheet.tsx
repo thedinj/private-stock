@@ -151,8 +151,7 @@ const AutoTagSwitchCard: React.FC<{ page: AutoTagPage }> = ({ page }) => {
 };
 
 const INTRO =
-    "What faces would tag by themselves: a person in a video, seen at least three times, clearly " +
-    "them. Check them from the top — the order is random, so whatever you check is a fair sample " +
+    "What faces would tag by themselves: a person in a video or a photo, clearly them. Check them from the top — the order is random, so whatever you check is a fair sample " +
     "— and the tally says how often the rule is right.";
 
 /**

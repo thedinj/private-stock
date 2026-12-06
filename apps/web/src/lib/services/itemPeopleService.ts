@@ -3,7 +3,6 @@ import {
     NotFoundError,
     SUGGEST_LINE,
     SUGGEST_MARGIN,
-    SUGGEST_NAMED_LINE,
     ValidationError,
     normalizeName,
     type ItemPeople,
@@ -103,7 +102,6 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
     const faces = appearanceRepo.appearanceFaces(rows.map((row) => row.id));
     const crops = new Map(faces.flatMap(reviewFace).map((face) => [face.id, face]));
     const named = mentionRepo.untaggedPerformersNamedOn(mediaId);
-    const namedTags = new Set(named.map((row) => row.tagId));
     // The library's tags on it: who it carries, and whether the app put them there.
     const carried = new Map(
         tagRepo
@@ -199,8 +197,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
             row.score !== null &&
             row.second !== null &&
             row.score - row.second >= SUGGEST_MARGIN &&
-            (row.score >= SUGGEST_LINE ||
-                (row.score >= SUGGEST_NAMED_LINE && namedTags.has(row.matchTagId)));
+            row.score >= SUGGEST_LINE;
         const performer = suggested && row.matchTagId ? nameOf(row.matchTagId) : null;
 
         if (row.setAside === 1) {

@@ -3,7 +3,6 @@ import {
     NotFoundError,
     SUGGEST_LINE,
     SUGGEST_MARGIN,
-    SUGGEST_NAMED_LINE,
     ValidationError,
     type FaceReviewFace,
     type Suggestion,
@@ -24,13 +23,13 @@ import { picturesFor } from "./tagPictureService";
 /**
  * Suggestions (§5f "Suggestions"): people in items — one person in one item — whose faces together
  * look clearly like a performer, asked about a performer at a time. Only what the data backs:
- * legible, at `SUGGEST_LINE` with `SUGGEST_MARGIN` over anybody else (or `SUGGEST_NAMED_LINE` where
- * the item's text names them), never what anybody already decided. The rest is not asked about.
+ * legible, at `SUGGEST_LINE` with `SUGGEST_MARGIN` over anybody else, never what anybody already
+ * decided. The rest is not asked about.
  *
  * Administrators only, as every face decision is.
  */
 
-const LINES = { line: SUGGEST_LINE, margin: SUGGEST_MARGIN, namedLine: SUGGEST_NAMED_LINE };
+const LINES = { line: SUGGEST_LINE, margin: SUGGEST_MARGIN };
 
 /** How many more of a person's faces a card offers for a closer look. */
 const OTHERS = 3;

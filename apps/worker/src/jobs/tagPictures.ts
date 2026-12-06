@@ -2,7 +2,6 @@ import {
     AUTO_PICTURE_MIN_FACE_PX,
     AUTO_PICTURE_MIN_SCORE,
     FALLBACK_PICTURE_MIN_FACE_PX,
-    SUGGEST_NAMED_LINE,
     centredCrop,
     pictureAroundFace,
     tagPictureAspect,
@@ -56,6 +55,13 @@ const MIN_SHARE = 0.2;
 /** Faces tried per performer and tier when the first is too small in its original. */
 const TRIES = 3;
 
+/**
+ * How like them the person must be to picture a performer nobody has confirmed a face of: the line
+ * Suggestions once drew where an item's text names them, kept when that line went (2026-12-06) — the
+ * item already carries them, as a name on it did.
+ */
+const MATCH_LINE = 0.45;
+
 /** Queue a pass, once, after the decisions it follows have settled. */
 export const enqueueTagPictures = (): void => {
     enqueue(db, {
@@ -74,7 +80,7 @@ export const runTagPictures = async (): Promise<void> => {
         AUTO_PICTURE_MIN_SCORE,
         MIN_SHARE,
         TRIES,
-        SUGGEST_NAMED_LINE
+        MATCH_LINE
     )) {
         byTag.set(candidate.tagId, [...(byTag.get(candidate.tagId) ?? []), candidate]);
     }

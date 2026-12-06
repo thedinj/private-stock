@@ -28,7 +28,6 @@ import {
     NEW_PERSON_MIN_ITEMS,
     SUGGEST_LINE,
     SUGGEST_MARGIN,
-    SUGGEST_NAMED_LINE,
     mediaQuerySchema,
     PROGRESS_STAGE_NAMES,
     savedQuerySchema,
@@ -495,7 +494,7 @@ const ENDPOINTS: Endpoint[] = [
 ];
 
 /** The lines Suggestions are drawn at, as the web app draws them. */
-const SUGGESTED = { line: SUGGEST_LINE, margin: SUGGEST_MARGIN, namedLine: SUGGEST_NAMED_LINE };
+const SUGGESTED = { line: SUGGEST_LINE, margin: SUGGEST_MARGIN };
 
 /**
  * The layout `/api/home` would render for this viewer: theirs, else the admin default, then

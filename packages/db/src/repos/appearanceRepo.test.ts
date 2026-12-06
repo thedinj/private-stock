@@ -24,7 +24,7 @@ const { db: sharedDb } = await import("../db.js");
 
 let db: Database.Database;
 
-const LINES = { line: 0.55, margin: 0.1, namedLine: 0.45 };
+const LINES = { line: 0.55, margin: 0.1 };
 
 const face = (vectorIndex: number) => ({
     vectorIndex,
@@ -144,13 +144,13 @@ describe("what is suggested", () => {
         ]);
     });
 
-    it("asks at a lower line where the item's text names them", () => {
+    it("asks at the same line where the item's text names them", () => {
         person("named", "jane", 0.5);
         db.prepare(
             `INSERT INTO "MediaMention" ("mediaId", "tagId", "field") VALUES ('named', 'jane', 'title')`
         ).run();
 
-        expect(suggested()).toEqual(["named"]);
+        expect(suggested()).toEqual([]);
     });
 
     it("leaves out items tagged, refused, or a person somebody decided", () => {

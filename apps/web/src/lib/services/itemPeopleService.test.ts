@@ -146,7 +146,7 @@ describe("who is in it", () => {
         expect(people.people.map((p) => [p.state, p.performer?.id ?? null, p.byApp])).toEqual([
             ["confirmed", "kim", true],
             ["suggested", "jane", false],
-            // At 0.5 only with the name on the item, which it has: jane is named.
+            // At 0.5, over Suggestions' line.
             ["suggested", "jane", false],
         ]);
         // Named, and not already one of the people suggested.

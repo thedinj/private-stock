@@ -251,20 +251,22 @@ describe("tagging by itself", () => {
 
     it("tags a person in a video seen often enough and clearly them", () => {
         expect(autoTags(evidence)).toBe(true);
-        expect(autoTags({ ...evidence, moments: 2 })).toBe(false);
-        expect(autoTags({ ...evidence, score: 0.59 })).toBe(false);
+        expect(autoTags({ ...evidence, moments: 2 })).toBe(true);
+        expect(autoTags({ ...evidence, moments: 1 })).toBe(false);
+        expect(autoTags({ ...evidence, score: 0.49 })).toBe(false);
     });
 
     it("tags a person in a photograph, seen once, at the same line", () => {
         const photo = { ...evidence, kind: "image" as const, moments: 1 };
 
         expect(autoTags(photo)).toBe(true);
-        expect(autoTags({ ...photo, score: 0.59 })).toBe(false);
-        expect(autoTags({ ...photo, anchorItems: 4 })).toBe(false);
+        expect(autoTags({ ...photo, score: 0.49 })).toBe(false);
+        expect(autoTags({ ...photo, anchorItems: 2 })).toBe(false);
     });
 
     it("needs a reference resting on enough items", () => {
-        expect(autoTags({ ...evidence, anchorItems: 4 })).toBe(false);
+        expect(autoTags({ ...evidence, anchorItems: 3 })).toBe(true);
+        expect(autoTags({ ...evidence, anchorItems: 2 })).toBe(false);
     });
 
     it("tags by itself only once enough of its own proposals were checked right, none wrong", () => {

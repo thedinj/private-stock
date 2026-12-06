@@ -2634,6 +2634,12 @@ backs:
   none of the 170 they refused (their highest scored 0.552, and failed the margin). Per face the
   same line kept fewer than half of the confirmed faces. About a thousand suggestions at the start,
   most of them photographs.
+- **Lowered to 0.40, 2026-12-06**, when tagging by itself came down to 0.5 (§5f "Tagging by
+  itself", "Leaning in"): what Suggestions asks is the band under that, where the owner's blind check
+  judged 60 of 62 right but could not tell half the videos under 0.45 — a person's question, not
+  the app's. The margin stays: at 0.05 most of what it adds under 0.45 is strangers. The lower line
+  for an item whose text names them (`SUGGEST_NAMED_LINE`, 0.45) went, now above the line itself;
+  a card still says what its item names.
 - **A performer at a time**: everyone with suggestions, most first; then one card for each person
   in each item, the surest first, every card ticked as them. A press makes a card not them, another
   unsure — left undecided, asked again later. "Look" shows the frame and their other moments in the
@@ -2961,7 +2967,8 @@ the production library's 12,000 people.
 29% of the people people confirmed. It is replaced by one read from appearances (`autoTags`,
 `FaceAutoTag.rule` 2): a person in a **video**, seen at least `AUTO_TAG_MIN_MOMENTS` (3) times, whose
 faces together match them at `AUTO_TAG_LINE` (0.6) with `AUTO_TAG_MARGIN` (0.1) over anybody else,
-their reference resting on `AUTO_TAG_MIN_ITEMS` (5) items; legible; the item not refused for them,
+their reference resting on `AUTO_TAG_MIN_ITEMS` (5) items (lowered 2026-12-06 to 2 times, 0.5 and 3
+items — "Leaning in", below); legible; the item not refused for them,
 and no face of the person confirmed as anybody or refused for them by somebody who saw it. It takes
 in 73% of the people confirmed, and no person refused scored above 0.552. A name never tags here:
 names have their own rule, by the name's shape, since 2026-11-30 (§5d "Tagging from a name, by
@@ -2984,6 +2991,29 @@ at 0.1 for both kinds.
 - **Not their own threshold.** A stricter line for photos was the obvious hedge; the measurement
   gave it nothing to guard against — the highest refused photo is 0.25 below the line, further
   than refused videos do.
+
+**Leaning in, 2026-12-06** (asked by the owner: the rule was so seldom wrong that checking it felt
+wasted). By then it had tagged 1,496 items and nothing had been taken back, and only 2 undecided
+people were left above 0.6 — the rule had used up its line. Now `AUTO_TAG_LINE` **0.5**,
+`AUTO_TAG_MIN_ITEMS` **3** (any reference), `AUTO_TAG_MIN_MOMENTS` **2** (any person in a video,
+who is seen at least twice to be one); the margin stays 0.1. Still `rule` 2, for the reason photos
+were: a new number would have meant thirty checks in Would tag, and the brake still guards it.
+Measured three ways on a copy of production, each item left out of every reference:
+
+- **Against the items' own tags** — 6,964 people on items a person tagged (by hand, file name or
+  burned-in text): where the best match passed 0.1 margin, it was a performer the item carries for
+  98–99% of them in every band from 0.5 up, videos and photos alike, and 100% for items tagged by
+  name alone. Small references (3–4 items) 379 of 380 at 0.6; videos seen twice 165 of 165 at 0.5.
+- **Strangers** — the same people with their own performers' references hidden, so a lookalike can
+  answer: for videos 1 passed in 0.55–0.6, 11 in 0.5–0.55, 20 in 0.45–0.5, out of 4,900; for photos
+  at most 4 a band. Few, but the undecided are mostly strangers, so it was checked by eye.
+- **The owner, blind** — a local page of 174 undecided people from 0.40 to 0.60, score hidden,
+  faces beside the performer's confirmed ones. Of those judged (a quarter were "can't tell", and not
+  for being small: their faces were larger than the rest), 0.5–0.6 was **69 of 70** right — the one
+  wrong a photo at 0.548 — and 0.45–0.5 videos 24 of 26, so videos stop at 0.5.
+
+Below the line is Suggestions' band (§5f "Suggestions"). Expected at once: some 225 tags, nearly all
+photos, and about 220 more suggestions.
 
 - **A new rule earns tagging by itself.** Its proposals go to Would tag as before; it tags by
   itself, with the switch on, only once `AUTO_TAG_TRIAL` (30) of _its own_ proposals were checked
@@ -3568,8 +3598,8 @@ review or a performer taken off items.
 - **~~No fallback to a cover.~~ Every performer on an item has a picture** (decided 2026-10-11,
   reversing "no fallback to a cover"). Chips beside cards were two sizes of the same thing in one
   row, and that cost more than an arbitrary picture does. After the three tiers above, a fourth:
-  nobody having confirmed a face of theirs, the person matched most like them (at least
-  `SUGGEST_NAMED_LINE`) on an item the library tags with them, whose face is neither confirmed as
+  nobody having confirmed a face of theirs, the person matched most like them (at least 0.45,
+  `MATCH_LINE` in `tagPictures` — once `SUGGEST_NAMED_LINE`, kept when that went) on an item the library tags with them, whose face is neither confirmed as
   somebody else nor refused for them, cut at the smaller size. Then a stand-in, as sources and
   keywords have (`standInFor`, framed 4:5 and centred), for every library performer on a listable
   item (`performersCarried`), kept while its item carries them. A wrong picture is the nudge to
@@ -11699,7 +11729,6 @@ version 2, the same single header read, not a re-probe: a re-probe chains a cove
 transcode check behind every video. It writes, and tells the tile, only when the size turns.
 
 ### Not yet
-
 
 ## 14i. Insights
 

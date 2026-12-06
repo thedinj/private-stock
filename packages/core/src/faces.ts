@@ -504,11 +504,18 @@ export const sharedFace = (
  * strong faces each on their own, 29%. Photographs measured the same way 2026-12-05: of 1,777
  * people decided on, none refused scored above 0.349, and the same line takes in 84% of those
  * confirmed who scored 0.5 or more.
+ *
+ * Lowered 2026-12-06 (line 0.6 → 0.5, reference 5 items → 3, a video person seen twice is enough),
+ * once the rule had tagged nearly everything above 0.6 with nothing taken back. Measured three ways:
+ * leave-one-item-out against the items' own tags, 98–99% agreement from 0.5 to 0.6 for both kinds;
+ * small references 379 of 380 right; and a blind check by the owner of the undecided people in
+ * that band, 69 of 70 judged right. Below 0.5 videos began to be wrong (2 of 26), so that is left
+ * to Suggestions.
  */
-export const AUTO_TAG_LINE = 0.6;
+export const AUTO_TAG_LINE = 0.5;
 export const AUTO_TAG_MARGIN = 0.1;
-export const AUTO_TAG_MIN_MOMENTS = 3;
-export const AUTO_TAG_MIN_ITEMS = 5;
+export const AUTO_TAG_MIN_MOMENTS = 2;
+export const AUTO_TAG_MIN_ITEMS = 3;
 
 /** Which rule proposes now: `FaceAutoTag.rule`, so its own tally is told from the last one's. */
 export const AUTO_TAG_RULE = 2;
@@ -716,13 +723,16 @@ export const nearestPerformers = (
 
 /**
  * How alike two faces are, in words rather than a number, which reads as a probability and is not
- * one. The lines are the ones already drawn: what Suggestions puts forward, what "looks like them"
- * meant, and the line under which a person matches nobody known.
+ * one. The lines are ones already drawn: what Suggestions put forward until 2026-12-06 (kept here
+ * when its line moved, so the words did not), what "looks like them" meant, and the line under
+ * which a person matches nobody known.
  */
 export type MatchStrength = "strong" | "likely" | "possible" | "weak";
 
+const STRONG_MATCH = 0.55;
+
 export const matchStrength = (score: number): MatchStrength =>
-    score >= SUGGEST_LINE
+    score >= STRONG_MATCH
         ? "strong"
         : score >= LOOKS_LIKE
           ? "likely"
@@ -753,15 +763,14 @@ export const LEGIBLE_SCORE = 0.6;
 
 /**
  * Suggested (§5f "Suggestions"): an appearance whose people's centre is this like a performer's
- * reference, and this much more than like anybody else. Scored per appearance, not per face: at
- * this line 83% of the appearances people confirmed pass and none of the 170 they refused, where
- * per face it kept fewer than half the confirmed faces.
+ * reference, and this much more than like anybody else. Scored per appearance, not per face.
+ * 0.55 until 2026-12-06; now under the line that tags by itself (`AUTO_TAG_LINE`), so what is
+ * asked is the band below it: in the owner's blind check, 60 of 62 judged right from 0.40 to 0.50,
+ * though half the videos under 0.45 could not be told. The lower line for an item whose text names
+ * them went with it: it sat above this one.
  */
-export const SUGGEST_LINE = 0.55;
+export const SUGGEST_LINE = 0.4;
 export const SUGGEST_MARGIN = 0.1;
-
-/** Suggested at a lower line where the item's own text names them too. */
-export const SUGGEST_NAMED_LINE = 0.45;
 
 /** A face of an item, for gathering it into the item's people. */
 export interface AppearanceFace {

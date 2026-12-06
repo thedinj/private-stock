@@ -693,9 +693,9 @@ describe("face references", () => {
             expect(state.batches).toEqual([]);
         });
 
-        it("never tags a person in a video seen fewer than three times", async () => {
+        it("never tags a person in a video seen only once", async () => {
             state.setting = { enabled: true, byUserId: "admin-1" };
-            state.candidates = [{ ...proposal("brief", "jane"), strongFaces: 2 }];
+            state.candidates = [{ ...proposal("brief", "jane"), strongFaces: 1 }];
 
             await runFaceAnchors();
 
