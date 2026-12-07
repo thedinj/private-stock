@@ -3460,6 +3460,11 @@ the first one a table of names with a count column.
   (`BrowseToolbar`) in one order — which shelf if there is a choice, search, order, Rows/Tiles,
   filters — pinned under the header on a wide screen as the library's working row is, and one
   row (`FilmstripRow`) for a tag, a companion, a view and a playlist.
+- **The filters fold away** (2026-12-07) behind a button that counts the ones on. There are two:
+  Favourites only, and whose choice the picture is -- chosen from a video, chosen from a photo, or
+  automatic, which is the list of tags still worth choosing a picture for. "Automatic" includes a
+  tag with only a stand-in, and one whose chosen picture's item the viewer cannot see. Open on
+  arrival if the address has one on.
 - **Only tags that carry something.** An unused tag has nothing to show and belongs to Manage.
 - **Keywords lists yours, then the library's.** It is the one facet that can be private; the
   other two pages have one list.
@@ -10012,7 +10017,8 @@ The viewer, the tasting (§14g) and the showcase (§14f) draw their full-screen 
 place, `components/stage/` (2026-12-06). Each had its own -- a bar, four floating pills, one pill
 -- and each lacked things another had. The viewer's won, as the one used most:
 
-- **The caption, top left** (`StageCaption`): title, marks, people, tags. The tasting fills it from
+- **The caption, top left** (`StageCaption`): title, people, tags. Not the marks, which the bar
+  shows once, where they can be changed (2026-12-07). The tasting fills it from
   the list row, so stepping costs no request; a performer said yes to is added there by hand.
 - **The corner, top right** (`StageCorner`): the ways out, always in the same place, always ending
   in full screen and close. The viewer's close goes where "← Back to…" goes, and is absent without
@@ -10289,6 +10295,11 @@ what was typed. A fragment from inside a word ("ach" for "beach") no longer find
 start, a glued spelling of four letters or more, and a near spelling still do. A vocabulary
 nobody can add to stops describing the library within a week, so coining a name that is a
 _prefix of an existing one_ has to keep working.
+
+**`=` in an empty box brings back the last name** entered in a box of its kind (2026-12-07), typed
+out for Enter to add: the same person or keyword across a run of items. Each facet keeps its own,
+shared and private keywords apart, in the browser (`lib/lastTag.ts`) -- per room and per account,
+since a private keyword is nobody else's. Filled in rather than added, so it can be seen first.
 
 **Untagging takes tag ids, and the screen lists them.** It used to be the Tag dialogue in
 another mode, inheriting a box for typing — so removing a tag meant remembering how somebody

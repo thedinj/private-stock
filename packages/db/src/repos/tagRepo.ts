@@ -10,6 +10,7 @@ import {
     tagNamePatterns,
     ValidationError,
     type DomainKind,
+    type TagBrowsePicture,
 } from "@private-stock/core";
 
 import { db } from "../db.js";
@@ -1276,9 +1277,34 @@ export interface BrowseOptions {
     /** The viewer's libraries, so a count matches the grid it opens. */
     rootIds: string[];
     favorite?: boolean;
+    /** Only tags whose picture somebody chose from a video or a photo, or nobody chose. */
+    picture?: TagBrowsePicture;
     limit: number;
     offset: number;
 }
+
+/**
+ * The picture on tag `t` is one somebody chose, as this viewer sees it: a chosen picture whose item
+ * they cannot see gives way to the automatic one (`tagPictureRepo.effectiveFor`), so it does not
+ * count as chosen here either. The item says what it was taken from; once purged, the moment does,
+ * which only a video has.
+ */
+const chosenPicture = (from?: "video" | "image"): string =>
+    `EXISTS (SELECT 1 FROM "TagPicture" tp LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
+              WHERE tp."tagId" = t."id" AND tp."source" = 'user'
+                AND (tp."mediaId" IS NULL OR (pm."listable" = 1
+                     AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds))))
+                ${
+                    from
+                        ? `AND coalesce(pm."kind", iif(tp."atMs" IS NULL, 'image', 'video')) = '${from}'`
+                        : ""
+                })`;
+
+const PICTURE_CONDITION: Record<TagBrowsePicture, string> = {
+    video: chosenPicture("video"),
+    photo: chosenPicture("image"),
+    auto: `NOT ${chosenPicture()}`,
+};
 
 /**
  * Every kind an item can be -- always true, and stated so the tag counts stay index-only.
@@ -1378,6 +1404,10 @@ export const browseTags = (
 
     if (options.favorite) {
         where.push(`ut."favorite" = 1`);
+    }
+
+    if (options.picture) {
+        where.push(PICTURE_CONDITION[options.picture]);
     }
 
     if (options.search) {

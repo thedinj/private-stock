@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Box, Button, Center, Group, Loader, Stack, Text, Title } from "@mantine/core";
 
-import type { TagBrowseSort, TagScope } from "@private-stock/core";
+import type { TagBrowsePicture, TagBrowseSort, TagScope } from "@private-stock/core";
 
 import type { BrowseLayout } from "@/components/browse/RowsTilesSwitch";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -29,6 +29,8 @@ interface TagBrowseListProps {
     sort: TagBrowseSort;
     /** Only the viewer's favourites. */
     favorite: boolean;
+    /** Only tags whose picture came this way. */
+    picture: TagBrowsePicture | undefined;
     layout: BrowseLayout;
     seed: number;
     curator: boolean;
@@ -45,6 +47,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     search,
     sort,
     favorite,
+    picture,
     layout,
     seed,
     curator,
@@ -59,6 +62,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
         sort,
         seed,
         favorite,
+        picture,
     });
     const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
     const sentinel = useRef<HTMLDivElement>(null);
@@ -124,9 +128,11 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                 <Text size="sm" c="dimmed" py="md">
                     {search
                         ? "Nothing by that name."
-                        : favorite
-                          ? "No favourites here yet. Tap ♡ beside a name to add one."
-                          : empty}
+                        : picture
+                          ? "Nothing here has that kind of picture."
+                          : favorite
+                            ? "No favourites here yet. Tap ♡ beside a name to add one."
+                            : empty}
                 </Text>
             ) : layout === "tiles" ? (
                 // The names for the last search or sort stay up and settle while the next

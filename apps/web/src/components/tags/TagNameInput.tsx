@@ -15,7 +15,9 @@ import { useDebouncedValue } from "@mantine/hooks";
 
 import { normalizeName, type TagScope } from "@private-stock/core";
 
+import { useAuth } from "@/lib/api/AuthProvider";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
+import { readLastTag, saveLastTag } from "@/lib/lastTag";
 
 import { TagKindGlyph } from "./TagKindGlyph";
 import classes from "./TagNameInput.module.scss";
@@ -53,6 +55,10 @@ import classes from "./TagNameInput.module.scss";
  * and never smaller: the way to tell two Annas apart is to see them. The list is a few names
  * long by the time anybody reads it, so the height costs little. Where one row has a picture
  * every row keeps the slot, a glyph standing in, so all the rows are one size.
+ *
+ * **`=` in an empty box brings back the last name entered in a box of its kind** (`lastTag.ts`),
+ * typed out and not yet added: Enter adds it. Caught as what was typed rather than as a key,
+ * because a phone's keyboard does not say which key it was.
  */
 
 interface TagNameInputProps extends Omit<TagsInputProps, "data" | "renderOption"> {
@@ -120,9 +126,10 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
     ...rest
 }) => {
     /**
-     * What is typed, followed here whether or not the caller controls it, for the "Add" row.
+     * What is typed, held here unless the caller does, for the "Add" row and for `=`.
      */
     const [ownSearch, setOwnSearch] = useState("");
+    const userId = useAuth().user?.id ?? "";
     const typed = (searchValue ?? ownSearch).trim();
 
     /**
@@ -248,19 +255,25 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
             data={offering ? [...names, offering] : names}
             value={value}
             onChange={(next) => {
+                const added = next.filter((name) => !(value ?? []).includes(name));
+                const last = added.at(-1);
+
+                if (last) saveLastTag(kind, scope, userId, knownAs(last) ?? last);
+
                 onChange?.(next);
 
-                if (!onPick) return;
-
-                const added = next.filter((name) => !(value ?? []).includes(name));
                 const known = added.length === 1 ? knownAs(added[0]) : null;
 
-                if (known) onPick(known);
+                if (known) onPick?.(known);
             }}
-            searchValue={searchValue}
-            onSearchChange={(value) => {
-                setOwnSearch(value);
-                onSearchChange?.(value);
+            searchValue={searchValue ?? ownSearch}
+            onSearchChange={(entered) => {
+                // Nothing to bring back types nothing: left there, leaving the box would add a tag
+                // called "=".
+                const search = entered === "=" ? (readLastTag(kind, scope, userId) ?? "") : entered;
+
+                setOwnSearch(search);
+                onSearchChange?.(search);
             }}
             // A facet on a real library runs to hundreds and the dropdown would render every
             // match. Fifty is more than anybody reads before narrowing what they typed.

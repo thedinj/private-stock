@@ -343,6 +343,12 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
     { group: "fields", presses: ["r"], shown: "r", does: "", field: "note" },
     {
         group: "fields",
+        presses: [],
+        shown: "=",
+        does: "In an empty tag box: the last tag entered in one like it. Enter adds it",
+    },
+    {
+        group: "fields",
         presses: ["Escape"],
         shown: "Esc",
         does: "Leave the field: the keys go back to the player. Again, with a clip marked: drop the clip",

@@ -16,6 +16,13 @@ export const tagBrowseSortSchema = z.enum(["count", "name", "recent"]);
 export type TagBrowseSort = z.infer<typeof tagBrowseSortSchema>;
 
 /**
+ * Whose choice the picture on a tag is (§6 "A tag's picture"): somebody's, from a video or from a
+ * photo, or the app's own -- an automatic picture, or a stand-in where there is not even that.
+ */
+export const tagBrowsePictureSchema = z.enum(["video", "photo", "auto"]);
+export type TagBrowsePicture = z.infer<typeof tagBrowsePictureSchema>;
+
+/**
  * How many rows a browse page holds.
  *
  * Small on purpose: each row carries a filmstrip, so a page is thirty tags and a few hundred
@@ -34,6 +41,8 @@ export const tagBrowseQuerySchema = z.object({
     page: z.coerce.number().int().min(0).default(0),
     /** Only the viewer's favourites (§6 "Favourite tags"). Sent as `favorite=1` or left out. */
     favorite: z.coerce.boolean().optional(),
+    /** Only tags whose picture came this way. */
+    picture: tagBrowsePictureSchema.optional(),
     /**
      * Which thumbnails each row shows.
      *

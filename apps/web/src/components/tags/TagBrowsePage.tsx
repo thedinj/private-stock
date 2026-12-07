@@ -3,9 +3,14 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Alert, Button, SegmentedControl, Stack, Switch } from "@mantine/core";
+import { Alert, Button, Group, SegmentedControl, Select, Stack, Switch, Text } from "@mantine/core";
 
-import { tagBrowseSortSchema, type TagBrowseSort, type TagScope } from "@private-stock/core";
+import {
+    tagBrowsePictureSchema,
+    tagBrowseSortSchema,
+    type TagBrowseSort,
+    type TagScope,
+} from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
 import { favoriteTagsHref } from "@/lib/libraryQuery";
@@ -70,6 +75,15 @@ const SORTS: { value: TagBrowseSort; label: string }[] = [
     { value: "recent", label: "Recently tagged" },
 ];
 
+/** Whose choice a tag's picture is (§6 "A tag's picture"). */
+const PICTURES = ["any", ...tagBrowsePictureSchema.options] as const;
+const PICTURE_CHOICES = [
+    { value: "any", label: "Any" },
+    { value: "video", label: "Chosen: video" },
+    { value: "photo", label: "Chosen: photo" },
+    { value: "auto", label: "Automatic" },
+] satisfies { value: (typeof PICTURES)[number]; label: string }[];
+
 /**
  * The search and sort, in the address (§14b), beside the `seed` that `useTagSeed` already keeps
  * there. Held in component state, opening a performer and coming back lost both, and the list
@@ -84,6 +98,8 @@ const browseFields = {
      * all of them to reach anybody else.
      */
     favorite: flagField("favorite"),
+    /** Which pictures somebody chose, and which still need choosing. */
+    picture: enumField("picture", PICTURES, "any"),
     /**
      * Rows show a tag's range, tiles its face. Rows by default: a facet of hundreds scans
      * down a list faster than across a wall of cards (§6 "Tags").
@@ -115,6 +131,13 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const [done, setDone] = useState<string | null>(null);
     const wide = useBrowseWide();
     const layout = fixedLayout ?? view.layout;
+    const picture = view.picture === "any" ? undefined : view.picture;
+    const applyPicture = (value: string | null) =>
+        apply({ picture: PICTURES.find((choice) => choice === value) ?? "any" });
+    const filterCount = (view.favorite ? 1 : 0) + (picture ? 1 : 0);
+    // Folded away unless the address arrived with one on: a list narrowed by something out of
+    // sight reads as a list with things missing.
+    const [filtersOpen, setFiltersOpen] = useState(filterCount > 0);
 
     return (
         <Stack gap="lg">
@@ -145,27 +168,16 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         touch={!wide}
                     />
                 )}
-                {/* Oxblood, the heart's colour, as the library's "Favourites only" is. */}
-                <Switch
-                    label="Favourites only"
-                    color="oxblood"
-                    checked={view.favorite}
-                    onChange={(event) => apply({ favorite: event.currentTarget.checked })}
-                />
-                {/* Everything any of them is in, as one grid: the library's Favourites chip
-                    for this facet, already on (§14e). Offered once the list is narrowed to
-                    favourites, which is when "all of these, together" is the next question. */}
-                {view.favorite && (
-                    <Button
-                        component={Link}
-                        href={favoriteTagsHref(kind)}
-                        variant="subtle"
-                        color="oxblood"
-                        size="sm"
-                    >
-                        See their items
-                    </Button>
-                )}
+                <Button
+                    variant={filterCount > 0 ? "light" : "subtle"}
+                    color="brass"
+                    size="sm"
+                    mih={wide ? undefined : BROWSE_TOUCH_HEIGHT}
+                    aria-expanded={filtersOpen}
+                    onClick={() => setFiltersOpen((open) => !open)}
+                >
+                    {filterCount > 0 ? `Filters (${filterCount})` : "Filters"}
+                </Button>
                 {/* New pictures, not a new order: the rows stay where they are and only the
                     strips and tiles change, which is the difference between refreshing a view and
                     losing your place in it. Not offered for performers' tiles: a tile shows the
@@ -175,6 +187,56 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                     <Button variant="subtle" color="brass" size="sm" onClick={reshuffle}>
                         Reshuffle pictures
                     </Button>
+                )}
+                {filtersOpen && (
+                    <Group gap="md" w="100%">
+                        {/* Oxblood, the heart's colour, as the library's "Favourites only" is. */}
+                        <Switch
+                            label="Favourites only"
+                            color="oxblood"
+                            checked={view.favorite}
+                            onChange={(event) => apply({ favorite: event.currentTarget.checked })}
+                        />
+                        {/* Everything any of them is in, as one grid: the library's Favourites
+                            chip for this facet, already on (§14e). Offered once the list is
+                            narrowed to favourites, which is when "all of these, together" is the
+                            next question. */}
+                        {view.favorite && (
+                            <Button
+                                component={Link}
+                                href={favoriteTagsHref(kind)}
+                                variant="subtle"
+                                color="oxblood"
+                                size="sm"
+                            >
+                                See their items
+                            </Button>
+                        )}
+                        {/* Four labels do not fit across a phone. */}
+                        {wide ? (
+                            <Group gap="xs">
+                                <Text size="sm">Picture</Text>
+                                <SegmentedControl
+                                    value={view.picture}
+                                    onChange={applyPicture}
+                                    data={PICTURE_CHOICES}
+                                    aria-label="Picture"
+                                    color="brass"
+                                    size="sm"
+                                />
+                            </Group>
+                        ) : (
+                            <Select
+                                label="Picture"
+                                value={view.picture}
+                                onChange={applyPicture}
+                                data={PICTURE_CHOICES}
+                                allowDeselect={false}
+                                w="100%"
+                                styles={{ input: { height: BROWSE_TOUCH_HEIGHT } }}
+                            />
+                        )}
+                    </Group>
                 )}
             </BrowseToolbar>
 
@@ -195,6 +257,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         search={view.search.trim()}
                         sort={sort}
                         favorite={view.favorite}
+                        picture={picture}
                         layout={layout}
                         seed={seed}
                         // Your own vocabulary is always yours to curate; the library's is the

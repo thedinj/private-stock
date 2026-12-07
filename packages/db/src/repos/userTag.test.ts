@@ -183,3 +183,55 @@ describe("when the tag changes under the mark", () => {
         expect(db.prepare(`SELECT count(*) AS n FROM "UserTag"`).get()).toEqual({ n: 0 });
     });
 });
+
+describe("browsing by picture", () => {
+    const browseBy = (picture?: "video" | "photo" | "auto") => {
+        const { rows, total } = tagRepo.browseTags("cellar", null, {
+            kind: "performer",
+            sort: "name",
+            viewerId: ADA,
+            rootIds: ["root"],
+            picture,
+            limit: 30,
+            offset: 0,
+        });
+
+        expect(total).toBe(rows.length);
+
+        return rows.map((row) => row.name);
+    };
+
+    const give = (
+        tagId: string,
+        source: "user" | "auto",
+        mediaId: string | null,
+        atMs: number | null
+    ) =>
+        db
+            .prepare(
+                `INSERT INTO "TagPicture" ("tagId", "source", "relPath", "smallRelPath", "mediaId",
+                                           "atMs", "cropX", "cropY", "cropW", "cropH")
+                 VALUES (?, ?, 'a', 'b', ?, ?, 0, 0, 1, 1)`
+            )
+            .run(tagId, source, mediaId, atMs);
+
+    it("tells chosen from a video, chosen from a photo and not chosen apart", () => {
+        const video = tagged("performer", "Video", null);
+        const purged = tagged("performer", "Purged video", null);
+        const photo = tagged("performer", "Photo", null);
+        const automatic = tagged("performer", "Automatic", null);
+
+        tagged("performer", "None", null);
+        give(video, "user", MEDIA, 1_000);
+        // A chosen picture wins over an automatic one.
+        give(video, "auto", null, null);
+        give(purged, "user", null, 1_000);
+        give(photo, "user", null, null);
+        give(automatic, "auto", MEDIA, 1_000);
+
+        expect(browseBy("video")).toEqual(["Purged video", "Video"]);
+        expect(browseBy("photo")).toEqual(["Photo"]);
+        expect(browseBy("auto")).toEqual(["Automatic", "None"]);
+        expect(browseBy()).toHaveLength(5);
+    });
+});
