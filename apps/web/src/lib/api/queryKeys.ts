@@ -81,6 +81,9 @@ export const queryKeys = {
     /** The rooms an administrator has left on (§21 "Turning a room off"). The household's. */
     rooms: () => ["rooms"],
 
+    /** This room's search engines for a tag (§6 "Searching the web for a tag"). */
+    webSearches: () => ["webSearches"],
+
     // --- The library, as a reader sees it ---
     library: {
         /** Enabled roots, ordered by name: the sidebar, the room and the cellar's switcher. */

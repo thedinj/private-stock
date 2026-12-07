@@ -3559,6 +3559,24 @@ One request (`/api/tags/:id/peek`) carries all of it, run off the thread (§20).
   pair, and keyword rows. Library tiles would need tag ids in the tile payload. The item page's
   tag cards already have their own menu. Each place is a separate decision.
 
+### Searching the web for a tag
+
+**A tag's name, or any of its aliases, can be looked up on a search site** (decided 2026-12-07). The
+menu is on the tag's page (`w`, then a digit), its peek card, and the tag's menu on an item.
+
+- **Links, not requests.** The server never contacts a site. `webSearchUrl` fills in the one
+  placeholder of an engine's URL and the browser opens it: `{name}`, `{slug}` (`jane-doe`, for a
+  site with a page per name) or `{any}` (`"Jane Doe" OR "J. Doe"`).
+- **The engines are the household's, and an administrator's to change.** A `Setting`, not a list
+  per person, edited on Tags › Manage beside what it configures (§12b). Google and Google Images
+  until somebody saves a list; a list saved empty stays empty.
+- **Each engine names its rooms and its facets.** The room is filtered on the server, so one room's
+  sites are never sent to a tab in another.
+- **The URL is checked because it becomes everybody's link**: http or https, exactly one
+  placeholder, and none in the host, so a tag's name never chooses the site.
+- **"Open all" is for a mouse, and opens engines, never engines × aliases.** A browser allows one
+  tab per click until pop-ups are allowed for the site; the menu says so when tabs are blocked.
+
 ### A tag's picture
 
 **A tag can have a picture of its own** (decided 2026-10-07). This was deferred at first, on the

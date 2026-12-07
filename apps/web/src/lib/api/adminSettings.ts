@@ -37,6 +37,7 @@ export const useSaveAdminSettings = () => {
             }),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: queryKeys.admin.settings() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.webSearches() });
             // Enabling a stage, changing the scan schedule or the quiet hours all change what
             // the Activity tab has to say (§7b).
             invalidateProcessing(queryClient);

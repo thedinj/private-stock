@@ -39,6 +39,7 @@ import { RatingHistogram } from "./RatingHistogram";
 import { TagPictureInset } from "./TagPictureInset";
 import { TagPicturePicker } from "./TagPicturePicker";
 import { TagRowActions } from "./TagRowActions";
+import { useWebSearchAvailable, WebSearchButton, WebSearchSheet } from "./WebSearch";
 import classes from "./TagProfile.module.scss";
 
 /**
@@ -70,6 +71,10 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const { data, error, isLoading, refetch } = useTagProfile(tagId, seed);
     const heart = useTagFavorite(tagId, data?.favorite ?? false);
     const [choosingPicture, setChoosingPicture] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const hasEngines = useWebSearchAvailable(data?.tag.kind);
+    /** An administrator keeps the way in when there are no engines: it leads to adding one. */
+    const searchable = data !== undefined && (hasEngines || hasScope("admin"));
     const [done, setDone] = useState<string | null>(null);
     const playFromTop = usePlayFromTop();
     /** The scss's phone: the picture over the name, and the row of actions kept to one line. */
@@ -79,7 +84,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const loaded = data !== undefined;
 
     /**
-     * h for heart, as on an item's page. An effect because a key binding is a subscription to
+     * h for heart, as on an item's page, and w for the web. An effect because a key binding is a subscription to
      * the window, not a fetch; it steps aside for typing -- a rename dialogue opened from the
      * menu is a text box -- and for a held key, which would otherwise flicker the mark.
      */
@@ -90,13 +95,22 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
 
         const listener = (event: KeyboardEvent) => {
             if (
-                event.key !== "h" ||
+                (event.key !== "h" && event.key !== "w") ||
                 event.repeat ||
                 event.ctrlKey ||
                 event.metaKey ||
                 event.altKey ||
                 isTypingTarget(event.target)
             ) {
+                return;
+            }
+
+            if (event.key === "w") {
+                // Not over a dialogue, which the search would open on top of.
+                if (!searchable || document.querySelector('[aria-modal="true"]')) return;
+
+                event.preventDefault();
+                setSearching(true);
                 return;
             }
 
@@ -107,7 +121,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
         window.addEventListener("keydown", listener);
 
         return () => window.removeEventListener("keydown", listener);
-    }, [loaded, toggle]);
+    }, [loaded, toggle, searchable]);
 
     /**
      * Back to the list as it was left, not its plain address (§14b): the search, sort and
@@ -317,6 +331,13 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                                     Organise
                                 </Button>
                             )}
+                            {searchable && !touch && (
+                                <WebSearchButton
+                                    subject={tag}
+                                    opened={searching}
+                                    onChange={setSearching}
+                                />
+                            )}
                             <TagRowActions
                                 tag={{ ...tag, mediaCount: total }}
                                 scope={scope}
@@ -333,15 +354,23 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                                         : () => setChoosingPicture(true)
                                 }
                                 leading={
-                                    !organises && (
-                                        <Menu.Item
-                                            component={Link}
-                                            href={untaggedMentionsHref(tag.id)}
-                                            prefetch={false}
-                                        >
-                                            Find untagged
-                                        </Menu.Item>
-                                    )
+                                    <>
+                                        {!organises && (
+                                            <Menu.Item
+                                                component={Link}
+                                                href={untaggedMentionsHref(tag.id)}
+                                                prefetch={false}
+                                            >
+                                                Find untagged
+                                            </Menu.Item>
+                                        )}
+                                        {/* Behind the menu on a phone, whose row is one line. */}
+                                        {searchable && touch && (
+                                            <Menu.Item onClick={() => setSearching(true)}>
+                                                Search the web…
+                                            </Menu.Item>
+                                        )}
+                                    </>
                                 }
                                 libraryLink={false}
                                 touch={touch}
@@ -351,6 +380,10 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                     </Box>
                 </Box>
             </Box>
+
+            {touch && searching && (
+                <WebSearchSheet subject={tag} onClose={() => setSearching(false)} />
+            )}
 
             {/* The one place a picture is chosen (§6 "A tag's picture"): their faces, their
                 photos or their videos, largest first, or the stand-in, kept. */}

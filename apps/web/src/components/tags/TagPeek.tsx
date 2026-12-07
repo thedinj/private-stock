@@ -14,6 +14,7 @@ import { today } from "@/lib/useTagSeed";
 
 import { RatingHistogram } from "./RatingHistogram";
 import { TagKindGlyph } from "./TagKindGlyph";
+import { useWebSearchAvailable, WebSearchDialog } from "./WebSearch";
 import classes from "./TagPeek.module.scss";
 
 /**
@@ -50,6 +51,7 @@ export const TagPeek: React.FC<TagPeekProps> = ({ tagId, children }) => {
     const [opened, setOpened] = useState(false);
     // Asked for once the pointer arrives, and kept: a second hover reads the cache.
     const [wanted, setWanted] = useState(false);
+    const [searching, setSearching] = useState(false);
     const openTimer = useRef<number | undefined>(undefined);
     const closeTimer = useRef<number | undefined>(undefined);
     const pressTimer = useRef<number | undefined>(undefined);
@@ -130,46 +132,56 @@ export const TagPeek: React.FC<TagPeekProps> = ({ tagId, children }) => {
         };
 
     return (
-        <Popover
-            opened={opened}
-            onChange={setOpened}
-            position="bottom-start"
-            shadow="md"
-            withinPortal
-            width={320}
-            offset={6}
-            middlewares={{ flip: true, shift: { padding: 8 } }}
-        >
-            <Popover.Target>
-                {cloneElement(children, {
-                    onPointerEnter: withChild(childProps.onPointerEnter, onPointerEnter),
-                    onPointerLeave: withChild(childProps.onPointerLeave, onPointerLeave),
-                    onPointerDown: withChild(childProps.onPointerDown, onPointerDown),
-                    onPointerUp: withChild(childProps.onPointerUp, endPress),
-                    onPointerCancel: withChild(childProps.onPointerCancel, endPress),
-                    onClickCapture: withChild(childProps.onClickCapture, onClickCapture),
-                    onContextMenu: withChild(childProps.onContextMenu, onContextMenu),
-                    className: [childProps.className, classes.target].filter(Boolean).join(" "),
-                })}
-            </Popover.Target>
-            <Popover.Dropdown
-                className={classes.card}
-                onPointerEnter={(event: React.PointerEvent) => {
-                    if (event.pointerType === "mouse") stay();
-                }}
-                onPointerLeave={onPointerLeave}
+        <>
+            <Popover
+                opened={opened}
+                onChange={setOpened}
+                position="bottom-start"
+                shadow="md"
+                withinPortal
+                width={320}
+                offset={6}
+                middlewares={{ flip: true, shift: { padding: 8 } }}
             >
-                {data ? (
-                    <PeekBody peek={data} />
-                ) : isError ? (
-                    <Text size="sm" c="dimmed">
-                        Couldn&apos;t load this one.
-                    </Text>
-                ) : (
-                    <PeekSkeleton />
-                )}
-            </Popover.Dropdown>
-        </Popover>
+                <Popover.Target>
+                    {cloneElement(children, {
+                        onPointerEnter: withChild(childProps.onPointerEnter, onPointerEnter),
+                        onPointerLeave: withChild(childProps.onPointerLeave, onPointerLeave),
+                        onPointerDown: withChild(childProps.onPointerDown, onPointerDown),
+                        onPointerUp: withChild(childProps.onPointerUp, endPress),
+                        onPointerCancel: withChild(childProps.onPointerCancel, endPress),
+                        onClickCapture: withChild(childProps.onClickCapture, onClickCapture),
+                        onContextMenu: withChild(childProps.onContextMenu, onContextMenu),
+                        className: [childProps.className, classes.target].filter(Boolean).join(" "),
+                    })}
+                </Popover.Target>
+                <Popover.Dropdown
+                    className={classes.card}
+                    onPointerEnter={(event: React.PointerEvent) => {
+                        if (event.pointerType === "mouse") stay();
+                    }}
+                    onPointerLeave={onPointerLeave}
+                >
+                    {data ? (
+                        <PeekBody
+                            peek={data}
+                            onSearch={() => {
+                                setOpened(false);
+                                setSearching(true);
+                            }}
+                        />
+                    ) : isError ? (
+                        <Text size="sm" c="dimmed">
+                            Couldn&apos;t load this one.
+                        </Text>
+                    ) : (
+                        <PeekSkeleton />
+                    )}
+                </Popover.Dropdown>
+            </Popover>
+            {/* Out here rather than in the card, which goes as soon as the pointer leaves it. */}
+            {searching && <WebSearchDialog tagId={tagId} onClose={() => setSearching(false)} />}
+        </>
     );
 };
 
@@ -198,10 +210,11 @@ const counts = (peek: TagPeekData): string =>
         .map(([count, one, many]) => `${number(count as number)} ${count === 1 ? one : many}`)
         .join(" · ");
 
-const PeekBody: React.FC<{ peek: TagPeekData }> = ({ peek }) => {
+const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek, onSearch }) => {
     const { tag, ratings, strip } = peek;
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, peek.favorite);
     const aliases = tag.aliases ?? [];
+    const searchable = useWebSearchAvailable(tag.kind);
     const performer = tag.kind === "performer";
     const page = `/tags/${encodeURIComponent(tag.id)}`;
     const { mine, room } = ratings;
@@ -321,6 +334,11 @@ const PeekBody: React.FC<{ peek: TagPeekData }> = ({ peek }) => {
                 <Anchor component={Link} href={library(peek)} prefetch={false} size="sm">
                     Show in library
                 </Anchor>
+                {searchable && (
+                    <Anchor component="button" type="button" size="sm" onClick={onSearch}>
+                        Search the web
+                    </Anchor>
+                )}
                 <Anchor component={Link} href={page} prefetch={false} size="sm">
                     {performer ? "Their page" : "Tag page"} →
                 </Anchor>

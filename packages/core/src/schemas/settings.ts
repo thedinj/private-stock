@@ -7,6 +7,7 @@ import { scanSettingsSchema } from "./media.js";
 import { STAGES, type StageDefinition, type StageMode } from "../stages.js";
 import { throttleSettingsSchema } from "../throttle.js";
 import { transcodeSettingsSchema } from "../transcode.js";
+import { webSearchListSchema } from "../webSearch.js";
 import { trashSettingsSchema } from "./trash.js";
 
 /**
@@ -50,6 +51,8 @@ export const SETTING_KEYS = {
      * off rather than the ones that are on, so a room added in code arrives on.
      */
     roomsOff: "rooms.off",
+    /** The sites a tag can be searched for on (§6). Saved from Tags › Manage. */
+    webSearches: "webSearches",
 } as const;
 
 /** The rooms that are on, in `domainKinds` order (§21 "Turning a room off"). Anyone may read it. */
@@ -196,6 +199,8 @@ export const adminSettingsSchema = z.object({
      * in a patch that never mentioned it, and saving any other card would switch this off.
      */
     playbackCheck: z.boolean(),
+    /** The sites a tag can be searched for on (§6). No `.default()`, for the reason above. */
+    webSearches: webSearchListSchema,
 });
 export type AdminSettings = z.infer<typeof adminSettingsSchema>;
 

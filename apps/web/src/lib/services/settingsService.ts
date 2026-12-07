@@ -5,6 +5,7 @@ import {
     ValidationError,
     DEFAULT_HOME_LAYOUT,
     DEFAULT_TRASH_SETTINGS,
+    DEFAULT_WEB_SEARCHES,
     SETTING_KEYS,
     adminSettingsPatchSchema,
     findStage,
@@ -19,8 +20,11 @@ import {
     throttleSettingsSchema,
     transcodeSettingsSchema,
     trashSettingsSchema,
+    webSearchListSchema,
     type AdminSettings,
     type AdminSettingsPatch,
+    type DomainKind,
+    type WebSearchEngine,
 } from "@private-stock/core";
 import { jobRepo, settingRepo } from "@private-stock/db";
 
@@ -70,6 +74,14 @@ export const loadProcessingPause = (): ProcessingPause =>
 export const playbackCheckEnabled = (): boolean =>
     read(SETTING_KEYS.playbackCheck, z.boolean(), false);
 
+/** An empty list is a decision and stays empty; only a list never saved gives the defaults. */
+const loadWebSearches = (): WebSearchEngine[] =>
+    read(SETTING_KEYS.webSearches, webSearchListSchema, DEFAULT_WEB_SEARCHES);
+
+/** One room's search engines (§6), so that one room's sites are never sent to another's screen. */
+export const webSearchesFor = (domain: DomainKind): WebSearchEngine[] =>
+    loadWebSearches().filter((engine) => engine.rooms.includes(domain));
+
 export const loadAdminSettings = (): AdminSettings => ({
     scan: {
         intervalMinutes: settingRepo.get(SETTING_KEYS.scanInterval, 60 * 24),
@@ -97,6 +109,7 @@ export const loadAdminSettings = (): AdminSettings => ({
     homeLayout: read(SETTING_KEYS.homeLayout, homeLayoutSchema, DEFAULT_HOME_LAYOUT),
     pause: loadProcessingPause(),
     playbackCheck: playbackCheckEnabled(),
+    webSearches: loadWebSearches(),
 });
 
 /**
@@ -228,6 +241,10 @@ export const saveAdminSettings = (patch: AdminSettingsPatch, scopes: string[]): 
 
     if (validated.playbackCheck !== undefined) {
         settingRepo.set(SETTING_KEYS.playbackCheck, validated.playbackCheck);
+    }
+
+    if (validated.webSearches) {
+        settingRepo.set(SETTING_KEYS.webSearches, validated.webSearches);
     }
 
     // The policy, the quiet hours and the pause are all on the processing view.

@@ -10,6 +10,7 @@ import { useFacetKinds, useTagBatches, useUndoBatch } from "@/lib/api/tags";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { VocabularyTable } from "@/components/tags/VocabularyTable";
+import { WebSearchesCard } from "@/components/tags/WebSearchesCard";
 import { PagePlate } from "@/components/shell/PagePlate";
 
 /**
@@ -88,6 +89,9 @@ const ManageTagsPage: React.FC = () => {
                         {done}
                     </Alert>
                 )}
+
+                {/* First, so that "Edit engines…" lands on it whatever the tables below load. */}
+                {curator && <WebSearchesCard />}
 
                 {sections.map((kind) => (
                     <Card key={kind} p="md">

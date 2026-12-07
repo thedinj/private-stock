@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SETTING_KEYS, transcodeEnabled, transcodeSettingsSchema } from "@private-stock/core";
+import {
+    AuthorizationError,
+    DEFAULT_WEB_SEARCHES,
+    SETTING_KEYS,
+    transcodeEnabled,
+    transcodeSettingsSchema,
+    type WebSearchEngine,
+} from "@private-stock/core";
 
 /**
  * The settings service (§12b).
@@ -37,7 +44,7 @@ vi.mock("@private-stock/db", () => ({
     },
 }));
 
-const { loadAdminSettings, saveAdminSettings } = await import("./settingsService");
+const { loadAdminSettings, saveAdminSettings, webSearchesFor } = await import("./settingsService");
 
 beforeEach(() => {
     store.clear();
@@ -186,5 +193,49 @@ describe("switching transcoding off", () => {
         ]);
 
         expect(queue.enqueued).toEqual([]);
+    });
+});
+
+describe("web searches", () => {
+    const engine = (name: string, rooms: WebSearchEngine["rooms"]): WebSearchEngine => ({
+        name,
+        url: "https://example.test/?q={name}",
+        kinds: ["performer"],
+        rooms,
+    });
+
+    it("starts with the defaults, and keeps a list that was emptied empty", () => {
+        expect(webSearchesFor("family")).toEqual(DEFAULT_WEB_SEARCHES);
+
+        saveAdminSettings({ webSearches: [] }, ["admin"]);
+        expect(webSearchesFor("family")).toEqual([]);
+
+        // Another card's save says nothing about this one.
+        saveAdminSettings({ playbackCheck: true }, ["admin"]);
+        expect(webSearchesFor("family")).toEqual([]);
+    });
+
+    it("gives a room only its own engines", () => {
+        const here = engine("Here", ["family"]);
+        const both = engine("Both", ["family", "cellar"]);
+        const there = engine("There", ["cellar"]);
+        saveAdminSettings({ webSearches: [here, both, there] }, ["admin"]);
+
+        expect(webSearchesFor("family")).toEqual([here, both]);
+        expect(webSearchesFor("cellar")).toEqual([both, there]);
+        expect(webSearchesFor("games")).toEqual([]);
+    });
+
+    it("is an administrator's to change, and refuses an address that could run script", () => {
+        expect(() => saveAdminSettings({ webSearches: [] }, ["delete"])).toThrow(
+            AuthorizationError
+        );
+        expect(() =>
+            saveAdminSettings(
+                { webSearches: [{ ...engine("Bad", ["family"]), url: "javascript:{name}" }] },
+                ["admin"]
+            )
+        ).toThrow();
+        expect(store.has(SETTING_KEYS.webSearches)).toBe(false);
     });
 });

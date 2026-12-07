@@ -11,6 +11,7 @@ import { CloseGlyph } from "@/components/media/Glyph";
 
 import { TagKindGlyph } from "./TagKindGlyph";
 import { TagPictureDialog } from "./TagPictureDialog";
+import { useWebSearchAvailable, WebSearchDialog } from "./WebSearch";
 import classes from "./ItemTagChip.module.scss";
 
 /**
@@ -82,6 +83,9 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
     const { name, tagId, pending, source } = chip;
     const [framing, setFraming] = useState<number | null | undefined>(undefined);
 
+    const [searching, setSearching] = useState(false);
+    const searchable = useWebSearchAvailable(kind);
+
     const menu = (target: React.ReactNode) => (
         <Menu position="bottom-start" shadow="md" withinPortal>
             <Menu.Target>{target}</Menu.Target>
@@ -97,6 +101,9 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                 <Menu.Item component={Link} href={`/tags/${encodeURIComponent(tagId ?? "")}`}>
                     Tag page
                 </Menu.Item>
+                {searchable && (
+                    <Menu.Item onClick={() => setSearching(true)}>Search the web…</Menu.Item>
+                )}
                 {moment && kind && (
                     <Menu.Item onClick={() => setFraming(moment.atMs())}>
                         {moment.kind === "video"
@@ -145,7 +152,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
         </UnstyledButton>
     );
 
-    const dialog = moment && kind && tagId && framing !== undefined && (
+    const framer = moment && kind && tagId && framing !== undefined && (
         <TagPictureDialog
             opened
             onClose={() => setFraming(undefined)}
@@ -153,6 +160,15 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
             mediaId={moment.mediaId}
             atMs={framing}
         />
+    );
+
+    const dialog = (
+        <>
+            {framer}
+            {searching && tagId && (
+                <WebSearchDialog tagId={tagId} onClose={() => setSearching(false)} />
+            )}
+        </>
     );
 
     if (picture || face || card) {
