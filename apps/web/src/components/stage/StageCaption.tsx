@@ -24,12 +24,8 @@ import classes from "./StageCaption.module.scss";
  * Only the tags somebody put on the item: a face that has been recognised but not confirmed is a
  * suggestion, and a suggestion drawn over the picture would read as a fact.
  *
- * **The viewer's own rating and heart sit at the end of the title line**, because the number pad
- * and `h` work in full screen and pressing the rating an item already has clears it: without
- * them on screen every press there was made blind. On the title line so they cost a phone no
- * height. All five stars are drawn, the empty ones dim, so four reads as "not five" at a glance;
- * an unrated item draws none, and the heart is drawn only when given. The caption still appears
- * only with the bar -- the press is answered by `StageFlash`, which is enough on its own.
+ * Not the rating or the heart: those are in the bar, where they can be pressed, and the two come
+ * and go together.
  */
 export type StageCaptionContent = {
     title: string;
@@ -39,12 +35,6 @@ export type StageCaptionContent = {
     /** How many more there are than were named: a list row carries only the first two of each. */
     morePerformers?: number;
     moreTags?: number;
-    /**
-     * This viewer's marks, the page's optimistic values so they agree with the flash. Absent
-     * where they cannot be given -- a reel's caption names a clip, not an item to rate.
-     */
-    rating?: number | null;
-    favorite?: boolean;
 };
 
 /** An item's tags, as the caption wants them. Null while they are on their way. */
@@ -57,8 +47,6 @@ export const captionNames = (
     return { performers: names(true), tags: names(false) };
 };
 
-const STARS = [1, 2, 3, 4, 5] as const;
-
 /** Past this, the rest are counted rather than named: a line of forty tags is not read. */
 const TAGS_SHOWN = 6;
 
@@ -68,17 +56,7 @@ export const StageCaption: React.FC<
         /** How many controls stand in the top right corner, for the caption to stop short of. */
         cornerButtons?: number;
     }
-> = ({
-    title,
-    performers,
-    tags,
-    morePerformers = 0,
-    moreTags = 0,
-    rating = null,
-    favorite = false,
-    hidden,
-    cornerButtons = 0,
-}) => {
+> = ({ title, performers, tags, morePerformers = 0, moreTags = 0, hidden, cornerButtons = 0 }) => {
     const extra = Math.max(0, tags.length - TAGS_SHOWN) + moreTags;
 
     return (
@@ -92,32 +70,7 @@ export const StageCaption: React.FC<
                 } as React.CSSProperties
             }
         >
-            <div className={classes.titleLine}>
-                <MiddleEllipsis text={title} fw={600} className={classes.title} />
-
-                {(rating !== null || favorite) && (
-                    <span className={classes.marks}>
-                        {rating !== null && (
-                            <span
-                                className={classes.stars}
-                                aria-label={`Rated ${rating} of 5`}
-                                role="img"
-                            >
-                                {STARS.map((star) => (
-                                    <span key={star} data-on={star <= rating || undefined}>
-                                        ★
-                                    </span>
-                                ))}
-                            </span>
-                        )}
-                        {favorite && (
-                            <span className={classes.heart} aria-label="Favourite" role="img">
-                                ♥
-                            </span>
-                        )}
-                    </span>
-                )}
-            </div>
+            <MiddleEllipsis text={title} fw={600} className={classes.title} />
 
             {performers.length > 0 && (
                 <Text size="sm" fw={500} truncate="end" className={classes.people}>

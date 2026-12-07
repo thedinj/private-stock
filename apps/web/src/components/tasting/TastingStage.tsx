@@ -1095,7 +1095,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                 <TastingControls
                     hidden={idle}
                     caption={
-                        current && shown
+                        current
                             ? {
                                   title: current.item.title,
                                   performers: [
@@ -1108,8 +1108,6 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                                       current.item.performerCount - current.item.performers.length,
                                   tags: current.item.tags.map((tag) => tag.name),
                                   moreTags: current.item.tagCount - current.item.tags.length,
-                                  rating: shown.rating,
-                                  favorite: shown.favorite,
                               }
                             : null
                     }

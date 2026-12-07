@@ -1440,8 +1440,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             caption={{
                                 title: data.title,
                                 ...captionNames(data.tags),
-                                rating: shownRating,
-                                favorite: shownFavorite,
                             }}
                         />
                     ) : (
@@ -1467,8 +1465,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             caption={{
                                 title: data.title,
                                 ...captionNames(data.tags),
-                                rating: shownRating,
-                                favorite: shownFavorite,
                             }}
                         />
                     )}
