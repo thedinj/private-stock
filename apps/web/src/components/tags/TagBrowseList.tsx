@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Box, Button, Center, Group, Loader, Stack, Text, Title } from "@mantine/core";
 
-import type { TagBrowsePicture, TagBrowseSort, TagScope } from "@private-stock/core";
+import type { TagBrowseHas, TagBrowsePicture, TagBrowseSort, TagScope } from "@private-stock/core";
 
 import type { BrowseLayout } from "@/components/browse/RowsTilesSwitch";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -22,6 +22,12 @@ import tileClasses from "./TagTile.module.scss";
  * observer where there is none, and is also simply there for anybody who would rather click.
  */
 
+const NOTHING_HAS: Record<TagBrowseHas, string> = {
+    both: "Nothing here has both videos and photos.",
+    video: "Nothing here has only videos.",
+    photo: "Nothing here has only photos.",
+};
+
 interface TagBrowseListProps {
     kind: string;
     scope: TagScope;
@@ -31,6 +37,8 @@ interface TagBrowseListProps {
     favorite: boolean;
     /** Only tags whose picture came this way. */
     picture: TagBrowsePicture | undefined;
+    /** Only tags on these kinds of item. */
+    has: TagBrowseHas | undefined;
     layout: BrowseLayout;
     seed: number;
     curator: boolean;
@@ -48,6 +56,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     sort,
     favorite,
     picture,
+    has,
     layout,
     seed,
     curator,
@@ -63,6 +72,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
         seed,
         favorite,
         picture,
+        has,
     });
     const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
     const sentinel = useRef<HTMLDivElement>(null);
@@ -128,11 +138,15 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                 <Text size="sm" c="dimmed" py="md">
                     {search
                         ? "Nothing by that name."
-                        : picture
-                          ? "Nothing here has that kind of picture."
-                          : favorite
-                            ? "No favourites here yet. Tap ♡ beside a name to add one."
-                            : empty}
+                        : [favorite, picture, has].filter(Boolean).length > 1
+                          ? "Nothing here matches these filters."
+                          : has
+                            ? NOTHING_HAS[has]
+                            : picture
+                              ? "Nothing here has that kind of picture."
+                              : favorite
+                                ? "No favourites here yet. Tap ♡ beside a name to add one."
+                                : empty}
                 </Text>
             ) : layout === "tiles" ? (
                 // The names for the last search or sort stay up and settle while the next

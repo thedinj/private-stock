@@ -10,6 +10,7 @@ import {
     tagNamePatterns,
     ValidationError,
     type DomainKind,
+    type TagBrowseHas,
     type TagBrowsePicture,
 } from "@private-stock/core";
 
@@ -1279,6 +1280,8 @@ export interface BrowseOptions {
     favorite?: boolean;
     /** Only tags whose picture somebody chose from a video or a photo, or nobody chose. */
     picture?: TagBrowsePicture;
+    /** Only tags on both videos and photos, or on just one of them. */
+    has?: TagBrowseHas;
     limit: number;
     offset: number;
 }
@@ -1304,6 +1307,16 @@ const PICTURE_CONDITION: Record<TagBrowsePicture, string> = {
     video: chosenPicture("video"),
     photo: chosenPicture("image"),
     auto: `NOT ${chosenPicture()}`,
+};
+
+/**
+ * On the counts the row itself shows, so the filter and the row cannot disagree. A tag only clips
+ * carry has no item counts; its NULLs fail all three, which is meant: clips count as neither.
+ */
+const HAS_CONDITION: Record<TagBrowseHas, string> = {
+    both: `media."v" > 0 AND media."i" > 0`,
+    video: `media."v" > 0 AND media."i" = 0`,
+    photo: `media."v" = 0 AND media."i" > 0`,
 };
 
 /**
@@ -1408,6 +1421,10 @@ export const browseTags = (
 
     if (options.picture) {
         where.push(PICTURE_CONDITION[options.picture]);
+    }
+
+    if (options.has) {
+        where.push(HAS_CONDITION[options.has]);
     }
 
     if (options.search) {

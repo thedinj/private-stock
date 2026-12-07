@@ -262,9 +262,10 @@ describe("the library's query, read by clips and stills", () => {
 });
 
 describe("the tag lists, with your clips counted", () => {
-    const browse = (viewerId: string) =>
+    const browse = (viewerId: string, has?: "both" | "video" | "photo") =>
         tagRepo.browseTags("cellar", null, {
             kind: "tag",
+            has,
             sort: "count",
             viewerId,
             rootIds: [ROOT],
@@ -283,6 +284,11 @@ describe("the tag lists, with your clips counted", () => {
             ["pool", 1, 0],
             ["jumping", 0, 1],
         ]);
+
+        // Clips are neither videos nor photos to the filter.
+        expect(browse(USER, "video").map((row) => row.name)).toEqual(["pool"]);
+        expect(browse(USER, "both")).toEqual([]);
+        expect(browse(USER, "photo")).toEqual([]);
     });
 
     it("never counts somebody else's clips", () => {

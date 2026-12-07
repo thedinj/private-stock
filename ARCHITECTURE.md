@@ -3460,9 +3460,10 @@ the first one a table of names with a count column.
   (`BrowseToolbar`) in one order — which shelf if there is a choice, search, order, Rows/Tiles,
   filters — pinned under the header on a wide screen as the library's working row is, and one
   row (`FilmstripRow`) for a tag, a companion, a view and a playlist.
-- **The filters fold away** (2026-12-07) behind a button that counts the ones on. There are two:
-  Favourites only, and whose choice the picture is -- chosen from a video, chosen from a photo, or
-  automatic, which is the list of tags still worth choosing a picture for. "Automatic" includes a
+- **The filters fold away** (2026-12-07) behind a button that counts the ones on. There are three:
+  Favourites only; which kinds of item the tag is on -- videos and photos, only videos, only photos,
+  by the counts on its row, so clips count as neither; and whose choice the picture is --
+  chosen from a video, chosen from a photo, or automatic, which is the list of tags still worth choosing a picture for. "Automatic" includes a
   tag with only a stand-in, and one whose chosen picture's item the viewer cannot see. Open on
   arrival if the address has one on.
 - **Only tags that carry something.** An unused tag has nothing to show and belongs to Manage.

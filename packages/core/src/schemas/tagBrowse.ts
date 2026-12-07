@@ -23,6 +23,13 @@ export const tagBrowsePictureSchema = z.enum(["video", "photo", "auto"]);
 export type TagBrowsePicture = z.infer<typeof tagBrowsePictureSchema>;
 
 /**
+ * Which kinds of item a tag is on: videos and photos, or one and not the other. Clips are neither
+ * (§6 "Tags").
+ */
+export const tagBrowseHasSchema = z.enum(["both", "video", "photo"]);
+export type TagBrowseHas = z.infer<typeof tagBrowseHasSchema>;
+
+/**
  * How many rows a browse page holds.
  *
  * Small on purpose: each row carries a filmstrip, so a page is thirty tags and a few hundred
@@ -43,6 +50,8 @@ export const tagBrowseQuerySchema = z.object({
     favorite: z.coerce.boolean().optional(),
     /** Only tags whose picture came this way. */
     picture: tagBrowsePictureSchema.optional(),
+    /** Only tags on these kinds of item. */
+    has: tagBrowseHasSchema.optional(),
     /**
      * Which thumbnails each row shows.
      *

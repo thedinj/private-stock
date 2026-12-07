@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Alert, Button, Group, SegmentedControl, Select, Stack, Switch, Text } from "@mantine/core";
 
 import {
+    tagBrowseHasSchema,
     tagBrowsePictureSchema,
     tagBrowseSortSchema,
     type TagBrowseSort,
@@ -84,6 +85,52 @@ const PICTURE_CHOICES = [
     { value: "auto", label: "Automatic" },
 ] satisfies { value: (typeof PICTURES)[number]; label: string }[];
 
+/** Which kinds of item a tag is on; clips count as neither (§6 "Tags"). */
+const HAS = ["any", ...tagBrowseHasSchema.options] as const;
+const HAS_CHOICES = [
+    { value: "any", label: "Any" },
+    { value: "both", label: "Videos and photos" },
+    { value: "video", label: "Only videos" },
+    { value: "photo", label: "Only photos" },
+] satisfies { value: (typeof HAS)[number]; label: string }[];
+
+/**
+ * A labelled choice among the filters: segments where there is room, and a dropdown on a phone,
+ * which four labels do not fit across.
+ */
+interface FilterChoiceProps {
+    label: string;
+    value: string;
+    onChange: (value: string | null) => void;
+    data: { value: string; label: string }[];
+    wide: boolean;
+}
+
+const FilterChoice: React.FC<FilterChoiceProps> = ({ label, value, onChange, data, wide }) =>
+    wide ? (
+        <Group gap="xs">
+            <Text size="sm">{label}</Text>
+            <SegmentedControl
+                value={value}
+                onChange={onChange}
+                data={data}
+                aria-label={label}
+                color="brass"
+                size="sm"
+            />
+        </Group>
+    ) : (
+        <Select
+            label={label}
+            value={value}
+            onChange={onChange}
+            data={data}
+            allowDeselect={false}
+            w="100%"
+            styles={{ input: { height: BROWSE_TOUCH_HEIGHT } }}
+        />
+    );
+
 /**
  * The search and sort, in the address (§14b), beside the `seed` that `useTagSeed` already keeps
  * there. Held in component state, opening a performer and coming back lost both, and the list
@@ -100,6 +147,7 @@ const browseFields = {
     favorite: flagField("favorite"),
     /** Which pictures somebody chose, and which still need choosing. */
     picture: enumField("picture", PICTURES, "any"),
+    has: enumField("has", HAS, "any"),
     /**
      * Rows show a tag's range, tiles its face. Rows by default: a facet of hundreds scans
      * down a list faster than across a wall of cards (§6 "Tags").
@@ -134,7 +182,10 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const picture = view.picture === "any" ? undefined : view.picture;
     const applyPicture = (value: string | null) =>
         apply({ picture: PICTURES.find((choice) => choice === value) ?? "any" });
-    const filterCount = (view.favorite ? 1 : 0) + (picture ? 1 : 0);
+    const has = view.has === "any" ? undefined : view.has;
+    const applyHas = (value: string | null) =>
+        apply({ has: HAS.find((choice) => choice === value) ?? "any" });
+    const filterCount = [view.favorite, picture, has].filter(Boolean).length;
     // Folded away unless the address arrived with one on: a list narrowed by something out of
     // sight reads as a list with things missing.
     const [filtersOpen, setFiltersOpen] = useState(filterCount > 0);
@@ -212,30 +263,20 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                                 See their items
                             </Button>
                         )}
-                        {/* Four labels do not fit across a phone. */}
-                        {wide ? (
-                            <Group gap="xs">
-                                <Text size="sm">Picture</Text>
-                                <SegmentedControl
-                                    value={view.picture}
-                                    onChange={applyPicture}
-                                    data={PICTURE_CHOICES}
-                                    aria-label="Picture"
-                                    color="brass"
-                                    size="sm"
-                                />
-                            </Group>
-                        ) : (
-                            <Select
-                                label="Picture"
-                                value={view.picture}
-                                onChange={applyPicture}
-                                data={PICTURE_CHOICES}
-                                allowDeselect={false}
-                                w="100%"
-                                styles={{ input: { height: BROWSE_TOUCH_HEIGHT } }}
-                            />
-                        )}
+                        <FilterChoice
+                            label="Has"
+                            value={view.has}
+                            onChange={applyHas}
+                            data={HAS_CHOICES}
+                            wide={wide}
+                        />
+                        <FilterChoice
+                            label="Picture"
+                            value={view.picture}
+                            onChange={applyPicture}
+                            data={PICTURE_CHOICES}
+                            wide={wide}
+                        />
                     </Group>
                 )}
             </BrowseToolbar>
@@ -258,6 +299,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         sort={sort}
                         favorite={view.favorite}
                         picture={picture}
+                        has={has}
                         layout={layout}
                         seed={seed}
                         // Your own vocabulary is always yours to curate; the library's is the

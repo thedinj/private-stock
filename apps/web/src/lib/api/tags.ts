@@ -14,6 +14,7 @@ import {
 import type {
     FacetKindsResponse,
     SetTagPictureInput,
+    TagBrowseHas,
     TagBrowsePicture,
     TagBrowseResponse,
     TagBrowseSort,
@@ -197,6 +198,8 @@ export interface TagBrowseFilters {
     favorite?: boolean;
     /** Only tags whose picture came this way. */
     picture?: TagBrowsePicture;
+    /** Only tags on these kinds of item. */
+    has?: TagBrowseHas;
 }
 
 /**
@@ -216,6 +219,7 @@ export const useTagBrowse = (filters: TagBrowseFilters) => {
     if (filters.search) params.set("search", filters.search);
     if (filters.favorite) params.set("favorite", "1");
     if (filters.picture) params.set("picture", filters.picture);
+    if (filters.has) params.set("has", filters.has);
 
     return useInfiniteQuery({
         queryKey: queryKeys.tags.browse(filters.kind, filters.scope, params.toString()),

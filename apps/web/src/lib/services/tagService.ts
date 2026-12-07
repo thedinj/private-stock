@@ -1004,6 +1004,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         rootIds: auth.accessibleRootIds,
         favorite: query.favorite,
         picture: query.picture,
+        has: query.has,
         limit: TAG_BROWSE_PAGE_SIZE,
         offset: query.page * TAG_BROWSE_PAGE_SIZE,
     });

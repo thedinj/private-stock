@@ -618,6 +618,31 @@ describe("browsing a facet", () => {
         ]);
     });
 
+    it("narrows to tags on both kinds of item, or on just one", () => {
+        const make = (name: string, ...media: string[]) => {
+            const id = tagRepo.ensureTag("cellar", "performer", name, null);
+
+            media.forEach((mediaId) => tag(id, mediaId));
+        };
+
+        make("Both", MEDIA_A, PHOTO);
+        make("Videos", MEDIA_A);
+        // The video cannot be seen, so it does not count.
+        make("Photos", PHOTO, TRASHED);
+
+        const names = (has: tagRepo.BrowseOptions["has"]) => {
+            const { rows, total } = browse(null, { has });
+
+            expect(total).toBe(rows.length);
+
+            return rows.map((row) => row.name);
+        };
+
+        expect(names("both")).toEqual(["Both"]);
+        expect(names("video")).toEqual(["Videos"]);
+        expect(names("photo")).toEqual(["Photos"]);
+    });
+
     it("leaves out tags nothing visible carries", () => {
         const unused = tagRepo.ensureTag("cellar", "performer", "Nobody", null);
         const gone = tagRepo.ensureTag("cellar", "performer", "Only trashed", null);
