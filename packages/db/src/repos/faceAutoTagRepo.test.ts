@@ -30,12 +30,13 @@ const item = (
         second?: number;
         moments?: number;
         legible?: boolean;
-    }[]
+    }[],
+    kind: "video" | "image" = "video"
 ) => {
     db.prepare(
         `INSERT INTO "Media" ("id", "kind", "title", "listable", "listRootId", "updatedAt")
-         VALUES (?, 'video', ?, 1, 'root', CURRENT_TIMESTAMP)`
-    ).run(id, id);
+         VALUES (?, ?, ?, 1, 'root', CURRENT_TIMESTAMP)`
+    ).run(id, kind, id);
 
     let index = 0;
 
@@ -136,7 +137,6 @@ describe("tagging by itself", () => {
         item("item", [{ tagId: "jane", score: 0.8 }]);
         item("tagged", [{ tagId: "jane", score: 0.8 }]);
         item("close", [{ tagId: "jane", score: 0.8, second: 0.75 }]);
-        item("small", [{ tagId: "jane", score: 0.8, legible: false }]);
         item("checked", [{ tagId: "jane", score: 0.8 }]);
         db.prepare(
             `INSERT INTO "FaceRefusal" ("faceId", "tagId", "how") VALUES ('seen-1', 'jane', 'shown')`
@@ -153,6 +153,19 @@ describe("tagging by itself", () => {
         repo.decide("checked", "jane", "wrong", "someone");
 
         expect(repo.candidates(0.6, 0.1).map((row) => row.mediaId)).toEqual(["unseen"]);
+    });
+
+    it("needs a face clear enough to show in a photograph, but not in a video", () => {
+        item("film", [{ tagId: "jane", score: 0.8, legible: false }]);
+        item("photo", [{ tagId: "jane", score: 0.8, legible: false, moments: 1 }], "image");
+        item("clear", [{ tagId: "jane", score: 0.8, moments: 1 }], "image");
+
+        expect(
+            repo
+                .candidates(0.6, 0.1)
+                .map((row) => row.mediaId)
+                .sort()
+        ).toEqual(["clear", "film"]);
     });
 
     it("rewrites proposals each run, keeps what was checked, and tallies each rule's own", () => {

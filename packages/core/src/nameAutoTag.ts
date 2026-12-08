@@ -92,6 +92,14 @@ export const nameAutoTags = (facts: NameAutoTagFacts): { tier: NameTier; tags: b
     return { tier, tags: facts.earned >= NAME_EARNED && !facts.refused };
 };
 
+/**
+ * Whether on-screen text tags the performer it names without being asked (§5d "A full name on
+ * screen"): a full name, alone or inside other text. Not a misreading, nor a one-word name: those
+ * are asked about.
+ */
+export const screenNameTags = (pair: { kind: string; matchedText: string }): boolean =>
+    (pair.kind === "exact" || pair.kind === "contains") && nameTier(pair.matchedText) === "strong";
+
 /** One performer as the rule reads them, with who they are. */
 export interface NameAutoTagPerformer extends NameAutoTagFacts {
     tagId: string;

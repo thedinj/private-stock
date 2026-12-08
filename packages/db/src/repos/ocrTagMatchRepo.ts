@@ -1095,6 +1095,47 @@ export const decide = (
     }
 };
 
+/** A pair the app may accept by itself, if its name passes (§5d "A full name on screen"). */
+export interface UntouchedPair {
+    id: string;
+    tagId: string;
+    tagName: string;
+    kind: string;
+    matchedText: string;
+}
+
+/**
+ * Performers' pairs whose string reads as their name, alone or inside other text, with items
+ * waiting, that nobody has decided or taken a decision back on -- where what named them is no
+ * other tag's name in their room, and nobody filed the string under another tag by hand.
+ */
+export const untouchedNames = (): UntouchedPair[] =>
+    db
+        .prepare(
+            `SELECT o."id", o."tagId", g."name" AS "tagName", o."kind", o."matchedText"
+               FROM "OcrTagMatch" o
+               JOIN "Tag" g ON g."id" = o."tagId" AND g."kind" = 'performer' AND g."ownerId" IS NULL
+              WHERE o."state" IS NOT 'rejected' AND o."pendingCount" > 0 AND o."state" IS NULL
+                AND o."decidedAt" IS NULL AND o."kind" IN ('exact', 'contains')
+                AND NOT EXISTS (SELECT 1 FROM "OcrTagMatch" x
+                                  JOIN "Tag" y ON y."id" = x."tagId" AND y."domain" = g."domain"
+                                 WHERE x."textNorm" = o."textNorm" AND x."tagId" <> o."tagId"
+                                   AND (x."kind" = 'manual'
+                                        OR lower(x."matchedText") = lower(o."matchedText")))
+              ORDER BY o."id"`
+        )
+        .all() as UntouchedPair[];
+
+/** Of these items, the ones refused for a performer: somebody said it is not them. */
+export const refusedOf = (tagId: string, mediaIds: string[]): string[] =>
+    db
+        .prepare(
+            `SELECT "mediaId" FROM "ItemRefusal"
+              WHERE "tagId" = ? AND "mediaId" IN (SELECT value FROM json_each(?))`
+        )
+        .pluck()
+        .all(tagId, JSON.stringify(mediaIds)) as string[];
+
 export const addSkips = (matchId: string, mediaIds: string[]): void => {
     const insert = db.prepare(
         `INSERT OR IGNORE INTO "OcrTagMatchSkip" ("matchId", "mediaId") VALUES (?, ?)`
@@ -1105,7 +1146,12 @@ export const addSkips = (matchId: string, mediaIds: string[]): void => {
     }
 };
 
-/** Back to undecided. Returns the pairs reopened, whose counts the caller recounts. */
+/**
+ * Back to undecided. Returns the pairs reopened, whose counts the caller recounts.
+ *
+ * `decidedAt` is stamped rather than cleared: a pair somebody took a decision back on is theirs to
+ * decide, and `untouchedNames` leaves it to them, or the app would accept it again.
+ */
 export const reopen = (matchIds: string[]): string[] =>
     chunks([...new Set(matchIds)]).flatMap(
         (chunk) =>
@@ -1113,7 +1159,7 @@ export const reopen = (matchIds: string[]): string[] =>
                 .prepare(
                     `UPDATE "OcrTagMatch"
                         SET "state" = NULL, "batchId" = NULL, "decidedByUserId" = NULL,
-                            "decidedAt" = NULL
+                            "decidedAt" = CURRENT_TIMESTAMP
                       WHERE "id" IN (${marks(chunk)})
                   RETURNING "id"`
                 )

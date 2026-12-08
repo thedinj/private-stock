@@ -263,12 +263,12 @@ describe("tagging by itself", () => {
 
         expect(autoTags(photo)).toBe(true);
         expect(autoTags({ ...photo, score: 0.49 })).toBe(false);
-        expect(autoTags({ ...photo, anchorItems: 2 })).toBe(false);
+        expect(autoTags({ ...photo, anchorItems: 1 })).toBe(false);
     });
 
     it("needs a reference resting on enough items", () => {
-        expect(autoTags({ ...evidence, anchorItems: 3 })).toBe(true);
-        expect(autoTags({ ...evidence, anchorItems: 2 })).toBe(false);
+        expect(autoTags({ ...evidence, anchorItems: 2 })).toBe(true);
+        expect(autoTags({ ...evidence, anchorItems: 1 })).toBe(false);
     });
 
     it("tags by itself only once enough of its own proposals were checked right, none wrong", () => {

@@ -457,6 +457,36 @@ describe("decisions", () => {
         expect(repo.findById(pair.id)?.state).toBeNull();
     });
 
+    it("are the app's to make only where nobody has made one, and the name is one tag's", () => {
+        const ids = () => repo.untouchedNames().map((pair) => pair.tagId);
+        const [pair] = repo.candidatesFor(["jane doe"], "cellar");
+
+        mediaTextRepo.replaceMachineFindings("m2", [finding("with Jane Doe")]);
+        repo.rematchStrings(["with jane doe"]);
+        expect(
+            repo
+                .untouchedNames()
+                .map((row) => row.kind)
+                .sort()
+        ).toEqual(["contains", "exact"]);
+        db.prepare(`DELETE FROM "OcrTagMatch" WHERE "kind" = 'contains'`).run();
+
+        repo.decide([pair.id], "accepted", USER);
+        expect(ids()).toEqual([]);
+
+        // Taken back: it is a person's question now.
+        repo.reopen([pair.id]);
+        expect(repo.findById(pair.id)?.state).toBeNull();
+        expect(ids()).toEqual([]);
+    });
+
+    it("are not the app's where the same text is another tag's name", () => {
+        addTag("studio", "source", "Jane Doe");
+        repo.rematchStrings(["jane doe"]);
+
+        expect(repo.untouchedNames()).toEqual([]);
+    });
+
     it("go with the tag when it is deleted", () => {
         db.prepare(`DELETE FROM "Tag" WHERE "id" = 'jane'`).run();
 

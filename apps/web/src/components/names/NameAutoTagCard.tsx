@@ -44,8 +44,8 @@ export const NameAutoTagCard: React.FC = () => {
                     description={
                         `A ${performer} named in a file's name, folder, title or its own details is ` +
                         "tagged on it: a full name always, a one-word name once three of its files " +
-                        "are tagged by hand, a short one never. Not from on-screen text, and never " +
-                        "where you said not them. Everything it tags is under Tagged for you, where Wrong takes it back."
+                        "are tagged by hand, a short one never. On-screen text tags only with a " +
+                        "full name. Never where you said not them. Everything it tags is under Tagged for you, where Wrong takes it back."
                     }
                 />
                 <Text size="sm">

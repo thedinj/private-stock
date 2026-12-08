@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { bestNameTier, nameAutoTags, nameTier, pickNameAutoTags } from "./nameAutoTag.js";
+import {
+    bestNameTier,
+    nameAutoTags,
+    nameTier,
+    pickNameAutoTags,
+    screenNameTags,
+} from "./nameAutoTag.js";
 
 /** §5d "Tagging from a name, by itself": which names may tag without anybody pressing anything. */
+
+describe("screenNameTags", () => {
+    it("takes a full name, alone or inside other text, read right", () => {
+        expect(screenNameTags({ kind: "exact", matchedText: "KATE LYNX" })).toBe(true);
+        expect(screenNameTags({ kind: "contains", matchedText: "KATE LYNX" })).toBe(true);
+        expect(screenNameTags({ kind: "near", matchedText: "KATE LYNX" })).toBe(false);
+        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" })).toBe(false);
+    });
+});
 
 describe("nameTier", () => {
     it("reads a name the same whatever separates its words", () => {

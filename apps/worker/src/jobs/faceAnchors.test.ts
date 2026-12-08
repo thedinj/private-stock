@@ -389,14 +389,11 @@ describe("face references", () => {
         item("k3", [2, 2]);
         item("k4", [2, 2]);
         for (const id of ["k1", "k2", "k3", "k4"]) tag("kim", id, 2);
-        state.confirmed = [
-            { tagId: "kim", mediaId: "k1", vectorIndex: 1 },
-            { tagId: "kim", mediaId: "k2", vectorIndex: 1 },
-        ];
+        state.confirmed = [{ tagId: "kim", mediaId: "k1", vectorIndex: 1 }];
 
         await runFaceAnchors();
 
-        // Two confirmed items are not enough, and the partner's face is not borrowed to make up.
+        // One confirmed item is not enough, and the partner's face is not borrowed to make up.
         expect([...state.anchors.values()]).toEqual([]);
         expect([...state.appearances.values()].every((p) => p.matchTagId === null)).toBe(true);
     });

@@ -22,12 +22,15 @@ export interface AutoTagCandidate {
 }
 
 /**
- * Every legible person in an untagged item whose best match is a performer at `line` with
+ * Every person in an untagged item whose best match is a performer at `line` with
  * `margin` (§5f "Tagging by itself"), the surest person an item and performer, with what the rule
  * reads: how often they are seen, their score, whether their name is on the item, how many items
  * the reference rests on. Not where the item was refused for them, or a face of the person was
  * confirmed as anybody or refused for them by somebody who saw it, or a person already checked or
  * the app already tagged the pair, or the item carries them.
+ *
+ * A person in a video need not be legible: that is a line for being shown to somebody, and nobody
+ * is asked here (§5f "Too small to ask about"). A photograph's single face still must be.
  */
 export const candidates = (line: number, margin: number): AutoTagCandidate[] =>
     db
@@ -44,7 +47,7 @@ export const candidates = (line: number, margin: number): AutoTagCandidate[] =>
                    FROM "FaceAppearance" a
                    JOIN "FaceAnchor" an ON an."tagId" = a."matchTagId"
                    JOIN "Media" m ON m."id" = a."mediaId" AND m."listable" = 1
-                  WHERE a."legible" = 1 AND a."score" >= :line AND a."score" - a."second" >= :margin
+                  WHERE (a."legible" = 1 OR m."kind" = 'video') AND a."score" >= :line AND a."score" - a."second" >= :margin
                     -- Only a performer of the item's own room (§21). The references are scored
                     -- room by room already; this is the floor under an appearance written before.
                     AND EXISTS (SELECT 1 FROM "Tag" g JOIN "MediaRoot" r ON r."domain" = g."domain"

@@ -625,7 +625,8 @@ The rule (`nameAutoTags`, `packages/core/src/nameAutoTag.ts`), for a library per
 item that names them and neither carries them nor was refused for them:
 
 - **The field**: the filename and its folders, the title, the file's own metadata. **Not
-  on-screen text alone** — OCR misreads, and has its own review.
+  on-screen text alone** — OCR misreads, and has its own review — bar one case ("A full name on
+  screen", below).
 - **The name's shape**, its words split at every separator _and_ at a lower-to-upper case change,
   so "Parker Lee", `parker_lee` and "ParkerLee" are one shape; the strongest of the performer's
   name and aliases decides:
@@ -654,6 +655,15 @@ choice: a performer cannot earn the rule's trust from what the rule tagged. (Tha
 for a filename-parsing stage, §18, that was never built; if it is, it must treat these rows as its
 own.) Photos as well as videos: a name in a photo's filename was as reliable (718 tagged, none
 refused).
+
+**A full name on screen** (2026-12-08, agreed with the owner). Under the same switch, the same job
+accepts an OCR pair by itself where what was read is a performer's full name, or holds it
+(`screenNameTags`: `exact` or `contains`, strong), and that is no other tag's name in the room. 680 pairs had been accepted by
+hand and none rejected. It becomes an ordinary rule (§5d "An accepted pair is a rule"), its tags
+`ocr` under Tagged for you. Items refused for them are left out; a pair whose decision somebody
+took back is never accepted again by itself (`reopen` stamps `decidedAt` rather than clearing it).
+About 13 of the 50 pairs accepted in the month before were such; one-word names, most of the rest,
+and misreadings are still asked about.
 
 **Why under Names, not Faces** (2026-11-30, first built on Faces › Would tag beside the face
 auto-tagger): a name in a file's name is the same kind of evidence as a name read on screen, and
@@ -3029,7 +3039,8 @@ the production library's 12,000 people.
 `FaceAutoTag.rule` 2): a person in a **video**, seen at least `AUTO_TAG_MIN_MOMENTS` (3) times, whose
 faces together match them at `AUTO_TAG_LINE` (0.6) with `AUTO_TAG_MARGIN` (0.1) over anybody else,
 their reference resting on `AUTO_TAG_MIN_ITEMS` (5) items (lowered 2026-12-06 to 2 times, 0.5 and 3
-items — "Leaning in", below); legible; the item not refused for them,
+items — "Leaning in", below — and 2026-12-08 to 2 items); legible (no longer asked of videos — "Too small to ask about",
+below); the item not refused for them,
 and no face of the person confirmed as anybody or refused for them by somebody who saw it. It takes
 in 73% of the people confirmed, and no person refused scored above 0.552. A name never tags here:
 names have their own rule, by the name's shape, since 2026-11-30 (§5d "Tagging from a name, by
@@ -3075,6 +3086,23 @@ Measured three ways on a copy of production, each item left out of every referen
 
 Below the line is Suggestions' band (§5f "Suggestions"). Expected at once: some 225 tags, nearly all
 photos, and about 220 more suggestions.
+
+**Too small to ask about** (2026-12-08, agreed with the owner). Legible is a line for being shown to
+somebody, not for being right (§5f "A person in a video"), yet the rule asked it too, so a person
+too small to show was never tagged however well they matched. A person in a **video** no longer
+needs it. Measured with each item left out of every reference: 465 of 473 such people, at the rule's
+line and margin, were a performer their item carries by something other than a face; the other
+eight are on items that may simply lack the tag, and none had been refused. Some 80 wait, 72 on
+videos with no performer. Photographs still need it: 20 of 21, too few to say.
+
+**A reference may rest on two items** from the same day (`ANCHOR_MIN_ITEMS` and
+`AUTO_TAG_MIN_ITEMS`, both 3 before; agreed with the owner). Simulated by cutting 286 performers to
+two of their items: 3,139 matches at 0.5 or more on items tagged with them other than by a face, 31
+on items a face had tagged, and two unexplained. Some 18 new tags. The face that
+tagged items share is still looked for in three or more (`SHARED_MIN_ITEMS`).
+
+Measured at the same time, and left alone: **a person seen once in a video** (legible: 84 of 98
+at 0.5, not good enough).
 
 - **A new rule earns tagging by itself.** Its proposals go to Would tag as before; it tags by
   itself, with the switch on, only once `AUTO_TAG_TRIAL` (30) of _its own_ proposals were checked

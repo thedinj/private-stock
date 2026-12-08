@@ -372,8 +372,14 @@ export const SHARED_MIN_SHARE = 0.6;
 /** …and the next most shared face is on at most this fraction of what the first is on. */
 export const SHARED_RUNNER_UP = 0.5;
 
-/** A reference needs this many items behind it, so no one video decides who somebody is. */
-export const ANCHOR_MIN_ITEMS = 3;
+/** Tagged items a shared face is looked for in: on two, two people together are both on both. */
+export const SHARED_MIN_ITEMS = 3;
+
+/**
+ * A reference needs this many items behind it, so no one video decides who somebody is. Three
+ * until 2026-12-08: two simulated for 286 performers gave two unexplained matches at 0.5 or more.
+ */
+export const ANCHOR_MIN_ITEMS = 2;
 
 /**
  * How alike a face must be to a performer's reference to be counted as looking like them, and by
@@ -436,7 +442,7 @@ export const sharedFace = (
 ): SharedFace | null => {
     const itemCount = new Set(faces.map((face) => face.mediaId)).size;
 
-    if (itemCount < ANCHOR_MIN_ITEMS) {
+    if (itemCount < SHARED_MIN_ITEMS) {
         return null;
     }
 
@@ -511,11 +517,15 @@ export const sharedFace = (
  * small references 379 of 380 right; and a blind check by the owner of the undecided people in
  * that band, 69 of 70 judged right. Below 0.5 videos began to be wrong (2 of 26), so that is left
  * to Suggestions.
+ *
+ * A video person need not be legible (2026-12-08): too small to ask about is not too small to
+ * match. Leave-one-item-out, 465 of 473 such people were a performer their item carries. And a
+ * reference of two items, the fewest there is (`ANCHOR_MIN_ITEMS`), is enough.
  */
 export const AUTO_TAG_LINE = 0.5;
 export const AUTO_TAG_MARGIN = 0.1;
 export const AUTO_TAG_MIN_MOMENTS = 2;
-export const AUTO_TAG_MIN_ITEMS = 3;
+export const AUTO_TAG_MIN_ITEMS = 2;
 
 /** Which rule proposes now: `FaceAutoTag.rule`, so its own tally is told from the last one's. */
 export const AUTO_TAG_RULE = 2;

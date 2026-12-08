@@ -1,8 +1,15 @@
-import { nameAutoTagSettingSchema, pickNameAutoTags, SETTING_KEYS } from "@private-stock/core";
+import {
+    nameAutoTagSettingSchema,
+    pickNameAutoTags,
+    screenNameTags,
+    SETTING_KEYS,
+} from "@private-stock/core";
 import {
     changeLogRepo,
+    db,
     faceDecisionRepo,
     nameAutoTagRepo,
+    ocrTagMatchRepo,
     searchRepo,
     settingRepo,
     tagBatchRepo,
@@ -23,6 +30,59 @@ import { breathe } from "../eventLoop.js";
  * Runs after every library-wide name match, every hour for what the index stage matched since,
  * and at once when it is turned on.
  */
+
+/** Tags are in the search document, and an open grid is told as an edit tells it. */
+const tagsChanged = (mediaIds: readonly string[], detail: string): void => {
+    searchRepo.requestReindex([...mediaIds]);
+    changeLogRepo.recordMany(
+        mediaIds.map((mediaId) => ({ entity: "media", entityId: mediaId, op: "update", detail }))
+    );
+};
+
+/**
+ * A full name on screen (§5d): where what was read is or holds a performer's full name, accept the
+ * pair as a person would, once. From then on it is an ordinary rule: what it tags is under
+ * Tagged for you, and withdrawing it from Rules leaves it to people. Items refused for them are
+ * left out. Returns the items tagged.
+ */
+const acceptScreenNames = async (byUserId: string): Promise<number> => {
+    let since = Date.now();
+    let tagged = 0;
+
+    for (const pair of ocrTagMatchRepo.untouchedNames().filter(screenNameTags)) {
+        const waiting = ocrTagMatchRepo.pendingMediaIds(pair.id);
+        const refused = new Set(ocrTagMatchRepo.refusedOf(pair.tagId, waiting));
+        const mediaIds = waiting.filter((id) => !refused.has(id));
+
+        db.transaction(() => {
+            ocrTagMatchRepo.addSkips(pair.id, [...refused]);
+
+            // Nobody left to tag: not worth making a rule of.
+            if (mediaIds.length === 0) return;
+
+            const { batchId, assigned } = tagBatchRepo.applyAssignments({
+                userId: byUserId,
+                scope: null,
+                summary: `${pair.tagName} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from their name on screen`,
+                assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: pair.tagId })),
+                source: "ocr",
+            });
+
+            ocrTagMatchRepo.decide([pair.id], "accepted", byUserId, batchId);
+            tagsChanged(mediaIds, "tags:ocr");
+            tagged += assigned;
+        })();
+
+        // Outside the transaction, as every recount is (§5d "Counts").
+        ocrTagMatchRepo.recountPending([
+            pair.id,
+            ...ocrTagMatchRepo.pairsTouching(mediaIds, [pair.tagId]),
+        ]);
+        since = await breathe(since);
+    }
+
+    return tagged;
+};
 
 export const runNameAutoTag = async (): Promise<void> => {
     const setting = nameAutoTagSettingSchema.safeParse(
@@ -52,16 +112,7 @@ export const runNameAutoTag = async (): Promise<void> => {
                     source: "filename",
                 }).assigned;
 
-                // Tags are in the search document, and an open grid is told as an edit tells it.
-                searchRepo.requestReindex(mediaIds);
-                changeLogRepo.recordMany(
-                    mediaIds.map((mediaId) => ({
-                        entity: "media",
-                        entityId: mediaId,
-                        op: "update",
-                        detail: "tags:names",
-                    }))
-                );
+                tagsChanged(mediaIds, "tags:names");
             }
         );
 
@@ -71,4 +122,8 @@ export const runNameAutoTag = async (): Promise<void> => {
     if (tagged > 0) {
         console.log(`Names tagged ${tagged} item(s) for ${picked.size} performer(s)`);
     }
+
+    const read = await acceptScreenNames(byUserId);
+
+    if (read > 0) console.log(`Full names on screen tagged ${read} item(s)`);
 };
