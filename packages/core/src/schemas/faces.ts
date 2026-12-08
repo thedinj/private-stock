@@ -237,7 +237,14 @@ export type FaceUndo = z.infer<typeof faceUndoSchema>;
  * Suggestions (§5f "Suggestions"): people in items — one person in one item, an appearance — that
  * look clearly like a performer, by performer. What replaces Matches.
  */
-export const suggestionPerformersQuerySchema = z.object({ media: mediaKindSchema.optional() });
+/** Suggestions still asked about, or those set aside as unsure. */
+export const suggestionViewSchema = z.enum(["toReview", "setAside"]);
+export type SuggestionView = z.infer<typeof suggestionViewSchema>;
+
+export const suggestionPerformersQuerySchema = z.object({
+    media: mediaKindSchema.optional(),
+    view: suggestionViewSchema.default("toReview"),
+});
 export type SuggestionPerformersQuery = z.infer<typeof suggestionPerformersQuerySchema>;
 
 export const suggestionPerformersSchema = z.object({
@@ -255,6 +262,7 @@ export type SuggestionPerformers = z.infer<typeof suggestionPerformersSchema>;
 export const suggestionsQuerySchema = z.object({
     tagId: z.string().min(1).max(64),
     media: mediaKindSchema.optional(),
+    view: suggestionViewSchema.default("toReview"),
     /** The page after this suggestion: its score and id, as `next` gave them. */
     after: z.string().min(1).max(120).optional(),
     limit: z.coerce.number().int().min(1).max(60).default(24),
@@ -286,9 +294,10 @@ export type NameClueSource = z.infer<typeof nameClueSourceSchema>;
 
 /** A suggestion is a person card with how alike they are, and whether the item's text names them. */
 export const suggestionSchema = personCardSchema.extend({
-    score: z.number(),
+    /** Null for one set aside that has since come to look more like somebody else. */
+    score: z.number().nullable(),
     /** The runner-up's score: with `score` and the kind, how often matches like it were right. */
-    second: z.number(),
+    second: z.number().nullable(),
     /** The clearest face alone against them, for the closer look; null until a run fills it. */
     bestFaceScore: z.number().nullable(),
     /** The item's own text names them too. */
@@ -313,7 +322,8 @@ export type SuggestionsPage = z.infer<typeof suggestionsPageSchema>;
 /**
  * Saying who people in items are, a page of cards at once: one decision. `is` tags the items and
  * confirms the person's faces; `isNot` refuses them for the performer — that person only, not the
- * item, which may hold them elsewhere. Cards left unsure are not sent.
+ * item, which may hold them elsewhere. `later` sets the person aside, not
+ * suggested as them until `askAgain`.
  */
 export const suggestionDecisionSchema = z.object({
     tagId: z.string().min(1).max(64),
@@ -323,7 +333,7 @@ export const suggestionDecisionSchema = z.object({
                 mediaId: z.string().min(1).max(64),
                 faceIds: z.array(z.string().min(1).max(64)).min(1).max(24),
                 shownFaceId: z.string().min(1).max(64),
-                verdict: z.enum(["is", "isNot"]),
+                verdict: z.enum(["is", "isNot", "later", "askAgain"]),
             })
         )
         .min(1)

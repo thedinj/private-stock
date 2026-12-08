@@ -2,13 +2,13 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { Box, Button, Center, Loader, Stack, Tabs, Text } from "@mantine/core";
+import { Box, Button, Center, Group, Loader, Stack, Tabs, Text } from "@mantine/core";
 
-import { reviewMedia } from "@private-stock/core";
+import { reviewMedia, suggestionViewSchema } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
 import { PerformerFacesTab } from "@/components/faces/PerformerFacesTab";
-import { PerformerSuggestions } from "@/components/faces/SuggestionsSheet";
+import { PerformerSuggestions, SuggestionViewControl } from "@/components/faces/SuggestionsSheet";
 import { SectionHead } from "@/components/library/LibraryRoom";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { PagePlate } from "@/components/shell/PagePlate";
@@ -66,6 +66,7 @@ const PerformerOrganise: React.FC<{ tagId: string; name: string }> = ({ tagId, n
             defineView(`/tags/${tagId}/organise`, {
                 tab: enumField("tab", ["check", "face"], "check"),
                 media: enumField("media", reviewMedia, "video"),
+                show: enumField("show", suggestionViewSchema.options, "toReview"),
             }),
         [tagId]
     );
@@ -89,12 +90,19 @@ const PerformerOrganise: React.FC<{ tagId: string; name: string }> = ({ tagId, n
                     <Box>
                         <SectionHead title="Suggestions" />
                         <Stack gap="md">
-                            <ReviewKindFilter
-                                value={state.media}
-                                onChange={(media) => apply({ media })}
-                            />
+                            <Group gap="sm" wrap="wrap">
+                                <SuggestionViewControl
+                                    value={state.show}
+                                    onChange={(show) => apply({ show })}
+                                />
+                                <ReviewKindFilter
+                                    value={state.media}
+                                    onChange={(media) => apply({ media })}
+                                />
+                            </Group>
                             <PerformerSuggestions
-                                key={state.media}
+                                key={`${state.media}:${state.show}`}
+                                view={state.show}
                                 tagId={tagId}
                                 media={state.media}
                             />

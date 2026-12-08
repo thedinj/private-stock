@@ -56,11 +56,11 @@ export const suggestionPerformers = (
 ): SuggestionPerformers => {
     requireAdmin(auth);
 
-    const rows = appearanceRepo.suggestedPerformers(
-        auth.accessibleRootIds,
-        LINES,
-        query.media ?? null
-    );
+    const kind = query.media ?? null;
+    const rows =
+        query.view === "setAside"
+            ? appearanceRepo.setAsidePerformers(auth.accessibleRootIds, kind)
+            : appearanceRepo.suggestedPerformers(auth.accessibleRootIds, LINES, kind);
     const pictures = picturesFor(
         rows.map((row) => row.tagId),
         auth
@@ -70,7 +70,8 @@ export const suggestionPerformers = (
         performers: rows.flatMap((row) => {
             const tag = tagRepo.findById(row.tagId);
 
-            return tag
+            // A copy of another room's item may carry its setting aside (§21): not this room's name.
+            return tag && inRoom(tag, auth)
                 ? [
                       {
                           tagId: tag.id,
@@ -84,7 +85,8 @@ export const suggestionPerformers = (
     };
 };
 
-const cursor = (row: { score: number; id: string }): string => `${row.score}|${row.id}`;
+const cursor = (row: { score: number | null; id: string }): string =>
+    `${row.score ?? appearanceRepo.UNSCORED}|${row.id}`;
 
 const parseCursor = (raw: string | undefined): { score: number; id: string } | null => {
     if (!raw) return null;
@@ -99,14 +101,17 @@ export const suggestions = (query: SuggestionsQuery, auth: AuthContext): Suggest
     requireAdmin(auth);
 
     const tag = libraryPerformer(query.tagId, auth);
-    const rows = appearanceRepo.suggestions({
+    const asked = {
         tagId: tag.id,
         rootIds: auth.accessibleRootIds,
-        lines: LINES,
         kind: query.media ?? null,
         after: parseCursor(query.after),
         limit: query.limit + 1,
-    });
+    };
+    const rows =
+        query.view === "setAside"
+            ? appearanceRepo.setAsideSuggestions(asked)
+            : appearanceRepo.suggestions({ ...asked, lines: LINES });
     const page = rows.slice(0, query.limit);
     const files = cardFiles(page);
     const names = itemNames(
@@ -162,13 +167,14 @@ export const suggestions = (query: SuggestionsQuery, auth: AuthContext): Suggest
 /**
  * Say who people in items are, a page of cards at once: one decision, listed in History and
  * undoable there. Those that are them tag their items, as one batch, and confirm their faces; those
- * that are not are refused for the performer — the person, not the item. Only faces on the item
- * named, on items this viewer can see.
+ * that are not are refused for the performer — the person, not the item. Those left unsure are set
+ * aside, a decision of their own so that each is undone alone; asking again undoes that. Only faces
+ * on the item named, on items this viewer can see.
  */
 export const decideSuggestions = (
     decision: SuggestionDecision,
     auth: AuthContext
-): { tagged: number; refused: number } => {
+): { tagged: number; refused: number; setAside: number } => {
     requireAdmin(auth);
 
     const tag = libraryPerformer(decision.tagId, auth);
@@ -181,28 +187,41 @@ export const decideSuggestions = (
     const them = people.filter((person) => person.verdict === "is");
     const notThem = people.filter((person) => person.verdict === "isNot");
 
-    const { result } = faceDecisionRepo.record(
-        {
-            actor: "user",
-            userId: auth.userId,
-            verdict: them.length > 0 ? "is" : "isNot",
-            tagId: tag.id,
-            surface: "review",
-        },
-        () =>
-            db.transaction(() => ({
-                tagged: sayWhoTheyAre({
+    const unsure = people.filter((person) => person.verdict === "later");
+    const again = people.filter((person) => person.verdict === "askAgain");
+    const decided = them.length + notThem.length > 0;
+    const press = { actor: "user", userId: auth.userId, tagId: tag.id, surface: "review" } as const;
+
+    const tagged = db.transaction(() => {
+        for (const person of again) {
+            appearanceRepo.askSuggestionAgain(person.faceIds, tag.id, auth.userId);
+        }
+
+        if (unsure.length > 0) {
+            faceDecisionRepo.record({ ...press, verdict: "later" }, () => {
+                for (const person of unsure) {
+                    appearanceRepo.setAsideSuggestion(person.faceIds, tag.id, auth.userId);
+                }
+            });
+        }
+
+        if (!decided) return 0;
+
+        return faceDecisionRepo.record(
+            { ...press, verdict: them.length > 0 ? "is" : "isNot" },
+            () =>
+                sayWhoTheyAre({
                     tag,
                     them,
                     notThem,
                     from: "from Suggestions",
                     userId: auth.userId,
-                }),
-                refused: notThem.length,
-            }))()
-    );
+                })
+        ).result;
+    })();
 
-    confirmationsChanged();
+    // Setting aside says nothing of who they are, so nothing learned from faces moves.
+    if (decided) confirmationsChanged();
 
-    return result;
+    return { tagged, refused: notThem.length, setAside: unsure.length };
 };

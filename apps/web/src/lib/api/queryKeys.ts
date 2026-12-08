@@ -1,4 +1,4 @@
-import type { PerformerPeopleQuery, ReviewMedia } from "@private-stock/core";
+import type { PerformerPeopleQuery, ReviewMedia, SuggestionView } from "@private-stock/core";
 
 /**
  * Every TanStack Query cache key, declared once.
@@ -360,7 +360,12 @@ export const queryKeys = {
          * Suggestions' performers, with how many each (§5f "Suggestions"). Asked for again whenever
          * it is shown: a decision on a performer's page changes their count.
          */
-        suggestionPeople: (media: ReviewMedia) => ["faceReview", "suggestionPeople", media],
+        suggestionPeople: (media: ReviewMedia, view: SuggestionView) => [
+            "faceReview",
+            "suggestionPeople",
+            media,
+            view,
+        ],
         /**
          * One section of a performer's Faces tab (§5f "Their faces"), every page loaded; holds
          * still until a new `visit`.
@@ -378,11 +383,12 @@ export const queryKeys = {
         /** People set aside (§5f "New people"), every page loaded; holds still until a new `visit`. */
         setAside: (visit: number) => ["faceReview", "setAside", visit],
         /** One performer's suggestions, every page loaded; holds still until a new `visit`. */
-        suggestions: (tagId: string, media: ReviewMedia, visit: number) => [
+        suggestions: (tagId: string, media: ReviewMedia, view: SuggestionView, visit: number) => [
             "faceReview",
             "suggestions",
             tagId,
             media,
+            view,
             visit,
         ],
     },

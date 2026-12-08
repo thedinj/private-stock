@@ -2643,13 +2643,22 @@ backs:
   a card still says what its item names.
 - **A performer at a time**: everyone with suggestions, most first; then one card for each person
   in each item, the surest first, every card ticked as them. A press makes a card not them, another
-  unsure — left undecided, asked again later. "Look" shows the frame and their other moments in the
+  unsure — set aside (below). "Look" shows the frame and their other moments in the
   item; "Play it here" the item. One save is one decision (History): those that are them tag their
   items, as one batch, and confirm all their faces in the item (the one shown `shown`, the rest
   `inferred`), withdrawing any earlier refusal of them — the later word; those that are not are
   refused for the performer — the person, not the item, which may hold the performer elsewhere.
+- **Unsure, saved, is set aside** (asked by the owner, 2026-12-08: unsure saved nothing, so the same
+  face was asked about every visit). Suggestions' **Set aside** view lists them, a performer at a
+  time under the kind control; a card there starts unsure, and is said to be them or not, or put
+  back by **Ask again**. A `later` decision of its own in History, so undoing it leaves the rest
+  of the save. **Per face and performer** (`FaceSetAside`), not New people's `skippedAt`: "unsure if
+  this is Jane" does not stop Ann being asked about. Nothing brings one back but a person; one whose
+  score has fallen, or whose best match is now somebody else, stays listed. **The app may still tag
+  it by itself** (decided by the owner): the match may become clear to it, and the tagged item
+  then leaves the view.
 - **It holds still**: decided cards stay where they were, saying so; the list is read again only
-  on Refresh, or the next visit.
+  on Refresh, or the next visit — or, for the view a save moved cards into, when next opened.
 - **Matches stays for now**, off the tab list, behind a link in Suggestions, and goes once
   Suggestions has carried the work for a while.
 - **Shaped as New people is** (2026-12-03), the two sharing their parts — the card, the save bar

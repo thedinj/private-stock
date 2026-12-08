@@ -11,18 +11,28 @@ import {
     Group,
     Loader,
     Paper,
+    SegmentedControl,
     Stack,
     Text,
     UnstyledButton,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
-import type { FaceReviewFace, ReviewMedia, Suggestion } from "@private-stock/core";
+import {
+    reviewMedia,
+    suggestionViewSchema,
+    type FaceReviewFace,
+    type ReviewMedia,
+    type Suggestion,
+    type SuggestionDecision,
+    type SuggestionView,
+} from "@private-stock/core";
 
 import { facetLabel } from "@/lib/facetLabels";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { useDecideSuggestions, useSuggestionPeople, useSuggestions } from "@/lib/api/faces";
-import { useKeptState, useReviewVisit } from "@/lib/useKeptState";
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
+import { forgetReviewVisit, useKeptState, useReviewVisit } from "@/lib/useKeptState";
 
 import { nextTick, type TickState } from "./faceControls";
 import { FaceViewDrawer } from "./FaceViewDrawer";
@@ -41,9 +51,52 @@ import {
 /**
  * Suggestions (§5f "Suggestions"): people in items whose faces together look clearly like a
  * performer, a performer at a time — the surest first, every card ticked as them. Press a card for
- * not them, again for unsure; "Look" for a closer look. One save is one decision, listed in History
- * and undoable there. Decided cards stay where they are, saying so; nothing moves under you.
+ * not them, again for unsure; "Look" for a closer look. A save is listed in History and undoable
+ * there. Decided cards stay where they are, saying so; nothing moves under you.
+ *
+ * Unsure, saved, is **set aside**: not asked about again, and found in the Set aside view, where
+ * every card starts unsure — said to be them or not after all, or put back by "Ask again".
  */
+
+type Verdict = SuggestionDecision["people"][number]["verdict"];
+
+const SAVED: Record<Verdict, { state: TickState; caption: string }> = {
+    is: { state: "in", caption: "Tagged" },
+    isNot: { state: "out", caption: "Not them" },
+    later: { state: "unsure", caption: "Set aside" },
+    askAgain: { state: "unsure", caption: "Back to review" },
+};
+
+/** The verdict a save sends for each state. */
+const VERDICT = { in: "is", out: "isNot", unsure: "later" } as const;
+
+/** What a performer's list, in one view, is kept under for the session. */
+const scopeOf = (tagId: string, media: ReviewMedia, view: SuggestionView): string =>
+    `suggestions:${tagId}:${media}:${view}`;
+
+/** To review, or Set aside. */
+export const SuggestionViewControl: React.FC<{
+    value: SuggestionView;
+    onChange: (view: SuggestionView) => void;
+}> = ({ value, onChange }) => {
+    const touch = useMediaQuery("(max-width: 48em)") ?? false;
+
+    return (
+        <SegmentedControl
+            value={value}
+            onChange={(next) => onChange(suggestionViewSchema.catch("toReview").parse(next))}
+            data={[
+                { value: "toReview", label: "To review" },
+                { value: "setAside", label: "Set aside" },
+            ]}
+            color="brass"
+            size="sm"
+            aria-label="Show suggestions to review, or those set aside"
+            fullWidth={touch}
+            styles={touch ? TOUCH_SEGMENTS : undefined}
+        />
+    );
+};
 
 const items = (n: number): string => `${n.toLocaleString()} ${n === 1 ? "item" : "items"}`;
 
@@ -52,13 +105,17 @@ const SuggestionCard: React.FC<{
     size: number;
     state: TickState;
     /** What was saved for it, once it has been. */
-    saved: "is" | "isNot" | null;
+    saved: Verdict | null;
     onSet: (state: TickState) => void;
+    /** Put back among those to review, for one set aside. */
+    onAskAgain?: () => void;
+    /** A save is on its way. */
+    busy: boolean;
     onPlay: (face: FaceReviewFace) => void;
     /** Who they may be, for "Look" to compare with. */
     compare?: { tagId: string; name: string };
-}> = ({ suggestion, size, state, saved, onSet, onPlay, compare }) => {
-    const said = saved ? (saved === "is" ? "in" : "out") : state;
+}> = ({ suggestion, size, state, saved, onSet, onAskAgain, busy, onPlay, compare }) => {
+    const said = saved ? SAVED[saved].state : state;
 
     return (
         <PersonCardView
@@ -77,9 +134,7 @@ const SuggestionCard: React.FC<{
             }
             caption={
                 saved
-                    ? saved === "is"
-                        ? "Tagged"
-                        : "Not them"
+                    ? SAVED[saved].caption
                     : suggestion.kind === "image"
                       ? "Photo"
                       : `${suggestion.moments} moments`
@@ -94,7 +149,13 @@ const SuggestionCard: React.FC<{
             note={
                 <>
                     <Text size="xs" c="dimmed">
-                        {trackRecordWords(suggestion.kind, suggestion.score, suggestion.second)}
+                        {suggestion.score === null
+                            ? "No longer looks most like them"
+                            : trackRecordWords(
+                                  suggestion.kind,
+                                  suggestion.score,
+                                  suggestion.second
+                              )}
                     </Text>
                     {suggestion.itemNames.length > 0 && (
                         <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
@@ -107,6 +168,18 @@ const SuggestionCard: React.FC<{
                                 )
                                 .join(" · ")}
                         </Text>
+                    )}
+                    {onAskAgain && !saved && (
+                        <Button
+                            variant="default"
+                            size="compact-sm"
+                            h={44}
+                            disabled={busy}
+                            onClick={onAskAgain}
+                            style={{ alignSelf: "flex-start" }}
+                        >
+                            Ask again
+                        </Button>
                     )}
                 </>
             }
@@ -121,36 +194,37 @@ const SuggestionCard: React.FC<{
 export const PerformerSuggestions: React.FC<{
     tagId: string;
     media: ReviewMedia;
+    view: SuggestionView;
     /** Back to everybody, where there is a list of everybody to go back to. */
     onBack?: () => void;
     /** On to the next performer with suggestions, where there is a list of them. */
     onNext?: (tagId: string) => void;
-}> = ({ tagId, media, onBack, onNext }) => {
+}> = ({ tagId, media, view, onBack, onNext }) => {
     const isPhone = useMediaQuery("(max-width: 48em)");
     const size = isPhone ? 96 : 112;
     // When the list was opened, and what was said of its cards: kept for the session, so leaving
     // for an item and coming Back finds them as they were. Refresh is the only way it changes.
-    const [visit, renew] = useReviewVisit(`suggestions:${tagId}:${media}`);
-    const list = useSuggestions(tagId, media, visit);
+    const [visit, renew] = useReviewVisit(scopeOf(tagId, media, view));
+    const list = useSuggestions(tagId, media, view, visit);
     const decide = useDecideSuggestions();
     const [stateMarks, setStateMarks] = useKeptState<Record<string, TickState>>(
-        `ps:review:suggestions:${tagId}:${visit}:states`,
+        `ps:review:suggestions:${tagId}:${view}:${visit}:states`,
         {}
     );
-    const [savedMarks, setSavedMarks] = useKeptState<Record<string, "is" | "isNot">>(
-        `ps:review:suggestions:${tagId}:${visit}:saved`,
+    const [savedMarks, setSavedMarks] = useKeptState<Record<string, Verdict>>(
+        `ps:review:suggestions:${tagId}:${view}:${visit}:saved`,
         {}
     );
     const states: ReadonlyMap<string, TickState> = new Map(Object.entries(stateMarks));
-    const saved: ReadonlyMap<string, "is" | "isNot"> = new Map(Object.entries(savedMarks));
+    const saved: ReadonlyMap<string, Verdict> = new Map(Object.entries(savedMarks));
     const setStates = (
         next: (current: ReadonlyMap<string, TickState>) => ReadonlyMap<string, TickState>
     ) => setStateMarks((current) => Object.fromEntries(next(new Map(Object.entries(current)))));
     const setSaved = (
-        next: (current: ReadonlyMap<string, "is" | "isNot">) => ReadonlyMap<string, "is" | "isNot">
+        next: (current: ReadonlyMap<string, Verdict>) => ReadonlyMap<string, Verdict>
     ) => setSavedMarks((current) => Object.fromEntries(next(new Map(Object.entries(current)))));
     // Who comes next, from the list of everyone (already read, so no new request).
-    const everyone = useSuggestionPeople(media, true);
+    const everyone = useSuggestionPeople(media, view, true);
     const rows = everyone.data?.performers ?? [];
     const at = rows.findIndex((row) => row.tagId === tagId);
     const next = onNext ? (rows.slice(at + 1).find((row) => row.tagId !== tagId) ?? null) : null;
@@ -158,37 +232,52 @@ export const PerformerSuggestions: React.FC<{
     const [failure, setFailure] = useState<string | null>(null);
     const cards = list.data?.pages.flatMap((page) => page.suggestions) ?? [];
     const performer = list.data?.pages[0]?.performer;
-    const stateOf = (id: string): TickState => states.get(id) ?? "in";
+    const stateOf = (id: string): TickState =>
+        states.get(id) ?? (view === "setAside" ? "unsure" : "in");
     const open = cards.filter((card) => !saved.has(card.id));
     const them = open.filter((card) => stateOf(card.id) === "in");
     const notThem = open.filter((card) => stateOf(card.id) === "out");
+    const unsure = open.filter((card) => stateOf(card.id) === "unsure");
+    // Unsure, of one already set aside, is nothing new to save.
+    const toSave = view === "setAside" ? [...them, ...notThem] : open;
     const name = performer?.name ?? "them";
 
-    const save = (): void => {
-        const people = [...them, ...notThem].map((card) => ({
-            mediaId: card.mediaId,
-            faceIds: card.faceIds,
-            shownFaceId: card.face.id,
-            verdict: stateOf(card.id) === "in" ? ("is" as const) : ("isNot" as const),
-        }));
-
+    const send = (said: { card: Suggestion; verdict: Verdict }[]): void => {
         decide.mutate(
-            { tagId, people },
+            {
+                tagId,
+                people: said.map(({ card, verdict }) => ({
+                    mediaId: card.mediaId,
+                    faceIds: card.faceIds,
+                    shownFaceId: card.face.id,
+                    verdict,
+                })),
+            },
             {
                 onSuccess: () => {
                     setFailure(null);
                     setSaved((current) => {
                         const next = new Map(current);
-                        for (const person of [...them, ...notThem]) {
-                            next.set(person.id, stateOf(person.id) === "in" ? "is" : "isNot");
-                        }
+                        for (const { card, verdict } of said) next.set(card.id, verdict);
                         return next;
                     });
+
+                    // Moved to the other view, which must not go on showing what it held before.
+                    if (said.some(({ verdict }) => verdict === "later" || verdict === "askAgain")) {
+                        const other = view === "setAside" ? "toReview" : "setAside";
+
+                        for (const kind of reviewMedia) {
+                            forgetReviewVisit(scopeOf(tagId, kind, other));
+                        }
+                    }
                 },
                 onError: (error) => setFailure(error.message),
             }
         );
     };
+
+    const save = (): void =>
+        send(toSave.map((card) => ({ card, verdict: VERDICT[stateOf(card.id)] })));
 
     return (
         <Stack gap="md" pb={SAVE_BAR_ROOM}>
@@ -232,9 +321,9 @@ export const PerformerSuggestions: React.FC<{
             )}
 
             <Text size="sm" c="dimmed">
-                People in {performer ? `items that may be ${performer.name}` : "items"}, the surest
-                first. Every card starts as them: press one for not them, again for unsure — unsure
-                is left for later.
+                {view === "setAside"
+                    ? `Set aside as unsure if they are ${name}. Press one for them, again for not them, or ask again to put it back among those to review.`
+                    : `People in ${performer ? `items that may be ${performer.name}` : "items"}, the surest first. Every card starts as them: press one for not them, again for unsure — unsure is set aside when you save.`}
             </Text>
 
             {list.isPending ? (
@@ -245,7 +334,9 @@ export const PerformerSuggestions: React.FC<{
                 </Alert>
             ) : cards.length === 0 ? (
                 <Text size="sm" c="dimmed">
-                    Nothing left to suggest for {name}.
+                    {view === "setAside"
+                        ? `Nothing is set aside for ${name}. A suggestion saved as unsure comes here.`
+                        : `Nothing left to suggest for ${name}.`}
                 </Text>
             ) : (
                 <CardRows>
@@ -259,6 +350,12 @@ export const PerformerSuggestions: React.FC<{
                             onSet={(state) =>
                                 setStates((current) => new Map(current).set(card.id, state))
                             }
+                            onAskAgain={
+                                view === "setAside"
+                                    ? () => send([{ card, verdict: "askAgain" }])
+                                    : undefined
+                            }
+                            busy={decide.isPending}
                             onPlay={setViewing}
                             compare={performer && { tagId: performer.id, name: performer.name }}
                         />
@@ -282,20 +379,22 @@ export const PerformerSuggestions: React.FC<{
                 <SaveBar failure={failure}>
                     <Group gap="sm" justify="space-between" wrap="wrap">
                         <Text size="sm" c="dimmed">
-                            {them.length} them · {notThem.length} not ·{" "}
-                            {open.length - them.length - notThem.length} unsure
+                            {them.length} them · {notThem.length} not · {unsure.length}{" "}
+                            {view === "setAside" ? "still set aside" : "to set aside"}
                         </Text>
                         <Button
                             color="brass"
                             h={44}
                             loading={decide.isPending}
-                            disabled={them.length + notThem.length === 0}
+                            disabled={toSave.length === 0}
                             onClick={save}
                             style={{ maxWidth: "100%" }}
                         >
                             {them.length > 0
                                 ? `Tag ${items(them.length)}`
-                                : `Not them on ${items(notThem.length)}`}
+                                : notThem.length > 0 || view === "setAside"
+                                  ? `Not them on ${items(notThem.length)}`
+                                  : `Set aside ${items(unsure.length)}`}
                         </Button>
                     </Group>
                 </SaveBar>
@@ -333,9 +432,10 @@ export const PerformerSuggestions: React.FC<{
 /** Everyone with suggestions, most first. */
 const SuggestionPeople: React.FC<{
     media: ReviewMedia;
+    view: SuggestionView;
     onPerformer: (tagId: string) => void;
-}> = ({ media, onPerformer }) => {
-    const people = useSuggestionPeople(media);
+}> = ({ media, view, onPerformer }) => {
+    const people = useSuggestionPeople(media, view);
     const rows = people.data?.performers ?? [];
 
     if (people.isPending) return <Loader size="sm" />;
@@ -351,8 +451,9 @@ const SuggestionPeople: React.FC<{
     if (rows.length === 0) {
         return (
             <Text size="sm" c="dimmed">
-                Nothing to suggest. Suggestions appear as faces are read and performers&apos; faces
-                are learned from what is tagged and confirmed.
+                {view === "setAside"
+                    ? "Nothing is set aside. A suggestion saved as unsure comes here."
+                    : "Nothing to suggest. Suggestions appear as faces are read and performers' faces are learned from what is tagged and confirmed."}
             </Text>
         );
     }
@@ -402,25 +503,36 @@ export const SuggestionsSheet: React.FC<{
     onPerformer: (tagId: string | null) => void;
     media: ReviewMedia;
     onMedia: (media: ReviewMedia) => void;
-}> = ({ performer, onPerformer, media, onMedia }) => (
+    view: SuggestionView;
+    onView: (view: SuggestionView) => void;
+}> = ({ performer, onPerformer, media, onMedia, view, onView }) => (
     <Stack gap="md">
-        <ReviewKindFilter value={media} onChange={onMedia} />
+        <Group gap="sm" wrap="wrap">
+            <SuggestionViewControl value={view} onChange={onView} />
+            <ReviewKindFilter value={media} onChange={onMedia} />
+        </Group>
 
         {performer ? (
             <PerformerSuggestions
-                key={`${performer}:${media}`}
+                key={`${performer}:${media}:${view}`}
                 tagId={performer}
                 media={media}
+                view={view}
                 onBack={() => onPerformer(null)}
                 onNext={(tagId) => onPerformer(tagId)}
             />
         ) : (
             <>
                 <Text size="sm" c="dimmed">
-                    People in items who look clearly like a {facetLabel("performer").toLowerCase()},
-                    one card for each person in each item. Only clear matches are asked about.
+                    {view === "setAside"
+                        ? "Suggestions you were unsure of. They stay here until decided, or asked about again."
+                        : `People in items who look clearly like a ${facetLabel("performer").toLowerCase()}, one card for each person in each item. Only clear matches are asked about.`}
                 </Text>
-                <SuggestionPeople media={media} onPerformer={(tagId) => onPerformer(tagId)} />
+                <SuggestionPeople
+                    media={media}
+                    view={view}
+                    onPerformer={(tagId) => onPerformer(tagId)}
+                />
             </>
         )}
     </Stack>

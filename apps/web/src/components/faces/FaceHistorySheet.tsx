@@ -56,6 +56,10 @@ const WHERE: Record<string, string> = {
 const describe = (entry: FaceHistoryEntry): string => {
     const who = entry.performer?.name ?? `a ${facetLabel("performer").toLowerCase()} since deleted`;
 
+    // Unsure, of a performer's suggestions; with nobody named, "Not naming them" of a new person.
+    if (entry.verdict === "later" && entry.performer) {
+        return `Set aside, unsure if ${who} — ${items(entry.itemCount)}`;
+    }
     if (entry.verdict === "later") return `Not naming them — ${faces(entry.faceCount)}`;
     if (entry.verdict === "notOnePerson") return `Not one person — ${faces(entry.faceCount)}`;
     if (entry.verdict === "isNot") return `Not ${who} — ${items(entry.itemCount)}`;

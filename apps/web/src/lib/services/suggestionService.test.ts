@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
     faces: [] as Record<string, unknown>[],
     confirmed: [] as unknown[][],
     refused: [] as unknown[][],
+    setAside: [] as unknown[][],
+    again: [] as unknown[][],
     batches: [] as { assignments: { mediaId: string; tagId: string }[] }[],
     decisions: [] as Record<string, unknown>[],
 }));
@@ -41,6 +43,8 @@ vi.mock("@private-stock/db", () => ({
             faceIds.filter((id) => id.startsWith(mediaId)),
         confirmPerson: (...args: unknown[]) => state.confirmed.push(args),
         refusePerson: (...args: unknown[]) => state.refused.push(args),
+        setAsideSuggestion: (...args: unknown[]) => state.setAside.push(args),
+        askSuggestionAgain: (...args: unknown[]) => state.again.push(args),
     },
     searchRepo: { requestReindex: () => undefined },
     tagBatchRepo: {
@@ -90,6 +94,8 @@ beforeEach(() => {
     state.faces = [];
     state.confirmed = [];
     state.refused = [];
+    state.setAside = [];
+    state.again = [];
     state.batches = [];
     state.decisions = [];
 });
@@ -126,7 +132,7 @@ describe("a performer's suggestions", () => {
             { appearanceId: "p2", id: "m2-b", mediaId: "m2" },
         ];
 
-        const page = suggestions({ tagId: "jane", limit: 1 }, admin);
+        const page = suggestions({ tagId: "jane", view: "toReview", limit: 1 }, admin);
 
         expect(page.suggestions).toHaveLength(1);
         expect(page.suggestions[0]).toMatchObject({
@@ -142,8 +148,12 @@ describe("a performer's suggestions", () => {
     });
 
     it("is for administrators, and for library performers", () => {
-        expect(() => suggestions({ tagId: "nobody", limit: 5 }, admin)).toThrow(/not found/);
-        expect(() => suggestionPerformers({}, { ...admin, scopes: [] })).toThrow(/administrator/);
+        expect(() => suggestions({ tagId: "nobody", view: "toReview", limit: 5 }, admin)).toThrow(
+            /not found/
+        );
+        expect(() => suggestionPerformers({ view: "toReview" }, { ...admin, scopes: [] })).toThrow(
+            /administrator/
+        );
     });
 });
 
@@ -173,13 +183,32 @@ describe("saying who people are", () => {
             admin
         );
 
-        expect(result).toEqual({ tagged: 1, refused: 1 });
+        expect(result).toEqual({ tagged: 1, refused: 1, setAside: 0 });
         expect(state.decisions).toEqual([
             expect.objectContaining({ verdict: "is", tagId: "jane", surface: "review" }),
         ]);
         expect(state.confirmed).toEqual([[["m1-a", "m1-b"], "m1-a", "jane", "u1"]]);
         expect(state.refused).toEqual([[["m2-a"], "m2-a", "jane", "u1"]]);
         expect(state.batches[0].assignments).toEqual([{ mediaId: "m1", tagId: "jane" }]);
+    });
+
+    it("sets those unsure aside as a decision of their own, and asks again without one", () => {
+        const on = (mediaId: string, verdict: "is" | "later" | "askAgain") => ({
+            mediaId,
+            faceIds: [`${mediaId}-a`],
+            shownFaceId: `${mediaId}-a`,
+            verdict,
+        });
+
+        expect(
+            decideSuggestions({ tagId: "jane", people: [on("m1", "is"), on("m2", "later")] }, admin)
+        ).toEqual({ tagged: 1, refused: 0, setAside: 1 });
+        expect(state.decisions.map((decision) => decision.verdict)).toEqual(["later", "is"]);
+        expect(state.setAside).toEqual([[["m2-a"], "jane", "u1"]]);
+
+        decideSuggestions({ tagId: "jane", people: [on("m2", "askAgain")] }, admin);
+        expect(state.again).toEqual([[["m2-a"], "jane", "u1"]]);
+        expect(state.decisions).toHaveLength(2);
     });
 
     it("is a refusal when nobody was them, and says so when nothing is left to decide", () => {

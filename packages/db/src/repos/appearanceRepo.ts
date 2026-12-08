@@ -199,24 +199,43 @@ const visible = (rootIds: readonly string[], params: Record<string, unknown>): s
 };
 
 /**
- * What makes an appearance a suggestion for its best match (§5f "Suggestions"): legible, clearly
- * them, on an item that does not carry them and was not refused for them, with none of its faces
- * confirmed as anybody, set aside ("Not naming them"), or refused for them by somebody who saw it.
+ * Nobody has settled whether appearance `a` is the performer `tag` (a column): the item does not
+ * carry them and was not refused for them, and none of its faces is confirmed as anybody, set
+ * aside as nobody to name ("Not naming them"), or refused for them by somebody who saw it.
  */
-const SUGGESTED = `
-    a."matchTagId" IS NOT NULL AND a."legible" = 1 AND a."score" - a."second" >= :margin
-    AND a."score" >= :line
-    AND NOT EXISTS (SELECT 1 FROM "MediaTag" mt
-                     WHERE mt."mediaId" = a."mediaId" AND mt."tagId" = a."matchTagId")
+const undecidedFor = (tag: string): string => `
+    NOT EXISTS (SELECT 1 FROM "MediaTag" mt
+                     WHERE mt."mediaId" = a."mediaId" AND mt."tagId" = ${tag})
     AND NOT EXISTS (SELECT 1 FROM "ItemRefusal" ir
-                     WHERE ir."mediaId" = a."mediaId" AND ir."tagId" = a."matchTagId")
-    AND NOT EXISTS (SELECT 1 FROM "PerformerNoFace" nf WHERE nf."tagId" = a."matchTagId")
+                     WHERE ir."mediaId" = a."mediaId" AND ir."tagId" = ${tag})
+    AND NOT EXISTS (SELECT 1 FROM "PerformerNoFace" nf WHERE nf."tagId" = ${tag})
     AND NOT EXISTS (SELECT 1 FROM "Face" f
                      WHERE f."appearanceId" = a."id"
                        AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL
                             OR EXISTS (SELECT 1 FROM "FaceRefusal" r
-                                        WHERE r."faceId" = f."id" AND r."tagId" = a."matchTagId"
+                                        WHERE r."faceId" = f."id" AND r."tagId" = ${tag}
                                           AND r."how" IS NOT 'inferred')))`;
+
+/**
+ * What makes an appearance a suggestion for its best match (§5f "Suggestions"): legible, clearly
+ * them, undecided, and not set aside as "unsure if this is them".
+ */
+const SUGGESTED = `
+    a."matchTagId" IS NOT NULL AND a."legible" = 1 AND a."score" - a."second" >= :margin
+    AND a."score" >= :line
+    AND ${undecidedFor(`a."matchTagId"`)}
+    AND NOT EXISTS (SELECT 1 FROM "Face" f
+                      JOIN "FaceSetAside" s ON s."faceId" = f."id" AND s."tagId" = a."matchTagId"
+                     WHERE f."appearanceId" = a."id")`;
+
+/**
+ * The people set aside as unsure, each with the performer (`held."tagId"`). Found by what was said
+ * and not by the score, which may since have moved below the line or to somebody else: what was
+ * set aside stays where it was put.
+ */
+const HELD = `(SELECT DISTINCT s."tagId", f."appearanceId"
+                 FROM "FaceSetAside" s JOIN "Face" f ON f."id" = s."faceId"
+                WHERE f."appearanceId" IS NOT NULL)`;
 
 /** Every performer with suggestions, and how many, most first. */
 export const suggestedPerformers = (
@@ -237,6 +256,31 @@ export const suggestedPerformers = (
         )
         .all(params) as { tagId: string; count: number }[];
 };
+
+/** Every performer with suggestions set aside, and how many, most first. */
+export const setAsidePerformers = (
+    rootIds: readonly string[],
+    kind: MediaKind | null
+): { tagId: string; count: number }[] => {
+    const params: Record<string, unknown> = { kind };
+    const where = visible(rootIds, params);
+
+    return db
+        .prepare(
+            `SELECT held."tagId", count(*) AS "count"
+               FROM ${HELD} held
+               JOIN "FaceAppearance" a ON a."id" = held."appearanceId"
+               JOIN "Media" m ON m."id" = a."mediaId"
+              WHERE ${where} AND (:kind IS NULL OR m."kind" = :kind)
+                AND ${undecidedFor(`held."tagId"`)}
+              GROUP BY held."tagId"
+              ORDER BY "count" DESC, held."tagId"`
+        )
+        .all(params) as { tagId: string; count: number }[];
+};
+
+/** Where a person set aside who no longer matches best sorts: below every score, a cosine. */
+export const UNSCORED = -2;
 
 /** A suggested appearance, as a card shows it. */
 export interface SuggestionRow {
@@ -288,6 +332,52 @@ export const suggestions = (query: {
               LIMIT :limit`
         )
         .all(params) as SuggestionRow[];
+};
+
+/**
+ * One performer's suggestions set aside, a page at a time as `suggestions` is. Scored only where
+ * they are still the best match; the rest, last, carry no score: it would be somebody else's.
+ */
+export const setAsideSuggestions = (query: {
+    tagId: string;
+    rootIds: readonly string[];
+    kind: MediaKind | null;
+    after: { score: number; id: string } | null;
+    limit: number;
+}): (Omit<SuggestionRow, "score" | "second"> & {
+    score: number | null;
+    second: number | null;
+})[] => {
+    const params: Record<string, unknown> = {
+        tagId: query.tagId,
+        kind: query.kind,
+        afterScore: query.after?.score ?? null,
+        afterId: query.after?.id ?? null,
+        limit: query.limit,
+    };
+    const where = visible(query.rootIds, params);
+    const theirs = (column: string): string =>
+        `CASE WHEN a."matchTagId" = :tagId THEN a."${column}" END`;
+    const order = `coalesce(${theirs("score")}, ${UNSCORED})`;
+
+    return db
+        .prepare(
+            `SELECT a."id", a."mediaId", m."kind", m."title", a."faceCount", a."bestFaceId",
+                    ${theirs("score")} AS "score", ${theirs("second")} AS "second",
+                    ${theirs("bestFaceScore")} AS "bestFaceScore",
+                    EXISTS (SELECT 1 FROM "MediaMention" mm
+                             WHERE mm."mediaId" = a."mediaId" AND mm."tagId" = held."tagId") AS "named"
+               FROM ${HELD} held
+               JOIN "FaceAppearance" a ON a."id" = held."appearanceId"
+               JOIN "Media" m ON m."id" = a."mediaId"
+              WHERE held."tagId" = :tagId AND ${where} AND (:kind IS NULL OR m."kind" = :kind)
+                AND ${undecidedFor(`held."tagId"`)}
+                AND (:afterScore IS NULL OR ${order} < :afterScore
+                     OR (${order} = :afterScore AND a."id" > :afterId))
+              ORDER BY ${order} DESC, a."id"
+              LIMIT :limit`
+        )
+        .all(params) as ReturnType<typeof setAsideSuggestions>;
 };
 
 /** The faces of these appearances, clearest first within each: what a card shows and decides. */
@@ -346,6 +436,7 @@ export const confirmPerson = (
         `DELETE FROM "FaceRefusal"
           WHERE "tagId" = :tagId AND "faceId" IN (SELECT value FROM json_each(:ids))`
     ).run(params);
+    clearSetAside(faceIds, tagId);
 
     return db
         .prepare(
@@ -364,8 +455,10 @@ export const refusePerson = (
     shownFaceId: string,
     tagId: string,
     userId: string
-): number =>
-    db
+): number => {
+    clearSetAside(faceIds, tagId);
+
+    return db
         .prepare(
             `INSERT OR IGNORE INTO "FaceRefusal" ("faceId", "tagId", "decidedByUserId", "how", "decisionId")
              SELECT value, :tagId, :userId,
@@ -379,6 +472,53 @@ export const refusePerson = (
             userId,
             decision: activeDecision(),
         }).changes;
+};
+
+/** These faces no longer set aside for the performer. Returns the decision behind each, if any. */
+const clearSetAside = (faceIds: readonly string[], tagId: string): (string | null)[] =>
+    db
+        .prepare(
+            `DELETE FROM "FaceSetAside"
+              WHERE "tagId" = ? AND "faceId" IN (SELECT value FROM json_each(?))
+          RETURNING "decisionId"`
+        )
+        .pluck()
+        .all(tagId, JSON.stringify(faceIds)) as (string | null)[];
+
+/** "Unsure", of one person in one item: not suggested as the performer until asked again. */
+export const setAsideSuggestion = (
+    faceIds: readonly string[],
+    tagId: string,
+    userId: string
+): number =>
+    db
+        .prepare(
+            `INSERT OR IGNORE INTO "FaceSetAside" ("faceId", "tagId", "decidedByUserId", "decisionId")
+             SELECT value, ?, ?, ? FROM json_each(?)`
+        )
+        .run(tagId, userId, activeDecision(), JSON.stringify(faceIds)).changes;
+
+/**
+ * "Ask again", of one person set aside: a suggestion once more. A press that then holds nobody is
+ * marked undone, so History offers no Undo that would do nothing. Returns the faces changed.
+ */
+export const askSuggestionAgain = (
+    faceIds: readonly string[],
+    tagId: string,
+    userId: string
+): number => {
+    const cleared = clearSetAside(faceIds, tagId);
+
+    db.prepare(
+        `UPDATE "FaceDecision" SET "undoneAt" = CURRENT_TIMESTAMP, "undoneByUserId" = ?
+          WHERE "id" IN (SELECT value FROM json_each(?)) AND "undoneAt" IS NULL
+            AND "verdict" = 'later'
+            AND NOT EXISTS (SELECT 1 FROM "FaceSetAside" s
+                             WHERE s."decisionId" = "FaceDecision"."id")`
+    ).run(userId, JSON.stringify(cleared));
+
+    return cleared.length;
+};
 
 /** A person in an item as a performer's page lists them: their clearest face and how many. */
 export interface PersonRow {

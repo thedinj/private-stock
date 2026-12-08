@@ -1366,6 +1366,23 @@ export function initializeDatabase(db: Database): void {
         CREATE INDEX IF NOT EXISTS "idx_FaceRefusal_decision"
             ON "FaceRefusal" ("decisionId") WHERE "decisionId" IS NOT NULL;
 
+        -- "Unsure if this is them", saved in Suggestions (§5f "Suggestions"): not suggested for that
+        -- performer until asked about again. Says nothing of who they are, so face matching and
+        -- tagging by itself do not read it. "decisionId": the "FaceDecision" that wrote it.
+        CREATE TABLE IF NOT EXISTS "FaceSetAside" (
+            "faceId" TEXT NOT NULL REFERENCES "Face" ("id") ON DELETE CASCADE,
+            "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "decidedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "decidedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "decisionId" TEXT CHECK(length("decisionId") <= 64),
+            PRIMARY KEY ("faceId", "tagId")
+        ) WITHOUT ROWID;
+
+        CREATE INDEX IF NOT EXISTS "idx_FaceSetAside_tag" ON "FaceSetAside" ("tagId", "faceId");
+
+        CREATE INDEX IF NOT EXISTS "idx_FaceSetAside_decision"
+            ON "FaceSetAside" ("decisionId") WHERE "decisionId" IS NOT NULL;
+
         -- A confirmation follows the item's tag (§5f "Corrections stick"): whichever path takes a
         -- library performer off an item — an undo, a withdrawn rule, an untag — the item's faces
         -- stop being confirmed as them. Whether it also means "not them" is the caller's to say.

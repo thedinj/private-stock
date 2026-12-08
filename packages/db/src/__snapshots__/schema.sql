@@ -252,6 +252,15 @@ CREATE TABLE "FaceSearch" (
             FOREIGN KEY ("requestedByUserId") REFERENCES "User" ("id") ON DELETE SET NULL
         );
 
+CREATE TABLE "FaceSetAside" (
+            "faceId" TEXT NOT NULL REFERENCES "Face" ("id") ON DELETE CASCADE,
+            "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "decidedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "decidedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "decisionId" TEXT CHECK(length("decisionId") <= 64),
+            PRIMARY KEY ("faceId", "tagId")
+        ) WITHOUT ROWID;
+
 CREATE TABLE "FaceStale" (
             "kind" TEXT NOT NULL CHECK("kind" IN ('tag', 'item')),
             "id" TEXT NOT NULL CHECK(length("id") <= 64),
@@ -1286,6 +1295,11 @@ CREATE INDEX "idx_FaceRefusal_tag" ON "FaceRefusal" ("tagId", "faceId");
 CREATE INDEX "idx_FaceSearch_media" ON "FaceSearch" ("mediaId", "state");
 
 CREATE INDEX "idx_FaceSearch_requestedAt" ON "FaceSearch" ("requestedAt");
+
+CREATE INDEX "idx_FaceSetAside_decision"
+            ON "FaceSetAside" ("decisionId") WHERE "decisionId" IS NOT NULL;
+
+CREATE INDEX "idx_FaceSetAside_tag" ON "FaceSetAside" ("tagId", "faceId");
 
 CREATE INDEX "idx_Face_appearance" ON "Face" ("appearanceId") WHERE "appearanceId" IS NOT NULL;
 

@@ -47,12 +47,16 @@ const tally = (decisionId: string): { faceCount: number; itemCount: number; batc
     db
         .prepare(
             `SELECT (SELECT count(*) FROM "Face" WHERE "decisionId" = :id) +
-                    (SELECT count(*) FROM "FaceRefusal" WHERE "decisionId" = :id) AS "faceCount",
+                    (SELECT count(*) FROM "FaceRefusal" WHERE "decisionId" = :id) +
+                    (SELECT count(*) FROM "FaceSetAside" WHERE "decisionId" = :id) AS "faceCount",
                     (SELECT count(DISTINCT "mediaId") FROM (
                         SELECT "mediaId" FROM "Face" WHERE "decisionId" = :id
                         UNION ALL
                         SELECT f."mediaId" FROM "FaceRefusal" r JOIN "Face" f ON f."id" = r."faceId"
                          WHERE r."decisionId" = :id
+                        UNION ALL
+                        SELECT f."mediaId" FROM "FaceSetAside" s JOIN "Face" f ON f."id" = s."faceId"
+                         WHERE s."decisionId" = :id
                         UNION ALL
                         SELECT "mediaId" FROM "ItemRefusal" WHERE "decisionId" = :id
                         UNION ALL
@@ -228,6 +232,10 @@ export const sampleFaceIds = (decisionId: string, limit: number): string[] =>
                  SELECT f."id", f."h" * f."score" FROM "FaceRefusal" r
                    JOIN "Face" f ON f."id" = r."faceId"
                   WHERE r."decisionId" = :id
+                 UNION ALL
+                 SELECT f."id", f."h" * f."score" FROM "FaceSetAside" s
+                   JOIN "Face" f ON f."id" = s."faceId"
+                  WHERE s."decisionId" = :id
              ) ORDER BY "size" DESC LIMIT :limit`
         )
         .pluck()
@@ -274,6 +282,9 @@ export const undo = (
         const refusals = db
             .prepare(`DELETE FROM "FaceRefusal" WHERE "decisionId" = ?`)
             .run(decisionId).changes;
+        const unsure = db
+            .prepare(`DELETE FROM "FaceSetAside" WHERE "decisionId" = ?`)
+            .run(decisionId).changes;
         const items = db
             .prepare(`DELETE FROM "ItemRefusal" WHERE "decisionId" = ?`)
             .run(decisionId).changes;
@@ -283,5 +294,5 @@ export const undo = (
               WHERE "id" = ?`
         ).run(userId, decisionId);
 
-        return { faces: faces + later, refusals, items, scattered };
+        return { faces: faces + later + unsure, refusals, items, scattered };
     })();

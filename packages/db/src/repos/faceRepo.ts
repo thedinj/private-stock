@@ -53,6 +53,8 @@ interface RefusalRow {
     decisionId: string | null;
 }
 
+type SetAsideRow = Omit<RefusalRow, "how">;
+
 /** How much two boxes are the same box: intersection over union. */
 const overlap = (a: FoundFace, b: FoundFace): number => {
     const w = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
@@ -98,6 +100,14 @@ const insertRefusal = (row: RefusalRow): void => {
     ).run(row);
 };
 
+const insertSetAside = (row: SetAsideRow): void => {
+    db.prepare(
+        `INSERT OR IGNORE INTO "FaceSetAside"
+             ("faceId", "tagId", "decidedByUserId", "decidedAt", "decisionId")
+         VALUES (@faceId, @tagId, @decidedByUserId, @decidedAt, @decisionId)`
+    ).run(row);
+};
+
 const facesOf = (mediaId: string): FaceRow[] =>
     db
         .prepare(
@@ -118,11 +128,20 @@ const refusalsOf = (mediaId: string): RefusalRow[] =>
         )
         .all(mediaId) as RefusalRow[];
 
+const setAsidesOf = (mediaId: string): SetAsideRow[] =>
+    db
+        .prepare(
+            `SELECT s."faceId", s."tagId", s."decidedByUserId", s."decidedAt", s."decisionId"
+               FROM "FaceSetAside" s JOIN "Face" f ON f."id" = s."faceId"
+              WHERE f."mediaId" = ?`
+        )
+        .all(mediaId) as SetAsideRow[];
+
 /**
  * An item's faces, replaced by what the stage found this time.
  *
- * What people said is carried across: each decided face's confirmation, refusals and "can't tell"
- * move to the new face at the nearest moment, within `SAME_MOMENT_MS`, whose box is mostly the
+ * What people said is carried across: each decided face's confirmation, refusals, "can't tell"
+ * and setting aside move to the new face at the nearest moment, within `SAME_MOMENT_MS`, whose box is mostly the
  * same box (`SAME_FACE`). A decided face with
  * no such successor — the detector no longer finds it, or it fell out of the twelve kept — takes
  * its decision with it; the review will ask again, which is the honest outcome.
@@ -133,12 +152,14 @@ export const replaceForMedia = (mediaId: string, faces: readonly FoundFace[]): v
     db.transaction(() => {
         const old = facesOf(mediaId);
         const refusals = refusalsOf(mediaId);
+        const setAsides = setAsidesOf(mediaId);
         const decided = old.filter(
             (face) =>
                 face.tagId !== null ||
                 face.skippedAt !== null ||
                 face.scatteredAt !== null ||
-                refusals.some((r) => r.faceId === face.id)
+                refusals.some((r) => r.faceId === face.id) ||
+                setAsides.some((s) => s.faceId === face.id)
         );
 
         db.prepare(`DELETE FROM "Face" WHERE "mediaId" = ?`).run(mediaId);
@@ -208,6 +229,12 @@ export const replaceForMedia = (mediaId: string, faces: readonly FoundFace[]): v
             const face = successor.get(refusal.faceId);
 
             if (face) insertRefusal({ ...refusal, faceId: face.id });
+        }
+
+        for (const setAside of setAsides) {
+            const face = successor.get(setAside.faceId);
+
+            if (face) insertSetAside({ ...setAside, faceId: face.id });
         }
     })();
 };
@@ -279,6 +306,12 @@ export const copyFromTwin = (fromMediaId: string, toMediaId: string): number => 
             const index = faces.find((face) => face.id === refusal.faceId)!.vectorIndex;
 
             insertRefusal({ ...refusal, faceId: copies.get(index)! });
+        }
+
+        for (const setAside of setAsidesOf(fromMediaId)) {
+            const index = faces.find((face) => face.id === setAside.faceId)!.vectorIndex;
+
+            insertSetAside({ ...setAside, faceId: copies.get(index)! });
         }
     })();
 

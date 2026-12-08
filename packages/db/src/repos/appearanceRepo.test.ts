@@ -209,6 +209,84 @@ describe("what is suggested", () => {
     });
 });
 
+describe("setting a suggestion aside", () => {
+    const aside = (after: { score: number; id: string } | null = null) =>
+        appearanceRepo.setAsideSuggestions({
+            tagId: "jane",
+            rootIds: ["root"],
+            kind: null,
+            after,
+            limit: 50,
+        });
+    const held = () => aside().map((row) => row.mediaId);
+    const setAside = (faces: string[]): string =>
+        faceDecisionRepo.record(
+            {
+                actor: "user",
+                userId: "someone",
+                verdict: "later",
+                tagId: "jane",
+                surface: "review",
+            },
+            () => appearanceRepo.setAsideSuggestion(faces, "jane", "someone")
+        ).decisionId!;
+
+    it("moves them from the suggestions to those set aside, and back by asking again or undo", () => {
+        const faces = person("a", "jane", 0.8);
+        const first = setAside(faces);
+
+        expect(suggested()).toEqual([]);
+        expect(held()).toEqual(["a"]);
+        expect(appearanceRepo.setAsidePerformers(["root"], null)).toEqual([
+            { tagId: "jane", count: 1 },
+        ]);
+        expect(faceDecisionRepo.sampleFaceIds(first, 4)).toHaveLength(2);
+
+        appearanceRepo.askSuggestionAgain(faces, "jane", "someone");
+        expect([suggested(), held()]).toEqual([["a"], []]);
+        expect(
+            db.prepare(`SELECT "undoneAt" FROM "FaceDecision" WHERE "id" = ?`).pluck().get(first)
+        ).not.toBeNull();
+
+        faceDecisionRepo.undo(setAside(faces), "someone");
+        expect([suggested(), held()]).toEqual([["a"], []]);
+    });
+
+    it("is of one performer, and stays put when the match moves, unscored and last", () => {
+        setAside(person("a", "jane", 0.8));
+        setAside(person("b", "jane", 0.7));
+        db.prepare(`UPDATE "FaceAppearance" SET "matchTagId" = 'kim' WHERE "id" = 'p-a'`).run();
+
+        expect(suggested("kim")).toEqual(["a"]);
+        expect(aside().map((row) => [row.mediaId, row.score])).toEqual([
+            ["b", 0.7],
+            ["a", null],
+        ]);
+        expect(aside({ score: 0.7, id: "p-b" }).map((row) => row.mediaId)).toEqual(["a"]);
+        expect(aside({ score: appearanceRepo.UNSCORED, id: "p-a" })).toEqual([]);
+    });
+
+    it("ends once they are decided, or the item is tagged, and survives the faces stage", () => {
+        const them = person("a", "jane", 0.8);
+        const not = person("b", "jane", 0.8);
+        setAside(them);
+        setAside(not);
+        setAside(person("c", "jane", 0.8));
+
+        appearanceRepo.confirmPerson(them, them[0], "jane", "someone");
+        appearanceRepo.refusePerson(not, not[0], "jane", "someone");
+        expect(held()).toEqual(["c"]);
+
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source") VALUES ('t', 'c', 'jane', 'ai')`
+        ).run();
+        expect(held()).toEqual([]);
+
+        faceRepo.replaceForMedia("c", [face(0), face(1)]);
+        expect(db.prepare(`SELECT count(*) FROM "FaceSetAside"`).pluck().get()).toBe(2);
+    });
+});
+
 describe("deciding about a person", () => {
     it("confirms all their faces, the later word over an earlier refusal", () => {
         const faces = person("a", "jane", 0.8);

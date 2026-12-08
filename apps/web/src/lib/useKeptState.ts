@@ -59,12 +59,24 @@ export const useKeptState = <T>(
     return [current.value, set];
 };
 
+/** Where a review's `visit` is kept. */
+const visitKey = (scope: string): string => `ps:review:${scope}:visit`;
+
+/** A review not on screen, to be read afresh when next opened: something said here changed it. */
+export const forgetReviewVisit = (scope: string): void => {
+    try {
+        sessionStorage.removeItem(visitKey(scope));
+    } catch {
+        // Refused: nothing was kept to forget.
+    }
+};
+
 /**
  * When a review's list was read (§5f "Holds still"): the `visit` its queries are keyed by, kept
  * for the session so coming back finds the same list and what was said of it. `renew` is Refresh.
  */
 export const useReviewVisit = (scope: string): [number, () => void] => {
-    const key = `ps:review:${scope}:visit`;
+    const key = visitKey(scope);
     const [visit, setVisit] = useKeptState<number | null>(key, null);
     const [fresh] = useState(() => Date.now());
 

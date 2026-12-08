@@ -3,7 +3,7 @@
 import { Suspense, useRef } from "react";
 import { Stack, Tabs } from "@mantine/core";
 
-import { reviewMedia } from "@private-stock/core";
+import { reviewMedia, suggestionViewSchema } from "@private-stock/core";
 
 import { AutoTagSheet } from "@/components/faces/AutoTagSheet";
 import { FaceHistorySheet } from "@/components/faces/FaceHistorySheet";
@@ -17,7 +17,7 @@ import { defineView, enumField, textField, useUrlView } from "@/lib/urlView";
  * where what is decided about them is seen and corrected; this is for the rest.
  *
  * - **Suggestions**: people in items who look clearly like a performer, a performer at a time,
- *   one card for each person in each item (§5f "Suggestions").
+ *   one card for each person in each item, and those set aside as unsure (§5f "Suggestions").
  * - **New people**: people who match nobody known, seen on three or more items, a list to open one
  *   at a time, and those set aside (§5f "New people").
  * - **Would tag**: what faces would tag by themselves, checked before they are allowed to, and
@@ -37,6 +37,8 @@ const facesView = defineView("/review/faces", {
     people: enumField("people", ["toName", "setAside"], "toName"),
     person: textField("person"),
     media: enumField("media", reviewMedia, "video"),
+    // Suggestions: those to review, or those set aside as unsure.
+    show: enumField("show", suggestionViewSchema.options, "toReview"),
 });
 
 const FacesReview: React.FC = () => {
@@ -92,6 +94,8 @@ const FacesReview: React.FC = () => {
                         }}
                         media={view.media}
                         onMedia={(media) => apply({ media })}
+                        view={view.show}
+                        onView={(show) => apply({ show })}
                     />
                 </Tabs.Panel>
 

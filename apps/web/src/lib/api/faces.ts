@@ -35,6 +35,7 @@ import type {
     PerformerPeopleQuery,
     SuggestionDecision,
     SuggestionPerformers,
+    SuggestionView,
     SuggestionsPage,
     FaceUndo,
     NameAutoTagPreview,
@@ -338,11 +339,13 @@ export const useUndoFaceDecision = () => {
 const mediaParam = (media: ReviewMedia): string => (media === "all" ? "" : `media=${media}`);
 
 /** Suggestions' performers, most first (§5f "Suggestions"): asked again whenever shown. */
-export const useSuggestionPeople = (media: ReviewMedia, beside = false) =>
+export const useSuggestionPeople = (media: ReviewMedia, view: SuggestionView, beside = false) =>
     useQuery({
-        queryKey: queryKeys.faceReview.suggestionPeople(media),
+        queryKey: queryKeys.faceReview.suggestionPeople(media, view),
         queryFn: () =>
-            api<SuggestionPerformers>(`/api/faces/suggestions/people?${mediaParam(media)}`),
+            api<SuggestionPerformers>(
+                `/api/faces/suggestions/people?view=${view}&${mediaParam(media)}`
+            ),
         // The list itself is read afresh each time it is shown; a performer's page only asks who
         // comes after them, from the list it was opened from.
         refetchOnMount: beside ? false : "always",
@@ -352,12 +355,17 @@ export const useSuggestionPeople = (media: ReviewMedia, beside = false) =>
  * One performer's suggestions, a page at a time. Holds still while it is worked: a decision
  * settles its cards in place, and nothing fetches it again until a new `visit`.
  */
-export const useSuggestions = (tagId: string, media: ReviewMedia, visit: number) =>
+export const useSuggestions = (
+    tagId: string,
+    media: ReviewMedia,
+    view: SuggestionView,
+    visit: number
+) =>
     useInfiniteQuery({
-        queryKey: queryKeys.faceReview.suggestions(tagId, media, visit),
+        queryKey: queryKeys.faceReview.suggestions(tagId, media, view, visit),
         queryFn: ({ pageParam }) =>
             api<SuggestionsPage>(
-                `/api/faces/suggestions?tagId=${encodeURIComponent(tagId)}&${mediaParam(media)}` +
+                `/api/faces/suggestions?tagId=${encodeURIComponent(tagId)}&view=${view}&${mediaParam(media)}` +
                     (pageParam ? `&after=${encodeURIComponent(pageParam)}` : "")
             ),
         initialPageParam: null as string | null,
@@ -376,7 +384,7 @@ export const useDecideSuggestions = () => {
 
     return useMutation({
         mutationFn: (decision: SuggestionDecision) =>
-            api<{ tagged: number; refused: number }>("/api/faces/suggestions", {
+            api<{ tagged: number; refused: number; setAside: number }>("/api/faces/suggestions", {
                 method: "POST",
                 body: JSON.stringify(decision),
             }),

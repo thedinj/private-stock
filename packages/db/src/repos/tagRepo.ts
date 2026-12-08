@@ -731,6 +731,12 @@ const carryFaceDecisions = (sourceTagId: string, targetTagId: string): void => {
           WHERE "tagId" = ? AND "faceId" IN (SELECT "id" FROM "Face" WHERE "tagId" = ?)`
     ).run(targetTagId, targetTagId);
     db.prepare(
+        `INSERT OR IGNORE INTO "FaceSetAside"
+             ("faceId", "tagId", "decidedByUserId", "decidedAt", "decisionId")
+         SELECT "faceId", ?, "decidedByUserId", "decidedAt", "decisionId"
+           FROM "FaceSetAside" WHERE "tagId" = ?`
+    ).run(targetTagId, sourceTagId);
+    db.prepare(
         `INSERT OR IGNORE INTO "PerformerNoFace" ("tagId", "decidedByUserId", "decidedAt")
          SELECT ?, "decidedByUserId", "decidedAt" FROM "PerformerNoFace" WHERE "tagId" = ?`
     ).run(targetTagId, sourceTagId);
