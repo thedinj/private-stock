@@ -38,6 +38,7 @@ import { FrameLightbox } from "@/components/media/FrameLightbox";
 import { CloseGlyph } from "@/components/media/Glyph";
 import { BulkTagDialog } from "@/components/library/BulkTagDialog";
 import { SelectionBar } from "@/components/library/SelectionBar";
+import { PageTurner, PastTheEnd } from "@/components/library/PageTurner";
 import { TileGrid } from "@/components/library/TileGrid";
 import { UntagDialog } from "@/components/library/UntagDialog";
 import { pictureAspect, type Arrangement } from "@/lib/arrangement";
@@ -93,7 +94,10 @@ interface LibraryEntriesProps {
     /** How they are shaped (§14b, "Arrangements"): the cellar's too. */
     arrangement: Arrangement;
     touch: boolean;
-    onPage: (page: number) => void;
+    /** `fromRows`: whether the page being left had anything on it. */
+    onPage: (page: number, fromRows: boolean) => void;
+    /** The page this one was turned to from, for a number typed past the end. */
+    cameFrom: number;
     canDelete: boolean;
     /** Play from the top was pressed on the Stills tab, and the show is on. (Clips go to their page.) */
     playing: boolean;
@@ -107,12 +111,15 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     arrangement,
     touch,
     onPage,
+    cameFrom,
     canDelete,
     playing,
     onStopPlaying,
 }) => {
     const page = useLibraryPage(view, true);
     const entries = useMemo(() => page.data?.items ?? [], [page.data?.items]);
+
+    const turnPage = (next: number) => onPage(next, entries.length > 0);
 
     const [selected, setSelected] = useState<Map<Key, LibraryEntry>>(new Map());
     const [outcome, setOutcome] = useState<string | null>(null);
@@ -223,6 +230,8 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                     what="this page"
                     onRetry={() => void page.refetch()}
                 />
+            ) : entries.length === 0 && view.page > 0 ? (
+                <PastTheEnd page={view.page} back={cameFrom} onPage={turnPage} />
             ) : entries.length === 0 ? (
                 <Stack align="center" gap={6} py={60}>
                     <Text fw={600}>Nothing here</Text>
@@ -303,27 +312,11 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
             )}
 
             {(view.page > 0 || page.data?.hasMore) && (
-                <Center py="lg">
-                    <Group gap="sm">
-                        <Button
-                            variant="default"
-                            disabled={view.page === 0}
-                            onClick={() => onPage(view.page - 1)}
-                        >
-                            Previous
-                        </Button>
-                        <Text size="sm" c="dimmed">
-                            Page {view.page + 1}
-                        </Text>
-                        <Button
-                            variant="default"
-                            disabled={!page.data?.hasMore}
-                            onClick={() => onPage(view.page + 1)}
-                        >
-                            Next
-                        </Button>
-                    </Group>
-                </Center>
+                <PageTurner
+                    page={view.page}
+                    hasMore={page.data?.hasMore ?? false}
+                    onPage={turnPage}
+                />
             )}
 
             {mediaOnly && (

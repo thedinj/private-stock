@@ -40,6 +40,7 @@ import { BulkTagDialog, type SuggestedTag } from "@/components/library/BulkTagDi
 import { KindTabs } from "@/components/library/KindTabs";
 import { LibraryEntries } from "@/components/library/LibraryEntries";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
+import { PageTurner, PastTheEnd } from "@/components/library/PageTurner";
 import { TileGrid } from "@/components/library/TileGrid";
 import { TileSizeControl } from "@/components/library/TileSizeControl";
 import { MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
@@ -585,8 +586,15 @@ export const LibraryCellar: React.FC = () => {
         return live.busy ? "Scanning…" : null;
     };
 
+    /**
+     * The last page turn, so that a page number typed past the end has a way back. Turning from a
+     * page that was itself past the end keeps the way back it had.
+     */
+    const [turned, setTurned] = useState<{ from: number } | null>(null);
+
     /** Pages are 0-based in the URL and the API. */
-    const goToPage = (page: number) => {
+    const goToPage = (page: number, fromRows = items.length > 0) => {
+        setTurned({ from: fromRows ? view.page : (turned?.from ?? 0) });
         applyView({ ...view, page: Math.max(0, page) });
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -598,12 +606,14 @@ export const LibraryCellar: React.FC = () => {
      *
      * The Library link restores the page as well as the filter, and a list can shrink while you
      * are away -- items trashed, a filter's matches retagged. With no count there is no last page
-     * to go to, and the first is the one that is sure to exist.
+     * to go to, and the first is the one that is sure to exist. A page asked for here by number is
+     * not one of these: once a page has been turned here, `PastTheEnd` answers it.
      */
     useEffect(() => {
         if (
             // Clips, Stills and All page themselves (`LibraryEntries`); this query is off there.
             !libraryTab &&
+            !turned &&
             view.page > 0 &&
             !pageQuery.isLoading &&
             !pageQuery.isPlaceholderData &&
@@ -613,7 +623,14 @@ export const LibraryCellar: React.FC = () => {
         }
         // `applyView` and `view` are rebuilt every render; the page and its rows are the inputs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [libraryTab, view.page, pageQuery.isLoading, pageQuery.isPlaceholderData, items.length]);
+    }, [
+        libraryTab,
+        turned,
+        view.page,
+        pageQuery.isLoading,
+        pageQuery.isPlaceholderData,
+        items.length,
+    ]);
 
     /**
      * Which library this is, when it is one.
@@ -1013,10 +1030,8 @@ export const LibraryCellar: React.FC = () => {
                         canDelete={hasScope("delete")}
                         playing={playingSmall && view.kind === "capture"}
                         onStopPlaying={() => setPlayingSmall(false)}
-                        onPage={(next) => {
-                            applyView({ ...view, page: next });
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
+                        onPage={goToPage}
+                        cameFrom={turned?.from ?? 0}
                     />
                 ) : (
                     <Box style={{ flex: 1, minWidth: 0 }}>
@@ -1068,6 +1083,8 @@ export const LibraryCellar: React.FC = () => {
                                 what="this page"
                                 onRetry={() => void pageQuery.refetch()}
                             />
+                        ) : items.length === 0 && view.page > 0 && turned ? (
+                            <PastTheEnd page={view.page} back={turned.from} onPage={goToPage} />
                         ) : items.length === 0 && matching ? (
                             // Not the empty state: nothing has been looked for yet.
                             <Stack align="center" gap="xs" py={60}>
@@ -1128,27 +1145,11 @@ export const LibraryCellar: React.FC = () => {
                         )}
 
                         {showPager && (
-                            <Center py="lg">
-                                <Group gap="sm">
-                                    <Button
-                                        variant="default"
-                                        disabled={view.page === 0}
-                                        onClick={() => goToPage(view.page - 1)}
-                                    >
-                                        Previous
-                                    </Button>
-                                    <Text size="sm" c="dimmed">
-                                        Page {view.page + 1}
-                                    </Text>
-                                    <Button
-                                        variant="default"
-                                        disabled={!pageQuery.data?.hasMore}
-                                        onClick={() => goToPage(view.page + 1)}
-                                    >
-                                        Next
-                                    </Button>
-                                </Group>
-                            </Center>
+                            <PageTurner
+                                page={view.page}
+                                hasMore={pageQuery.data?.hasMore ?? false}
+                                onPage={goToPage}
+                            />
                         )}
                     </Box>
                 )}

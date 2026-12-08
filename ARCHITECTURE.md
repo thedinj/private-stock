@@ -13451,7 +13451,8 @@ by it -- and each cost a scan on a disk where a scan is the expensive thing. Rem
   filter, refetched by every rating, favourite and review mark.
 - **The grid's "1,234 items" and its numbered pager.** The pager is Previous / Page N / Next on
   the page's own `hasMore`, which cost nothing, and a remembered page past the end goes back to
-  the first. What is lost is jumping straight to page 40. `/api/media/count` has no caller left
+  the first. N is a field (2026-12-07): any number can be typed, and one past the end says so and
+  offers the page it was typed on. What is lost is knowing the last page. `/api/media/count` has no caller left
   and is gone; the clips list keeps its count only for "Select all N matching", asked once
   something is selected on the Clips tab.
 - **The advanced filter's live "Show 1,234 items"**, an exact count per edit of the draft.
