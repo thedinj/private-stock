@@ -1,7 +1,5 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-
 import {
     packWide,
     WALL_GAP,
@@ -14,6 +12,7 @@ import { GRID_GAP, SIZED_TRACKS } from "@/lib/gridGeometry";
 import { settling } from "@/lib/settling";
 import { justify, tileAspect } from "@/lib/showcase/justify";
 import { tileGridVars, type TileStep } from "@/lib/tileSize";
+import { useGridWidth } from "@/lib/useGridWidth";
 
 import classes from "./TileGrid.module.scss";
 
@@ -22,8 +21,7 @@ import classes from "./TileGrid.module.scss";
  *
  * The library, its tabs and playlists all lay their tiles out here, so a tile needs to know only
  * the box its picture goes in. Even is the browser's own arithmetic; the other two measure, because
- * which tile finishes a row depends on how wide the row is. They draw nothing until they have: measured as the element is attached, before anything is painted, so the
- * flip grid never sees a first layout that was not the real one.
+ * which tile finishes a row depends on how wide the row is, and draw nothing until they have.
  */
 interface GridTile {
     key: string;
@@ -55,27 +53,7 @@ export const TileGrid: React.FC<TileGridProps> = ({
     selecting = false,
     gridRef,
 }) => {
-    const [node, setNode] = useState<HTMLDivElement | null>(null);
-    const [width, setWidth] = useState<number | null>(null);
-
-    const ref = useCallback(
-        (element: HTMLDivElement | null) => {
-            gridRef?.(element);
-            setNode(element);
-            if (element) setWidth(element.clientWidth);
-        },
-        [gridRef]
-    );
-
-    useEffect(() => {
-        if (!node) return;
-
-        const observer = new ResizeObserver(() => setWidth(node.clientWidth));
-
-        observer.observe(node);
-
-        return () => observer.disconnect();
-    }, [node]);
+    const [ref, width] = useGridWidth(gridRef);
 
     // One element in every arrangement, so changing it restyles the grid rather than replacing
     // it, and the pictures and previews on screen stay as they are.

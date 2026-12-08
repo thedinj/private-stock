@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { playlistSortModeSchema, collectionVisibilitySchema } from "../domain.js";
 import { BULK_SELECTION_LIMIT } from "./filters.js";
-import { mediaListItemSchema } from "./media.js";
+import { collectionCoverSchema, mediaListItemSchema } from "./media.js";
 
 /**
  * Playlist contracts (§6).
@@ -86,7 +86,7 @@ export const playlistSchema = z.object({
      * because a thumbnail is as much a disclosure as a row. Empty is normal — a new playlist,
      * or one whose covers have not been generated yet.
      */
-    covers: z.array(z.string()),
+    covers: z.array(collectionCoverSchema),
     /** Whether this viewer may change it. False for a playlist shared by someone else. */
     editable: z.boolean(),
     /**

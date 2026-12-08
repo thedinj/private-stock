@@ -97,7 +97,8 @@
         display: block;
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        // All of it: a crop can hide the very difference being looked for.
+        object-fit: contain;
     }
 }
 
@@ -308,8 +309,8 @@
 
 .foldedCover {
     flex: none;
-    width: 56px;
-    aspect-ratio: 16 / 9;
+    width: 44px;
+    aspect-ratio: 1;
     overflow: hidden;
     border-radius: 3px;
     background: var(--ps-well);
@@ -319,6 +320,7 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
+        object-position: var(--ps-cover-focus);
     }
 }
 

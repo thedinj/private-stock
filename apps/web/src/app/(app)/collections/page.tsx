@@ -31,6 +31,7 @@ import {
     useUrlSearch,
     useUrlView,
 } from "@/lib/urlView";
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 import { SearchInput } from "@/components/SearchInput";
 
 /**
@@ -124,7 +125,7 @@ const CollectionsPage: React.FC = () => {
     // "no views yet" would be untrue.
     const showViews = view.kind !== "playlists" && (!narrowed || matchingViews.length > 0);
     const showPlaylists = view.kind !== "views" && (!narrowed || matchingPlaylists.length > 0);
-    const touch = wide ? undefined : { label: { lineHeight: BROWSE_TOUCH_HEIGHT } };
+    const touch = wide ? undefined : TOUCH_SEGMENTS;
 
     /*
      * The tabs count what pressing them would show, so the numbers follow the search. Without

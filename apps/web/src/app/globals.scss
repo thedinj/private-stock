@@ -113,6 +113,13 @@ body {
     }
 }
 
+// Where a cover is cropped to, wherever its box is not its shape (§14b, "Arrangements"): an upright
+// picture keeps its upper part, where the face is, rather than its middle. Only the vertical has
+// any say when the sides fit.
+:root {
+    --ps-cover-focus: 50% 22%;
+}
+
 // The tempo, named once (§14, "Motion"). Mirrors `DURATION` and `EASE` in lib/motion.ts --
 // change both. Unhurried: arrivals take their time, acknowledgements do not.
 :root {

@@ -40,7 +40,7 @@ export const PlaylistCard: React.FC<{ playlist: Playlist; menu?: React.ReactNode
     <Box className={classes.card} data-menu={menu ? true : undefined}>
         <Link href={`/playlists/${playlist.id}`} className={classes.link}>
             <CoverMosaic
-                covers={playlist.covers}
+                covers={playlist.covers.map((cover) => cover.url)}
                 empty={
                     <Text className={classes.emptyLabel}>
                         {playlist.itemCount === 0 ? "Empty" : "No artwork yet"}

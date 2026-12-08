@@ -101,14 +101,15 @@ export const PlaylistReorder: React.FC<PlaylistReorderProps> = ({
                             {offset + index + 1}
                         </Text>
 
-                        <Box w={64} h={36} style={{ flexShrink: 0, overflow: "hidden" }}>
+                        <Box w={48} h={48} style={{ flexShrink: 0, overflow: "hidden" }}>
                             {item.coverUrl && (
                                 <Image
                                     src={item.coverUrl}
                                     alt=""
-                                    w={64}
-                                    h={36}
+                                    w={48}
+                                    h={48}
                                     fit="cover"
+                                    style={{ objectPosition: "var(--ps-cover-focus)" }}
                                     radius="sm"
                                 />
                             )}

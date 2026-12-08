@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { Anchor, Box, Button, Center, Group, Loader, Stack, Text, Title } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +20,8 @@ import { getActiveDomain } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { MediaTile } from "@/components/MediaTile";
 import { PlaylistCard } from "@/components/playlist/PlaylistCard";
-import { GRID_GAP, GRID_TRACKS } from "@/lib/gridGeometry";
+import { pictureAspect, shelfTiles } from "@/lib/arrangement";
+import { GRID_GAP } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
 import { rememberReturn, rememberShelf } from "@/lib/returnTo";
 import { usePlaylists } from "@/lib/api/playlists";
@@ -29,6 +30,7 @@ import { savedFilterHref } from "@/lib/libraryQuery";
 import { useLiveUpdates } from "@/lib/events/useLiveUpdates";
 import { useLibraries } from "@/lib/api/libraries";
 import { useFlipGrid } from "@/lib/useFlipGrid";
+import { useGridWidth } from "@/lib/useGridWidth";
 import { queryKeys } from "@/lib/api/queryKeys";
 
 import classes from "./LibraryRoom.module.scss";
@@ -132,63 +134,58 @@ export const SectionHead: React.FC<{ title: string; href?: string | null; more?:
 );
 
 /**
- * A shelf's tiles. Each opens its item with the shelf as the set, so the viewer carries on to
- * the next tile on the shelf when one finishes, and stops after the last (§14b).
+ * A shelf's tiles: whole rows of pictures in their own shapes (§14b, "Arrangements"). It does not
+ * follow the library's arrangement -- a shelf is a glimpse, and has a height to keep.
+ *
+ * Each opens its item with the tiles on screen as the set, so the viewer carries on to the next
+ * one when it finishes and stops after the last (§14b). The shelf is sent more than it shows, and
+ * playing on into tiles nobody saw would make the row a lie about what comes next.
+ *
+ * It shows its changes (§14, "Motion"): racked in when it first appears, closing ranks when
+ * something leaves. `live` for a shelf whose live updates apply as they come, so what joins it
+ * while you watch arrives with its gilt edge rather than just appearing.
  */
-/**
- * A shelf of tiles that shows its changes (§14, "Motion"): racked in when it first appears,
- * closing ranks when something leaves. `live` for a shelf whose live updates apply as they
- * come, so what joins it while you watch arrives with its gilt edge rather than just appearing.
- */
-export const TileGrid: React.FC<{ items: MediaListItem[]; live?: boolean }> = ({
+export const ShelfTiles: React.FC<{ items: MediaListItem[]; live?: boolean }> = ({
     items,
     live = false,
 }) => {
+    const [widthRef, width] = useGridWidth();
+    // A pixel short: the measured width is rounded, and a row half a pixel too wide would wrap.
+    const sizes = width === null ? [] : shelfTiles(items.map(pictureAspect), width - 1);
+    const shown = items.slice(0, sizes.length);
+
     const { ref: flipRef } = useFlipGrid(
-        items.map((item) => item.id),
+        shown.map((item) => item.id),
         { live }
     );
-    const grid = useRef<HTMLDivElement | null>(null);
     const ref = useCallback(
         (node: HTMLDivElement | null) => {
-            grid.current = node;
+            widthRef(node);
             flipRef(node);
         },
-        [flipRef]
+        [widthRef, flipRef]
     );
 
-    /**
-     * The tiles on screen, as the set the viewer plays on through.
-     *
-     * The shelf holds more than it shows (`.shelf`), and playing on into tiles nobody saw would
-     * make the row a lie about what comes next. Measured at the click rather than on render: the
-     * browser has long since laid the grid out, and the computed tracks are its own answer --
-     * every column, and every row it gave a height.
-     */
-    const onScreen = (): MediaListItem[] => {
-        if (!grid.current) return items;
-
-        const style = getComputedStyle(grid.current);
-        const columns = style.gridTemplateColumns.split(" ").length;
-        const rows = style.gridTemplateRows
-            .split(" ")
-            .filter((track) => parseFloat(track) > 0).length;
-
-        return items.slice(0, columns * rows);
-    };
-
     return (
-        <Box
-            ref={ref}
-            className={classes.shelf}
-            style={{ gridTemplateColumns: GRID_TRACKS, columnGap: GRID_GAP }}
-        >
-            {items.map((item) => (
-                // The slot is what moves; the tile inside it is never animated on its own.
-                <div key={item.id} data-flip-key={item.id} className={classes.slot}>
-                    <MediaTile item={item} onOpen={() => rememberShelf(onScreen())} />
-                </div>
-            ))}
+        <Box ref={ref} className={classes.shelf}>
+            {shown.map((item, index) => {
+                const { width: tileWidth, height } = sizes[index];
+
+                return (
+                    // The slot is what moves; the tile inside it is never animated on its own.
+                    <div
+                        key={item.id}
+                        data-flip-key={item.id}
+                        style={{ flex: "none", width: tileWidth }}
+                    >
+                        <MediaTile
+                            item={item}
+                            onOpen={() => rememberShelf(shown)}
+                            shape={{ aspect: tileWidth / height, height, whole: false }}
+                        />
+                    </div>
+                );
+            })}
         </Box>
     );
 };
@@ -446,7 +443,7 @@ export const LibraryRoom: React.FC = () => {
                             title={shelf.title}
                             href={shelfHref(shelf.shelf, savedFilters?.filters ?? [])}
                         />
-                        <TileGrid items={shelf.items} live />
+                        <ShelfTiles items={shelf.items} live />
                     </Box>
                 ))}
 

@@ -85,13 +85,13 @@ const LookFromMoment: React.FC<LookSectionProps> = ({ view, onChange }) => {
     return (
         <Group gap="sm" wrap="nowrap" align="center">
             <Box
-                w={72}
+                w={56}
                 style={{
                     flex: "0 0 auto",
-                    aspectRatio: "16 / 9",
+                    aspectRatio: 1,
                     borderRadius: 4,
                     background: item?.coverUrl
-                        ? `center / cover no-repeat url(${item.coverUrl})`
+                        ? `var(--ps-cover-focus) / cover no-repeat url(${item.coverUrl})`
                         : "var(--ps-well)",
                 }}
             />

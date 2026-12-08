@@ -51,7 +51,7 @@ import {
 } from "@private-stock/core";
 
 import { FavoriteToggle } from "@/components/FavoriteToggle";
-import { TileGrid } from "@/components/library/LibraryRoom";
+import { ShelfTiles } from "@/components/library/LibraryRoom";
 import { MoreGlyph } from "@/components/media/Glyph";
 import { TagPeek } from "@/components/tags/TagPeek";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -727,7 +727,7 @@ const ItemCard: React.FC<{ list: InsightItemListKind; strip: InsightItemStrip }>
                     </Anchor>
                 )}
             </Group>
-            <TileGrid items={strip.items} />
+            <ShelfTiles items={strip.items} />
         </Card>
     );
 };

@@ -113,14 +113,19 @@ const CopyRow: React.FC<{
                     <img
                         src={copy.coverUrl}
                         alt=""
-                        width={72}
-                        height={44}
+                        width={56}
+                        height={56}
                         loading="lazy"
                         decoding="async"
-                        style={{ objectFit: "cover", borderRadius: 4, display: "block" }}
+                        style={{
+                            objectFit: "cover",
+                            objectPosition: "var(--ps-cover-focus)",
+                            borderRadius: 4,
+                            display: "block",
+                        }}
                     />
                 ) : (
-                    <Box w={72} h={44} bg="dark.6" style={{ borderRadius: 4 }} />
+                    <Box w={56} h={56} bg="dark.6" style={{ borderRadius: 4 }} />
                 )}
             </Anchor>
 

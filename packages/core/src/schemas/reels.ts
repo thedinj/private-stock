@@ -4,6 +4,7 @@ import { REEL_ITEM_LIMIT } from "../clips.js";
 import { collectionVisibilitySchema, sortDirectionSchema, type SortDirection } from "../domain.js";
 import { frameRateSchema, parseFrameRateKey, rateShareSchema } from "../timeline.js";
 import { clipSchema } from "./clips.js";
+import { collectionCoverSchema } from "./media.js";
 
 /**
  * Reel contracts (§14d).
@@ -49,7 +50,7 @@ export const reelSchema = z.object({
     runningMs: z.number(),
     ownerName: z.string(),
     /** A few covers from across it, for the card. Same reasoning as a playlist's. */
-    covers: z.array(z.string()),
+    covers: z.array(collectionCoverSchema),
     /** Whether this viewer may change it. False for a reel shared by someone else. */
     editable: z.boolean(),
     createdAt: z.string(),

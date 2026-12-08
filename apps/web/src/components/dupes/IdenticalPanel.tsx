@@ -98,7 +98,8 @@ const IdenticalCard: React.FC<{
                             display: "block",
                             width: "100%",
                             aspectRatio: "16 / 9",
-                            objectFit: "cover",
+                            objectFit: "contain",
+                            background: "var(--ps-well)",
                         }}
                     />
                 ) : (

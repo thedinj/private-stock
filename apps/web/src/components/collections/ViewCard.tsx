@@ -53,7 +53,7 @@ export const ViewCard: React.FC<{ filter: SavedFilter; menu?: React.ReactNode }>
         <Box ref={ref} className={classes.card} data-menu={menu ? true : undefined}>
             <Link href={savedFilterHref(filter)} className={classes.link}>
                 <CoverMosaic
-                    covers={data?.covers ?? []}
+                    covers={data?.covers.map((cover) => cover.url) ?? []}
                     empty={
                         settled ? (
                             <Text className={classes.emptyLabel}>

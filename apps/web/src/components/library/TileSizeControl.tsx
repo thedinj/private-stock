@@ -5,6 +5,7 @@ import { ActionIcon, Box, Group, Popover, SegmentedControl, Slider, Stack } from
 import { DoubleWidthGlyph, EvenGlyph, TileSizeGlyph, WallGlyph } from "@/components/media/Glyph";
 import { snapArrangement, type Arrangement } from "@/lib/arrangement";
 import { LARGEST_TILE_STEP, snapTileStep, type TileStep } from "@/lib/tileSize";
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 
 /**
  * How big the tiles are and how they are shaped, beside Grid/Gallery (§14b, "Tile size" and
@@ -72,7 +73,7 @@ export const TileSizeControl: React.FC<TileSizeControlProps> = ({
             }))}
             fullWidth={touch}
             aria-label="Arrangement"
-            styles={touch ? { label: { minHeight: TOUCH_HEIGHT, lineHeight: 2 } } : undefined}
+            styles={touch ? TOUCH_SEGMENTS : undefined}
         />
     );
 

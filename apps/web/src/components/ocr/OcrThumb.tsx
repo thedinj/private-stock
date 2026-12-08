@@ -93,10 +93,10 @@ export const OcrThumb: React.FC<OcrThumbProps> = ({
             alt=""
             loading="lazy"
             className={classes.cover}
-            style={{ width, height: Math.round((width * 9) / 16) }}
+            style={{ width, height: Math.min(width, 168) }}
         />
     ) : (
-        <span className={classes.cover} style={{ width, height: Math.round((width * 9) / 16) }} />
+        <span className={classes.cover} style={{ width, height: Math.min(width, 168) }} />
     );
 
     const link = (

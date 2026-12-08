@@ -112,16 +112,21 @@ const TrashRow: React.FC<{
                         <Image
                             src={entry.coverUrl}
                             alt=""
-                            width={64}
-                            height={40}
+                            width={56}
+                            height={56}
                             unoptimized
-                            style={{ objectFit: "cover", borderRadius: 4, flexShrink: 0 }}
+                            style={{
+                                objectFit: "cover",
+                                objectPosition: "var(--ps-cover-focus)",
+                                borderRadius: 4,
+                                flexShrink: 0,
+                            }}
                         />
                     ) : (
                         <div
                             style={{
-                                width: 64,
-                                height: 40,
+                                width: 56,
+                                height: 56,
                                 borderRadius: 4,
                                 flexShrink: 0,
                                 background: "var(--ps-well)",

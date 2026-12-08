@@ -59,8 +59,13 @@ export const ReelCard: React.FC<{ reel: Reel }> = ({ reel }) => (
                     background: "var(--ps-well)",
                 }}
             >
-                {reel.covers.slice(0, 4).map((url) => (
-                    <Box key={url} style={{ background: `center / cover no-repeat url(${url})` }} />
+                {reel.covers.slice(0, 4).map(({ url }) => (
+                    <Box
+                        key={url}
+                        style={{
+                            background: `var(--ps-cover-focus) / cover no-repeat url(${url})`,
+                        }}
+                    />
                 ))}
             </Box>
 

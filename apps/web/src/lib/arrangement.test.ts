@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { packWide, pictureAspect, snapArrangement, wideLayout } from "./arrangement";
+import { packWide, pictureAspect, shelfTiles, snapArrangement, wideLayout } from "./arrangement";
 
 const UP = 9 / 16;
 const WIDE = 16 / 9;
@@ -80,5 +80,43 @@ describe("wideLayout", () => {
         expect(layout.aspectOf(1)).toBeCloseTo(3 / 4);
         expect(layout.aspectOf(2)).toBeGreaterThan(1.5);
         expect(layout.aspectOf(2)).toBeLessThan(1.7);
+    });
+});
+
+describe("shelfTiles", () => {
+    const mix = Array.from({ length: 24 }, (_, i) => (i % 3 === 0 ? WIDE : UP));
+
+    it("fills whole rows near one height, two or three on a phone", () => {
+        for (const [width, rows] of [
+            [388, 3],
+            [740, 2],
+            [1100, 2],
+        ]) {
+            for (const pictures of [mix, mix.map(() => WIDE), mix.map(() => UP)]) {
+                const tiles = shelfTiles(pictures, width);
+                let used = 0;
+                let count = 0;
+
+                for (const tile of tiles) {
+                    used += tile.width + (used > 0 ? 12 : 0);
+                    expect(used).toBeLessThanOrEqual(width + 0.01);
+                    expect(tile.height).toBeGreaterThan(95);
+                    expect(tile.height).toBeLessThan(250);
+
+                    if (used > width - 0.01) {
+                        count++;
+                        used = 0;
+                    }
+                }
+
+                expect(count).toBe(rows);
+                expect(used).toBe(0);
+            }
+        }
+    });
+
+    it("does not stretch a short shelf", () => {
+        expect(shelfTiles([WIDE, UP], 1100).map((tile) => tile.height)).toEqual([160, 160]);
+        expect(shelfTiles([], 1100)).toEqual([]);
     });
 });

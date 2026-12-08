@@ -22,7 +22,7 @@ import { SHARP_OR_SMOOTH, tagProfileKind, type MediaListItem } from "@private-st
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PlayMenu } from "@/components/PlayMenu";
-import { SectionHead, TileGrid } from "@/components/library/LibraryRoom";
+import { SectionHead, ShelfTiles } from "@/components/library/LibraryRoom";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useTagFavorite, useTagProfile } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
@@ -184,7 +184,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
         items.length > 0 && (
             <Box>
                 <SectionHead title={title} href={href} />
-                <TileGrid items={items} />
+                <ShelfTiles items={items} />
             </Box>
         );
 

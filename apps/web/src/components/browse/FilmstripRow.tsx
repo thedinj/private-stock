@@ -13,7 +13,8 @@ import classes from "./FilmstripRow.module.scss";
  * are the same object to look at: a name and a glimpse of its range. A row rather than a card
  * because these lists run to hundreds, and a row scans downward where a wall of cards does not.
  *
- * The strip shows as many whole frames as the width allows and never a sliver of one; see the
+ * The strip is one height and each frame its own shape (§14b, "Arrangements"): an upright picture is
+ * simply a narrower one. It shows as many whole frames as the width allows and never a sliver of one; see the
  * stylesheet for how.
  *
  * **A tag's own picture leads the row** where it has one (§6 "A tag's picture"). A performer's
@@ -26,6 +27,8 @@ export interface FilmstripFrame {
     key: string;
     href: string;
     coverUrl: string | null;
+    /** The picture's shape, width over height; 16:9 when it is not known. */
+    aspect?: number;
     title?: string;
     onClick?: () => void;
 }
@@ -53,6 +56,12 @@ interface FilmstripRowProps {
     /** At the end of the row, and beside the name on a phone: a menu, a link. */
     actions?: React.ReactNode;
 }
+
+/** Never so narrow it is a sliver, nor so wide it is the whole strip. The stylesheet reads it. */
+const frameShape = (aspect: number | undefined): React.CSSProperties | undefined =>
+    aspect === undefined
+        ? undefined
+        : ({ "--frame-aspect": Math.min(2, Math.max(0.7, aspect)) } as React.CSSProperties);
 
 export const FilmstripRow: React.FC<FilmstripRowProps> = ({
     name,
@@ -109,6 +118,7 @@ export const FilmstripRow: React.FC<FilmstripRowProps> = ({
                     key={frame.key}
                     href={frame.href}
                     className={classes.frame}
+                    style={frameShape(frame.aspect)}
                     title={frame.title}
                     onClick={frame.onClick}
                     // A frame that opens an item is lit while it is on its way (§14,

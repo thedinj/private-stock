@@ -81,7 +81,7 @@ describe("savedFilterCovers", () => {
         walkIds = ["hidden", "noart", ...ids];
         visible = { noart: false, ...Object.fromEntries(ids.map((id) => [id, true])) };
 
-        expect(await savedFilterCovers("v", AUTH)).toEqual(
+        expect((await savedFilterCovers("v", AUTH)).map((cover) => cover.url)).toEqual(
             ids.slice(0, 8).map((id) => `/art/${id}`)
         );
     });
@@ -110,11 +110,14 @@ describe("savedFilterCovers", () => {
         walkIds = ["a", "b"];
         visible = { a: true, b: true };
 
-        expect(await savedFilterCovers("v", AUTH)).toEqual(["/art/a", "/art/b"]);
+        expect((await savedFilterCovers("v", AUTH)).map((cover) => cover.url)).toEqual([
+            "/art/a",
+            "/art/b",
+        ]);
 
         delete visible.a;
 
-        expect(await savedFilterCovers("v", AUTH)).toEqual(["/art/b"]);
+        expect((await savedFilterCovers("v", AUTH)).map((cover) => cover.url)).toEqual(["/art/b"]);
         expect(walks).toHaveLength(1);
     });
 

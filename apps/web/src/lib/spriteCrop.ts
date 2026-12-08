@@ -5,7 +5,8 @@ import type { Clip } from "@private-stock/core";
 type SpriteRect = NonNullable<Clip["thumbRect"]>;
 
 /**
- * The largest rectangle of `aspect` (width / height) at the centre of a sprite tile, as a
+ * The largest rectangle of `aspect` (width / height) in a sprite tile -- at its centre, or as far down
+ * the spare height as `focusY` says -- as a
  * rectangle of the same sheet -- what `background-size: cover` would show, done on the crop.
  *
  * For a box of a fixed shape: a frame of any shape -- a 16:9 film, a 9:16 phone video -- fills it
@@ -13,14 +14,14 @@ type SpriteRect = NonNullable<Clip["thumbRect"]>;
  * flat, and taking the tile's own shape made one upright clip three rows tall on a wall of wide
  * ones.
  */
-export const centreCrop = (rect: SpriteRect, aspect: number): SpriteRect => {
+export const centreCrop = (rect: SpriteRect, aspect: number, focusY = 0.5): SpriteRect => {
     const width = Math.min(rect.width, rect.height * aspect);
     const height = width / aspect;
 
     return {
         ...rect,
         x: rect.x + (rect.width - width) / 2,
-        y: rect.y + (rect.height - height) / 2,
+        y: rect.y + (rect.height - height) * focusY,
         width,
         height,
     };

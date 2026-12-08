@@ -1,4 +1,4 @@
-import type { MediaQuery } from "@private-stock/core";
+import type { CollectionCover, MediaQuery } from "@private-stock/core";
 import { runOffThread, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -49,7 +49,7 @@ const faceQuery = (query: Omit<MediaQuery, "page">): MediaQuery => ({
  * parses: the card has a face to fall back on -- its terms -- and the view's own page is where
  * a broken one is reported.
  */
-export const savedFilterCovers = (id: string, auth: AuthContext): Promise<string[]> => {
+export const savedFilterCovers = (id: string, auth: AuthContext): Promise<CollectionCover[]> => {
     const found = findSavedQuery(id, auth);
 
     if (!found?.query) {
@@ -66,7 +66,7 @@ function* coversReads(
     query: MediaQuery,
     overlayUserId: string | undefined,
     auth: AuthContext
-): ReadPlan<string[]> {
+): ReadPlan<CollectionCover[]> {
     const key = queryCacheKey(query, auth, overlayUserId);
     let ids = faces.peek(key);
 

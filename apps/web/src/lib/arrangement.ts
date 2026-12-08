@@ -125,3 +125,56 @@ export const WALL_GAP = 6;
 export const wallRowHeight = (step: TileStep, gallery: boolean): number =>
     // Not the whole of Gallery's scale: a row is already taller than a tile of the same step.
     Math.round(TILE_STEPS[step].width * 1.15 * (gallery ? 1.4 : 1));
+
+/* ------------------------------------------------------------------ Shelves */
+
+/** A shelf's pictures stay wide enough to carry a title under them, and never become bands. */
+const SHELF_MIN_ASPECT = 0.8;
+const SHELF_MAX_ASPECT = 2;
+
+interface ShelfTile {
+    width: number;
+    height: number;
+}
+
+/**
+ * A shelf: the leading pictures that make whole rows, two of them, or three on a phone.
+ *
+ * Each picture keeps its shape and each row spans the shelf, broken wherever leaves it nearer the
+ * height asked for. Fewer come back than went in: what does not fit is not on the shelf. A shelf
+ * that runs out keeps its last row's height rather than stretching three pictures across the page.
+ */
+export const shelfTiles = (pictures: readonly number[], width: number): ShelfTile[] => {
+    const phone = width < 640;
+    const target = phone ? 150 : 160;
+    const tiles: ShelfTile[] = [];
+    const heightOf = (aspects: number[]): number =>
+        (width - GRID_GAP * (aspects.length - 1)) / aspects.reduce((sum, aspect) => sum + aspect);
+
+    let next = 0;
+
+    for (let row = 0; row < (phone ? 3 : 2) && next < pictures.length; row++) {
+        const aspects: number[] = [];
+
+        while (next < pictures.length) {
+            const aspect = Math.min(SHELF_MAX_ASPECT, Math.max(SHELF_MIN_ASPECT, pictures[next]));
+            const without = aspects.length > 0 ? heightOf(aspects) : Infinity;
+            const height = heightOf([...aspects, aspect]);
+
+            // Past the mark: end the row on whichever side of it is nearer, in proportion.
+            if (height < target && without / target < target / height) break;
+
+            aspects.push(aspect);
+            next++;
+
+            if (height <= target) break;
+        }
+
+        const natural = heightOf(aspects);
+        const height = next === pictures.length && natural > target * 1.4 ? target : natural;
+
+        tiles.push(...aspects.map((aspect) => ({ width: aspect * height, height })));
+    }
+
+    return tiles;
+};

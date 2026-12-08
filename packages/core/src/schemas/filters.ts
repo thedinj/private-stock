@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { collectionVisibilitySchema } from "../domain.js";
 import { groupsArePersonal } from "./filterLogic.js";
-import { mediaQuerySchema } from "./media.js";
+import { collectionCoverSchema, mediaQuerySchema } from "./media.js";
 
 /**
  * Saved filters (§6).
@@ -168,5 +168,5 @@ export type SavedFilter = z.infer<typeof savedFilterSchema>;
  * list would make its cost the number of views somebody keeps. Empty when there is nothing to
  * show, and the card falls back to the view's terms.
  */
-export const savedFilterCoversSchema = z.object({ covers: z.array(z.string()) });
+export const savedFilterCoversSchema = z.object({ covers: z.array(collectionCoverSchema) });
 export type SavedFilterCovers = z.infer<typeof savedFilterCoversSchema>;

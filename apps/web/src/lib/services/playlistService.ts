@@ -1,4 +1,5 @@
 import {
+    type CollectionCover,
     AuthorizationError,
     resolvePin,
     BULK_SELECTION_LIMIT,
@@ -55,7 +56,7 @@ import { resolveSavedQuery } from "./savedFilterService";
 const coversFor = (
     rows: playlistRepo.PlaylistSummaryRow[],
     auth: AuthContext
-): Map<string, string[]> =>
+): Map<string, CollectionCover[]> =>
     coverMosaics(
         rows.map(
             (row) =>
@@ -74,7 +75,7 @@ const toViewerPin = (
 const toPlaylist = (
     row: playlistRepo.PlaylistSummaryRow,
     auth: AuthContext,
-    covers: string[],
+    covers: CollectionCover[],
     /**
      * This viewer's own pin, when the caller has already read them in bulk.
      *

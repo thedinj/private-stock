@@ -27,7 +27,7 @@ interface ClipThumbProps {
     /** A fixed width, for a strip. Omitted, it fills its container — which is what a card wants. */
     width?: number;
     /**
-     * A square rather than 16:9. Either way the frame is cropped to the box from its centre, so a
+     * A square rather than 16:9. Either way the frame is cropped to the box, so a
      * wall of clips from films and phone videos lines up instead of every card taking its own
      * source's shape -- an upright phone clip was a card three rows tall.
      */
@@ -48,7 +48,8 @@ export const ClipThumb: React.FC<ClipThumbProps> = ({
     children,
 }) => {
     const aspect = shape?.aspect ?? (square ? 1 : 16 / 9);
-    const rect = clip.thumbRect ? centreCrop(clip.thumbRect, aspect) : null;
+    // Towards the top, as `--ps-cover-focus` crops a cover.
+    const rect = clip.thumbRect ? centreCrop(clip.thumbRect, aspect, 0.22) : null;
 
     return (
         <Box
@@ -61,7 +62,7 @@ export const ClipThumb: React.FC<ClipThumbProps> = ({
                 borderRadius: 4,
                 overflow: "hidden",
                 background: fallbackUrl
-                    ? `center / cover no-repeat url(${fallbackUrl})`
+                    ? `var(--ps-cover-focus) / cover no-repeat url(${fallbackUrl})`
                     : "var(--ps-well)",
             }}
         >

@@ -46,7 +46,7 @@ const PlaceholderRow: React.FC = () => (
         </Box>
         <Box className={rowClasses.strip}>
             {Array.from({ length: COMPANION_STRIPS }, (_, index) => (
-                <Box key={index} style={{ aspectRatio: "16 / 9" }}>
+                <Box key={index} className={rowClasses.frame}>
                     <Skeleton height="100%" radius="xs" />
                 </Box>
             ))}

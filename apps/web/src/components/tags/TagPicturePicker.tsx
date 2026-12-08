@@ -20,7 +20,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { tagPictureAspect, type FaceReviewFace, type MediaListItem } from "@private-stock/core";
 
-import { BROWSE_TOUCH_HEIGHT } from "@/components/browse/BrowseToolbar";
 import { LoadFailed } from "@/components/LoadFailed";
 import { FaceCropView } from "@/components/faces/FaceCropView";
 import { useConfirmedFaces } from "@/lib/api/faces";
@@ -29,6 +28,7 @@ import { queryKeys } from "@/lib/api/queryKeys";
 import { DEFAULT_VIEW, viewToRequestParams } from "@/lib/libraryQuery";
 import { fetchLibraryPage } from "@/lib/playFromTop";
 import { useCloseOnBack, useStepOnBack } from "@/lib/useCloseOnBack";
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 
 import { KeepStandInDialog } from "./KeepStandInDialog";
 import { TagPictureDialog } from "./TagPictureDialog";
@@ -551,11 +551,7 @@ export const TagPicturePicker: React.FC<TagPicturePickerProps> = ({
                                 fullWidth
                                 value={source}
                                 onChange={(value) => setSource(value as Source)}
-                                styles={
-                                    narrow
-                                        ? { label: { lineHeight: BROWSE_TOUCH_HEIGHT } }
-                                        : undefined
-                                }
+                                styles={narrow ? TOUCH_SEGMENTS : undefined}
                                 data={sources.map((value) => ({
                                     value,
                                     label: SOURCE_LABELS[value],

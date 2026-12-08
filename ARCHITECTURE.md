@@ -9447,8 +9447,19 @@ three arrangements, beside tile size, independent of Grid/Gallery, remembered pe
   showcase's `justify`. The title is over the foot of the picture: under the pointer or focus on a
   desktop, one line always on a touch screen, and on every tile while anything is ticked.
 
-`TileGrid` lays all three out and hands each tile the box its picture goes in. **Shelves, sheets
-and review lists do not follow the switch**: each would need a version of every arrangement.
+`TileGrid` lays all three out and hands each tile the box its picture goes in.
+
+**Everywhere else, the spot's job decides which dimension is fixed**, and nothing follows the
+switch -- each place would need a version of every arrangement:
+
+- **Shelves and filmstrips fix the height.** A shelf is whole justified rows, two or three on a
+  phone (`shelfTiles`); a strip is one line of frames, narrower when upright, by flex alone.
+- **Small row thumbnails are square**: trash, the delete question, arranging a playlist.
+- **Copies being compared are shown whole**, since a crop can hide the difference; so is the cover
+  beside a reading (§5d), whose watermark is usually at the foot.
+- **Heroes, cards and mosaics keep their box**, for one skyline.
+- **Any crop keeps the upper part** (`--ps-cover-focus`), where an upright picture's face is.
+
 _Rejected: double-height uprights, whole pictures in squares, face-aimed 16:9 crops_ (2026-12-07,
 from a mockup over real covers).
 

@@ -5,6 +5,8 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import { reviewMediaSchema, type MediaKindCounts, type ReviewMedia } from "@private-stock/core";
 
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
+
 /**
  * Videos, Photos or All, over a review queue (§10c, §5d, §5f).
  *
@@ -16,9 +18,6 @@ import { reviewMediaSchema, type MediaKindCounts, type ReviewMedia } from "@priv
  * A segmented control rather than tabs, because each queue already has a row of tabs for what
  * kind of decision it is asking, and this narrows whichever of them is open.
  */
-
-/** Thumb height on a phone (§14). */
-const TOUCH_HEIGHT = "2.75rem";
 
 const withCount = (label: string, count: number | undefined): string =>
     count === undefined ? label : `${label} · ${count.toLocaleString()}`;
@@ -44,7 +43,7 @@ export const ReviewKindFilter: React.FC<{
             size="sm"
             aria-label="Show videos, photos or both"
             fullWidth={touch}
-            styles={touch ? { label: { lineHeight: TOUCH_HEIGHT } } : undefined}
+            styles={touch ? TOUCH_SEGMENTS : undefined}
             style={touch ? undefined : { alignSelf: "flex-start" }}
         />
     );

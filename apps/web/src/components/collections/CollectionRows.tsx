@@ -2,11 +2,12 @@
 
 import { Box, Text } from "@mantine/core";
 
-import type { Playlist, SavedFilter } from "@private-stock/core";
+import type { CollectionCover, Playlist, SavedFilter } from "@private-stock/core";
 
 import { FilmstripRow, type FilmstripFrame } from "@/components/browse/FilmstripRow";
 import { playlistFacts } from "@/components/playlist/PlaylistCard";
 import { useSavedFilterCovers } from "@/lib/api/savedFilters";
+import { pictureAspect } from "@/lib/arrangement";
 import { savedFilterHref } from "@/lib/libraryQuery";
 import { useNearViewport } from "@/lib/useNearViewport";
 
@@ -26,8 +27,13 @@ import { viewFacts } from "./ViewCard";
 /** Frames held in place while a view's covers are on their way, so the row does not jump. */
 const PENDING_FRAMES = 8;
 
-const framesOf = (covers: string[], href: string): FilmstripFrame[] =>
-    covers.map((coverUrl) => ({ key: coverUrl, href, coverUrl }));
+const framesOf = (covers: CollectionCover[], href: string): FilmstripFrame[] =>
+    covers.map((cover) => ({
+        key: cover.url,
+        href,
+        coverUrl: cover.url,
+        aspect: pictureAspect(cover),
+    }));
 
 /**
  * The description with its first letter set as an initial -- when it starts with one. A

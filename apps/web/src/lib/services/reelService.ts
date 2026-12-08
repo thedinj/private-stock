@@ -1,4 +1,5 @@
 import {
+    type CollectionCover,
     AuthorizationError,
     NotFoundError,
     REEL_ITEM_LIMIT,
@@ -49,13 +50,20 @@ import { resolvePlaybackPlan } from "./mediaService";
  * Across rather than off the top, so the face is a glimpse of the whole reel and not of its
  * first item. One sample per reel and one shared lookup for all of them (`coverMosaics`).
  */
-const coversFor = (rows: reelRepo.ReelSummaryRow[], auth: AuthContext): Map<string, string[]> =>
+const coversFor = (
+    rows: reelRepo.ReelSummaryRow[],
+    auth: AuthContext
+): Map<string, CollectionCover[]> =>
     coverMosaics(
         rows.map((row) => [row.id, reelRepo.sampleMediaIds(row.id, coverCandidates())] as const),
         auth
     );
 
-const toReel = (row: reelRepo.ReelSummaryRow, auth: AuthContext, covers: string[]): Reel => ({
+const toReel = (
+    row: reelRepo.ReelSummaryRow,
+    auth: AuthContext,
+    covers: CollectionCover[]
+): Reel => ({
     id: row.id,
     name: row.name,
     description: row.description,

@@ -191,9 +191,10 @@
     pointer-events: none;
 }
 
+// The whole picture: what was read may be anywhere on it, and a watermark is usually at the foot.
 .cover {
     display: block;
-    object-fit: cover;
+    object-fit: contain;
     background-color: var(--ps-well);
 }
 

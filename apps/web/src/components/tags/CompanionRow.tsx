@@ -5,6 +5,7 @@ import { Anchor, Text } from "@mantine/core";
 
 import type { TagCompanion } from "@private-stock/core";
 
+import { pictureAspect } from "@/lib/arrangement";
 import { rememberShelf } from "@/lib/returnTo";
 import { FilmstripRow } from "@/components/browse/FilmstripRow";
 
@@ -50,6 +51,7 @@ export const CompanionRow: React.FC<CompanionRowProps> = ({
                 key: item.id,
                 href: `/media/${item.id}`,
                 coverUrl: item.coverUrl,
+                aspect: pictureAspect(item),
                 title: item.title,
                 onClick: () => rememberShelf(companion.strip),
             }))}

@@ -2,7 +2,7 @@
 
 import { SegmentedControl } from "@mantine/core";
 
-import { BROWSE_TOUCH_HEIGHT } from "./BrowseToolbar";
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 
 /**
  * Rows or tiles, for a browse page (§6 "Tags", §14c).
@@ -34,6 +34,6 @@ export const RowsTilesSwitch: React.FC<{
         size="sm"
         aria-label="Layout"
         fullWidth={touch}
-        styles={touch ? { label: { lineHeight: BROWSE_TOUCH_HEIGHT } } : undefined}
+        styles={touch ? TOUCH_SEGMENTS : undefined}
     />
 );

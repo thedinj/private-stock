@@ -473,6 +473,14 @@ export const mediaListItemSchema = z.object({
 });
 export type MediaListItem = z.infer<typeof mediaListItemSchema>;
 
+/** One picture on a collection's card or strip, and its item's size, so a strip can keep its shape. */
+export const collectionCoverSchema = z.object({
+    url: z.string(),
+    width: z.number().nullable(),
+    height: z.number().nullable(),
+});
+export type CollectionCover = z.infer<typeof collectionCoverSchema>;
+
 /**
  * How a sprite tile is cut out of its sheet when served on its own (§5e, `/api/art/:id/tile/:n`).
  *

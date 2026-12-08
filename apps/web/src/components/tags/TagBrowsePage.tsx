@@ -24,6 +24,7 @@ import {
     useUrlSearch,
     useUrlView,
 } from "@/lib/urlView";
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 import {
     BROWSE_TOUCH_HEIGHT,
     BrowseToolbar,
@@ -210,7 +211,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                     color="brass"
                     size="sm"
                     fullWidth={!wide}
-                    styles={wide ? undefined : { label: { lineHeight: BROWSE_TOUCH_HEIGHT } }}
+                    styles={wide ? undefined : TOUCH_SEGMENTS}
                 />
                 {!fixedLayout && (
                     <RowsTilesSwitch

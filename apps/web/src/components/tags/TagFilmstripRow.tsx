@@ -5,6 +5,7 @@ import { Text } from "@mantine/core";
 import type { TagBrowseRow, TagScope } from "@private-stock/core";
 
 import { useTagFavorite } from "@/lib/api/tags";
+import { pictureAspect } from "@/lib/arrangement";
 import { rememberShelf } from "@/lib/returnTo";
 import { FilmstripRow } from "@/components/browse/FilmstripRow";
 import { FavoriteToggle } from "@/components/FavoriteToggle";
@@ -74,6 +75,7 @@ export const TagFilmstripRow: React.FC<TagFilmstripRowProps> = ({
                 key: item.id,
                 href: `/media/${item.id}`,
                 coverUrl: item.coverUrl,
+                aspect: pictureAspect(item),
                 title: item.title,
                 onClick: () => rememberShelf(row.strip),
             }))}

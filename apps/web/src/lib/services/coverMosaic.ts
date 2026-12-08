@@ -1,3 +1,4 @@
+import type { CollectionCover } from "@private-stock/core";
 import { read, runNow, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -34,7 +35,7 @@ const COVER_OVERSAMPLE = 3;
 export const coverCandidates = (count: number = COVER_COUNT): number => count * COVER_OVERSAMPLE;
 
 /**
- * Up to `count` cover URLs per card, from each card's candidate ids, in the order they came.
+ * Up to `count` covers per card, from each card's candidate ids, in the order they came.
  *
  * One media query for every card rather than one per card, so the cost of a page of cards is
  * not the number of cards on it.
@@ -48,7 +49,7 @@ export function* coverMosaicsReads(
     candidates: ReadonlyArray<readonly [cardId: string, mediaIds: string[]]>,
     auth: AuthContext,
     count: number = COVER_COUNT
-): ReadPlan<Map<string, string[]>> {
+): ReadPlan<Map<string, CollectionCover[]>> {
     const rows = yield* read(
         "listByIds",
         [...new Set(candidates.flatMap(([, ids]) => ids))],
@@ -56,7 +57,11 @@ export function* coverMosaicsReads(
         auth.accessibleRootIds
     );
     const visible = new Map(
-        rows.map((row) => [row.id, coverUrl(row.id, row.coverPath, row.coverGeneratedAt)])
+        rows.flatMap((row): [string, CollectionCover][] => {
+            const url = coverUrl(row.id, row.coverPath, row.coverGeneratedAt);
+
+            return url ? [[row.id, { url, width: row.width, height: row.height }]] : [];
+        })
     );
 
     return new Map(
@@ -64,7 +69,7 @@ export function* coverMosaicsReads(
             cardId,
             ids
                 .map((id) => visible.get(id))
-                .filter((url): url is string => Boolean(url))
+                .filter((cover) => cover !== undefined)
                 .slice(0, count),
         ])
     );
@@ -73,4 +78,4 @@ export function* coverMosaicsReads(
 /** `coverMosaicsReads`, here and now, for the callers that read inline. */
 export const coverMosaics = (
     ...args: Parameters<typeof coverMosaicsReads>
-): Map<string, string[]> => runNow(coverMosaicsReads(...args));
+): Map<string, CollectionCover[]> => runNow(coverMosaicsReads(...args));

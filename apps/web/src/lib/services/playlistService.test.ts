@@ -566,7 +566,7 @@ describe("covers for the card", () => {
         visibleIds = ["a", "b"];
         coveredIds = ["a", "b"];
 
-        expect(getPlaylist(playlist, OWNER).covers).toEqual([
+        expect(getPlaylist(playlist, OWNER).covers.map((cover) => cover.url)).toEqual([
             expect.stringContaining("/api/art/a/cover"),
             expect.stringContaining("/api/art/b/cover"),
         ]);
@@ -578,7 +578,7 @@ describe("covers for the card", () => {
         visibleIds = ["b"];
         coveredIds = ["a", "b"];
 
-        expect(getPlaylist(playlist, OWNER).covers).toEqual([
+        expect(getPlaylist(playlist, OWNER).covers.map((cover) => cover.url)).toEqual([
             expect.stringContaining("/api/art/b/cover"),
         ]);
     });
