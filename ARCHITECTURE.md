@@ -3184,10 +3184,15 @@ lightbox, matched to performers' references — answered a different question:
   face is — and let a performer with many confirmed faces fill the list from weak matches while
   the close one went unnamed; an item merely tagged with someone offered nothing. Now the worker
   also scores each face on the frame against every reference the references run keeps in memory
-  (`nearestPerformers`, a few thousand dot products) and keeps the best five. Offered first is
+  (`nearestPerformers`, a few thousand dot products) and keeps the best five of each room. Offered first is
   whom the person on the frame is already confirmed as in the video asked from, then the
-  references' best, each with how alike in the cards' words; four in all. A search made before
-  this falls back on the old tally.
+  references' best, each with how alike in the cards' words; four in all.
+- **And the very alike cards** (decided with the owner 2026-12-07). A performer on fewer than
+  `ANCHOR_MIN_ITEMS` items has no reference, so the best card could say "Very alike" with their
+  name and no button did. Now a very alike match also offers who it is confirmed as, or its item's
+  only performer (with several tagged it could be any of them). Each performer is ranked once, by
+  the better of their reference and their best such face: likeness and not number, and only the
+  top band, so the crowd cannot fill the list again.
 - **One search names one person.** After the first save the name is fixed for that face, kept
   for the visit, and later saves add to it; the workflow does not tag anybody else. A candidate
   already confirmed as somebody shows their name and takes no press — that is corrected where it

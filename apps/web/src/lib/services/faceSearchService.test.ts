@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
     self: { vectorIndex: 0, score: 0.6 } as { vectorIndex: number; score: number } | null,
     performers: [] as { tagId: string; score: number }[],
     ownTag: null as string | null,
+    confirmed: {} as Record<string, string>,
+    tags: {} as Record<string, string[]>,
     matches: [] as { mediaId: string; vectorIndex: number; score: number }[],
 }));
 
@@ -76,7 +78,10 @@ vi.mock("@private-stock/db", async () => {
                     id: "own",
                     kind: "video",
                     appearanceId: "ownPerson",
-                    tagId: state.ownTag,
+                    tagId:
+                        face.mediaId === "src"
+                            ? state.ownTag
+                            : (state.confirmed[face.mediaId] ?? null),
                 })),
         },
         appearanceRepo: {
@@ -105,7 +110,15 @@ vi.mock("@private-stock/db", async () => {
                 NAMES[id]
                     ? { id, kind: "performer", name: NAMES[id], ownerId: null, domain: "cellar" }
                     : undefined,
-            listForMediaIds: () => [],
+            listForMediaIds: (ids: string[]) =>
+                ids.flatMap((mediaId) =>
+                    (state.tags[mediaId] ?? []).map((tagId) => ({
+                        mediaId,
+                        tagId,
+                        name: NAMES[tagId],
+                        kind: "performer",
+                    }))
+                ),
         },
     };
 
@@ -166,6 +179,8 @@ beforeEach(() => {
     state.self = { vectorIndex: 0, score: 0.6 };
     state.performers = [];
     state.ownTag = null;
+    state.confirmed = {};
+    state.tags = {};
 });
 
 describe("asking", () => {
@@ -308,6 +323,34 @@ describe("naming the face on the frame", () => {
             { tagId: "jane", name: "Jane", score: 0.5, here: true },
             { tagId: "ann", name: "Ann", score: 0.6, here: false },
         ]);
+    });
+
+    it("offers a performer without a reference by a very alike face, confirmed or tagged alone", () => {
+        state.performers = [{ tagId: "coined", score: 0.45 }];
+        state.matches = [
+            { mediaId: "a", vectorIndex: 0, score: 0.7 },
+            { mediaId: "b", vectorIndex: 0, score: 0.6 },
+        ];
+        state.tags = { a: ["jane"], b: ["jane", "ann"] };
+        state.confirmed = { b: "ann" };
+
+        expect(
+            faceSearchMatches("s1", 0, admin).likely.map(({ tagId, score }) => [tagId, score])
+        ).toEqual([
+            ["jane", 0.7],
+            ["ann", 0.6],
+            ["coined", 0.45],
+        ]);
+    });
+
+    it("offers nobody by a face less alike, or on an item with several performers", () => {
+        state.matches = [
+            { mediaId: "a", vectorIndex: 0, score: 0.7 },
+            { mediaId: "b", vectorIndex: 0, score: 0.54 },
+        ];
+        state.tags = { a: ["jane", "ann"], b: ["jane"] };
+
+        expect(faceSearchMatches("s1", 0, admin).likely).toEqual([]);
     });
 
     it("shows the matches the asker can see, best first, with their titles", () => {

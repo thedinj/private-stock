@@ -703,7 +703,7 @@ export const nearestFaces = (
     return best.sort((a, b) => b.score - a.score).slice(0, options.count);
 };
 
-/** How many performers a face search proposes by their references (§5f "Who is this?"). */
+/** How many performers of each room a face search keeps by their references (§5f "Who is this?"). */
 export const FACE_SEARCH_PERFORMERS = 5;
 
 /**

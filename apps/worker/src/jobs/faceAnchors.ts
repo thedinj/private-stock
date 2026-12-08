@@ -834,15 +834,15 @@ export const runFaceAnchors = async (): Promise<void> => {
     }
 };
 
-/** What a search of the library's faces reads: every item's faces, and every reference. */
+/** What a search of the library's faces reads: every item's faces, and the references by room. */
 interface LibraryFaces {
     faces: ReadonlyMap<string, readonly (Quantized | null)[] | null>;
-    anchors: ReadonlyMap<string, FaceAnchor>;
+    rooms: ReadonlyMap<string, ReadonlyMap<string, FaceAnchor>>;
 }
 
 /** What the last run kept for a search, or null before the first. */
 const keptForSearch = (): LibraryFaces | null =>
-    kept ? { faces: kept.faces, anchors: kept.anchors } : null;
+    kept ? { faces: kept.faces, rooms: anchorsByRoom(kept) } : null;
 
 /**
  * Every item's face vectors and every performer's reference, as the references run keeps them
@@ -851,9 +851,9 @@ const keptForSearch = (): LibraryFaces | null =>
  * faces stage. Before the first run — which comes at start-up — one is made, and waited for.
  */
 export const libraryFaces = async (): Promise<LibraryFaces> => {
-    if (keptForSearch() === null) {
+    if (kept === null) {
         await runFaceAnchors();
     }
 
-    return keptForSearch() ?? { faces: new Map(), anchors: new Map() };
+    return keptForSearch() ?? { faces: new Map(), rooms: new Map() };
 };

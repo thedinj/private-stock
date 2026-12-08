@@ -2018,13 +2018,13 @@ export const listKinds = (
  * test, so every assignment on the page cost a read of its row -- 157 pages a page of sixty on
  * the production replica, against 100 split. `INDEXED BY` because each half is only that cheap
  * through its own index, and a renamed one should fail here rather than quietly read rows again.
- * `UNION ALL`, since a row is in one half or the other; the `DISTINCT` outside still folds two
+ * `UNION ALL`, since a row is in one half or the other; the `GROUP BY` outside folds two
  * tags of one name and facet, as before.
  */
 export const listForMediaIds = (
     mediaIds: string[],
     userId: string
-): { mediaId: string; name: string; kind: string }[] => {
+): { mediaId: string; tagId: string; name: string; kind: string }[] => {
     if (mediaIds.length === 0) {
         return [];
     }
@@ -2033,7 +2033,7 @@ export const listForMediaIds = (
 
     return db
         .prepare(
-            `SELECT DISTINCT mt."mediaId", t."name", t."kind"
+            `SELECT mt."mediaId", MIN(t."id") AS "tagId", t."name", t."kind"
                FROM (SELECT "mediaId", "tagId"
                        FROM "MediaTag" INDEXED BY "idx_MediaTag_unique_library"
                       WHERE "mediaId" IN (${placeholders}) AND "userId" IS NULL
@@ -2042,9 +2042,15 @@ export const listForMediaIds = (
                        FROM "MediaTag" INDEXED BY "idx_MediaTag_unique_user"
                       WHERE "mediaId" IN (${placeholders}) AND "userId" = ?) mt
                JOIN "Tag" t ON t."id" = mt."tagId"
+              GROUP BY mt."mediaId", t."name", t."kind"
               ORDER BY t."kind", t."name" COLLATE NOCASE`
         )
-        .all(...mediaIds, ...mediaIds, userId) as { mediaId: string; name: string; kind: string }[];
+        .all(...mediaIds, ...mediaIds, userId) as {
+        mediaId: string;
+        tagId: string;
+        name: string;
+        kind: string;
+    }[];
 };
 
 export interface SelectionTagRow {

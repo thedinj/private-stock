@@ -49,6 +49,21 @@ const FRAME_WIDTH = 2560;
  */
 const KEPT_PER_FACE = Math.round(FACE_SEARCH_RESULTS * 1.5);
 
+const round = (score: number): number => Math.round(score * 1000) / 1000;
+
+/**
+ * The performers whose references are most like a face, best first: the closest few of each room
+ * (§21). A search is read in one room, and the other's must not use up its places.
+ */
+const likeliestPerformers = (
+    query: Float32Array,
+    rooms: Awaited<ReturnType<typeof libraryFaces>>["rooms"]
+): { tagId: string; score: number }[] =>
+    [...rooms.values()]
+        .flatMap((anchors) => nearestPerformers(query, anchors.values(), FACE_SEARCH_PERFORMERS))
+        .sort((a, b) => b.score - a.score)
+        .map((match) => ({ ...match, score: round(match.score) }));
+
 /**
  * One search's frame, read and searched for: the moment `atMs` of a video, or a photograph whole
  * when `atMs` is null. Exported for its integration test.
@@ -100,9 +115,8 @@ export const searchFrame = async (
         }
 
         const vectors = decodeVectorFile(new Uint8Array(await readFile(vectorsPath))).vectors;
-        const { faces: library, anchors } = await libraryFaces();
+        const { faces: library, rooms } = await libraryFaces();
         const own = library.get(search.mediaId);
-        const round = (score: number) => Math.round(score * 1000) / 1000;
 
         return (
             result.faces
@@ -125,11 +139,7 @@ export const searchFrame = async (
                                 ? { vectorIndex: self.vectorIndex, score: round(self.score) }
                                 : null,
                         // Who it most likely is, asked of each performer's reference directly.
-                        performers: nearestPerformers(
-                            query,
-                            anchors.values(),
-                            FACE_SEARCH_PERFORMERS
-                        ).map((match) => ({ ...match, score: round(match.score) })),
+                        performers: likeliestPerformers(query, rooms),
                         matches: nearestFaces(query, library, {
                             count: KEPT_PER_FACE,
                             exclude: search.mediaId,
@@ -155,7 +165,7 @@ export const searchFrame = async (
 export const searchFromFaces = async (
     fromFaces: readonly { mediaId: string; vectorIndex: number }[]
 ): Promise<StoredFaceSearch> => {
-    const { faces: library, anchors } = await libraryFaces();
+    const { faces: library, rooms } = await libraryFaces();
     const vectors = fromFaces.flatMap((face) => {
         const stored = library.get(face.mediaId)?.[face.vectorIndex];
 
@@ -174,7 +184,6 @@ export const searchFromFaces = async (
 
     const query = normaliseVector(sum);
     const own = new Set(fromFaces.map((face) => face.mediaId));
-    const round = (score: number) => Math.round(score * 1000) / 1000;
 
     return [
         {
@@ -183,9 +192,7 @@ export const searchFromFaces = async (
             w: 0,
             h: 0,
             self: null,
-            performers: nearestPerformers(query, anchors.values(), FACE_SEARCH_PERFORMERS).map(
-                (match) => ({ ...match, score: round(match.score) })
-            ),
+            performers: likeliestPerformers(query, rooms),
             matches: nearestFaces(query, library, { count: KEPT_PER_FACE + own.size })
                 .filter((match) => !own.has(match.mediaId))
                 .slice(0, KEPT_PER_FACE)
