@@ -3186,13 +3186,14 @@ lightbox, matched to performers' references — answered a different question:
   also scores each face on the frame against every reference the references run keeps in memory
   (`nearestPerformers`, a few thousand dot products) and keeps the best five of each room. Offered first is
   whom the person on the frame is already confirmed as in the video asked from, then the
-  references' best, each with how alike in the cards' words; four in all.
-- **And the very alike cards** (decided with the owner 2026-12-07). A performer on fewer than
-  `ANCHOR_MIN_ITEMS` items has no reference, so the best card could say "Very alike" with their
-  name and no button did. Now a very alike match also offers who it is confirmed as, or its item's
-  only performer (with several tagged it could be any of them). Each performer is ranked once, by
-  the better of their reference and their best such face: likeness and not number, and only the
-  top band, so the crowd cannot fill the list again.
+  references' best, each with how alike in the cards' words.
+- **And everybody the cards name** (decided with the owner 2026-12-08). Every performer tagged on
+  the item asked from, then, ranked with the references, every name on a card: who its face is
+  confirmed as — a card that takes no press included — else all its item's performers. Each is
+  ranked by the better of their reference and their best such face. No line, no cap: a limit of
+  four, and of very alike faces (2026-12-07), kept hiding the name that was visibly on a card. The
+  order is still likeness and not number, so the crowd comes last, and the buttons scroll within
+  the bar.
 - **One search names one person.** After the first save the name is fixed for that face, kept
   for the visit, and later saves add to it; the workflow does not tag anybody else. A candidate
   already confirmed as somebody shows their name and takes no press — that is corrected where it

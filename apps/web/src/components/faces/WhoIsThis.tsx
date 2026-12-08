@@ -544,9 +544,14 @@ const Matches: React.FC<{
                     </Button>
                 ) : (
                     <>
-                        {/* Who this most likely is, best first, one press away. */}
+                        {/* Everybody named on the cards, best first, one press away. A hundred cards
+                            can name many: they scroll, so the bar never covers the results. */}
                         {data.likely.length > 0 && (
-                            <Group gap={6} wrap="wrap">
+                            <Group
+                                gap={6}
+                                wrap="wrap"
+                                style={{ maxHeight: "22dvh", overflowY: "auto" }}
+                            >
                                 <Text size="xs" c="dimmed">
                                     Most likely:
                                 </Text>

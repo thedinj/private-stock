@@ -668,10 +668,10 @@ export const faceSearchMatchesSchema = z.object({
         })
     ),
     /**
-     * Who the face most likely is, best first: the performer the person on the frame is already
-     * confirmed as in the video asked from (`here`, and first), then the performers whose
-     * references, or whose faces among the very alike matches, are most like the face, with how
-     * alike (null for `here` where neither was among the closest).
+     * Everybody the face may be, best first: the performer the person on the frame is already
+     * confirmed as in the item asked from, then the item's other performers (both `here`), then
+     * the performers whose references are most like the face and everybody the matches name, with
+     * how alike (null for `here` where neither scored them).
      */
     likely: z.array(
         z.object({

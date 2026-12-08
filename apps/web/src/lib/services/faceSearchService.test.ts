@@ -325,7 +325,7 @@ describe("naming the face on the frame", () => {
         ]);
     });
 
-    it("offers a performer without a reference by a very alike face, confirmed or tagged alone", () => {
+    it("offers a performer without a reference by the faces on the cards", () => {
         state.performers = [{ tagId: "coined", score: 0.45 }];
         state.matches = [
             { mediaId: "a", vectorIndex: 0, score: 0.7 },
@@ -343,14 +343,41 @@ describe("naming the face on the frame", () => {
         ]);
     });
 
-    it("offers nobody by a face less alike, or on an item with several performers", () => {
+    it("offers everybody the cards name, however weak, confirmed or one of several tagged", () => {
         state.matches = [
             { mediaId: "a", vectorIndex: 0, score: 0.7 },
-            { mediaId: "b", vectorIndex: 0, score: 0.54 },
+            { mediaId: "b", vectorIndex: 0, score: 0.1 },
         ];
-        state.tags = { a: ["jane", "ann"], b: ["jane"] };
+        state.tags = { a: ["jane", "ann"] };
+        state.confirmed = { b: "coined" };
 
-        expect(faceSearchMatches("s1", 0, admin).likely).toEqual([]);
+        expect(faceSearchMatches("s1", 0, admin).likely).toEqual([
+            { tagId: "jane", name: "Jane", score: 0.7, here: false },
+            { tagId: "ann", name: "Ann", score: 0.7, here: false },
+            { tagId: "coined", name: "Jane Doe", score: 0.1, here: false },
+        ]);
+    });
+
+    it("stops at no number of names", () => {
+        const ids = Array.from({ length: 12 }, (_, n) => `p${n}`);
+
+        for (const id of ids) NAMES[id] = id;
+        state.matches = ids.map((id, n) => ({ mediaId: id, vectorIndex: 0, score: 0.6 - n / 100 }));
+        state.confirmed = Object.fromEntries(ids.map((id) => [id, id]));
+
+        expect(faceSearchMatches("s1", 0, admin).likely.map((tag) => tag.tagId)).toEqual(ids);
+
+        for (const id of ids) delete NAMES[id];
+    });
+
+    it("offers the performers tagged on the item asked from, its confirmed person first", () => {
+        state.tags = { src: ["ann", "jane"] };
+        state.ownTag = "jane";
+
+        expect(faceSearchMatches("s1", 0, admin).likely).toEqual([
+            { tagId: "jane", name: "Jane", score: null, here: true },
+            { tagId: "ann", name: "Ann", score: null, here: true },
+        ]);
     });
 
     it("shows the matches the asker can see, best first, with their titles", () => {
