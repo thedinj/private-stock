@@ -1,6 +1,8 @@
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { rowidShuffleParams } from "@private-stock/core";
+
 import { initializeDatabase } from "../init.js";
 
 /**
@@ -61,6 +63,7 @@ const tagged = (kind: string, name: string, owner: string | null): string => {
 const browse = (viewerId: string, favorite?: boolean) =>
     tagRepo
         .browseTags("cellar", null, {
+            shuffle: rowidShuffleParams(1),
             kind: "performer",
             sort: "name",
             viewerId,
@@ -111,6 +114,7 @@ describe("browsing", () => {
         expect(browse(BEN, true)).toEqual([["Mum", 1]]);
         expect(
             tagRepo.browseTags("cellar", null, {
+                shuffle: rowidShuffleParams(1),
                 kind: "performer",
                 sort: "name",
                 viewerId: ADA,
@@ -187,6 +191,7 @@ describe("when the tag changes under the mark", () => {
 describe("browsing by picture", () => {
     const browseBy = (picture?: "video" | "photo" | "auto") => {
         const { rows, total } = tagRepo.browseTags("cellar", null, {
+            shuffle: rowidShuffleParams(1),
             kind: "performer",
             sort: "name",
             viewerId: ADA,

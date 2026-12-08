@@ -1,44 +1,43 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Alert, Button, Group, SegmentedControl, Select, Stack, Switch, Text } from "@mantine/core";
+import { Alert, Box, Button, Drawer, Group, SegmentedControl, Select, Stack } from "@mantine/core";
+import { useDisclosure, useElementSize } from "@mantine/hooks";
 
 import {
-    tagBrowseHasSchema,
-    tagBrowsePictureSchema,
+    sortDirectionSchema,
+    tagBrowseNaturalDirection,
     tagBrowseSortSchema,
-    type TagBrowseSort,
     type TagScope,
 } from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
-import { favoriteTagsHref } from "@/lib/libraryQuery";
-import { useTagSeed } from "@/lib/useTagSeed";
+import { useTagBrowse, type TagBrowseFilters } from "@/lib/api/tags";
 import {
-    defineView,
-    enumField,
-    flagField,
-    textField,
-    useUrlSearch,
-    useUrlView,
-} from "@/lib/urlView";
+    activeTagFilters,
+    answered,
+    NO_TAG_FILTERS,
+    TAG_SORTS,
+    tagBrowseFields,
+    tagGridHref,
+} from "@/lib/tagBrowseView";
+import { useTagSeed } from "@/lib/useTagSeed";
+import { defineView, useUrlSearch, useUrlView } from "@/lib/urlView";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 import {
     BROWSE_TOUCH_HEIGHT,
     BrowseToolbar,
     useBrowseWide,
 } from "@/components/browse/BrowseToolbar";
-import {
-    BROWSE_LAYOUTS,
-    RowsTilesSwitch,
-    type BrowseLayout,
-} from "@/components/browse/RowsTilesSwitch";
+import { RowsTilesSwitch, type BrowseLayout } from "@/components/browse/RowsTilesSwitch";
+import { FilterChips } from "@/components/library/FilterChips";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { SearchInput } from "@/components/SearchInput";
 
 import { TagBrowseList } from "./TagBrowseList";
+import classes from "./TagBrowsePage.module.scss";
+import { TagFilterPanel } from "./TagFilterPanel";
 
 /**
  * A facet to look through: Performers, Sources or Keywords (§6 "Tags").
@@ -47,7 +46,11 @@ import { TagBrowseList } from "./TagBrowseList";
  * systems they show. Keywords is the one facet that can be private, so it lists yours first --
  * the ones you made for yourself are the ones you came for -- and then the library's.
  *
- * Search and sort are shared across both lists on that page: two search boxes one above the
+ * The library's frame: the order in a pinned row, the filters in a column beside the list -- a
+ * drawer on a phone -- and a chip for each one on. All of it is in the address (§14b), so opening
+ * somebody and coming back keeps it.
+ *
+ * Search, order and filters are shared across both lists on that page: two search boxes one above the
  * other would each look like the one that searches everything.
  */
 
@@ -71,89 +74,21 @@ interface TagBrowsePageProps {
     layout?: BrowseLayout;
 }
 
-const SORTS: { value: TagBrowseSort; label: string }[] = [
-    { value: "count", label: "Most videos" },
-    { value: "name", label: "A–Z" },
-    { value: "recent", label: "Recently tagged" },
-];
+/** The private list's counts added to the shared one's: the panel is over both. */
+const addCounts = (
+    lists: (Record<string, number> | undefined)[]
+): Record<string, number> | undefined => {
+    const loaded = lists.filter((list) => list !== undefined);
 
-/** Whose choice a tag's picture is (§6 "A tag's picture"). */
-const PICTURES = ["any", ...tagBrowsePictureSchema.options] as const;
-const PICTURE_CHOICES = [
-    { value: "any", label: "Any" },
-    { value: "video", label: "Chosen: video" },
-    { value: "photo", label: "Chosen: photo" },
-    { value: "auto", label: "Automatic" },
-] satisfies { value: (typeof PICTURES)[number]; label: string }[];
+    if (loaded.length === 0) return undefined;
 
-/** Which kinds of item a tag is on; clips count as neither (§6 "Tags"). */
-const HAS = ["any", ...tagBrowseHasSchema.options] as const;
-const HAS_CHOICES = [
-    { value: "any", label: "Any" },
-    { value: "both", label: "Videos and photos" },
-    { value: "video", label: "Only videos" },
-    { value: "photo", label: "Only photos" },
-] satisfies { value: (typeof HAS)[number]; label: string }[];
+    const sum: Record<string, number> = {};
 
-/**
- * A labelled choice among the filters: segments where there is room, and a dropdown on a phone,
- * which four labels do not fit across.
- */
-interface FilterChoiceProps {
-    label: string;
-    value: string;
-    onChange: (value: string | null) => void;
-    data: { value: string; label: string }[];
-    wide: boolean;
-}
+    for (const list of loaded) {
+        for (const [key, count] of Object.entries(list)) sum[key] = (sum[key] ?? 0) + count;
+    }
 
-const FilterChoice: React.FC<FilterChoiceProps> = ({ label, value, onChange, data, wide }) =>
-    wide ? (
-        <Group gap="xs">
-            <Text size="sm">{label}</Text>
-            <SegmentedControl
-                value={value}
-                onChange={onChange}
-                data={data}
-                aria-label={label}
-                color="brass"
-                size="sm"
-            />
-        </Group>
-    ) : (
-        <Select
-            label={label}
-            value={value}
-            onChange={onChange}
-            data={data}
-            allowDeselect={false}
-            w="100%"
-            styles={{ input: { height: BROWSE_TOUCH_HEIGHT } }}
-        />
-    );
-
-/**
- * The search and sort, in the address (§14b), beside the `seed` that `useTagSeed` already keeps
- * there. Held in component state, opening a performer and coming back lost both, and the list
- * behind them; the address also lets the profile's back link and the sidebar return here.
- */
-const browseFields = {
-    search: textField("q"),
-    sort: enumField("sort", tagBrowseSortSchema.options, "count"),
-    /**
-     * Only the viewer's favourites (§6 "Favourite tags"). A filter rather than pinning them to
-     * the top: somebody with three hundred favourite performers would otherwise scroll past
-     * all of them to reach anybody else.
-     */
-    favorite: flagField("favorite"),
-    /** Which pictures somebody chose, and which still need choosing. */
-    picture: enumField("picture", PICTURES, "any"),
-    has: enumField("has", HAS, "any"),
-    /**
-     * Rows show a tag's range, tiles its face. Rows by default: a facet of hundreds scans
-     * down a list faster than across a wall of cards (§6 "Tags").
-     */
-    layout: enumField("layout", BROWSE_LAYOUTS, "rows"),
+    return sum;
 };
 
 export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
@@ -168,7 +103,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const { seed, reshuffle } = useTagSeed();
     // Three pages share this component, so the view is bound to whichever one this is.
     const pathname = usePathname();
-    const browseView = useMemo(() => defineView(pathname, browseFields), [pathname]);
+    const browseView = useMemo(() => defineView(pathname, tagBrowseFields), [pathname]);
     const [view, apply] = useUrlView(browseView);
     const { sort } = view;
     // The same 300ms the library search and the vocabulary table use.
@@ -180,22 +115,93 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const [done, setDone] = useState<string | null>(null);
     const wide = useBrowseWide();
     const layout = fixedLayout ?? view.layout;
-    const picture = view.picture === "any" ? undefined : view.picture;
-    const applyPicture = (value: string | null) =>
-        apply({ picture: PICTURES.find((choice) => choice === value) ?? "any" });
-    const has = view.has === "any" ? undefined : view.has;
-    const applyHas = (value: string | null) =>
-        apply({ has: HAS.find((choice) => choice === value) ?? "any" });
-    const filterCount = [view.favorite, picture, has].filter(Boolean).length;
-    // Folded away unless the address arrived with one on: a list narrowed by something out of
-    // sight reads as a list with things missing.
-    const [filtersOpen, setFiltersOpen] = useState(filterCount > 0);
+    const [filtersOpen, filterDrawer] = useDisclosure(false);
+    const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
+    const chips = activeTagFilters(view);
+    const searchTerm = view.search.trim();
+    const onlyFavorites = view.favorite && chips.length === 1 && !searchTerm;
+
+    const filtersFor = (scope: TagScope): TagBrowseFilters => ({
+        kind,
+        scope,
+        search: searchTerm || undefined,
+        sort,
+        direction: sort === "random" ? undefined : (view.direction ?? undefined),
+        seed,
+        favorite: view.favorite,
+        picture: view.picture === "any" ? undefined : view.picture,
+        videos: answered(view.videos),
+        photos: answered(view.photos),
+        clips: answered(view.clips),
+        size: view.size,
+        rating: view.rating,
+    });
+    // The lists' own queries, read again for the panel's counts: same keys, so no more requests.
+    const has = (scope: TagScope) => sections.some((section) => section.scope === scope);
+    const shared = useTagBrowse(filtersFor("public"), has("public"));
+    const own = useTagBrowse(filtersFor("private"), has("private"));
+    const counts = addCounts([shared.data?.pages[0]?.counts, own.data?.pages[0]?.counts]);
+
+    const { directions } = TAG_SORTS[sort];
+    // New pictures. Under the shuffle the same seed is the order too, so there it reshuffles that;
+    // otherwise the rows stay where they are, which is the difference between refreshing a view
+    // and losing your place in it. Not offered for performers' tiles in any other order: a tile
+    // shows the tag's own picture, and most performers have one.
+    const reshuffleLabel =
+        sort === "random"
+            ? "Reshuffle"
+            : kind === "performer" && layout === "tiles"
+              ? null
+              : "Reshuffle pictures";
+
+    const orderControls = (
+        <>
+            <Select
+                aria-label="Sort by"
+                value={sort}
+                // A new order starts in its own direction: "Fewest" carried over would be "A–Z".
+                onChange={(value) =>
+                    apply({ sort: tagBrowseSortSchema.parse(value), direction: null })
+                }
+                data={tagBrowseSortSchema.options.map((value) => ({
+                    value,
+                    label: TAG_SORTS[value].label,
+                }))}
+                allowDeselect={false}
+                w={wide ? 190 : "100%"}
+                styles={wide ? undefined : { input: { height: BROWSE_TOUCH_HEIGHT } }}
+            />
+            {directions && (
+                <SegmentedControl
+                    aria-label="Order"
+                    value={view.direction ?? tagBrowseNaturalDirection(sort)}
+                    onChange={(value) => {
+                        const direction = sortDirectionSchema.parse(value);
+
+                        apply({
+                            direction:
+                                direction === tagBrowseNaturalDirection(sort) ? null : direction,
+                        });
+                    }}
+                    data={[
+                        { value: "asc", label: directions[0] },
+                        { value: "desc", label: directions[1] },
+                    ]}
+                    size="sm"
+                    fullWidth={!wide}
+                    styles={wide ? undefined : TOUCH_SEGMENTS}
+                />
+            )}
+        </>
+    );
+
+    const panel = <TagFilterPanel view={view} onChange={apply} counts={counts} touch={!wide} />;
 
     return (
-        <Stack gap="lg">
+        <Stack gap="lg" __vars={{ "--tags-toolbar-h": `${toolbarHeight}px` }}>
             <PagePlate eyebrow={eyebrow} title={title} lede={lede} />
 
-            <BrowseToolbar>
+            <BrowseToolbar rootRef={toolbarRef}>
                 <SearchInput
                     placeholder={`Find ${title.toLowerCase()}`}
                     value={search}
@@ -204,15 +210,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                     styles={wide ? undefined : { input: { height: BROWSE_TOUCH_HEIGHT } }}
                     aria-label={`Find ${title.toLowerCase()}`}
                 />
-                <SegmentedControl
-                    value={sort}
-                    onChange={(value) => apply({ sort: tagBrowseSortSchema.parse(value) })}
-                    data={SORTS}
-                    color="brass"
-                    size="sm"
-                    fullWidth={!wide}
-                    styles={wide ? undefined : TOUCH_SEGMENTS}
-                />
+                {wide && orderControls}
                 {!fixedLayout && (
                     <RowsTilesSwitch
                         value={view.layout}
@@ -220,65 +218,26 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         touch={!wide}
                     />
                 )}
-                <Button
-                    variant={filterCount > 0 ? "light" : "subtle"}
-                    color="brass"
-                    size="sm"
-                    mih={wide ? undefined : BROWSE_TOUCH_HEIGHT}
-                    aria-expanded={filtersOpen}
-                    onClick={() => setFiltersOpen((open) => !open)}
-                >
-                    {filterCount > 0 ? `Filters (${filterCount})` : "Filters"}
-                </Button>
-                {/* New pictures, not a new order: the rows stay where they are and only the
-                    strips and tiles change, which is the difference between refreshing a view and
-                    losing your place in it. Not offered for performers' tiles: a tile shows the
-                    tag's own picture where it has one, and most performers have a portrait, so the
-                    button would change the odd card at best. */}
-                {!(kind === "performer" && layout === "tiles") && (
-                    <Button variant="subtle" color="brass" size="sm" onClick={reshuffle}>
-                        Reshuffle pictures
+                {!wide && (
+                    <Button
+                        variant={chips.length > 0 ? "light" : "default"}
+                        color="brass"
+                        mih={BROWSE_TOUCH_HEIGHT}
+                        onClick={filterDrawer.open}
+                    >
+                        {chips.length > 0 ? `Filter and sort (${chips.length})` : "Filter and sort"}
                     </Button>
                 )}
-                {filtersOpen && (
-                    <Group gap="md" w="100%">
-                        {/* Oxblood, the heart's colour, as the library's "Favourites only" is. */}
-                        <Switch
-                            label="Favourites only"
-                            color="oxblood"
-                            checked={view.favorite}
-                            onChange={(event) => apply({ favorite: event.currentTarget.checked })}
-                        />
-                        {/* Everything any of them is in, as one grid: the library's Favourites
-                            chip for this facet, already on (§14e). Offered once the list is
-                            narrowed to favourites, which is when "all of these, together" is the
-                            next question. */}
-                        {view.favorite && (
-                            <Button
-                                component={Link}
-                                href={favoriteTagsHref(kind)}
-                                variant="subtle"
-                                color="oxblood"
-                                size="sm"
-                            >
-                                See their items
-                            </Button>
-                        )}
-                        <FilterChoice
-                            label="Has"
-                            value={view.has}
-                            onChange={applyHas}
-                            data={HAS_CHOICES}
-                            wide={wide}
-                        />
-                        <FilterChoice
-                            label="Picture"
-                            value={view.picture}
-                            onChange={applyPicture}
-                            data={PICTURE_CHOICES}
-                            wide={wide}
-                        />
-                    </Group>
+                {reshuffleLabel && (
+                    <Button
+                        variant="subtle"
+                        color="brass"
+                        size="sm"
+                        mih={wide ? undefined : BROWSE_TOUCH_HEIGHT}
+                        onClick={reshuffle}
+                    >
+                        {reshuffleLabel}
+                    </Button>
                 )}
             </BrowseToolbar>
 
@@ -290,28 +249,51 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                 </Alert>
             )}
 
-            <Stack gap="xl">
-                {sections.map((section) => (
-                    <TagBrowseList
-                        key={section.scope}
-                        kind={kind}
-                        scope={section.scope}
-                        search={view.search.trim()}
-                        sort={sort}
-                        favorite={view.favorite}
-                        picture={picture}
-                        has={has}
-                        layout={layout}
-                        seed={seed}
-                        // Your own vocabulary is always yours to curate; the library's is the
-                        // administrator's (§6).
-                        curator={section.scope === "private" || hasScope("admin")}
-                        onDone={setDone}
-                        heading={section.heading}
-                        empty={section.empty}
+            <Group align="flex-start" gap="lg" wrap="nowrap">
+                {wide && <Box className={classes.filterColumn}>{panel}</Box>}
+
+                <Stack gap="lg" style={{ flex: 1, minWidth: 0 }}>
+                    <FilterChips
+                        filters={chips.map((chip) => ({
+                            id: chip.id,
+                            label: chip.label,
+                            onRemove: () => apply(chip.clear),
+                        }))}
+                        onClearAll={() => apply(NO_TAG_FILTERS)}
                     />
-                ))}
-            </Stack>
+
+                    {sections.map((section) => (
+                        <TagBrowseList
+                            key={section.scope}
+                            filters={filtersFor(section.scope)}
+                            layout={layout}
+                            // Your own vocabulary is always yours to curate; the library's is the
+                            // administrator's (§6).
+                            curator={section.scope === "private" || hasScope("admin")}
+                            onDone={setDone}
+                            filtered={chips.length > 0}
+                            onlyFavorites={onlyFavorites}
+                            gridHref={(tagIds) => tagGridHref(kind, view, tagIds)}
+                            heading={section.heading}
+                            empty={section.empty}
+                        />
+                    ))}
+                </Stack>
+            </Group>
+
+            <Drawer
+                opened={filtersOpen && !wide}
+                onClose={filterDrawer.close}
+                title="Filter and sort"
+                position="bottom"
+                size="fit-content"
+                styles={{ content: { maxHeight: "88dvh", overflowY: "auto" } }}
+            >
+                <Stack gap="lg">
+                    <Stack gap="sm">{orderControls}</Stack>
+                    {panel}
+                </Stack>
+            </Drawer>
         </Stack>
     );
 };

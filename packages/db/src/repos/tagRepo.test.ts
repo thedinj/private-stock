@@ -583,6 +583,7 @@ describe("browsing a facet", () => {
         tagRepo.browseTags("cellar", owner, {
             kind: "performer",
             sort: "count",
+            shuffle: rowidShuffleParams(1),
             viewerId: USER,
             rootIds: [ROOT],
             limit: 30,
@@ -618,7 +619,7 @@ describe("browsing a facet", () => {
         ]);
     });
 
-    it("narrows to tags on both kinds of item, or on just one", () => {
+    it("asks about videos and photos apart", () => {
         const make = (name: string, ...media: string[]) => {
             const id = tagRepo.ensureTag("cellar", "performer", name, null);
 
@@ -630,17 +631,84 @@ describe("browsing a facet", () => {
         // The video cannot be seen, so it does not count.
         make("Photos", PHOTO, TRASHED);
 
-        const names = (has: tagRepo.BrowseOptions["has"]) => {
-            const { rows, total } = browse(null, { has });
+        const names = (options: Partial<tagRepo.BrowseOptions>) => {
+            const { rows, total, unfiltered } = browse(null, { sort: "name", ...options });
 
             expect(total).toBe(rows.length);
+            expect(unfiltered).toBe(3);
 
             return rows.map((row) => row.name);
         };
 
-        expect(names("both")).toEqual(["Both"]);
-        expect(names("video")).toEqual(["Videos"]);
-        expect(names("photo")).toEqual(["Photos"]);
+        expect(names({ videos: "yes" })).toEqual(["Both", "Videos"]);
+        expect(names({ photos: "no" })).toEqual(["Videos"]);
+        expect(names({ videos: "yes", photos: "yes" })).toEqual(["Both"]);
+        expect(names({ videos: "no", photos: "yes" })).toEqual(["Photos"]);
+        expect(names({ clips: "yes" })).toEqual([]);
+        expect(names({ size: ["one", "many"] })).toEqual(["Both", "Videos"]);
+    });
+
+    it("counts each answer with every filter but its own question's", () => {
+        const make = (name: string, ...media: string[]) => {
+            const id = tagRepo.ensureTag("cellar", "performer", name, null);
+
+            media.forEach((mediaId) => tag(id, mediaId));
+        };
+
+        make("Both", MEDIA_A, PHOTO);
+        make("Videos", MEDIA_A);
+        make("Photos", PHOTO);
+
+        expect(browse(null, { videos: "yes" }).counts).toMatchObject({
+            "videos:yes": 2,
+            "videos:no": 1,
+            "photos:yes": 1,
+            "photos:no": 1,
+            "size:one": 2,
+            "rating:none": 2,
+            "favorite:yes": 0,
+        });
+    });
+
+    it("averages the viewer's own ratings once three videos have one, and sorts the rest last", () => {
+        const make = (name: string, ...media: string[]) => {
+            const id = tagRepo.ensureTag("cellar", "performer", name, null);
+
+            media.forEach((mediaId) => tag(id, mediaId));
+        };
+        const rate = (userId: string, mediaId: string, rating: number) =>
+            sharedDb
+                .prepare(
+                    `INSERT INTO "UserMedia" ("userId", "mediaId", "rating", "updatedAt")
+                     VALUES (?, ?, ?, CURRENT_TIMESTAMP)`
+                )
+                .run(userId, mediaId, rating);
+        const ids = Array.from({ length: 4 }, (_, i) => `rated-${i}`);
+
+        for (const id of ids) {
+            sharedDb
+                .prepare(
+                    `INSERT INTO "Media" ("id", "kind", "title", "listable", "listRootId", "updatedAt")
+                     VALUES (?, 'video', 'Rated', 1, ?, CURRENT_TIMESTAMP)`
+                )
+                .run(id, ROOT);
+        }
+        [5, 4, 4, 1].forEach((rating, i) => rate(USER, ids[i], rating));
+        // Neither a photo's rating nor somebody else's counts.
+        rate(USER, PHOTO, 1);
+        rate(OTHER_USER, ids[0], 1);
+        make("High", ids[0], ids[1], ids[2], PHOTO);
+        make("Lower", ids[0], ids[2], ids[3]);
+        make("Too few", ids[0], ids[1]);
+
+        const names = (options: Partial<tagRepo.BrowseOptions>) =>
+            browse(null, { sort: "rating", ...options }).rows.map((row) => row.name);
+
+        expect(browse(null, { sort: "rating" }).rows[0].averageRating).toBeCloseTo(13 / 3);
+        expect(names({})).toEqual(["High", "Lower", "Too few"]);
+        expect(names({ direction: "asc" })).toEqual(["Lower", "High", "Too few"]);
+        expect(names({ rating: ["high"] })).toEqual(["High"]);
+        expect(names({ rating: ["middle", "none"] })).toEqual(["Lower", "Too few"]);
     });
 
     it("leaves out tags nothing visible carries", () => {
@@ -650,7 +718,7 @@ describe("browsing a facet", () => {
         tag(gone, TRASHED);
 
         expect(unused).toBeTruthy();
-        expect(browse(null)).toEqual({ rows: [], total: 0 });
+        expect(browse(null)).toMatchObject({ rows: [], total: 0, unfiltered: 0 });
     });
 
     it("orders by items, by name, or by most recently tagged", () => {
@@ -664,12 +732,15 @@ describe("browsing a facet", () => {
             .prepare(`UPDATE "MediaTag" SET "createdAt" = '2020-01-01' WHERE "tagId" = ?`)
             .run(many);
 
-        const names = (sort: tagRepo.BrowseSort) =>
+        const names = (sort: tagRepo.BrowseOptions["sort"]) =>
             browse(null, { sort }).rows.map((row) => row.name);
 
         expect(names("count")).toEqual(["Zed", "Amy"]);
         expect(names("name")).toEqual(["Amy", "Zed"]);
         expect(names("recent")).toEqual(["Amy", "Zed"]);
+        expect(browse(null, { sort: "name", direction: "desc" }).rows[0].name).toBe("Zed");
+        expect(browse(null, { direction: "asc" }).rows[0].name).toBe("Amy");
+        expect(names("random").sort()).toEqual(["Amy", "Zed"]);
     });
 
     it("orders by videos, with photos only breaking a tie", () => {
@@ -832,7 +903,7 @@ describe("browsing a facet", () => {
             imageCount: 0,
             clipCount: 0,
         });
-        expect(browse(null, { rootIds: [] })).toEqual({ rows: [], total: 0 });
+        expect(browse(null, { rootIds: [] })).toMatchObject({ rows: [], total: 0 });
     });
 
     /**

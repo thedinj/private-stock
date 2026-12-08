@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Link from "next/link";
 import { Box, Button, Center, Group, Loader, Stack, Text, Title } from "@mantine/core";
 
-import type { TagBrowseHas, TagBrowsePicture, TagBrowseSort, TagScope } from "@private-stock/core";
-
+import { BROWSE_TOUCH_HEIGHT, useBrowseWide } from "@/components/browse/BrowseToolbar";
 import type { BrowseLayout } from "@/components/browse/RowsTilesSwitch";
 import { LoadFailed } from "@/components/LoadFailed";
-import { useTagBrowse } from "@/lib/api/tags";
+import { useTagBrowse, type TagBrowseFilters } from "@/lib/api/tags";
 import { settling } from "@/lib/settling";
+import { TAG_GRID_LIMIT } from "@/lib/tagBrowseView";
 
 import { TagFilmstripRow } from "./TagFilmstripRow";
 import { TagTile } from "./TagTile";
@@ -22,58 +23,38 @@ import tileClasses from "./TagTile.module.scss";
  * observer where there is none, and is also simply there for anybody who would rather click.
  */
 
-const NOTHING_HAS: Record<TagBrowseHas, string> = {
-    both: "Nothing here has both videos and photos.",
-    video: "Nothing here has only videos.",
-    photo: "Nothing here has only photos.",
-};
-
 interface TagBrowseListProps {
-    kind: string;
-    scope: TagScope;
-    search: string;
-    sort: TagBrowseSort;
-    /** Only the viewer's favourites. */
-    favorite: boolean;
-    /** Only tags whose picture came this way. */
-    picture: TagBrowsePicture | undefined;
-    /** Only tags on these kinds of item. */
-    has: TagBrowseHas | undefined;
+    /** What the list asks for. The page's filter panel asks the same, for its counts. */
+    filters: TagBrowseFilters;
     layout: BrowseLayout;
-    seed: number;
     curator: boolean;
     onDone: (message: string) => void;
+    /** Whether any filter is on, which is what an empty list has to answer for. */
+    filtered: boolean;
+    /** Favourites is all that is asked, which the grid can show without a limit. */
+    onlyFavorites: boolean;
+    /** The library holding everything these tags are on. */
+    gridHref: (tagIds: string[]) => string;
     /** A heading over the list, for a page that shows two systems one after the other. */
     heading?: string;
-    /** Said when nothing matches and nothing was searched for. Null hides the whole list. */
+    /** Said when the list could hold nothing at all. Null hides the whole list. */
     empty: string | null;
 }
 
 export const TagBrowseList: React.FC<TagBrowseListProps> = ({
-    kind,
-    scope,
-    search,
-    sort,
-    favorite,
-    picture,
-    has,
+    filters,
     layout,
-    seed,
     curator,
     onDone,
+    filtered,
+    onlyFavorites,
+    gridHref,
     heading,
     empty,
 }) => {
-    const query = useTagBrowse({
-        kind,
-        scope,
-        search: search || undefined,
-        sort,
-        seed,
-        favorite,
-        picture,
-        has,
-    });
+    const { scope, sort, seed, search } = filters;
+    const query = useTagBrowse(filters);
+    const wide = useBrowseWide();
     const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
     const sentinel = useRef<HTMLDivElement>(null);
 
@@ -111,21 +92,43 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
 
     const rows = query.data?.pages.flatMap((page) => page.rows) ?? [];
     const total = query.data?.pages[0]?.total ?? 0;
+    const unfiltered = query.data?.pages[0]?.unfiltered ?? 0;
     const settled = settling(query.isPlaceholderData);
 
-    if (!query.isLoading && rows.length === 0 && !search && empty === null) {
+    // A system with nothing in it at all. One whose tags are all filtered out still says so.
+    if (!query.isLoading && unfiltered === 0 && empty === null) {
         return null;
     }
 
     return (
         <Stack gap={0}>
             {heading && (
-                <Group justify="space-between" align="baseline" mb="xs">
-                    <Title order={3}>{heading}</Title>
-                    {total > 0 && (
-                        <Text size="xs" c="dimmed">
-                            {total.toLocaleString()}
-                        </Text>
+                <Title order={3} mb={4}>
+                    {heading}
+                </Title>
+            )}
+            {unfiltered > 0 && (
+                <Group gap="md" mb="xs">
+                    <Text size="sm" c="dimmed">
+                        {total === unfiltered
+                            ? total.toLocaleString()
+                            : `${total.toLocaleString()} of ${unfiltered.toLocaleString()}`}
+                    </Text>
+                    {/* Everything any of them is on, as one grid (§14e). Once the list is
+                        narrowed, which is when "all of these, together" is the next question. */}
+                    {(filtered || Boolean(search)) && total > 0 && (
+                        <Button
+                            component={Link}
+                            href={gridHref(rows.map((row) => row.tag.id))}
+                            variant="subtle"
+                            color="brass"
+                            size="sm"
+                            mih={wide ? undefined : BROWSE_TOUCH_HEIGHT}
+                        >
+                            {total <= TAG_GRID_LIMIT || onlyFavorites
+                                ? "Open these as a grid"
+                                : `Open the first ${TAG_GRID_LIMIT} as a grid`}
+                        </Button>
                     )}
                 </Group>
             )}
@@ -136,17 +139,13 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                 </Center>
             ) : rows.length === 0 ? (
                 <Text size="sm" c="dimmed" py="md">
-                    {search
-                        ? "Nothing by that name."
-                        : [favorite, picture, has].filter(Boolean).length > 1
-                          ? "Nothing here matches these filters."
-                          : has
-                            ? NOTHING_HAS[has]
-                            : picture
-                              ? "Nothing here has that kind of picture."
-                              : favorite
-                                ? "No favourites here yet. Tap ♡ beside a name to add one."
-                                : empty}
+                    {unfiltered === 0
+                        ? empty
+                        : search && !filtered
+                          ? "Nothing by that name."
+                          : onlyFavorites
+                            ? "No favourites here yet. Tap ♡ beside a name to add one."
+                            : "Nothing here matches these filters."}
                 </Text>
             ) : layout === "tiles" ? (
                 // The names for the last search or sort stay up and settle while the next
@@ -159,6 +158,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                         <TagTile
                             key={row.tag.id}
                             row={row}
+                            sort={sort}
                             scope={scope}
                             curator={curator}
                             seed={seed}
@@ -172,6 +172,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                         <TagFilmstripRow
                             key={row.tag.id}
                             row={row}
+                            sort={sort}
                             // A performer's portrait has a column of its own; once any row on
                             // the page has one, every row keeps it, so the names start in line.
                             pictureSlot={rows.some(

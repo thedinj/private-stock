@@ -1,0 +1,18 @@
+// The filters, pinned beneath the working row as the library's are (`LibraryCellar.module.scss`).
+// Short enough to end above the window's foot before it has pinned, under the page's plate, as
+// well as after; past that it scrolls on its own.
+.filterColumn {
+    position: sticky;
+    top: calc(
+        var(--app-shell-header-offset, 0rem) + var(--tags-toolbar-h, 0px) +
+            var(--mantine-spacing-md)
+    );
+    max-height: calc(100dvh - var(--app-shell-header-offset, 0rem) - 13rem);
+    width: 260px;
+    flex-shrink: 0;
+    padding-right: var(--mantine-spacing-md);
+    border-right: 1px solid var(--ps-hairline);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}

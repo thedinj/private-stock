@@ -351,7 +351,7 @@ vi.mock("@private-stock/db", async () => {
                         favorite: null,
                     }));
 
-                return { rows, total: rows.length };
+                return { rows, total: rows.length, unfiltered: rows.length, counts: {} };
             },
             sampleMediaIdsByTag: (tagIds: string[]) =>
                 new Map(

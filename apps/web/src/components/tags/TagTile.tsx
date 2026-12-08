@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Box, Text } from "@mantine/core";
 
-import type { TagBrowseRow, TagScope } from "@private-stock/core";
+import type { TagBrowseRow, TagBrowseSort, TagScope } from "@private-stock/core";
 
 import { useKeepTagPicture, useTagFavorite } from "@/lib/api/tags";
 import { FavoriteToggle } from "@/components/FavoriteToggle";
@@ -12,6 +12,7 @@ import { TagRowActions } from "@/components/tags/TagRowActions";
 
 import { KeepStandInDialog } from "./KeepStandInDialog";
 import { KindCounts } from "./KindCounts";
+import { TagSortFact } from "./TagSortFact";
 import classes from "./TagTile.module.scss";
 
 /**
@@ -32,6 +33,8 @@ import classes from "./TagTile.module.scss";
 
 interface TagTileProps {
     row: TagBrowseRow;
+    /** The list's order, so the row can say what put it here. */
+    sort: TagBrowseSort;
     scope: TagScope;
     curator: boolean;
     /** Carried to the profile so its picture matches the tile it was opened from. */
@@ -39,7 +42,7 @@ interface TagTileProps {
     onDone: (message: string) => void;
 }
 
-export const TagTile: React.FC<TagTileProps> = ({ row, scope, curator, seed, onDone }) => {
+export const TagTile: React.FC<TagTileProps> = ({ row, sort, scope, curator, seed, onDone }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
@@ -93,12 +96,15 @@ export const TagTile: React.FC<TagTileProps> = ({ row, scope, curator, seed, onD
             </Box>
 
             <Box className={classes.foot}>
-                <KindCounts
-                    tagId={tag.id}
-                    videoCount={row.videoCount}
-                    imageCount={row.imageCount}
-                    clipCount={row.clipCount}
-                />
+                <Box>
+                    <KindCounts
+                        tagId={tag.id}
+                        videoCount={row.videoCount}
+                        imageCount={row.imageCount}
+                        clipCount={row.clipCount}
+                    />
+                    <TagSortFact row={row} sort={sort} />
+                </Box>
                 <TagRowActions
                     tag={{ ...tag, mediaCount: row.videoCount + row.imageCount }}
                     scope={scope}

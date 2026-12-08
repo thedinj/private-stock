@@ -996,15 +996,21 @@ const companionsFor = (tagId: string, seed: number, auth: AuthContext): TagCompa
  */
 function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<TagBrowseResponse> {
     const owner = writesTo(query.scope, auth);
-    const { rows, total } = yield* read("browseTags", roomOf(auth), owner, {
+    const { rows, total, unfiltered, counts } = yield* read("browseTags", roomOf(auth), owner, {
         kind: query.kind,
         search: query.search,
         sort: query.sort,
+        direction: query.direction,
+        shuffle: rowidShuffleParams(query.seed),
         viewerId: auth.userId,
         rootIds: auth.accessibleRootIds,
         favorite: query.favorite,
         picture: query.picture,
-        has: query.has,
+        videos: query.videos,
+        photos: query.photos,
+        clips: query.clips,
+        size: query.size,
+        rating: query.rating,
         limit: TAG_BROWSE_PAGE_SIZE,
         offset: query.page * TAG_BROWSE_PAGE_SIZE,
     });
@@ -1031,9 +1037,14 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
             videoCount: row.videoCount,
             imageCount: row.imageCount,
             clipCount: row.clipCount,
+            averageRating: row.averageRating,
+            lastTaggedAt: row.lastTaggedAt,
+            createdAt: row.createdAt,
             strip: strips.get(row.id) ?? [],
         })),
         total,
+        unfiltered,
+        counts,
         page: query.page,
         hasMore: (query.page + 1) * TAG_BROWSE_PAGE_SIZE < total,
     };

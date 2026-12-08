@@ -10,8 +10,15 @@ import {
     tagNamePatterns,
     ValidationError,
     type DomainKind,
-    type TagBrowseHas,
+    TAG_RATING_MINIMUM,
+    tagBrowseNaturalDirection,
+    type ShuffleParams,
+    type SortDirection,
     type TagBrowsePicture,
+    type TagBrowseRating,
+    type TagBrowseSize,
+    type TagBrowseSort,
+    type TagBrowseYesNo,
 } from "@private-stock/core";
 
 import { db } from "../db.js";
@@ -1270,15 +1277,21 @@ export interface BrowseTagRow extends TagRow {
     aliases: string[];
     /** The viewer's own mark (§6 "Favourite tags"), 1 or null like every flag. */
     favorite: 1 | null;
+    /** The viewer's average rating of its videos, or null with too few rated to say. */
+    averageRating: number | null;
+    lastTaggedAt: string | null;
+    createdAt: string;
 }
-
-export type BrowseSort = "count" | "name" | "recent";
 
 export interface BrowseOptions {
     kind: string;
     /** Matched against the name or an alias, by `tagSearchCondition`. */
     search?: string;
-    sort: BrowseSort;
+    sort: TagBrowseSort;
+    /** The sort's own when left out. */
+    direction?: SortDirection;
+    /** The permutation the random sort runs in. */
+    shuffle: ShuffleParams;
     /** Whose favourites to mark, and with `favorite`, to keep; and whose grid the counts match. */
     viewerId: string;
     /** The viewer's libraries, so a count matches the grid it opens. */
@@ -1286,8 +1299,13 @@ export interface BrowseOptions {
     favorite?: boolean;
     /** Only tags whose picture somebody chose from a video or a photo, or nobody chose. */
     picture?: TagBrowsePicture;
-    /** Only tags on both videos and photos, or on just one of them. */
-    has?: TagBrowseHas;
+    /** Whether it is on any videos, photos, or clips of the viewer's. */
+    videos?: TagBrowseYesNo;
+    photos?: TagBrowseYesNo;
+    clips?: TagBrowseYesNo;
+    /** By how many videos carry it, and by the viewer's average rating: any of those named. */
+    size?: TagBrowseSize[];
+    rating?: TagBrowseRating[];
     limit: number;
     offset: number;
 }
@@ -1309,20 +1327,66 @@ const chosenPicture = (from?: "video" | "image"): string =>
                         : ""
                 })`;
 
-const PICTURE_CONDITION: Record<TagBrowsePicture, string> = {
-    video: chosenPicture("video"),
-    photo: chosenPicture("image"),
-    auto: `NOT ${chosenPicture()}`,
-};
+/** The figures a row shows, as SQL: the filters, the order and the row all read these. */
+const VIDEOS = `coalesce(media."v", 0)`;
+const PHOTOS = `coalesce(media."i", 0)`;
+const CLIPS = `coalesce(clips."c", 0)`;
+/** NULL until enough of its videos are rated to have an average (`TAG_RATING_MINIMUM`). */
+const AVERAGE = `iif(media."rated" >= ${TAG_RATING_MINIMUM}, media."stars" * 1.0 / media."rated", NULL)`;
 
 /**
- * On the counts the row itself shows, so the filter and the row cannot disagree. A tag only clips
- * carry has no item counts; its NULLs fail all three, which is meant: clips count as neither.
+ * The filter panel's questions, and each answer as a condition. One table for the filter and for
+ * the count beside each answer, and on the figures the row itself shows, so none of them can
+ * disagree.
  */
-const HAS_CONDITION: Record<TagBrowseHas, string> = {
-    both: `media."v" > 0 AND media."i" > 0`,
-    video: `media."v" > 0 AND media."i" = 0`,
-    photo: `media."v" = 0 AND media."i" > 0`,
+const BROWSE_CONDITIONS = {
+    favorite: { yes: `ut."favorite" IS NOT NULL` },
+    videos: { yes: `${VIDEOS} > 0`, no: `${VIDEOS} = 0` },
+    photos: { yes: `${PHOTOS} > 0`, no: `${PHOTOS} = 0` },
+    clips: { yes: `${CLIPS} > 0`, no: `${CLIPS} = 0` },
+    size: {
+        one: `${VIDEOS} = 1`,
+        few: `${VIDEOS} BETWEEN 2 AND 9`,
+        some: `${VIDEOS} BETWEEN 10 AND 49`,
+        many: `${VIDEOS} >= 50`,
+    } satisfies Record<TagBrowseSize, string>,
+    // `ifnull`, so a tag with no average fails a bound rather than making it NULL.
+    rating: {
+        high: `ifnull(${AVERAGE} >= 4, 0)`,
+        middle: `ifnull(${AVERAGE} >= 3 AND ${AVERAGE} < 4, 0)`,
+        low: `ifnull(${AVERAGE} < 3, 0)`,
+        none: `(${AVERAGE}) IS NULL`,
+    } satisfies Record<TagBrowseRating, string>,
+    picture: {
+        video: chosenPicture("video"),
+        photo: chosenPicture("image"),
+        auto: `NOT ${chosenPicture()}`,
+    } satisfies Record<TagBrowsePicture, string>,
+};
+
+type BrowseQuestion = keyof typeof BROWSE_CONDITIONS;
+
+/** The conditions a browse asks for, one per question answered; several answers are any of them. */
+const browseConditions = (options: BrowseOptions): Map<BrowseQuestion, string> => {
+    const asked = new Map<BrowseQuestion, string>();
+    const answers: Record<BrowseQuestion, readonly string[]> = {
+        favorite: options.favorite ? ["yes"] : [],
+        videos: options.videos ? [options.videos] : [],
+        photos: options.photos ? [options.photos] : [],
+        clips: options.clips ? [options.clips] : [],
+        size: options.size ?? [],
+        rating: options.rating ?? [],
+        picture: options.picture ? [options.picture] : [],
+    };
+
+    for (const question of Object.keys(answers) as BrowseQuestion[]) {
+        const conditions: Record<string, string> = BROWSE_CONDITIONS[question];
+        const chosen = answers[question].map((answer) => `(${conditions[answer]})`);
+
+        if (chosen.length > 0) asked.set(question, `(${chosen.join(" OR ")})`);
+    }
+
+    return asked;
 };
 
 /**
@@ -1384,13 +1448,17 @@ const viewerParams = (viewer: TagViewer): { viewer: string; rootIds: string } =>
     rootIds: JSON.stringify(viewer.rootIds),
 });
 
-const BROWSE_ORDER: Record<BrowseSort, string> = {
+const BROWSE_ORDER: Record<TagBrowseSort, (direction: "ASC" | "DESC") => string> = {
     // Videos are what somebody browses a facet for; photos only break a tie.
     // Clips after both: a tag only your clips carry sorts below every tag with an item.
-    count: `"videoCount" DESC, "imageCount" DESC, "clipCount" DESC, t."name" COLLATE NOCASE`,
-    name: `t."name" COLLATE NOCASE`,
-    recent: `max(coalesce(media."recent", ''), coalesce(clips."recent", '')) DESC,
-             t."name" COLLATE NOCASE`,
+    count: (dir) => `"videoCount" ${dir}, "imageCount" ${dir}, "clipCount" ${dir}`,
+    photos: (dir) => `"imageCount" ${dir}, "videoCount" ${dir}`,
+    name: (dir) => `t."name" COLLATE NOCASE ${dir}`,
+    recent: (dir) => `"lastTaggedAt" ${dir}`,
+    created: (dir) => `t."createdAt" ${dir}`,
+    // Unrated last both ways: having no average is not a low one.
+    rating: (dir) => `"averageRating" ${dir} NULLS LAST, "videoCount" DESC`,
+    random: () => `(t.rowid * :a + :b) % :prime`,
 };
 
 /**
@@ -1406,32 +1474,27 @@ export const browseTags = (
     domain: DomainKind,
     owner: TagOwner,
     options: BrowseOptions
-): { rows: BrowseTagRow[]; total: number } => {
+): {
+    rows: BrowseTagRow[];
+    total: number;
+    unfiltered: number;
+    counts: Record<string, number>;
+} => {
     if (options.rootIds.length === 0) {
-        return { rows: [], total: 0 };
+        return { rows: [], total: 0, unfiltered: 0, counts: {} };
     }
 
-    const where = [`t."domain" = :domain`, `t."ownerId" IS :owner`, `t."kind" = :kind`];
+    const asked = browseConditions(options);
+    let searched = "1";
     const params: Record<string, unknown> = {
         domain,
         owner,
         kind: options.kind,
         ...viewerParams({ userId: options.viewerId, rootIds: options.rootIds }),
+        ...options.shuffle,
         limit: options.limit,
         offset: options.offset,
     };
-
-    if (options.favorite) {
-        where.push(`ut."favorite" = 1`);
-    }
-
-    if (options.picture) {
-        where.push(PICTURE_CONDITION[options.picture]);
-    }
-
-    if (options.has) {
-        where.push(HAS_CONDITION[options.has]);
-    }
 
     if (options.search) {
         const condition = tagSearchCondition(options.search, {
@@ -1441,7 +1504,7 @@ export const browseTags = (
         });
 
         if (condition) {
-            where.push(condition.sql);
+            searched = condition.sql;
             Object.assign(params, condition.params);
         }
     }
@@ -1453,14 +1516,24 @@ export const browseTags = (
      *
      * Each count is narrowed to this facet and system first, as the single join it replaced was,
      * so neither reads the assignments of tags the page cannot show.
+     *
+     * The viewer's ratings are read once, whole, off `idx_UserMedia_rating` and joined in memory.
+     * Looked up an item at a time they would cost a page of `UserMedia` per assignment.
      */
-    const counted = `WITH "itemCounts" AS (
+    const counted = `WITH "ratings" AS MATERIALIZED (
+                SELECT "mediaId", "rating"
+                  FROM "UserMedia" INDEXED BY "idx_UserMedia_rating"
+                 WHERE "userId" = :viewer AND "rating" IS NOT NULL
+            ), "itemCounts" AS (
                 SELECT mt."tagId" AS "id",
                        sum(m."kind" = 'video') AS "v", sum(m."kind" = 'image') AS "i",
+                       sum(iif(m."kind" = 'video', r."rating", NULL)) AS "stars",
+                       count(iif(m."kind" = 'video', r."rating", NULL)) AS "rated",
                        max(mt."createdAt") AS "recent"
                   FROM "Tag" ct0
                   JOIN "MediaTag" mt ON mt."tagId" = ct0."id" AND mt."userId" IS :owner
                   JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
+                  LEFT JOIN "ratings" r ON r."mediaId" = m."id"
                  WHERE ct0."domain" = :domain AND ct0."ownerId" IS :owner AND ct0."kind" = :kind
                  GROUP BY mt."tagId"
             ), "clipCounts" AS (
@@ -1477,30 +1550,56 @@ export const browseTags = (
                LEFT JOIN "itemCounts" media ON media."id" = t."id"
                LEFT JOIN "clipCounts" clips ON clips."id" = t."id"
                LEFT JOIN "UserTag" ut ON ut."tagId" = t."id" AND ut."userId" = :viewer
-              WHERE ${where.join(" AND ")}
+              WHERE t."domain" = :domain AND t."ownerId" IS :owner AND t."kind" = :kind
                 AND (media."id" IS NOT NULL OR clips."id" IS NOT NULL)`;
+
+    /** Everything asked, except by one question: what the count beside its answers is of. */
+    const matching = (except?: BrowseQuestion): string =>
+        [
+            searched,
+            ...[...asked].filter(([question]) => question !== except).map(([, sql]) => sql),
+        ].join(" AND ");
+    const direction =
+        (options.direction ?? tagBrowseNaturalDirection(options.sort)) === "asc" ? "ASC" : "DESC";
 
     const rows = db
         .prepare(
             `${counted}
              SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
                     t."ownerId", t."domain", ut."favorite",
-                    coalesce(media."v", 0) AS "videoCount",
-                    coalesce(media."i", 0) AS "imageCount",
-                    coalesce(clips."c", 0) AS "clipCount",
+                    ${VIDEOS} AS "videoCount",
+                    ${PHOTOS} AS "imageCount",
+                    ${CLIPS} AS "clipCount",
+                    ${AVERAGE} AS "averageRating",
+                    nullif(max(coalesce(media."recent", ''), coalesce(clips."recent", '')), '')
+                        AS "lastTaggedAt",
+                    t."createdAt",
                     ${ALIASES_COLUMN}
-               ${from}
-              ORDER BY ${BROWSE_ORDER[options.sort]}
+               ${from} AND ${matching()}
+              ORDER BY ${BROWSE_ORDER[options.sort](direction)}, t."name" COLLATE NOCASE, t."id"
               LIMIT :limit OFFSET :offset`
         )
         .all(params)
         .map((row) => parseAliases(row as WithAliasesJson<BrowseTagRow>));
 
-    const total = (
-        db.prepare(`${counted} SELECT count(*) AS n ${from}`).get(params) as { n: number }
-    ).n;
+    // Every count in one pass over the facet, beside the total that pass was always for.
+    const answers = (Object.keys(BROWSE_CONDITIONS) as BrowseQuestion[]).flatMap((question) =>
+        Object.entries(BROWSE_CONDITIONS[question]).map(
+            ([answer, sql]) =>
+                `count(*) FILTER (WHERE ${matching(question)} AND (${sql}))
+                    AS "${question}:${answer}"`
+        )
+    );
+    const { total, unfiltered, ...counts } = db
+        .prepare(
+            `${counted}
+             SELECT count(*) AS "unfiltered", count(*) FILTER (WHERE ${matching()}) AS "total",
+                    ${answers.join(", ")}
+               ${from}`
+        )
+        .get(params) as Record<string, number>;
 
-    return { rows, total };
+    return { rows, total, unfiltered, counts };
 };
 
 /**

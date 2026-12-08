@@ -131,6 +131,8 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                     // A tag's histogram reads the ratings (§6 "A tag's ratings").
                     void queryClient.invalidateQueries({ queryKey: queryKeys.tags.profileAll() });
                     void queryClient.invalidateQueries({ queryKey: queryKeys.tags.peekAll() });
+                    // The browse pages sort and filter by the viewer's average rating.
+                    void queryClient.invalidateQueries({ queryKey: queryKeys.tags.browseAll() });
                 }
             }
 

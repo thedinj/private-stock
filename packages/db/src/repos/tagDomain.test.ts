@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ValidationError } from "@private-stock/core";
+import { rowidShuffleParams, ValidationError } from "@private-stock/core";
 
 import { initializeDatabase } from "../init.js";
 
@@ -194,6 +194,7 @@ describe("lists of names", () => {
         expect(
             names(
                 tagRepo.browseTags("cellar", null, {
+                    shuffle: rowidShuffleParams(1),
                     kind: "performer",
                     sort: "name",
                     viewerId: ADA,

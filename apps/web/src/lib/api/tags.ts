@@ -14,10 +14,8 @@ import {
 import type {
     FacetKindsResponse,
     SetTagPictureInput,
-    TagBrowseHas,
-    TagBrowsePicture,
+    TagBrowseQuery,
     TagBrowseResponse,
-    TagBrowseSort,
     TagChangeResult,
     TagCompanionsResponse,
     TagPeek,
@@ -188,19 +186,8 @@ export const useVocabulary = (filters: VocabularyFilters, enabled = true) => {
     });
 };
 
-export interface TagBrowseFilters {
-    kind: string;
-    scope: TagScope;
-    search?: string;
-    sort: TagBrowseSort;
-    seed: number;
-    /** Only the viewer's favourites. */
-    favorite?: boolean;
-    /** Only tags whose picture came this way. */
-    picture?: TagBrowsePicture;
-    /** Only tags on these kinds of item. */
-    has?: TagBrowseHas;
-}
+/** What a browse list asks: the route's query, but for the page. */
+export type TagBrowseFilters = Omit<TagBrowseQuery, "page">;
 
 /**
  * A browse page, loaded a page of rows at a time as it scrolls (§6 "Tags").
@@ -208,7 +195,7 @@ export interface TagBrowseFilters {
  * Infinite rather than paged: this is a wall of people to scroll past, not a table to jump
  * around in, and page numbers under a list of faces are a question nobody is asking.
  */
-export const useTagBrowse = (filters: TagBrowseFilters) => {
+export const useTagBrowse = (filters: TagBrowseFilters, enabled = true) => {
     const params = new URLSearchParams({
         kind: filters.kind,
         scope: filters.scope,
@@ -217,11 +204,17 @@ export const useTagBrowse = (filters: TagBrowseFilters) => {
     });
 
     if (filters.search) params.set("search", filters.search);
+    if (filters.direction) params.set("direction", filters.direction);
     if (filters.favorite) params.set("favorite", "1");
     if (filters.picture) params.set("picture", filters.picture);
-    if (filters.has) params.set("has", filters.has);
+    if (filters.videos) params.set("videos", filters.videos);
+    if (filters.photos) params.set("photos", filters.photos);
+    if (filters.clips) params.set("clips", filters.clips);
+    if (filters.size?.length) params.set("size", filters.size.join(","));
+    if (filters.rating?.length) params.set("rating", filters.rating.join(","));
 
     return useInfiniteQuery({
+        enabled,
         queryKey: queryKeys.tags.browse(filters.kind, filters.scope, params.toString()),
         queryFn: ({ pageParam }) =>
             api<TagBrowseResponse>(`/api/tags/browse?${params.toString()}&page=${pageParam}`),

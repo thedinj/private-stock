@@ -1,9 +1,10 @@
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LibraryQuery } from "@private-stock/core";
+import { rowidShuffleParams, type LibraryQuery } from "@private-stock/core";
 
 import { initializeDatabase } from "../init.js";
+import type { BrowseOptions } from "./tagRepo.js";
 
 /**
  * The library's query, read by clips and stills (§14e "What a kind is").
@@ -262,15 +263,16 @@ describe("the library's query, read by clips and stills", () => {
 });
 
 describe("the tag lists, with your clips counted", () => {
-    const browse = (viewerId: string, has?: "both" | "video" | "photo") =>
+    const browse = (viewerId: string, filter: Partial<BrowseOptions> = {}) =>
         tagRepo.browseTags("cellar", null, {
+            shuffle: rowidShuffleParams(1),
             kind: "tag",
-            has,
             sort: "count",
             viewerId,
             rootIds: [ROOT],
             limit: 60,
             offset: 0,
+            ...filter,
         }).rows;
 
     it("lists a tag only your clips carry, after the ones items carry", () => {
@@ -286,9 +288,10 @@ describe("the tag lists, with your clips counted", () => {
         ]);
 
         // Clips are neither videos nor photos to the filter.
-        expect(browse(USER, "video").map((row) => row.name)).toEqual(["pool"]);
-        expect(browse(USER, "both")).toEqual([]);
-        expect(browse(USER, "photo")).toEqual([]);
+        expect(browse(USER, { videos: "yes" }).map((row) => row.name)).toEqual(["pool"]);
+        expect(browse(USER, { photos: "yes" })).toEqual([]);
+        expect(browse(USER, { clips: "yes" }).map((row) => row.name)).toEqual(["jumping"]);
+        expect(browse(USER, { clips: "no" }).map((row) => row.name)).toEqual(["pool"]);
     });
 
     it("never counts somebody else's clips", () => {

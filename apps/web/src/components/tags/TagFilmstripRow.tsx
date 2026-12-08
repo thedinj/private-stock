@@ -2,7 +2,7 @@
 
 import { Text } from "@mantine/core";
 
-import type { TagBrowseRow, TagScope } from "@private-stock/core";
+import type { TagBrowseRow, TagBrowseSort, TagScope } from "@private-stock/core";
 
 import { useTagFavorite } from "@/lib/api/tags";
 import { pictureAspect } from "@/lib/arrangement";
@@ -12,6 +12,7 @@ import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
 import { KindCounts } from "./KindCounts";
+import { TagSortFact } from "./TagSortFact";
 
 /**
  * One tag on a browse page: its name and counts, and a strip of what it is on (§6 "Tags").
@@ -30,6 +31,8 @@ import { KindCounts } from "./KindCounts";
 
 interface TagFilmstripRowProps {
     row: TagBrowseRow;
+    /** The list's order, so the row can say what put it here. */
+    sort: TagBrowseSort;
     scope: TagScope;
     curator: boolean;
     /** Carried to the profile so its picture matches the strip it was opened from. */
@@ -41,6 +44,7 @@ interface TagFilmstripRowProps {
 
 export const TagFilmstripRow: React.FC<TagFilmstripRowProps> = ({
     row,
+    sort,
     scope,
     curator,
     seed,
@@ -100,6 +104,7 @@ export const TagFilmstripRow: React.FC<TagFilmstripRowProps> = ({
                 imageCount={row.imageCount}
                 clipCount={row.clipCount}
             />
+            <TagSortFact row={row} sort={sort} />
         </FilmstripRow>
     );
 };

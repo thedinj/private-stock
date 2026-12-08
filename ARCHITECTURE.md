@@ -3475,12 +3475,26 @@ the first one a table of names with a count column.
   (`BrowseToolbar`) in one order — which shelf if there is a choice, search, order, Rows/Tiles,
   filters — pinned under the header on a wide screen as the library's working row is, and one
   row (`FilmstripRow`) for a tag, a companion, a view and a playlist.
-- **The filters fold away** (2026-12-07) behind a button that counts the ones on. There are three:
-  Favourites only; which kinds of item the tag is on -- videos and photos, only videos, only photos,
-  by the counts on its row, so clips count as neither; and whose choice the picture is --
-  chosen from a video, chosen from a photo, or automatic, which is the list of tags still worth choosing a picture for. "Automatic" includes a
-  tag with only a stand-in, and one whose chosen picture's item the viewer cannot see. Open on
-  arrival if the address has one on.
+- **The library's frame** (2026-12-08, replacing filters folded behind a button). The order is in
+  the pinned row, with a direction; the filters are a column beside the list, or a drawer with the
+  order on a phone; each one on is a chip that removes itself; and the list says "30 of 412".
+  Chosen over a sortable table (people are found by face), a full-width wall with an "add filter"
+  menu, and shelves grouped by rating.
+    - **Sorts**: videos, photos, name, last tagged, date created, the viewer's average rating, and
+      a shuffle by the pictures' seed. The row says what it was sorted by where its counts do not.
+    - **Filters**: favourites; videos, photos and clips, each its own any/yes/no; how many videos;
+      the viewer's average rating; and whose choice the picture is. "Automatic" includes a tag with
+      only a stand-in, and one whose chosen picture's item the viewer cannot see. Questions narrow
+      together; two answers to one question widen. Every answer shows how many tags it would leave,
+      counted with every filter but its own question's.
+    - **An average needs three rated videos** (`TAG_RATING_MINIMUM`), or one five-star video tops
+      the list. Tags without one go last in both directions. Videos only, as in "A tag's ratings".
+    - **"Open these as a grid"**: the library showing anything the listed tags are on, offered once
+      the list is narrowed. A filter group holds twenty rules, so a longer list opens its first
+      twenty, and says so; favourites alone use the live rule, which has no limit.
+    - **Cost**: the counts ride the pass that already counted the total, and the viewer's ratings
+      are read once off `idx_UserMedia_rating` rather than per item. Sorts that read each item's own
+      row -- newest item, running time -- were left out for that reason.
 - **Only tags that carry something.** An unused tag has nothing to show and belongs to Manage.
 - **Keywords lists yours, then the library's.** It is the one facet that can be private; the
   other two pages have one list.

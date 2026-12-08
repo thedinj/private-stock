@@ -5,6 +5,12 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import classes from "./BrowseToolbar.module.scss";
 
+interface BrowseToolbarProps {
+    children: React.ReactNode;
+    /** The pinned row, for a page that pins something beneath it. */
+    rootRef?: React.Ref<HTMLDivElement>;
+}
+
 /**
  * The controls above a browse page's list: Performers, Sources, Keywords, Views & playlists
  * (§6 "Tags", §14c).
@@ -17,11 +23,13 @@ import classes from "./BrowseToolbar.module.scss";
  * from the fortieth row should not mean scrolling back up first. On a phone the controls stack
  * and scroll away with the page -- the screen is too short to give them up for good.
  */
-export const BrowseToolbar: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const BrowseToolbar: React.FC<BrowseToolbarProps> = ({ children, rootRef }) => {
     const wide = useBrowseWide();
 
     return wide ? (
-        <Box className={classes.toolbar}>{children}</Box>
+        <Box ref={rootRef} className={classes.toolbar}>
+            {children}
+        </Box>
     ) : (
         <Stack gap="sm">{children}</Stack>
     );
