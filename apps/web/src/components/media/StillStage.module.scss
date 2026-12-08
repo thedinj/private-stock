@@ -54,8 +54,9 @@
     display: flex;
     flex-direction: column;
     background: #000;
-    // A swipe across steps through the set (`useSwipe`).
-    touch-action: pan-y pinch-zoom;
+    // Every touch is ours: a swipe steps through the set (`useSwipe`), and a pinch zooms the
+    // picture rather than the page and the bar with it (`usePictureZoom`).
+    touch-action: none;
 }
 
 /** Only when there is a show to hold — see the handler for why the cursor follows the action. */
@@ -63,11 +64,41 @@
     cursor: pointer;
 }
 
+.plate[data-opens] {
+    cursor: zoom-in;
+}
+
+.plate[data-zoomed] {
+    cursor: grab;
+}
+
+.plate[data-zoomed]:active {
+    cursor: grabbing;
+}
+
+/** What zooms: `usePictureZoom` writes its transform. The pictures' own is the cross-fade's. */
+.lens {
+    position: absolute;
+    inset: 0;
+}
+
+/** Stepped away from zoomed: no fade, in which the picture leaving would be seen to shrink. */
+.lens[data-cut] img {
+    transition: none;
+}
+
+/** Wide enough for "100%", so the bar does not shift as the figure changes. */
+.zoom {
+    min-width: 56px;
+}
+
 .viewer[data-fullscreen] .plate {
     flex: 1 1 auto;
     min-height: 0;
     aspect-ratio: auto;
     max-height: none;
+    overflow: hidden;
+    user-select: none;
 }
 
 /**
@@ -102,7 +133,8 @@
 }
 
 /** The pointer goes with the bar, as it does over a film. */
-.viewer[data-idle] {
+.viewer[data-idle],
+.viewer[data-idle] .plate {
     cursor: none;
 }
 
@@ -175,7 +207,8 @@
 }
 
 @media (pointer: coarse) {
-    .menuItem {
+    .menuItem,
+    .zoom {
         min-height: 44px;
     }
 }

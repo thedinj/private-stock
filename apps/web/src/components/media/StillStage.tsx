@@ -9,9 +9,12 @@ import { usePlayerFullscreen } from "@/lib/usePlayerFullscreen";
 import { useStillDwell } from "@/lib/useStillDwell";
 import { usePictureTap } from "@/lib/useWakingTap";
 import { DWELL_CHOICES, type DwellSeconds } from "@/lib/stageDwell";
+import { ViewerKeyTip } from "@/components/KeyTip";
 import { StageBar } from "@/components/stage/StageBar";
 import { StageButton } from "@/components/stage/StageButton";
 import { StageCorner } from "@/components/stage/StageCorner";
+import type { Size } from "@/lib/stage/pictureZoom";
+import { DOUBLE_TAP_MS, usePictureZoom } from "@/lib/stage/usePictureZoom";
 import { useSwipe } from "@/lib/stage/useStageGestures";
 import { isTypingTarget } from "@/lib/typingTarget";
 
@@ -47,6 +50,11 @@ import classes from "./StillStage.module.scss";
  * **Two elements, one of them showing** — see `StillSlots`, which holds the pictures and says
  * when the one on show can be painted.
  */
+
+/** The glasses, an open menu, a slider: the arrows and the rest are theirs while focused. */
+const usesKeysItself = (event: KeyboardEvent): boolean =>
+    event.target instanceof Element &&
+    event.target.closest("input, [role='menu'], [role='slider'], [role='radiogroup']") !== null;
 
 interface StillStageProps {
     /** Which arrival this is. Every latch and clock in here resets on it. */
@@ -111,30 +119,44 @@ export const StillStage: React.FC<StillStageProps> = ({
 
     /** Upright, a phone gives the glasses a row of their own; on its side it has no height to. */
     const narrow = useMediaQuery("(max-width: 36em)") ?? false;
+    /** Named by the picture it belongs to, so the last one's never frames this one. */
+    const [measured, setMeasured] = useState<(Size & { mediaId: string }) | null>(null);
+    const natural = measured?.mediaId === mediaId ? measured : null;
+    const onNaturalSize = useCallback(
+        (id: string, size: Size) => setMeasured({ mediaId: id, ...size }),
+        []
+    );
+
+    const zoom = usePictureZoom({ pictureId: mediaId, picture: natural, enabled: isFullscreen });
+
+    // A finger on a zoomed picture is moving it.
     const swipe = useSwipe(
-        isFullscreen && steps
+        isFullscreen && steps && !zoom.zoomed
             ? (direction) => (direction === 1 ? steps.next?.() : steps.previous?.())
             : null
     );
 
     const [failed, setFailed] = useState(false);
-    const [aspect, setAspect] = useState<string | null>(null);
     const [pointerOnBar, setPointerOnBar] = useState(false);
     /** A finger rather than a pointer: the bar's targets stand 44px (CLAUDE.md). */
     const iconSize = (useMediaQuery("(pointer: coarse)") ?? false) ? "xl" : "lg";
 
     /**
-     * A new picture. Both of these are the bug §8b warns about and the page shipped for real:
-     * the instance survives a step to the next item, so a failure latched on one photograph
-     * claimed every later one was broken too, and a stale aspect would frame the new picture in
-     * the old one's box.
+     * A new picture. The bug §8b warns about and the page shipped for real: the instance
+     * survives a step to the next item, so a failure latched on one photograph claimed every
+     * later one was broken too.
      */
     useEffect(() => {
         setFailed(false);
-        setAspect(null);
     }, [mediaId]);
 
-    const dwell = useStillDwell({ arrivalKey: mediaId, dwellMs, onEnded: onDwellEnded });
+    const dwell = useStillDwell({
+        arrivalKey: mediaId,
+        dwellMs,
+        onEnded: onDwellEnded,
+        // Somebody looking closely is not to have the picture taken away.
+        held: zoom.zoomed,
+    });
     const { begin } = dwell;
 
     /** Only the picture on stage may start its clock; `StillSlots` names which it means. */
@@ -173,8 +195,17 @@ export const StillStage: React.FC<StillStageProps> = ({
         useCallback(() => dwell.paused || pointerOnBar, [dwell.paused, pointerOnBar])
     );
 
+    /** What a tap does on a full screen, once it is certain not to be half of a double-tap. */
+    const pendingTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const later = (act: () => void): void => {
+        clearTimeout(pendingTap.current);
+        pendingTap.current = setTimeout(act, DOUBLE_TAP_MS);
+    };
+
+    useEffect(() => () => clearTimeout(pendingTap.current), [mediaId, isFullscreen]);
+
     /** A finger on the picture shows or hides the bar on a full screen, as on the player. */
-    const pictureTap = usePictureTap(controlsIdle, isFullscreen, dismissControls);
+    const pictureTap = usePictureTap(controlsIdle, isFullscreen, () => later(dismissControls));
 
     /**
      * The keys live with the thing that can act on them (§14).
@@ -184,35 +215,55 @@ export const StillStage: React.FC<StillStageProps> = ({
      * the player guard theirs, and released entirely while the enlarged frame view owns the
      * arrows.
      */
+    const onKey = (event: KeyboardEvent): void => {
+        if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
+            return;
+        }
+
+        if (event.key === " " || event.key === "k") {
+            // Only when there is a clock to hold. Otherwise space belongs to the page, where
+            // it scrolls.
+            if (dwellMs !== null) {
+                event.preventDefault();
+                dwell.toggle();
+            }
+        } else if (event.key === "f") {
+            event.preventDefault();
+            toggleFullscreen();
+        } else if (isFullscreen && !usesKeysItself(event)) {
+            if (zoom.key(event.key)) {
+                event.preventDefault();
+            } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                event.preventDefault();
+
+                // A key held down to pan must not run off through the set.
+                if (!event.repeat) {
+                    (event.key === "ArrowLeft" ? steps?.previous : steps?.next)?.();
+                }
+            }
+        }
+    };
+
+    // Read when a key arrives rather than bound afresh each render: the key that brings the bar
+    // back renders this on its way here, and a listener replaced in mid-event misses it.
+    const onKeyRef = useRef(onKey);
+
+    onKeyRef.current = onKey;
+
     useEffect(() => {
         if (!hotkeys) {
             return;
         }
 
-        const onKey = (event: KeyboardEvent): void => {
-            if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
-                return;
-            }
+        const listen = (event: KeyboardEvent): void => onKeyRef.current(event);
 
-            if (event.key === " " || event.key === "k") {
-                // Only when there is a clock to hold. Otherwise space belongs to the page, where
-                // it scrolls.
-                if (dwellMs !== null) {
-                    event.preventDefault();
-                    dwell.toggle();
-                }
-            } else if (event.key === "f") {
-                event.preventDefault();
-                toggleFullscreen();
-            }
-        };
+        document.addEventListener("keydown", listen);
 
-        document.addEventListener("keydown", onKey);
-
-        return () => document.removeEventListener("keydown", onKey);
-    }, [hotkeys, dwellMs, dwell, toggleFullscreen]);
+        return () => document.removeEventListener("keydown", listen);
+    }, [hotkeys]);
 
     const showEmpty = src === null || failed;
+    const opensFullscreen = !isFullscreen && dwellMs === null && !showEmpty;
 
     const barHover = {
         onPointerEnter: (event: React.PointerEvent) =>
@@ -233,9 +284,14 @@ export const StillStage: React.FC<StillStageProps> = ({
             {/* The pictures are positioned, so they need a box of their own to be positioned in
                 — and the bar needs one it is not inside, or it draws across the photograph. */}
             <div
+                ref={zoom.plateRef}
                 className={classes.plate}
                 style={
-                    aspect ? ({ "--ps-still-aspect": aspect } as React.CSSProperties) : undefined
+                    natural
+                        ? ({
+                              "--ps-still-aspect": `${natural.width} / ${natural.height}`,
+                          } as React.CSSProperties)
+                        : undefined
                 }
                 /*
                  * The picture is its own pause button, exactly as the film is.
@@ -250,29 +306,46 @@ export const StillStage: React.FC<StillStageProps> = ({
                  * A finger, on a full screen, shows or hides the bar instead and never holds --
                  * the player's rule (`usePictureTap`); the hold button is in the bar it brings.
                  *
-                 * Nothing to toggle when no show is running, and then no pointer either: a
-                 * cursor promising an action that does not exist is worse than a plain one.
+                 * With no show running it is the way into a full screen, and on one a second
+                 * press straight after zooms (`usePictureZoom`), which the first waits to see.
                  */
-                data-toggles={dwellMs !== null || undefined}
-                onPointerDown={dwellMs !== null ? pictureTap.onPointerDown : undefined}
-                onClick={
-                    dwellMs !== null
-                        ? () => {
-                              if (!swipe.wasSwipe()) pictureTap.tap(dwell.toggle);
-                          }
-                        : undefined
-                }
+                data-toggles={(dwellMs !== null && !zoom.zoomed) || undefined}
+                data-opens={opensFullscreen || undefined}
+                data-zoomed={zoom.zoomed || undefined}
+                {...zoom.plateProps}
+                onPointerDown={(event) => {
+                    zoom.plateProps.onPointerDown(event);
+                    pictureTap.onPointerDown(event);
+                }}
+                onClick={(event) => {
+                    if (swipe.wasSwipe() || zoom.wasDrag()) return;
+
+                    if (zoom.tap(event)) {
+                        clearTimeout(pendingTap.current);
+
+                        return;
+                    }
+
+                    pictureTap.tap(() => {
+                        if (opensFullscreen) toggleFullscreen();
+                        else if (dwellMs === null || zoom.zoomed) return;
+                        else if (isFullscreen) later(dwell.toggle);
+                        else dwell.toggle();
+                    });
+                }}
             >
-                <StillSlots
-                    mediaId={mediaId}
-                    src={src}
-                    alt={alt}
-                    preloadMediaId={preloadMediaId}
-                    preloadSrc={preloadSrc}
-                    onPaintable={onPaintable}
-                    onFailed={onFailed}
-                    onAspect={setAspect}
-                />
+                <div ref={zoom.lensRef} className={classes.lens}>
+                    <StillSlots
+                        mediaId={mediaId}
+                        src={src}
+                        alt={alt}
+                        preloadMediaId={preloadMediaId}
+                        preloadSrc={preloadSrc}
+                        onPaintable={onPaintable}
+                        onFailed={onFailed}
+                        onNaturalSize={onNaturalSize}
+                    />
+                </div>
 
                 {showEmpty && (
                     <div className={classes.empty}>
@@ -431,6 +504,24 @@ export const StillStage: React.FC<StillStageProps> = ({
                                 <FullscreenGlyph />
                             </ActionIcon>
                         </Tooltip>
+                    )}
+
+                    {isFullscreen && natural && (
+                        <ViewerKeyTip
+                            action="actualSize"
+                            label={zoom.zoomed ? "Fit to the screen" : "Actual size"}
+                        >
+                            <Button
+                                size="compact-sm"
+                                variant={zoom.zoomed ? "light" : "subtle"}
+                                color="brass"
+                                className={classes.zoom}
+                                onClick={zoom.toggle}
+                                aria-label={zoom.zoomed ? "Fit to the screen" : "Actual size"}
+                            >
+                                {zoom.label}
+                            </Button>
+                        </ViewerKeyTip>
                     )}
 
                     {menuItems && (

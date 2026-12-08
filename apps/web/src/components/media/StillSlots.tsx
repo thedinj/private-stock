@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { Size } from "@/lib/stage/pictureZoom";
 import { assignSlots, initialSlots } from "@/lib/videoSlots";
 import { mayWarmNextItem } from "@/lib/videoWarming";
 import { transitionFor } from "@/lib/stillTransition";
@@ -44,8 +45,8 @@ interface StillSlotsProps {
     onPaintable: (mediaId: string) => void;
     /** The picture on show for `mediaId` will not decode. */
     onFailed: (mediaId: string) => void;
-    /** The picture's natural shape, as a CSS `aspect-ratio` value. */
-    onAspect?: (aspect: string) => void;
+    /** The size in its own pixels of the picture on show for `mediaId`. */
+    onNaturalSize?: (mediaId: string, size: Size) => void;
     /** Which stage this is, for the warming overlay (§8b, "Seeing it work"). */
     warmSource?: WarmSource;
     /**
@@ -64,7 +65,7 @@ export const StillSlots: React.FC<StillSlotsProps> = ({
     preloadSrc,
     onPaintable,
     onFailed,
-    onAspect,
+    onNaturalSize,
     warmSource = "still",
     cued = false,
 }) => {
@@ -77,10 +78,10 @@ export const StillSlots: React.FC<StillSlotsProps> = ({
     // Off the render path, so `ready` changes identity only with the arrival -- a fresh ref
     // callback is called again by React, and that is a second `begin` for nothing.
     const paintableRef = useRef(onPaintable);
-    const aspectRef = useRef(onAspect);
+    const naturalSizeRef = useRef(onNaturalSize);
 
     paintableRef.current = onPaintable;
-    aspectRef.current = onAspect;
+    naturalSizeRef.current = onNaturalSize;
 
     /**
      * Written during render, not in an effect: a picture that is already decoded in the other
@@ -158,7 +159,10 @@ export const StillSlots: React.FC<StillSlotsProps> = ({
             }
 
             if (element.naturalWidth > 0 && element.naturalHeight > 0) {
-                aspectRef.current?.(`${element.naturalWidth} / ${element.naturalHeight}`);
+                naturalSizeRef.current?.(mediaId, {
+                    width: element.naturalWidth,
+                    height: element.naturalHeight,
+                });
             }
 
             if (element.complete) {

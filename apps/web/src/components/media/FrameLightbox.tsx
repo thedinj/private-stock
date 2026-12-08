@@ -7,6 +7,8 @@ import { Badge, Box, Button, Group, Image, Modal, Text, TextInput } from "@manti
 import type { MediaFrame } from "@private-stock/core";
 
 import { rememberReturn } from "@/lib/returnTo";
+import type { Size } from "@/lib/stage/pictureZoom";
+import { DOUBLE_TAP_MS, usePictureZoom } from "@/lib/stage/usePictureZoom";
 import { formatTimecode } from "@/lib/timecode";
 import { isTypingTarget } from "@/lib/typingTarget";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
@@ -106,97 +108,36 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
     showDwellMs,
 }) => {
     const surfaceRef = useRef<HTMLDivElement>(null);
-    const stageRef = useRef<HTMLDivElement>(null);
-
-    /**
-     * Fitted to the window, or at 1:1 (§13).
-     *
-     * Fitted by default, because the first thing anybody wants is the whole frame at once. 1:1
-     * is for checking the pixels — focus, compression, a face in the background — and a still
-     * is usually larger than the window, so it scrolls. Kept while stepping between frames, so
-     * the same detail can be compared across several; reset when the view closes.
-     */
-    const [actualSize, setActualSize] = useState(false);
-    /** The show's pause (`showDwellMs`), forgotten with the rest when the view closes. */
+    /** The show's pause (`showDwellMs`), forgotten when the view closes. */
     const [paused, setPaused] = useState(false);
 
     useEffect(() => {
-        if (openId === null) {
-            setActualSize(false);
-            setPaused(false);
-        }
+        if (openId === null) setPaused(false);
     }, [openId]);
 
-    /** At 1:1, start at the middle of the frame rather than its top-left corner. */
-    const centre = () => {
-        const stage = stageRef.current;
+    /** Named by the frame it belongs to, so the last one's size is never this one's. */
+    const [measured, setMeasured] = useState<(Size & { id: string }) | null>(null);
 
-        if (!stage || !actualSize) return;
+    /** The viewer's zoom (§14b): fitted on opening and on every step. */
+    const zoom = usePictureZoom({
+        pictureId: openId,
+        picture: measured !== null && measured.id === openId ? measured : null,
+        enabled: openId !== null,
+    });
 
-        stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
-        stage.scrollTop = (stage.scrollHeight - stage.clientHeight) / 2;
-    };
+    /** Closing on a tap waits to see that it is not the first of two, which zoom. */
+    const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-    useEffect(centre, [actualSize]);
+    useEffect(() => () => clearTimeout(closing.current), [openId]);
 
-    /**
-     * Dragging to pan, for a mouse.
-     *
-     * A wheel scrolls one axis, and a mouse has no way to move sideways without a modifier
-     * nobody knows about. Touch is left to the browser's own scrolling, which already pans and
-     * flings. A drag that moved is not also a tap: it would otherwise end every pan by dropping
-     * out of 1:1.
-     */
-    const drag = useRef<{
-        x: number;
-        y: number;
-        left: number;
-        top: number;
-        moved: boolean;
-    } | null>(null);
+    const tapPicture = (event: React.MouseEvent): void => {
+        if (zoom.wasDrag()) return;
 
-    const startPan = (event: React.PointerEvent<HTMLDivElement>) => {
-        const stage = stageRef.current;
+        clearTimeout(closing.current);
 
-        if (event.pointerType !== "mouse" || event.button !== 0 || !stage) return;
-
-        drag.current = {
-            x: event.clientX,
-            y: event.clientY,
-            left: stage.scrollLeft,
-            top: stage.scrollTop,
-            moved: false,
-        };
-        stage.setPointerCapture(event.pointerId);
-    };
-
-    const pan = (event: React.PointerEvent<HTMLDivElement>) => {
-        const stage = stageRef.current;
-        const start = drag.current;
-
-        if (!stage || !start) return;
-
-        const dx = event.clientX - start.x;
-        const dy = event.clientY - start.y;
-
-        if (Math.abs(dx) + Math.abs(dy) > 4) start.moved = true;
-
-        stage.scrollLeft = start.left - dx;
-        stage.scrollTop = start.top - dy;
-    };
-
-    const endPan = (event: React.PointerEvent<HTMLDivElement>) => {
-        if (stageRef.current?.hasPointerCapture(event.pointerId)) {
-            stageRef.current.releasePointerCapture(event.pointerId);
+        if (!zoom.tap(event) && !zoom.zoomed) {
+            closing.current = setTimeout(onClose, DOUBLE_TAP_MS);
         }
-        // Cleared after the click that follows this pointerup has had a chance to read it.
-        setTimeout(() => {
-            drag.current = null;
-        }, 0);
-    };
-
-    const endZoomOnTap = () => {
-        if (!drag.current?.moved) setActualSize(false);
     };
 
     const index = frames.findIndex((frame) => frame.artifactId === openId);
@@ -214,7 +155,7 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
     /**
      * The show: on to the next frame after the dwell, counted from when this one's picture has
      * loaded -- a slow disk otherwise spends the hold on a blank stage. Paused by the button or
-     * the space bar, and while at 1:1, which is somebody looking closely. The next picture is
+     * the space bar, and while zoomed, which is somebody looking closely. The next picture is
      * fetched while this one is held, so the step lands on a picture rather than a wait.
      */
     const [loadedId, setLoadedId] = useState<string | null>(null);
@@ -227,14 +168,14 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
     const frameId = frame?.artifactId ?? null;
 
     useEffect(() => {
-        if (!showing || frameId === null || paused || actualSize || atLast) return;
+        if (!showing || frameId === null || paused || zoom.zoomed || atLast) return;
         if (loadedId !== frameId) return;
 
         const timer = setTimeout(() => onOpenId(frames[index + 1].artifactId), showDwellMs);
 
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showing, frameId, paused, actualSize, atLast, loadedId, showDwellMs]);
+    }, [showing, frameId, paused, zoom.zoomed, atLast, loadedId, showDwellMs]);
 
     useEffect(() => {
         const next = frames[index + 1];
@@ -268,15 +209,18 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
             if (event.key === " " && showing) {
                 event.preventDefault();
                 setPaused((current) => !current);
+            } else if (
+                // Ctrl and + is the browser's own zoom.
+                !(event.metaKey || event.ctrlKey || event.altKey) &&
+                zoom.key(event.key)
+            ) {
+                event.preventDefault();
             } else if (event.key === "ArrowLeft") {
                 event.preventDefault();
                 step(-1);
             } else if (event.key === "ArrowRight") {
                 event.preventDefault();
                 step(1);
-            } else if (event.key === "z") {
-                event.preventDefault();
-                setActualSize((current) => !current);
             } else if (event.key === "f") {
                 event.preventDefault();
 
@@ -300,15 +244,6 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
             // than the strip it came from.
             fullScreen
             withCloseButton
-            /**
-             * Pinch to zoom, on a phone.
-             *
-             * The modal locks the page's scrolling, and the lock cancels every two-finger
-             * touch move unless told otherwise -- which on a picture you opened to look at
-             * closely took away the one gesture a phone has for it. The browser's own zoom
-             * rather than one written here: it already pans, flings and snaps back.
-             */
-            removeScrollProps={{ allowPinchZoom: true }}
             title={
                 frame ? (
                     <Group gap="sm">
@@ -368,21 +303,19 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
                         not — the cell's row sized itself to the picture, and a 2560px still
                         rendered at 2560px, spilling past the window. */}
                     <Box
-                        ref={stageRef}
-                        onPointerDown={actualSize ? startPan : undefined}
-                        onPointerMove={actualSize ? pan : undefined}
-                        onPointerUp={actualSize ? endPan : undefined}
-                        onPointerCancel={actualSize ? endPan : undefined}
+                        ref={zoom.plateRef}
+                        {...zoom.plateProps}
                         style={{
                             position: "relative",
                             minHeight: 0,
-                            display: "flex",
-                            overflow: actualSize ? "auto" : "hidden",
-                            padding: 12,
-                            cursor: actualSize ? "grab" : undefined,
+                            overflow: "hidden",
+                            touchAction: "none",
+                            userSelect: "none",
+                            cursor: zoom.zoomed ? "grab" : undefined,
                         }}
                     >
-                        {/* `contain` rather than `cover`: this is the one place the whole
+                        <div ref={zoom.lensRef} style={{ position: "absolute", inset: 0 }}>
+                            {/* `contain` rather than `cover`: this is the one place the whole
                             frame matters, and cropping it to fill a box would hide the part
                             somebody paused for.
 
@@ -390,59 +323,48 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
                             in the app: these are authenticated artifact URLs carrying their
                             own version token, and routing them through the image optimiser
                             would proxy bytes that are already sized and already cached. */}
-                        <Image
-                            src={frame.fullUrl}
-                            alt=""
-                            draggable={false}
-                            onLoad={() => {
-                                centre();
-                                setLoadedId(frame.artifactId);
-                            }}
-                            // A picture that will not load is not a reason for the show to stop.
-                            onError={() => setLoadedId(frame.artifactId)}
-                            /**
-                             * Fitted, it fills the stage and is letterboxed inside it, which is
-                             * what enlarging a picture is for: a still smaller than the window —
-                             * an old 640px capture, or a low-resolution source — otherwise
-                             * renders at its natural size in the middle of a black field.
-                             *
-                             * A tap on a fitted frame closes it, the way it opened: the picture
-                             * is what you tapped to get here, so it is what you reach for to get
-                             * back. At 1:1 a tap returns to fitted instead — the picture then
-                             * fills the screen and is being panned, and a stray tap that threw
-                             * the whole view away would lose your place in it.
-                             *
-                             * `objectFit` is set here rather than through Mantine's `fit`
-                             * prop because a `style` prop replaces Mantine's own: the
-                             * shorthand was being dropped, and the frame cropped to fill the
-                             * box instead of fitting inside it.
-                             */
-                            onClick={actualSize ? endZoomOnTap : onClose}
-                            style={
-                                actualSize
-                                    ? {
-                                          // `margin: auto` centres a frame smaller than the
-                                          // window and, unlike centring the flex line, does
-                                          // not push a larger one's left edge out of reach
-                                          // of the scrollbar.
-                                          margin: "auto",
-                                          flexShrink: 0,
-                                          width: "auto",
-                                          height: "auto",
-                                          maxWidth: "none",
-                                          maxHeight: "none",
-                                          userSelect: "none",
-                                      }
-                                    : {
-                                          position: "absolute",
-                                          inset: 12,
-                                          width: "calc(100% - 24px)",
-                                          height: "calc(100% - 24px)",
-                                          objectFit: "contain",
-                                          cursor: "zoom-out",
-                                      }
-                            }
-                        />
+                            <Image
+                                src={frame.fullUrl}
+                                alt=""
+                                draggable={false}
+                                onLoad={(event) => {
+                                    setMeasured({
+                                        id: frame.artifactId,
+                                        width: event.currentTarget.naturalWidth,
+                                        height: event.currentTarget.naturalHeight,
+                                    });
+                                    setLoadedId(frame.artifactId);
+                                }}
+                                // A picture that will not load is not a reason for the show to stop.
+                                onError={() => setLoadedId(frame.artifactId)}
+                                /**
+                                 * Fitted, it fills the stage and is letterboxed inside it, which is
+                                 * what enlarging a picture is for: a still smaller than the window —
+                                 * an old 640px capture, or a low-resolution source — otherwise
+                                 * renders at its natural size in the middle of a black field.
+                                 *
+                                 * A tap on a fitted frame closes it, the way it opened: the picture
+                                 * is what you tapped to get here, so it is what you reach for to get
+                                 * back. Zoomed, a tap does nothing — the picture is being panned, and a
+                                 * stray tap that threw the whole view away would lose your place in
+                                 * it. A double-tap zooms, and fits it again.
+                                 *
+                                 * `objectFit` is set here rather than through Mantine's `fit`
+                                 * prop because a `style` prop replaces Mantine's own: the
+                                 * shorthand was being dropped, and the frame cropped to fill the
+                                 * box instead of fitting inside it.
+                                 */
+                                onClick={tapPicture}
+                                style={{
+                                    position: "absolute",
+                                    inset: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    objectFit: "contain",
+                                    cursor: zoom.zoomed ? "grab" : "zoom-out",
+                                }}
+                            />
+                        </div>
                     </Box>
 
                     <Group gap="sm" p="sm" justify="center" wrap="wrap">
@@ -485,11 +407,11 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
 
                         <Button
                             variant="default"
-                            onClick={() => setActualSize((current) => !current)}
-                            aria-pressed={actualSize}
-                            title="Toggle actual size (z)"
+                            onClick={zoom.toggle}
+                            aria-pressed={zoom.zoomed}
+                            title="Actual size, or fitted again (z)"
                         >
-                            {actualSize ? "Fit to screen" : "Actual size"}
+                            {zoom.zoomed ? `Fit to screen (${zoom.label})` : "Actual size"}
                         </Button>
 
                         <Box w={16} />

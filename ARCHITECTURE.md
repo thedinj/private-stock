@@ -9334,7 +9334,8 @@ Three things that are genuinely different on a phone, not just narrower:
   discovering it later would mean rewriting gallery mode, which is why it belongs in phase 1.
 - **Hotkeys need touch equivalents.** Double-tap sides to seek by the bar's jump lengths
   (§14b), swipe across a full screen to step through the set (`lib/stage/useStageGestures.ts`,
-  both in the viewer and the tasting), vertical drag for volume, long-press for speed, swipe down to dismiss the player,
+  both in the viewer and the tasting), pinch and double-tap to zoom a photo (§14b "Looking
+  closely"), vertical drag for volume, long-press for speed, swipe down to dismiss the player,
   and a tap-to-reveal control bar. The keymap (§14) stays the desktop path; neither is a
   translation of the other.
 - **Bandwidth and data.** The `remote-720p` profile (§18.8) is the default on a cellular
@@ -10090,6 +10091,24 @@ place, `components/stage/` (2026-12-06). Each had its own -- a bar, four floatin
 The showcase has only the corner. **The wall has no item actions**: it shows many things at once,
 so a rating would have to say which, and opening a tile is one tap. Merging the three routes was
 not considered worth it: they share an overlay, not a purpose.
+
+### Looking closely
+
+A photograph on a full screen zooms (2026-12-07): `z`, a double-click or double-tap, or the bar's
+button for 1:1; the wheel, a pinch or `+`/`-` for anything between; a drag or the arrows to move
+around it. The arrows on a fitted one step through the set, as in any photo viewer, and on a film
+still seek. In the page, a click on a photograph opens the full screen, unless a show is running,
+when it holds as ever. The enlarged still (§13) has the same zoom (`lib/stage/usePictureZoom.ts`).
+
+- **1:1 is one pixel of the photograph to one of the screen**, not to a CSS pixel: a phone draws
+  six or seven of its own in each of those, and "actual size" there was an enlargement. Fitted
+  enlarges a small photograph, so for that one 1:1 is the smaller view.
+- **The zoom is ours and not the browser's**, which enlarged the bar along with the picture, and
+  under which a finger moving the picture sideways was still a swipe to the next one.
+- **Stepping goes back to fitted**, in the viewer and the enlarged still alike, and a zoomed
+  picture is never swiped away. Keeping the place, to compare two shots, was offered and declined.
+- **Zooming holds a show**; fitting the picture again lets it go on with the time it had left.
+- **A tap's own action waits 300 ms on a full screen**, to see that it is not half of a double-tap.
 
 ### The screen stays on while something is being watched
 

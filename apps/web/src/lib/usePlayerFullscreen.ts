@@ -172,6 +172,9 @@ export const usePlayerFullscreen = (
             return;
         }
 
+        // An iPhone gives it to nothing but a video.
+        if (!document.documentElement.requestFullscreen) return;
+
         intended = true;
 
         void document.documentElement.requestFullscreen().catch(() => {

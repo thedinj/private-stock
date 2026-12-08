@@ -72,6 +72,12 @@ const PICTURES: { name: string; source: string }[] = [
     { name: "Bars.png", source: "smptebars=s=1600x900" },
     { name: "Card.png", source: "testsrc=s=1600x1200" },
     { name: "Fractal.png", source: "mandelbrot=s=1200x1600" },
+    // For the zoom (§14b): much larger than a screen with one-pixel lines, and smaller than one.
+    {
+        name: "Fine grid.png",
+        source: "color=white:s=6000x4000,geq=lum='255*mod(X+Y\\,2)*lt(mod(X\\,400)\\,200)+255*gt(mod(Y\\,400)\\,200)':cb=128:cr=128",
+    },
+    { name: "Small card.png", source: "testsrc=s=400x300" },
 ];
 
 const refuse = (why: string): never => {

@@ -34,6 +34,7 @@ export type ViewerAction =
     | "speed"
     | "mute"
     | "fullscreen"
+    | "actualSize"
     | "capture"
     | "contactSheet"
     | "next"
@@ -113,6 +114,9 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         action: "seek",
         tip: ["←", "→"],
         modes: PLAYING,
+        doesIn: {
+            viewer: "Back or on 5 seconds, or 30 with Shift. On a photo in full screen: the previous or next, or, zoomed in, move around it",
+        },
     },
     {
         group: "transport",
@@ -148,6 +152,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Slower or faster",
         action: "speed",
         modes: PLAYING,
+        doesIn: { viewer: "Slower or faster. On a photo in full screen: zoom out or in" },
         tip: ["−", "+"],
     },
     {
@@ -167,6 +172,14 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         action: "fullscreen",
         modes: EVERYWHERE,
         tip: ["f"],
+    },
+    {
+        group: "transport",
+        presses: ["z"],
+        shown: "z",
+        does: "On a photo in full screen: actual size, or fitted again",
+        action: "actualSize",
+        tip: ["z"],
     },
     {
         group: "transport",
