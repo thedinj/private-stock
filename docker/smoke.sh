@@ -4,6 +4,8 @@
 #
 #   ./docker/smoke.sh            # after pnpm build
 #
+# ship.sh runs this same file inside the image it just built (SMOKE_ROOT, SMOKE_ENTRYPOINT).
+#
 # The compiled output under plain `node` is a combination nothing else exercises, and two
 # release-blocking bugs lived in exactly that gap:
 #
@@ -19,7 +21,9 @@
 # Neither is caught by a type check, a unit test, or a build. Both are caught here in seconds.
 set -u
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+# The image has no docker/ directory, so ship.sh names both of these.
+REPO="${SMOKE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+ENTRYPOINT="${SMOKE_ENTRYPOINT:-docker/entrypoint.sh}"
 WORK="${TMPDIR:-/tmp}/private-stock-smoke.$$"
 FAILED=0
 
@@ -129,7 +133,7 @@ check "the built-in models load and answer" node apps/worker/dist/bench/embed.js
 
 # The entrypoint itself parses. `wait -n` is a bash builtin and this file once said /bin/sh,
 # which is dash on Debian: it would have boot-looped with "wait: Illegal option -n".
-check "entrypoint parses under bash" bash -n docker/entrypoint.sh
+check "entrypoint parses under bash" bash -n "$ENTRYPOINT"
 
 if [ "$FAILED" -eq 0 ]; then
     echo "All good."

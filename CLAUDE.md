@@ -44,7 +44,8 @@ pnpm bench:embed             # what the models cost on this machine; --smoke che
 
 `docker/smoke.sh` is the only check that loads the compiled output the way the container does
 -- plain `node` against `dist`. Development uses `tsx` and the web app is bundled by Next, so
-nothing else would notice an import Node cannot resolve. Run it before shipping an image.
+nothing else would notice an import Node cannot resolve. `ship.sh` runs it inside
+the image it built, so running it by hand first is optional.
 
 **Relative imports in `packages/core`, `packages/db` and `apps/worker` carry an explicit
 `.js`**, even though the file being imported is `.ts`. Those three are on

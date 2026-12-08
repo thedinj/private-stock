@@ -2,10 +2,10 @@
 #
 # Build the image here, put it on the NAS and roll it out — the whole of an update.
 #
-#   ./docker/ship.sh                 # check, build, save, copy, then run docker/rollout.sh over
+#   ./docker/ship.sh                 # build, check, save, copy, then run docker/rollout.sh over
 #                                    #    SSH, which waits for health and warms the main routes
 #   ./docker/ship.sh --no-rollout    # stop after the copy; the NAS keeps running what it has
-#   ./docker/ship.sh --no-checks     # skip pnpm build + smoke.sh (they have just been run)
+#   ./docker/ship.sh --no-checks     # skip the smoke test of the built image
 #   ./docker/ship.sh --no-build      # reuse the image already tagged here, just send it
 #   ./docker/ship.sh --send-compose  # ...and the compose files, overwriting the NAS's copies
 #
@@ -268,22 +268,6 @@ DOCKER="$(find_docker)" || die "docker not found — is Docker Desktop installed
 docker() { "$DOCKER" "$@"; }
 
 # ---------------------------------------------------------------------------
-# Check
-# ---------------------------------------------------------------------------
-
-# `smoke.sh` is the only check that loads `dist` the way the container does — plain `node`,
-# no tsx, no Next bundler — so it is the only one that can catch an import Node cannot
-# resolve. It costs seconds and it is the reason this runs before the build rather than after
-# the NAS has the image.
-if [ "$RUN_CHECKS" = 1 ]; then
-    step "pnpm build"
-    pnpm build
-
-    step "docker/smoke.sh"
-    ./docker/smoke.sh || die "smoke test failed — the container would not boot this build"
-fi
-
-# ---------------------------------------------------------------------------
 # Build and save
 # ---------------------------------------------------------------------------
 
@@ -319,6 +303,20 @@ if [ "$RUN_BUILD" = 0 ] && ! docker image inspect "${PS_IMAGE}:${PS_TAG}" > /dev
     echo "  Built here:" >&2
     docker images "${PS_IMAGE}" --format "    {{.Repository}}:{{.Tag}}" >&2
     exit 1
+fi
+
+# The smoke test, inside the image about to be sent: the same Node, native modules and file layout
+# the NAS will run, as the kind of unprivileged user it runs them as. It loads `dist` with plain
+# `node` -- no tsx, no Next bundler -- so it is the only check that catches an import Node cannot
+# resolve. A build on this machine first would only repeat the one in the Dockerfile.
+#
+# MSYS_NO_PATHCONV: Git Bash would otherwise rewrite the container's paths into Windows ones.
+if [ "$RUN_CHECKS" = 1 ]; then
+    step "docker/smoke.sh, in the image"
+    MSYS_NO_PATHCONV=1 docker run --rm --user 1000:100 --entrypoint bash \
+        -e SMOKE_ROOT=/app -e SMOKE_ENTRYPOINT=/usr/local/bin/entrypoint.sh \
+        "${PS_IMAGE}:${PS_TAG}" -c "$(cat docker/smoke.sh)" smoke.sh < /dev/null ||
+        die "smoke test failed — the container would not boot this build"
 fi
 
 step "docker save"

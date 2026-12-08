@@ -27,11 +27,30 @@ mkdir -p "$DATA_DIR/backups"
 # from that point on is root-owned again. The chown would then be fixing the *previous* run's
 # files on every boot, one restart behind for ever, and the ownership asked for here would
 # never apply to anything the app actually produced.
+#
+# The whole tree is walked once per PUID:PGID, not once per boot: on the NAS it took 2 minutes
+# with the site down, and changed nothing, because the app already writes as that user. The
+# marker says which owner the last complete walk set; delete it to have the next boot walk
+# again, after putting files under /data as root by hand. The top level -- the database, its WAL
+# and the secret, which the app cannot start without -- is still done every time.
 RUN_AS=""
+OWNER_MARKER="$DATA_DIR/.owner"
 if [ -n "${PUID:-}" ] && [ -n "${PGID:-}" ]; then
     if [ "$(id -u)" = "0" ]; then
-        echo "Setting ownership of $DATA_DIR to ${PUID}:${PGID}"
-        chown -R "${PUID}:${PGID}" "$DATA_DIR" || echo "warning: could not chown $DATA_DIR"
+        if [ "$(cat "$OWNER_MARKER" 2> /dev/null)" = "${PUID}:${PGID}" ]; then
+            chown -h "${PUID}:${PGID}" "$DATA_DIR" "$DATA_DIR"/* ||
+                echo "warning: could not chown the top level of $DATA_DIR"
+        else
+            echo "Setting ownership of $DATA_DIR to ${PUID}:${PGID} (once; can take minutes)"
+            # Removed first, so a walk cut short cannot leave an earlier owner's marker standing.
+            rm -f "$OWNER_MARKER"
+            if chown -R "${PUID}:${PGID}" "$DATA_DIR"; then
+                echo "${PUID}:${PGID}" > "$OWNER_MARKER" ||
+                    echo "warning: could not write $OWNER_MARKER; the next boot walks again"
+            else
+                echo "warning: could not chown $DATA_DIR"
+            fi
+        fi
         RUN_AS="${PUID}:${PGID}"
     else
         # Already non-root, because the runtime was told to run as a specific user

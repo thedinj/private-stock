@@ -12158,7 +12158,8 @@ LAN for a fully private setup. Compose file:
 
 - media shares mounted read-only — `/share/CACHEDEV1_DATA/<share>:/media/<name>:ro`
 - one writable volume for `/data` (db, artifacts, variants, trash, backups)
-- `PUID`/`PGID` so files the app writes land with sane QNAP ownership
+- `PUID`/`PGID` so files the app writes land with sane QNAP ownership. `/data` is walked once per
+  owner (`/data/.owner` records it): every boot cost two minutes of downtime on the NAS
 - a host port well clear of QTS's own (it takes 8080, 8081, 443, 8443) — use 8842
 - `restart: unless-stopped`, a `/api/health` endpoint, and a memory limit, because Container
   Station will happily let a runaway ffmpeg take the box down

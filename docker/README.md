@@ -760,7 +760,7 @@ this script's environment, which is readable from `/proc` by anything running as
 by every child process it spawns. A single connection needs no copy of the secret, and a key needs
 no secret on the wire at all.
 
-`ship.sh` runs `pnpm build` and `smoke.sh` before it builds anything, tags the image
+`ship.sh` builds the image, runs `smoke.sh` inside it, tags it
 `<date>-<short sha>` as well as `latest`, saves both, and copies the tarball and `rollout.sh`
 to `PS_NAS_DIR`, then runs `rollout.sh` there over the same connection. Nothing running is
 touched until every check has passed and the tarball has arrived whole. `--no-checks` and

@@ -41,7 +41,7 @@ baked into the image, so a front door or a jail started without them has nothing
 
 - `./docker/ship.sh --no-rollout` stops after the copy. Roll out later, on the NAS, with
   `sh /share/Container/private-stock/docker/rollout.sh`.
-- `--no-checks` / `--no-build` skip `pnpm build` + `smoke.sh` / the image build.
+- `--no-checks` / `--no-build` skip `smoke.sh` (run inside the built image) / the image build.
 - Settings live in `docker/deploy.env` (git-ignored). Nothing there is secret — ssh asks.
 - `rollout.sh` lands beside the NAS's own compose file, which is how it finds one. Ship this
   repo's copy with `PS_SEND_COMPOSE=1` **only** when the compose file itself changed —
