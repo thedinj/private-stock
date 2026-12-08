@@ -172,7 +172,7 @@ const Elsewhere: React.FC<{
                             const who = match.confirmed
                                 ? `Confirmed: ${match.confirmed.name}`
                                 : match.performers.length > 0
-                                  ? `Tagged: ${match.performers.join(", ")}`
+                                  ? `Tagged: ${match.performers.map((tag) => tag.name).join(", ")}`
                                   : null;
 
                             return (

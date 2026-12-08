@@ -66,6 +66,8 @@ export const PersonCardView: React.FC<{
     file?: ItemFile;
     /** Something more the row says under the file, such as a name the item's text holds. */
     note?: React.ReactNode;
+    /** Not dimmed for taking no press: something else on the row can be pressed. */
+    lit?: boolean;
     /** A line more for the closer look, such as how alike the clearest face is alone. */
     lookNote?: string;
 }> = ({
@@ -82,6 +84,7 @@ export const PersonCardView: React.FC<{
     compare,
     file,
     note,
+    lit = false,
     lookNote,
 }) => {
     const picture = (
@@ -147,7 +150,7 @@ export const PersonCardView: React.FC<{
 
     if (file) {
         return (
-            <Paper withBorder radius="md" p={4} style={{ opacity: onPress ? 1 : 0.6 }}>
+            <Paper withBorder radius="md" p={4} style={{ opacity: onPress || lit ? 1 : 0.6 }}>
                 <Group gap="sm" wrap="nowrap" align="stretch">
                     {picture}
                     <Stack gap={2} style={{ flex: 1, minWidth: 0 }} py={4}>

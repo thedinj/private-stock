@@ -14,6 +14,7 @@ import {
     zoomAt,
     zoomFrame,
     zoomLabel,
+    type Covered,
     type Size,
     type ZoomFrame,
     type ZoomPoint,
@@ -68,8 +69,10 @@ export const usePictureZoom = (input: {
     picture: Size | null;
     /** False where gestures belong to the page. */
     enabled: boolean;
+    /** How much of the plate's ends controls are laid over: a zoomed picture moves clear of them. */
+    covered?: () => Covered;
 }) => {
-    const { pictureId, picture, enabled } = input;
+    const { pictureId, picture, enabled, covered } = input;
 
     const [plate, setPlate] = useState<HTMLElement | null>(null);
     const lensRef = useRef<HTMLDivElement | null>(null);
@@ -85,20 +88,22 @@ export const usePictureZoom = (input: {
     const lastTap = useRef<(ZoomPoint & { at: number }) | null>(null);
     const gliding = useRef(0);
 
-    const latest = useRef({ picture, enabled, plate });
+    const latest = useRef({ picture, enabled, plate, covered });
 
-    latest.current = { picture, enabled, plate };
+    latest.current = { picture, enabled, plate, covered };
 
     const frame = useCallback((): ZoomFrame | null => {
         const now = latest.current;
 
-        return now.enabled && now.plate && now.picture
-            ? zoomFrame(
-                  { width: now.plate.clientWidth, height: now.plate.clientHeight },
-                  now.picture,
-                  window.devicePixelRatio
-              )
-            : null;
+        if (!now.enabled || !now.plate || !now.picture) return null;
+
+        const within = zoomFrame(
+            { width: now.plate.clientWidth, height: now.plate.clientHeight },
+            now.picture,
+            window.devicePixelRatio
+        );
+
+        return within && now.covered ? { ...within, covered: now.covered() } : within;
     }, []);
 
     const stopGlide = useCallback(() => cancelAnimationFrame(gliding.current), []);

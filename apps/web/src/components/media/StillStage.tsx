@@ -127,7 +127,19 @@ export const StillStage: React.FC<StillStageProps> = ({
         []
     );
 
-    const zoom = usePictureZoom({ pictureId: mediaId, picture: natural, enabled: isFullscreen });
+    const captionRef = useRef<HTMLDivElement | null>(null);
+    const barRef = useRef<HTMLDivElement | null>(null);
+
+    const zoom = usePictureZoom({
+        pictureId: mediaId,
+        picture: natural,
+        enabled: isFullscreen,
+        // Whether or not they are up: moving the picture is what brings them.
+        covered: () => ({
+            top: captionRef.current?.offsetHeight ?? 0,
+            bottom: barRef.current?.offsetHeight ?? 0,
+        }),
+    });
 
     // A finger on a zoomed picture is moving it.
     const swipe = useSwipe(
@@ -359,7 +371,12 @@ export const StillStage: React.FC<StillStageProps> = ({
             </div>
 
             {caption && isFullscreen && (
-                <StageCaption {...caption} hidden={controlsIdle} cornerButtons={onClose ? 2 : 1} />
+                <StageCaption
+                    {...caption}
+                    ref={captionRef}
+                    hidden={controlsIdle}
+                    cornerButtons={onClose ? 2 : 1}
+                />
             )}
 
             {isFullscreen && (
@@ -383,7 +400,7 @@ export const StillStage: React.FC<StillStageProps> = ({
                 bar at all, so `f` was the only way to give it the screen while a film always
                 had a button. The hold and its line appear only while a show runs -- a pause
                 button for a clock that is not counting is a lie. */}
-            <StageBar overlay={isFullscreen} hidden={controlsIdle} {...barHover}>
+            <StageBar ref={barRef} overlay={isFullscreen} hidden={controlsIdle} {...barHover}>
                 {isFullscreen && suggestion}
                 {isFullscreen && narrow && judge && (
                     <div className={stageClasses.judgeRow}>{judge}</div>

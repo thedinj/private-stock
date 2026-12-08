@@ -1,8 +1,10 @@
 import {
     AuthorizationError,
     FACE_SEARCH_RESULTS,
+    LOOKS_LIKE,
     NotFoundError,
     ValidationError,
+    matchStrength,
     normalizeName,
     storedFaceSearchSchema,
     type FaceSearch,
@@ -127,42 +129,72 @@ export const faceSearch = (id: string, auth: AuthContext): FaceSearch => {
     };
 };
 
+/** How many names a search offers as who the face most likely is. */
+const LIKELY = 5;
+
 /**
- * Everybody face `face` may be, best first: whom its person is already confirmed as in the item
- * asked from, then that item's other performers, then by how alike — each performer by the better
- * of their reference and the matches that name them. Nobody named on a card is left out, however
- * weak the match and whether or not the card takes a press.
+ * Who face `face` most likely is, best first: whom its person is already confirmed as in the item
+ * asked from, then by how alike — each performer by the better of their reference and the matches
+ * that are theirs (`firm`). One of several on a match's item (`loose`) may not be the face, so
+ * comes after all of those. A faint likeness names nobody; the cards offer their own names. A
+ * performer on the item asked from counts as alike however they score: the face is in it.
  */
 function* likelyPerformersReads(
     mediaId: string,
     face: StoredFaceSearch[number],
-    matched: readonly { tagId: string; score: number }[],
+    matched: readonly { tagId: string; score: number; firm: boolean }[],
     tagged: readonly string[],
     auth: AuthContext
 ): ReadPlan<FaceSearchMatches["likely"]> {
     const [here] = face.self
         ? yield* read("shownFacesAt", [{ mediaId, vectorIndex: face.self.vectorIndex }])
         : [];
-    const best = new Map<string, number>();
+    const confirmedHere = here?.tagId ?? null;
+    const firm = new Map<string, number>();
+    const loose = new Map<string, number>();
 
-    for (const { tagId, score } of [...(face.performers ?? []), ...matched]) {
-        best.set(tagId, Math.max(score, best.get(tagId) ?? -Infinity));
+    for (const { tagId, score, firm: theirs } of [
+        ...(face.performers ?? []).map((performer) => ({ ...performer, firm: true })),
+        ...matched,
+    ]) {
+        const best = theirs ? firm : loose;
+
+        if (matchStrength(score) !== "weak") {
+            best.set(tagId, Math.max(score, best.get(tagId) ?? -Infinity));
+        }
     }
 
-    const confirmedHere = here?.tagId ?? null;
-    const hereIds = new Set([...(confirmedHere ? [confirmedHere] : []), ...tagged]);
-    const likeness = (tagId: string) => best.get(tagId) ?? -Infinity;
+    const scoreOf = (tagId: string): number | null => firm.get(tagId) ?? loose.get(tagId) ?? null;
+    const rank = (tagId: string): number => {
+        if (tagId === confirmedHere) return Infinity;
+
+        const score = scoreOf(tagId) ?? 0;
+
+        if (tagged.includes(tagId)) return Math.max(score, LOOKS_LIKE);
+
+        // Likenesses are under 1, so this is below every firm one and keeps their own order.
+        return firm.has(tagId) ? score : score - 1;
+    };
     const candidates = [
-        ...[...hereIds].map((tagId) => ({ tagId, score: best.get(tagId) ?? null, here: true })),
-        ...[...best.keys()]
-            .filter((tagId) => !hereIds.has(tagId))
-            .sort((a, b) => likeness(b) - likeness(a))
-            .map((tagId) => ({ tagId, score: likeness(tagId), here: false })),
-    ];
+        ...new Set([
+            ...(confirmedHere ? [confirmedHere] : []),
+            ...tagged,
+            ...firm.keys(),
+            ...loose.keys(),
+        ]),
+    ]
+        .sort((a, b) => rank(b) - rank(a))
+        .map((tagId): Omit<FaceSearchMatches["likely"][number], "name"> => ({
+            tagId,
+            score: scoreOf(tagId),
+            here: tagId === confirmedHere ? "confirmed" : tagged.includes(tagId) ? "tagged" : null,
+        }));
 
     const likely: FaceSearchMatches["likely"] = [];
 
     for (const candidate of candidates) {
+        if (likely.length === LIKELY) break;
+
         const tag = yield* read("findTag", candidate.tagId);
 
         // The references are every room's, read from one file: only this room's are offered.
@@ -269,14 +301,15 @@ function* faceSearchMatchesReads(
         found.map((shown) => ({ mediaId: shown.mediaId, title: items.get(shown.mediaId)!.title }))
     );
 
-    // Everybody the cards name: who each face is confirmed as, else every performer on its item.
+    // Whose each face is: who it is confirmed as, else the item's only performer. With several
+    // tagged and none confirmed it could be any of them.
     const matched = found.flatMap((shown) => {
         const score = scoreOf.get(shown.mediaId)!;
         const tagIds = shown.tagId
             ? [shown.tagId]
             : (performers.get(shown.mediaId) ?? []).map((tag) => tag.tagId);
 
-        return tagIds.map((tagId) => ({ tagId, score }));
+        return tagIds.map((tagId) => ({ tagId, score, firm: tagIds.length === 1 }));
     });
     const tagged = (performers.get(row.mediaId) ?? []).map((tag) => tag.tagId);
 
@@ -291,7 +324,10 @@ function* faceSearchMatchesReads(
                     title: items.get(shown.mediaId)!.title,
                     score: scoreOf.get(shown.mediaId)!,
                     confirmed: shown.tagId && name ? { tagId: shown.tagId, name } : null,
-                    performers: (performers.get(shown.mediaId) ?? []).map((tag) => tag.name),
+                    performers: (performers.get(shown.mediaId) ?? []).map(({ tagId, name }) => ({
+                        tagId,
+                        name,
+                    })),
                     others: ((shown.appearanceId ? others.get(shown.appearanceId) : null) ?? [])
                         .filter((other) => other.id !== shown.id)
                         .slice(0, OTHERS),

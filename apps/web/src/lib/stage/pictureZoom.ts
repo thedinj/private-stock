@@ -30,6 +30,13 @@ export interface ZoomFrame {
     fitted: Size;
     /** The scale at which one pixel of the picture is one pixel of the screen. */
     native: number;
+    /** How much of the box's top and bottom something is laid over, such as the bar. */
+    covered?: Covered;
+}
+
+export interface Covered {
+    top: number;
+    bottom: number;
 }
 
 export const FITTED: ZoomView = { scale: 1, x: 0, y: 0 };
@@ -73,18 +80,27 @@ export const zoomRange = ({ native }: ZoomFrame): { min: number; max: number } =
 const clamp = (value: number, min: number, max: number): number =>
     Math.min(max, Math.max(min, value));
 
-/** Within range, with no edge pulled inside the box; centred on an axis where it fits. */
+/** How far past fitted the room beside what is covered is all there, so it arrives smoothly. */
+const ROOM_BY = 0.1;
+
+/**
+ * Within range, with no edge pulled inside the box; centred on an axis where it fits. Except that
+ * a zoomed picture's top and bottom can be brought clear of what is laid over the box.
+ */
 export const settle = (view: ZoomView, frame: ZoomFrame): ZoomView => {
     const { min, max } = zoomRange(frame);
     const scale = clamp(view.scale, min, max);
     const roomX = Math.max(0, (frame.fitted.width * scale - frame.box.width) / 2);
-    const roomY = Math.max(0, (frame.fitted.height * scale - frame.box.height) / 2);
+    const beyond = (frame.fitted.height * scale - frame.box.height) / 2;
+    const clear = clamp((scale - 1) / ROOM_BY, 0, 1);
+    const roomDown = Math.max(0, beyond + clear * (frame.covered?.top ?? 0));
+    const roomUp = Math.max(0, beyond + clear * (frame.covered?.bottom ?? 0));
 
     // `+ 0` so that no room is never negative zero.
     return {
         scale,
         x: clamp(view.x, -roomX, roomX) + 0,
-        y: clamp(view.y, -roomY, roomY) + 0,
+        y: clamp(view.y, -roomUp, roomDown) + 0,
     };
 };
 

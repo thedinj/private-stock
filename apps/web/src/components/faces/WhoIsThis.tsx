@@ -26,6 +26,7 @@ import {
     useStartFaceSearch,
 } from "@/lib/api/faces";
 import { faceSquare } from "@/lib/faceSquare";
+import { offeredNames } from "@/lib/offeredNames";
 import { parseAtParam } from "@/lib/resumePoint";
 import { formatTimecode } from "@/lib/timecode";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
@@ -346,6 +347,32 @@ const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number | null }> = ({ 
     </Paper>
 );
 
+/** A name that says who the face is, at one press: in the bar, and on each card. */
+const NameButton: React.FC<{
+    name: string;
+    /** What else is said of them, after the name. */
+    why?: string;
+    disabled: boolean;
+    onName: () => void;
+}> = ({ name, why, disabled, onName }) => {
+    const coarse = useMediaQuery("(pointer: coarse)") ?? false;
+
+    return (
+        <Button
+            size="compact-sm"
+            variant="light"
+            color="brass"
+            maw="100%"
+            h={coarse ? TOUCH_TARGET : undefined}
+            disabled={disabled}
+            onClick={onName}
+            title={`This is ${name}`}
+        >
+            {why ? `${name} · ${why}` : name}
+        </Button>
+    );
+};
+
 /**
  * The items whose faces are most like the one chosen, best first, each looked at in place — and
  * saying who the person is: the item asked from always, and each candidate pressed as them. One
@@ -382,6 +409,10 @@ const Matches: React.FC<{
         );
     }
 
+    const offered = offeredNames(
+        data.likely,
+        data.matches.filter((match) => said.get(match.face.id) === "them")
+    );
     const pending = data.matches.filter((match) => (said.get(match.face.id) ?? "open") !== "open");
     const them = pending.filter((match) => said.get(match.face.id) === "them").length;
     const notThem = pending.length - them;
@@ -416,18 +447,35 @@ const Matches: React.FC<{
     const press = (faceId: string, next: Said) =>
         setSaid((current) => new Map(current).set(faceId, next));
 
+    /** The names a card shows, each saying that is who the face is; none once it has a name. */
+    const cardNames = (tags: readonly { tagId: string; name: string }[], refused = false) =>
+        !named && tags.length > 0 ? (
+            <Group gap={4} my={2}>
+                {tags.map((tag) => (
+                    <NameButton
+                        key={tag.tagId}
+                        name={tag.name}
+                        // Said not to be them, which that name would refuse it.
+                        disabled={refused || name.isPending}
+                        onName={() => save({ by: "id", tagId: tag.tagId })}
+                    />
+                ))}
+            </Group>
+        ) : undefined;
+
     return (
         <Stack gap="xs">
             <Text size="xs" c="dimmed">
                 The {data.matches.length} most alike, best first. Press a face that is them; press
-                again for not them. &ldquo;Look&rdquo; shows where it was seen.
+                again for not them. Press a name if that is who it is. &ldquo;Look&rdquo; shows
+                where it was seen.
             </Text>
             <CardRows>
                 <SourceCard crop={sourceCrop} atMs={atMs} />
                 {data.matches.map((match) => {
                     const id = match.face.id;
                     const strength = STRENGTH_LABEL[matchStrength(match.score)];
-                    const known = match.performers.join(", ");
+                    const known = match.performers.map((tag) => tag.name).join(", ");
                     const done =
                         saved.get(id) ??
                         (named && match.confirmed?.tagId === named.tagId ? "them" : undefined);
@@ -459,7 +507,9 @@ const Matches: React.FC<{
                                 size={CARD}
                                 mark={MARKS.open}
                                 look="plain"
-                                caption={match.confirmed.name}
+                                caption={named ? match.confirmed.name : `${strength} · confirmed`}
+                                note={cardNames([match.confirmed])}
+                                lit={!named}
                                 label={`${match.title}: confirmed as ${match.confirmed.name}`}
                                 onPlay={setViewing}
                                 file={match.file}
@@ -489,7 +539,8 @@ const Matches: React.FC<{
                                       ? "faded"
                                       : "plain"
                             }
-                            caption={known ? `${strength} · ${known}` : strength}
+                            caption={known && named ? `${strength} · ${known}` : strength}
+                            note={cardNames(match.performers, state === "notThem")}
                             label={`${match.title}: ${
                                 state === "them"
                                     ? "them"
@@ -521,7 +572,7 @@ const Matches: React.FC<{
                 }}
             >
                 <Text size="sm">
-                    {named && saved.size > 0 && pending.length === 0 ? (
+                    {named && pending.length === 0 ? (
                         <>
                             ✓ Saved. Open <PerformerLink tagId={named.tagId} name={named.name} />
                         </>
@@ -544,33 +595,28 @@ const Matches: React.FC<{
                     </Button>
                 ) : (
                     <>
-                        {/* Everybody named on the cards, best first, one press away. A hundred cards
-                            can name many: they scroll, so the bar never covers the results. */}
-                        {data.likely.length > 0 && (
-                            <Group
-                                gap={6}
-                                wrap="wrap"
-                                style={{ maxHeight: "22dvh", overflowY: "auto" }}
-                            >
+                        {/* A guess, so only a few; any other name is pressed on its card. */}
+                        {offered.length > 0 && (
+                            <Group gap={6} wrap="wrap">
                                 <Text size="xs" c="dimmed">
                                     Most likely:
                                 </Text>
-                                {data.likely.map((tag) => (
-                                    <Button
+                                {offered.map((tag) => (
+                                    <NameButton
                                         key={tag.tagId}
-                                        size="compact-sm"
-                                        variant="light"
-                                        color="brass"
+                                        name={tag.name}
+                                        why={
+                                            tag.here !== null
+                                                ? `in this ${sourceNoun(atMs)}`
+                                                : tag.score !== null
+                                                  ? STRENGTH_LABEL[
+                                                        matchStrength(tag.score)
+                                                    ].toLowerCase()
+                                                  : undefined
+                                        }
                                         disabled={name.isPending}
-                                        onClick={() => save({ by: "id", tagId: tag.tagId })}
-                                    >
-                                        {tag.name}
-                                        {tag.here
-                                            ? ` · in this ${sourceNoun(atMs)}`
-                                            : tag.score !== null
-                                              ? ` · ${STRENGTH_LABEL[matchStrength(tag.score)].toLowerCase()}`
-                                              : ""}
-                                    </Button>
+                                        onName={() => save({ by: "id", tagId: tag.tagId })}
+                                    />
                                 ))}
                             </Group>
                         )}

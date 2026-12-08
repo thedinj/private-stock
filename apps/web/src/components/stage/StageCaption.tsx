@@ -55,12 +55,23 @@ export const StageCaption: React.FC<
         hidden: boolean;
         /** How many controls stand in the top right corner, for the caption to stop short of. */
         cornerButtons?: number;
+        ref?: React.Ref<HTMLDivElement>;
     }
-> = ({ title, performers, tags, morePerformers = 0, moreTags = 0, hidden, cornerButtons = 0 }) => {
+> = ({
+    title,
+    performers,
+    tags,
+    morePerformers = 0,
+    moreTags = 0,
+    hidden,
+    cornerButtons = 0,
+    ref,
+}) => {
     const extra = Math.max(0, tags.length - TAGS_SHOWN) + moreTags;
 
     return (
         <div
+            ref={ref}
             className={classes.caption}
             data-hidden={hidden || undefined}
             aria-hidden={hidden}

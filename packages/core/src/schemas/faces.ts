@@ -667,8 +667,8 @@ export const faceSearchMatchesSchema = z.object({
             score: z.number(),
             /** Who the face is confirmed as, if anybody. */
             confirmed: z.object({ tagId: z.string(), name: z.string() }).nullable(),
-            /** The item's performers, by name. */
-            performers: z.array(z.string()),
+            /** The item's performers. */
+            performers: z.array(z.object({ tagId: z.string(), name: z.string() })),
             /** The same person's other moments in the item, for the closer look. */
             others: z.array(faceReviewFaceSchema),
             /** Every face of that person in the item: what saying who they are is about. */
@@ -678,17 +678,16 @@ export const faceSearchMatchesSchema = z.object({
         })
     ),
     /**
-     * Everybody the face may be, best first: the performer the person on the frame is already
-     * confirmed as in the item asked from, then the item's other performers (both `here`), then
-     * the performers whose references are most like the face and everybody the matches name, with
-     * how alike (null for `here` where neither scored them).
+     * Who the face most likely is, best first and only a few: whom the person on the frame is
+     * already confirmed as in the item asked from, then by how alike (null where nothing scored
+     * them). `here`: confirmed as, or only tagged on, the item asked from.
      */
     likely: z.array(
         z.object({
             tagId: z.string(),
             name: z.string(),
             score: z.number().nullable(),
-            here: z.boolean(),
+            here: z.enum(["confirmed", "tagged"]).nullable(),
         })
     ),
 });

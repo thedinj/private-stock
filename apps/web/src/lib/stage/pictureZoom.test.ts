@@ -61,6 +61,21 @@ describe("a zoomed picture", () => {
         expect(settle({ scale: 1, x: 80, y: 80 }, frame)).toEqual(FITTED);
     });
 
+    it("brings a zoomed picture's ends clear of what is laid over the box, and no fitted one's", () => {
+        const frame = { ...frameOf([4000, 2000]), covered: { top: 60, bottom: 100 } };
+
+        expect(settle({ scale: 2, x: 0, y: -9999 }, frame).y).toBe(-350);
+        expect(settle({ scale: 2, x: 0, y: 9999 }, frame).y).toBe(310);
+        expect(settle({ scale: 1, x: 0, y: -80 }, frame)).toEqual(FITTED);
+
+        // 400 tall at 2x: 50 spare below, so 50 more clears the bar, and the top already is
+        // but for 10.
+        const short = { ...frameOf([4000, 800]), covered: { top: 60, bottom: 100 } };
+
+        expect(settle({ scale: 2, x: 0, y: -9999 }, short).y).toBe(-50);
+        expect(settle({ scale: 2, x: 0, y: 9999 }, short).y).toBe(10);
+    });
+
     it("stops a step at fitted and at 1:1 instead of passing them", () => {
         const frame = frameOf([4000, 2000]);
 

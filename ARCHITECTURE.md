@@ -3224,13 +3224,15 @@ lightbox, matched to performers' references — answered a different question:
   (`nearestPerformers`, a few thousand dot products) and keeps the best five of each room. Offered first is
   whom the person on the frame is already confirmed as in the video asked from, then the
   references' best, each with how alike in the cards' words.
-- **And everybody the cards name** (decided with the owner 2026-12-08). Every performer tagged on
-  the item asked from, then, ranked with the references, every name on a card: who its face is
-  confirmed as — a card that takes no press included — else all its item's performers. Each is
-  ranked by the better of their reference and their best such face. No line, no cap: a limit of
-  four, and of very alike faces (2026-12-07), kept hiding the name that was visibly on a card. The
-  order is still likeness and not number, so the crowd comes last, and the buttons scroll within
-  the bar.
+- **The bar guesses; the cards name** (decided with the owner 2026-12-08). A cap kept hiding a name
+  that was visibly on a card, and no cap made a hundred cards' names into a wall of buttons: the bar
+  was doing two jobs. Now **a name on a card is a button**, a confirmed card's included, saying that
+  is who the face is, as the bar's do: the item asked from and the cards ticked are saved as them.
+  The bar offers five at most: whom the face is confirmed as in the item asked from; the names on
+  cards ticked as them; then the most alike, by reference or by the cards, the item's own
+  performers counting as at least "Alike". One of several performers on a card's item comes after
+  those a face is certainly of, and a faint likeness is left out. "Show all" was rejected: the same
+  wall, one press away.
 - **One search names one person.** After the first save the name is fixed for that face, kept
   for the visit, and later saves add to it; the workflow does not tag anybody else. A candidate
   already confirmed as somebody shows their name and takes no press — that is corrected where it
@@ -10159,6 +10161,8 @@ when it holds as ever. The enlarged still (§13) has the same zoom (`lib/stage/u
   under which a finger moving the picture sideways was still a swipe to the next one.
 - **Stepping goes back to fitted**, in the viewer and the enlarged still alike, and a zoomed
   picture is never swiped away. Keeping the place, to compare two shots, was offered and declined.
+- **A zoomed picture moves clear of the bar and the caption** (2026-12-08): its ends can be pulled in
+  by their height. Moving the picture brings them up, over the edge being moved to.
 - **Zooming holds a show**; fitting the picture again lets it go on with the time it had left.
 - **A tap's own action waits 300 ms on a full screen**, to see that it is not half of a double-tap.
 

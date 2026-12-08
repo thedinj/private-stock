@@ -320,8 +320,8 @@ describe("naming the face on the frame", () => {
         state.ownTag = "jane";
 
         expect(faceSearchMatches("s1", 0, admin).likely).toEqual([
-            { tagId: "jane", name: "Jane", score: 0.5, here: true },
-            { tagId: "ann", name: "Ann", score: 0.6, here: false },
+            { tagId: "jane", name: "Jane", score: 0.5, here: "confirmed" },
+            { tagId: "ann", name: "Ann", score: 0.6, here: null },
         ]);
     });
 
@@ -343,31 +343,43 @@ describe("naming the face on the frame", () => {
         ]);
     });
 
-    it("offers everybody the cards name, however weak, confirmed or one of several tagged", () => {
+    it("puts one of several on an item after those a face is certainly of, and drops the faint", () => {
         state.matches = [
             { mediaId: "a", vectorIndex: 0, score: 0.7 },
-            { mediaId: "b", vectorIndex: 0, score: 0.1 },
+            { mediaId: "b", vectorIndex: 0, score: 0.5 },
+            { mediaId: "c", vectorIndex: 0, score: 0.1 },
         ];
-        state.tags = { a: ["jane", "ann"] };
-        state.confirmed = { b: "coined" };
+        state.tags = { a: ["jane", "ann"], c: ["coined"] };
+        state.confirmed = { b: "ann" };
 
         expect(faceSearchMatches("s1", 0, admin).likely).toEqual([
-            { tagId: "jane", name: "Jane", score: 0.7, here: false },
-            { tagId: "ann", name: "Ann", score: 0.7, here: false },
-            { tagId: "coined", name: "Jane Doe", score: 0.1, here: false },
+            { tagId: "ann", name: "Ann", score: 0.5, here: null },
+            { tagId: "jane", name: "Jane", score: 0.7, here: null },
         ]);
     });
 
-    it("stops at no number of names", () => {
+    it("offers five names at most, the most alike", () => {
         const ids = Array.from({ length: 12 }, (_, n) => `p${n}`);
 
         for (const id of ids) NAMES[id] = id;
         state.matches = ids.map((id, n) => ({ mediaId: id, vectorIndex: 0, score: 0.6 - n / 100 }));
         state.confirmed = Object.fromEntries(ids.map((id) => [id, id]));
 
-        expect(faceSearchMatches("s1", 0, admin).likely.map((tag) => tag.tagId)).toEqual(ids);
+        expect(faceSearchMatches("s1", 0, admin).likely.map((tag) => tag.tagId)).toEqual(
+            ids.slice(0, 5)
+        );
 
         for (const id of ids) delete NAMES[id];
+    });
+
+    it("names each match's performers, for its card to offer", () => {
+        state.matches = [{ mediaId: "a", vectorIndex: 0, score: 0.1 }];
+        state.tags = { a: ["jane", "ann"] };
+
+        expect(faceSearchMatches("s1", 0, admin).matches[0]!.performers).toEqual([
+            { tagId: "jane", name: "Jane" },
+            { tagId: "ann", name: "Ann" },
+        ]);
     });
 
     it("offers the performers tagged on the item asked from, its confirmed person first", () => {
@@ -375,8 +387,8 @@ describe("naming the face on the frame", () => {
         state.ownTag = "jane";
 
         expect(faceSearchMatches("s1", 0, admin).likely).toEqual([
-            { tagId: "jane", name: "Jane", score: null, here: true },
-            { tagId: "ann", name: "Ann", score: null, here: true },
+            { tagId: "jane", name: "Jane", score: null, here: "confirmed" },
+            { tagId: "ann", name: "Ann", score: null, here: "tagged" },
         ]);
     });
 
