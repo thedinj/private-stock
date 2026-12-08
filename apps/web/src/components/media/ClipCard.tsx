@@ -17,7 +17,9 @@ import {
 
 import type { Clip } from "@private-stock/core";
 
+import gridClasses from "@/components/library/TileGrid.module.scss";
 import { PlayGlyph } from "@/components/media/Glyph";
+import type { TileShape } from "@/lib/arrangement";
 import { rememberReturn } from "@/lib/returnTo";
 
 import { ClipQuickTags } from "./ClipQuickTags";
@@ -58,6 +60,10 @@ interface ClipCardProps {
      * tab, a taller card would leave every row it is in ragged.
      */
     square?: boolean;
+    /** The box its picture fills, in a grid that is not Even (§14b, "Arrangements"). */
+    shape?: TileShape;
+    /** On the wall: the picture alone, its name over it. */
+    wall?: boolean;
 }
 
 /**
@@ -108,11 +114,13 @@ export const ClipCard: React.FC<ClipCardProps> = ({
     onPlay,
     showSource = true,
     square = true,
+    shape,
+    wall = false,
 }) => (
     <Paper
         withBorder
         radius="sm"
-        p={6}
+        p={wall ? 0 : 6}
         // Not for a click on the link to the item, which opens it. That link used to stop its
         // click from reaching here, which also stopped it reaching the page turn's listener
         // (`PageTurn`) -- the listener reads a stopped click as a cancelled one, so the link
@@ -123,12 +131,13 @@ export const ClipCard: React.FC<ClipCardProps> = ({
         }}
         style={{
             cursor: "pointer",
+            overflow: wall ? "hidden" : undefined,
             // The whole card is the target: a checkbox is a small thing to hit forty times.
             borderColor: selected ? "var(--mantine-color-brass-5)" : undefined,
         }}
     >
-        <Stack gap={6}>
-            <ClipThumb clip={clip} square={square}>
+        <Stack gap={6} h={wall ? "100%" : undefined}>
+            <ClipThumb clip={clip} square={square} shape={shape}>
                 {/*
                  * Always drawn, not only on hover: selecting is what this page is *for*, and a
                  * control that appears when the pointer finds it is a control nobody discovers on
@@ -189,7 +198,11 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                     <Group
                         gap={4}
                         wrap="nowrap"
-                        style={{ position: "absolute", left: 6, bottom: 6 }}
+                        style={{
+                            position: "absolute",
+                            left: 6,
+                            bottom: "calc(6px + var(--wall-caption, 0px))",
+                        }}
                     >
                         {clip.rating !== null && (
                             <Badge size="xs" variant="filled" color="dark">
@@ -209,7 +222,15 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                     </Group>
                 )}
 
-                <Group gap={4} wrap="nowrap" style={{ position: "absolute", right: 6, bottom: 6 }}>
+                <Group
+                    gap={4}
+                    wrap="nowrap"
+                    style={{
+                        position: "absolute",
+                        right: 6,
+                        bottom: "calc(6px + var(--wall-caption, 0px))",
+                    }}
+                >
                     {clip.speed !== null && (
                         <Badge size="xs" variant="filled" color="brass">
                             {clip.speed}×
@@ -229,7 +250,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                 </Group>
             </ClipThumb>
 
-            <Stack gap={0}>
+            <Stack gap={0} className={wall ? gridClasses.wallCaption : undefined}>
                 <Group gap={6} wrap="nowrap" justify="space-between">
                     <Text size="xs" fw={600} lineClamp={1}>
                         {clip.label ?? formatRun(clip.runMs)}
@@ -243,7 +264,11 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                     )}
                 </Group>
 
-                {clip.mine ? <ClipTagButton clip={clip} /> : <ClipTagLine tags={clip.tags} />}
+                {clip.mine && !wall ? (
+                    <ClipTagButton clip={clip} />
+                ) : (
+                    <ClipTagLine tags={clip.tags} />
+                )}
 
                 {showSource && (
                     <Anchor

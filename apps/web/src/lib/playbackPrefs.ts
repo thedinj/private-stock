@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { DEFAULT_ARRANGEMENT, snapArrangement, type Arrangement } from "./arrangement";
 import {
     DEFAULT_SKIP_BACK,
     DEFAULT_SKIP_FORWARD,
@@ -122,7 +123,7 @@ export const usePlaybackPref = (pref: PlaybackPref): [boolean, (value: boolean) 
 };
 
 /**
- * A numeric preference drawn from a closed set, and a way to change it (§14b, §14g).
+ * A preference drawn from a closed set, and a way to change it (§14b, §14g).
  *
  * Kept apart from the booleans above rather than folded into one registry: three boolean call
  * sites read perfectly and would pay for generics they do not need. The numbers are where the
@@ -138,7 +139,7 @@ export const usePlaybackPref = (pref: PlaybackPref): [boolean, (value: boolean) 
  * before its picture has decoded or its video has arrived, which is always later than the
  * effect that reads storage.
  */
-const useChoicePref = <T extends number>(
+const useChoicePref = <T extends number | string>(
     key: string,
     fallback: T,
     snap: (value: string | null) => T
@@ -207,3 +208,7 @@ export const useSkipForwardSeconds = (): [SkipSeconds, (value: SkipSeconds) => v
  */
 export const useTileStep = (): [TileStep, (value: TileStep) => void] =>
     useChoicePref("ps:tileStep", DEFAULT_TILE_STEP, snapTileStep);
+
+/** How those tiles are shaped (§14b, "Arrangements"). On the device, as their size is. */
+export const useArrangement = (): [Arrangement, (value: Arrangement) => void] =>
+    useChoicePref("ps:arrangement", DEFAULT_ARRANGEMENT, snapArrangement);

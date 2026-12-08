@@ -114,7 +114,7 @@ html[data-vt="morph"]::view-transition-new(root) {
     animation-timing-function: var(--ps-ease-out);
 }
 
-// A tile is 16:9 and a stage is whatever the picture is, so each photograph is cropped to the
+// A tile is its grid's shape and a stage is whatever the picture is, so each photograph is cropped to the
 // travelling frame rather than squashed into it. The picture is moved and cropped, never
 // filtered (§14: texture in the chrome, never on the media).
 ::view-transition-old(ps-stage),

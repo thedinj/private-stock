@@ -644,6 +644,8 @@ const toCapture = (row: artifactRepo.CaptureSummaryRow, auth: AuthContext): Capt
     createdAt: row.generatedAt,
     mediaId: row.mediaId,
     mediaTitle: row.mediaTitle ?? "Untitled",
+    width: row.width,
+    height: row.height,
 });
 
 /**

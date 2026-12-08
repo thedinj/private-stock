@@ -40,6 +40,7 @@ import { BulkTagDialog, type SuggestedTag } from "@/components/library/BulkTagDi
 import { KindTabs } from "@/components/library/KindTabs";
 import { LibraryEntries } from "@/components/library/LibraryEntries";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
+import { TileGrid } from "@/components/library/TileGrid";
 import { TileSizeControl } from "@/components/library/TileSizeControl";
 import { MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { PagePlate } from "@/components/shell/PagePlate";
@@ -52,7 +53,8 @@ import selectionClasses from "@/components/library/SelectionBar.module.scss";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useEnterOpensFirst } from "@/lib/useEnterOpensFirst";
 import { useLegacyReviewedAddress } from "@/lib/useLegacyReviewedAddress";
-import { GRID_GAP, PRIORITY_TILES, SIZED_TRACKS } from "@/lib/gridGeometry";
+import { pictureAspect } from "@/lib/arrangement";
+import { PRIORITY_TILES } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
 import { useSavedFilters } from "@/lib/api/savedFilters";
 import { SavedViewControl } from "@/components/library/SavedViewControl";
@@ -82,9 +84,7 @@ import { queryKeys } from "@/lib/api/queryKeys";
 import { rememberTagNames } from "@/lib/rememberedPages";
 import { usePlayClipsFromTop } from "@/lib/clipPage";
 import { fetchLibraryPage, usePlayFromTop } from "@/lib/playFromTop";
-import { useTileStep } from "@/lib/playbackPrefs";
-import { settling } from "@/lib/settling";
-import { tileGridVars } from "@/lib/tileSize";
+import { useArrangement, useTileStep } from "@/lib/playbackPrefs";
 import { useFlipGrid } from "@/lib/useFlipGrid";
 import { useScreen } from "@/lib/useScreen";
 import { DIRECTION_LABELS, SORT_LABELS } from "@/lib/sortWords";
@@ -247,6 +247,7 @@ export const LibraryCellar: React.FC = () => {
     const matching = useMentionsMatching(view.mentions).data?.matching ?? false;
     const gallery = view.mode === "gallery";
     const [tileStep, setTileStep] = useTileStep();
+    const [arrangement, setArrangement] = useArrangement();
 
     // The names behind this search's tags, for the sidebar's "Last search" line, which cannot
     // ask for them without paying for the search again (`rememberTagNames`).
@@ -894,7 +895,13 @@ export const LibraryCellar: React.FC = () => {
                             />
                         )}
 
-                        <TileSizeControl value={tileStep} onChange={setTileStep} touch={touch} />
+                        <TileSizeControl
+                            value={tileStep}
+                            onChange={setTileStep}
+                            arrangement={arrangement}
+                            onArrange={setArrangement}
+                            touch={touch}
+                        />
 
                         <LayoutSwitch
                             value={gallery ? "gallery" : "grid"}
@@ -1001,6 +1008,7 @@ export const LibraryCellar: React.FC = () => {
                         view={view}
                         gallery={gallery}
                         tileStep={tileStep}
+                        arrangement={arrangement}
                         touch={touch}
                         canDelete={hasScope("delete")}
                         playing={playingSmall && view.kind === "capture"}
@@ -1091,25 +1099,19 @@ export const LibraryCellar: React.FC = () => {
                                 }}
                             />
                         ) : (
-                            <Box
-                                ref={flip.ref}
-                                // The grid settles in place while the next page loads rather than
-                                // being swapped for a spinner, which would make every page turn
-                                // flash.
-                                {...settling(pageQuery.isPlaceholderData)}
-                                style={{
-                                    display: "grid",
-                                    // The browser does the column arithmetic, so there is nothing
-                                    // to measure and nothing to get wrong on the first render.
-                                    gridTemplateColumns: SIZED_TRACKS,
-                                    gap: GRID_GAP,
-                                    ...tileGridVars(tileStep, gallery),
-                                }}
-                            >
-                                {items.map((item, index) => (
-                                    // The slot is what moves; the tile inside it is never animated
-                                    // on its own.
-                                    <div key={item.id} data-flip-key={item.id}>
+                            // The grid settles in place while the next page loads rather than being
+                            // swapped for a spinner, which would make every page turn flash.
+                            <TileGrid
+                                gridRef={flip.ref}
+                                arrangement={arrangement}
+                                tileStep={tileStep}
+                                gallery={gallery}
+                                stale={pageQuery.isPlaceholderData}
+                                selecting={selected.length > 0}
+                                tiles={items.map((item, index) => ({
+                                    key: item.id,
+                                    aspect: pictureAspect(item),
+                                    render: (shape, wall) => (
                                         <MediaTile
                                             item={item}
                                             moment={pageQuery.data?.moments?.[item.id]}
@@ -1117,10 +1119,12 @@ export const LibraryCellar: React.FC = () => {
                                             selected={selected.includes(item.id)}
                                             onToggleSelected={toggleSelected}
                                             priority={index < PRIORITY_TILES}
+                                            shape={shape}
+                                            wall={wall}
                                         />
-                                    </div>
-                                ))}
-                            </Box>
+                                    ),
+                                }))}
+                            />
                         )}
 
                         {showPager && (

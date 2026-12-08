@@ -4,6 +4,7 @@ import { Box } from "@mantine/core";
 
 import type { Clip } from "@private-stock/core";
 
+import type { TileShape } from "@/lib/arrangement";
 import { centreCrop, spriteCropStyle } from "@/lib/spriteCrop";
 
 /**
@@ -32,6 +33,8 @@ interface ClipThumbProps {
      */
     square?: boolean;
     fallbackUrl?: string | null;
+    /** The box to fill, in a grid that is not Even (§14b, "Arrangements"). Beats `square`. */
+    shape?: TileShape;
     /** Drawn over the picture: a checkbox, a running time, a badge. */
     children?: React.ReactNode;
 }
@@ -41,9 +44,10 @@ export const ClipThumb: React.FC<ClipThumbProps> = ({
     width,
     square = false,
     fallbackUrl = null,
+    shape,
     children,
 }) => {
-    const aspect = square ? 1 : 16 / 9;
+    const aspect = shape?.aspect ?? (square ? 1 : 16 / 9);
     const rect = clip.thumbRect ? centreCrop(clip.thumbRect, aspect) : null;
 
     return (
@@ -52,7 +56,8 @@ export const ClipThumb: React.FC<ClipThumbProps> = ({
                 position: "relative",
                 width: width ? `${width}px` : "100%",
                 flex: width ? "0 0 auto" : undefined,
-                aspectRatio: square ? "1 / 1" : "16 / 9",
+                aspectRatio: shape?.height === null ? undefined : aspect,
+                height: shape?.height === null ? "100%" : undefined,
                 borderRadius: 4,
                 overflow: "hidden",
                 background: fallbackUrl

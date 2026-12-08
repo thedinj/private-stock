@@ -3,12 +3,12 @@
 import { Box } from "@mantine/core";
 
 import type { ScrubFrame } from "@/lib/useTileScrub";
-import { centreCrop, fillsWideBox, spriteCropStyle } from "@/lib/spriteCrop";
+import { centreCrop, fillsBox, spriteCropStyle } from "@/lib/spriteCrop";
 
 import classes from "./SkimFrame.module.scss";
 
 /**
- * A skimmed frame in a 16:9 gallery tile (§14b "Skimming a gallery tile").
+ * A skimmed frame in a gallery tile (§14b "Skimming a gallery tile").
  *
  * A frame near the tile's shape fills it, trimmed a little at the edges as the cover is: 4:3 loses
  * a sliver top and bottom, a scope film a sliver either side, and nothing is missed. An upright or
@@ -18,9 +18,13 @@ import classes from "./SkimFrame.module.scss";
  * restyled by a hover.
  */
 
-const TILE_ASPECT = 16 / 9;
+interface SkimFrameProps {
+    frame: ScrubFrame;
+    /** The tile's picture box, width over height. */
+    box: number;
+}
 
-export const SkimFrame: React.FC<{ frame: ScrubFrame }> = ({ frame }) => {
+export const SkimFrame: React.FC<SkimFrameProps> = ({ frame, box }) => {
     const { cue, sheetWidth, sheetHeight } = frame;
     const rect = {
         x: cue.x,
@@ -32,15 +36,12 @@ export const SkimFrame: React.FC<{ frame: ScrubFrame }> = ({ frame }) => {
     };
     const aspect = cue.width / cue.height;
     const filled = (
-        <Box
-            className={classes.fill}
-            style={spriteCropStyle(cue.url, centreCrop(rect, TILE_ASPECT))}
-        />
+        <Box className={classes.fill} style={spriteCropStyle(cue.url, centreCrop(rect, box))} />
     );
 
     // Clipped here: the backdrop is enlarged past the tile, and the tile's picture box does not
     // clip, so the blur would otherwise spill over the caption.
-    if (fillsWideBox(aspect)) {
+    if (fillsBox(aspect, box)) {
         return <Box className={classes.frame}>{filled}</Box>;
     }
 
@@ -48,10 +49,10 @@ export const SkimFrame: React.FC<{ frame: ScrubFrame }> = ({ frame }) => {
         <Box className={classes.frame}>
             <Box
                 className={classes.backdrop}
-                style={spriteCropStyle(cue.url, centreCrop(rect, TILE_ASPECT))}
+                style={spriteCropStyle(cue.url, centreCrop(rect, box))}
             />
             <Box
-                className={aspect < TILE_ASPECT ? classes.upright : classes.wide}
+                className={aspect < box ? classes.upright : classes.wide}
                 style={{
                     ...spriteCropStyle(cue.url, rect),
                     aspectRatio: `${cue.width} / ${cue.height}`,

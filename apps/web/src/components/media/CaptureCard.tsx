@@ -15,6 +15,8 @@ import {
 
 import type { Capture } from "@private-stock/core";
 
+import gridClasses from "@/components/library/TileGrid.module.scss";
+import type { TileShape } from "@/lib/arrangement";
 import { rememberReturn } from "@/lib/returnTo";
 import { formatTimecode } from "@/lib/timecode";
 
@@ -38,6 +40,10 @@ interface CaptureCardProps {
     onOpen: () => void;
     /** Hidden when the wall is already grouped by item, where it would be on every card. */
     showSource?: boolean;
+    /** The box its picture fills, in a grid that is not Even (§14b, "Arrangements"). */
+    shape?: TileShape;
+    /** On the wall: the picture alone, its name over it. */
+    wall?: boolean;
 }
 
 export const CaptureCard: React.FC<CaptureCardProps> = ({
@@ -46,6 +52,8 @@ export const CaptureCard: React.FC<CaptureCardProps> = ({
     onToggle,
     onOpen,
     showSource = true,
+    shape,
+    wall = false,
 }) => {
     const at = capture.atMs === null ? null : formatTimecode(capture.atMs);
     const href =
@@ -57,12 +65,15 @@ export const CaptureCard: React.FC<CaptureCardProps> = ({
         <Paper
             withBorder
             radius="sm"
-            p={6}
-            style={{ borderColor: selected ? "var(--mantine-color-brass-5)" : undefined }}
+            p={wall ? 0 : 6}
+            style={{
+                borderColor: selected ? "var(--mantine-color-brass-5)" : undefined,
+                overflow: wall ? "hidden" : undefined,
+            }}
         >
             <Stack gap={4}>
                 <Box pos="relative">
-                    <AspectRatio ratio={16 / 9}>
+                    <AspectRatio ratio={shape?.aspect ?? 16 / 9}>
                         <Image
                             src={capture.url}
                             alt={capture.label ?? `Capture from ${capture.mediaTitle}`}
@@ -132,7 +143,7 @@ export const CaptureCard: React.FC<CaptureCardProps> = ({
                             style={{
                                 position: "absolute",
                                 right: 6,
-                                bottom: 6,
+                                bottom: "calc(6px + var(--wall-caption, 0px))",
                                 background: "rgba(0, 0, 0, 0.72)",
                                 borderRadius: 3,
                                 padding: "1px 5px",
@@ -146,31 +157,41 @@ export const CaptureCard: React.FC<CaptureCardProps> = ({
                     )}
                 </Box>
 
-                <Text size="xs" fw={600} lineClamp={1} c={capture.label ? undefined : "dimmed"}>
-                    {capture.label ?? "Untitled still"}
-                </Text>
+                <Box className={wall ? gridClasses.wallCaption : undefined}>
+                    <Text size="xs" fw={600} lineClamp={1} c={capture.label ? undefined : "dimmed"}>
+                        {capture.label ?? "Untitled still"}
+                    </Text>
+                </Box>
 
                 {/* One link, tall enough to tap: the item, at the moment. Grouped, the heading
-                    already names the item, so the link says only where in it. */}
-                <Anchor
-                    component={Link}
-                    href={href}
-                    prefetch={false}
-                    onClick={rememberReturn}
-                    c="dimmed"
-                    size="xs"
-                    style={{ minHeight: 44, display: "flex", alignItems: "center", minWidth: 0 }}
-                >
-                    <Text span inherit truncate>
-                        {showSource
-                            ? at
-                                ? `${capture.mediaTitle} · ${at}`
-                                : capture.mediaTitle
-                            : at
-                              ? `Open at ${at}`
-                              : "Open video"}
-                    </Text>
-                </Anchor>
+                    already names the item, so the link says only where in it. Not
+                    on the wall, which is pictures. */}
+                {!wall && (
+                    <Anchor
+                        component={Link}
+                        href={href}
+                        prefetch={false}
+                        onClick={rememberReturn}
+                        c="dimmed"
+                        size="xs"
+                        style={{
+                            minHeight: 44,
+                            display: "flex",
+                            alignItems: "center",
+                            minWidth: 0,
+                        }}
+                    >
+                        <Text span inherit truncate>
+                            {showSource
+                                ? at
+                                    ? `${capture.mediaTitle} · ${at}`
+                                    : capture.mediaTitle
+                                : at
+                                  ? `Open at ${at}`
+                                  : "Open video"}
+                        </Text>
+                    </Anchor>
+                )}
             </Stack>
         </Paper>
     );

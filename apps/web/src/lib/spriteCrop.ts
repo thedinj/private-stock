@@ -27,14 +27,17 @@ export const centreCrop = (rect: SpriteRect, aspect: number): SpriteRect => {
 };
 
 /**
- * Whether a frame of this shape (width / height) may fill a 16:9 box by trimming its edges, or
- * must be shown whole (§14b "Skimming a gallery tile").
+ * Whether a frame of this shape (width / height) may fill a box by trimming its edges, or must be
+ * shown whole (§14b "Skimming a gallery tile").
  *
- * From 4:3 to 2.4:1. Both ends lose a quarter of one side -- 4:3 a strip top and bottom, a scope
+ * In a 16:9 box, from 4:3 to 2.4:1; in any other, the same distance either side. Both ends lose a quarter of one side -- 4:3 a strip top and bottom, a scope
  * film a strip either side -- which is edge, not subject. A square loses 44% and a 9:16 phone video
  * 68%, which is most of what it shows, so those are drawn whole.
  */
-export const fillsWideBox = (aspect: number): boolean => aspect >= 4 / 3 && aspect <= 2.4;
+export const fillsBox = (aspect: number, box: number): boolean =>
+    // A hair under three quarters: a 9:16 sheet tile is rounded to whole pixels, and lands just
+    // under the bound in Double-width's 3:4 box.
+    aspect >= box * 0.745 && aspect <= box * 1.351;
 
 /** The square at the centre of a sprite tile, for a square box: a look's matching frame (§5e). */
 export const centreSquare = (rect: SpriteRect): SpriteRect => centreCrop(rect, 1);

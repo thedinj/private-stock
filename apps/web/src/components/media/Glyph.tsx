@@ -190,6 +190,34 @@ export const TileSizeGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/** Even: tiles all one shape. */
+export const EvenGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3" y="5" width="8" height="5.5" rx="1" />
+        <rect x="13" y="5" width="8" height="5.5" rx="1" />
+        <rect x="3" y="13.5" width="8" height="5.5" rx="1" />
+        <rect x="13" y="13.5" width="8" height="5.5" rx="1" />
+    </Glyph>
+);
+
+/** Double-width: an upright tile beside a wide one, then the other way about. */
+export const DoubleWidthGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3" y="4" width="5.5" height="7" rx="1" />
+        <rect x="10.5" y="4" width="10.5" height="7" rx="1" />
+        <rect x="3" y="13" width="10.5" height="7" rx="1" />
+        <rect x="15.5" y="13" width="5.5" height="7" rx="1" />
+    </Glyph>
+);
+
+/** Wall: pictures of every shape, edge to edge. */
+export const WallGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3" y="4" width="18" height="16" rx="1" />
+        <path d="M3 13h18M9 4v9M14 13v7" />
+    </Glyph>
+);
+
 /** More actions, behind a menu: three dots, drawn rather than typed. */
 export const MoreGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

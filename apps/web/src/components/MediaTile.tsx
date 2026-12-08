@@ -6,9 +6,11 @@ import { AspectRatio, Badge, Box, Card, Checkbox, Group, Text } from "@mantine/c
 
 import type { LookMoment, MediaListItem } from "@private-stock/core";
 
+import gridClasses from "@/components/library/TileGrid.module.scss";
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
 import { SkimFrame } from "@/components/media/SkimFrame";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
+import type { TileShape } from "@/lib/arrangement";
 import { itemHref } from "@/lib/lookMoment";
 import { rememberReturn } from "@/lib/returnTo";
 import { useHoverIntent, useTilePreview } from "@/lib/useTilePreview";
@@ -81,6 +83,10 @@ interface MediaTileProps {
      * twenty-minute video rarely shows the glasses.
      */
     moment?: LookMoment;
+    /** The box the picture is drawn in, where the grid is not Even (§14b, "Arrangements"). */
+    shape?: TileShape;
+    /** On the wall: the title and byline are over the picture, not under it. */
+    wall?: boolean;
 }
 
 export const MediaTile: React.FC<MediaTileProps> = ({
@@ -91,6 +97,8 @@ export const MediaTile: React.FC<MediaTileProps> = ({
     onOpen = rememberReturn,
     priority = false,
     moment,
+    shape,
+    wall = false,
 }) => {
     // Videos only. A photograph is probed as a single frame of a few milliseconds, which is
     // not zero, so it was stamped "0:00" -- a length it does not have.
@@ -221,6 +229,215 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                   : "")
             : null;
 
+    const picture = (
+        <Box
+            className={classes.thumb}
+            ref={containerRef}
+            data-morph-frame
+            data-whole={shape?.whole ? "true" : undefined}
+            onPointerMove={gallery ? scrub.onPointerMove : undefined}
+            onPointerLeave={gallery ? scrub.onPointerLeave : undefined}
+        >
+            {/* A look's matching frame stands in for the cover rather than over it, so the
+                        cover is not fetched to be hidden. */}
+            {moment?.thumbUrl ? (
+                <Box className={classes.moment}>
+                    {/* A square from the centre of the frame, whatever its shape, in the
+                                middle of the tile: the whole frame cropped into 16:9 stretched an
+                                upright one. Cut on the server (§5e): drawn from the sheet here, each
+                                tile decoded the whole 2000 px sprite sheet to show it. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={moment.thumbUrl}
+                        alt="The moment that matched"
+                        loading={priority ? "eager" : "lazy"}
+                        fetchPriority={priority ? "high" : "auto"}
+                        decoding="async"
+                        className={classes.momentSquare}
+                    />
+                </Box>
+            ) : item.coverUrl ? (
+                <>
+                    {shape?.whole && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                            src={item.coverUrl}
+                            alt=""
+                            aria-hidden
+                            loading="lazy"
+                            decoding="async"
+                            className={classes.backdrop}
+                        />
+                    )}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src={item.coverUrl}
+                        alt=""
+                        loading={priority ? "eager" : "lazy"}
+                        fetchPriority={priority ? "high" : "auto"}
+                        decoding="async"
+                        className={classes.image}
+                    />
+                </>
+            ) : (
+                // No cover yet. A placeholder that reads as "pending" rather than
+                // "broken" matters while a first scan works through a large library.
+                <Box className={classes.placeholder}>
+                    <Text size="xs" c="dimmed" ta="center" px="xs">
+                        {item.probed ? item.kind : "processing…"}
+                    </Text>
+                </Box>
+            )}
+
+            {mayPlay && item.previewUrl && (
+                <ReleasingVideo
+                    ref={videoRef}
+                    src={item.previewUrl}
+                    className={classes.preview}
+                    // Muted is not a preference here: it is the condition browsers
+                    // require before they will autoplay anything at all.
+                    muted
+                    loop
+                    playsInline
+                    preload="none"
+                    aria-hidden
+                    onPlaying={onPlaying}
+                    // Cross-fade from the cover only once frames are actually
+                    // arriving, so a slow preview never shows a black rectangle.
+                    style={{ opacity: playing ? 1 : 0 }}
+                />
+            )}
+
+            {/* The skimmed frame, over the cover and the paused preview: filling the
+                        tile when it is near its shape, whole over a blurred fill when not. */}
+            {scrub.frame && (
+                <>
+                    <SkimFrame frame={scrub.frame} box={shape?.aspect ?? 16 / 9} />
+                    <Box
+                        className={classes.skimLine}
+                        aria-hidden
+                        style={{
+                            width: `${
+                                item.durationMs
+                                    ? Math.min(
+                                          100,
+                                          (scrub.frame.cue.startMs / item.durationMs) * 100
+                                      )
+                                    : 0
+                            }%`,
+                        }}
+                    />
+                </>
+            )}
+
+            {timeBadge && (
+                <Badge
+                    className={classes.duration}
+                    size="sm"
+                    variant="filled"
+                    color={shownAtMs === null ? "dark" : "brass"}
+                    title={
+                        skimCue
+                            ? "Where you are pointing, of its length"
+                            : atMs === null
+                              ? undefined
+                              : "Where it matched, of its length"
+                    }
+                >
+                    {timeBadge}
+                </Badge>
+            )}
+            {/* The rating, on the picture opposite the duration, in the same kind of
+                        badge. It was half of the line under the title, and that line was empty
+                        beside it on every tile with no performers; here it costs no height, and
+                        the byline gets the whole width. */}
+            {item.rating && (
+                <Badge className={classes.rating} size="sm" variant="filled" color="dark">
+                    {/* Coloured inside the label: Mantine sets the badge's own colour
+                                inline, where a stylesheet cannot reach it. */}
+                    <span className={classes.stars}>{"★".repeat(item.rating)}</span>
+                </Badge>
+            )}
+
+            {/* A heart, not a star, and oxblood rather than brass.
+                        
+                        The tile carries two marks and they must not be read for each other:
+                        the rating under the title is brass stars, so a favourite drawn as a
+                        brass star said "rated" to anyone glancing at the grid — including, at
+                        least once, someone debugging why a rated item was showing up under
+                        "Unrated only". It was not rated; it was favourited.
+
+                        The item page has always used ♥/♡ for this. The grid now agrees. */}
+            {item.favorite && (
+                <Badge
+                    className={classes.favorite}
+                    size="sm"
+                    variant="filled"
+                    color="oxblood"
+                    aria-label="Favourite"
+                >
+                    ♥
+                </Badge>
+            )}
+
+            {/* The tile is a link, so the checkbox has to stop the click reaching
+                        it — ticking an item and opening it are different intentions and the
+                        one you get must not depend on hitting a 16px target. Shown on hover
+                        and focus, and always once anything is selected: a grid mid-selection
+                        has to show which tiles are in it without being pointed at. */}
+            {onToggleSelected && (
+                <Box
+                    className={classes.check}
+                    data-active={selected ? "true" : undefined}
+                    onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onToggleSelected(item.id, event.shiftKey);
+                    }}
+                >
+                    <Checkbox
+                        checked={Boolean(selected)}
+                        color="brass"
+                        size="sm"
+                        tabIndex={-1}
+                        readOnly
+                        aria-label={selected ? "Deselect" : "Select"}
+                    />
+                </Box>
+            )}
+
+            {/* No "watched" mark here. A brass tick in a corner of the frame is a
+                        brass tick in a corner of the frame -- which is also what the
+                        selection checkbox is, eight pixels away on the other side, and at a
+                        glance across a rack the two were the same object. Whether you have
+                        seen something is a question you ask of one item or of the whole
+                        library at once, and the second is answered better elsewhere: the
+                        filter panel's Watched control, which can also ask the question the
+                        other way round (§14e). */}
+
+            {/* The details a rack does not need at a glance, over the picture on hover
+                        (grid only). Over it rather than under the title, so pointing at a tile
+                        changes nothing about its height or its neighbours'. */}
+            {!gallery && (resolution || added || item.tags.length > 0) && (
+                <Box className={classes.hoverInfo}>
+                    {resolution && (
+                        <Text size="xs" className={classes.hoverResolution}>
+                            {resolution}
+                        </Text>
+                    )}
+                    {/* Here since the byline took its place under the title: when an
+                                item arrived is a detail, not what a rack is scanned for. */}
+                    {added && (
+                        <Text size="xs" className={classes.hoverResolution}>
+                            {added}
+                        </Text>
+                    )}
+                    {tagChips}
+                </Box>
+            )}
+        </Box>
+    );
+
     return (
         <Card
             component={Link}
@@ -244,7 +461,7 @@ export const MediaTile: React.FC<MediaTileProps> = ({
             // whole frame, drawn full height in the middle, is not quite so narrow. Set when the
             // track arrives, before skimming starts, so the tile does not grow under a pointer
             // that is already choosing a moment.
-            data-grow={gallery && scrub.upright ? "true" : undefined}
+            data-grow={gallery && !shape && scrub.upright ? "true" : undefined}
             onMouseEnter={onEnter}
             onMouseLeave={onLeave}
             // A touch device has no hover; tapping navigates, and gallery mode is how someone
@@ -252,202 +469,13 @@ export const MediaTile: React.FC<MediaTileProps> = ({
             onFocus={onEnter}
             onBlur={onLeave}
         >
-            <AspectRatio ratio={16 / 9}>
-                <Box
-                    className={classes.thumb}
-                    ref={containerRef}
-                    data-morph-frame
-                    onPointerMove={gallery ? scrub.onPointerMove : undefined}
-                    onPointerLeave={gallery ? scrub.onPointerLeave : undefined}
-                >
-                    {/* A look's matching frame stands in for the cover rather than over it, so the
-                        cover is not fetched to be hidden. */}
-                    {moment?.thumbUrl ? (
-                        <Box className={classes.moment}>
-                            {/* A square from the centre of the frame, whatever its shape, in the
-                                middle of the tile: the whole frame cropped into 16:9 stretched an
-                                upright one. Cut on the server (§5e): drawn from the sheet here, each
-                                tile decoded the whole 2000 px sprite sheet to show it. */}
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={moment.thumbUrl}
-                                alt="The moment that matched"
-                                loading={priority ? "eager" : "lazy"}
-                                fetchPriority={priority ? "high" : "auto"}
-                                decoding="async"
-                                className={classes.momentSquare}
-                            />
-                        </Box>
-                    ) : item.coverUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                            src={item.coverUrl}
-                            alt=""
-                            loading={priority ? "eager" : "lazy"}
-                            fetchPriority={priority ? "high" : "auto"}
-                            decoding="async"
-                            className={classes.image}
-                        />
-                    ) : (
-                        // No cover yet. A placeholder that reads as "pending" rather than
-                        // "broken" matters while a first scan works through a large library.
-                        <Box className={classes.placeholder}>
-                            <Text size="xs" c="dimmed" ta="center" px="xs">
-                                {item.probed ? item.kind : "processing…"}
-                            </Text>
-                        </Box>
-                    )}
+            {shape ? (
+                <Box style={{ height: shape.height ?? "100%" }}>{picture}</Box>
+            ) : (
+                <AspectRatio ratio={16 / 9}>{picture}</AspectRatio>
+            )}
 
-                    {mayPlay && item.previewUrl && (
-                        <ReleasingVideo
-                            ref={videoRef}
-                            src={item.previewUrl}
-                            className={classes.preview}
-                            // Muted is not a preference here: it is the condition browsers
-                            // require before they will autoplay anything at all.
-                            muted
-                            loop
-                            playsInline
-                            preload="none"
-                            aria-hidden
-                            onPlaying={onPlaying}
-                            // Cross-fade from the cover only once frames are actually
-                            // arriving, so a slow preview never shows a black rectangle.
-                            style={{ opacity: playing ? 1 : 0 }}
-                        />
-                    )}
-
-                    {/* The skimmed frame, over the cover and the paused preview: filling the
-                        tile when it is near its shape, whole over a blurred fill when not. */}
-                    {scrub.frame && (
-                        <>
-                            <SkimFrame frame={scrub.frame} />
-                            <Box
-                                className={classes.skimLine}
-                                aria-hidden
-                                style={{
-                                    width: `${
-                                        item.durationMs
-                                            ? Math.min(
-                                                  100,
-                                                  (scrub.frame.cue.startMs / item.durationMs) * 100
-                                              )
-                                            : 0
-                                    }%`,
-                                }}
-                            />
-                        </>
-                    )}
-
-                    {timeBadge && (
-                        <Badge
-                            className={classes.duration}
-                            size="sm"
-                            variant="filled"
-                            color={shownAtMs === null ? "dark" : "brass"}
-                            title={
-                                skimCue
-                                    ? "Where you are pointing, of its length"
-                                    : atMs === null
-                                      ? undefined
-                                      : "Where it matched, of its length"
-                            }
-                        >
-                            {timeBadge}
-                        </Badge>
-                    )}
-                    {/* The rating, on the picture opposite the duration, in the same kind of
-                        badge. It was half of the line under the title, and that line was empty
-                        beside it on every tile with no performers; here it costs no height, and
-                        the byline gets the whole width. */}
-                    {item.rating && (
-                        <Badge className={classes.rating} size="sm" variant="filled" color="dark">
-                            {/* Coloured inside the label: Mantine sets the badge's own colour
-                                inline, where a stylesheet cannot reach it. */}
-                            <span className={classes.stars}>{"★".repeat(item.rating)}</span>
-                        </Badge>
-                    )}
-
-                    {/* A heart, not a star, and oxblood rather than brass.
-                        
-                        The tile carries two marks and they must not be read for each other:
-                        the rating under the title is brass stars, so a favourite drawn as a
-                        brass star said "rated" to anyone glancing at the grid — including, at
-                        least once, someone debugging why a rated item was showing up under
-                        "Unrated only". It was not rated; it was favourited.
-
-                        The item page has always used ♥/♡ for this. The grid now agrees. */}
-                    {item.favorite && (
-                        <Badge
-                            className={classes.favorite}
-                            size="sm"
-                            variant="filled"
-                            color="oxblood"
-                            aria-label="Favourite"
-                        >
-                            ♥
-                        </Badge>
-                    )}
-
-                    {/* The tile is a link, so the checkbox has to stop the click reaching
-                        it — ticking an item and opening it are different intentions and the
-                        one you get must not depend on hitting a 16px target. Shown on hover
-                        and focus, and always once anything is selected: a grid mid-selection
-                        has to show which tiles are in it without being pointed at. */}
-                    {onToggleSelected && (
-                        <Box
-                            className={classes.check}
-                            data-active={selected ? "true" : undefined}
-                            onClick={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                onToggleSelected(item.id, event.shiftKey);
-                            }}
-                        >
-                            <Checkbox
-                                checked={Boolean(selected)}
-                                color="brass"
-                                size="sm"
-                                tabIndex={-1}
-                                readOnly
-                                aria-label={selected ? "Deselect" : "Select"}
-                            />
-                        </Box>
-                    )}
-
-                    {/* No "watched" mark here. A brass tick in a corner of the frame is a
-                        brass tick in a corner of the frame -- which is also what the
-                        selection checkbox is, eight pixels away on the other side, and at a
-                        glance across a rack the two were the same object. Whether you have
-                        seen something is a question you ask of one item or of the whole
-                        library at once, and the second is answered better elsewhere: the
-                        filter panel's Watched control, which can also ask the question the
-                        other way round (§14e). */}
-
-                    {/* The details a rack does not need at a glance, over the picture on hover
-                        (grid only). Over it rather than under the title, so pointing at a tile
-                        changes nothing about its height or its neighbours'. */}
-                    {!gallery && (resolution || added || item.tags.length > 0) && (
-                        <Box className={classes.hoverInfo}>
-                            {resolution && (
-                                <Text size="xs" className={classes.hoverResolution}>
-                                    {resolution}
-                                </Text>
-                            )}
-                            {/* Here since the byline took its place under the title: when an
-                                item arrived is a detail, not what a rack is scanned for. */}
-                            {added && (
-                                <Text size="xs" className={classes.hoverResolution}>
-                                    {added}
-                                </Text>
-                            )}
-                            {tagChips}
-                        </Box>
-                    )}
-                </Box>
-            </AspectRatio>
-
-            <Box className={classes.caption}>
+            <Box className={wall ? gridClasses.wallCaption : classes.caption}>
                 {/* Cut in the middle: a rack of scene names shares its beginnings and differs at
                     the end, which is the part an end cut throws away. */}
                 <MiddleEllipsis text={item.title} size="sm" fw={500} className={classes.title} />
@@ -464,7 +492,7 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                     )}
                 </Group>
 
-                {gallery && tagChips && (
+                {gallery && !wall && tagChips && (
                     <Group gap={4} mt={4} wrap="nowrap" className={classes.tags}>
                         {tagChips}
                     </Group>

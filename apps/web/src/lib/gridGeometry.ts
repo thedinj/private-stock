@@ -33,7 +33,7 @@ export const MIN_TILE_WIDTH = 190;
  * the filter sidebar's remaining width without anything having to measure.
  *
  * The grids whose size is not the viewer's to choose: shelves and sheets. The library's and a
- * playlist's are `SIZED_TRACKS`.
+ * playlist's are `TileGrid`'s.
  */
 export const GRID_TRACKS = `repeat(auto-fill, minmax(min(${MIN_TILE_WIDTH}px, calc(50% - ${
     GRID_GAP / 2

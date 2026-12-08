@@ -341,8 +341,10 @@ const buildCaptureSearch = (
 };
 
 /** A capture with its item's title and its grid rendering: what the Captures page draws. */
-const CAPTURE_SUMMARY = `SELECT a."id", a."mediaId", a."kind", a."ordinal", a."relPath", a."width",
-                    a."height", a."tileCount", a."intervalMs", a."bytes", a."atMs", a."source",
+const CAPTURE_SUMMARY = `SELECT a."id", a."mediaId", a."kind", a."ordinal", a."relPath",
+                    COALESCE(a."width", m."width") AS "width",
+                    COALESCE(a."height", m."height") AS "height",
+                    a."tileCount", a."intervalMs", a."bytes", a."atMs", a."source",
                     a."createdByUserId", a."label", a."generatorVersion", a."generatedAt",
                     m."title" AS "mediaTitle",
                     r."id" AS "renderingId",

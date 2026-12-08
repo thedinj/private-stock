@@ -22,6 +22,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { MediaTile } from "@/components/MediaTile";
 import { PlayMenu } from "@/components/PlayMenu";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
+import { TileGrid } from "@/components/library/TileGrid";
 import { TileSizeControl } from "@/components/library/TileSizeControl";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { PageLoader } from "@/components/shell/PageLoader";
@@ -38,7 +39,8 @@ import {
 } from "@/lib/api/playlists";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useLiveUpdates } from "@/lib/events/useLiveUpdates";
-import { GRID_GAP, PRIORITY_TILES, SIZED_TRACKS } from "@/lib/gridGeometry";
+import { pictureAspect } from "@/lib/arrangement";
+import { PRIORITY_TILES } from "@/lib/gridGeometry";
 import {
     newSeed,
     parsePlaylistView,
@@ -52,9 +54,8 @@ import { useRememberedHref } from "@/lib/rememberedPages";
 import { useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import { withReview } from "@/lib/reviewMode";
-import { useTileStep } from "@/lib/playbackPrefs";
+import { useArrangement, useTileStep } from "@/lib/playbackPrefs";
 import { settling } from "@/lib/settling";
-import { tileGridVars } from "@/lib/tileSize";
 import { fetchShowcasePage } from "@/lib/showcase/pages";
 import { playlistSetParams } from "@/lib/showcase/set";
 
@@ -78,6 +79,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
     const searchParams = useSearchParams();
     const wide = useMediaQuery("(min-width: 62em)");
     const [tileStep, setTileStep] = useTileStep();
+    const [arrangement, setArrangement] = useArrangement();
 
     /**
      * A playlist is a view of the library too (§13b).
@@ -450,7 +452,13 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                 </Group>
 
                 <Group gap="xs" wrap="nowrap">
-                    <TileSizeControl value={tileStep} onChange={setTileStep} touch={!wide} />
+                    <TileSizeControl
+                        value={tileStep}
+                        onChange={setTileStep}
+                        arrangement={arrangement}
+                        onArrange={setArrangement}
+                        touch={!wide}
+                    />
 
                     <LayoutSwitch
                         value={view.mode}
@@ -496,24 +504,25 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                     />
                 </Box>
             ) : (
-                <Box
-                    {...settling(itemsQuery.isPlaceholderData)}
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: SIZED_TRACKS,
-                        ...tileGridVars(tileStep, view.mode === "gallery"),
-                        gap: GRID_GAP,
-                    }}
-                >
-                    {items.map((item, index) => (
-                        <MediaTile
-                            key={item.id}
-                            item={item}
-                            gallery={view.mode === "gallery"}
-                            priority={index < PRIORITY_TILES}
-                        />
-                    ))}
-                </Box>
+                <TileGrid
+                    arrangement={arrangement}
+                    tileStep={tileStep}
+                    gallery={view.mode === "gallery"}
+                    stale={itemsQuery.isPlaceholderData}
+                    tiles={items.map((item, index) => ({
+                        key: item.id,
+                        aspect: pictureAspect(item),
+                        render: (shape, wall) => (
+                            <MediaTile
+                                item={item}
+                                gallery={view.mode === "gallery"}
+                                priority={index < PRIORITY_TILES}
+                                shape={shape}
+                                wall={wall}
+                            />
+                        ),
+                    }))}
+                />
             )}
 
             {(pageCount === null ? (itemsQuery.data?.hasMore ?? false) : pageCount > 1) && (

@@ -63,6 +63,27 @@
     display: block;
 }
 
+// Double-width, an upright picture widened to finish its row (§14b): all of it, over itself
+// enlarged and blurred, as a skimmed upright frame is drawn.
+.backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(14px) brightness(0.55);
+    transform: scale(1.15);
+}
+
+.thumb[data-whole] {
+    overflow: hidden;
+
+    .image {
+        position: relative;
+        object-fit: contain;
+    }
+}
+
 // Sits exactly over the cover so the cross-fade has nothing to shift.
 .preview {
     position: absolute;
@@ -75,6 +96,10 @@
     // over a perfectly good cover.
     transition: opacity 220ms ease;
     pointer-events: none;
+
+    .thumb[data-whole] & {
+        object-fit: contain;
+    }
 }
 
 // How far along the frame is, along the foot of the picture.
@@ -102,7 +127,8 @@
 .duration {
     position: absolute;
     right: 10px;
-    bottom: 10px;
+    // Clear of a wall's title, which is over the picture (§14b, "Arrangements").
+    bottom: calc(10px + var(--wall-caption, 0px));
     opacity: 0.92;
 }
 
@@ -135,7 +161,7 @@
 .rating {
     position: absolute;
     left: 10px;
-    bottom: 10px;
+    bottom: calc(10px + var(--wall-caption, 0px));
     opacity: 0.92;
     letter-spacing: 1px;
     transition: opacity 160ms ease;
@@ -233,7 +259,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--wall-caption, 0px);
     display: flex;
     align-items: center;
     gap: 4px;
@@ -377,7 +403,7 @@
 
     .duration,
     .rating {
-        bottom: 6px;
+        bottom: calc(6px + var(--wall-caption, 0px));
     }
 
     .rating {

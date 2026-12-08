@@ -9429,6 +9429,29 @@ can be seen taking effect.
   sheets keep the fixed grid. Below 160px a tile's corner badges close up, by a container query on
   the tile's own width rather than the viewport's.
 
+### Arrangements
+
+Every tile was 16:9, and by 2026-12 half the library (6,905 of 13,507; 79% of photographs) was
+upright: a 16:9 crop shows 32% of a 9:16 picture. So the library, its tabs and playlists offer
+three arrangements, beside tile size, independent of Grid/Gallery, remembered per device
+(`ps:arrangement`). Covers and previews always held the whole frame, so nothing was reprocessed.
+
+- **Even** is the old grid: densest, best for reading titles.
+- **Double-width**, the default: one row height, upright pictures in one 3:4 column and landscape
+  ones across two. **The order is exact.** A column left over is taken by widening a tile already
+  in the row (`packWide`): a landscape one, or in a row all upright its last, shown whole over a
+  blurred copy. _Rejected: `grid-auto-flow: dense`_ -- on a phone's two columns it pulls the next
+  upright item forward past every landscape one between, and the page then disagrees with
+  shift-select and the viewer's next. The price is that the grid measures its width.
+- **Wall**: every picture its own shape (clamped 0.6–2.2) in rows that span the page, the
+  showcase's `justify`. The title is over the foot of the picture: under the pointer or focus on a
+  desktop, one line always on a touch screen, and on every tile while anything is ticked.
+
+`TileGrid` lays all three out and hands each tile the box its picture goes in. **Shelves, sheets
+and review lists do not follow the switch**: each would need a version of every arrangement.
+_Rejected: double-height uprights, whole pictures in squares, face-aimed 16:9 crops_ (2026-12-07,
+from a mockup over real covers).
+
 ### Installing
 
 The app is installable — a manifest, the seal as its icon — and has **no service worker**. The

@@ -1,0 +1,53 @@
+/**
+ * A picture on the wall (§14b, "Arrangements"). The tile fills it, and its text is drawn over the
+ * foot of the picture in a strip `--wall-caption` tall: nothing until it is pointed at, one line
+ * where there is no pointer or while tiles are being ticked, two under the pointer. The badges
+ * along the foot of the picture read the same number, and move up out of its way.
+ */
+.wallSlot {
+    --wall-caption: 0px;
+
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+
+    > * {
+        position: absolute;
+        inset: 0;
+    }
+}
+
+@media (hover: hover) {
+    [data-selecting] > .wallSlot {
+        --wall-caption: 30px;
+    }
+
+    .wallSlot:hover,
+    .wallSlot:focus-within,
+    [data-selecting] > .wallSlot:hover {
+        --wall-caption: 50px;
+    }
+}
+
+@media (hover: none) {
+    .wallSlot {
+        --wall-caption: 30px;
+    }
+}
+
+.wallCaption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--wall-caption);
+    overflow: hidden;
+    // Sides only: with no height there must be nothing to see.
+    padding: 0 8px;
+    background: color-mix(in srgb, var(--ps-ground) 78%, transparent);
+    pointer-events: none;
+
+    > :first-child {
+        line-height: 30px;
+    }
+}

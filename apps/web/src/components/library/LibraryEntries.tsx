@@ -38,7 +38,9 @@ import { FrameLightbox } from "@/components/media/FrameLightbox";
 import { CloseGlyph } from "@/components/media/Glyph";
 import { BulkTagDialog } from "@/components/library/BulkTagDialog";
 import { SelectionBar } from "@/components/library/SelectionBar";
+import { TileGrid } from "@/components/library/TileGrid";
 import { UntagDialog } from "@/components/library/UntagDialog";
+import { pictureAspect, type Arrangement } from "@/lib/arrangement";
 import { api } from "@/lib/api/client";
 import { useDiscardCaptures, useRenameCapture } from "@/lib/api/captures";
 import { useLibraryCount, useLibraryPage, useLibraryStillRun } from "@/lib/api/libraryTabs";
@@ -51,12 +53,11 @@ import {
     useUntagClips,
 } from "@/lib/api/reels";
 import { describeBulkResult } from "@/components/library/describeBulkResult";
-import { GRID_GAP, PRIORITY_TILES, SIZED_TRACKS } from "@/lib/gridGeometry";
+import { PRIORITY_TILES } from "@/lib/gridGeometry";
 import { effectiveSort, libraryRequestParams, type LibraryView } from "@/lib/libraryQuery";
 import { useOpenClip } from "@/lib/clipPage";
 import { useDwellSeconds } from "@/lib/playbackPrefs";
-import { settling } from "@/lib/settling";
-import { tileGridVars, type TileStep } from "@/lib/tileSize";
+import type { TileStep } from "@/lib/tileSize";
 
 import selectionClasses from "./SelectionBar.module.scss";
 
@@ -89,6 +90,8 @@ interface LibraryEntriesProps {
     gallery: boolean;
     /** How big the tiles are (§14b, "Tile size"): the cellar's, which holds the control. */
     tileStep: TileStep;
+    /** How they are shaped (§14b, "Arrangements"): the cellar's too. */
+    arrangement: Arrangement;
     touch: boolean;
     onPage: (page: number) => void;
     canDelete: boolean;
@@ -101,6 +104,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     view,
     gallery,
     tileStep,
+    arrangement,
     touch,
     onPage,
     canDelete,
@@ -231,36 +235,39 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                     </Text>
                 </Stack>
             ) : (
-                <Box
-                    {...settling(page.isPlaceholderData)}
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: SIZED_TRACKS,
-                        gap: GRID_GAP,
-                        ...tileGridVars(tileStep, gallery),
-                    }}
-                >
-                    {entries.map((entry, index) => {
+                <TileGrid
+                    arrangement={arrangement}
+                    tileStep={tileStep}
+                    gallery={gallery}
+                    stale={page.isPlaceholderData}
+                    selecting={selected.size > 0}
+                    tiles={entries.map((entry, index) => {
                         const key = keyOf(entry);
                         const isSelected = selected.has(key);
 
                         if (entry.type === "media") {
-                            return (
-                                <div key={key}>
+                            return {
+                                key,
+                                aspect: pictureAspect(entry.item),
+                                render: (shape, wall) => (
                                     <MediaTile
                                         item={entry.item}
                                         gallery={gallery}
                                         selected={isSelected}
                                         onToggleSelected={() => toggle(entry)}
                                         priority={index < PRIORITY_TILES}
+                                        shape={shape}
+                                        wall={wall}
                                     />
-                                </div>
-                            );
+                                ),
+                            };
                         }
 
                         if (entry.type === "clip") {
-                            return (
-                                <div key={key}>
+                            return {
+                                key,
+                                aspect: pictureAspect(entry.clip.thumbRect),
+                                render: (shape, wall) => (
                                     <ClipCard
                                         clip={entry.clip}
                                         selected={isSelected}
@@ -270,23 +277,29 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                                         // The viewer names the video; on the library's grid
                                         // a third line made every row a clip is in taller.
                                         showSource={false}
+                                        shape={shape}
+                                        wall={wall}
                                     />
-                                </div>
-                            );
+                                ),
+                            };
                         }
 
-                        return (
-                            <div key={key}>
+                        return {
+                            key,
+                            aspect: pictureAspect(entry.capture),
+                            render: (shape, wall) => (
                                 <CaptureCard
                                     capture={entry.capture}
                                     selected={isSelected}
                                     onToggle={() => toggle(entry)}
                                     onOpen={() => setStillOpen(entry.capture.artifactId)}
+                                    shape={shape}
+                                    wall={wall}
                                 />
-                            </div>
-                        );
+                            ),
+                        };
                     })}
-                </Box>
+                />
             )}
 
             {(view.page > 0 || page.data?.hasMore) && (

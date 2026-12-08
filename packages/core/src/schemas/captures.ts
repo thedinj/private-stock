@@ -17,6 +17,9 @@ import { mediaFrameSchema } from "./media.js";
 export const captureSchema = mediaFrameSchema.extend({
     mediaId: z.string(),
     mediaTitle: z.string(),
+    /** The picture's size, for a grid that keeps its shape (§14b, "Arrangements"). */
+    width: z.number().nullable(),
+    height: z.number().nullable(),
 });
 export type Capture = z.infer<typeof captureSchema>;
 
