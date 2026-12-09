@@ -236,10 +236,14 @@ class Builder {
                 return ORIENTATION(this.kind, rule.value);
             case "root":
                 return `m."listRootId" = :${this.bind(rule.id)}`;
-            // A clip or a capture is neither watched, animated, nor an item of a kind.
+            // A clip or a capture is neither watched, animated, nor an item of a kind; nor
+            // named by a performer tag of its own, nor saved as a file (§14i) -- both of
+            // those are asked of the Videos tab, where Insights opens them.
             case "watched":
             case "animated":
             case "kind":
+            case "nameOrigin":
+            case "saved":
                 return NEVER;
         }
     }

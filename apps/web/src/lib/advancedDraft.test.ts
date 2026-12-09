@@ -44,6 +44,8 @@ describe("rows and rules", () => {
                     { t: "measure", measure: "durationSec", min: 60, max: 300 },
                     { t: "orientation", value: "portrait" },
                     { t: "kind", value: "image" },
+                    { t: "nameOrigin", value: "face" },
+                    { t: "saved", from: "2026-03-02", to: "2026-03-02" },
                 ],
             },
         ];

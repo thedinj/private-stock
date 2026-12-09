@@ -2,8 +2,10 @@ import type {
     InsightKeywordEntry,
     InsightKeywordLists,
     InsightKeywordStat,
+    InsightNetwork,
     InsightPair,
     InsightPairStat,
+    InsightPerformerFigures,
     InsightTagEntry,
     InsightTagLists,
     InsightTagStat,
@@ -414,4 +416,218 @@ export const keywordInsightLists = (
             .sort((a, b) => a.score - b.score || byName(a, b))
             .slice(0, INSIGHT_LIST_KEEP),
     };
+};
+
+// --- The charts (§14i "At a glance") --------------------------------------------------------------
+
+/**
+ * Performers kept for the charts, most videos first. The quadrant, the fingerprints and the
+ * treemap draw from the one list; a room with more performers than this keeps the ones with the
+ * most videos, which are the ones those charts are about.
+ */
+export const INSIGHT_FIGURES_KEEP = 400;
+
+/** The taste quadrant plots a performer with at least this many videos, this many rated. */
+export const INSIGHT_QUADRANT_MIN_VIDEOS = 5;
+
+/** A rating fingerprint needs this many rated videos to have a shape. */
+export const INSIGHT_FINGERPRINT_MIN_RATED = 5;
+
+/** The treemap's tiles: the performers with the most videos; the rest are "everyone else". */
+export const INSIGHT_TREEMAP_TILES = 30;
+
+/** The co-star network: at most this many performers, joined by pairs sharing this many videos. */
+export const INSIGHT_NETWORK_NODES = 40;
+export const INSIGHT_NETWORK_MIN_SHARED = 2;
+
+/** The performers the charts draw, most videos first, and every performer's videos summed. */
+export const performerFigures = (stats: InsightTagStat[]): InsightPerformerFigures => ({
+    top: stats
+        .filter((stat) => stat.videos > 0)
+        .sort((a, b) => b.videos - a.videos || byName(a, b))
+        .slice(0, INSIGHT_FIGURES_KEEP)
+        .map((stat) => ({
+            tagId: stat.tagId,
+            name: stat.name,
+            favorite: stat.favorite,
+            videos: stat.videos,
+            ratings: [stat.rated1, stat.rated2, stat.rated3, stat.rated4, stat.rated5],
+        })),
+    totalVideos: stats.reduce((total, stat) => total + stat.videos, 0),
+});
+
+/**
+ * Where a performer sits against the person's own ratings, for the treemap's colour: their
+ * smoothed average (`smoothedRating`) above or below the person's mean by more than a quarter of
+ * a star, near it, or null with too few rated to say.
+ */
+export const tasteBand = (
+    ratings: readonly number[],
+    mean: number | null
+): "above" | "near" | "below" | null => {
+    const rated = ratings.reduce((total, n) => total + n, 0);
+    const ratingSum = ratings.reduce((total, n, index) => total + n * (index + 1), 0);
+
+    if (mean === null) return null;
+
+    const score = smoothedRating({ rated, ratingSum }, mean);
+
+    if (score === null) return null;
+    if (score > mean + 0.25) return "above";
+    if (score < mean - 0.25) return "below";
+
+    return "near";
+};
+
+/**
+ * The co-star network: which performers, which pairs, and where each is drawn.
+ *
+ * Pairs sharing `INSIGHT_NETWORK_MIN_SHARED` videos or more, strongest first -- two stars, then
+ * one, then none, and more shared videos before fewer -- each bringing its two performers in
+ * until there are `INSIGHT_NETWORK_NODES`. Every qualifying pair between the chosen is drawn.
+ *
+ * Placed here, once a pass, rather than on the page: a force layout is a few hundred rounds of
+ * arithmetic, and the page should draw, not compute (§14i). Deterministic -- the same figures
+ * give the same picture -- so the network does not rearrange itself on every pass.
+ */
+export const coStarNetwork = (
+    pairs: InsightPairStat[],
+    stats: InsightTagStat[],
+    stars: Set<string>
+): InsightNetwork => {
+    const byId = new Map(stats.map((stat) => [stat.tagId, stat]));
+    const starsIn = (pair: InsightPairStat): number =>
+        Number(stars.has(pair.a)) + Number(stars.has(pair.b));
+    const candidates = pairs
+        .filter(
+            (pair) =>
+                pair.videos >= INSIGHT_NETWORK_MIN_SHARED && byId.has(pair.a) && byId.has(pair.b)
+        )
+        .sort(
+            (x, y) =>
+                starsIn(y) - starsIn(x) ||
+                y.videos - x.videos ||
+                `${x.a}:${x.b}`.localeCompare(`${y.a}:${y.b}`)
+        );
+    const chosen = new Set<string>();
+
+    for (const pair of candidates) {
+        const adds = Number(!chosen.has(pair.a)) + Number(!chosen.has(pair.b));
+
+        if (chosen.size + adds > INSIGHT_NETWORK_NODES) continue;
+
+        chosen.add(pair.a);
+        chosen.add(pair.b);
+
+        if (chosen.size === INSIGHT_NETWORK_NODES) break;
+    }
+
+    const ids = [...chosen].sort(
+        (a, b) => (byId.get(b)?.videos ?? 0) - (byId.get(a)?.videos ?? 0) || a.localeCompare(b)
+    );
+    const edges = candidates
+        .filter((pair) => chosen.has(pair.a) && chosen.has(pair.b))
+        .map((pair) => ({ a: pair.a, b: pair.b, videos: pair.videos }));
+    const placed = forceLayout(ids, edges);
+
+    return {
+        nodes: ids.map((tagId, index) => {
+            const stat = byId.get(tagId);
+
+            return {
+                tagId,
+                name: stat?.name ?? "",
+                star: stars.has(tagId),
+                videos: stat?.videos ?? 0,
+                x: placed[index]?.x ?? 0.5,
+                y: placed[index]?.y ?? 0.5,
+            };
+        }),
+        edges,
+    };
+};
+
+/**
+ * Fruchterman-Reingold on the unit square, started from a circle in the given order so it is
+ * deterministic, with a pull to the centre so separate clusters stay in frame. Edges pull by the
+ * log of what they share. Scaled afterwards to fill 0.06-0.94 on both axes.
+ */
+const forceLayout = (
+    ids: string[],
+    edges: { a: string; b: string; videos: number }[]
+): { x: number; y: number }[] => {
+    const n = ids.length;
+
+    if (n === 0) return [];
+    if (n === 1) return [{ x: 0.5, y: 0.5 }];
+
+    const index = new Map(ids.map((id, i) => [id, i]));
+    const points = ids.map((_, i) => ({
+        x: 0.5 + 0.35 * Math.cos((2 * Math.PI * i) / n),
+        y: 0.5 + 0.35 * Math.sin((2 * Math.PI * i) / n),
+    }));
+    const k = Math.sqrt(1 / n);
+    const rounds = 300;
+
+    for (let round = 0; round < rounds; round++) {
+        const heat = 0.1 * (1 - round / rounds);
+        const moves = points.map(() => ({ x: 0, y: 0 }));
+
+        for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+                const dx = points[i]!.x - points[j]!.x;
+                const dy = points[i]!.y - points[j]!.y;
+                const d = Math.max(Math.hypot(dx, dy), 0.001);
+                const push = (k * k) / d;
+
+                moves[i]!.x += (dx / d) * push;
+                moves[i]!.y += (dy / d) * push;
+                moves[j]!.x -= (dx / d) * push;
+                moves[j]!.y -= (dy / d) * push;
+            }
+        }
+
+        for (const edge of edges) {
+            const i = index.get(edge.a)!;
+            const j = index.get(edge.b)!;
+            const dx = points[i]!.x - points[j]!.x;
+            const dy = points[i]!.y - points[j]!.y;
+            const d = Math.max(Math.hypot(dx, dy), 0.001);
+            const pull = ((d * d) / k) * Math.log2(1 + edge.videos);
+
+            moves[i]!.x -= (dx / d) * pull;
+            moves[i]!.y -= (dy / d) * pull;
+            moves[j]!.x += (dx / d) * pull;
+            moves[j]!.y += (dy / d) * pull;
+        }
+
+        points.forEach((point, i) => {
+            const move = moves[i]!;
+
+            move.x += (0.5 - point.x) * 0.5;
+            move.y += (0.5 - point.y) * 0.5;
+
+            const length = Math.max(Math.hypot(move.x, move.y), 0.000_001);
+            const step = Math.min(length, heat);
+
+            point.x += (move.x / length) * step;
+            point.y += (move.y / length) * step;
+        });
+    }
+
+    const xs = points.map((point) => point.x);
+    const ys = points.map((point) => point.y);
+    const scale = (value: number, low: number, high: number): number =>
+        high - low < 1e-9 ? 0.5 : 0.06 + ((value - low) / (high - low)) * 0.88;
+    const [minX, maxX, minY, maxY] = [
+        Math.min(...xs),
+        Math.max(...xs),
+        Math.min(...ys),
+        Math.max(...ys),
+    ];
+
+    return points.map((point) => ({
+        x: Math.round(scale(point.x, minX, maxX) * 1000) / 1000,
+        y: Math.round(scale(point.y, minY, maxY) * 1000) / 1000,
+    }));
 };

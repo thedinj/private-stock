@@ -40,6 +40,20 @@ export type FilterMeasure = z.infer<typeof filterMeasureSchema>;
 const facetKind = z.string().trim().min(1).max(40);
 const yesNo = z.enum(["yes", "no"]);
 
+/**
+ * How a video came by its performer (§14i "Where names come from"): the source of its first
+ * performer tag -- tagged by a person, by a face match, by a name read on screen, or by a name
+ * in its filename, title or metadata -- or `namedOnly`, carrying none while its own text names
+ * one it has not been refused for. "First" by when the tag was written: how the video was first
+ * named, so a face match a person later agreed with still counts for the face.
+ */
+export const nameOrigins = ["hand", "face", "onScreen", "filename", "namedOnly"] as const;
+export const nameOriginSchema = z.enum(nameOrigins);
+export type NameOrigin = z.infer<typeof nameOriginSchema>;
+
+/** A calendar day, `YYYY-MM-DD`, in UTC as the database stores times. */
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A day is YYYY-MM-DD");
+
 const ruleShapes = z.discriminatedUnion("t", [
     z.object({ t: z.literal("tag"), id: z.string().min(1).max(64) }),
     /** Any of the viewer's favourite tags of this facet, resolved when the query runs. */
@@ -65,6 +79,13 @@ const ruleShapes = z.discriminatedUnion("t", [
     z.object({ t: z.literal("animated"), value: yesNo }),
     z.object({ t: z.literal("kind"), value: mediaKindSchema }),
     z.object({ t: z.literal("root"), id: z.string().min(1).max(64) }),
+    z.object({ t: z.literal("nameOrigin"), value: nameOriginSchema }),
+    /**
+     * When the item's file was saved, by the earliest modified time of its original files (§14i):
+     * between two days, both inclusive. Not when the catalogue added it -- the first scan added
+     * nearly everything in one month.
+     */
+    z.object({ t: z.literal("saved"), from: isoDay.optional(), to: isoDay.optional() }),
 ]);
 /**
  * One condition. A range needs at least one end: a bound-less rule would match everything and
@@ -75,9 +96,11 @@ const ruleShapes = z.discriminatedUnion("t", [
  */
 export const filterRuleSchema = ruleShapes.refine(
     (rule) =>
-        (rule.t !== "rating" && rule.t !== "measure") ||
-        rule.min !== undefined ||
-        rule.max !== undefined,
+        rule.t === "saved"
+            ? rule.from !== undefined || rule.to !== undefined
+            : (rule.t !== "rating" && rule.t !== "measure") ||
+              rule.min !== undefined ||
+              rule.max !== undefined,
     { message: "A range needs at least one end" }
 );
 export type FilterRule = z.infer<typeof filterRuleSchema>;

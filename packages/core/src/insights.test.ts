@@ -16,12 +16,16 @@ import {
     INSIGHT_MAYBE_FAVORITE_SHARE,
     INSIGHT_PAIR_HIGH_MIN,
     INSIGHT_PAIR_MIN_ITEMS,
+    INSIGHT_NETWORK_NODES,
+    coStarNetwork,
     frequentPairs,
     keywordInsightLists,
     pairInsights,
+    performerFigures,
     smoothedRating,
     starPerformers,
     tagInsightLists,
+    tasteBand,
 } from "./insights.js";
 import type { InsightTagStat } from "./schemas/insights.js";
 
@@ -35,6 +39,9 @@ const stat = (tagId: string, patch: Partial<InsightTagStat> = {}): InsightTagSta
     rated: 0,
     ratingSum: 0,
     ratedLow: 0,
+    rated1: 0,
+    rated2: 0,
+    rated3: 0,
     unwatched: 0,
     rated5: 0,
     rated4: 0,
@@ -382,5 +389,69 @@ describe("keywordInsightLists", () => {
             above: [],
             below: [],
         });
+    });
+});
+
+describe("performerFigures", () => {
+    it("keeps performers with videos, most first, with their ratings 1★ to 5★", () => {
+        const figures = performerFigures([
+            stat("few", { videos: 2, rated1: 1, rated5: 1 }),
+            stat("many", { videos: 9, rated3: 2, rated4: 3 }),
+            stat("photos only", { videos: 0 }),
+        ]);
+
+        expect(figures.top.map((figure) => [figure.tagId, figure.ratings])).toEqual([
+            ["many", [0, 0, 2, 3, 0]],
+            ["few", [1, 0, 0, 0, 1]],
+        ]);
+        expect(figures.totalVideos).toBe(11);
+    });
+});
+
+describe("tasteBand", () => {
+    it("places a performer above, near or below the person's average, or not at all", () => {
+        expect(tasteBand([0, 0, 0, 0, 10], 3)).toBe("above");
+        expect(tasteBand([0, 0, 10, 0, 0], 3)).toBe("near");
+        expect(tasteBand([10, 0, 0, 0, 0], 3)).toBe("below");
+        expect(tasteBand([0, 0, 0, 0, 1], 3)).toBeNull();
+        expect(tasteBand([0, 0, 0, 0, 10], null)).toBeNull();
+    });
+});
+
+describe("coStarNetwork", () => {
+    const pair = (a: string, b: string, videos: number) => ({
+        a,
+        b,
+        videos,
+        rated: 0,
+        ratingSum: 0,
+        high: 0,
+    });
+
+    it("draws pairs sharing enough, stars first, placed inside the square, the same each time", () => {
+        const stats = ["a", "b", "c", "d", "e"].map((id) => stat(id));
+        const pairs = [pair("a", "b", 5), pair("c", "d", 2), pair("d", "e", 1)];
+        const network = coStarNetwork(pairs, stats, new Set(["c"]));
+
+        expect(network.nodes.map((node) => node.tagId).sort()).toEqual(["a", "b", "c", "d"]);
+        expect(network.edges.map((edge) => `${edge.a}:${edge.b}`)).toEqual(["c:d", "a:b"]);
+        expect(network.nodes.find((node) => node.tagId === "c")?.star).toBe(true);
+
+        for (const node of network.nodes) {
+            expect(node.x).toBeGreaterThanOrEqual(0);
+            expect(node.x).toBeLessThanOrEqual(1);
+            expect(node.y).toBeGreaterThanOrEqual(0);
+            expect(node.y).toBeLessThanOrEqual(1);
+        }
+
+        expect(coStarNetwork(pairs, stats, new Set(["c"]))).toEqual(network);
+    });
+
+    it("stops at the node limit", () => {
+        const count = INSIGHT_NETWORK_NODES + 10;
+        const stats = Array.from({ length: count }, (_, i) => stat(`p${i}`));
+        const pairs = Array.from({ length: count - 1 }, (_, i) => pair(`p${i}`, `p${i + 1}`, 3));
+
+        expect(coStarNetwork(pairs, stats, new Set()).nodes).toHaveLength(INSIGHT_NETWORK_NODES);
     });
 });

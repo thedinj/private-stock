@@ -35,7 +35,14 @@ export type Subject =
     | { type: "animated" }
     | { type: "root" }
     /** Videos or photos. Not offered -- the tabs own it -- but an older filter may hold one. */
-    | { type: "kind" };
+    | { type: "kind" }
+    /** How a video came by its performer (§14i). */
+    | { type: "nameOrigin" }
+    /**
+     * When the file was saved. Not offered -- a day picked on the Insights calendar opens it --
+     * but kept as a row, so editing that filter does not quietly drop it.
+     */
+    | { type: "saved" };
 
 /** A facet row's value: some tags (♥ among them, perhaps), or "has none at all". */
 export interface FacetValue {
@@ -103,6 +110,10 @@ export const rowFor = (subject: Subject, key: number): DraftRow => {
             return row;
         case "kind":
             return { ...row, rule: { t: "kind", value: "video" } };
+        case "nameOrigin":
+            return { ...row, rule: { t: "nameOrigin", value: "hand" } };
+        case "saved":
+            return row;
     }
 };
 
@@ -217,6 +228,10 @@ export const subjectLabel = (subject: Subject): string => {
             return "Library";
         case "kind":
             return "Videos or photos";
+        case "nameOrigin":
+            return "How it was named";
+        case "saved":
+            return "Saved";
     }
 };
 
@@ -266,7 +281,10 @@ export const subjectOptions = (
     return [
         {
             group: "People and tags",
-            items: tagKinds.map((facet) => option({ type: "facet", kind: facet })),
+            items: [
+                ...tagKinds.map((facet) => option({ type: "facet", kind: facet })),
+                option({ type: "nameOrigin" }),
+            ],
         },
         {
             group: "Your marks",

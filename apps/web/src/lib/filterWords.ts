@@ -8,6 +8,7 @@ import {
     type FilterGroup,
     type FilterMeasure,
     type FilterRule,
+    type NameOrigin,
     type RangeBand,
 } from "@private-stock/core";
 
@@ -127,6 +128,25 @@ export const describeReviewFilter = (
 ): string =>
     `${reviewed ? "Reviewed" : "Not yet reviewed"} for ${names.reviewPass?.(passId) ?? "a review pass"}`;
 
+/**
+ * How a video came by its performer (§14i "Where names come from"), as the chart's legend and a
+ * chip say it -- "named by you", "named, not tagged".
+ */
+export const NAME_ORIGIN_LABELS: Record<NameOrigin, string> = {
+    hand: "Tagged by you",
+    face: "Tagged by a face match",
+    onScreen: "Tagged from a name on screen",
+    filename: "Tagged from the file's name",
+    namedOnly: "Named, not tagged",
+};
+
+/** "saved on 2026-03-02", "saved from 2026-03-02", "saved 2026-03-02 – 2026-03-09". */
+const describeSaved = (from: string | undefined, to: string | undefined): string => {
+    if (from && to) return from === to ? `saved on ${from}` : `saved ${from} – ${to}`;
+
+    return from ? `saved from ${from}` : `saved until ${to ?? ""}`;
+};
+
 export const describeRule = (rule: FilterRule, names: FilterNames): string => {
     switch (rule.t) {
         case "tag":
@@ -156,6 +176,10 @@ export const describeRule = (rule: FilterRule, names: FilterNames): string => {
             return rule.value === "video" ? "videos" : "photos";
         case "root":
             return `in ${names.root(rule.id) ?? "an unavailable library"}`;
+        case "nameOrigin":
+            return NAME_ORIGIN_LABELS[rule.value].toLowerCase();
+        case "saved":
+            return describeSaved(rule.from, rule.to);
     }
 };
 

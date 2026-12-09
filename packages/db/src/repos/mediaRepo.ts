@@ -22,6 +22,7 @@ import type { ArtifactKind, ArtifactRow } from "./artifactRepo.js";
 import * as mentionRepo from "./mentionRepo.js";
 import * as searchRepo from "./searchRepo.js";
 import * as tagRepo from "./tagRepo.js";
+import { SAVED_AT_MS, nameOriginRuleSql } from "./itemFacts.js";
 import { allTagsSql, anyTagSql } from "./tagSql.js";
 import { WATCHED } from "./userMediaRepo.js";
 
@@ -663,6 +664,25 @@ const ruleSql = (
             params[`${name}root`] = rule.id;
 
             return `m."listRootId" = :${name}root`;
+        case "nameOrigin":
+            return nameOriginRuleSql(rule.value, "userId");
+        case "saved": {
+            // Each day's bounds in epoch milliseconds, as `SAVED_AT_MS` is: from the start of
+            // `from`, to before the start of the day after `to` (UTC, as the calendar counts).
+            const parts: string[] = [];
+
+            if (rule.from !== undefined) {
+                parts.push(`${SAVED_AT_MS} >= unixepoch(:${name}from) * 1000`);
+                params[`${name}from`] = rule.from;
+            }
+
+            if (rule.to !== undefined) {
+                parts.push(`${SAVED_AT_MS} < unixepoch(date(:${name}to, '+1 day')) * 1000`);
+                params[`${name}to`] = rule.to;
+            }
+
+            return parts.join(" AND ");
+        }
     }
 };
 

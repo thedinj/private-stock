@@ -356,6 +356,75 @@ describe("dates", () => {
     });
 });
 
+describe("saved", () => {
+    /** The file's own date, by the earliest original's modified time -- the calendar's days. */
+    const savedAt = (id: string, at: string): void => {
+        db.prepare(`UPDATE "MediaFile" SET "mtime" = unixepoch(?) * 1000 WHERE "id" = ?`).run(
+            at,
+            `f-${id}`
+        );
+    };
+
+    it("holds the whole of each end day, in UTC", () => {
+        for (const [id, at] of [
+            ["before", "2026-03-01 23:59:59"],
+            ["first", "2026-03-02 00:00:00"],
+            ["last", "2026-03-02 23:59:59"],
+            ["after", "2026-03-03 00:00:00"],
+        ] as const) {
+            givenMedia(id);
+            savedAt(id, at);
+        }
+
+        const groups = (rule: object): string =>
+            JSON.stringify([{ match: "all", rules: [{ t: "saved", ...rule }] }]);
+
+        expect(matching({ groups: groups({ from: "2026-03-02", to: "2026-03-02" }) })).toEqual([
+            "first",
+            "last",
+        ]);
+        expect(matching({ groups: groups({ from: "2026-03-03" }) })).toEqual(["after"]);
+    });
+});
+
+describe("how it was named", () => {
+    beforeEach(() => {
+        db.exec(`DELETE FROM "MediaTag"; DELETE FROM "MediaMention"; DELETE FROM "Tag";`);
+        db.exec(`INSERT INTO "Tag" ("id", "domain", "kind", "name", "nameNorm", "updatedAt") VALUES
+            ('jane', 'cellar', 'performer', 'Jane', 'jane', CURRENT_TIMESTAMP),
+            ('joan', 'cellar', 'performer', 'Joan', 'joan', CURRENT_TIMESTAMP)`);
+    });
+
+    const tagFrom = (mediaId: string, tagId: string, source: string, at: string): void => {
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source", "createdAt")
+             VALUES (?, ?, ?, ?, ?)`
+        ).run(`${mediaId}-${tagId}`, mediaId, tagId, source, at);
+    };
+
+    const named = (value: string): string[] =>
+        matching({
+            groups: JSON.stringify([{ match: "all", rules: [{ t: "nameOrigin", value }] }]),
+        });
+
+    it("goes by the first performer tag's source, as Insights counts it", () => {
+        givenMedia("faceThenHand");
+        givenMedia("hand");
+        givenMedia("mentioned");
+        givenMedia("nothing");
+        tagFrom("faceThenHand", "jane", "ai", "2026-01-01 00:00:00");
+        tagFrom("faceThenHand", "joan", "user", "2026-02-01 00:00:00");
+        tagFrom("hand", "jane", "user", "2026-01-01 00:00:00");
+        db.exec(`INSERT INTO "MediaMention" ("mediaId", "tagId", "field")
+                 VALUES ('mentioned', 'jane', 'filename')`);
+
+        expect(named("face")).toEqual(["faceThenHand"]);
+        expect(named("hand")).toEqual(["hand"]);
+        expect(named("namedOnly")).toEqual(["mentioned"]);
+        expect(named("onScreen")).toEqual([]);
+    });
+});
+
 describe("combining them", () => {
     it("narrows rather than widens", () => {
         // Widths given explicitly: resolution is the shorter side, so a fixture that set only

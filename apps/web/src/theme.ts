@@ -113,6 +113,25 @@ const dark: MantineColorsTuple = [
 ];
 
 /**
+ * Slate: a chart hue and nothing else (§14i "At a glance"). The charts need a fourth colour that
+ * is none of brass, verdigris or oxblood -- each of which already means something on the page --
+ * and holds apart from them for colour-blind eyes; shade 4 was checked against the dark ground
+ * with the others (2026-12-09). Not a UI colour: nothing but a chart mark uses it.
+ */
+const slate: MantineColorsTuple = [
+    "#eef1fc",
+    "#d9dff7",
+    "#b4c0ef",
+    "#8ea0e7",
+    "#6f86e0",
+    "#5a72d6",
+    "#4a62c4",
+    "#3d52a8",
+    "#32448b",
+    "#26346b",
+];
+
+/**
  * The smallest a control is drawn on a phone, in px: the touch-target floor CLAUDE.md sets.
  * Icon-only actions use it as their square, so a row of them is one width apiece.
  */
@@ -121,7 +140,7 @@ export const TOUCH_TARGET = 44;
 export const theme = createTheme({
     primaryColor: "brass",
     primaryShade: { light: 6, dark: 4 },
-    colors: { brass, oak, oxblood, verdigris, dark },
+    colors: { brass, oak, oxblood, verdigris, slate, dark },
 
     // A slabbed old-style serif for display against a legibility-first sans for UI. The
     // serif carries the cellar feeling; using it for body text would just hurt to read.

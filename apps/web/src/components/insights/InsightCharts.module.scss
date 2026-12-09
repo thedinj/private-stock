@@ -1,0 +1,356 @@
+// "At a glance" (§14i): the charts. Marks are thin and rounded at their ends, every colour sits
+// beside its words, and a mark that opens a set is a link with a target of its own.
+
+.section {
+    color: var(--ps-title);
+}
+
+.grow {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.figure {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.dim {
+    color: var(--mantine-color-dimmed);
+}
+
+.indent {
+    display: inline-block;
+    margin-left: 18px;
+    min-height: 24px;
+}
+
+.swatch {
+    flex: 0 0 auto;
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+// Words in the text colour: the swatch beside them carries the colour (§14i).
+.legendLink {
+    color: var(--mantine-color-text);
+}
+
+.legendRow,
+.listRow {
+    min-height: 32px;
+}
+
+// A chart beside its legend, stacked on a narrow card.
+.split {
+    display: flex;
+    gap: var(--mantine-spacing-md);
+    align-items: center;
+
+    @media (max-width: 36em) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+.rings {
+    flex: 0 0 auto;
+    width: 150px;
+    height: 150px;
+    align-self: center;
+}
+
+.donutValue {
+    fill: var(--ps-title);
+    font-family: var(--font-display), Georgia, serif;
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+}
+
+.donutLabel {
+    fill: var(--mantine-color-dimmed);
+    font-size: 11px;
+}
+
+// One library's 100% bar: its parts as links, a hairline of the card between each.
+.stack {
+    display: flex;
+    gap: 2px;
+    height: 14px;
+    margin-top: 4px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--mantine-color-dark-5);
+}
+
+.segment {
+    flex-basis: 0;
+    min-width: 3px;
+
+    &:hover,
+    &:focus-visible {
+        filter: brightness(1.2);
+    }
+}
+
+.funnelRow {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mantine-spacing-sm);
+    min-height: 32px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: 4px;
+
+    &:hover .funnelLabel,
+    &:focus-visible .funnelLabel {
+        color: var(--mantine-color-brass-4);
+    }
+}
+
+.funnelLabel {
+    white-space: nowrap;
+}
+
+.funnelTrack {
+    height: 12px;
+    border-radius: 4px;
+    background: var(--mantine-color-dark-5);
+    overflow: hidden;
+}
+
+.funnelBar {
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--mantine-color-brass-6);
+}
+
+.waffle {
+    display: grid;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    gap: 3px;
+}
+
+.cell {
+    aspect-ratio: 1;
+    border-radius: 2px;
+}
+
+.lolliRow {
+    display: grid;
+    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 3rem;
+    align-items: center;
+    gap: var(--mantine-spacing-sm);
+    min-height: 30px;
+    color: inherit;
+    text-decoration: none;
+    font-size: var(--mantine-font-size-sm);
+
+    &:hover .lolliName,
+    &:focus-visible .lolliName {
+        color: var(--mantine-color-brass-4);
+    }
+}
+
+.lolliName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.lolliTrack {
+    position: relative;
+    height: 14px;
+
+    // The person's average: the line everything is measured from.
+    &::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -8px;
+        bottom: -8px;
+        width: 1px;
+        background: var(--ps-hairline);
+    }
+}
+
+.lolliStem {
+    position: absolute;
+    top: 6px;
+    height: 2px;
+}
+
+.lolliDot {
+    position: absolute;
+    top: 2px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 50%;
+}
+
+.plot {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+.axis {
+    stroke: var(--ps-hairline);
+    stroke-dasharray: 3 3;
+}
+
+.cornerLabel {
+    fill: var(--mantine-color-dimmed);
+    font-size: 11px;
+}
+
+.dot {
+    cursor: pointer;
+    outline: none;
+    transition: opacity 120ms ease;
+
+    &[data-lit="false"] {
+        opacity: 0.18;
+    }
+
+    &:focus-visible .dotMark,
+    &[data-picked="true"] .dotMark {
+        stroke: var(--mantine-color-text);
+        stroke-width: 2px;
+    }
+}
+
+.dotMark {
+    stroke: var(--ps-surface);
+    stroke-width: 1.5px;
+}
+
+.nodeLabel {
+    fill: var(--mantine-color-text);
+    font-size: 11px;
+    paint-order: stroke;
+    stroke: var(--ps-surface);
+    stroke-width: 3px;
+    pointer-events: none;
+}
+
+// The network wants width to say anything; on a phone the pair cards say it instead (§14i).
+.wideOnly {
+    @media (max-width: 48em) {
+        display: none;
+    }
+}
+
+.printHead,
+.printRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(5, 2.25rem);
+    gap: 4px;
+    align-items: end;
+}
+
+.printHead {
+    font-size: 11px;
+    color: var(--mantine-color-dimmed);
+    text-align: center;
+}
+
+.printRow {
+    min-height: 36px;
+}
+
+.printName {
+    align-self: center;
+    color: var(--mantine-color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.printCell {
+    display: flex;
+    align-items: flex-end;
+    height: 32px;
+    border-bottom: 1px solid var(--ps-hairline);
+
+    &:hover .printBar,
+    &:focus-visible .printBar {
+        filter: brightness(1.25);
+    }
+}
+
+.printBar {
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+}
+
+.treemap {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+}
+
+.tile {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    color: var(--mantine-color-dark-9);
+    text-decoration: none;
+
+    &:is(a):hover,
+    &:is(a):focus-visible {
+        filter: brightness(1.15);
+    }
+}
+
+.tileName {
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tileCount {
+    font-size: var(--mantine-font-size-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.calendarScroll {
+    overflow-x: auto;
+}
+
+// Weeks across, Monday to Sunday down; a row above for the month names.
+.calendar {
+    display: grid;
+    grid-template-columns: repeat(54, 12px);
+    grid-template-rows: 16px repeat(7, 12px);
+    gap: 3px;
+    width: max-content;
+}
+
+.calendarMonth {
+    grid-row: 1;
+    font-size: 11px;
+    color: var(--mantine-color-dimmed);
+    white-space: nowrap;
+}
+
+.day {
+    border-radius: 2px;
+
+    &:is(a):hover,
+    &:is(a):focus-visible {
+        outline: 1px solid var(--mantine-color-text);
+    }
+}

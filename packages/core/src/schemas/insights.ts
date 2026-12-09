@@ -84,6 +84,10 @@ export const insightTagStatSchema = z.object({
     ratingSum: z.number(),
     /** Videos rated 1-2★: the far end from `rated4` and `rated5`. */
     ratedLow: z.number(),
+    /** Videos rated 1★, 2★ and 3★, for the rating fingerprints (`rated4`, `rated5` below). */
+    rated1: z.number(),
+    rated2: z.number(),
+    rated3: z.number(),
     unwatched: z.number(),
     ...affectionShape,
     lastViewedAt: z.string().nullable(),
@@ -226,7 +230,16 @@ export const insightInventorySchema = z.object({
     videoDurationMs: z.number(),
     bytes: z.number(),
     libraries: z.array(
-        z.object({ rootId: z.string(), label: z.string(), items: z.number(), bytes: z.number() })
+        z.object({
+            rootId: z.string(),
+            label: z.string(),
+            items: z.number(),
+            bytes: z.number(),
+            /** Its videos, those with a performer, and those only named (§14i "how organised"). */
+            videos: z.number(),
+            withPerformer: z.number(),
+            namedOnly: z.number(),
+        })
     ),
     /** Videos by height: `2160`, `1440`, `1080`, `720`, `sd`, `unknown`. */
     resolutions: z.array(labelledCountSchema),
@@ -235,12 +248,44 @@ export const insightInventorySchema = z.object({
     codecs: z.array(labelledCountSchema),
     /** Videos rated 1 to 5, in that order. */
     ratings: z.array(z.number()).length(5),
-    /** Of the videos. */
+    /** Of the videos: the coverage rings, and the steps of the taste funnel. */
     coverage: z.object({
         rated: z.number(),
         watched: z.number(),
         withPerformer: z.number(),
+        /** Carrying a keyword (`Tag.kind = 'tag'`), the library's or the person's own. */
+        withKeyword: z.number(),
+        /** Hearted by the person, and with at least one clip of theirs. */
+        hearted: z.number(),
+        clipped: z.number(),
     }),
+    /**
+     * How the videos with a performer came by them, by `NameOrigin`; `namedOnly` is the videos
+     * with none whose own text names one. The rest have no name at all.
+     */
+    nameOrigins: z.object({
+        hand: z.number(),
+        face: z.number(),
+        onScreen: z.number(),
+        filename: z.number(),
+        namedOnly: z.number(),
+    }),
+    /**
+     * Bytes on disk by the person's rating: videos 1-2★, 3★ and 4-5★, unrated videos, and
+     * photos, which are never rated here. What the storage waffle draws.
+     */
+    diskByRating: z.object({
+        low: z.number(),
+        mid: z.number(),
+        high: z.number(),
+        unrated: z.number(),
+        photos: z.number(),
+    }),
+    /**
+     * Videos per day (`YYYY-MM-DD`, UTC) their file was saved, oldest first, days with none left
+     * out: the calendar. Videos only, because each day opens a set of them (§14i).
+     */
+    savedByDay: z.array(labelledCountSchema),
     /**
      * Items per calendar month (`YYYY-MM`) of their file's modified date -- when the file was
      * saved -- oldest first, months with none left out. Not the date the catalogue added them:
@@ -271,8 +316,53 @@ export const insightReviewSchema = z.object({
 });
 export type InsightReview = z.infer<typeof insightReviewSchema>;
 
+/**
+ * One performer as the charts draw them (§14i "At a glance"): the taste quadrant, the rating
+ * fingerprints and the treemap all read this one list. `ratings` is how many of their videos the
+ * person gave 1★ to 5★, in that order.
+ */
+export const insightPerformerFigureSchema = z.object({
+    tagId: z.string(),
+    name: z.string(),
+    favorite: z.boolean(),
+    videos: z.number(),
+    ratings: z.array(z.number()).length(5),
+});
+export type InsightPerformerFigure = z.infer<typeof insightPerformerFigureSchema>;
+
+export const insightPerformerFiguresSchema = z.object({
+    /** The performers with the most videos, most first (`INSIGHT_FIGURES_KEEP` at most). */
+    top: z.array(insightPerformerFigureSchema),
+    /**
+     * Every performer's videos added up -- a video with two performers counts for both -- so the
+     * treemap can say how much "everyone else" is.
+     */
+    totalVideos: z.number(),
+});
+export type InsightPerformerFigures = z.infer<typeof insightPerformerFiguresSchema>;
+
+/**
+ * The co-star network: performers as nodes placed by the worker (`x`, `y` in 0..1), and the
+ * videos each pair shares as edges. `star` is a favourite or a "Maybe a favourite?" when the
+ * pass ran; the page reads the hearts again.
+ */
+export const insightNetworkSchema = z.object({
+    nodes: z.array(
+        z.object({
+            tagId: z.string(),
+            name: z.string(),
+            star: z.boolean(),
+            videos: z.number(),
+            x: z.number(),
+            y: z.number(),
+        })
+    ),
+    edges: z.array(z.object({ a: z.string(), b: z.string(), videos: z.number() })),
+});
+export type InsightNetwork = z.infer<typeof insightNetworkSchema>;
+
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 9;
+export const INSIGHT_SNAPSHOT_VERSION = 10;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),
@@ -283,6 +373,8 @@ export const insightSnapshotSchema = z.object({
     keywords: insightKeywordListsSchema,
     pairs: z.array(insightPairSchema),
     frequentPairs: z.array(insightPairSchema),
+    performerFigures: insightPerformerFiguresSchema,
+    network: insightNetworkSchema,
     items: z.object(itemListsShape),
     backlog: insightBacklogSchema,
     review: insightReviewSchema.nullable(),
@@ -339,7 +431,20 @@ export const insightDismissedRowSchema = z.object({
 export type InsightDismissedRow = z.infer<typeof insightDismissedRowSchema>;
 
 export const insightsViewSchema = z.object({
-    inventory: insightInventorySchema,
+    /**
+     * As stored, except `diskByRating.low`: null for someone who may not delete, with the 1-2★
+     * bytes folded into `mid` -- the cull's size is theirs only to see (§14i).
+     */
+    inventory: insightInventorySchema.extend({
+        diskByRating: insightInventorySchema.shape.diskByRating.extend({
+            low: z.number().nullable(),
+        }),
+    }),
+    /** With the hearts read again, as every list's are. */
+    performerFigures: insightPerformerFiguresSchema,
+    network: insightNetworkSchema.extend({
+        nodes: z.array(insightNetworkSchema.shape.nodes.element.extend({ favorite: z.boolean() })),
+    }),
     tags: z.object({
         performer: insightTagRowListsSchema,
     }),

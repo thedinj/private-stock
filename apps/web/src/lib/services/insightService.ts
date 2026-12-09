@@ -34,11 +34,12 @@ import { visibleTo } from "./tagService";
  * What is narrowed here rather than in the worker:
  * - entries the person put away, which are listed apart for bringing back -- only those on a
  *   tag this room shows, and only on a list that still exists;
- * - the cull (rated 1-2, with its size), only for someone who may delete;
+ * - the cull (rated 1-2, with its size), only for someone who may delete -- on the storage
+ *   waffle too, where the 1-2★ bytes are folded into the 3★ for anyone else;
  * - the Review queue lines, only for an administrator -- the worker writes them only for one,
  *   and the check is repeated so a scope taken away takes effect before the next pass;
- * - hearts, read again for every entry, so a heart pressed on the page shows at once rather
- *   than after the next pass;
+ * - hearts, read again for every entry and every performer the charts draw, so a heart pressed
+ *   on the page shows at once rather than after the next pass;
  * - item tiles, read again, so an item hidden or deleted since the pass is not shown.
  */
 
@@ -103,6 +104,11 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
         ]),
         ...putAway.map((row) => row.tagId),
     ]);
+    // Hearts only: the charts draw no pictures, so these are not asked for theirs.
+    const chartTagIds = [
+        ...snapshot.performerFigures.top.map((figure) => figure.tagId),
+        ...snapshot.network.nodes.map((node) => node.tagId),
+    ];
     const mediaIds = [
         ...new Set(insightItemListKinds.flatMap((list) => snapshot.items[list].mediaIds)),
     ];
@@ -117,7 +123,11 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
         })()
     );
 
-    const favoriteIds = userTagRepo.favoritesAmong(auth.userId, [...tagIds]);
+    const favoriteIds = userTagRepo.favoritesAmong(auth.userId, [
+        ...new Set([...tagIds, ...chartTagIds]),
+    ]);
+    const mayDelete = auth.scopes.includes("delete");
+    const disk = snapshot.inventory.diskByRating;
     const favorites = (tagId: string): boolean => favoriteIds.has(tagId);
     const picture = (tagId: string): string | null => pictures.get(tagId)?.smallUrl ?? null;
     const pairRow = (pair: InsightPair): InsightPairRow => ({
@@ -130,7 +140,24 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
         computedAt: isoOf(row.computedAt),
         refreshing,
         insights: {
-            inventory: snapshot.inventory,
+            inventory: {
+                ...snapshot.inventory,
+                diskByRating: mayDelete ? disk : { ...disk, low: null, mid: disk.mid + disk.low },
+            },
+            performerFigures: {
+                ...snapshot.performerFigures,
+                top: snapshot.performerFigures.top.map((figure) => ({
+                    ...figure,
+                    favorite: favorites(figure.tagId),
+                })),
+            },
+            network: {
+                ...snapshot.network,
+                nodes: snapshot.network.nodes.map((node) => ({
+                    ...node,
+                    favorite: favorites(node.tagId),
+                })),
+            },
             tags: {
                 performer: narrowLists(snapshot.tags.performer, dismissed, favorites, pictures),
             },
@@ -153,7 +180,7 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
             ) as Record<InsightItemListKind, InsightItemStrip>,
             backlog: {
                 ...snapshot.backlog,
-                cull: auth.scopes.includes("delete") ? snapshot.backlog.cull : null,
+                cull: mayDelete ? snapshot.backlog.cull : null,
             },
             review: auth.scopes.includes("admin") ? snapshot.review : null,
             dismissed: putAway.map((row): InsightDismissedRow => ({

@@ -17,6 +17,7 @@ import {
     Select,
     Stack,
     Text,
+    TextInput,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
@@ -27,6 +28,8 @@ import {
     bandFor,
     type FilterMatch,
     type FilterRule,
+    type NameOrigin,
+    nameOrigins,
     type Tag,
 } from "@private-stock/core";
 
@@ -50,7 +53,12 @@ import { useTagNames } from "@/lib/api/facets";
 import { useLibraries } from "@/lib/api/libraries";
 import { useTagSuggestions } from "@/lib/api/tags";
 import { facetLabelPlural } from "@/lib/facetLabels";
-import { MEASURE_LABELS, describeGroup, type FilterNames } from "@/lib/filterWords";
+import {
+    MEASURE_LABELS,
+    NAME_ORIGIN_LABELS,
+    describeGroup,
+    type FilterNames,
+} from "@/lib/filterWords";
 import type { LibraryView } from "@/lib/libraryQuery";
 import { advancedGroups, withAdvancedGroups } from "@/lib/tagLogic";
 
@@ -561,7 +569,68 @@ const RowValue: React.FC<RowValueProps> = ({ row, names, onChange, onPicked }) =
                     onChange={(id) => onChange(withRule(row, { t: "root", id }))}
                 />
             );
+        case "nameOrigin":
+            return (
+                <Select
+                    size="sm"
+                    allowDeselect={false}
+                    aria-label="How it was named"
+                    value={rule?.t === "nameOrigin" ? rule.value : "hand"}
+                    data={nameOrigins.map((origin) => ({
+                        value: origin,
+                        label: NAME_ORIGIN_LABELS[origin],
+                    }))}
+                    onChange={(value) =>
+                        value &&
+                        onChange(withRule(row, { t: "nameOrigin", value: value as NameOrigin }))
+                    }
+                />
+            );
+        case "saved":
+            return (
+                <SavedValue
+                    rule={rule?.t === "saved" ? rule : null}
+                    onChange={(next) => onChange(withRule(row, next))}
+                />
+            );
     }
+};
+
+/**
+ * "Saved between two days", both optional but one needed: native date fields, which a phone
+ * draws as its own picker. Cleared to nothing, the row has no rule and is left out on apply.
+ */
+const SavedValue: React.FC<{
+    rule: Extract<FilterRule, { t: "saved" }> | null;
+    onChange: (rule: FilterRule | null) => void;
+}> = ({ rule, onChange }) => {
+    const set = (end: "from" | "to", value: string): void => {
+        const next = { from: rule?.from, to: rule?.to, [end]: value || undefined };
+
+        onChange(next.from || next.to ? { t: "saved", ...next } : null);
+    };
+
+    return (
+        <Group gap="xs" wrap="wrap">
+            <TextInput
+                type="date"
+                size="sm"
+                aria-label="Saved from"
+                value={rule?.from ?? ""}
+                onChange={(event) => set("from", event.currentTarget.value)}
+            />
+            <Text size="sm" c="dimmed">
+                to
+            </Text>
+            <TextInput
+                type="date"
+                size="sm"
+                aria-label="Saved until"
+                value={rule?.to ?? ""}
+                onChange={(event) => set("to", event.currentTarget.value)}
+            />
+        </Group>
+    );
 };
 
 const FAVORITES = "__favorites";

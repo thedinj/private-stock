@@ -12215,6 +12215,59 @@ A card unfolded with "See all" **stays unfolded for the tab** (`sessionStorage`,
 folded again -- and the page so much shorter that Back's scroll restore lost the place. Not
 unfolded by default: the wall is meant to be read at a glance first.
 
+### At a glance (2026-12-09)
+
+The wall was lists and plain bars; asked for "broader analytics, percentages" and something to
+look at, a round of eighteen clickable chart mockups was offered and eleven were kept. They sit
+in a band of their own between the headline and the wall (`InsightCharts.tsx`), drawn as plain
+SVG and HTML from the snapshot -- no chart library: Mantine has none that draws a ring, a waffle,
+a treemap, a network or a calendar, and CLAUDE.md allows no second component library. Every mark
+that counts a set opens it, as on the wall.
+
+- **Coverage rings** -- with a performer, rated, watched, with a keyword, of the videos -- replace
+  the Coverage card. Each ring's gap opens what is missing.
+- **Where names come from**: how each video came by its first performer tag (`MediaTag.source`
+  of the earliest the person can see): by hand, by a face match, from a name on screen, from the
+  file's name or metadata; then "named, not tagged" (a mention it was not refused for, and no
+  performer) and nobody. **First, by when it was written**, so one video has one answer and the
+  slices add up; a face match a person later agreed with keeps `ai` on its row and counts for the
+  face, which is the question the chart asks -- how much the matching saves.
+- **Each library, how organised**: a 100% bar per library -- tagged, named only, nothing.
+- **The taste funnel**: the room's videos, opened, rated, 4-5★, hearted, clipped. Widths are
+  shares of the room, not of the step before: the steps do not nest (a video can be rated unseen).
+- **Where the disk goes**: a waffle of a hundred squares, the room's bytes by rating. **The 1-2★
+  bytes are folded into the 3★ for anyone who may not delete**, as the cull's size is hidden from
+  them everywhere else (`insightService`).
+- **Keywords against your average** replaces the two keyword cards: one diverging lollipop chart
+  around the person's mean, the same entries and links.
+- **Taste quadrant**: a performer with 5+ videos and 3+ rated is a dot, across by videos (log),
+  up by share at 4-5★. Split at the middle count and the person's own share, which names the
+  corners hidden gems, core, overstock and shrug. A dot is tapped to be named rather than opened
+  -- on a phone a tap is the only hover -- and a corner lists its performers, which open.
+- **Rating fingerprints**: each performer's 1-5★ histogram as a row of five bars, favourites
+  first, each bar opening those videos. A U shape is "hit and miss" without a rule to say so.
+- **Treemap**: the 30 performers with the most videos, "everyone else" and "no performer", coloured
+  by `tasteBand` -- the smoothed average a quarter star above or below the person's mean.
+- **Co-star network**: up to 40 performers joined by pairs sharing 2+ videos, stars' pairs first.
+  **Laid out by the worker** (`coStarNetwork`, a deterministic force layout stored as x/y), so the
+  page draws and the picture does not move between passes. Hidden on phones: the two pair cards
+  say the same in a list.
+- **Saved, day by day**: a calendar of the videos by the day their file was saved, a year at a
+  time.
+
+**Two Library rules arrived with it**, so the pie's slices and the calendar's days open something:
+`nameOrigin` (the same SQL as the count, `itemFacts.ts`) and `saved`, a day range on the file's
+date. They are group rules rather than flat filters -- the Advanced editor round-trips them and the
+chips name them; "How it was named" is offered in its picker, "Saved" only kept, like `kind`. A
+clip or capture answers neither.
+
+The snapshot carries `performerFigures` (the 400 performers with most videos and their 1-5★
+counts, one list for the quadrant, fingerprints and treemap) and `network`; hearts on both are
+read again on every page read, as on the lists. Turned down in the same round: an organising
+burndown (needs history), rating drift by month, length by orientation, a reclaimable-space
+gauge, "will it play here", a year-in-review deck, and a viewing heatmap (needs the play log
+rejected below).
+
 ### Worked out while nobody is here
 
 The figures cross every rating and every tag of a room, which on the NAS's disk is the expensive

@@ -7,6 +7,7 @@ import {
 } from "@private-stock/core";
 
 import { db } from "../db.js";
+import { SAVED_AT_MS, nameOriginSql, namedOnlySql } from "./itemFacts.js";
 import { MEDIA_VISIBLE, type TagViewer, VISIBLE_TO_VIEWER } from "./tagRepo.js";
 import { WATCHED } from "./userMediaRepo.js";
 
@@ -96,6 +97,9 @@ export const tagStats = (viewer: InsightViewer, domain: string): TagStatRow[] =>
                     coalesce(sum(CASE WHEN m."kind" = 'video' THEN um."rating" END), 0)
                         AS "ratingSum",
                     ${videoSum(`um."rating" <= 2`)} AS "ratedLow",
+                    ${videoSum(`um."rating" = 1`)} AS "rated1",
+                    ${videoSum(`um."rating" = 2`)} AS "rated2",
+                    ${videoSum(`um."rating" = 3`)} AS "rated3",
                     sum(m."kind" = 'video' AND NOT ${WATCHED}) AS "unwatched",
                     ${videoSum(`um."rating" = 5`)} AS "rated5",
                     ${videoSum(`um."rating" = 4`)} AS "rated4",
@@ -138,20 +142,6 @@ export interface InsightThresholds {
     lovedUnseenDays: number;
 }
 
-/**
- * When an item's file was saved: the earliest modified time of its original files, in epoch
- * milliseconds (`MediaFile.mtime`). Companions -- subtitles and the like -- are left out, being
- * saved on their own schedule.
- *
- * What "when it came into the library" means here, rather than `Media.addedAt`: the first scan
- * catalogued nearly everything in one month (2026-09), so the date added describes the scan,
- * not the library. A file's own date survives that. It moves if the file is re-saved or copied
- * without its times, which the production library shows no sign of in bulk.
- */
-const SAVED_AT_MS = `(SELECT min(f."mtime") FROM "MediaFileLink" fl
-                        JOIN "MediaFile" f ON f."id" = fl."fileId"
-                       WHERE fl."mediaId" = m."id" AND fl."role" = 'original')`;
-
 /** Saved longer ago than `:neverOpenedDays`, by its file's date. */
 const SAVED_BEFORE_NEVER_OPENED = `${SAVED_AT_MS}
     < (unixepoch('now') - :neverOpenedDays * 86400) * 1000`;
@@ -177,6 +167,10 @@ export interface InventoryGroupRow {
     rating5: number;
     watched: number;
     withPerformer: number;
+    withKeyword: number;
+    namedOnly: number;
+    hearted: number;
+    clipped: number;
     watchedOftenUnrated: number;
     neverOpened: number;
     lovedUnseen: number;
@@ -184,6 +178,9 @@ export interface InventoryGroupRow {
     unwatchedBytes: number;
     cullItems: number;
     cullBytes: number;
+    midBytes: number;
+    highBytes: number;
+    unratedBytes: number;
 }
 
 /**
@@ -221,6 +218,16 @@ export const inventoryGroups = (
                                  WHERE pmt."mediaId" = m."id"
                                    AND (pmt."userId" IS NULL OR pmt."userId" = :viewer)))
                         AS "withPerformer",
+                    sum(EXISTS (SELECT 1 FROM "MediaTag" kmt
+                                  JOIN "Tag" kt ON kt."id" = kmt."tagId" AND kt."kind" = 'tag'
+                                 WHERE kmt."mediaId" = m."id"
+                                   AND (kmt."userId" IS NULL OR kmt."userId" = :viewer)))
+                        AS "withKeyword",
+                    sum(${namedOnlySql("viewer")}) AS "namedOnly",
+                    coalesce(sum(um."favorite" IS NOT NULL), 0) AS "hearted",
+                    sum(EXISTS (SELECT 1 FROM "Clip" c
+                                 WHERE c."mediaId" = m."id" AND c."userId" = :viewer))
+                        AS "clipped",
                     coalesce(sum(um."viewCount" >= :watchedOften AND um."rating" IS NULL), 0)
                         AS "watchedOftenUnrated",
                     sum(NOT ${WATCHED} AND ${SAVED_BEFORE_NEVER_OPENED}) AS "neverOpened",
@@ -230,7 +237,13 @@ export const inventoryGroups = (
                         AS "unwatchedBytes",
                     coalesce(sum(um."rating" <= 2), 0) AS "cullItems",
                     coalesce(sum(CASE WHEN um."rating" <= 2 THEN m."listSize" END), 0)
-                        AS "cullBytes"
+                        AS "cullBytes",
+                    coalesce(sum(CASE WHEN um."rating" = 3 THEN m."listSize" END), 0)
+                        AS "midBytes",
+                    coalesce(sum(CASE WHEN um."rating" >= 4 THEN m."listSize" END), 0)
+                        AS "highBytes",
+                    coalesce(sum(CASE WHEN um."rating" IS NULL THEN m."listSize" END), 0)
+                        AS "unratedBytes"
                FROM ${MEDIA_VISIBLE}
                LEFT JOIN "UserMedia" um ON um."userId" = :viewer AND um."mediaId" = m."id"
               WHERE ${VISIBLE_TO_VIEWER}
@@ -346,6 +359,44 @@ export const savedByMonth = (viewer: InsightViewer): { key: string; count: numbe
                       WHERE ${VISIBLE_TO_VIEWER})
               WHERE "key" IS NOT NULL
               GROUP BY 1 ORDER BY 1`
+        )
+        .all(viewerParams(viewer)) as { key: string; count: number }[];
+};
+
+/**
+ * Videos per day their file was saved (`SAVED_AT_MS`, as a UTC day), oldest first: the calendar.
+ * Videos only, as every set Insights opens (§14i).
+ */
+export const savedByDay = (viewer: InsightViewer): { key: string; count: number }[] => {
+    if (viewer.rootIds.length === 0) return [];
+
+    return db
+        .prepare(
+            `SELECT "key", count(*) AS "count"
+               FROM (SELECT strftime('%Y-%m-%d', ${SAVED_AT_MS} / 1000, 'unixepoch') AS "key"
+                       FROM ${MEDIA_VISIBLE}
+                      WHERE ${VISIBLE_TO_VIEWER} AND m."kind" = 'video')
+              WHERE "key" IS NOT NULL
+              GROUP BY 1 ORDER BY 1`
+        )
+        .all(viewerParams(viewer)) as { key: string; count: number }[];
+};
+
+/**
+ * Videos with a performer, by how they came by them (`nameOriginSql`): the rest of "Where names
+ * come from". `namedOnly` is counted with the inventory, per library.
+ */
+export const nameOrigins = (viewer: InsightViewer): { key: string; count: number }[] => {
+    if (viewer.rootIds.length === 0) return [];
+
+    return db
+        .prepare(
+            `SELECT "key", count(*) AS "count"
+               FROM (SELECT ${nameOriginSql("viewer")} AS "key"
+                       FROM ${MEDIA_VISIBLE}
+                      WHERE ${VISIBLE_TO_VIEWER} AND m."kind" = 'video')
+              WHERE "key" IS NOT NULL
+              GROUP BY 1`
         )
         .all(viewerParams(viewer)) as { key: string; count: number }[];
 };

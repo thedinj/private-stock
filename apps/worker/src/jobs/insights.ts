@@ -12,11 +12,13 @@ import {
     type InsightPairStat,
     type InsightSnapshot,
     type InsightTagStat,
+    coStarNetwork,
     hasScope,
     frequentPairs,
     insightItemListKinds,
     keywordInsightLists,
     pairInsights,
+    performerFigures,
     starPerformers,
     parseDomain,
     tagInsightLists,
@@ -60,6 +62,9 @@ const SUMMED = [
     "rated",
     "ratingSum",
     "ratedLow",
+    "rated1",
+    "rated2",
+    "rated3",
     "unwatched",
     "rated5",
     "rated4",
@@ -194,24 +199,51 @@ const sumByKey = (rows: { key: string; count: number }[]): { key: string; count:
         .map(([key, count]) => ({ key, count }));
 };
 
+/** What the inventory reads besides the grouped pass, each a count per key. */
+export interface InventoryCounts {
+    savedByMonth: { key: string; count: number }[];
+    savedByDay: { key: string; count: number }[];
+    recordedByYear: { key: string; count: number }[];
+    /** Videos by `NameOrigin`, `namedOnly` aside (that one is in the groups). */
+    nameOrigins: { key: string; count: number }[];
+}
+
 /** The inventory from the grouped pass. Exported for its test. */
 export const inventoryOf = (
     groups: InventoryGroupRow[],
     labels: Map<string, string>,
-    saved: { key: string; count: number }[],
-    recorded: { key: string; count: number }[],
+    counts: InventoryCounts,
     own: { clips: number; captures: number }
 ): InsightInventory => {
     const videos = groups.filter((group) => group.kind === "video");
-    const libraries = new Map<string, { items: number; bytes: number }>();
+    const libraries = new Map<
+        string,
+        { items: number; bytes: number; videos: number; withPerformer: number; namedOnly: number }
+    >();
 
     for (const group of groups) {
-        const library = libraries.get(group.rootId) ?? { items: 0, bytes: 0 };
+        const library = libraries.get(group.rootId) ?? {
+            items: 0,
+            bytes: 0,
+            videos: 0,
+            withPerformer: 0,
+            namedOnly: 0,
+        };
 
         library.items += group.items;
         library.bytes += group.bytes;
+
+        // Organising, like every set Insights opens, is counted over videos (§14i).
+        if (group.kind === "video") {
+            library.videos += group.items;
+            library.withPerformer += group.withPerformer;
+            library.namedOnly += group.namedOnly;
+        }
+
         libraries.set(group.rootId, library);
     }
+
+    const origins = new Map(sumByKey(counts.nameOrigins).map((row) => [row.key, row.count]));
 
     return {
         videos: sum(videos, "items"),
@@ -248,9 +280,30 @@ export const inventoryOf = (
             ),
             watched: sum(videos, "watched"),
             withPerformer: sum(videos, "withPerformer"),
+            withKeyword: sum(videos, "withKeyword"),
+            hearted: sum(videos, "hearted"),
+            clipped: sum(videos, "clipped"),
         },
-        savedByMonth: sumByKey(saved),
-        recordedByYear: sumByKey(recorded),
+        nameOrigins: {
+            hand: origins.get("hand") ?? 0,
+            face: origins.get("face") ?? 0,
+            onScreen: origins.get("onScreen") ?? 0,
+            filename: origins.get("filename") ?? 0,
+            namedOnly: sum(videos, "namedOnly"),
+        },
+        diskByRating: {
+            low: sum(videos, "cullBytes"),
+            mid: sum(videos, "midBytes"),
+            high: sum(videos, "highBytes"),
+            unrated: sum(videos, "unratedBytes"),
+            photos: sum(
+                groups.filter((group) => group.kind !== "video"),
+                "bytes"
+            ),
+        },
+        savedByMonth: sumByKey(counts.savedByMonth),
+        savedByDay: sumByKey(counts.savedByDay),
+        recordedByYear: sumByKey(counts.recordedByYear),
     };
 };
 
@@ -297,8 +350,12 @@ const snapshotFor = async (
     since: number
 ): Promise<{ snapshot: InsightSnapshot; since: number }> => {
     const groups: InventoryGroupRow[] = [];
-    const saved: { key: string; count: number }[] = [];
-    const recorded: { key: string; count: number }[] = [];
+    const counts: InventoryCounts = {
+        savedByMonth: [],
+        savedByDay: [],
+        recordedByYear: [],
+        nameOrigins: [],
+    };
     const tagParts: insightRepo.TagStatRow[][] = [];
     const pairParts: InsightPairStat[][] = [];
     const keywordParts: InsightKeywordStat[][] = [];
@@ -313,9 +370,13 @@ const snapshotFor = async (
 
         groups.push(...insightRepo.inventoryGroups(one, THRESHOLDS));
         since = await breathe(since);
-        saved.push(...insightRepo.savedByMonth(one));
+        counts.savedByMonth.push(...insightRepo.savedByMonth(one));
         since = await breathe(since);
-        recorded.push(...insightRepo.recordedByYear(one));
+        counts.savedByDay.push(...insightRepo.savedByDay(one));
+        since = await breathe(since);
+        counts.recordedByYear.push(...insightRepo.recordedByYear(one));
+        since = await breathe(since);
+        counts.nameOrigins.push(...insightRepo.nameOrigins(one));
 
         const own = insightRepo.ownWork(one);
 
@@ -340,7 +401,7 @@ const snapshotFor = async (
         }
     }
 
-    const inventory = inventoryOf(groups, labels, saved, recorded, { clips, captures });
+    const inventory = inventoryOf(groups, labels, counts, { clips, captures });
     const mean = meanRating(inventory.ratings);
     const now = new Date();
     const performers = sumTagStats(tagParts, insightRepo.untaggedMentions(viewer, domain));
@@ -349,6 +410,7 @@ const snapshotFor = async (
     const videoGroups = groups.filter((group) => group.kind === "video");
     const names = new Map(performers.map((stat) => [stat.tagId, stat.name]));
     const pairs = sumPairs(pairParts);
+    const stars = starPerformers(performers);
     const items = Object.fromEntries(
         insightItemListKinds.map((list): [InsightItemListKind, InsightItemList] => {
             const { count, bytes, descending } = ITEM_COUNTS[list];
@@ -380,8 +442,10 @@ const snapshotFor = async (
                 performer: tagInsightLists(performers, mean, now),
             },
             keywords: keywordInsightLists(sumKeywords(keywordParts), mean),
-            pairs: pairInsights(pairs, names, starPerformers(performers)),
+            pairs: pairInsights(pairs, names, stars),
             frequentPairs: frequentPairs(pairs, names),
+            performerFigures: performerFigures(performers),
+            network: coStarNetwork(pairs, performers, stars),
             items,
             // Videos, like the Library's Videos tab each line opens -- where the tagging and
             // deleting tools are; the All tab is the mixed wall without them (§14i).

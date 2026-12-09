@@ -27,6 +27,10 @@ const group = (patch: Partial<InventoryGroupRow>): InventoryGroupRow => ({
     rating5: 0,
     watched: 0,
     withPerformer: 0,
+    withKeyword: 0,
+    namedOnly: 0,
+    hearted: 0,
+    clipped: 0,
     watchedOftenUnrated: 0,
     neverOpened: 0,
     lovedUnseen: 0,
@@ -34,6 +38,9 @@ const group = (patch: Partial<InventoryGroupRow>): InventoryGroupRow => ({
     unwatchedBytes: 0,
     cullItems: 0,
     cullBytes: 0,
+    midBytes: 0,
+    highBytes: 0,
+    unratedBytes: 0,
     ...patch,
 });
 
@@ -41,8 +48,27 @@ describe("inventoryOf", () => {
     it("sums every breakdown over the groups", () => {
         const inventory = inventoryOf(
             [
-                group({ items: 3, durationMs: 300, bytes: 30, rating5: 2, watched: 1 }),
-                group({ items: 2, codec: "hevc", resolution: "2160", durationMs: 200, rating1: 1 }),
+                group({
+                    items: 3,
+                    durationMs: 300,
+                    bytes: 30,
+                    rating5: 2,
+                    watched: 1,
+                    withPerformer: 2,
+                    withKeyword: 1,
+                    hearted: 1,
+                    clipped: 1,
+                    highBytes: 20,
+                    unratedBytes: 10,
+                }),
+                group({
+                    items: 2,
+                    codec: "hevc",
+                    resolution: "2160",
+                    durationMs: 200,
+                    rating1: 1,
+                    namedOnly: 1,
+                }),
                 group({
                     kind: "image",
                     rootId: "r2",
@@ -57,16 +83,27 @@ describe("inventoryOf", () => {
                 ["r1", "Videos"],
                 ["r2", "Photos"],
             ]),
-            [
-                { key: "2026-11", count: 2 },
-                { key: "2026-10", count: 1 },
-                { key: "2026-11", count: 3 },
-            ],
-            [
-                { key: "2024", count: 2 },
-                { key: "2021", count: 1 },
-                { key: "2024", count: 1 },
-            ],
+            {
+                savedByMonth: [
+                    { key: "2026-11", count: 2 },
+                    { key: "2026-10", count: 1 },
+                    { key: "2026-11", count: 3 },
+                ],
+                savedByDay: [
+                    { key: "2026-11-02", count: 1 },
+                    { key: "2026-11-01", count: 2 },
+                    { key: "2026-11-02", count: 1 },
+                ],
+                recordedByYear: [
+                    { key: "2024", count: 2 },
+                    { key: "2021", count: 1 },
+                    { key: "2024", count: 1 },
+                ],
+                nameOrigins: [
+                    { key: "hand", count: 1 },
+                    { key: "face", count: 1 },
+                ],
+            },
             { clips: 5, captures: 6 }
         );
 
@@ -78,11 +115,41 @@ describe("inventoryOf", () => {
             videoDurationMs: 500,
             bytes: 70,
             ratings: [1, 0, 0, 0, 2],
-            coverage: { rated: 3, watched: 1, withPerformer: 0 },
+            // A photo's performer is not counted: organising figures are the videos'.
+            coverage: {
+                rated: 3,
+                watched: 1,
+                withPerformer: 2,
+                withKeyword: 1,
+                hearted: 1,
+                clipped: 1,
+            },
+            nameOrigins: { hand: 1, face: 1, onScreen: 0, filename: 0, namedOnly: 1 },
+            diskByRating: { low: 0, mid: 0, high: 20, unrated: 10, photos: 40 },
         });
         expect(inventory.libraries).toEqual([
-            { rootId: "r1", label: "Videos", items: 5, bytes: 30 },
-            { rootId: "r2", label: "Photos", items: 4, bytes: 40 },
+            {
+                rootId: "r1",
+                label: "Videos",
+                items: 5,
+                bytes: 30,
+                videos: 5,
+                withPerformer: 2,
+                namedOnly: 1,
+            },
+            {
+                rootId: "r2",
+                label: "Photos",
+                items: 4,
+                bytes: 40,
+                videos: 0,
+                withPerformer: 0,
+                namedOnly: 0,
+            },
+        ]);
+        expect(inventory.savedByDay).toEqual([
+            { key: "2026-11-01", count: 2 },
+            { key: "2026-11-02", count: 2 },
         ]);
         expect(inventory.codecs).toEqual([
             { key: "h264", count: 3 },
@@ -130,6 +197,10 @@ describe("sumTagStats", () => {
         videos,
         rated: 1,
         ratingSum: 4,
+        ratedLow: 0,
+        rated1: 0,
+        rated2: 0,
+        rated3: 1,
         unwatched: 0,
         rated5: 0,
         rated4: 1,

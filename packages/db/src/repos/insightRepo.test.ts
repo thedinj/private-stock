@@ -401,6 +401,108 @@ describe("untaggedMentions", () => {
     });
 });
 
+describe("how videos came by their names", () => {
+    const tagFrom = (mediaId: string, tagId: string, source: string, at: string): void => {
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source", "createdAt")
+             VALUES (?, ?, ?, ?, ?)`
+        ).run(`${mediaId}-${tagId}`, mediaId, tagId, source, at);
+    };
+
+    it("counts each video by the source of its first performer tag", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+        const joan = tagRepo.ensureTag("cellar", "performer", "Joan", null);
+        const keyword = tagRepo.ensureTag("cellar", "tag", "Beach", null);
+
+        for (const id of ["byFace", "byHand", "byFile", "keywordOnly", "photo"]) {
+            item(id, { kind: id === "photo" ? "image" : "video" });
+        }
+
+        // Matched by a face first, agreed with by a person later: the face named it.
+        tagFrom("byFace", jane, "ai", "2026-01-01 00:00:00");
+        tagFrom("byFace", joan, "user", "2026-02-01 00:00:00");
+        tagFrom("byHand", jane, "user", "2026-01-01 00:00:00");
+        tagFrom("byFile", jane, "scraper", "2026-01-01 00:00:00");
+        tagFrom("keywordOnly", keyword, "user", "2026-01-01 00:00:00");
+        tagFrom("photo", jane, "user", "2026-01-01 00:00:00");
+
+        expect(new Map(insightRepo.nameOrigins(VIEWER).map((row) => [row.key, row.count]))).toEqual(
+            new Map([
+                ["face", 1],
+                ["hand", 1],
+                ["filename", 1],
+            ])
+        );
+    });
+
+    it("counts a video only named, not refused, as named only, with the keywords", () => {
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane", null);
+        const keyword = tagRepo.ensureTag("cellar", "tag", "Beach", null);
+
+        for (const id of ["named", "refused", "tagged", "plain"]) {
+            item(id);
+        }
+
+        for (const id of ["named", "refused", "tagged"]) {
+            db.prepare(
+                `INSERT INTO "MediaMention" ("mediaId", "tagId", "field") VALUES (?, ?, 'filename')`
+            ).run(id, jane);
+        }
+
+        tag("tagged", jane);
+        tag("plain", keyword);
+        db.prepare(
+            `INSERT INTO "ItemRefusal" ("mediaId", "tagId", "decidedByUserId")
+             VALUES ('refused', ?, 'u1')`
+        ).run(jane);
+
+        const groups = insightRepo.inventoryGroups(VIEWER, THRESHOLDS);
+        const total = (field: keyof (typeof groups)[number]): number =>
+            groups.reduce((sum, group) => sum + Number(group[field]), 0);
+
+        expect([total("namedOnly"), total("withPerformer"), total("withKeyword")]).toEqual([
+            1, 1, 1,
+        ]);
+    });
+});
+
+describe("the funnel and the disk", () => {
+    it("counts hearts, clips and bytes by rating", () => {
+        item("loved", { bytes: 10 });
+        item("middling", { bytes: 20 });
+        item("unrated", { bytes: 40 });
+        mark("loved", { rating: 5 });
+        mark("middling", { rating: 3 });
+        db.exec(`UPDATE "UserMedia" SET "favorite" = 1 WHERE "mediaId" = 'loved'`);
+        db.prepare(
+            `INSERT INTO "Clip" ("id", "userId", "mediaId", "startMs", "endMs", "updatedAt")
+             VALUES ('c1', 'u1', 'loved', 0, 1000, CURRENT_TIMESTAMP)`
+        ).run();
+
+        const groups = insightRepo.inventoryGroups(VIEWER, THRESHOLDS);
+        const total = (field: keyof (typeof groups)[number]): number =>
+            groups.reduce((sum, group) => sum + Number(group[field]), 0);
+
+        expect([total("hearted"), total("clipped")]).toEqual([1, 1]);
+        expect([total("highBytes"), total("midBytes"), total("unratedBytes")]).toEqual([
+            10, 20, 40,
+        ]);
+    });
+});
+
+describe("savedByDay", () => {
+    it("counts videos by the UTC day their file was saved, photos left out", () => {
+        item("a");
+        item("b");
+        item("photo", { kind: "image" });
+        file("a", "2026-03-02 23:30:00");
+        file("b", "2026-03-02 01:00:00");
+        file("photo", "2026-03-02 01:00:00");
+
+        expect(insightRepo.savedByDay(VIEWER)).toEqual([{ key: "2026-03-02", count: 2 }]);
+    });
+});
+
 describe("snapshots and dismissals", () => {
     it("keeps one snapshot per person per room, replaced whole", () => {
         insightRepo.saveSnapshot("u1", "cellar", "{}");

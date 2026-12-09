@@ -153,8 +153,18 @@ const snapshot = (): InsightSnapshot => ({
         orientations: [],
         codecs: [],
         ratings: [0, 0, 0, 0, 1],
-        coverage: { rated: 1, watched: 1, withPerformer: 1 },
+        coverage: {
+            rated: 1,
+            watched: 1,
+            withPerformer: 1,
+            withKeyword: 0,
+            hearted: 0,
+            clipped: 0,
+        },
+        nameOrigins: { hand: 1, face: 0, onScreen: 0, filename: 0, namedOnly: 0 },
+        diskByRating: { low: 30, mid: 20, high: 40, unrated: 10, photos: 0 },
         savedByMonth: [],
+        savedByDay: [],
         recordedByYear: [],
     },
     tags: { performer: lists([entry("jane"), entry("joan")]) },
@@ -179,6 +189,16 @@ const snapshot = (): InsightSnapshot => ({
             average: 5,
         },
     ],
+    performerFigures: {
+        top: [
+            { tagId: "jane", name: "jane", favorite: false, videos: 4, ratings: [0, 0, 1, 1, 2] },
+        ],
+        totalVideos: 4,
+    },
+    network: {
+        nodes: [{ tagId: "joan", name: "joan", star: true, videos: 4, x: 0.5, y: 0.5 }],
+        edges: [],
+    },
     items: {
         ...(Object.fromEntries(
             insightItemListKinds.map((list) => [list, { count: 0, bytes: 0, mediaIds: [] }])
@@ -256,6 +276,16 @@ describe("getInsights", () => {
         ]);
     });
 
+    it("reads the hearts again for the performers the charts draw", () => {
+        favorites.add("jane");
+        favorites.add("joan");
+
+        const insights = getInsights(auth()).insights;
+
+        expect(insights?.performerFigures.top[0]?.favorite).toBe(true);
+        expect(insights?.network.nodes[0]?.favorite).toBe(true);
+    });
+
     it("puts pictures to both halves of a pair", () => {
         const pair = getInsights(auth()).insights?.pairs[0];
 
@@ -288,6 +318,14 @@ describe("getInsights", () => {
             null,
             { dupeGroups: 2, trashItems: 1, trashBytes: 10 },
         ]);
+    });
+
+    it("folds the 1-2★ bytes into the 3★ on the waffle for someone who may not delete", () => {
+        const plain = getInsights(auth()).insights?.inventory.diskByRating;
+        const deleter = getInsights(auth(["delete"])).insights?.inventory.diskByRating;
+
+        expect([plain?.low, plain?.mid]).toEqual([null, 50]);
+        expect([deleter?.low, deleter?.mid]).toEqual([30, 20]);
     });
 });
 

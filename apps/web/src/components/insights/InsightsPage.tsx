@@ -12,7 +12,6 @@ import {
     Group,
     Menu,
     Modal,
-    Paper,
     Progress,
     SimpleGrid,
     Stack,
@@ -31,7 +30,6 @@ import {
     INSIGHT_HIT_MISS_MIN_RATED,
     INSIGHT_HIT_MISS_SHARE,
     INSIGHT_HOT_POINTS,
-    INSIGHT_KEYWORD_MIN_RATED,
     INSIGHT_LOW_SCORE,
     INSIGHT_MAYBE_FAVORITE_MIN,
     INSIGHT_MIN_RATED,
@@ -43,7 +41,6 @@ import {
     type InsightDismissedRow,
     type InsightItemListKind,
     type InsightItemStrip,
-    type InsightKeywordEntry,
     type InsightListKind,
     type InsightPairRow,
     type InsightTagRow,
@@ -51,6 +48,16 @@ import {
 } from "@private-stock/core";
 
 import { FavoriteToggle } from "@/components/FavoriteToggle";
+import { AtAGlance } from "@/components/insights/InsightCharts";
+import {
+    Card,
+    Unfolding,
+    averageRating,
+    number,
+    percent,
+    stars,
+    videos,
+} from "@/components/insights/InsightPieces";
 import { ShelfTiles } from "@/components/library/LibraryRoom";
 import { MoreGlyph } from "@/components/media/Glyph";
 import { TagPeek } from "@/components/tags/TagPeek";
@@ -58,7 +65,6 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
-import { roomKey } from "@/lib/activeDomain";
 import {
     useBringBackInsight,
     useDismissInsight,
@@ -67,7 +73,7 @@ import {
 } from "@/lib/api/insights";
 import { useTagFavorite } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
-import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { facetLabelPlural } from "@/lib/facetLabels";
 import { untaggedMentionsHref } from "@/lib/libraryQuery";
 import { since } from "@/lib/since";
 
@@ -85,10 +91,6 @@ import classes from "./InsightsPage.module.scss";
  * Nothing here is computed on the page: it draws the snapshot the worker wrote while the site
  * was quiet, and says how old it is.
  */
-
-const SHOWN = 5;
-
-const number = (value: number): string => value.toLocaleString();
 
 /** A runtime: minutes under an hour, a decimal under ten hours, whole hours above. */
 const hours = (ms: number): string => {
@@ -134,19 +136,6 @@ const backToBack = (ms: number): string => {
     );
 };
 
-/** The plain average of the person's ratings, from the histogram (1★ first). */
-const averageRating = (ratings: number[]): number | null => {
-    const rated = ratings.reduce((sum, n) => sum + n, 0);
-
-    return rated === 0 ? null : ratings.reduce((sum, n, i) => sum + n * (i + 1), 0) / rated;
-};
-
-const percent = (part: number, whole: number): string =>
-    whole === 0 ? "—" : `${Math.round((part / whole) * 100)}%`;
-
-const stars = (average: number | null): string =>
-    average === null ? "—" : `${average.toFixed(1)}★`;
-
 /** "3 h ago", "2 days ago": how old a time is, roughly, which is all a page like this needs. */
 const ago = (iso: string, now = Date.now()): string => {
     const minutes = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
@@ -157,14 +146,6 @@ const ago = (iso: string, now = Date.now()): string => {
 
     return `${Math.round(minutes / 1440)} days ago`;
 };
-
-/**
- * A Library set of videos: what every list and backlog line counts (§14i). The Videos tab, not
- * All: All is the mixed wall with clips and stills, and has no "Tag all as" or "Tag everything
- * matching" -- the tools these sets are opened for.
- */
-const videos = (query: Record<string, string>): string =>
-    `/?${new URLSearchParams({ view: "grid", kind: "video", ...query }).toString()}`;
 
 /**
  * What put a performer on "beloved" or "hot", as the two things that counted most: "18 at 4–5★ ·
@@ -366,28 +347,6 @@ const ITEM_ORDER: InsightItemListKind[] = [
 
 // --- Pieces -----------------------------------------------------------------------------------
 
-const Card: React.FC<{
-    eyebrow?: string;
-    title: string;
-    rule?: string;
-    children: React.ReactNode;
-}> = ({ eyebrow, title, rule, children }) => (
-    <Paper className={classes.card}>
-        <Stack gap={4} mb="sm">
-            {eyebrow && <span className={classes.eyebrow}>{eyebrow}</span>}
-            <Title order={4} className={classes.cardTitle}>
-                {title}
-            </Title>
-            {rule && (
-                <Text size="xs" c="dimmed">
-                    {rule}
-                </Text>
-            )}
-        </Stack>
-        {children}
-    </Paper>
-);
-
 const Heart: React.FC<{ tagId: string; name: string; stored: boolean }> = ({
     tagId,
     name,
@@ -512,78 +471,6 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
     );
 };
 
-const UNFOLDED_KEY = "ps:insightsUnfolded";
-
-/**
- * The cards left unfolded, kept for the tab (§14i).
- *
- * Each card works by leaving the page -- a Find untagged, a performer's videos -- and the page
- * unmounted with every card folded again: coming back found the card shut and, with the page
- * that much shorter, Back's scroll restore had nowhere to put you. Kept in `sessionStorage` per
- * room, like the library's selection, so a card stays as it was left until "Show fewer", and the
- * page comes back the height it was.
- */
-const readUnfolded = (): string[] => {
-    try {
-        const parsed: unknown = JSON.parse(sessionStorage.getItem(roomKey(UNFOLDED_KEY)) ?? "[]");
-
-        return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
-    } catch {
-        return [];
-    }
-};
-
-const writeUnfolded = (id: string, open: boolean): void => {
-    const others = readUnfolded().filter((other) => other !== id);
-
-    try {
-        sessionStorage.setItem(
-            roomKey(UNFOLDED_KEY),
-            JSON.stringify(open ? [...others, id] : others)
-        );
-    } catch {
-        // Storage full or refused: the card still unfolds, it just will not be remembered.
-    }
-};
-
-/** The first few rows, and "See all" to unfold the rest in place, remembered per card. */
-const Unfolding = <T,>({
-    id,
-    rows,
-    render,
-}: {
-    id: string;
-    rows: T[];
-    render: (row: T) => React.ReactNode;
-}): React.ReactElement => {
-    // Read as the card first renders, which is after the insights have loaded on the client,
-    // so the page is drawn at its full height in one go for the scroll restore to land on.
-    const [all, setAll] = useState(
-        () => typeof window !== "undefined" && readUnfolded().includes(id)
-    );
-    const shown = all ? rows : rows.slice(0, SHOWN);
-
-    return (
-        <Stack gap={2}>
-            {shown.map(render)}
-            {rows.length > SHOWN && (
-                <Button
-                    variant="subtle"
-                    size="compact-sm"
-                    color="brass"
-                    className={classes.more}
-                    onClick={() => {
-                        writeUnfolded(id, !all);
-                        setAll(!all);
-                    }}
-                >
-                    {all ? "Show fewer" : `See all ${rows.length}`}
-                </Button>
-            )}
-        </Stack>
-    );
-};
-
 const TagCards: React.FC<{ view: InsightsView }> = ({ view }) => (
     <>
         {LIST_ORDER.filter((list) => view.tags.performer[list].length > 0).map((list) => (
@@ -648,62 +535,6 @@ const ratedPairFigure = (pair: InsightPairRow): string =>
 
 const frequentPairFigure = (pair: InsightPairRow): string =>
     `${number(pair.videos)} together · ${number(pair.rated)} rated`;
-
-/** A keyword's row: its name opens its videos at the end of the scale the card is about. */
-const KeywordRow: React.FC<{ row: InsightKeywordEntry; above: boolean }> = ({ row, above }) => (
-    <Group gap="sm" wrap="nowrap" className={classes.row}>
-        <TagPeek tagId={row.tagId}>
-            <Anchor
-                component={Link}
-                prefetch={false}
-                href={videos(
-                    above
-                        ? { tags: row.tagId, minRating: "4" }
-                        : { tags: row.tagId, maxRating: "2" }
-                )}
-                className={classes.name}
-            >
-                {row.name}
-            </Anchor>
-        </TagPeek>
-        <Text size="sm" c="dimmed" className={classes.figure}>
-            {stars(row.average)} · {number(row.rated)} rated
-        </Text>
-    </Group>
-);
-
-const KeywordCards: React.FC<{ view: InsightsView }> = ({ view }) => {
-    const mean = averageRating(view.inventory.ratings);
-    const rule = (side: string): string =>
-        `At least ${INSIGHT_KEYWORD_MIN_RATED} rated, ${side} your average of ${stars(mean)}. Opens their ${side === "above" ? "4–5★" : "1–2★"} videos`;
-
-    return (
-        <>
-            {(["above", "below"] as const)
-                .filter((side) => view.keywords[side].length > 0)
-                .map((side) => (
-                    <Card
-                        key={side}
-                        eyebrow={facetLabelPlural("tag")}
-                        title={
-                            side === "above"
-                                ? "Rated above your average"
-                                : "Rated below your average"
-                        }
-                        rule={rule(side)}
-                    >
-                        <Unfolding
-                            id={`keywords-${side}`}
-                            rows={view.keywords[side]}
-                            render={(row) => (
-                                <KeywordRow key={row.tagId} row={row} above={side === "above"} />
-                            )}
-                        />
-                    </Card>
-                ))}
-        </>
-    );
-};
 
 const ItemCard: React.FC<{ list: InsightItemListKind; strip: InsightItemStrip }> = ({
     list,
@@ -884,19 +715,6 @@ const Figures: React.FC<{ view: InsightsView }> = ({ view }) => {
                         label: `${star}★`,
                         count: inventory.ratings[star - 1] ?? 0,
                     }))}
-                />
-            </Card>
-            <Card title="Coverage" rule="Videos">
-                <Bars
-                    rows={[
-                        { label: "Rated", count: inventory.coverage.rated },
-                        { label: "Watched", count: inventory.coverage.watched },
-                        {
-                            label: `With a ${facetLabel("performer").toLowerCase()}`,
-                            count: inventory.coverage.withPerformer,
-                        },
-                        { label: "All videos", count: inventory.videos },
-                    ]}
                 />
             </Card>
             <Card title="Resolution" rule="Videos">
@@ -1168,6 +986,8 @@ export const InsightsPage: React.FC = () => {
                 <>
                     <Headline view={view} />
 
+                    <AtAGlance view={view} />
+
                     <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
                         <TagCards view={view} />
                         {view.pairs.length > 0 && (
@@ -1208,7 +1028,6 @@ export const InsightsPage: React.FC = () => {
                                 />
                             </Card>
                         )}
-                        <KeywordCards view={view} />
                         <BacklogCard view={view} />
                     </SimpleGrid>
 
