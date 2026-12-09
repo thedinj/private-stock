@@ -137,6 +137,16 @@ const InfoIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
     </svg>
 );
 
+/**
+ * Whether a menu, a list of suggestions or a dialog is on screen, so that Escape is closing it
+ * rather than leaving the viewer. Shown ones only: Mantine keeps every tag box's list of
+ * suggestions in the page, hidden, so merely finding one says nothing.
+ */
+const popupShowing = (): boolean =>
+    Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"]')).some(
+        (element) => element.getClientRects().length > 0
+    );
+
 const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => {
     const { id } = use(params);
     const router = useRouter();
@@ -869,7 +879,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
              * And with nothing left to leave, Escape leaves the viewer (§14 "Hotkeys"): out of a
              * field, then the clip, then the page, one layer a press. Not from full screen, where
              * the browser takes the press to leave it; not while a menu, a list of suggestions or
-             * the Details drawer is open, which the press is closing; not on a repeat, which would
+             * the Details drawer is showing, which the press is closing; not on a repeat, which would
              * carry a held key on past the layer it was meant to stop at.
              */
             if (
@@ -877,7 +887,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                 !overlayOpen &&
                 !event.defaultPrevented &&
                 !document.fullscreenElement &&
-                !document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')
+                !popupShowing()
             ) {
                 event.preventDefault();
                 if (!event.repeat) backOut();
