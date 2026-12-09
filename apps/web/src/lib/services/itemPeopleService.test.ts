@@ -178,7 +178,14 @@ describe("who is in it", () => {
     });
 
     it("takes the item's tag as settling who somebody is, below Suggestions' line", () => {
-        state.rows = [row("p2", "g1", { matchTagId: "jane", score: 0.37, second: 0.33, byTag: 1 })];
+        state.rows = [
+            row("p2", "g1", {
+                matchTagId: "jane",
+                score: 0.37,
+                second: 0.33,
+                settledTagId: "jane",
+            }),
+        ];
         state.carried = [{ tagId: "jane", kind: "performer", source: "user", private: null }];
 
         const [person] = itemPeople("m1", admin).people;
@@ -188,6 +195,15 @@ describe("who is in it", () => {
             "jane",
             true,
         ]);
+        expect(person!.byApp).toBe(false);
+
+        // Tagged from that very face: said so, rather than asked.
+        state.carried = [{ tagId: "jane", kind: "performer", source: "ai", private: null }];
+        expect(itemPeople("m1", admin).people[0]).toMatchObject({ state: "byTag", byApp: true });
+
+        // The only person, the only performer: not who they look most like, faintly.
+        state.rows = [row("p2", "g1", { matchTagId: "kim", score: 0.2, settledTagId: "jane" })];
+        expect(itemPeople("m1", admin).people[0]!.performer?.id).toBe("jane");
     });
 
     it("shows somebody set aside as set aside, asking nothing", () => {

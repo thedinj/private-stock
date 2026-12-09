@@ -854,7 +854,7 @@ export const SUGGEST_MARGIN = 0.1;
 
 /**
  * Settled by a tag (§5f "Settled by a tag"): somebody whose best match in the whole library is a
- * performer their item is already tagged with, other than by a face, at this much, is taken to be
+ * performer their item is already tagged with, at this much, is taken to be
  * them without being asked. Far under the line that tags: the tag has already narrowed several
  * hundred performers to one or two. Measured 2026-12-06 on people confirmed on items tagged first:
  * 1,305 of 1,308 right; a stranger reaches it for another item's performers 3 times in 1,000.

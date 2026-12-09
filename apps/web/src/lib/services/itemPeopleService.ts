@@ -191,8 +191,9 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
             ];
         }
 
-        // The item is tagged with who they look most like: them, without being asked.
-        const settled = row.byTag === 1 && row.matchTagId ? nameOf(row.matchTagId) : null;
+        // The item is tagged with who they look most like, or with one performer and they are the
+        // only person in it: them, without being asked.
+        const settled = row.settledTagId ? nameOf(row.settledTagId) : null;
 
         if (settled) {
             return [
@@ -201,7 +202,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                     state: "byTag" as const,
                     performer: settled,
                     match: null,
-                    byApp: false,
+                    byApp: carried.get(settled.id)?.source === "ai",
                     tagged: true,
                     inItem: [],
                 },

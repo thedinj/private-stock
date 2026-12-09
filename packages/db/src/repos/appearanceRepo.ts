@@ -1,4 +1,9 @@
-import { TAG_SETTLES_LINE, type MediaKind } from "@private-stock/core";
+import {
+    SUGGEST_LINE,
+    SUGGEST_MARGIN,
+    TAG_SETTLES_LINE,
+    type MediaKind,
+} from "@private-stock/core";
 
 import { db } from "../db.js";
 
@@ -49,25 +54,49 @@ export const sourceFaces = (mediaIds: readonly string[] | null): AppearanceSourc
         )
         .all(...(mediaIds === null ? [] : [JSON.stringify(mediaIds)])) as AppearanceSourceFace[];
 
-/**
- * Settled by a tag (§5f): appearance `a` is taken to be its match, because its item is tagged with
- * them by something other than a face, and nobody has said anything else of it. Read, never
- * written: take the tag off or say "not them" and it is open again, and it is never mistaken for a
- * person's confirmation. An EXISTS, so never null and safe under NOT.
- */
-export const SETTLED_BY_TAG = `EXISTS (
-    SELECT 1 FROM "MediaTag" st
-     WHERE st."mediaId" = a."mediaId" AND st."tagId" = a."matchTagId"
-       AND st."userId" IS NULL AND st."source" <> 'ai'
-       AND a."legible" = 1 AND a."score" >= ${TAG_SETTLES_LINE}
-       AND NOT EXISTS (SELECT 1 FROM "PerformerNoFace" nf WHERE nf."tagId" = a."matchTagId")
+/** Nobody has said who appearance `a` is, nor that it is not `tag`, and `tag` has a face to find. */
+const openAs = (tag: string): string => `
+       NOT EXISTS (SELECT 1 FROM "PerformerNoFace" nf WHERE nf."tagId" = ${tag})
        AND NOT EXISTS (SELECT 1 FROM "Face" f
                         WHERE f."appearanceId" = a."id"
                           AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL
                                OR f."scatteredAt" IS NOT NULL
                                OR EXISTS (SELECT 1 FROM "FaceRefusal" r
-                                           WHERE r."faceId" = f."id" AND r."tagId" = a."matchTagId"
-                                             AND r."how" IS NOT 'inferred'))))`;
+                                           WHERE r."faceId" = f."id" AND r."tagId" = ${tag}
+                                             AND r."how" IS NOT 'inferred')))`;
+
+/**
+ * Settled by a tag (§5f): appearance `a` is taken to be its match, because its item is tagged with
+ * them, however that came about, and nobody has said anything else of it. Read, never written: take
+ * the tag off or say "not them" and it is open again, and it is never mistaken for a person's
+ * confirmation, so a tag a face made cannot become evidence for that face. An EXISTS, so never
+ * null and safe under NOT.
+ */
+export const SETTLED_BY_TAG = `EXISTS (
+    SELECT 1 FROM "MediaTag" st
+     WHERE st."mediaId" = a."mediaId" AND st."tagId" = a."matchTagId"
+       AND st."userId" IS NULL AND a."score" >= ${TAG_SETTLES_LINE}
+       AND ${openAs(`a."matchTagId"`)})`;
+
+/**
+ * The performer appearance `a` is taken to be for want of anybody else (§5f "Settled by a tag",
+ * "One face, one performer"): the only person in an item tagged with one performer, other than by a
+ * face, unless they look clearly like somebody else. Null where it does not say. For the item's
+ * page alone: the performer's Faces tab still offers the item, which is where a reference starts.
+ */
+const ONLY_PERFORMER = `(
+    SELECT st."tagId" FROM "MediaTag" st JOIN "Tag" g ON g."id" = st."tagId" AND g."kind" = 'performer'
+     WHERE st."mediaId" = a."mediaId" AND st."userId" IS NULL AND st."source" <> 'ai'
+       AND NOT EXISTS (SELECT 1 FROM "FaceAppearance" b
+                        WHERE b."mediaId" = a."mediaId" AND b."id" <> a."id")
+       AND NOT EXISTS (SELECT 1 FROM "MediaTag" mt
+                         JOIN "Tag" t ON t."id" = mt."tagId" AND t."kind" = 'performer'
+                        WHERE mt."mediaId" = a."mediaId" AND mt."userId" IS NULL
+                          AND mt."tagId" <> st."tagId")
+       AND NOT (a."matchTagId" IS NOT NULL AND a."matchTagId" <> st."tagId"
+                AND coalesce(a."score", 0) >= ${SUGGEST_LINE}
+                AND coalesce(a."score", 0) - coalesce(a."second", 0) >= ${SUGGEST_MARGIN})
+       AND ${openAs(`st."tagId"`)})`;
 
 /** One appearance as a run made it. */
 export interface NewAppearance {
@@ -774,8 +803,8 @@ export interface ItemPersonRow {
     refusedMatch: 0 | 1;
     /** Whether a face of theirs is set aside ("Not naming them"), as New people reads it. */
     setAside: 0 | 1;
-    /** Whether the item's tag settles that they are their match. */
-    byTag: 0 | 1;
+    /** Who the item's tags settle that they are (§5f "Settled by a tag"), if they do. */
+    settledTagId: string | null;
 }
 
 /** The people in one item (§5f "People in this item"), the most seen first. */
@@ -792,7 +821,8 @@ export const itemPeople = (mediaId: string): ItemPersonRow[] =>
                                AND r."how" IS NOT 'inferred') AS "refusedMatch",
                     EXISTS (SELECT 1 FROM "Face" f
                              WHERE f."appearanceId" = a."id" AND f."skippedAt" IS NOT NULL) AS "setAside",
-                    ${SETTLED_BY_TAG} AS "byTag"
+                    CASE WHEN ${SETTLED_BY_TAG} THEN a."matchTagId" ELSE ${ONLY_PERFORMER} END
+                        AS "settledTagId"
                FROM "FaceAppearance" a
               WHERE a."mediaId" = ?
               ORDER BY a."faceCount" DESC, a."id"`

@@ -2682,8 +2682,7 @@ backs:
 
 **A person on a tagged item is not asked about** (asked by the owner, 2026-12-06: faces were put to
 them on items a name or a hand had already tagged). Somebody whose best match in the whole library
-is a performer their item carries — tagged by hand, file name or OCR, never by a face, which would
-vouch for itself — is taken to be them at `TAG_SETTLES_LINE` 0.35, no margin. Lower than any other
+is a performer their item carries is taken to be them at `TAG_SETTLES_LINE` 0.35, no margin. Lower than any other
 line because the tag has already narrowed some 450 performers to one or two. Measured on 1,308
 people confirmed on items tagged first: 1,305 right. A stranger reaches it for another item's
 performers about 3 times in 1,000. It settles about 1,550 of 2,210 undecided people.
@@ -2697,8 +2696,16 @@ performers about 3 times in 1,000. It settles about 1,550 of 2,210 undecided peo
   confirmed ones (`everyFaceOf`).
 - **Corrected** on the item's card ("Not their face"), or on the Faces tab under **By tag**, every
   one of them with the least alike first. Either is a decision in History, undoable there.
-- **Not the tag alone**: one tag and one face, unmatched, was right 1,030 of 1,046 times, but the
-  extras nobody names leave no verdict to count against it.
+- **However it was tagged, and however small the face** (2026-12-08, asked by the owner: still asked
+  where it was plainly them). A tag a face made did not count, lest the face vouch for itself, so
+  some 1,800 people the app had tagged by were asked about. Nothing here feeds a reference, so there
+  is nothing to vouch for; such a card says "Tagged from their face". Nor need the face be legible: 209 more.
+- **One face, one performer**, from the same day: the only person in an item tagged with one
+  performer, by hand or by name, is them on the item's page though the match is faint or there is no
+  reference to match, unless they look clearly (`SUGGEST_LINE`, `SUGGEST_MARGIN`) like somebody
+  else. 244 people. One tag and one face, unmatched, was right 1,030 of 1,046 times; the
+  extras nobody names leave no verdict to count against it, so it is **the item's page alone**: New
+  people still gathers them, and Their items still offers the item, where a reference starts.
 
 ### How sure
 

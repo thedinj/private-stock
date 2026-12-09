@@ -384,7 +384,7 @@ describe("settled by a tag (§5f)", () => {
     const settled = (): string[] =>
         appearanceRepo.settledPeople("jane", ["root"], 0, 10).rows.map((row) => row.mediaId);
 
-    it("takes somebody to be who their item is tagged with, by name or hand and not by a face", () => {
+    it("takes somebody to be who their item is tagged with, however it was tagged", () => {
         for (const [id, score, source] of [
             ["hand", 0.6, "user"],
             ["text", 0.36, "ocr"],
@@ -395,18 +395,22 @@ describe("settled by a tag (§5f)", () => {
             tagged(id, source);
         }
         person("untagged", "jane", 0.8);
+        person("small", "jane", 0.5, { legible: false });
+        tagged("small", "ocr");
 
         // The least alike first.
-        expect(settled()).toEqual(["text", "hand"]);
+        expect(settled()).toEqual(["text", "small", "hand", "face"]);
         expect(appearanceRepo.unconfirmedItems("jane", ["root"], 0, 10).mediaIds).toEqual([
             "faint",
         ]);
-        expect(appearanceRepo.itemPeople("hand")[0].byTag).toBe(1);
+        expect(appearanceRepo.itemPeople("hand")[0].settledTagId).toBe("jane");
+        expect(appearanceRepo.itemPeople("untagged")[0].settledTagId).toBeNull();
         // Their picture may be chosen from any of those, with nobody confirmed.
         const { faces, total } = faceRepo.everyFaceOf("jane", ["root"], 10, 0);
-        expect(new Set(faces.map((face) => face.mediaId))).toEqual(new Set(["hand", "text"]));
-        expect(total).toBe(4);
-        expect(appearanceRepo.itemPeople("face")[0].byTag).toBe(0);
+        expect(new Set(faces.map((face) => face.mediaId))).toEqual(
+            new Set(["hand", "text", "small", "face"])
+        );
+        expect(total).toBe(8);
     });
 
     it("is open again once the tag goes or somebody says not them", () => {
@@ -422,6 +426,47 @@ describe("settled by a tag (§5f)", () => {
 
         db.prepare(`DELETE FROM "MediaTag" WHERE "mediaId" = 'b'`).run();
         expect(settled()).toEqual([]);
+    });
+
+    it("takes one face on an item of one performer to be them, on its page alone", () => {
+        const who = (id: string) => appearanceRepo.itemPeople(id)[0].settledTagId;
+        const faces = person("a", "kim", 0.39);
+        tagged("a", "filename");
+
+        expect(who("a")).toBe("jane");
+        // Not settled elsewhere: their Faces tab still offers it.
+        expect(settled()).toEqual([]);
+        expect(appearanceRepo.unconfirmedItems("jane", ["root"], 0, 10).mediaIds).toEqual(["a"]);
+
+        // Nobody's match at all; clearly somebody else; tagged only by a face.
+        person("none", "jane", 0, { matchTagId: null, score: null, second: null });
+        tagged("none", "user");
+        expect(who("none")).toBe("jane");
+        person("other", "kim", 0.45);
+        tagged("other", "user");
+        expect(who("other")).toBeNull();
+        person("app", "jane", 0.3);
+        tagged("app", "ai");
+        expect(who("app")).toBeNull();
+
+        // A second performer tagged, or a second person seen, leaves it open.
+        const second = db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source") VALUES ('k', 'none', 'kim', 'user')`
+        );
+        second.run();
+        expect(who("none")).toBeNull();
+        db.prepare(`DELETE FROM "MediaTag" WHERE "id" = 'k'`).run();
+        db.prepare(
+            `INSERT INTO "FaceAppearance" ("id", "mediaId", "faceCount", "bestFaceId") VALUES ('x', 'none', 1, 'x')`
+        ).run();
+        expect(appearanceRepo.itemPeople("none").map((row) => row.settledTagId)).toEqual([
+            null,
+            null,
+        ]);
+
+        // "Not their face", said of it.
+        appearanceRepo.takeBackPerson(faces, faces[0], "jane", "someone");
+        expect(who("a")).toBeNull();
     });
 
     it("is nobody new", () => {
