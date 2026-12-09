@@ -525,3 +525,13 @@ export const listItemHeads = (mediaIds: string[]): ItemHead[] => {
         )
         .all(...mediaIds) as ItemHead[];
 };
+
+/** Strings standing on at least this many findings, one an item, dismissed ones aside (§5d). */
+export const stringsOnItems = (atLeast: number): string[] =>
+    db
+        .prepare(
+            `SELECT "textNorm" FROM "MediaTextString"
+              WHERE -"rowCount" <= -:atLeast AND "rowCount" - "dismissedCount" >= :atLeast`
+        )
+        .pluck()
+        .all({ atLeast }) as string[];

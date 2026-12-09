@@ -6,6 +6,7 @@ import {
     type StageDefinition,
     type StageRow,
     type StageState,
+    type MediaKind,
 } from "@private-stock/core";
 
 import { db } from "../db.js";
@@ -468,6 +469,9 @@ export const requestStage = (
     })();
 };
 
+/** The recipe an outcome should have, by kind: photographs may be read another way (§5d). */
+export type OutdatedRecipe = Record<MediaKind, string>;
+
 /**
  * Outcomes produced under a configuration that has since changed (§5d "What happens when OCR
  * settings change"), counted for the settings page.
@@ -481,7 +485,7 @@ export const requestStage = (
  */
 export const countOutdated = (
     stage: string,
-    recipe: string,
+    recipe: OutdatedRecipe,
     unrecordedAs: string
 ): { items: number; reviewed: number } =>
     db
@@ -494,9 +498,12 @@ export const countOutdated = (
                FROM "MediaStage" s
                JOIN "Media" m ON m."id" = s."mediaId" AND m."listable" = 1
               WHERE s."stage" = ? AND s."state" IN ('done', 'empty')
-                AND COALESCE(s."recipe", ?) != ?`
+                AND COALESCE(s."recipe", ?) != CASE m."kind" WHEN 'image' THEN ? ELSE ? END`
         )
-        .get(stage, unrecordedAs, recipe) as { items: number; reviewed: number };
+        .get(stage, unrecordedAs, recipe.image, recipe.video) as {
+        items: number;
+        reviewed: number;
+    };
 
 /**
  * Queue a batch of out-of-date outcomes to be produced again, continuing after `after`.
@@ -511,7 +518,7 @@ export const countOutdated = (
  */
 export const queueOutdated = (
     stage: StageDefinition,
-    recipe: string,
+    recipe: OutdatedRecipe,
     unrecordedAs: string,
     after: string | null,
     limit: number
@@ -523,12 +530,12 @@ export const queueOutdated = (
                JOIN "Media" m ON m."id" = s."mediaId" AND m."listable" = 1
                JOIN "MediaFileLink" fl ON fl."mediaId" = s."mediaId" AND fl."role" = 'original'
               WHERE s."stage" = ? AND s."state" IN ('done', 'empty')
-                AND COALESCE(s."recipe", ?) != ?
+                AND COALESCE(s."recipe", ?) != CASE m."kind" WHEN 'image' THEN ? ELSE ? END
                 AND s."mediaId" > ?
               ORDER BY s."mediaId"
               LIMIT ?`
         )
-        .all(stage.name, unrecordedAs, recipe, after ?? "", limit + 1) as {
+        .all(stage.name, unrecordedAs, recipe.image, recipe.video, after ?? "", limit + 1) as {
         mediaId: string;
         fileId: string;
     }[];

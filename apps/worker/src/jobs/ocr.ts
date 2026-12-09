@@ -17,6 +17,7 @@ import {
 import { readText } from "../media/readText.js";
 import { resolveSource } from "../media/sourcePath.js";
 import { settledTwin } from "../media/twin.js";
+import { knownText } from "./knownText.js";
 import type { JobRow } from "../queue.js";
 
 /**
@@ -91,7 +92,7 @@ export const runOcr = async (job: JobRow, signal: AbortSignal): Promise<StageOut
     }
 
     const settings = loadOcrSettings();
-    const recipe = ocrRecipe(settings);
+    const recipe = ocrRecipe(settings, media.kind);
     const hasTimeline = media.kind === "video";
 
     /**
@@ -126,6 +127,7 @@ export const runOcr = async (job: JobRow, signal: AbortSignal): Promise<StageOut
         hasTimeline,
         media.durationMs,
         settings,
+        knownText,
         signal
     );
 

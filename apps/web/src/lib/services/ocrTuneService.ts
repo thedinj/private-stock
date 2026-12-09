@@ -99,7 +99,10 @@ const estimateFor = async (
 ): Promise<TuneEstimate> => {
     const config = loadConfig();
     const entries = loadTestSet().filter((entry) => entry.expected.length > 0);
-    const sources = ocrTuneRepo.listSources(entries.map((entry) => entry.mediaId));
+    // Videos: photographs are not read by these settings (§5d "Photographs").
+    const sources = ocrTuneRepo
+        .listSources(entries.map((entry) => entry.mediaId))
+        .filter((source) => source.kind === "video");
     const configs = configsFor(mode, current);
     const grid = samplingGrid();
     let framesToRead = 0;

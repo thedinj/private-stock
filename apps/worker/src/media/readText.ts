@@ -3,7 +3,10 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 
 import {
+    OCR_STILL_PAGE_MODE,
     runReadPlan,
+    stillFindings,
+    type KnownText,
     type OcrSettings,
     type ReadBatch,
     type ReadPlanResult,
@@ -98,13 +101,34 @@ export const readText = async (
     hasTimeline: boolean,
     durationMs: number | null,
     settings: OcrSettings,
+    /** What the library knows, which a photograph's one reading is held up against. */
+    known: () => KnownText,
     signal?: AbortSignal
 ): Promise<ReadPlanResult> => {
     const workDir = await mkdtemp(path.join(tmpdir(), "ps-ocr-"));
 
     try {
-        return await runReadPlan(hasTimeline ? durationMs : null, settings, (positions) =>
-            readFramesAt(sourcePath, hasTimeline, positions, settings, workDir, signal)
+        // A photograph is one frame: no passes, and no second sighting to wait for (§5d
+        // "Photographs").
+        if (!hasTimeline) {
+            const { observations, framesRead } = await readFramesAt(
+                sourcePath,
+                false,
+                [0],
+                { ...settings, psm: OCR_STILL_PAGE_MODE },
+                workDir,
+                signal
+            );
+
+            return {
+                worth:
+                    observations.length > 0 ? stillFindings(observations, known(), settings) : [],
+                framesRead,
+            };
+        }
+
+        return await runReadPlan(durationMs, settings, (positions) =>
+            readFramesAt(sourcePath, true, positions, settings, workDir, signal)
         );
     } finally {
         await rm(workDir, { recursive: true, force: true });

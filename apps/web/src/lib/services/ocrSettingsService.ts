@@ -3,7 +3,7 @@ import {
     OCR_RECIPE_UNRECORDED,
     SETTING_KEYS,
     findStage,
-    ocrRecipe,
+    ocrRecipes,
     ocrSettingsOf,
     ocrSettingsRecordSchema,
     ocrSettingsSchema,
@@ -40,7 +40,7 @@ const loadRecord = (): OcrSettingsRecord => {
 };
 
 const view = (record: OcrSettingsRecord): OcrSettingsView => {
-    const outdated = stageRepo.countOutdated("ocr", ocrRecipe(record), OCR_RECIPE_UNRECORDED);
+    const outdated = stageRepo.countOutdated("ocr", ocrRecipes(record), OCR_RECIPE_UNRECORDED);
 
     return {
         settings: record,
@@ -104,7 +104,7 @@ export const rerunOutdated = (
 
     const result = stageRepo.queueOutdated(
         stage,
-        ocrRecipe(loadRecord()),
+        ocrRecipes(loadRecord()),
         OCR_RECIPE_UNRECORDED,
         input.after,
         input.limit

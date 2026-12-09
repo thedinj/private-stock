@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { MediaKind } from "./domain.js";
 import {
     OCR_BURST_EVERY_MS,
     OCR_BURST_WINDOW_MS,
@@ -105,9 +106,23 @@ export const ocrSettingsOf = ({
     ...settings
 }: OcrSettingsRecord): OcrSettings => settings;
 
-/** The recipe an OCR outcome records: which revision of the settings produced it. */
-export const ocrRecipe = (record: Pick<OcrSettingsRecord, "revision">): string =>
-    `settings-${record.revision}`;
+/** How photographs are read (§5d "Photographs"): change it, and only they are out of date. */
+const STILL_RECIPE = "photo-1";
+
+/**
+ * The recipe an OCR outcome records: which revision of the settings produced it, and for a
+ * photograph, which way of reading photographs.
+ */
+export const ocrRecipe = (
+    record: Pick<OcrSettingsRecord, "revision">,
+    kind: MediaKind = "video"
+): string => `settings-${record.revision}${kind === "image" ? `+${STILL_RECIPE}` : ""}`;
+
+/** Both kinds' recipes, for asking what is out of date. */
+export const ocrRecipes = (record: Pick<OcrSettingsRecord, "revision">) => ({
+    video: ocrRecipe(record, "video"),
+    image: ocrRecipe(record, "image"),
+});
 
 /**
  * What an outcome with no recorded recipe was produced by.

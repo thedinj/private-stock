@@ -3,6 +3,7 @@ import { mediaRepo, ocrTrialRepo } from "@private-stock/db";
 
 import { readText } from "../media/readText.js";
 import { resolveSource } from "../media/sourcePath.js";
+import { knownText } from "./knownText.js";
 import type { JobRow } from "../queue.js";
 
 /**
@@ -50,6 +51,7 @@ export const runOcrTrial = async (job: JobRow, signal: AbortSignal): Promise<voi
                 hasTimeline,
                 media.durationMs,
                 settings,
+                knownText,
                 signal
             );
 

@@ -6,7 +6,12 @@ import { promisify } from "node:util";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { foldForComparison, ocrSettingsSchema } from "@private-stock/core";
+import {
+    buildTagMatcher,
+    foldForComparison,
+    ocrSettingsSchema,
+    type KnownText,
+} from "@private-stock/core";
 
 import { resolveFfmpeg } from "./binaries.js";
 import { readText } from "./readText.js";
@@ -28,6 +33,8 @@ const TEXT = "AURORA";
 const WATERMARK = "watermark.mp4";
 const BLANK = "blank.mp4";
 const DURATION_MS = 12_000;
+const PHOTO = "photo.png";
+const KNOWN: KnownText = { matcher: buildTagMatcher([]), strings: new Set() };
 
 const fontFile = (): string =>
     process.platform === "win32"
@@ -64,6 +71,17 @@ beforeAll(async () => {
         )
     );
     await generate(video(BLANK));
+    await generate([
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=black:s=1280x720",
+        "-vf",
+        `drawtext=fontfile='${fontFile()}':text='${TEXT}':fontcolor=white:fontsize=34:x=900:y=650`,
+        "-frames:v",
+        "1",
+        path.join(workDir, PHOTO),
+    ]);
 }, 180_000);
 
 afterAll(async () => {
@@ -72,7 +90,7 @@ afterAll(async () => {
 
 const defaults = ocrSettingsSchema.parse({});
 const read = (file: string, settings = defaults) =>
-    readText(path.join(workDir, file), true, DURATION_MS, settings);
+    readText(path.join(workDir, file), true, DURATION_MS, settings, () => KNOWN);
 const found = (result: Awaited<ReturnType<typeof read>>): string[] =>
     result.worth.map((finding) => foldForComparison(finding.text));
 
@@ -82,6 +100,19 @@ describe("readText", () => {
 
         expect(found(result)).toContain(foldForComparison(TEXT));
         expect(result.framesRead).toBeGreaterThan(0);
+    }, 120_000);
+
+    it("keeps a watermark in the corner of a photograph, seen once as it can only be", async () => {
+        const result = await readText(
+            path.join(workDir, PHOTO),
+            false,
+            null,
+            defaults,
+            () => KNOWN
+        );
+
+        expect(result.framesRead).toBe(1);
+        expect(found(result)).toEqual([foldForComparison(TEXT)]);
     }, 120_000);
 
     it("stops after the probe when nothing is there", async () => {

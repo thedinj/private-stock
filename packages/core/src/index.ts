@@ -42,6 +42,7 @@ export * from "./sprites.js";
 export * from "./ocr.js";
 export * from "./ocrSettings.js";
 export * from "./ocrRead.js";
+export * from "./ocrStill.js";
 export * from "./ocrTune.js";
 export * from "./ocrTagMatch.js";
 export * from "./schemas/auth.js";

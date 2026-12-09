@@ -77,6 +77,7 @@ describe("OCR settings", () => {
         const stored = ocrSettingsRecordSchema.parse({ revision: 4 });
 
         expect(ocrRecipe(stored)).toBe("settings-4");
+        expect(ocrRecipe(stored, "image")).toBe("settings-4+photo-1");
         expect(ocrRecipe(ocrSettingsRecordSchema.parse({}))).toBe("settings-0");
     });
 });

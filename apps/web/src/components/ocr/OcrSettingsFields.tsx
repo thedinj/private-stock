@@ -129,7 +129,7 @@ export const OcrSettingsFields: React.FC<OcrSettingsFieldsProps> = ({
                 {number(
                     "occurrencesMin",
                     "Minimum frames",
-                    "A string seen in fewer frames is dropped.",
+                    "A string seen in fewer frames is dropped. Videos only: a photo is one frame.",
                     {
                         min: 1,
                         max: 30,

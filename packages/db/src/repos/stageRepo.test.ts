@@ -896,13 +896,29 @@ describe("outcomes produced under older settings", () => {
         expect(stageRepo.find("m1", "ocr")?.recipe).toBe("settings-2");
     });
 
+    const both = (recipe: string) => ({ video: recipe, image: recipe });
+
+    it("holds a photograph to its own recipe", () => {
+        outcome("m1", "empty", "settings-1");
+        outcome("m2", "done", "settings-1");
+        db.prepare(
+            `UPDATE "Media" SET "kind" = CASE "id" WHEN 'm1' THEN 'image' ELSE 'video' END`
+        ).run();
+
+        const recipe = { video: "settings-1", image: "settings-1+photo-1" };
+
+        expect(stageRepo.countOutdated("ocr", recipe, "settings-0").items).toBe(1);
+        expect(stageRepo.queueOutdated(ocr, recipe, "settings-0", null, 10).queued).toBe(1);
+        expect(jobs().map((job) => job.mediaId)).toEqual(["m1"]);
+    });
+
     it("counts settled outcomes from any other revision, or from before revisions", () => {
         outcome("m1", "done", "settings-3");
         outcome("m2", "done", "settings-2");
         outcome("m3", "empty", null);
         outcome("m4", "failed", "settings-1");
 
-        expect(stageRepo.countOutdated("ocr", "settings-3", "settings-0")).toEqual({
+        expect(stageRepo.countOutdated("ocr", both("settings-3"), "settings-0")).toEqual({
             items: 2,
             reviewed: 0,
         });
@@ -913,8 +929,8 @@ describe("outcomes produced under older settings", () => {
         // they arrived, with nothing having changed.
         outcome("m1", "done", null);
 
-        expect(stageRepo.countOutdated("ocr", "settings-0", "settings-0").items).toBe(0);
-        expect(stageRepo.countOutdated("ocr", "settings-1", "settings-0").items).toBe(1);
+        expect(stageRepo.countOutdated("ocr", both("settings-0"), "settings-0").items).toBe(0);
+        expect(stageRepo.countOutdated("ocr", both("settings-1"), "settings-0").items).toBe(1);
     });
 
     it("says how many of them carry text somebody reviewed", () => {
@@ -926,7 +942,7 @@ describe("outcomes produced under older settings", () => {
              VALUES ('t1', 'm2', 'SITE', 'site', 0.9, 3, 0.5, 'confirmed')`
         ).run();
 
-        expect(stageRepo.countOutdated("ocr", "settings-3", "settings-0")).toEqual({
+        expect(stageRepo.countOutdated("ocr", both("settings-3"), "settings-0")).toEqual({
             items: 1,
             reviewed: 1,
         });
@@ -935,8 +951,14 @@ describe("outcomes produced under older settings", () => {
     it("queues them as background work, a batch at a time, without repeating any", () => {
         for (const id of ["m1", "m2", "m3", "m4"]) outcome(id, "done", "settings-1");
 
-        const first = stageRepo.queueOutdated(ocr, "settings-2", "settings-0", null, 3);
-        const second = stageRepo.queueOutdated(ocr, "settings-2", "settings-0", first.next, 3);
+        const first = stageRepo.queueOutdated(ocr, both("settings-2"), "settings-0", null, 3);
+        const second = stageRepo.queueOutdated(
+            ocr,
+            both("settings-2"),
+            "settings-0",
+            first.next,
+            3
+        );
 
         expect(first).toEqual({ queued: 3, next: "m3" });
         expect(second).toEqual({ queued: 1, next: null });
@@ -951,7 +973,9 @@ describe("outcomes produced under older settings", () => {
         );
 
         // Asking again while they are still queued adds nothing.
-        expect(stageRepo.queueOutdated(ocr, "settings-2", "settings-0", null, 10).queued).toBe(0);
+        expect(
+            stageRepo.queueOutdated(ocr, both("settings-2"), "settings-0", null, 10).queued
+        ).toBe(0);
     });
 });
 

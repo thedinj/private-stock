@@ -1104,6 +1104,31 @@ current settings (`OcrTrial`); only where the candidate comes from changed.
   working window (§7c), unlike a per-item request. It queues in batches that can be stopped
   between. Reviewed strings survive, as on every run.
 
+### Photographs
+
+**A photograph is one frame, so nothing in one was ever kept** (found 2026-12-08). A finding needs a
+second frame to have seen it, and of 4,864 photographs read, 3 had any text. Measured on 135 of
+production's, the two-sightings rule off: 49 held a known name or string, or a web address. Each was
+read **mirrored** as well, which makes real text unreadable and so counts what texture yields: one.
+
+What stands in for the second sighting (`stillFindings`, `packages/core/src/ocrStill.ts`), any of:
+
+- **something the library knows**, however faintly read: a performer's or source's name read right,
+  or a string already on `OCR_KNOWN_ITEMS` (5) items; six letters or more;
+- **a web address**;
+- **a word of six or more letters and digits at 0.7**: 32 photographs against 2 mirrored.
+
+Word by word, as a video's text is, so that an accepted pair's rule holds for the same string;
+words of a line are joined only where together they are a known name.
+
+**Read in sparse mode** (`--psm 11`) whatever the settings say: 21 photographs with a known name
+against 13 in the block mode the videos were calibrated to. Sauvola thresholding (14) and 3000 px
+(18) were no better and not built. Width and contrast are the settings'. The tuner leaves
+photographs out; the bench reads them this way on both sides.
+
+Their recipe says so (`settings-1+photo-1`), so that changing how photographs are read leaves
+only them out of date.
+
 ### The test bench
 
 A few nominated videos (at most 20, in a `Setting` row) are each read twice: once under the

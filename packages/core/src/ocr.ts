@@ -27,6 +27,8 @@ export interface TextObservation {
      * grouping anything.
      */
     box: TextBox;
+    /** The line the engine put it in, within its frame: a name is several words of one. */
+    line?: string;
 }
 
 export interface TextBox {

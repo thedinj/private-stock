@@ -24,6 +24,8 @@ const OCR_TIMEOUT_MS = 10 * 60_000;
 interface RawWord {
     /** 1-based, and the index of the image in the batch that produced this word. */
     page: number;
+    /** Block, paragraph and line within the page. */
+    line: string;
     text: string;
     confidence: number;
     left: number;
@@ -59,6 +61,7 @@ const parseTsv = (tsv: string): RawWord[] =>
         )
         .map((columns) => ({
             page: Number(columns[1]),
+            line: columns.slice(2, 5).join("."),
             text: columns[11].trim(),
             confidence: Number(columns[10]) / 100,
             left: Number(columns[6]),
@@ -136,6 +139,7 @@ export const readFrames = async (
         atMs: frames[word.page - 1].atMs,
         text: word.text,
         confidence: word.confidence,
+        line: word.line,
         box: {
             x: word.left,
             y: word.top,

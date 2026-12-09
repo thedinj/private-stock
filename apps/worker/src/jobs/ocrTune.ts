@@ -392,7 +392,8 @@ const loadVideos = (): Video[] => {
         const source = sources.get(entry.mediaId);
         const resolved = source ? resolveSource(source.fileId) : null;
 
-        if (!source || !resolved) {
+        // Photographs are not read by these settings (§5d "Photographs"): nothing to tune.
+        if (!source || !resolved || source.kind !== "video") {
             return [];
         }
 
