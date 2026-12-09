@@ -797,6 +797,18 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     }, [go, id, saveMark, sequence.nextId, showFlash]);
 
     /**
+     * Out of the viewer, the way the link above the stage goes: back to the set it came from,
+     * the stage shrinking into its tile, or Home when it came from nowhere. Escape's last step.
+     */
+    const backOut = useCallback(() => {
+        if (returnTo) {
+            morphOutOfStage(id, () => leaveViewer(returnTo, id, sequenceRef.current.page, router));
+        } else {
+            router.push("/");
+        }
+    }, [id, returnTo, router]);
+
+    /**
      * n and p, not the arrow keys.
      *
      * The player already owns ArrowLeft/ArrowRight for seeking and j/k/l for the transport,
@@ -850,6 +862,25 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             if (event.key === "Escape" && selection !== null && !overlayOpen) {
                 event.preventDefault();
                 setSelection(null);
+                return;
+            }
+
+            /**
+             * And with nothing left to leave, Escape leaves the viewer (§14 "Hotkeys"): out of a
+             * field, then the clip, then the page, one layer a press. Not from full screen, where
+             * the browser takes the press to leave it; not while a menu, a list of suggestions or
+             * the Details drawer is open, which the press is closing; not on a repeat, which would
+             * carry a held key on past the layer it was meant to stop at.
+             */
+            if (
+                event.key === "Escape" &&
+                !overlayOpen &&
+                !event.defaultPrevented &&
+                !document.fullscreenElement &&
+                !document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')
+            ) {
+                event.preventDefault();
+                if (!event.repeat) backOut();
                 return;
             }
 
@@ -952,6 +983,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         return () => document.removeEventListener("keydown", onKeyDown);
     }, [
         go,
+        backOut,
         overlayOpen,
         whoIsThisOpen,
         trashOpen,
@@ -1215,11 +1247,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         w="fit-content"
                         // The stage shrinks back into the tile it came from, when that tile
                         // is on the page we return to (§14, "Motion").
-                        onClick={() =>
-                            morphOutOfStage(id, () =>
-                                leaveViewer(returnTo, id, sequence.page, router)
-                            )
-                        }
+                        onClick={backOut}
                     >
                         ← Back to {returnLabel(returnTo)}
                     </Anchor>

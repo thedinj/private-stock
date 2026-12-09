@@ -9220,7 +9220,7 @@ free.
 | Marking a clip   | `[` in · `]` out, and the clip bar's Name field takes the keys (§14d)                                                                                                                                                                 |
 | Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating (the same number again clears it) · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                 |
 | Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · shift `t` the private keyword box · `r` the note · `Esc` leaves a field                                                                                            |
-| Anywhere         | `/` search · `?` these keys · shift `s` Private screening (§14h)                                                                                                                                                                      |
+| Anywhere         | `/` search · `?` these keys · shift `s` Private screening (§14h) · `Esc`, with nothing else to leave, back to where you came from                                                                                                     |
 
 **One map, every full screen** (2026-12-06). The tasting (§14g) and the showcase (§14f) had grown
 keys of their own that meant other things in the viewer: arrows stepped, the number row rated, `o`
@@ -9243,7 +9243,9 @@ item `[` `]`, a tag and `Enter` to add it, `Enter` on the empty box to save the 
 the item's own boxes, `d`. Every `Esc` has one meaning per press, so none ever has to be undone with
 the pointer. In a clip's tag box the first `Esc` clears a half-typed tag (as a facet box does),
 the next leaves the box with the span kept, and one more -- with no field focused -- drops the span,
-which is the clip bar's Clear. The clip bar has a box per facet -- people, keywords, private
+which is the clip bar's Clear. One more leaves the viewer, as the link above the stage does
+(2026-12-09, asked by the owner) -- not from full screen, where the browser has the press, nor while
+a menu, a list of suggestions or the Details drawer is open, which that press closes. The clip bar has a box per facet -- people, keywords, private
 keywords -- side by side in one input's height, each holding its own chips (2026-11-09; it was one
 box and a facet switch, set before every name, with the chips on a row of their own). `]` puts the
 keys in the first; `Tab` is the next.

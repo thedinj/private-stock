@@ -344,7 +344,10 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Leave full screen; again, close",
         action: "close",
         tip: ["Esc"],
-        modes: ["tasting", "showcase"],
+        modes: EVERYWHERE,
+        doesIn: {
+            viewer: "With nothing else to leave: back to where you came from (full screen first)",
+        },
     },
 
     // One letter per field, by what the field is rather than what the room calls it: w for who,
@@ -362,7 +365,8 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
     },
     {
         group: "fields",
-        presses: ["Escape"],
+        // Shown only: the press is the page's close (above), which a field and a clip take first.
+        presses: [],
         shown: "Esc",
         does: "Leave the field: the keys go back to the player. Again, with a clip marked: drop the clip",
     },
