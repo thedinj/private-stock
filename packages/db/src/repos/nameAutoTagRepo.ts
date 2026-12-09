@@ -8,7 +8,10 @@ import { db } from "../db.js";
  * and the writes are the ordinary tag batch.
  */
 
-const FIELDS = NAME_AUTO_TAG_FIELDS.map((field) => `'${field}'`).join(", ");
+const fieldList = (fields: readonly string[]): string =>
+    fields.map((field) => `'${field}'`).join(", ");
+
+const FIELDS = fieldList(NAME_AUTO_TAG_FIELDS);
 
 /** What the query joins a performer's aliases with: `char(10)`, a newline. */
 const ALIAS_SEPARATOR = String.fromCharCode(10);
@@ -45,9 +48,16 @@ export const candidates = (domain: string | null): NameCandidate[] =>
  * What the rule reads of each performer: their names, how many of their named items a person
  * tagged (`source = 'user'`, so neither faces nor this rule earn it for them), whether any named
  * item was refused for them, and whether one of their names is another tag's in their room.
+ * Earning counts the named items of `fields`: the filename rule's own by default; a name on screen
+ * counts on-screen text too (`NAME_SCREEN_TRUST_FIELDS`). A refusal counts in any field.
  */
-export const performers = (tagIds: readonly string[]): NameAutoTagPerformer[] => {
+export const performers = (
+    tagIds: readonly string[],
+    fields: readonly string[] = NAME_AUTO_TAG_FIELDS
+): NameAutoTagPerformer[] => {
     if (tagIds.length === 0) return [];
+
+    const named = fieldList(fields);
 
     const rows = db
         .prepare(
@@ -64,7 +74,7 @@ export const performers = (tagIds: readonly string[]): NameAutoTagPerformer[] =>
                       WHERE mt."tagId" = t."id" AND mt."source" = 'user'
                         AND EXISTS (SELECT 1 FROM "MediaMention" mm
                                      WHERE mm."mediaId" = mt."mediaId" AND mm."tagId" = t."id"
-                                       AND mm."field" IN (${FIELDS}))) AS "earned",
+                                       AND mm."field" IN (${named}))) AS "earned",
                     EXISTS (SELECT 1 FROM "ItemRefusal" ir
                               JOIN "MediaMention" mm
                                 ON mm."mediaId" = ir."mediaId" AND mm."tagId" = ir."tagId"

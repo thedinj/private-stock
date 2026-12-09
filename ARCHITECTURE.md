@@ -665,6 +665,16 @@ took back is never accepted again by itself (`reopen` stamps `decidedAt` rather 
 About 13 of the 50 pairs accepted in the month before were such; one-word names, most of the rest,
 and misreadings are still asked about.
 
+**A one-word name on screen** (2026-12-09, agreed with the owner). The same switch, the same job,
+now also accepts a pair read right (`exact` or `contains`) whose name is **medium** — one word of 6
+letters or more, or a handle stored glued — once the performer has earned it as the filename rule
+asks: `NAME_EARNED` (3) items naming them that a person tagged with them, here counting on-screen
+text too (`NAME_SCREEN_TRUST_FIELDS`), none refused, and no other tag's name in the room. Measured
+first: 537 such pairs had been accepted by hand (66 exact, 471 inside other text) and none, of any
+kind, ever rejected; after photographs were read (§5d "Photographs") every pair waiting was one of
+these or a misreading, and 17 of the 24 read right passed. Misreadings (`near`) and short names
+are still asked about; Wrong under Tagged for you takes one back as before.
+
 **Why under Names, not Faces** (2026-11-30, first built on Faces › Would tag beside the face
 auto-tagger): a name in a file's name is the same kind of evidence as a name read on screen, and
 neither is a face. Review › OCR became **Review › Names** — To tag (OCR's queue), By name (this

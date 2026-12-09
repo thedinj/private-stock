@@ -134,4 +134,20 @@ describe("performers", () => {
         });
         expect(byId.get(rae)).toMatchObject({ clash: true });
     });
+
+    it("counts items named on screen only when asked to, for a name read on screen", () => {
+        const sola = tagRepo.ensureTag("cellar", "performer", "solazola", null);
+
+        for (const id of ["a", "b", "c"]) {
+            item(id);
+            mention(id, sola, "screen");
+            tag(id, sola);
+        }
+
+        expect(nameAutoTagRepo.performers([sola])[0].earned).toBe(0);
+        expect(
+            nameAutoTagRepo.performers([sola], ["filename", "title", "metadata", "screen"])[0]
+                .earned
+        ).toBe(3);
+    });
 });

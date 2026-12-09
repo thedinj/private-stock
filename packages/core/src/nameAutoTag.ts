@@ -20,8 +20,8 @@ import { normalizeName } from "./domain.js";
  *   tagged by a person, and none refused;
  * - **weak**: one short word ("Chris") -- never.
  *
- * Never on on-screen text alone (OCR has its own review), never a name that is also another tag's
- * name in the room, never on an item refused for them.
+ * Never on on-screen text alone (OCR has its own review) bar `screenNameTags`, never a name that
+ * is also another tag's name in the room, never on an item refused for them.
  */
 
 /** Letters a single-word name needs before it can tag at all. */
@@ -92,13 +92,35 @@ export const nameAutoTags = (facts: NameAutoTagFacts): { tier: NameTier; tags: b
     return { tier, tags: facts.earned >= NAME_EARNED && !facts.refused };
 };
 
+/** Every field a name can be found in, on-screen text included: what a screen name's trust counts. */
+export const NAME_SCREEN_TRUST_FIELDS = ["filename", "title", "metadata", "screen"] as const;
+
 /**
  * Whether on-screen text tags the performer it names without being asked (§5d "A full name on
- * screen"): a full name, alone or inside other text. Not a misreading, nor a one-word name: those
- * are asked about.
+ * screen", "A one-word name on screen"): what was read is their name, alone or inside other text,
+ * and either a full name, or a one-word name of a performer who has earned it -- `NAME_EARNED`
+ * items naming them that a person tagged with them, none refused, and no other tag's name in the
+ * room (`performer`, counted over `NAME_SCREEN_TRUST_FIELDS`). A misreading or a short name is
+ * always asked about.
  */
-export const screenNameTags = (pair: { kind: string; matchedText: string }): boolean =>
-    (pair.kind === "exact" || pair.kind === "contains") && nameTier(pair.matchedText) === "strong";
+export const screenNameTags = (
+    pair: { kind: string; matchedText: string },
+    performer: Pick<NameAutoTagFacts, "earned" | "refused" | "clash"> | undefined
+): boolean => {
+    if (pair.kind !== "exact" && pair.kind !== "contains") return false;
+
+    const tier = nameTier(pair.matchedText);
+
+    if (tier === "strong") return true;
+
+    return (
+        tier === "medium" &&
+        performer !== undefined &&
+        performer.earned >= NAME_EARNED &&
+        !performer.refused &&
+        !performer.clash
+    );
+};
 
 /** One performer as the rule reads them, with who they are. */
 export interface NameAutoTagPerformer extends NameAutoTagFacts {

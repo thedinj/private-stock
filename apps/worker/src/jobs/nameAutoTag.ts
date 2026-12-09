@@ -1,4 +1,5 @@
 import {
+    NAME_SCREEN_TRUST_FIELDS,
     nameAutoTagSettingSchema,
     pickNameAutoTags,
     screenNameTags,
@@ -40,8 +41,9 @@ const tagsChanged = (mediaIds: readonly string[], detail: string): void => {
 };
 
 /**
- * A full name on screen (§5d): where what was read is or holds a performer's full name, accept the
- * pair as a person would, once. From then on it is an ordinary rule: what it tags is under
+ * A name on screen (§5d "A full name on screen", "A one-word name on screen"): where what was read
+ * is or holds a performer's full name -- or the one-word name of a performer who has earned it --
+ * accept the pair as a person would, once. From then on it is an ordinary rule: what it tags is under
  * Tagged for you, and withdrawing it from Rules leaves it to people. Items refused for them are
  * left out. Returns the items tagged.
  */
@@ -49,7 +51,14 @@ const acceptScreenNames = async (byUserId: string): Promise<number> => {
     let since = Date.now();
     let tagged = 0;
 
-    for (const pair of ocrTagMatchRepo.untouchedNames().filter(screenNameTags)) {
+    const untouched = ocrTagMatchRepo.untouchedNames();
+    const trust = new Map(
+        nameAutoTagRepo
+            .performers([...new Set(untouched.map((pair) => pair.tagId))], NAME_SCREEN_TRUST_FIELDS)
+            .map((performer) => [performer.tagId, performer])
+    );
+
+    for (const pair of untouched.filter((p) => screenNameTags(p, trust.get(p.tagId)))) {
         const waiting = ocrTagMatchRepo.pendingMediaIds(pair.id);
         const refused = new Set(ocrTagMatchRepo.refusedOf(pair.tagId, waiting));
         const mediaIds = waiting.filter((id) => !refused.has(id));

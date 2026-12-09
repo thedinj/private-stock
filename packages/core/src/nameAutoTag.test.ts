@@ -11,11 +11,35 @@ import {
 /** §5d "Tagging from a name, by itself": which names may tag without anybody pressing anything. */
 
 describe("screenNameTags", () => {
+    const untrusted = { earned: 0, refused: false, clash: false };
+    const earned = { earned: 3, refused: false, clash: false };
+
     it("takes a full name, alone or inside other text, read right", () => {
-        expect(screenNameTags({ kind: "exact", matchedText: "KATE LYNX" })).toBe(true);
-        expect(screenNameTags({ kind: "contains", matchedText: "KATE LYNX" })).toBe(true);
-        expect(screenNameTags({ kind: "near", matchedText: "KATE LYNX" })).toBe(false);
-        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" })).toBe(false);
+        expect(screenNameTags({ kind: "exact", matchedText: "KATE LYNX" }, untrusted)).toBe(true);
+        expect(screenNameTags({ kind: "contains", matchedText: "KATE LYNX" }, undefined)).toBe(
+            true
+        );
+        expect(screenNameTags({ kind: "near", matchedText: "KATE LYNX" }, earned)).toBe(false);
+    });
+
+    it("takes a one-word name only once the performer has earned it", () => {
+        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, untrusted)).toBe(false);
+        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, undefined)).toBe(false);
+        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, earned)).toBe(true);
+        expect(screenNameTags({ kind: "contains", matchedText: "SOLAZOLA" }, earned)).toBe(true);
+        expect(
+            screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, { ...earned, refused: true })
+        ).toBe(false);
+        expect(
+            screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, { ...earned, clash: true })
+        ).toBe(false);
+    });
+
+    it("never takes a misreading or a short name, however trusted", () => {
+        expect(screenNameTags({ kind: "near", matchedText: "SOLAZOLA" }, earned)).toBe(false);
+        expect(
+            screenNameTags({ kind: "exact", matchedText: "CHRIS" }, { ...earned, earned: 99 })
+        ).toBe(false);
     });
 });
 
