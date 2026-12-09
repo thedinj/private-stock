@@ -102,6 +102,8 @@ describe("inventoryOf", () => {
                 nameOrigins: [
                     { key: "hand", count: 1 },
                     { key: "face", count: 1 },
+                    { key: "faceConfirmed", count: 2 },
+                    { key: "onScreenConfirmed", count: 1 },
                 ],
             },
             { clips: 5, captures: 6 }
@@ -124,7 +126,16 @@ describe("inventoryOf", () => {
                 hearted: 1,
                 clipped: 1,
             },
-            nameOrigins: { hand: 1, face: 1, onScreen: 0, filename: 0, namedOnly: 1 },
+            // A confirmed suggestion counts for what suggested it, and is said apart.
+            nameOrigins: {
+                hand: 1,
+                face: 3,
+                onScreen: 1,
+                filename: 0,
+                namedOnly: 1,
+                faceConfirmed: 2,
+                onScreenConfirmed: 1,
+            },
             diskByRating: { low: 0, mid: 0, high: 20, unrated: 10, photos: 40 },
         });
         expect(inventory.libraries).toEqual([

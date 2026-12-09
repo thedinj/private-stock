@@ -1270,6 +1270,10 @@ export function initializeDatabase(db: Database): void {
         CREATE INDEX IF NOT EXISTS "idx_FaceDecision_tag"
             ON "FaceDecision" ("tagId", "createdAt" DESC) WHERE "tagId" IS NOT NULL;
 
+        -- From a tag batch to the face decision that made it: how a tag was found (§14i).
+        CREATE INDEX IF NOT EXISTS "idx_FaceDecision_tagBatch"
+            ON "FaceDecision" ("tagBatchId") WHERE "tagBatchId" IS NOT NULL;
+
         -- The faces an item shows (§5f), one row for each face the "faces" stage kept: at most
         -- twelve an item, the largest and surest. Where it is, as fractions of the picture it was
         -- found in -- a sprite tile, or a photograph's cover -- and how large and how sure. The

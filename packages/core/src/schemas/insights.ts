@@ -260,8 +260,9 @@ export const insightInventorySchema = z.object({
         clipped: z.number(),
     }),
     /**
-     * How the videos with a performer came by them, by `NameOrigin`; `namedOnly` is the videos
-     * with none whose own text names one. The rest have no name at all.
+     * How the videos with a performer came by them, by `NameOrigin` -- what found the name, so a
+     * face match somebody confirmed counts for the face; `namedOnly` is the videos with none
+     * whose own text names one. The rest have no name at all.
      */
     nameOrigins: z.object({
         hand: z.number(),
@@ -269,6 +270,9 @@ export const insightInventorySchema = z.object({
         onScreen: z.number(),
         filename: z.number(),
         namedOnly: z.number(),
+        /** Of `face` and `onScreen`, the suggestions a person confirmed rather than applied by itself. */
+        faceConfirmed: z.number(),
+        onScreenConfirmed: z.number(),
     }),
     /**
      * Bytes on disk by the person's rating: videos 1-2★, 3★ and 4-5★, unrated videos, and
@@ -362,7 +366,7 @@ export const insightNetworkSchema = z.object({
 export type InsightNetwork = z.infer<typeof insightNetworkSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 10;
+export const INSIGHT_SNAPSHOT_VERSION = 11;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),

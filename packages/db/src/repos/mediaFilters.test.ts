@@ -402,6 +402,33 @@ describe("how it was named", () => {
         ).run(`${mediaId}-${tagId}`, mediaId, tagId, source, at);
     };
 
+    /** A person's press that tagged it, made by confirming a face match or a name on screen. */
+    const confirmed = (mediaId: string, tagId: string, by: "face" | "onScreen"): void => {
+        const batchId = `batch-${mediaId}`;
+
+        db.prepare(
+            `INSERT INTO "TagBatch" ("id", "userId", "summary", "mediaCount") VALUES (?, 'u1', 's', 1)`
+        ).run(batchId);
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source", "batchId", "createdAt")
+             VALUES (?, ?, ?, 'user', ?, '2026-01-01 00:00:00')`
+        ).run(`${mediaId}-${tagId}`, mediaId, tagId, batchId);
+
+        if (by === "face") {
+            db.prepare(
+                `INSERT INTO "FaceDecision" ("id", "actor", "userId", "verdict", "tagId", "surface",
+                                             "tagBatchId")
+                 VALUES (?, 'user', 'u1', 'is', ?, 'review', ?)`
+            ).run(`decision-${mediaId}`, tagId, batchId);
+        } else {
+            db.prepare(
+                `INSERT INTO "OcrTagMatch" ("id", "textNorm", "tagId", "kind", "matchedText", "score",
+                                            "state", "batchId")
+                 VALUES (?, ?, ?, 'exact', 'x', 1, 'accepted', ?)`
+            ).run(`match-${mediaId}`, `text ${mediaId}`, tagId, batchId);
+        }
+    };
+
     const named = (value: string): string[] =>
         matching({
             groups: JSON.stringify([{ match: "all", rules: [{ t: "nameOrigin", value }] }]),
@@ -422,6 +449,17 @@ describe("how it was named", () => {
         expect(named("hand")).toEqual(["hand"]);
         expect(named("namedOnly")).toEqual(["mentioned"]);
         expect(named("onScreen")).toEqual([]);
+    });
+
+    it("opens a confirmed suggestion under what suggested it", () => {
+        givenMedia("faceYes");
+        givenMedia("screenYes");
+        confirmed("faceYes", "jane", "face");
+        confirmed("screenYes", "jane", "onScreen");
+
+        expect(named("face")).toEqual(["faceYes"]);
+        expect(named("onScreen")).toEqual(["screenYes"]);
+        expect(named("hand")).toEqual([]);
     });
 });
 

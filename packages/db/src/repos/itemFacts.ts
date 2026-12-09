@@ -20,36 +20,47 @@ export const SAVED_AT_MS = `(SELECT min(f."mtime") FROM "MediaFileLink" fl
                        WHERE fl."mediaId" = m."id" AND fl."role" = 'original')`;
 
 /**
- * The source of the item's first performer tag the person can see -- the library's, or their
- * own -- by when it was written; NULL for an item with none. `user` names the parameter
- * holding the person's id.
+ * How the item's first performer tag the person can see -- the library's, or their own -- was
+ * found, by when it was written; NULL for an item with none. `user` names the parameter holding
+ * the person's id.
  *
  * First rather than any: an item has one answer to "how did it get its name", so the shares on
- * "Where names come from" add up. A face match somebody later agreed with keeps `ai` on its row,
- * and counts for the face -- which is the question the chart asks.
+ * "Where names come from" add up.
+ *
+ * By what found the name, not by who wrote the row. `MediaTag.source` is `user` for every tag a
+ * person's press wrote -- and most presses are a person agreeing with a suggestion: a face match
+ * confirmed (its batch is a `FaceDecision`'s), a name read on screen confirmed (an
+ * `OcrTagMatch`'s). Counted as `user`, those made "Tagged by you" 65% of the production library
+ * when about a third was typed. They count for what found them, as `faceConfirmed` and
+ * `onScreenConfirmed`; `hand` is what was typed on an item or applied in bulk. Face groups named
+ * before the decision log (2026-10-10) carry no link and stay `hand` -- a few dozen.
  */
-export const firstPerformerSource = (user: string): string =>
-    `(SELECT fmt."source" FROM "MediaTag" fmt
+export const firstPerformerFinding = (user: string): string =>
+    `(SELECT CASE fmt."source"
+                 WHEN 'user' THEN CASE
+                     WHEN fmt."batchId" IS NULL THEN 'hand'
+                     WHEN EXISTS (SELECT 1 FROM "FaceDecision" fd
+                                   WHERE fd."tagBatchId" = fmt."batchId") THEN 'faceConfirmed'
+                     WHEN EXISTS (SELECT 1 FROM "OcrTagMatch" om
+                                   WHERE om."batchId" = fmt."batchId") THEN 'onScreenConfirmed'
+                     ELSE 'hand' END
+                 WHEN 'ai' THEN 'face'
+                 WHEN 'ocr' THEN 'onScreen'
+                 WHEN 'filename' THEN 'filename'
+                 -- A scraper's tag is a name in the metadata.
+                 WHEN 'scraper' THEN 'filename'
+             END
+        FROM "MediaTag" fmt
         JOIN "Tag" ft ON ft."id" = fmt."tagId" AND ft."kind" = 'performer'
        WHERE fmt."mediaId" = m."id" AND (fmt."userId" IS NULL OR fmt."userId" = :${user})
        ORDER BY fmt."createdAt", fmt."id" LIMIT 1)`;
 
-/** `MediaTag.source` values behind each origin. A scraper's tag is a name in the metadata. */
-const ORIGIN_SOURCES: Record<Exclude<NameOrigin, "namedOnly">, string> = {
-    hand: `'user'`,
-    face: `'ai'`,
-    onScreen: `'ocr'`,
-    filename: `'filename', 'scraper'`,
-};
-
-/** The item's `NameOrigin` as SQL, or NULL for one with a performer from none of them. */
-export const nameOriginSql = (user: string): string => {
-    const whens = Object.entries(ORIGIN_SOURCES).flatMap(([origin, sources]) =>
-        sources.split(", ").map((source) => `WHEN ${source} THEN '${origin}'`)
-    );
-
-    return `CASE ${firstPerformerSource(user)} ${whens.join(" ")} END`;
-};
+/**
+ * The item's `NameOrigin` as SQL, or NULL for one with no performer: a confirmed suggestion
+ * counts for what suggested it.
+ */
+const nameOriginSql = (user: string): string =>
+    `replace(${firstPerformerFinding(user)}, 'Confirmed', '')`;
 
 /**
  * No performer the person can see, while the item's own text names one it was not refused for:
@@ -68,6 +79,4 @@ export const namedOnlySql = (user: string): string =>
 
 /** A Library rule's condition: the item has this origin. */
 export const nameOriginRuleSql = (origin: NameOrigin, user: string): string =>
-    origin === "namedOnly"
-        ? namedOnlySql(user)
-        : `${firstPerformerSource(user)} IN (${ORIGIN_SOURCES[origin]})`;
+    origin === "namedOnly" ? namedOnlySql(user) : `${nameOriginSql(user)} = '${origin}'`;

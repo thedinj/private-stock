@@ -12226,12 +12226,17 @@ that counts a set opens it, as on the wall.
 
 - **Coverage rings** -- with a performer, rated, watched, with a keyword, of the videos -- replace
   the Coverage card. Each ring's gap opens what is missing.
-- **Where names come from**: how each video came by its first performer tag (`MediaTag.source`
-  of the earliest the person can see): by hand, by a face match, from a name on screen, from the
-  file's name or metadata; then "named, not tagged" (a mention it was not refused for, and no
-  performer) and nobody. **First, by when it was written**, so one video has one answer and the
-  slices add up; a face match a person later agreed with keeps `ai` on its row and counts for the
-  face, which is the question the chart asks -- how much the matching saves.
+- **Where names come from**: what found each video's first performer tag (the earliest the
+  person can see): their own hand, a face match, a name on screen, the file's name or metadata;
+  then "named, not tagged" (a mention it was not refused for, and no performer) and nobody.
+  **First, by when it was written**, so one video has one answer and the slices add up. **By what
+  found the name, not by who wrote the row**: `MediaTag.source` is `user` for every tag a press
+  wrote, and most presses agree with a suggestion. Read as `source`, the first production pass put
+  65% under "by hand" when about a third was. A tag whose batch a `FaceDecision` made counts for
+  the face, one an `OcrTagMatch` made for the name on screen, each legend row saying how much was
+  confirmed and how much applied by itself (`firstPerformerFinding`). What has no link stays
+  "by hand": face groups named before the decision log (2026-10-10, a few dozen), and a bulk tag
+  a "Find untagged" offered, which the person still chose the videos for.
 - **Each library, how organised**: a 100% bar per library -- tagged, named only, nothing.
 - **The taste funnel**: the room's videos, opened, rated, 4-5★, hearted, clipped. Widths are
   shares of the room, not of the step before: the steps do not nest (a video can be rated unseen).

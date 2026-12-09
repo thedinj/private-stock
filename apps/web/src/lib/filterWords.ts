@@ -133,10 +133,10 @@ export const describeReviewFilter = (
  * chip say it -- "named by you", "named, not tagged".
  */
 export const NAME_ORIGIN_LABELS: Record<NameOrigin, string> = {
-    hand: "Tagged by you",
-    face: "Tagged by a face match",
-    onScreen: "Tagged from a name on screen",
-    filename: "Tagged from the file's name",
+    hand: "Tagged by hand",
+    face: "Found by a face match",
+    onScreen: "Found from a name on screen",
+    filename: "Found in the file's name",
     namedOnly: "Named, not tagged",
 };
 

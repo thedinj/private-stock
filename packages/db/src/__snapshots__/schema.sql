@@ -1287,6 +1287,9 @@ CREATE INDEX "idx_FaceDecision_created" ON "FaceDecision" ("createdAt" DESC);
 CREATE INDEX "idx_FaceDecision_tag"
             ON "FaceDecision" ("tagId", "createdAt" DESC) WHERE "tagId" IS NOT NULL;
 
+CREATE INDEX "idx_FaceDecision_tagBatch"
+            ON "FaceDecision" ("tagBatchId") WHERE "tagBatchId" IS NOT NULL;
+
 CREATE INDEX "idx_FaceRefusal_decision"
             ON "FaceRefusal" ("decisionId") WHERE "decisionId" IS NOT NULL;
 

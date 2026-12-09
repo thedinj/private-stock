@@ -7,7 +7,7 @@ import {
 } from "@private-stock/core";
 
 import { db } from "../db.js";
-import { SAVED_AT_MS, nameOriginSql, namedOnlySql } from "./itemFacts.js";
+import { SAVED_AT_MS, firstPerformerFinding, namedOnlySql } from "./itemFacts.js";
 import { MEDIA_VISIBLE, type TagViewer, VISIBLE_TO_VIEWER } from "./tagRepo.js";
 import { WATCHED } from "./userMediaRepo.js";
 
@@ -383,8 +383,9 @@ export const savedByDay = (viewer: InsightViewer): { key: string; count: number 
 };
 
 /**
- * Videos with a performer, by how they came by them (`nameOriginSql`): the rest of "Where names
- * come from". `namedOnly` is counted with the inventory, per library.
+ * Videos with a performer, by how their name was found (`firstPerformerFinding`): the rest of
+ * "Where names come from", with a confirmed suggestion kept apart (`faceConfirmed`,
+ * `onScreenConfirmed`). `namedOnly` is counted with the inventory, per library.
  */
 export const nameOrigins = (viewer: InsightViewer): { key: string; count: number }[] => {
     if (viewer.rootIds.length === 0) return [];
@@ -392,7 +393,7 @@ export const nameOrigins = (viewer: InsightViewer): { key: string; count: number
     return db
         .prepare(
             `SELECT "key", count(*) AS "count"
-               FROM (SELECT ${nameOriginSql("viewer")} AS "key"
+               FROM (SELECT ${firstPerformerFinding("viewer")} AS "key"
                        FROM ${MEDIA_VISIBLE}
                       WHERE ${VISIBLE_TO_VIEWER} AND m."kind" = 'video')
               WHERE "key" IS NOT NULL

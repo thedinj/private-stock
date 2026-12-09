@@ -88,28 +88,37 @@ const LegendLink: React.FC<{
     label: string;
     figure: string;
     href?: string;
-}> = ({ color, label, figure, href }) => (
-    <Group gap="xs" wrap="nowrap" className={classes.legendRow}>
-        <Swatch color={color} />
-        {href ? (
-            <Anchor
-                component={Link}
-                prefetch={false}
-                href={href}
-                size="sm"
-                className={`${classes.grow} ${classes.legendLink}`}
-            >
-                {label}
-            </Anchor>
-        ) : (
-            <Text size="sm" className={classes.grow}>
-                {label}
+    /** A line under the label, in dimmed text: what the share is made of. */
+    note?: string;
+}> = ({ color, label, figure, href, note }) => (
+    <div>
+        <Group gap="xs" wrap="nowrap" className={classes.legendRow}>
+            <Swatch color={color} />
+            {href ? (
+                <Anchor
+                    component={Link}
+                    prefetch={false}
+                    href={href}
+                    size="sm"
+                    className={`${classes.grow} ${classes.legendLink}`}
+                >
+                    {label}
+                </Anchor>
+            ) : (
+                <Text size="sm" className={classes.grow}>
+                    {label}
+                </Text>
+            )}
+            <Text size="sm" c="dimmed" className={classes.figure}>
+                {figure}
+            </Text>
+        </Group>
+        {note && (
+            <Text size="xs" c="dimmed" className={classes.indent}>
+                {note}
             </Text>
         )}
-        <Text size="sm" c="dimmed" className={classes.figure}>
-            {figure}
-        </Text>
-    </Group>
+    </div>
 );
 
 // --- Coverage rings ----------------------------------------------------------------------------
@@ -231,6 +240,26 @@ const ORIGIN_HUES: Record<NameOrigin, string> = {
     namedOnly: HUE.oxblood,
 };
 
+/**
+ * How much of a suggestion's share somebody confirmed: "1,204 confirmed by you, 310 by itself".
+ * The slice is what found the name; this says how much of it was a person agreeing.
+ */
+const confirmedNote = (
+    origin: NameOrigin,
+    origins: InsightsView["inventory"]["nameOrigins"]
+): string | undefined => {
+    const confirmed =
+        origin === "face"
+            ? origins.faceConfirmed
+            : origin === "onScreen"
+              ? origins.onScreenConfirmed
+              : null;
+
+    if (confirmed === null || origins[origin] === 0) return undefined;
+
+    return `${number(confirmed)} confirmed by you, ${number(origins[origin] - confirmed)} by itself`;
+};
+
 const NameOrigins: React.FC<{ view: InsightsView }> = ({ view }) => {
     const { nameOrigins: origins, videos: total, coverage } = view.inventory;
     const named = nameOrigins.reduce((sum, origin) => sum + origins[origin], 0);
@@ -239,6 +268,7 @@ const NameOrigins: React.FC<{ view: InsightsView }> = ({ view }) => {
             key: origin as string,
             label: NAME_ORIGIN_LABELS[origin],
             value: origins[origin],
+            note: confirmedNote(origin, origins),
             color: ORIGIN_HUES[origin],
             href: videos({
                 groups: groups({ match: "all", rules: [{ t: "nameOrigin", value: origin }] }),
@@ -250,6 +280,7 @@ const NameOrigins: React.FC<{ view: InsightsView }> = ({ view }) => {
             value: Math.max(0, total - named),
             color: HUE.well,
             href: videos({ groups: groups(NO_PERFORMER, NOT_NAMED) }),
+            note: undefined,
         },
     ];
     const r = 58;
@@ -307,6 +338,7 @@ const NameOrigins: React.FC<{ view: InsightsView }> = ({ view }) => {
                             label={part.label}
                             figure={percent(part.value, total)}
                             href={part.value > 0 ? part.href : undefined}
+                            note={part.note}
                         />
                     ))}
                 </Stack>
