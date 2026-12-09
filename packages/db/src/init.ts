@@ -954,6 +954,11 @@ export function initializeDatabase(db: Database): void {
         CREATE INDEX IF NOT EXISTS "idx_TagBatch_user"
             ON "TagBatch" ("userId", "createdAt" DESC);
 
+        -- "foundBy": what found the name a person's press confirmed (§14i "Where names come
+        -- from") -- a face match, a name read on screen, or one in the file's name or metadata.
+        -- NULL for a name typed, and on every row a tagger wrote by itself, whose "source"
+        -- already says. Not "source": 'user' is what keeps a confirmed tag from being undone by
+        -- a tagger, and what makes a correction stick.
         CREATE TABLE IF NOT EXISTS "MediaTag" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "mediaId" TEXT NOT NULL,
@@ -984,6 +989,7 @@ export function initializeDatabase(db: Database): void {
             -- even when the same tag was later applied in bulk to the same item -- the
             -- second write is ignored by the unique index and never joins the batch.
             "batchId" TEXT,
+            "foundBy" TEXT CHECK("foundBy" IS NULL OR "foundBy" IN ('face', 'onScreen', 'filename')),
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE,
             FOREIGN KEY ("tagId") REFERENCES "Tag" ("id") ON DELETE CASCADE,
@@ -1269,10 +1275,6 @@ export function initializeDatabase(db: Database): void {
 
         CREATE INDEX IF NOT EXISTS "idx_FaceDecision_tag"
             ON "FaceDecision" ("tagId", "createdAt" DESC) WHERE "tagId" IS NOT NULL;
-
-        -- From a tag batch to the face decision that made it: how a tag was found (§14i).
-        CREATE INDEX IF NOT EXISTS "idx_FaceDecision_tagBatch"
-            ON "FaceDecision" ("tagBatchId") WHERE "tagBatchId" IS NOT NULL;
 
         -- The faces an item shows (§5f), one row for each face the "faces" stage kept: at most
         -- twelve an item, the largest and surest. Where it is, as fractions of the picture it was

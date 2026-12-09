@@ -12232,11 +12232,16 @@ that counts a set opens it, as on the wall.
   **First, by when it was written**, so one video has one answer and the slices add up. **By what
   found the name, not by who wrote the row**: `MediaTag.source` is `user` for every tag a press
   wrote, and most presses agree with a suggestion. Read as `source`, the first production pass put
-  65% under "by hand" when about a third was. A tag whose batch a `FaceDecision` made counts for
-  the face, one an `OcrTagMatch` made for the name on screen, each legend row saying how much was
-  confirmed and how much applied by itself (`firstPerformerFinding`). What has no link stays
-  "by hand": face groups named before the decision log (2026-10-10, a few dozen), and a bulk tag
-  a "Find untagged" offered, which the person still chose the videos for.
+  65% under "by hand" when about a third was. So a confirmation says what found the name in
+  `MediaTag.foundBy` (face, onScreen, filename), written by each place a suggestion is agreed to:
+  the face screens, accepted OCR matches, "People in this item", and the bulk dialog applying the
+  name a "Find untagged" offered (`fromText`), which is settled per item by the field of its text
+  that names them (`foundInTextSql`) -- an item whose text does not counts as typed. Not
+  `source`: `user` is what keeps a confirmed tag from a tagger's undoing and makes a correction
+  stick. Each legend row says how much was confirmed and how much applied by itself. The
+  migration filled it in once from the links already stored -- a face decision's batch, an OCR
+  match's, and face batches older than the decision log by their summary's words; a bulk tag
+  from before it, "Find untagged" or not, stays "by hand", as nothing recorded the difference.
 - **Each library, how organised**: a 100% bar per library -- tagged, named only, nothing.
 - **The taste funnel**: the room's videos, opened, rated, 4-5★, hearted, clipped. Widths are
   shares of the room, not of the step before: the steps do not nest (a video can be rated unseen).

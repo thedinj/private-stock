@@ -150,6 +150,7 @@ export const applyBulkTag = (input: BulkTagApplyInput, auth: AuthContext): BulkT
         summary: describe(input.kind, input.names, kept.length),
         mediaIds: kept,
         tagIds,
+        foundBy: input.fromText ? "text" : undefined,
     });
 
     searchRepo.requestReindex(kept);

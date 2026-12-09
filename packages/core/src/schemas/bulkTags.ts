@@ -61,6 +61,13 @@ export const bulkTagApplySchema = bulkTagPreviewSchema
          * this feature has to make impossible.
          */
         expectedCount: z.number().int().min(0),
+        /**
+         * Whether the names are the one a "Find untagged" offered (§5b): confirming a name the
+         * items' own text gives, which Insights counts for where it was found rather than for
+         * the person's hand (§14i). Each item is checked against its own text; one that does not
+         * name them counts as typed.
+         */
+        fromText: z.boolean().optional(),
     })
     .refine(scopeFitsFacet, { message: PRIVATE_FACET_MESSAGE, path: ["scope"] });
 export type BulkTagApplyInput = z.infer<typeof bulkTagApplySchema>;

@@ -270,9 +270,10 @@ export const insightInventorySchema = z.object({
         onScreen: z.number(),
         filename: z.number(),
         namedOnly: z.number(),
-        /** Of `face` and `onScreen`, the suggestions a person confirmed rather than applied by itself. */
+        /** Of `face`, `onScreen` and `filename`, the ones a person confirmed (`MediaTag.foundBy`). */
         faceConfirmed: z.number(),
         onScreenConfirmed: z.number(),
+        filenameConfirmed: z.number(),
     }),
     /**
      * Bytes on disk by the person's rating: videos 1-2★, 3★ and 4-5★, unrated videos, and

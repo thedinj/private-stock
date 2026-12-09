@@ -104,6 +104,7 @@ describe("inventoryOf", () => {
                     { key: "face", count: 1 },
                     { key: "faceConfirmed", count: 2 },
                     { key: "onScreenConfirmed", count: 1 },
+                    { key: "filenameConfirmed", count: 4 },
                 ],
             },
             { clips: 5, captures: 6 }
@@ -131,10 +132,11 @@ describe("inventoryOf", () => {
                 hand: 1,
                 face: 3,
                 onScreen: 1,
-                filename: 0,
+                filename: 4,
                 namedOnly: 1,
                 faceConfirmed: 2,
                 onScreenConfirmed: 1,
+                filenameConfirmed: 4,
             },
             diskByRating: { low: 0, mid: 0, high: 20, unrated: 10, photos: 40 },
         });

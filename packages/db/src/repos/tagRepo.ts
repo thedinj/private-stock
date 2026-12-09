@@ -24,6 +24,7 @@ import {
 import { db } from "../db.js";
 import { tagNameMatchSql } from "../tagNameMatch.js";
 import { notHiddenSql } from "./hiddenSql.js";
+import { type TagFoundBy, foundInTextSql } from "./itemFacts.js";
 import { WATCHED } from "./userMediaRepo.js";
 
 /**
@@ -2017,7 +2018,8 @@ export const moveAssignments = (fromTagId: string, toTagId: string, owner: TagOw
 
         const rows = db
             .prepare(
-                `SELECT "mediaId", "createdById", "source", "confidence", "position", "batchId"
+                `SELECT "mediaId", "createdById", "source", "confidence", "position", "batchId",
+                        "foundBy"
                    FROM "MediaTag" WHERE "tagId" = ?`
             )
             .all(fromTagId) as {
@@ -2027,6 +2029,7 @@ export const moveAssignments = (fromTagId: string, toTagId: string, owner: TagOw
             confidence: number | null;
             position: number | null;
             batchId: string | null;
+            foundBy: string | null;
         }[];
 
         // OR IGNORE for the items that already carry the destination tag: the unique index
@@ -2036,8 +2039,8 @@ export const moveAssignments = (fromTagId: string, toTagId: string, owner: TagOw
         const insert = db.prepare(
             `INSERT OR IGNORE INTO "MediaTag"
                  ("id", "mediaId", "tagId", "userId", "createdById", "source", "confidence",
-                  "position", "batchId")
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                  "position", "batchId", "foundBy")
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
 
         for (const row of rows) {
@@ -2050,7 +2053,8 @@ export const moveAssignments = (fromTagId: string, toTagId: string, owner: TagOw
                 row.source,
                 row.confidence,
                 row.position,
-                row.batchId
+                row.batchId,
+                row.foundBy
             );
         }
 
@@ -2277,6 +2281,8 @@ export interface AssignInput {
     source?: "user" | "filename" | "scraper" | "ai" | "ocr";
     confidence?: number | null;
     position?: number | null;
+    /** What found the name a person is confirming (§14i); see `TagFoundBy`. */
+    foundBy?: TagFoundBy;
 }
 
 /**
@@ -2286,21 +2292,27 @@ export interface AssignInput {
 export const assign = (input: AssignInput): void => {
     assertScopeMatches(input.tagId, input.userId, input.mediaId);
 
+    const source = input.source ?? "user";
+
     db.prepare(
         `INSERT OR IGNORE INTO "MediaTag"
              ("id", "mediaId", "tagId", "userId", "createdById", "source", "confidence",
-              "position")
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-        randomUUID(),
-        input.mediaId,
-        input.tagId,
-        input.userId,
-        input.createdById,
-        input.source ?? "user",
-        input.confidence ?? null,
-        input.position ?? null
-    );
+              "position", "foundBy")
+         VALUES (:id, :mediaId, :tagId, :userId, :createdById, :source, :confidence, :position,
+                 CASE WHEN :foundBy = 'text' THEN ${foundInTextSql(":mediaId", ":tagId")}
+                      ELSE :foundBy END)`
+    ).run({
+        id: randomUUID(),
+        mediaId: input.mediaId,
+        tagId: input.tagId,
+        userId: input.userId,
+        createdById: input.createdById,
+        source,
+        confidence: input.confidence ?? null,
+        position: input.position ?? null,
+        // A tagger's own row says what it is in `source`; only a person confirms.
+        foundBy: source === "user" ? (input.foundBy ?? null) : null,
+    });
 };
 
 /**
@@ -2494,7 +2506,7 @@ export const copyAssignments = (fromMediaId: string, toMediaId: string): number 
         const rows = db
             .prepare(
                 `SELECT mt."tagId", mt."userId", mt."createdById", mt."source", mt."confidence",
-                        mt."position", mt."batchId"
+                        mt."position", mt."batchId", mt."foundBy"
                    FROM "MediaTag" mt JOIN "Tag" t ON t."id" = mt."tagId"
                   WHERE mt."mediaId" = :from AND (:room IS NULL OR t."domain" = :room)`
             )
@@ -2506,6 +2518,7 @@ export const copyAssignments = (fromMediaId: string, toMediaId: string): number 
             confidence: number | null;
             position: number | null;
             batchId: string | null;
+            foundBy: string | null;
         }[];
 
         // Ids are generated here rather than by SQL so they stay randomUUID()-shaped like
@@ -2515,8 +2528,8 @@ export const copyAssignments = (fromMediaId: string, toMediaId: string): number 
         const insert = db.prepare(
             `INSERT OR IGNORE INTO "MediaTag"
                  ("id", "mediaId", "tagId", "userId", "createdById", "source", "confidence",
-                  "position", "batchId")
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                  "position", "batchId", "foundBy")
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
 
         let copied = 0;
@@ -2531,7 +2544,8 @@ export const copyAssignments = (fromMediaId: string, toMediaId: string): number 
                 row.source,
                 row.confidence,
                 row.position,
-                row.batchId
+                row.batchId,
+                row.foundBy
             ).changes;
         }
 

@@ -211,6 +211,7 @@ export const decideAutoTag = (decision: AutoTagDecision, auth: AuthContext): { t
             scope: null,
             summary: `${tag.name} on 1 item, checked in "Would tag"`,
             assignments: [{ mediaId: decision.mediaId, tagId: tag.id }],
+            foundBy: "face",
         });
 
         searchRepo.requestReindex([decision.mediaId]);

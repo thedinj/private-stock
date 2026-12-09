@@ -53,6 +53,13 @@ export const bulkActionSchema = z
             names: z.array(tagNameSchema).min(1).max(20),
             /** Which tagging system these names are coined and applied in (§6). */
             scope: tagScopeSchema,
+            /**
+             * Whether the names are the one a "Find untagged" offered (§5b): confirming a name the
+             * items' own text gives, which Insights counts for where it was found rather than for
+             * the person's hand (§14i). Each item is checked against its own text; one that does not
+             * name them counts as typed.
+             */
+            fromText: z.boolean().optional(),
         }),
         /**
          * Take tags off the selection.

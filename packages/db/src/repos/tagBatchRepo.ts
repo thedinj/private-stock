@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { db } from "../db.js";
 import { attachBatch } from "./faceDecisionRepo.js";
+import { type TagFoundBy, foundInTextSql } from "./itemFacts.js";
 import { pruneUnused } from "./tagRepo.js";
 
 /**
@@ -41,6 +42,12 @@ export interface ApplyBatchInput {
      */
     scope: string | null;
     summary: string;
+    /**
+     * What found the names a person is confirming (§14i): a face match, a name read on screen,
+     * or `text` -- one the item's own text names, settled per item by which field
+     * (`foundInTextSql`). Absent for names they brought themselves.
+     */
+    foundBy?: TagFoundBy;
     mediaIds: string[];
     tagIds: string[];
 }
@@ -64,6 +71,7 @@ export const apply = (input: ApplyBatchInput): ApplyBatchResult =>
             userId: input.userId,
             scope: input.scope,
             summary: input.summary,
+            foundBy: input.foundBy,
             assignments: input.mediaIds.flatMap((mediaId) =>
                 input.tagIds.map((tagId) => ({ mediaId, tagId }))
             ),
@@ -121,8 +129,10 @@ const writeAssignments = (
             // not a refusal, because one stray id must not fail ten thousand good rows.
             `INSERT OR IGNORE INTO
                 "MediaTag" ("id", "mediaId", "tagId", "userId", "createdById", "source",
-                            "batchId")
-             SELECT :id, :mediaId, :tagId, :scope, :userId, :source, :batchId
+                            "batchId", "foundBy")
+             SELECT :id, :mediaId, :tagId, :scope, :userId, :source, :batchId,
+                    CASE WHEN :foundBy = 'text' THEN ${foundInTextSql(":mediaId", ":tagId")}
+                         ELSE :foundBy END
               WHERE NOT EXISTS (
                   SELECT 1 FROM "Media" m
                     JOIN "MediaRoot" r ON r."id" = m."listRootId"
@@ -144,6 +154,8 @@ const writeAssignments = (
                 userId: input.userId,
                 source: input.source ?? "user",
                 batchId,
+                // A tagger's own row says what it is in `source`; only a person confirms.
+                foundBy: (input.source ?? "user") === "user" ? (input.foundBy ?? null) : null,
             }).changes;
         }
 

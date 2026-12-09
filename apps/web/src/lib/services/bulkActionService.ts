@@ -114,6 +114,7 @@ export const applyBulkAction = async (
                         userId: scope,
                         createdById: auth.userId,
                         source: "user",
+                        foundBy: input.fromText ? "text" : undefined,
                     });
                 }
 

@@ -189,6 +189,14 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
 
     const apply = useMutation({
         mutationFn: async (names: string[]): Promise<{ message: string; batch?: TagBatch }> => {
+            // Applying just the name a "Find untagged" offered confirms what the items' text
+            // says, which Insights counts for where it was found (§14i); anything else is typed.
+            const fromText =
+                !!suggested &&
+                suggested.kind === kind &&
+                names.length === 1 &&
+                names[0]?.trim().toLowerCase() === suggested.name.trim().toLowerCase();
+
             if (target.type === "mixed") {
                 const said: string[] = [];
 
@@ -201,6 +209,7 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                             kind,
                             names,
                             scope,
+                            fromText,
                         }),
                     });
 
@@ -242,6 +251,7 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                         kind,
                         names,
                         scope,
+                        fromText,
                     }),
                 });
 
@@ -260,6 +270,7 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                     // Sent back so the server can refuse if the library moved since the
                     // preview. Refusing is the feature, not an inconvenience.
                     expectedCount: affected,
+                    fromText,
                 }),
             });
 

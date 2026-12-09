@@ -412,6 +412,8 @@ const acceptString = (
                 scope: null,
                 summary: describe(corrected, pairs, mediaIds.length),
                 assignments,
+                // A person agreeing with what was read on screen (§14i).
+                foundBy: "onScreen",
             });
 
             for (const { pair, skip } of owed) {

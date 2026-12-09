@@ -20,6 +20,27 @@ export const SAVED_AT_MS = `(SELECT min(f."mtime") FROM "MediaFileLink" fl
                        WHERE fl."mediaId" = m."id" AND fl."role" = 'original')`;
 
 /**
+ * What found a name a person confirmed, as a writer says it: `MediaTag.foundBy` -- a face match,
+ * a name read on screen -- or `text`, a name the item's own text gives, settled per item by
+ * which field (`foundInTextSql`). Absent for a name the person brought themselves.
+ */
+export type TagFoundBy = "face" | "onScreen" | "text";
+
+/**
+ * Where the item's own text names the performer, as a `MediaTag.foundBy`: its file's name, title
+ * or metadata (`filename`) before what was read on screen (`onScreen`); NULL when it does not.
+ * `media` and `tag` are SQL for the two ids. What "a name Find untagged offered" was found in,
+ * decided per item when it is applied (§14i).
+ */
+export const foundInTextSql = (media: string, tag: string): string =>
+    `CASE WHEN EXISTS (SELECT 1 FROM "MediaMention" fm
+                        WHERE fm."mediaId" = ${media} AND fm."tagId" = ${tag}
+                          AND fm."field" IN ('filename', 'title', 'metadata')) THEN 'filename'
+          WHEN EXISTS (SELECT 1 FROM "MediaMention" fm
+                        WHERE fm."mediaId" = ${media} AND fm."tagId" = ${tag}
+                          AND fm."field" = 'screen') THEN 'onScreen' END`;
+
+/**
  * How the item's first performer tag the person can see -- the library's, or their own -- was
  * found, by when it was written; NULL for an item with none. `user` names the parameter holding
  * the person's id.
@@ -28,22 +49,14 @@ export const SAVED_AT_MS = `(SELECT min(f."mtime") FROM "MediaFileLink" fl
  * "Where names come from" add up.
  *
  * By what found the name, not by who wrote the row. `MediaTag.source` is `user` for every tag a
- * person's press wrote -- and most presses are a person agreeing with a suggestion: a face match
- * confirmed (its batch is a `FaceDecision`'s), a name read on screen confirmed (an
- * `OcrTagMatch`'s). Counted as `user`, those made "Tagged by you" 65% of the production library
- * when about a third was typed. They count for what found them, as `faceConfirmed` and
- * `onScreenConfirmed`; `hand` is what was typed on an item or applied in bulk. Face groups named
- * before the decision log (2026-10-10) carry no link and stay `hand` -- a few dozen.
+ * person's press wrote -- and most presses agree with a suggestion. Read as `source`, the first
+ * production pass put 65% under "by hand" when about a third was. A confirmed suggestion says
+ * what suggested it in `foundBy`, and counts for that as `<origin>Confirmed`; `hand` is a name
+ * the person brought themselves.
  */
 export const firstPerformerFinding = (user: string): string =>
     `(SELECT CASE fmt."source"
-                 WHEN 'user' THEN CASE
-                     WHEN fmt."batchId" IS NULL THEN 'hand'
-                     WHEN EXISTS (SELECT 1 FROM "FaceDecision" fd
-                                   WHERE fd."tagBatchId" = fmt."batchId") THEN 'faceConfirmed'
-                     WHEN EXISTS (SELECT 1 FROM "OcrTagMatch" om
-                                   WHERE om."batchId" = fmt."batchId") THEN 'onScreenConfirmed'
-                     ELSE 'hand' END
+                 WHEN 'user' THEN coalesce(fmt."foundBy" || 'Confirmed', 'hand')
                  WHEN 'ai' THEN 'face'
                  WHEN 'ocr' THEN 'onScreen'
                  WHEN 'filename' THEN 'filename'

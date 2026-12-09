@@ -706,6 +706,7 @@ CREATE TABLE "MediaTag" (
             -- even when the same tag was later applied in bulk to the same item -- the
             -- second write is ignored by the unique index and never joins the batch.
             "batchId" TEXT,
+            "foundBy" TEXT CHECK("foundBy" IS NULL OR "foundBy" IN ('face', 'onScreen', 'filename')),
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE,
             FOREIGN KEY ("tagId") REFERENCES "Tag" ("id") ON DELETE CASCADE,
@@ -1286,9 +1287,6 @@ CREATE INDEX "idx_FaceDecision_created" ON "FaceDecision" ("createdAt" DESC);
 
 CREATE INDEX "idx_FaceDecision_tag"
             ON "FaceDecision" ("tagId", "createdAt" DESC) WHERE "tagId" IS NOT NULL;
-
-CREATE INDEX "idx_FaceDecision_tagBatch"
-            ON "FaceDecision" ("tagBatchId") WHERE "tagBatchId" IS NOT NULL;
 
 CREATE INDEX "idx_FaceRefusal_decision"
             ON "FaceRefusal" ("decisionId") WHERE "decisionId" IS NOT NULL;

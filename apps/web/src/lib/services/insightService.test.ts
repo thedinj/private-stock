@@ -169,6 +169,7 @@ const snapshot = (): InsightSnapshot => ({
             namedOnly: 0,
             faceConfirmed: 0,
             onScreenConfirmed: 0,
+            filenameConfirmed: 0,
         },
         diskByRating: { low: 30, mid: 20, high: 40, unrated: 10, photos: 0 },
         savedByMonth: [],

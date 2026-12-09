@@ -272,13 +272,23 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
     };
 };
 
-/** Tag the item as them, if it does not carry them yet. Returns the items tagged. */
-const tagItem = (mediaId: string, tagId: string, name: string, userId: string): number => {
+/**
+ * Tag the item as them, if it does not carry them yet. Returns the items tagged. `foundBy` is
+ * what put them on the panel: a face, or a name in the item's text (§14i).
+ */
+const tagItem = (
+    mediaId: string,
+    tagId: string,
+    name: string,
+    userId: string,
+    foundBy: "face" | "text"
+): number => {
     const { assigned } = tagBatchRepo.applyAssignments({
         userId,
         scope: null,
         summary: `${name} on 1 item, from "People in this item"`,
         assignments: [{ mediaId, tagId }],
+        foundBy,
     });
 
     searchRepo.requestReindex([mediaId]);
@@ -359,7 +369,7 @@ export const decideItemPeople = (
                 if (decision.action === "addNamed") {
                     const tag = libraryPerformer(decision.tagId, auth);
 
-                    return tagItem(mediaId, tag.id, tag.name, auth.userId);
+                    return tagItem(mediaId, tag.id, tag.name, auth.userId, "text");
                 }
 
                 const tag =
@@ -393,7 +403,7 @@ export const decideItemPeople = (
                         person!.shownFaceId,
                         tag.id,
                         auth.userId
-                    ) + tagItem(mediaId, tag.id, tag.name, auth.userId)
+                    ) + tagItem(mediaId, tag.id, tag.name, auth.userId, "face")
                 );
             })()
     );

@@ -163,6 +163,7 @@ export const sayWhoTheyAre = (input: {
         scope: null,
         summary: `${tag.name} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, ${from}`,
         assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: tag.id })),
+        foundBy: "face",
     });
 
     searchRepo.requestReindex(mediaIds);

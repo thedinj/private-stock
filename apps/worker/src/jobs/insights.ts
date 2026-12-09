@@ -288,10 +288,11 @@ export const inventoryOf = (
             hand: origins.get("hand") ?? 0,
             face: (origins.get("face") ?? 0) + (origins.get("faceConfirmed") ?? 0),
             onScreen: (origins.get("onScreen") ?? 0) + (origins.get("onScreenConfirmed") ?? 0),
-            filename: origins.get("filename") ?? 0,
+            filename: (origins.get("filename") ?? 0) + (origins.get("filenameConfirmed") ?? 0),
             namedOnly: sum(videos, "namedOnly"),
             faceConfirmed: origins.get("faceConfirmed") ?? 0,
             onScreenConfirmed: origins.get("onScreenConfirmed") ?? 0,
+            filenameConfirmed: origins.get("filenameConfirmed") ?? 0,
         },
         diskByRating: {
             low: sum(videos, "cullBytes"),

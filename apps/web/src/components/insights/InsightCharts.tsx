@@ -248,14 +248,14 @@ const confirmedNote = (
     origin: NameOrigin,
     origins: InsightsView["inventory"]["nameOrigins"]
 ): string | undefined => {
-    const confirmed =
-        origin === "face"
-            ? origins.faceConfirmed
-            : origin === "onScreen"
-              ? origins.onScreenConfirmed
-              : null;
+    const confirmedOf: Partial<Record<NameOrigin, number>> = {
+        face: origins.faceConfirmed,
+        onScreen: origins.onScreenConfirmed,
+        filename: origins.filenameConfirmed,
+    };
+    const confirmed = confirmedOf[origin];
 
-    if (confirmed === null || origins[origin] === 0) return undefined;
+    if (confirmed === undefined || origins[origin] === 0) return undefined;
 
     return `${number(confirmed)} confirmed by you, ${number(origins[origin] - confirmed)} by itself`;
 };

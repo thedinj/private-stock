@@ -110,6 +110,86 @@ describe("applying a batch", () => {
     });
 });
 
+describe("what found the names (§14i)", () => {
+    const foundOn = (mediaId: string): (string | null)[] =>
+        (
+            db.prepare(`SELECT "foundBy" FROM "MediaTag" WHERE "mediaId" = ?`).all(mediaId) as {
+                foundBy: string | null;
+            }[]
+        ).map((row) => row.foundBy);
+
+    const mention = (mediaId: string, tagId: string, field: string): void => {
+        db.prepare(`INSERT INTO "MediaMention" ("mediaId", "tagId", "field") VALUES (?, ?, ?)`).run(
+            mediaId,
+            tagId,
+            field
+        );
+    };
+
+    it("settles a name from the items' text per item, by the field that gave it", () => {
+        const ids = ["inName", "onScreen", "both", "neither"].map(addMedia);
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane Doe", null, USER);
+
+        mention("inName", jane, "filename");
+        mention("onScreen", jane, "screen");
+        mention("both", jane, "screen");
+        mention("both", jane, "title");
+
+        tagBatchRepo.apply({
+            userId: USER,
+            scope: null,
+            summary: "Tagged 4 items",
+            mediaIds: ids,
+            tagIds: [jane],
+            foundBy: "text",
+        });
+
+        expect(foundOn("inName")).toEqual(["filename"]);
+        expect(foundOn("onScreen")).toEqual(["onScreen"]);
+        expect(foundOn("both")).toEqual(["filename"]);
+        // Its text does not name them: the person brought the name.
+        expect(foundOn("neither")).toEqual([null]);
+    });
+
+    it("says what a confirmation found, and nothing for a tagger's own rows or a typed name", () => {
+        const [a, b, c] = ["a", "b", "c"].map(addMedia);
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane Doe", null, USER);
+        const one = (mediaId: string, extra: object): void => {
+            tagBatchRepo.applyAssignments({
+                userId: USER,
+                scope: null,
+                summary: "s",
+                assignments: [{ mediaId, tagId: jane }],
+                ...extra,
+            });
+        };
+
+        one(a!, { foundBy: "face" });
+        one(b!, { foundBy: "face", source: "ai" });
+        one(c!, {});
+
+        expect(foundOn(a!)).toEqual(["face"]);
+        expect(foundOn(b!)).toEqual([null]);
+        expect(foundOn(c!)).toEqual([null]);
+    });
+
+    it("settles it the same way for a selection tagged one item at a time", () => {
+        const id = addMedia("one");
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane Doe", null, USER);
+
+        mention(id, jane, "screen");
+        tagRepo.assign({
+            mediaId: id,
+            tagId: jane,
+            userId: null,
+            createdById: USER,
+            foundBy: "text",
+        });
+
+        expect(foundOn(id)).toEqual(["onScreen"]);
+    });
+});
+
 describe("undo", () => {
     /**
      * The claim the feature rests on.
