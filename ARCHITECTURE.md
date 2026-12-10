@@ -12254,8 +12254,14 @@ that counts a set opens it, as on the wall.
   up by share at 4-5★. Split at the middle count and the person's own share, which names the
   corners hidden gems, core, overstock and shrug. A dot is tapped to be named rather than opened
   -- on a phone a tap is the only hover -- and a corner lists its performers, which open.
-- **Rating fingerprints**: each performer's 1-5★ histogram as a row of five bars, favourites
-  first, each bar opening those videos. A U shape is "hit and miss" without a rule to say so.
+- **Loved against disliked** (was "Rating fingerprints"): each performer with 5+ rated as one
+  100% bar around a centre line -- 1-2★ left of it, 4-5★ right, 3★ straddling -- most rated first,
+  each part opening those videos. It replaced a row of five histogram bars per performer, each
+  scaled to its own tallest (2026-12-09): rows could not be compared, nothing summed a row up, and
+  the order put neither end on top. The centre sits where the furthest-reaching rows leave it, so
+  no width goes to a side nobody reaches. Six other drawings were turned down on a plate: average
+  with spread, verdict words, a dot per rating, a reliability scatter, repaired small multiples,
+  and a single net score.
 - **Treemap**: the 30 performers with the most videos, "everyone else" and "no performer", coloured
   by `tasteBand` -- the smoothed average a quarter star above or below the person's mean.
 - **Co-star network**: up to 40 performers joined by pairs sharing 2+ videos, stars' pairs first.

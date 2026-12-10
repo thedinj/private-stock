@@ -851,80 +851,126 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
     );
 };
 
-// --- Rating fingerprints -----------------------------------------------------------------------
+// --- Loved against disliked --------------------------------------------------------------------
 
-const STAR_HUES = [HUE.oxblood, HUE.oxblood, HUE.oak, HUE.verdigris, HUE.verdigris];
+/** 1★ to 5★: oxblood through a neutral 3★ to verdigris, the two poles of the diverging scale. */
+const STAR_HUES = [
+    HUE.oxblood,
+    "color-mix(in oklab, var(--mantine-color-oxblood-5) 55%, var(--ps-surface))",
+    "var(--mantine-color-dark-3)",
+    "color-mix(in oklab, var(--mantine-color-verdigris-5) 55%, var(--ps-surface))",
+    HUE.verdigris,
+];
 
-const Fingerprints: React.FC<{ view: InsightsView }> = ({ view }) => {
+/**
+ * Each performer's ratings as one 100% bar around a centre line: 1-2★ to its left, 4-5★ to its
+ * right, 3★ straddling it (§14i "Loved against disliked"). Every row is shares, so rows compare;
+ * the centre sits where the furthest-reaching rows on either side leave it, so no width is spent
+ * on a side nobody reaches.
+ */
+const LovedAgainstDisliked: React.FC<{ view: InsightsView }> = ({ view }) => {
     const rows = view.performerFigures.top
-        .map((figure) => ({ ...figure, rated: figure.ratings.reduce((sum, n) => sum + n, 0) }))
+        .map((figure) => {
+            const rated = figure.ratings.reduce((sum, n) => sum + n, 0);
+            const shares = figure.ratings.map((n) => (rated === 0 ? 0 : n / rated));
+
+            return {
+                ...figure,
+                rated,
+                shares,
+                left: shares[0]! + shares[1]! + shares[2]! / 2,
+                right: shares[3]! + shares[4]! + shares[2]! / 2,
+            };
+        })
         .filter((figure) => figure.rated >= INSIGHT_FINGERPRINT_MIN_RATED)
-        .sort(
-            (a, b) =>
-                Number(b.favorite) - Number(a.favorite) ||
-                b.rated - a.rated ||
-                a.name.localeCompare(b.name)
-        );
+        .sort((a, b) => b.rated - a.rated || a.name.localeCompare(b.name));
 
     if (rows.length === 0) return null;
+
+    const reachLeft = Math.max(...rows.map((row) => row.left));
+    const span = reachLeft + Math.max(...rows.map((row) => row.right));
+    const at = (share: number): string => `${(share / span) * 100}%`;
 
     return (
         <Card
             eyebrow={facetLabelPlural("performer")}
-            title="Rating fingerprints"
-            rule={`The shape of your 1–5★ ratings for each with ${INSIGHT_FINGERPRINT_MIN_RATED}+ rated, favourites first. A U is hit and miss; each bar opens those videos`}
+            title="Loved against disliked"
+            rule={`Each with ${INSIGHT_FINGERPRINT_MIN_RATED}+ rated, most rated first: 1–2★ left of the line, 4–5★ right of it. Each part opens those videos`}
         >
-            <div className={classes.printHead} aria-hidden>
+            <div className={classes.likertHead} aria-hidden>
                 <span />
-                {[1, 2, 3, 4, 5].map((star) => (
-                    <span key={star}>{star}★</span>
-                ))}
+                <span className={classes.likertAxis}>
+                    <span style={{ width: at(reachLeft) }}>← 1–2★</span>
+                    <span>4–5★ →</span>
+                </span>
+                <span>Rated</span>
             </div>
             <Unfolding
                 id="fingerprints"
                 shown={10}
                 rows={rows}
-                render={(figure) => {
-                    const top = Math.max(1, ...figure.ratings);
+                render={(row) => {
+                    let start = reachLeft - row.left;
 
                     return (
-                        <div key={figure.tagId} className={classes.printRow}>
+                        <div key={row.tagId} className={classes.likertRow}>
                             <Anchor
                                 component={Link}
                                 prefetch={false}
-                                href={`/tags/${figure.tagId}`}
+                                href={`/tags/${row.tagId}`}
                                 size="sm"
                                 className={classes.printName}
                             >
-                                {figure.favorite ? "♥ " : ""}
-                                {figure.name}
+                                {row.favorite ? "♥ " : ""}
+                                {row.name}
                             </Anchor>
-                            {figure.ratings.map((count, index) => (
-                                <Link
-                                    key={index}
-                                    prefetch={false}
-                                    href={videos({
-                                        tags: figure.tagId,
-                                        minRating: String(index + 1),
-                                        maxRating: String(index + 1),
-                                    })}
-                                    className={classes.printCell}
-                                    title={`${figure.name}, ${index + 1}★: ${number(count)}`}
-                                    aria-label={`${figure.name}, ${index + 1}★: ${number(count)}`}
-                                >
-                                    <span
-                                        className={classes.printBar}
-                                        style={{
-                                            height: `${count === 0 ? 0 : Math.max(8, (count / top) * 100)}%`,
-                                            background: STAR_HUES[index],
-                                        }}
-                                    />
-                                </Link>
-                            ))}
+                            <div className={classes.likertTrack}>
+                                <span
+                                    className={classes.likertCentre}
+                                    style={{ left: at(reachLeft) }}
+                                />
+                                {row.shares.map((share, index) => {
+                                    const left = start;
+                                    start += share;
+                                    if (share === 0) return null;
+                                    const label = `${row.name}, ${index + 1}★: ${number(row.ratings[index]!)} (${Math.round(share * 100)}%)`;
+
+                                    return (
+                                        <Link
+                                            key={index}
+                                            prefetch={false}
+                                            href={videos({
+                                                tags: row.tagId,
+                                                minRating: String(index + 1),
+                                                maxRating: String(index + 1),
+                                            })}
+                                            className={classes.likertPart}
+                                            style={{
+                                                left: at(left),
+                                                width: at(share),
+                                                background: STAR_HUES[index],
+                                            }}
+                                            title={label}
+                                            aria-label={label}
+                                        />
+                                    );
+                                })}
+                            </div>
+                            <Text size="sm" className={classes.figure} ta="right">
+                                {number(row.rated)}
+                            </Text>
                         </div>
                     );
                 }}
             />
+            <Group gap="sm" mt="xs" className={classes.dim}>
+                {STAR_HUES.map((hue, index) => (
+                    <Group key={index} gap={4} wrap="nowrap">
+                        <Swatch color={hue} />
+                        <Text size="xs">{index + 1}★</Text>
+                    </Group>
+                ))}
+            </Group>
         </Card>
     );
 };
@@ -1344,7 +1390,7 @@ export const AtAGlance: React.FC<{ view: InsightsView }> = ({ view }) => (
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
             <TasteQuadrant view={view} />
             <Treemap view={view} />
-            <Fingerprints view={view} />
+            <LovedAgainstDisliked view={view} />
             <CoStarNetwork view={view} />
         </SimpleGrid>
         <SavedCalendar view={view} />
