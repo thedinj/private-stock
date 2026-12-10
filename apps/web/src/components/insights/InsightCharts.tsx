@@ -451,7 +451,7 @@ const TasteFunnel: React.FC<{ view: InsightsView }> = ({ view }) => {
             title="The taste funnel"
             rule="Your videos, from all of them to the ones you cut clips from"
         >
-            <Stack gap={6}>
+            <div className={classes.funnel}>
                 {steps.map((step, index) => (
                     <Link
                         key={step.label}
@@ -477,7 +477,7 @@ const TasteFunnel: React.FC<{ view: InsightsView }> = ({ view }) => {
                         </Text>
                     </Link>
                 ))}
-            </Stack>
+            </div>
         </Card>
     );
 };
