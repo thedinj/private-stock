@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Box, Button, Group, Text } from "@mantine/core";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import type { PourItem, PourReason, PourResponse } from "@private-stock/core";
 
+import { api } from "@/lib/api/client";
+import { queryKeys } from "@/lib/api/queryKeys";
 import { openFullScreenMode } from "@/lib/fullScreenEntry";
 import { DEFAULT_VIEW, pourDayLabel, type LibraryView } from "@/lib/libraryQuery";
 import { usePlayFromTop } from "@/lib/playFromTop";
@@ -16,24 +20,21 @@ import { forgetTastingPosition } from "@/lib/tasting/restore";
 import classes from "./PourCard.module.scss";
 
 /**
- * Each reason's tick, from the theme's own colours (§14j). They differ in lightness as well as
- * hue, so the ticks stay apart for colour-blind eyes: gilt, oxblood, verdigris, light oak, dark oak.
+ * Each lens's tick, from the theme's own colours (§14j). They differ in lightness as well as hue,
+ * so the ticks stay apart for colour-blind eyes. `started` is only in pours dealt before
+ * 2026-12-10.
  */
 const TICK: Record<PourReason, string> = {
+    look: "var(--mantine-color-verdigris-4)",
+    performer: "var(--mantine-color-slate-3)",
     neverOpened: "var(--mantine-color-brass-4)",
     lovedNotLately: "var(--mantine-color-oxblood-3)",
-    performer: "var(--mantine-color-verdigris-4)",
-    started: "var(--mantine-color-oak-3)",
     chance: "var(--mantine-color-oak-8)",
+    started: "var(--mantine-color-oak-3)",
 };
 
-const REASON_ORDER: PourReason[] = [
-    "neverOpened",
-    "lovedNotLately",
-    "performer",
-    "started",
-    "chance",
-];
+/** A title for the legend, shortened: the legend is one line on a phone. */
+const short = (title: string): string => (title.length > 36 ? `${title.slice(0, 34)}…` : title);
 
 /** "a and b", "a, b and c". */
 const listed = (names: string[]): string =>
@@ -46,6 +47,11 @@ const legendLabel = (reason: PourReason, items: PourItem[]): string => {
     const count = items.length;
 
     switch (reason) {
+        case "look": {
+            const like = items.find((item) => item.likeTitle !== null)?.likeTitle;
+
+            return like ? `${count} that look like “${short(like)}”` : `${count} alike by look`;
+        }
         case "neverOpened":
             return `${count} never opened`;
         case "lovedNotLately":
@@ -83,16 +89,33 @@ const pourView = (day: string): LibraryView => ({
 });
 
 /**
- * Tonight's pour, on the room (§14j): an evening's worth of videos dealt once a day from what has
- * gone unseen, each ticked with the reason it was poured.
+ * Tonight's pour, on the room (§14j): an evening's worth of videos dealt once a day in sections,
+ * each a different way into the library and ticked with its lens. The day switcher goes back
+ * through the last month's.
  *
  * Chosen from a round of mockups (2026-12-10, "A · On the room"): the first thing on the room,
  * where the hero was. Taste it and Screen it play it in order; Open the pour shows it in the grid.
  * What the evening has reached -- viewed, tasted or rated since -- fades, so the strip reads as
  * how far through you are.
  */
-export const PourCard: React.FC<{ pour: PourResponse }> = ({ pour }) => {
+export const PourCard: React.FC<{ tonight: PourResponse }> = ({ tonight }) => {
     const router = useRouter();
+    /** The day on the switcher; null for tonight's. */
+    const [shownDay, setShownDay] = useState<string | null>(null);
+    const { data: past } = useQuery({
+        queryKey: queryKeys.pour.day(shownDay),
+        queryFn: () => api<PourResponse>(`/api/pour?day=${shownDay}`),
+        enabled: shownDay !== null,
+        placeholderData: keepPreviousData,
+        staleTime: 60_000,
+    });
+    const pour = shownDay !== null && past ? past : tonight;
+    const isTonight = pour.day === pour.today;
+    const at = tonight.days.indexOf(pour.day);
+    const earlier = at >= 0 ? (tonight.days[at + 1] ?? null) : null;
+    const later = at > 0 ? tonight.days[at - 1] : null;
+    const goTo = (day: string | null) => setShownDay(day === tonight.today ? null : day);
+
     const playFromTop = usePlayFromTop();
     const present = pour.items.filter((entry) => entry.item !== null);
     const touched = present.filter((entry) => entry.touched).length;
@@ -113,9 +136,31 @@ export const PourCard: React.FC<{ pour: PourResponse }> = ({ pour }) => {
         <Box component="section" className={classes.card} aria-labelledby="pour-title">
             <div className={classes.head}>
                 <div>
-                    <Text className={classes.eyebrow}>{pourDayLabel(pour.day)}</Text>
+                    <Group gap={4} wrap="nowrap" className={classes.days}>
+                        <Button
+                            variant="subtle"
+                            color="gray"
+                            size="compact-sm"
+                            disabled={earlier === null}
+                            onClick={() => goTo(earlier)}
+                            aria-label="The pour the day before"
+                        >
+                            ‹
+                        </Button>
+                        <Text className={classes.eyebrow}>{pourDayLabel(pour.day)}</Text>
+                        <Button
+                            variant="subtle"
+                            color="gray"
+                            size="compact-sm"
+                            disabled={later === null}
+                            onClick={() => goTo(later)}
+                            aria-label="The pour the day after"
+                        >
+                            ›
+                        </Button>
+                    </Group>
                     <h1 id="pour-title" className={classes.title}>
-                        Tonight’s pour
+                        {isTonight ? "Tonight’s pour" : "An earlier pour"}
                     </h1>
                     <Text size="sm" c="dimmed">
                         {[
@@ -183,7 +228,9 @@ export const PourCard: React.FC<{ pour: PourResponse }> = ({ pour }) => {
             </div>
 
             <div className={classes.legend}>
-                {REASON_ORDER.map((reason) => {
+                {/* In the order poured: the sections play as runs, so the legend reads as the
+                    evening does. */}
+                {[...new Set(present.map((entry) => entry.reason))].map((reason) => {
                     const items = present.filter((entry) => entry.reason === reason);
 
                     return items.length === 0 ? null : (

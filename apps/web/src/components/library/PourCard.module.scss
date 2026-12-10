@@ -25,6 +25,17 @@
     line-height: 1.1;
 }
 
+// The day switcher: the arrows sit either side of the date, and keep a finger's width (≥44px).
+.days {
+    margin-left: -10px;
+
+    button {
+        min-width: 44px;
+        min-height: 44px;
+        font-size: 20px;
+    }
+}
+
 .eyebrow {
     font-size: 13px;
     letter-spacing: 0.08em;

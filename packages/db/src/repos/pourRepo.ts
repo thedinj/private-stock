@@ -30,6 +30,15 @@ export const save = (userId: string, domain: string, day: string, itemsJson: str
     ).run(userId, domain, day, itemsJson);
 };
 
+/** The days with a pour in this room, newest first. */
+export const days = (userId: string, domain: string): string[] =>
+    db
+        .prepare(
+            `SELECT "day" FROM "DailyPour" WHERE "userId" = ? AND "domain" = ? ORDER BY "day" DESC`
+        )
+        .pluck()
+        .all(userId, domain) as string[];
+
 /** Forgets pours before `fromDay`. Days sort as text, being `YYYY-MM-DD`. */
 export const pruneBefore = (userId: string, domain: string, fromDay: string): void => {
     db.prepare(`DELETE FROM "DailyPour" WHERE "userId" = ? AND "domain" = ? AND "day" < ?`).run(

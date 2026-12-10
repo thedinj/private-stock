@@ -388,7 +388,7 @@ export const LibraryRoom: React.FC = () => {
      * coming back from an item shows what it reached without a refetch on every hop.
      */
     const { data: pour } = useQuery({
-        queryKey: queryKeys.pour(),
+        queryKey: queryKeys.pour.day(null),
         queryFn: () => api<PourResponse>("/api/pour"),
         staleTime: 60_000,
     });
@@ -459,7 +459,7 @@ export const LibraryRoom: React.FC = () => {
             {/* The pour takes the hero's place once it is poured (§14j); a room with nothing
                 left to pour -- every item seen -- keeps its picture window. */}
             {pourShown ? (
-                <PourCard pour={pour} />
+                <PourCard tonight={pour} />
             ) : (
                 <Hero
                     item={hero}

@@ -4,79 +4,85 @@ import { POUR_SIZE } from "@private-stock/core";
 
 vi.mock("@private-stock/db", () => ({}));
 
-const { compose, interleave, pourSeed, todayIn } = await import("./pourService");
+const { compose, pourSeed, todayIn } = await import("./pourService");
 
 const ids = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`);
 
 describe("the daily pour (§14j)", () => {
-    it("pours each reason up to its share and tops up from never opened", () => {
-        const never = ids("n", 40);
+    const lenses = (over: Partial<Record<string, string[]>> = {}) => [
+        { reason: "look" as const, ids: over.look ?? [], likeId: "liked" },
+        {
+            reason: "performer" as const,
+            ids: over.performer ?? [],
+            tagIds: (over.performer ?? []).map(() => "t"),
+        },
+        { reason: "neverOpened" as const, ids: over.never ?? [] },
+        { reason: "lovedNotLately" as const, ids: over.loved ?? [] },
+        { reason: "chance" as const, ids: over.chance ?? [] },
+    ];
+
+    it("pours six of each lens, a lens at a time", () => {
         const poured = compose(
-            [
-                { reason: "neverOpened", ids: never },
-                { reason: "lovedNotLately", ids: ids("l", 3) },
-                { reason: "performer", ids: ["p0", "p1"], tagIds: ["t", "t"] },
-                { reason: "started", ids: [] },
-                { reason: "chance", ids: ["c0", "c1", "c2"] },
-            ],
-            [{ reason: "neverOpened", ids: never }]
+            lenses({
+                look: ids("k", 12),
+                performer: ids("p", 12),
+                never: ids("n", 30),
+                loved: ids("l", 6),
+                chance: ids("c", 36),
+            }),
+            [],
+            () => 0.5
         );
 
         expect(poured).toHaveLength(POUR_SIZE);
-        expect(poured.filter((entry) => entry.reason === "lovedNotLately")).toHaveLength(3);
-        expect(poured.filter((entry) => entry.reason === "chance")).toHaveLength(2);
-        expect(poured.filter((entry) => entry.reason === "performer")).toEqual([
-            { mediaId: "p0", reason: "performer", tagId: "t" },
-            { mediaId: "p1", reason: "performer", tagId: "t" },
-        ]);
-        // Twelve of its own and thirteen more to make up the shortfall.
-        expect(poured.filter((entry) => entry.reason === "neverOpened")).toHaveLength(23);
+
+        // Each lens is one unbroken run of six.
+        const runs = poured.map((entry) => entry.reason).filter((r, i, all) => r !== all[i - 1]);
+
+        expect(runs).toHaveLength(5);
+        expect(poured.filter((entry) => entry.reason === "look")).toEqual(
+            ids("k", 6).map((mediaId) => ({ mediaId, reason: "look", likeId: "liked" }))
+        );
+        expect(poured.find((entry) => entry.reason === "performer")?.tagId).toBe("t");
     });
 
-    it("pours an item once, under the first reason that offered it", () => {
+    it("keeps the look's run whole when another lens offers the same item", () => {
         const poured = compose(
-            [
-                { reason: "neverOpened", ids: ["a", "b"] },
-                { reason: "lovedNotLately", ids: ["b", "c"] },
-                { reason: "performer", ids: [] },
-                { reason: "started", ids: [] },
-                { reason: "chance", ids: ["a", "d"] },
-            ],
-            [{ reason: "chance", ids: [] }]
+            lenses({ look: ["a", "b"], never: ["b", "c"], chance: ["a", "d"] }),
+            []
         );
 
+        expect(poured.find((entry) => entry.mediaId === "b")?.reason).toBe("look");
         expect(poured.map((entry) => entry.mediaId).sort()).toEqual(["a", "b", "c", "d"]);
-        expect(poured.find((entry) => entry.mediaId === "b")?.reason).toBe("neverOpened");
     });
 
-    it("tops up a short library at random, and says so", () => {
-        const poured = compose(
-            [
-                { reason: "neverOpened", ids: ["n0", "n1"] },
-                { reason: "lovedNotLately", ids: [] },
-                { reason: "performer", ids: [] },
-                { reason: "started", ids: [] },
-                { reason: "chance", ids: ids("c", 40) },
-            ],
-            [
-                { reason: "neverOpened", ids: ["n0", "n1"] },
-                { reason: "chance", ids: ids("c", 40) },
-            ]
-        );
+    it("makes up a short lens from never opened, then at random, and says which", () => {
+        const never = ids("n", 9);
+        const chance = ids("c", 40);
+        const poured = compose(lenses({ never, chance }), [
+            { reason: "neverOpened", ids: never },
+            { reason: "chance", ids: chance },
+        ]);
 
         expect(poured).toHaveLength(POUR_SIZE);
-        expect(poured.filter((entry) => entry.reason === "neverOpened")).toHaveLength(2);
-        expect(poured.filter((entry) => entry.reason === "chance")).toHaveLength(28);
+        expect(poured.filter((entry) => entry.reason === "neverOpened")).toHaveLength(9);
+        expect(poured.filter((entry) => entry.reason === "chance")).toHaveLength(21);
     });
 
-    it("spreads the reasons through the evening rather than in blocks", () => {
-        const order = interleave([
-            { entries: ids("n", 4).map((mediaId) => ({ mediaId, reason: "neverOpened" })) },
-            { entries: [{ mediaId: "c", reason: "chance" }] },
-        ]).map((entry) => entry.mediaId);
+    it("orders the sections by the day's draw", () => {
+        const sections = (draws: number[]) => {
+            let i = 0;
 
-        expect(order).toEqual(["n0", "n1", "c", "n2", "n3"]);
+            return compose(
+                lenses({ look: ["k"], never: ["n"], chance: ["c"] }),
+                [],
+                () => draws[i++]
+            ).map((entry) => entry.mediaId);
+        };
+
+        expect(sections([0.1, 0.2, 0.3])).toEqual(["k", "n", "c"]);
+        expect(sections([0.9, 0.2, 0.3])).toEqual(["n", "c", "k"]);
     });
 
     it("deals the same for a day, and anew the next", () => {

@@ -5,6 +5,8 @@ import {
     POUR_KEEP_DAYS,
     POUR_MIX,
     POUR_SIZE,
+    ConflictError,
+    NotFoundError,
     pourEntriesSchema,
     SETTING_KEYS,
     throttleSettingsSchema,
@@ -24,12 +26,13 @@ import {
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
-import { listPage } from "./mediaService";
+import { prepareLook } from "./lookService";
+import { listMediaOffThread, listPage } from "./mediaService";
 import { roomOf } from "./room";
 
 /**
  * The daily pour (§14j): an evening's worth of videos, dealt once a day for each person in each
- * room, each with the reason it was poured.
+ * room, in sections -- each a different way into the library, with the reason it was poured.
  *
  * Dealt the first time a day's pour is asked for and stored (`DailyPour`), so it holds still while
  * it is watched -- dealt again, every item tasted would leave "never opened" and the set would
@@ -86,40 +89,28 @@ const generator = (seed: number): (() => number) => {
     };
 };
 
-type Bucket = { reason: PourReason; ids: string[]; tagIds?: string[] };
+type Bucket = { reason: PourReason; ids: string[]; tagIds?: string[]; likeId?: string };
+type Dealt = Omit<PourEntry, "seenAt">;
 
 /**
- * Spreads the buckets through the evening rather than pouring them in blocks: each item is
- * placed at its fraction of the way through its own bucket, and the pour is read in that order.
- * Twelve never-opened and two at random come out as one never-opened in every few, and the two
- * chances near a third and two thirds of the way.
- */
-export const interleave = (buckets: { entries: Omit<PourEntry, "seenAt">[] }[]) =>
-    buckets
-        .flatMap((bucket, b) =>
-            bucket.entries.map((entry, k) => ({
-                entry,
-                at: (k + 0.5) / bucket.entries.length,
-                b,
-            }))
-        )
-        .sort((x, y) => x.at - y.at || x.b - y.b)
-        .map(({ entry }) => entry);
-
-/**
- * Chooses the pour from what each reason offers: each up to its share (`POUR_MIX`), an item
- * once, the shortfall topped up from the spares in order -- each under its own reason, so an item
- * drawn at random is never said to be unopened.
+ * Chooses the pour from what each lens offers: each up to its share (`POUR_MIX`), an item once --
+ * under the first lens that offered it, so the look's run stays whole -- and the shortfall made up
+ * from the spares in order, each under its own reason, so an item drawn at random is never said
+ * to be unopened.
+ *
+ * Poured in sections, a lens at a time, the sections in the day's own order (`random`): six that
+ * look alike are worth watching together, and the mix is in the evening, not inside a minute.
  */
 export const compose = (
     buckets: Bucket[],
-    spare: { reason: "neverOpened" | "chance"; ids: string[] }[]
-): Omit<PourEntry, "seenAt">[] => {
+    spare: { reason: "neverOpened" | "chance"; ids: string[] }[],
+    random: () => number = Math.random
+): Dealt[] => {
     const taken = new Set<string>();
-    const chosen: { entries: Omit<PourEntry, "seenAt">[] }[] = [];
+    const sections: Dealt[][] = [];
 
     for (const bucket of buckets) {
-        const entries: Omit<PourEntry, "seenAt">[] = [];
+        const entries: Dealt[] = [];
 
         bucket.ids.forEach((id, i) => {
             if (entries.length >= POUR_MIX[bucket.reason] || taken.has(id)) return;
@@ -129,105 +120,170 @@ export const compose = (
                 mediaId: id,
                 reason: bucket.reason,
                 ...(bucket.tagIds?.[i] ? { tagId: bucket.tagIds[i] } : {}),
+                ...(bucket.likeId ? { likeId: bucket.likeId } : {}),
             });
         });
-        chosen.push({ entries });
+        sections.push(entries);
     }
 
-    const count = chosen.reduce((sum, bucket) => sum + bucket.entries.length, 0);
-    let added = 0;
+    let count = sections.reduce((sum, section) => sum + section.length, 0);
 
     for (const { reason, ids } of spare) {
-        const into = chosen[buckets.findIndex((bucket) => bucket.reason === reason)];
+        const into = sections[buckets.findIndex((bucket) => bucket.reason === reason)];
 
         for (const id of ids) {
-            if (count + added >= POUR_SIZE) break;
+            if (count >= POUR_SIZE) break;
             if (taken.has(id)) continue;
 
             taken.add(id);
-            into?.entries.push({ mediaId: id, reason });
-            added += 1;
+            into?.push({ mediaId: id, reason });
+            count += 1;
         }
     }
 
-    return interleave(chosen);
+    return sections
+        .filter((section) => section.length > 0)
+        .map((section) => ({ section, at: random() }))
+        .sort((a, b) => a.at - b.at)
+        .flatMap(({ section }) => section);
 };
 
-function* dealReads(auth: AuthContext, seed: number): ReadPlan<Omit<PourEntry, "seenAt">[]> {
-    const query = (partial: Partial<MediaQuery>): MediaQuery =>
-        ({
-            kind: "video",
-            sort: "random",
-            direction: "desc",
-            page: 0,
-            limit: POUR_SIZE,
-            ...partial,
-        }) as MediaQuery;
-    const take = (partial: Partial<MediaQuery>, count: number, salt: number) =>
-        read(
-            "shuffledIds",
-            query(partial),
-            auth.userId,
-            auth.accessibleRootIds,
-            count,
-            (seed + salt * 7919) % 1_000_000
-        );
+const videoQuery = (partial: Partial<MediaQuery>): MediaQuery =>
+    ({
+        kind: "video",
+        sort: "random",
+        direction: "desc",
+        page: 0,
+        limit: POUR_SIZE,
+        ...partial,
+    }) as MediaQuery;
 
-    // Twice the share, so what the other reasons fall short of can be made up from here.
-    const never = yield* take({ watched: "never" }, POUR_SIZE * 2, 1);
-    const loved = yield* take(
+const shuffled = (
+    auth: AuthContext,
+    seed: number,
+    partial: Partial<MediaQuery>,
+    count: number,
+    salt: number
+) =>
+    read(
+        "shuffledIds",
+        videoQuery(partial),
+        auth.userId,
+        auth.accessibleRootIds,
+        count,
+        (seed + salt * 7919) % 1_000_000
+    );
+
+/** A few loved videos, in the day's order: the look lens tries them until one has been looked at. */
+function* lookSourcesReads(auth: AuthContext, seed: number): ReadPlan<string[]> {
+    return yield* shuffled(auth, seed, { groups: [LOVED_GROUP] }, 5, 9);
+}
+
+/**
+ * The look lens: the videos nearest a loved one by look (§5e), the loved one itself left out.
+ *
+ * Asked of the same search the library's "more like this" uses. A loved video that has not been
+ * through the embed stage yet is passed over for the next; none at all, and the lens is empty and
+ * the others make up its share.
+ */
+const lookLens = async (
+    auth: AuthContext,
+    seed: number
+): Promise<{ likeId: string; ids: string[] } | null> => {
+    for (const likeId of await runOffThread(lookSourcesReads(auth, seed))) {
+        const query = videoQuery({ like: likeId, sort: "look", limit: POUR_MIX.look * 2 });
+
+        try {
+            await prepareLook(query, auth);
+
+            const { items } = await listMediaOffThread(query, auth);
+
+            if (items.length > 0) return { likeId, ids: items.map((item) => item.id) };
+        } catch (error) {
+            // Not looked at yet: try the next. Anything else -- the look index unreadable, the
+            // model not there -- costs the lens, never the evening.
+            if (error instanceof ConflictError || error instanceof NotFoundError) continue;
+
+            console.warn(`[pour] the look lens failed, poured without it: ${String(error)}`);
+
+            return null;
+        }
+    }
+
+    return null;
+};
+
+function* dealReads(
+    auth: AuthContext,
+    seed: number,
+    look: { likeId: string; ids: string[] } | null
+): ReadPlan<Dealt[]> {
+    // Five times the share, so what the other lenses fall short of can be made up from here.
+    const never = yield* shuffled(auth, seed, { watched: "never" }, POUR_MIX.neverOpened * 5, 1);
+    const loved = yield* shuffled(
+        auth,
+        seed,
         { groups: [LOVED_GROUP], notSeenFor: LOVED_NOT_LATELY_DAYS },
         POUR_MIX.lovedNotLately,
         2
     );
 
-    // Two or three performers, never opened of theirs first.
+    // One performer, the day's: never opened of theirs first, then the rest of theirs.
     const random = generator(seed);
-    const performers = (yield* read(
+    const cold = yield* read(
         "lovedColdPerformers",
         auth.userId,
         auth.accessibleRootIds,
         LOVED_NOT_LATELY_DAYS
-    ))
-        .map((id) => ({ id, at: random() }))
-        .sort((a, b) => a.at - b.at)
-        .slice(0, 3)
-        .map(({ id }) => id);
-    const performerIds: string[] = [];
-    const performerTags: string[] = [];
+    );
+    const performer = cold.length > 0 ? cold[Math.floor(random() * cold.length)] : null;
+    const performerIds =
+        performer === null
+            ? []
+            : [
+                  ...(yield* shuffled(
+                      auth,
+                      seed,
+                      { tags: [performer], watched: "never" },
+                      POUR_MIX.performer,
+                      3
+                  )),
+                  ...(yield* shuffled(
+                      auth,
+                      seed,
+                      { tags: [performer] },
+                      POUR_MIX.performer * 2,
+                      4
+                  )),
+              ];
 
-    for (const [i, tagId] of performers.entries()) {
-        const share = Math.ceil(
-            (POUR_MIX.performer - performerIds.length) / (performers.length - i)
-        );
-        const ids = yield* take({ tags: [tagId], watched: "never" }, share, 3 + i);
-
-        performerIds.push(...ids);
-        performerTags.push(...ids.map(() => tagId));
-    }
-
-    const started = yield* take({ watched: "started" }, POUR_MIX.started, 7);
-    const chance = yield* take({}, POUR_MIX.chance + POUR_SIZE, 8);
+    const chance = yield* shuffled(auth, seed, {}, POUR_MIX.chance + POUR_SIZE, 8);
 
     return compose(
         [
+            { reason: "look", ids: look?.ids ?? [], likeId: look?.likeId },
+            {
+                reason: "performer",
+                ids: performerIds,
+                tagIds: performerIds.map(() => performer ?? ""),
+            },
             { reason: "neverOpened", ids: never },
             { reason: "lovedNotLately", ids: loved },
-            { reason: "performer", ids: performerIds, tagIds: performerTags },
-            { reason: "started", ids: started },
             { reason: "chance", ids: chance },
         ],
         [
             { reason: "neverOpened", ids: never },
             { reason: "chance", ids: chance },
-        ]
+        ],
+        random
     );
 }
 
 function* itemsReads(entries: PourEntry[], auth: AuthContext): ReadPlan<PourItem[]> {
+    const likeIds = [...new Set(entries.flatMap((entry) => entry.likeId ?? []))];
     const rows = yield* read(
         "listByIds",
-        entries.map((entry) => entry.mediaId),
+        [...entries.map((entry) => entry.mediaId), ...likeIds],
         auth.userId,
         auth.accessibleRootIds
     );
@@ -252,11 +308,12 @@ function* itemsReads(entries: PourEntry[], auth: AuthContext): ReadPlan<PourItem
         reason: entry.reason,
         tagId: entry.tagId ?? null,
         tagName: entry.tagId ? (names.get(entry.tagId) ?? null) : null,
+        likeTitle: entry.likeId ? (tiles.get(entry.likeId)?.title ?? null) : null,
         seenAt: entry.seenAt,
         /**
          * A view or a taste moves "last viewed". A rating counts only for what was poured as
          * never opened, which had none when it was poured; anything else may have been rated
-         * long before -- that is why it was loved.
+         * long before.
          */
         touched:
             (seenNow.get(entry.mediaId) ?? null) !== entry.seenAt ||
@@ -274,14 +331,24 @@ const stored = (userId: string, domain: string, day: string): PourEntry[] | null
     return parsed.success ? parsed.data : [];
 };
 
-/** Today's pour in the request's room, dealt now if it has not been yet. */
-export const getPour = async (auth: AuthContext): Promise<PourResponse> => {
+/**
+ * A day's pour in the request's room: today's, dealt now if it has not been, or one of the last
+ * month's as it was poured. A past day with no pour is not found -- the past is not dealt after
+ * the fact.
+ */
+export const getPour = async (auth: AuthContext, day?: string): Promise<PourResponse> => {
     const domain = roomOf(auth);
     const today = householdToday();
-    let entries = stored(auth.userId, domain, today);
+    const wanted = day ?? today;
+    let entries = stored(auth.userId, domain, wanted);
 
     if (entries === null) {
-        const dealt = await runOffThread(dealReads(auth, pourSeed(auth.userId, domain, today)));
+        if (wanted !== today) {
+            throw new NotFoundError(`No pour for ${wanted}`);
+        }
+
+        const seed = pourSeed(auth.userId, domain, today);
+        const dealt = await runOffThread(dealReads(auth, seed, await lookLens(auth, seed)));
         const seen = pourRepo.lastViewed(
             auth.userId,
             dealt.map((entry) => entry.mediaId)
@@ -300,5 +367,10 @@ export const getPour = async (auth: AuthContext): Promise<PourResponse> => {
         entries = stored(auth.userId, domain, today) ?? [];
     }
 
-    return { day: today, items: await runOffThread(itemsReads(entries, auth)) };
+    return {
+        day: wanted,
+        today,
+        items: await runOffThread(itemsReads(entries, auth)),
+        days: pourRepo.days(auth.userId, domain),
+    };
 };

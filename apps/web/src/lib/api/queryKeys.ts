@@ -464,10 +464,13 @@ export const queryKeys = {
     savedFilterCovers: (filterId: string) => ["filters", "covers", filterId],
     home: () => ["home"],
     /**
-     * Today's pour (§14j), on the room. A rating, a heart and a deletion reach it: the pour shows
-     * what was judged in it.
+     * The daily pour (§14j), on the room: `day(null)` is today's. Under `all()`, which a rating, a
+     * heart and a deletion reach -- the pour fades what the evening has reached.
      */
-    pour: () => ["pour"],
+    pour: {
+        all: () => ["pour"],
+        day: (day: string | null) => ["pour", day ?? "today"],
+    },
     /** Which build the server is running — compared with the page's own (`useBuildCheck`). */
     build: () => ["build"],
 

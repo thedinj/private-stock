@@ -639,18 +639,29 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     const { flash } = flashControl;
     const { setOpinion: saveOpinion } = useStageOpinion(currentId ?? "", flashControl);
 
+    /**
+     * A pour plays straight through, lap after lap (§14j): it is a way into the library, not a
+     * backlog, so what is rated in it stays in it. Only what fails or is deleted is passed over.
+     */
+    const playsStraight = set.kind === "library" && new URLSearchParams(set.filter).has("pour");
+
     /** Judged on this arrival, or -- a rating taken back -- not any more. */
-    const judge = useCallback((id: string, done: boolean) => {
-        const on = serialRef.current;
+    const judge = useCallback(
+        (id: string, done: boolean) => {
+            if (playsStraight) return;
 
-        setJudgedHere((here) => {
-            const ids = here.serial === on ? here.ids : new Set<string>();
+            const on = serialRef.current;
 
-            if (done) return { serial: on, ids: addTo(ids, id) };
+            setJudgedHere((here) => {
+                const ids = here.serial === on ? here.ids : new Set<string>();
 
-            return { serial: on, ids: new Set([...ids].filter((other) => other !== id)) };
-        });
-    }, []);
+                if (done) return { serial: on, ids: addTo(ids, id) };
+
+                return { serial: on, ids: new Set([...ids].filter((other) => other !== id)) };
+            });
+        },
+        [playsStraight]
+    );
 
     const setOpinion = useCallback(
         (patch: UserMediaPatch) => {
