@@ -31,6 +31,12 @@ export const mediaSortSchema = z.enum([
     "rating",
     "random",
     /**
+     * A shuffle that puts what you have not seen first (§14j): never opened, then last seen
+     * over two months ago -- or rated without a view -- then seen lately, each band shuffled by
+     * the seed. The viewer's own history, never a shared filter owner's.
+     */
+    "fresh",
+    /**
      * BM25 relevance. Only meaningful alongside `search` -- with no text to rank against,
      * every row scores identically and the order is arbitrary, so the service falls back to
      * `addedAt` rather than returning a shuffled-looking library.
@@ -85,6 +91,8 @@ const NATURAL_DIRECTION: Record<MediaSort, SortDirection> = {
     rating: "desc",
     /** No order to reverse; present so the map stays exhaustive. */
     random: "desc",
+    /** Unseen first; no order to reverse, like `random`. */
+    fresh: "desc",
     /** Best match first, and the far end is not offered — see `sortHasDirection`. */
     relevance: "desc",
     /** Best match first; the far end is not offered either. */
@@ -105,7 +113,13 @@ export const naturalDirection = (sort: MediaSort): SortDirection => NATURAL_DIRE
  * whether a direction was honoured.
  */
 export const sortHasDirection = (sort: MediaSort): boolean =>
-    sort !== "random" && sort !== "relevance" && sort !== "look";
+    !isShuffle(sort) && sort !== "relevance" && sort !== "look";
+
+/**
+ * Whether a sort is a seeded shuffle: plain, or unseen first (§14j). Both page through the
+ * same permutation, take a seed from the address, and are kept once taken (§20).
+ */
+export const isShuffle = (sort: MediaSort): boolean => sort === "random" || sort === "fresh";
 
 /**
  * "More like this" from a moment: an item's id, and where in it for a video (§5e "Search runs in

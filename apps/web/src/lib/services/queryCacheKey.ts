@@ -1,4 +1,4 @@
-import type { MediaQuery } from "@private-stock/core";
+import { isShuffle, type MediaQuery } from "@private-stock/core";
 
 import type { AuthContext } from "../auth/withAuth";
 
@@ -42,7 +42,7 @@ export const orderCacheKey = (
         overlayUserId ?? null,
         {
             ...query,
-            seed: query.sort === "random" ? (query.seed ?? 1) : null,
+            seed: isShuffle(query.sort) ? (query.seed ?? 1) : null,
             page: null,
             limit: null,
         },

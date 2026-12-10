@@ -25,6 +25,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
     LIBRARY_SORTS,
+    isShuffle,
     naturalDirection,
     sortHasDirection,
     sortOverride,
@@ -127,6 +128,7 @@ const SORT_OPTIONS: { value: MediaSort; label: string }[] = (
         "rating",
         "lastViewed",
         "random",
+        "fresh",
     ] as const
 ).map((value) => ({ value, label: SORT_LABELS[value] }));
 
@@ -758,7 +760,7 @@ export const LibraryCellar: React.FC = () => {
                     />
                 )}
 
-                {view.sort === "random" && !overridden && (
+                {isShuffle(view.sort) && !overridden && (
                     // A new seed is a new permutation, so this is a genuine reshuffle rather
                     // than a re-fetch of the same order.
                     <Button

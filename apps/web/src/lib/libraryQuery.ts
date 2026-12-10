@@ -2,6 +2,7 @@ import {
     LEGACY_REVIEW_PASS_NAME,
     calendarDaySchema,
     filterGroupsSchema,
+    isShuffle,
     mediaQuerySchema,
     mediaSortSchema,
     naturalDirection,
@@ -959,7 +960,7 @@ export const newShuffleSeed = (): number => Math.floor(Math.random() * 1_000_000
  * before rendering instead.
  */
 export const needsShuffleSeed = (view: LibraryView): boolean =>
-    view.mode !== "room" && view.sort === "random" && view.seed === null;
+    view.mode !== "room" && isShuffle(view.sort) && view.seed === null;
 
 /**
  * The view with a different sort applied, and the direction that goes with it.

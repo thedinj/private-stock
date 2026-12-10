@@ -33,7 +33,9 @@ export const useScreening = (): (() => void) => {
                 ...DEFAULT_VIEW,
                 kind: "video",
                 mode: "grid",
-                sort: "random",
+                // Unseen first (§14j): a screening is the press for "put something on", and
+                // the library's backlog is what most needs putting on.
+                sort: "fresh",
                 seed: newShuffleSeed(),
                 orientation: "fits",
             },

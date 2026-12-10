@@ -1,4 +1,10 @@
-import { findsUntagged, mediaKinds, type MediaKind, type MediaQuery } from "@private-stock/core";
+import {
+    findsUntagged,
+    isShuffle,
+    mediaKinds,
+    type MediaKind,
+    type MediaQuery,
+} from "@private-stock/core";
 import { join, mediaRepo, read, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -106,7 +112,7 @@ const orders = createTtlCache<KeptOrder | null>(ORDER_TTL_MS, ORDER_ENTRIES, {
  * one-off read such as a home shelf or a card face is cheaper without it.
  */
 export const keepsOrder = (query: MediaQuery, walking: boolean): boolean =>
-    query.sort === "random" || query.sort === "look" || (walking && findsUntagged(query.groups));
+    isShuffle(query.sort) || query.sort === "look" || (walking && findsUntagged(query.groups));
 
 /**
  * The query whose order is taken and kept for `query`: the same without its kind, unless a look.

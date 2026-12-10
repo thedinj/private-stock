@@ -23,6 +23,7 @@ export const SORT_LABELS: Record<MediaSort, string> = {
     rating: "Rating",
     lastViewed: "Last viewed",
     random: "Shuffle",
+    fresh: "Shuffle, unseen first",
     relevance: "Best match",
     look: "Best look match",
 };
@@ -53,6 +54,7 @@ export const DIRECTION_LABELS: Record<MediaSort, [asc: string, desc: string]> = 
     // Neither is offered: a permutation read backwards is just another permutation, and the
     // far end of relevance is "worst match", which nobody is looking for.
     random: ["", ""],
+    fresh: ["", ""],
     relevance: ["", ""],
     look: ["", ""],
 };

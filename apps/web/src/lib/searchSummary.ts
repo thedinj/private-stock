@@ -1,4 +1,4 @@
-import { describeRange } from "@private-stock/core";
+import { describeRange, isShuffle } from "@private-stock/core";
 
 import {
     MEASURE_LABELS,
@@ -117,7 +117,7 @@ const sortTerm = (view: LibraryView): string | null => {
     if (sort === DEFAULT_VIEW.sort && direction === effectiveDirection(DEFAULT_VIEW)) {
         return null;
     }
-    if (sort === "random") return SORT_LABELS.random;
+    if (isShuffle(sort)) return SORT_LABELS[sort];
 
     return `${SORT_LABELS[sort]} · ${DIRECTION_LABELS[sort][direction === "asc" ? 0 : 1]}`;
 };

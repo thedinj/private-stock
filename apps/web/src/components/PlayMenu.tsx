@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, Menu, Text } from "@mantine/core";
+import { Box, Button, Menu, SegmentedControl, Text } from "@mantine/core";
 
 import { domainProfiles } from "@private-stock/core";
 
 import { CheckGlyph, PlayGlyph, ShowcaseGlyph, TastingGlyph } from "@/components/media/Glyph";
 import { getActiveDomain } from "@/lib/activeDomain";
+import { isFreshness, useFreshness, withFreshness } from "@/lib/freshness";
 import { openFullScreenMode } from "@/lib/fullScreenEntry";
 import { SHOWCASE_PATH, TASTING_PATH } from "@/lib/showcase/set";
 import { forgetTastingPosition } from "@/lib/tasting/restore";
@@ -37,6 +38,11 @@ interface PlayMenuProps {
  */
 export const PlayMenu: React.FC<PlayMenuProps> = ({ setParams, onFromTop, empty, height }) => {
     const router = useRouter();
+    const [freshness, setFreshness] = useFreshness();
+    // A playlist keeps its own order (`withFreshness`), so it is not offered the choice.
+    const offersFreshness = !setParams.has("playlist");
+    const lit = (path: string) =>
+        openFullScreenMode(path, withFreshness(setParams, freshness), (href) => router.push(href));
 
     return (
         <Menu position="bottom-end" withinPortal>
@@ -72,10 +78,32 @@ export const PlayMenu: React.FC<PlayMenuProps> = ({ setParams, onFromTop, empty,
                             : "One at a time, waiting for d"}
                     </Text>
                 </Menu.Item>
+                {/* How much the two lean-back modes favour the unseen (§14j). Here rather than on
+                    the page: it is a way of dealing the set, not a filter on it. */}
+                {offersFreshness && (
+                    <>
+                        <Menu.Divider />
+                        <Menu.Label>Showcase and tasting</Menu.Label>
+                        <Box px="xs" pb={4}>
+                            <SegmentedControl
+                                size="xs"
+                                color="brass"
+                                fullWidth
+                                value={freshness}
+                                onChange={(value) => {
+                                    if (isFreshness(value)) setFreshness(value);
+                                }}
+                                data={[
+                                    { value: "any", label: "Any" },
+                                    { value: "first", label: "Unseen first" },
+                                    { value: "only", label: "Only unseen" },
+                                ]}
+                            />
+                        </Box>
+                    </>
+                )}
                 <Menu.Item
-                    onClick={() =>
-                        openFullScreenMode(SHOWCASE_PATH, setParams, (href) => router.push(href))
-                    }
+                    onClick={() => lit(SHOWCASE_PATH)}
                     disabled={empty}
                     leftSection={<ShowcaseGlyph />}
                 >
@@ -89,7 +117,7 @@ export const PlayMenu: React.FC<PlayMenuProps> = ({ setParams, onFromTop, empty,
                 <Menu.Item
                     onClick={() => {
                         forgetTastingPosition();
-                        openFullScreenMode(TASTING_PATH, setParams, (href) => router.push(href));
+                        lit(TASTING_PATH);
                     }}
                     disabled={empty}
                     leftSection={<TastingGlyph />}

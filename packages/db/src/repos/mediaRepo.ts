@@ -4,6 +4,7 @@ import {
     groupsArePersonal,
     groupsReadUserMedia,
     mediaKinds,
+    isShuffle,
     naturalDirection,
     PLAYBACK_RULES,
     searchTerms,
@@ -302,6 +303,9 @@ export const applyTiming = (
  * coerced to zero. That is a visible behaviour change for unprobed items -- an unknown
  * duration no longer pretends to be 0:00 -- and it is the honest rendering anyway.
  */
+/** `SORT_COLUMNS.random`'s permutation, which `fresh` bands. */
+const SHUFFLE = `((:shuffleA * m."rowid" + :shuffleB) % :shufflePrime)`;
+
 const SORT_COLUMNS: Record<MediaQuery["sort"], string> = {
     addedAt: `m."addedAt"`,
     capturedAt: `m."capturedAt"`,
@@ -345,7 +349,17 @@ const SORT_COLUMNS: Record<MediaQuery["sort"], string> = {
      * the price of a shuffle that pages densely; `pnpm bench` holds it to budget. Integer
      * arithmetic throughout: `a * rowid` stays under p², far inside 64 bits.
      */
-    random: `((:shuffleA * m."rowid" + :shuffleB) % :shufflePrime)`,
+    random: SHUFFLE,
+    /**
+     * The shuffle, banded by how long since the viewer saw each item (§14j): never opened
+     * highest, then seen over sixty days ago (or judged without a view), then seen lately. The
+     * band is scaled past every permutation value, so it decides first and the seed orders
+     * within it. Read descending like `random`. `a * rowid` stays under p², and 2p on top of
+     * it is still far inside 64 bits.
+     */
+    fresh: `((CASE WHEN ${NEVER_OPENED} THEN 2
+                   WHEN um."lastViewedAt" >= datetime('now', '-60 days') THEN 0
+                   ELSE 1 END) * :shufflePrime + ${SHUFFLE})`,
     // Not a column: relevance comes from the FTS join, handled by `fromClause`.
     /**
      * Negated, and that fixes a bug this column has had since it was written.
@@ -545,6 +559,7 @@ const needsUserJoin = (query: MediaQuery): boolean =>
     readsRatingRow(query) ||
     // The viewer's own row, like `watched`, so here rather than in `readsRatingRow`.
     query.sort === "lastViewed" ||
+    query.sort === "fresh" ||
     query.watched !== undefined ||
     query.notSeenFor !== undefined ||
     groupsReadUserMedia(query.groups);
@@ -1610,7 +1625,7 @@ const SELECTION = `
  * list.
  */
 const shuffleBindings = (query: MediaQuery): Record<string, number> => {
-    if (query.sort !== "random") {
+    if (!isShuffle(query.sort)) {
         return {};
     }
 
@@ -1794,7 +1809,7 @@ const pageIds = (
         userId,
         rootIds,
         overlayUserId,
-        query.sort === "random"
+        isShuffle(query.sort)
     );
 
     const ids = db
@@ -1897,7 +1912,7 @@ export const pageKeys = (
         userId,
         rootIds,
         overlayUserId,
-        query.sort === "random"
+        isShuffle(query.sort)
     );
     const direction = (query.direction ?? naturalDirection(query.sort)) === "desc" ? "DESC" : "ASC";
     const key = sortColumn(query, ratingAlias);

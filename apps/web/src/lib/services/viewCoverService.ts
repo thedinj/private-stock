@@ -1,4 +1,4 @@
-import type { CollectionCover, MediaQuery } from "@private-stock/core";
+import { isShuffle, type CollectionCover, type MediaQuery } from "@private-stock/core";
 import { runOffThread, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -37,7 +37,7 @@ const faces = createTtlCache<string[]>(FACE_TTL_MS, 256);
  */
 const faceQuery = (query: Omit<MediaQuery, "page">): MediaQuery => ({
     ...query,
-    ...(query.sort === "random" ? { sort: "addedAt", direction: "desc", seed: undefined } : {}),
+    ...(isShuffle(query.sort) ? { sort: "addedAt", direction: "desc", seed: undefined } : {}),
     page: 0,
     limit: coverCandidates(STRIP_COUNT),
 });

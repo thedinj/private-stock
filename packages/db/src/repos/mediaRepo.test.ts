@@ -397,6 +397,47 @@ describe("shuffle", () => {
     });
 });
 
+describe("shuffle, unseen first (§14j)", () => {
+    it("deals never opened, then long unseen, then lately seen, each band shuffled", () => {
+        const never: string[] = [];
+        const old: string[] = [];
+        const lately: string[] = [];
+
+        for (let n = 1; n <= 24; n += 1) {
+            const item = addItem(n, { title: `Item ${n}`, durationMs: n, size: n });
+
+            if (n % 3 === 0) {
+                never.push(item);
+            } else if (n % 3 === 1) {
+                userMediaRepo.recordView(USER, item, true);
+                sharedDb
+                    .prepare(
+                        `UPDATE "UserMedia" SET "lastViewedAt" = datetime('now', '-200 days')
+                          WHERE "userId" = ? AND "mediaId" = ?`
+                    )
+                    .run(USER, item);
+                old.push(item);
+            } else {
+                userMediaRepo.recordView(USER, item, true);
+                lately.push(item);
+            }
+        }
+
+        const order = (seed: number) =>
+            mediaRepo
+                .listMedia({ ...baseQuery, sort: "fresh", seed }, USER, [ROOT])
+                .rows.map((row) => row.id);
+        const dealt = order(7);
+
+        expect(new Set(dealt.slice(0, 8))).toEqual(new Set(never));
+        expect(new Set(dealt.slice(8, 16))).toEqual(new Set(old));
+        expect(new Set(dealt.slice(16))).toEqual(new Set(lately));
+        // The seed still shuffles inside each band.
+        expect(order(8)).not.toEqual(dealt);
+        expect(new Set(order(8).slice(0, 8))).toEqual(new Set(never));
+    });
+});
+
 describe("text search", () => {
     const indexItem = (mediaId: string, title: string): void => {
         searchRepo.upsertDocument({
