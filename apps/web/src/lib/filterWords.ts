@@ -130,14 +130,14 @@ export const describeReviewFilter = (
 
 /**
  * How a video came by its performer (§14i "Where names come from"), as the chart's legend and a
- * chip say it -- "named by you", "named, not tagged".
+ * chip say it -- "Tagged by hand", "Not tagged, but a name was spotted".
  */
 export const NAME_ORIGIN_LABELS: Record<NameOrigin, string> = {
     hand: "Tagged by hand",
     face: "Found by a face match",
     onScreen: "Found from a name on screen",
     filename: "Found in the file's name",
-    namedOnly: "Named, not tagged",
+    namedOnly: "Not tagged, but a name was spotted",
 };
 
 /** "saved on 2026-03-02", "saved from 2026-03-02", "saved 2026-03-02 – 2026-03-09". */

@@ -268,7 +268,10 @@ const NameOrigins: React.FC<{ view: InsightsView }> = ({ view }) => {
             key: origin as string,
             label: NAME_ORIGIN_LABELS[origin],
             value: origins[origin],
-            note: confirmedNote(origin, origins),
+            note:
+                origin === "namedOnly"
+                    ? `A ${PERFORMER()} you have is named in its file name, title or on screen`
+                    : confirmedNote(origin, origins),
             color: ORIGIN_HUES[origin],
             href: videos({
                 groups: groups({ match: "all", rules: [{ t: "nameOrigin", value: origin }] }),
@@ -290,7 +293,7 @@ const NameOrigins: React.FC<{ view: InsightsView }> = ({ view }) => {
     return (
         <Card
             title="Where names come from"
-            rule={`How each video got its first ${PERFORMER()}, or whether one is only named in its text`}
+            rule={`How each video got its first ${PERFORMER()}, or whether a name was spotted but not tagged yet`}
         >
             <div className={classes.split}>
                 <svg
@@ -356,8 +359,8 @@ const LibraryOrganised: React.FC<{ view: InsightsView }> = ({ view }) => {
 
     const segments = [
         { key: "tagged", label: `With a ${PERFORMER()}`, color: HUE.verdigris },
-        { key: "named", label: "Named, not tagged", color: HUE.oxblood },
-        { key: "nothing", label: "Nothing yet", color: HUE.well },
+        { key: "named", label: "Not tagged, but a name was spotted", color: HUE.oxblood },
+        { key: "nothing", label: "Nobody yet", color: HUE.well },
     ] as const;
 
     return (
