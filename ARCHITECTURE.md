@@ -12431,6 +12431,9 @@ alike are worth seeing together; the mix is across the evening, not inside a min
   only starts in late September, so it would say nothing yet.
 - **Unvisited corners** by folder or date added: one folder holds almost everything and it all
   arrived in one import. Performer is the one axis with spread, and the pour uses it.
+- **Dealt overnight by the worker**, so it is ready before anyone arrives and every day has one.
+  On demand is preferred (owner, 2026-12-10): nothing is dealt for a room nobody opens, and a
+  day without a pour in the history is a day nobody looked.
 - **Lenses offered and not taken**: started but not finished, a length unlike what you usually
   watch, and a year ago.
 
