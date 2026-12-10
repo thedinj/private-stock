@@ -36,7 +36,7 @@ import {
 
 /** Two taps this close together are one gesture, so a lone tap's action waits this long. */
 export const DOUBLE_TAP_MS = 300;
-const DOUBLE_TAP_PX = 40;
+export const DOUBLE_TAP_PX = 40;
 
 /** Travel that makes a press a drag rather than a tap. */
 const DRAG_PX = 6;
@@ -323,6 +323,53 @@ export const usePictureZoom = (input: {
         [frame, fromCentre, show]
     );
 
+    /**
+     * Where a client point falls on the picture as fitted to the plate, as a share of its size
+     * from its centre: the same spot on a plate of any other size. Read whether or not zooming is
+     * enabled, so that a tap in the page can name what a full screen should zoom onto.
+     */
+    const onPicture = useCallback(
+        (event: { clientX: number; clientY: number }): ZoomPoint | null => {
+            const { plate: at, picture: size } = latest.current;
+            const within = at
+                ? zoomFrame(
+                      { width: at.clientWidth, height: at.clientHeight },
+                      size ?? { width: 0, height: 0 },
+                      1
+                  )
+                : null;
+
+            if (!within) return null;
+
+            const point = fromCentre(event.clientX, event.clientY);
+
+            return { x: point.x / within.fitted.width, y: point.y / within.fitted.height };
+        },
+        [fromCentre]
+    );
+
+    /** As a double-tap from fitted, onto a spot `onPicture` named. */
+    const zoomOnto = useCallback(
+        (spot: ZoomPoint): void => {
+            const within = frame();
+
+            if (!within) return;
+
+            stopGlide();
+            show(
+                zoomAt(
+                    FITTED,
+                    tapScale(within),
+                    { x: spot.x * within.fitted.width, y: spot.y * within.fitted.height },
+                    within
+                ),
+                "eased",
+                within
+            );
+        },
+        [frame, show, stopGlide]
+    );
+
     const plateProps = useMemo(() => {
         const lift = (event: React.PointerEvent): void => {
             if (!pointers.current.delete(event.pointerId) || pointers.current.size > 0) return;
@@ -466,5 +513,17 @@ export const usePictureZoom = (input: {
         };
     }, [frame, fromCentre, show, stopGlide]);
 
-    return { plateRef: setPlate, lensRef, plateProps, zoomed, label, toggle, key, tap, wasDrag };
+    return {
+        plateRef: setPlate,
+        lensRef,
+        plateProps,
+        zoomed,
+        label,
+        toggle,
+        key,
+        tap,
+        wasDrag,
+        onPicture,
+        zoomOnto,
+    };
 };

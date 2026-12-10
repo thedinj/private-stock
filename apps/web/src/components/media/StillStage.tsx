@@ -13,8 +13,8 @@ import { ViewerKeyTip } from "@/components/KeyTip";
 import { StageBar } from "@/components/stage/StageBar";
 import { StageButton } from "@/components/stage/StageButton";
 import { StageCorner } from "@/components/stage/StageCorner";
-import type { Size } from "@/lib/stage/pictureZoom";
-import { DOUBLE_TAP_MS, usePictureZoom } from "@/lib/stage/usePictureZoom";
+import type { Size, ZoomPoint } from "@/lib/stage/pictureZoom";
+import { DOUBLE_TAP_MS, DOUBLE_TAP_PX, usePictureZoom } from "@/lib/stage/usePictureZoom";
 import { useSwipe } from "@/lib/stage/useStageGestures";
 import { isTypingTarget } from "@/lib/typingTarget";
 
@@ -216,6 +216,37 @@ export const StillStage: React.FC<StillStageProps> = ({
 
     useEffect(() => () => clearTimeout(pendingTap.current), [mediaId, isFullscreen]);
 
+    /**
+     * The tap in the page that opened the full screen, and the spot on the picture it fell on.
+     *
+     * The full screen opens on the first tap rather than waiting to see whether a second follows,
+     * so a double-tap in the page is one tap that opens and a second that zooms -- onto the spot
+     * the first one meant, wherever the picture has moved to since (§14b "Looking closely").
+     */
+    const opening = useRef<{ x: number; y: number; at: number; spot: ZoomPoint | null } | null>(
+        null
+    );
+    /** A zoom asked for before the full screen has arrived to show it. */
+    const zoomOnArrival = useRef<{ spot: ZoomPoint; at: number } | null>(null);
+
+    useEffect(() => {
+        opening.current = null;
+        zoomOnArrival.current = null;
+    }, [mediaId]);
+
+    const { zoomOnto } = zoom;
+
+    useEffect(() => {
+        const asked = zoomOnArrival.current;
+
+        if (!isFullscreen || !asked) return;
+
+        zoomOnArrival.current = null;
+
+        // A full screen that took this long to arrive is not the answer to that double-tap.
+        if (Date.now() - asked.at < 1_500) zoomOnto(asked.spot);
+    }, [isFullscreen, zoomOnto]);
+
     /** A finger on the picture shows or hides the bar on a full screen, as on the player. */
     const pictureTap = usePictureTap(controlsIdle, isFullscreen, () => later(dismissControls));
 
@@ -319,7 +350,8 @@ export const StillStage: React.FC<StillStageProps> = ({
                  * the player's rule (`usePictureTap`); the hold button is in the bar it brings.
                  *
                  * With no show running it is the way into a full screen, and on one a second
-                 * press straight after zooms (`usePictureZoom`), which the first waits to see.
+                 * press straight after zooms (`usePictureZoom`), which the first waits to see. A
+                 * double-tap in the page opens the full screen and zooms in one go (`opening`).
                  */
                 data-toggles={(dwellMs !== null && !zoom.zoomed) || undefined}
                 data-opens={opensFullscreen || undefined}
@@ -332,6 +364,25 @@ export const StillStage: React.FC<StillStageProps> = ({
                 onClick={(event) => {
                     if (swipe.wasSwipe() || zoom.wasDrag()) return;
 
+                    const first = opening.current;
+
+                    opening.current = null;
+
+                    if (
+                        first &&
+                        Date.now() - first.at <= DOUBLE_TAP_MS &&
+                        Math.hypot(event.clientX - first.x, event.clientY - first.y) <=
+                            DOUBLE_TAP_PX
+                    ) {
+                        clearTimeout(pendingTap.current);
+
+                        if (!first.spot) return;
+                        if (isFullscreen) zoom.zoomOnto(first.spot);
+                        else zoomOnArrival.current = { spot: first.spot, at: first.at };
+
+                        return;
+                    }
+
                     if (zoom.tap(event)) {
                         clearTimeout(pendingTap.current);
 
@@ -339,8 +390,15 @@ export const StillStage: React.FC<StillStageProps> = ({
                     }
 
                     pictureTap.tap(() => {
-                        if (opensFullscreen) toggleFullscreen();
-                        else if (dwellMs === null || zoom.zoomed) return;
+                        if (opensFullscreen) {
+                            opening.current = {
+                                x: event.clientX,
+                                y: event.clientY,
+                                at: Date.now(),
+                                spot: zoom.onPicture(event),
+                            };
+                            toggleFullscreen();
+                        } else if (dwellMs === null || zoom.zoomed) return;
                         else if (isFullscreen) later(dwell.toggle);
                         else dwell.toggle();
                     });

@@ -10209,6 +10209,10 @@ when it holds as ever. The enlarged still (§13) has the same zoom (`lib/stage/u
   by their height. Moving the picture brings them up, over the edge being moved to.
 - **Zooming holds a show**; fitting the picture again lets it go on with the time it had left.
 - **A tap's own action waits 300 ms on a full screen**, to see that it is not half of a double-tap.
+- **A double-tap in the page opens the full screen and zooms** (2026-12-10), onto the spot the first
+  tap fell on. The first tap still opens at once rather than waiting to see whether a second
+  follows, so the second is recognised against it and the spot is carried across as a share of
+  the fitted picture, which is where it lands on a screen of any other size.
 
 ### The screen stays on while something is being watched
 
