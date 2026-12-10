@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { FilterGroup } from "./filterLogic.js";
 import { mediaListItemSchema } from "./media.js";
 
 /**
@@ -21,7 +22,25 @@ export const builtinShelfSchema = z.enum([
     "favorites",
     /** A different handful each time the page is opened — the point is to be surprised. */
     "random",
+    /** Videos this viewer has never opened, a fresh handful each visit (§14j). */
+    "neverOpened",
+    /** Loved -- hearted, or four stars and up -- and not seen for two months (§14j). */
+    "lovedNotLately",
+    /** Opened, or tasted, and not watched; the most recent first (§14j). */
+    "startedNotFinished",
 ]);
+
+/**
+ * How long "loved, not seen lately" waits (§14j). Two months rather than three: history began in
+ * late September 2026, so at three months nothing could be old enough yet.
+ */
+export const LOVED_NOT_LATELY_DAYS = 60;
+
+/** The loved half of that shelf: a heart, or four stars and up. One group, matched by any. */
+export const LOVED_GROUP: FilterGroup = {
+    match: "any",
+    rules: [{ t: "rating", min: 4 }, { t: "favorite" }],
+};
 export type BuiltinShelf = z.infer<typeof builtinShelfSchema>;
 
 /**
@@ -90,6 +109,11 @@ export type HomeLayout = z.infer<typeof homeLayoutSchema>;
 export const DEFAULT_HOME_LAYOUT: HomeLayout = [
     { source: "builtin", builtin: "recentlyAdded", limit: SHELF_TILES },
     { source: "builtin", builtin: "recentlyViewed", limit: SHELF_TILES },
+    // What has gone unseen (§14j), above the favourites: the library is mostly never opened,
+    // and these are the ways back into it.
+    { source: "builtin", builtin: "neverOpened", limit: SHELF_TILES },
+    { source: "builtin", builtin: "lovedNotLately", limit: SHELF_TILES },
+    { source: "builtin", builtin: "startedNotFinished", limit: SHELF_TILES },
     { source: "builtin", builtin: "favorites", limit: SHELF_TILES },
     { source: "builtin", builtin: "random", limit: SHELF_TILES },
 ];

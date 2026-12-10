@@ -1,5 +1,7 @@
 import {
     homeLayoutSchema,
+    LOVED_GROUP,
+    LOVED_NOT_LATELY_DAYS,
     SHELF_TILES,
     type BuiltinShelf,
     type HomeLayout,
@@ -55,6 +57,9 @@ const BUILTIN_TITLES: Record<BuiltinShelf, string> = {
     topRated: "Top rated",
     favorites: "Favourites",
     random: "Something else",
+    neverOpened: "Never opened",
+    lovedNotLately: "Loved, not seen lately",
+    startedNotFinished: "Started, not finished",
 };
 
 /**
@@ -77,6 +82,23 @@ const BUILTIN_QUERIES: Record<Exclude<BuiltinShelf, "recentlyViewed">, Partial<M
     topRated: { kind: "video", sort: "rating", direction: "desc", minRating: 1 },
     favorites: { kind: "video", favorite: true, sort: "addedAt", direction: "desc" },
     random: { kind: "video", sort: "random" },
+    // §14j. Never opened is shuffled like "Something else", from a sample, so each visit is a
+    // new handful of a backlog thousands long.
+    neverOpened: { kind: "video", watched: "never", sort: "random" },
+    // Longest unseen first; the never-viewed -- rated before views were recorded -- come last.
+    lovedNotLately: {
+        kind: "video",
+        groups: [LOVED_GROUP],
+        notSeenFor: LOVED_NOT_LATELY_DAYS,
+        sort: "lastViewed",
+        direction: "asc",
+    },
+    startedNotFinished: {
+        kind: "video",
+        watched: "started",
+        sort: "lastViewed",
+        direction: "desc",
+    },
 };
 
 /**

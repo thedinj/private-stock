@@ -317,6 +317,30 @@ describe("what each shelf asks for", () => {
         expect(queries[0].sort).toBe("rating");
     });
 
+    it("asks the three unseen shelves what the filter panel would (§14j)", () => {
+        withLayout([
+            { source: "builtin", builtin: "neverOpened", limit: 6 },
+            { source: "builtin", builtin: "lovedNotLately", limit: 6 },
+            { source: "builtin", builtin: "startedNotFinished", limit: 6 },
+        ]);
+        getHome(AUTH, 1);
+
+        // Never opened is shuffled from a sample, like "Something else", so no listMedia call.
+        expect(shuffles).toHaveLength(1);
+        expect(queries).toHaveLength(2);
+
+        const [loved, started] = queries;
+
+        expect(loved.notSeenFor).toBe(60);
+        expect(loved.groups).toEqual([
+            { match: "any", rules: [{ t: "rating", min: 4 }, { t: "favorite" }] },
+        ]);
+        expect(loved.sort).toBe("lastViewed");
+        expect(loved.direction).toBe("asc");
+        expect(started.watched).toBe("started");
+        expect(started.sort).toBe("lastViewed");
+    });
+
     /**
      * The shuffled shelf is meant to differ each visit.
      *

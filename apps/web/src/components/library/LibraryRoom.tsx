@@ -13,7 +13,7 @@ import type {
     SavedFilter,
     Shelf,
 } from "@private-stock/core";
-import { domainProfiles } from "@private-stock/core";
+import { domainProfiles, LOVED_GROUP, LOVED_NOT_LATELY_DAYS } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
 import { getActiveDomain } from "@/lib/activeDomain";
@@ -99,6 +99,18 @@ const shelfHref = (shelf: Shelf, filters: SavedFilter[]): string | null => {
             return "/?sort=rating&view=grid";
         case "random":
             return "/?sort=random&view=grid";
+        case "neverOpened":
+            return "/?watched=never&sort=random&view=grid";
+        case "lovedNotLately":
+            return `/?${new URLSearchParams({
+                groups: JSON.stringify([LOVED_GROUP]),
+                notSeenFor: String(LOVED_NOT_LATELY_DAYS),
+                sort: "lastViewed",
+                direction: "asc",
+                view: "grid",
+            }).toString()}`;
+        case "startedNotFinished":
+            return "/?watched=started&sort=lastViewed&view=grid";
         case "recentlyViewed":
             return null;
     }
