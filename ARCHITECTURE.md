@@ -10212,7 +10212,10 @@ when it holds as ever. The enlarged still (§13) has the same zoom (`lib/stage/u
 - **A double-tap in the page opens the full screen and zooms** (2026-12-10), onto the spot the first
   tap fell on. The first tap still opens at once rather than waiting to see whether a second
   follows, so the second is recognised against it and the spot is carried across as a share of
-  the fitted picture, which is where it lands on a screen of any other size.
+  the fitted picture, which is where it lands on a screen of any other size. The two taps are
+  matched on the screen and by when the finger landed, not in the page: going full screen hides a
+  phone's address bar and moves the page under a still finger, and the first version, matching in
+  the page, never saw a double-tap on a phone. The browser's `dblclick` is a second way in.
 
 ### The screen stays on while something is being watched
 

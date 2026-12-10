@@ -51,6 +51,15 @@ import classes from "./StillStage.module.scss";
  * when the one on show can be painted.
  */
 
+/**
+ * How soon a second tap must follow the one that opened the full screen to zoom it. Longer than
+ * `DOUBLE_TAP_MS`, which is about events handled on a settled screen: these two are timed by when
+ * the finger landed, and a hand that is double-tapping does not wait for the screen to change.
+ */
+const OPENING_DOUBLE_TAP_MS = 500;
+/** How long the tap that opened the full screen can still be answered, by `dblclick` too. */
+const OPENING_SETTLES_MS = 1_000;
+
 /** The glasses, an open menu, a slider: the arrows and the rest are theirs while focused. */
 const usesKeysItself = (event: KeyboardEvent): boolean =>
     event.target instanceof Element &&
@@ -222,12 +231,33 @@ export const StillStage: React.FC<StillStageProps> = ({
      * The full screen opens on the first tap rather than waiting to see whether a second follows,
      * so a double-tap in the page is one tap that opens and a second that zooms -- onto the spot
      * the first one meant, wherever the picture has moved to since (§14b "Looking closely").
+     *
+     * Measured on the screen and by when the finger landed, not by the page and when the event is
+     * handled: going full screen hides a phone's address bar, which moves the page under a finger
+     * that has not moved, and the switch itself delays the second tap's event. The browser's own
+     * `dblclick` is listened for as well, in case its idea of a double-tap is the more generous.
      */
-    const opening = useRef<{ x: number; y: number; at: number; spot: ZoomPoint | null } | null>(
-        null
-    );
+    const opening = useRef<{
+        screenX: number;
+        screenY: number;
+        /** The event's own time, when the finger landed. */
+        at: number;
+        spot: ZoomPoint | null;
+    } | null>(null);
     /** A zoom asked for before the full screen has arrived to show it. */
     const zoomOnArrival = useRef<{ spot: ZoomPoint; at: number } | null>(null);
+
+    /** The double-tap `opening` began: zoom now, or as soon as the full screen arrives. */
+    const zoomOpening = (): void => {
+        const first = opening.current;
+
+        opening.current = null;
+        clearTimeout(pendingTap.current);
+
+        if (!first?.spot) return;
+        if (isFullscreen) zoom.zoomOnto(first.spot);
+        else zoomOnArrival.current = { spot: first.spot, at: Date.now() };
+    };
 
     useEffect(() => {
         opening.current = null;
@@ -365,23 +395,24 @@ export const StillStage: React.FC<StillStageProps> = ({
                     if (swipe.wasSwipe() || zoom.wasDrag()) return;
 
                     const first = opening.current;
+                    const since = first ? event.timeStamp - first.at : Infinity;
 
-                    opening.current = null;
+                    if (since > OPENING_SETTLES_MS) opening.current = null;
 
                     if (
                         first &&
-                        Date.now() - first.at <= DOUBLE_TAP_MS &&
-                        Math.hypot(event.clientX - first.x, event.clientY - first.y) <=
+                        since <= OPENING_DOUBLE_TAP_MS &&
+                        Math.hypot(event.screenX - first.screenX, event.screenY - first.screenY) <=
                             DOUBLE_TAP_PX
                     ) {
-                        clearTimeout(pendingTap.current);
-
-                        if (!first.spot) return;
-                        if (isFullscreen) zoom.zoomOnto(first.spot);
-                        else zoomOnArrival.current = { spot: first.spot, at: first.at };
+                        zoomOpening();
 
                         return;
                     }
+
+                    // The full screen is on its way: a second press must not ask for it again,
+                    // which would take it away if it had already arrived.
+                    if (first && since <= OPENING_SETTLES_MS && !isFullscreen) return;
 
                     if (zoom.tap(event)) {
                         clearTimeout(pendingTap.current);
@@ -392,9 +423,9 @@ export const StillStage: React.FC<StillStageProps> = ({
                     pictureTap.tap(() => {
                         if (opensFullscreen) {
                             opening.current = {
-                                x: event.clientX,
-                                y: event.clientY,
-                                at: Date.now(),
+                                screenX: event.screenX,
+                                screenY: event.screenY,
+                                at: event.timeStamp,
                                 spot: zoom.onPicture(event),
                             };
                             toggleFullscreen();
@@ -402,6 +433,11 @@ export const StillStage: React.FC<StillStageProps> = ({
                         else if (isFullscreen) later(dwell.toggle);
                         else dwell.toggle();
                     });
+                }}
+                onDoubleClick={(event) => {
+                    const first = opening.current;
+
+                    if (first && event.timeStamp - first.at <= OPENING_SETTLES_MS) zoomOpening();
                 }}
             >
                 <div ref={zoom.lensRef} className={classes.lens}>
