@@ -13,6 +13,7 @@ import * as mediaRepo from "./repos/mediaRepo.js";
 import * as mediaTextRepo from "./repos/mediaTextRepo.js";
 import * as pageRepo from "./repos/pageRepo.js";
 import * as playlistRepo from "./repos/playlistRepo.js";
+import * as pourRepo from "./repos/pourRepo.js";
 import * as reelRepo from "./repos/reelRepo.js";
 import * as reviewPassRepo from "./repos/reviewPassRepo.js";
 import * as scanRepo from "./repos/scanRepo.js";
@@ -54,6 +55,9 @@ export const reads = {
     // The home page's shelves (`homeService`): a shuffled shelf's sample, and the rows behind
     // recently viewed.
     shuffledIds: mediaRepo.shuffledIds,
+    // The daily pour (§14j), dealt once a day: which loved performers have gone unvisited, a walk
+    // of every performer tag in the room.
+    lovedColdPerformers: pourRepo.lovedColdPerformers,
     listRecentlyViewed: mediaRepo.listRecentlyViewed,
     // Tags (`tagService`): a tag box's suggestions and search, the pictures beside them, and a
     // tag's page. Each is a handful of indexed rows, and each was 0.5-1.6 s of the web's thread

@@ -285,6 +285,8 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         shown: "Delete",
         does: "Move to trash, then Enter to confirm",
         action: "trash",
+        // The tasting too (§14j): judging a pour from the stage can bin a dud.
+        modes: PLAYING,
         tip: ["Delete"],
     },
 

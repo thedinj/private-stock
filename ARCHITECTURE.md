@@ -12004,7 +12004,7 @@ that already.
 ## 14h. Private screening
 
 One press from anywhere in the shell to something playing: the room's videos that fit the
-screen, freshly shuffled, opened at the first one in the viewer, full screen. It is exactly the
+screen, freshly shuffled with the unseen first (§14j), opened at the first one in the viewer, full screen. It is exactly the
 Videos tab, Orientation › Fits screen, Shuffle and Play › From the top -- a shortcut to a path
 that already existed, not a new mode (2026-11-10).
 
@@ -12326,10 +12326,90 @@ that one row, saying how old it is.
 
 ### Not yet
 
-- **Library addresses for the three item lists**: a "Most viewed" sort, a "viewed at least N
-  times" filter and a "last seen before" date. Offered, and declined for now.
+- **Library addresses for the item lists**: a "Most viewed" sort and a "viewed at least N
+  times" filter. Offered, and declined for now. "Last seen before" was built after all, as Not
+  seen for (§14j).
 - **On this day** and **won't play in the browser**, both left unticked in the design round.
 - **Face suggestions** as a Review line: their counts are not per room yet.
+
+## 14j. Rediscovery
+
+Decided 2026-12-10, from an interview and a read-only probe of the NAS. Lean-back watching is
+what the app is mostly opened for, and the friction was not finding things but the good ones
+staying buried: **never opened** (4,476 of 8,273 videos in the Cellar, about 964 hours) and
+**loved, then forgotten** (699 loved; 315 not seen in 60 days, 321 rated on import and never
+opened here). Repetition was not the problem -- twelve videos had ever been opened twice -- so
+everything here is about reaching the unseen, not avoiding the seen.
+
+Nothing predicts taste. Ratings are used only as stated rules ("4 stars or a heart, not seen in
+60 days"), as §5e "Ruled out" requires.
+
+### What counts as seen
+
+- **Never opened** means no view, no watched mark and **no rating**. The 2,477 imported ratings
+  count as seen: they were a judgement, and somebody who rated a film has seen it, here or not.
+- **Started** means viewed and not watched (§14b "What watched means").
+- **A taste played to its end counts as opened, not watched** (`PUT .../progress` with
+  `{tasted: true}`): it sets `lastViewedAt` and leaves `watchedAt`. Without it an unseen-first
+  tasting offered the same skipped item every night. A skipped taste records nothing; the
+  showcase records nothing, as before. The cost, accepted: Recently viewed and Started, not
+  finished both include tasted items.
+- **Not seen for N days** is a filter (30, 60, 180, 365), never-viewed included. It revives the
+  "last seen before" that §14i "Not yet" had declined.
+
+### Unseen first
+
+- **A sort, `fresh`: Shuffle, unseen first.** Never opened first, then seen more than 60 days
+  ago, then seen recently; the seeded shuffle inside each band. A kept order like any shuffle
+  (§20).
+- **The Play menu** asks Any / Unseen first / Only unseen for the showcase and the tasting,
+  remembered on the device. Only unseen is the `watched=never` filter, not a mechanism. A
+  playlist is played as it is.
+- **Private screening is unseen first** (§14h), with no toggle: it stays one press.
+
+### Three shelves
+
+Never opened (shuffled), Loved, not seen lately (oldest-seen first) and Started, not finished
+(most recent first), in the default room after Recently viewed. Each "See all" is the library
+address that shows the same thing.
+
+### The pour
+
+**An evening's worth, dealt once a day, kept.** Thirty videos for each person and room, from a
+mix (`POUR_MIX`): 12 never opened, 8 loved but not seen lately, 5 unopened ones of two or three
+loved performers nobody has visited in 60 days, 3 started but not finished, 2 at random. An item
+appears once, under the first reason that offered it. A reason that falls short is made up from
+never opened and then at random, each labelled as what it is, so a library with nothing unopened
+left gets a random pour that says so. The reasons are interleaved through the evening, not
+stacked.
+
+- **Stored, not recomputed** (`DailyPour`, one row of JSON per person, room and day). Recomputed,
+  the pour would reshuffle under you as you watched it: everything watched leaves its bucket.
+  The day is the household's (the throttle's time zone), not the browser's. Dealt on the first
+  ask of the day; the deal reads the unseen backlog once, off the request thread. Fourteen days
+  kept, so a link to an earlier pour still opens for a while.
+- **A filter, not a new kind of set.** `pour=<day>` limits any library address to that pour and
+  `sort=pour` orders it as poured, so the tasting, the showcase, the viewer's next and the grid
+  all walk it with no new code. The pour is the viewer's own, like `watched`.
+- **On the room, in the hero's place** (chosen 2026-12-10 from three mockups: on the room, a
+  page of its own, or only a button into the tasting). The title, the running time, a strip of
+  the thirty each ticked with its reason's colour, a legend naming the performers, and Taste it,
+  Screen it and Open the pour. What the evening has reached -- viewed or tasted since it was
+  poured, or rated if it was poured as never opened -- fades. With nothing to pour the room keeps
+  its picture window.
+- **Delete in the tasting.** The viewer's Delete key and its dialog, copies and all (§10d), so a
+  dud is binned from the stage; the taste holds while it is open and the item is passed over
+  after. Every tasting, not only the pour's. Rating and the heart were there already (§14g
+  "Judging while tasting").
+
+### Rejected
+
+- **A pour page with past days.** The mockup's wine list, with a fortnight down the side: one more
+  page to visit before anything plays.
+- **A play log**, for "watched five times in spring". Still declined (§14i "Rejected"); history
+  only starts in late September, so it would say nothing yet.
+- **Unvisited corners** by folder or date added: one folder holds almost everything and it all
+  arrived in one import. Performer is the one axis with spread, and the pour uses it.
 
 ## 15. Dev here, run on the QNAP
 
@@ -13216,7 +13296,7 @@ the count. Two changes. A list whose filter implies a missing tag (`findsUntagge
 with an untagged rule, or an `any` group of only untagged rules) is run newest first whatever it
 is sorted by (`withSortOverride`, applied by the server; the sort control shows it disabled with
 the reason, and the saved filter keeps its stored sort): 538 pages a shuffled page against 144.
-And the whole order of a shuffle, or of an untagged list being walked, is kept as rowids
+And the whole order of a shuffle (unseen first too, §14j), or of an untagged list being walked, is kept as rowids
 (`keptOrders`: 10 bytes a slot and 4 more once a kind is paged, at most 32 orders and 1M slots —
 ~14 MB worst case — for 5 min).
 Each page re-checks its slice against the full filter, so items that left are dropped in place

@@ -104,6 +104,7 @@ describe("parseView", () => {
             unrated: true,
             watched: "no",
             notSeenFor: null,
+            pour: null,
             reviewedFor: ["p1"],
             notReviewedFor: ["p2"],
             playback: "blocked",

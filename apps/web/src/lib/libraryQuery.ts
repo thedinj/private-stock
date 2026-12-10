@@ -124,6 +124,8 @@ export interface LibraryView {
     watched: WatchedFilter | null;
     /** Not seen for at least this many days, never-viewed included (§14j), or null. */
     notSeenFor: number | null;
+    /** The viewer's pour of this day (§14j), or null. */
+    pour: string | null;
     /**
      * The viewer's review passes an item must have been through, and must not have been through
      * yet (§14d "Reviewing recordings for a reel"): "Reviewed for Players", "Not yet reviewed for
@@ -316,6 +318,15 @@ export const WATCHED_LABELS: Record<WatchedFilter, string> = {
     started: "Started, not finished",
 };
 
+/** A pour's day as words: "Thursday 10 December". Read as a calendar day, whatever the zone. */
+export const pourDayLabel = (day: string): string =>
+    new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        timeZone: "UTC",
+    });
+
 /** The filter panel's choices for "Not seen for", in days, with their short labels. */
 export const NOT_SEEN_FOR_CHOICES: readonly number[] = [30, 60, 180, 365];
 export const NOT_SEEN_FOR_SHORT: Record<number, string> = {
@@ -333,6 +344,7 @@ export const notSeenForLabel = (days: number): string =>
           ? `Not seen for ${days / 30} months`
           : `Not seen for ${days} day${days === 1 ? "" : "s"}`;
 const NOT_SEEN_FOR = mediaQuerySchema.shape.notSeenFor.unwrap();
+const POUR_DAY = mediaQuerySchema.shape.pour.unwrap();
 
 export const DEFAULT_VIEW: LibraryView = {
     root: null,
@@ -353,6 +365,7 @@ export const DEFAULT_VIEW: LibraryView = {
     unrated: false,
     watched: null,
     notSeenFor: null,
+    pour: null,
     reviewedFor: [],
     notReviewedFor: [],
     playback: null,
@@ -440,6 +453,7 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         unrated: params.get("unrated") === "1",
         watched: watchedFilterSchema.safeParse(params.get("watched")).data ?? null,
         notSeenFor: NOT_SEEN_FOR.safeParse(params.get("notSeenFor")).data ?? null,
+        pour: POUR_DAY.safeParse(params.get("pour")).data ?? null,
         // A pass on both lists is a contradiction a hand edit can make; "not yet" wins, since
         // it is the backlog's side and the one that shows more.
         reviewedFor: idList(params.get("reviewedFor")).filter(
@@ -526,6 +540,7 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     if (view.unrated) params.set("unrated", "1");
     if (view.watched) params.set("watched", view.watched);
     if (view.notSeenFor !== null) params.set("notSeenFor", String(view.notSeenFor));
+    if (view.pour !== null) params.set("pour", view.pour);
     if (view.reviewedFor.length > 0) params.set("reviewedFor", view.reviewedFor.join(","));
     if (view.notReviewedFor.length > 0) {
         params.set("notReviewedFor", view.notReviewedFor.join(","));
@@ -695,6 +710,7 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.unrated ||
     view.watched !== null ||
     view.notSeenFor !== null ||
+    view.pour !== null ||
     view.reviewedFor.length > 0 ||
     view.notReviewedFor.length > 0 ||
     view.playback !== null ||
@@ -844,6 +860,7 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     unrated: false,
     watched: null,
     notSeenFor: null,
+    pour: null,
     reviewedFor: [],
     notReviewedFor: [],
     playback: null,
@@ -901,6 +918,7 @@ export const effectiveSort = (view: LibraryView): MediaSort => {
     // A look orders its list, whatever the view's sort, as the server does (`sortOverride`).
     if (hasLook(view)) return "look";
     if (view.sort === "look") return "addedAt";
+    if (view.sort === "pour" && view.pour === null) return "addedAt";
 
     return view.sort === "relevance" && !view.search ? "addedAt" : view.sort;
 };
@@ -1023,6 +1041,7 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     if (query.unrated) params.set("unrated", "1");
     if (query.watched) params.set("watched", query.watched);
     if (query.notSeenFor !== undefined) params.set("notSeenFor", String(query.notSeenFor));
+    if (query.pour !== undefined) params.set("pour", query.pour);
     if (query.reviewedFor && query.reviewedFor.length > 0) {
         params.set("reviewedFor", query.reviewedFor.join(","));
     }
@@ -1105,6 +1124,7 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         unrated: parsed.unrated,
         watched: parsed.watched ?? undefined,
         notSeenFor: parsed.notSeenFor,
+        pour: parsed.pour,
         reviewedFor: parsed.reviewedFor,
         notReviewedFor: parsed.notReviewedFor,
         playback: parsed.playback ?? undefined,

@@ -24,6 +24,7 @@ export const SORT_LABELS: Record<MediaSort, string> = {
     lastViewed: "Last viewed",
     random: "Shuffle",
     fresh: "Shuffle, unseen first",
+    pour: "As poured",
     relevance: "Best match",
     look: "Best look match",
 };
@@ -55,6 +56,7 @@ export const DIRECTION_LABELS: Record<MediaSort, [asc: string, desc: string]> = 
     // far end of relevance is "worst match", which nobody is looking for.
     random: ["", ""],
     fresh: ["", ""],
+    pour: ["", ""],
     relevance: ["", ""],
     look: ["", ""],
 };

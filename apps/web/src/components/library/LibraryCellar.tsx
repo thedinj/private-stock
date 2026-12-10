@@ -714,7 +714,12 @@ export const LibraryCellar: React.FC = () => {
      */
     const overridden: MediaSort | null = looking
         ? "look"
-        : sortOverride({ ...view, lookText: undefined, like: undefined });
+        : sortOverride({
+              ...view,
+              lookText: undefined,
+              like: undefined,
+              pour: view.pour ?? undefined,
+          });
     const shownSort = overridden ?? sort;
     const overrideNote = looking
         ? "A look is shown best match first. Your chosen order returns when the look is cleared."

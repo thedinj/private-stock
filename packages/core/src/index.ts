@@ -53,6 +53,7 @@ export * from "./schemas/bulkTags.js";
 export * from "./schemas/filterLogic.js";
 export * from "./schemas/filters.js";
 export * from "./schemas/home.js";
+export * from "./schemas/pour.js";
 export * from "./schemas/jobs.js";
 export * from "./schemas/media.js";
 export * from "./neighbourhood.js";

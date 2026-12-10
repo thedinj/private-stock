@@ -101,6 +101,16 @@ CREATE TABLE "CollectionPin" (
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
+CREATE TABLE "DailyPour" (
+            "userId" TEXT NOT NULL,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "day" TEXT NOT NULL CHECK(length("day") = 10),
+            "itemsJson" TEXT NOT NULL CHECK(length("itemsJson") <= 20000),
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("userId", "domain", "day"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
 CREATE TABLE "DupeClustered" (
             "mediaId" TEXT NOT NULL PRIMARY KEY,
             "at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

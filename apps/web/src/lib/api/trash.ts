@@ -18,6 +18,7 @@ export const invalidateListable = (queryClient: QueryClient): void => {
     for (const queryKey of [
         queryKeys.media.all(),
         queryKeys.home(),
+        queryKeys.pour(),
         queryKeys.playlists.all(),
         queryKeys.library.roots(),
         queryKeys.trash(),

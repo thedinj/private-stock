@@ -463,6 +463,11 @@ export const queryKeys = {
      */
     savedFilterCovers: (filterId: string) => ["filters", "covers", filterId],
     home: () => ["home"],
+    /**
+     * Today's pour (§14j), on the room. A rating, a heart and a deletion reach it: the pour shows
+     * what was judged in it.
+     */
+    pour: () => ["pour"],
     /** Which build the server is running — compared with the page's own (`useBuildCheck`). */
     build: () => ["build"],
 

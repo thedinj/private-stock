@@ -357,6 +357,13 @@ const SORT_COLUMNS: Record<MediaQuery["sort"], string> = {
      * within it. Read descending like `random`. `a * rowid` stays under p², and 2p on top of
      * it is still far inside 64 bits.
      */
+    /**
+     * Where the item stands in the viewer's pour of `:pourDay` (§14j): the array index in the
+     * stored JSON. A handful of rows, read for a set of thirty.
+     */
+    pour: `(SELECT j."key" FROM "DailyPour" p, json_each(p."itemsJson") j
+             WHERE p."userId" = :userId AND p."day" = :pourDay
+               AND json_extract(j."value", '$.mediaId') = m."id")`,
     fresh: `((CASE WHEN ${NEVER_OPENED} THEN 2
                    WHEN um."lastViewedAt" >= datetime('now', '-60 days') THEN 0
                    ELSE 1 END) * :shufflePrime + ${SHUFFLE})`,
@@ -1051,6 +1058,22 @@ const buildFilters = (
         where.push(NEVER_OPENED);
     } else if (query.watched === "started") {
         where.push(STARTED);
+    }
+
+    /**
+     * The viewer's pour of a day (§14j). Every room's pour of that day is read, and the room's
+     * libraries -- the only roots this request reaches -- leave the room's own.
+     */
+    if (query.pour !== undefined) {
+        where.push(
+            `m."id" IN (SELECT json_extract(j."value", '$.mediaId')
+                          FROM "DailyPour" p, json_each(p."itemsJson") j
+                         WHERE p."userId" = :userId AND p."day" = :pourDay)`
+        );
+        params.pourDay = query.pour;
+    } else if (query.sort === "pour") {
+        // Ordered by a pour without one: every row ties, and the order is the tiebreak's.
+        params.pourDay = null;
     }
 
     // The viewer's history too (§14j). Never viewed counts as not seen.

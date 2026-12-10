@@ -41,6 +41,7 @@ export * as reelRepo from "./reelRepo.js";
 export * as savedFilterRepo from "./savedFilterRepo.js";
 export * as collectionPinRepo from "./collectionPinRepo.js";
 export * as homeLayoutRepo from "./homeLayoutRepo.js";
+export * as pourRepo from "./pourRepo.js";
 export * as userPrefRepo from "./userPrefRepo.js";
 export * as tagBatchRepo from "./tagBatchRepo.js";
 export * as ocrTagMatchRepo from "./ocrTagMatchRepo.js";

@@ -24,6 +24,7 @@ import {
     type UserMediaResult,
 } from "@/lib/api/userMedia";
 import type { TasteCut } from "@/lib/cast/CastProvider";
+import { useAuth } from "@/lib/api/AuthProvider";
 import { useItemWarming, useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import { saveShowcasePosition } from "@/lib/showcase/restore";
@@ -55,6 +56,7 @@ import { usePictureTap } from "@/lib/useWakingTap";
 import { mayWarmNextItem } from "@/lib/videoWarming";
 
 import { TastingControls } from "./TastingControls";
+import { TastingTrash } from "./TastingTrash";
 import { useTastingCast } from "./useTastingCast";
 import { useTastingPages } from "./useTastingPages";
 
@@ -135,6 +137,7 @@ const needed = (result: Seek | null): number | null =>
 export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowcase }) => {
     const filter = showcaseSetKey(set);
     const open = useOpenItem();
+    const { hasScope } = useAuth();
 
     // Outside the shell, so `PageTurn` is not here to warm the item the Open control names.
     useItemWarming();
@@ -168,6 +171,8 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     }>(() => ({ serial: null, ids: new Set() }));
     const [menu, setMenu] = useState<"settings" | "speed" | null>(null);
     const [helpOpen, setHelpOpen] = useState(false);
+    /** The item whose deletion is being asked about (§14j), or null; the taste holds meanwhile. */
+    const [trashing, setTrashing] = useState<string | null>(null);
     const [mayCue, setMayCue] = useState(false);
 
     // Asked after mount: it reads `navigator.connection`, which the server does not have.
@@ -462,7 +467,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     const dwell = useStillDwell({
         arrivalKey: serial ?? "",
         dwellMs: photoOnStage && visit && !onTv ? visit.holdMs : null,
-        held: held || helpOpen,
+        held: held || helpOpen || trashing !== null,
         onEnded: () => finished(serial),
     });
     const { begin } = dwell;
@@ -588,7 +593,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
      * count rather than adding to it.
      */
     useEffect(() => {
-        if (!current || held || helpOpen || onTv) return;
+        if (!current || held || helpOpen || trashing !== null || onTv) return;
 
         const id = current.item.id;
         let lastPosition = positionRef.current;
@@ -611,7 +616,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
         }, 1_000);
 
         return () => clearInterval(timer);
-    }, [current, held, helpOpen, onTv, giveUp]);
+    }, [current, held, helpOpen, trashing, onTv, giveUp]);
 
     // --- Judging (§14g "Judging while tasting") ---
 
@@ -802,13 +807,14 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
         () =>
             held ||
             helpOpen ||
+            trashing !== null ||
             menu !== null ||
             pointerOnControls ||
             !current ||
             onTv ||
             // A jump button's own strip of lengths.
             stageRef.current?.querySelector("[data-expanded]") != null,
-        [held, helpOpen, menu, pointerOnControls, current, onTv]
+        [held, helpOpen, trashing, menu, pointerOnControls, current, onTv]
     );
     const { idle, dismiss: dismissControls } = useDismissableIdleControls(true, holdControls);
 
@@ -903,6 +909,10 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
             fullscreen: toggleFullscreen,
             rate: (press) => rateItem(Number(press.slice(-1))),
             favourite: toggleFavorite,
+            // The viewer's Delete (§14j), for somebody who may delete.
+            trash: () => {
+                if (current && hasScope("delete")) setTrashing(current.item.id);
+            },
             confirm: () => suggestion?.onYes(),
             anotherMoment: reroll,
             open: openItem,
@@ -913,7 +923,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                 if (!document.fullscreenElement) onExit();
             },
         },
-        !helpOpen && menu === null
+        !helpOpen && trashing === null && menu === null
     );
 
     /**
@@ -969,7 +979,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                             spriteVttUrl={null}
                             poster={videoLayer.item.coverUrl}
                             span={videoLayer.span}
-                            held={!videoLayer.live || held || helpOpen}
+                            held={!videoLayer.live || held || helpOpen || trashing !== null}
                             muted={muted}
                             rate={videoLayer.live ? rate : 1}
                             elementRef={videoLayer.live ? elementRef : undefined}
@@ -1175,6 +1185,19 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
             </div>
             {/* Beside the stage rather than in it: a click in it is not a click on the picture. */}
             <ViewerKeysHelp opened={helpOpen} onClose={() => setHelpOpen(false)} mode="tasting" />
+            {trashing !== null && (
+                <TastingTrash
+                    key={trashing}
+                    mediaId={trashing}
+                    onClose={() => setTrashing(null)}
+                    onDeleted={(trashed) => {
+                        setTrashing(null);
+                        // Gone from the library, so gone from the set: passed over from now on.
+                        for (const id of trashed) giveUp(id);
+                        move(1);
+                    }}
+                />
+            )}
         </>
     );
 };

@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
     HomeResponse,
     LibrarySummary,
+    PourResponse,
     MediaListItem,
     ResolvedShelf,
     SavedFilter,
@@ -20,6 +21,7 @@ import { getActiveDomain } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { MediaTile } from "@/components/MediaTile";
 import { PlaylistCard } from "@/components/playlist/PlaylistCard";
+import { PourCard } from "@/components/library/PourCard";
 import { pictureAspect, shelfTiles } from "@/lib/arrangement";
 import { GRID_GAP } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
@@ -380,6 +382,18 @@ export const LibraryRoom: React.FC = () => {
         queryFn: () => api<HomeResponse>(`/api/home?seed=${seed}`),
     });
 
+    /**
+     * Tonight's pour (§14j), where the hero would be. Dealt on the first ask of the day, which
+     * reads the whole unseen backlog once; after that it is a stored row. Held a minute, so
+     * coming back from an item shows what it reached without a refetch on every hop.
+     */
+    const { data: pour } = useQuery({
+        queryKey: queryKeys.pour(),
+        queryFn: () => api<PourResponse>("/api/pour"),
+        staleTime: 60_000,
+    });
+    const pourShown = pour !== undefined && pour.items.some((entry) => entry.item !== null);
+
     const { data: libraries } = useLibraries();
 
     // Only so a filter shelf's "see all" can be addressed; the shelf's items come back with
@@ -442,11 +456,17 @@ export const LibraryRoom: React.FC = () => {
 
     return (
         <Box>
-            <Hero
-                item={hero}
-                shelf={heroShelf?.items ?? [hero]}
-                eyebrow={heroShelf?.title ?? "In the library"}
-            />
+            {/* The pour takes the hero's place once it is poured (§14j); a room with nothing
+                left to pour -- every item seen -- keeps its picture window. */}
+            {pourShown ? (
+                <PourCard pour={pour} />
+            ) : (
+                <Hero
+                    item={hero}
+                    shelf={heroShelf?.items ?? [hero]}
+                    eyebrow={heroShelf?.title ?? "In the library"}
+                />
+            )}
 
             <Stack gap={40} mt={40}>
                 {shelves.map((shelf) => (

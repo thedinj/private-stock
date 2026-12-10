@@ -37,6 +37,11 @@ export const mediaSortSchema = z.enum([
      */
     "fresh",
     /**
+     * The order a day's pour was poured in (§14j). Only with `pour`; without one there is nothing
+     * to order by, and the service falls back to date added.
+     */
+    "pour",
+    /**
      * BM25 relevance. Only meaningful alongside `search` -- with no text to rank against,
      * every row scores identically and the order is arbitrary, so the service falls back to
      * `addedAt` rather than returning a shuffled-looking library.
@@ -93,6 +98,8 @@ const NATURAL_DIRECTION: Record<MediaSort, SortDirection> = {
     random: "desc",
     /** Unseen first; no order to reverse, like `random`. */
     fresh: "desc",
+    /** As poured; the far end is not offered. */
+    pour: "asc",
     /** Best match first, and the far end is not offered — see `sortHasDirection`. */
     relevance: "desc",
     /** Best match first; the far end is not offered either. */
@@ -113,7 +120,7 @@ export const naturalDirection = (sort: MediaSort): SortDirection => NATURAL_DIRE
  * whether a direction was honoured.
  */
 export const sortHasDirection = (sort: MediaSort): boolean =>
-    !isShuffle(sort) && sort !== "relevance" && sort !== "look";
+    !isShuffle(sort) && sort !== "relevance" && sort !== "look" && sort !== "pour";
 
 /**
  * Whether a sort is a seeded shuffle: plain, or unseen first (§14j). Both page through the
@@ -231,6 +238,14 @@ export const mediaQuerySchema = z.object({
      * seen lately" keeps what was rated before the app could record a view.
      */
     notSeenFor: z.coerce.number().int().min(1).max(3650).optional(),
+    /**
+     * Only what the viewer's pour of this day holds (§14j), `YYYY-MM-DD`. A pour is the viewer's
+     * own, like `watched`: in somebody else's shared filter it is still the viewer's pour.
+     */
+    pour: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional(),
     /**
      * Review pass ids the item has been through, ANDed (§14d "Reviewing recordings for a reel").
      *
@@ -416,12 +431,18 @@ export const sortOverride = (query: {
     groups?: readonly FilterGroup[];
     lookText?: string;
     like?: string;
+    pour?: string;
 }): MediaSort | null => {
     if (asksForLook(query)) {
         return query.sort === "look" ? null : "look";
     }
 
     if (query.sort === "look") {
+        return "addedAt";
+    }
+
+    // The pour's order needs a pour to read (§14j).
+    if (query.sort === "pour" && query.pour === undefined) {
         return "addedAt";
     }
 
