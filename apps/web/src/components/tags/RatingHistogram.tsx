@@ -16,6 +16,9 @@ import classes from "./RatingHistogram.module.scss";
  *
  * Each column is a link to the tag's videos at that rating, when the caller gives one -- the
  * whole column's height, not the bar, so a short bar is still a full-size target.
+ *
+ * `quiet` is the peek card's: short, muted, no links and no finger-sized columns -- a glance at
+ * the shape beside the figures, not a control (2026-12-10).
  */
 interface RatingHistogramProps {
     /** Ratings at 1★ to 5★. */
@@ -26,6 +29,8 @@ interface RatingHistogramProps {
     href?: (stars: number) => string;
     /** The column box's height in pixels. */
     height?: number;
+    /** Muted and small, for a glance: never with `href`. */
+    quiet?: boolean;
 }
 
 export const RatingHistogram: React.FC<RatingHistogramProps> = ({
@@ -33,12 +38,13 @@ export const RatingHistogram: React.FC<RatingHistogramProps> = ({
     room,
     href,
     height = 64,
+    quiet = false,
 }) => {
     const columns = histogramColumns(counts, room);
     const summary = columns.map((column, index) => `${index + 1}★: ${column.count}`).join(", ");
 
     return (
-        <div className={classes.histogram}>
+        <div className={classes.histogram} data-quiet={quiet || undefined}>
             <div
                 className={classes.columns}
                 style={{ height }}

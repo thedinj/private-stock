@@ -2,7 +2,7 @@
 
 import { cloneElement, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Anchor, Group, Popover, Skeleton, Stack, Text } from "@mantine/core";
+import { Anchor, Group, Popover, Skeleton, Stack, Text, UnstyledButton } from "@mantine/core";
 
 import type { TagPeek as TagPeekData } from "@private-stock/core";
 
@@ -36,6 +36,10 @@ import classes from "./TagPeek.module.scss";
  * opened by anything but a hover.
  *
  * The child must take a ref (a Mantine component, a DOM element, or a forwardRef).
+ *
+ * `actions` adds a section under the links, "On this item", for what a place knows that the tag
+ * does not: an item's tile puts its face, its frame and its × there (`PeekAction`). Choosing one
+ * closes the card.
  */
 
 const OPEN_DELAY_MS = 350;
@@ -45,9 +49,21 @@ const LONG_PRESS_MS = 500;
 interface TagPeekProps {
     tagId: string;
     children: React.ReactElement<React.HTMLAttributes<HTMLElement>>;
+    /** "On this item": `PeekAction`s for what only the place the card opens from knows. */
+    actions?: React.ReactNode;
+    /**
+     * Where the card opens. Under a name by default; beside a tall picture, whose card would
+     * otherwise flip above it and run off the top of the screen.
+     */
+    position?: "bottom-start" | "right-start";
 }
 
-export const TagPeek: React.FC<TagPeekProps> = ({ tagId, children }) => {
+export const TagPeek: React.FC<TagPeekProps> = ({
+    tagId,
+    children,
+    actions,
+    position = "bottom-start",
+}) => {
     const [opened, setOpened] = useState(false);
     // Asked for once the pointer arrives, and kept: a second hover reads the cache.
     const [wanted, setWanted] = useState(false);
@@ -136,7 +152,7 @@ export const TagPeek: React.FC<TagPeekProps> = ({ tagId, children }) => {
             <Popover
                 opened={opened}
                 onChange={setOpened}
-                position="bottom-start"
+                position={position}
                 shadow="md"
                 withinPortal
                 width={320}
@@ -177,6 +193,14 @@ export const TagPeek: React.FC<TagPeekProps> = ({ tagId, children }) => {
                     ) : (
                         <PeekSkeleton />
                     )}
+                    {/* Here rather than in the body, so they work before the figures land: they
+                        need nothing the request brings. A choice closes the card. */}
+                    {actions && (
+                        <div className={classes.actions} onClick={() => setOpened(false)}>
+                            <Text className={classes.actionsLabel}>On this item</Text>
+                            {actions}
+                        </div>
+                    )}
                 </Popover.Dropdown>
             </Popover>
             {/* Out here rather than in the card, which goes as soon as the pointer leaves it. */}
@@ -191,12 +215,11 @@ const stars = (average: number | null): string =>
     average === null ? "—" : `${average.toFixed(1)}★`;
 
 /** A Library set of this tag's items; videos unless it has none (§14e "Videos unless you ask"). */
-const library = (peek: TagPeekData, extra: Record<string, string> = {}): string =>
+const library = (peek: TagPeekData): string =>
     `/?${new URLSearchParams({
         view: "grid",
         kind: peek.videoCount > 0 ? "video" : "image",
         tags: peek.tag.id,
-        ...extra,
     }).toString()}`;
 
 /** "142 videos · 38 photos · 9 clips", leaving out what there is none of. */
@@ -269,19 +292,10 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
 
             {peek.videoCount > 0 && (
                 <Stack gap={4}>
+                    {/* The words first and the shape after, small and quiet (2026-12-10): it
+                        is a glance at a tag, and the full histogram is on the tag's page. */}
                     {mine.rated > 0 ? (
                         <>
-                            <RatingHistogram
-                                counts={mine.counts}
-                                room={room.counts}
-                                href={(n) =>
-                                    library(peek, {
-                                        minRating: String(n),
-                                        maxRating: String(n),
-                                    })
-                                }
-                                height={56}
-                            />
                             <Text size="xs">
                                 {number(mine.rated)} rated of {number(peek.videoCount)} · avg{" "}
                                 {stars(mine.average)}
@@ -292,6 +306,12 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
                                     </Text>
                                 )}
                             </Text>
+                            <RatingHistogram
+                                counts={mine.counts}
+                                room={room.counts}
+                                height={28}
+                                quiet
+                            />
                         </>
                     ) : (
                         <Text size="xs" c="dimmed">
@@ -347,6 +367,24 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
     );
 };
 
+/** One choice under "On this item": a row, with the moment or a line of what it means. */
+export const PeekAction: React.FC<{
+    label: string;
+    onClick: () => void;
+    /** Beside the label: a moment. */
+    hint?: string;
+    /** Under the label: what choosing it does. */
+    detail?: string;
+}> = ({ label, onClick, hint, detail }) => (
+    <UnstyledButton className={classes.action} onClick={onClick}>
+        <span className={classes.actionLine}>
+            <span>{label}</span>
+            {hint && <span className={classes.actionHint}>{hint}</span>}
+        </span>
+        {detail && <span className={classes.actionDetail}>{detail}</span>}
+    </UnstyledButton>
+);
+
 /** The card's shape while it loads, so it does not jump when the figures land. */
 const PeekSkeleton: React.FC = () => (
     <Stack gap="sm" aria-busy>
@@ -358,7 +396,8 @@ const PeekSkeleton: React.FC = () => (
                 <Skeleton height={10} width="80%" />
             </Stack>
         </Group>
-        <Skeleton height={56} />
+        <Skeleton height={10} width="70%" />
+        <Skeleton height={28} />
         <Skeleton height={10} width="60%" />
         <Skeleton height={44} />
     </Stack>

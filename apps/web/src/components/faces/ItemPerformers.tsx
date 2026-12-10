@@ -60,8 +60,23 @@ type Person = ItemPerson;
 const momentOf = (face: FaceReviewFace): string =>
     face.kind === "video" && face.atMs !== null ? formatTimecode(face.atMs) : "photo";
 
-/** Their face on a tagged performer's card: where they were seen, and whether it is them. */
-const FaceOnCard: React.FC<{
+/** Where a face was seen, said under the name on a tagged performer's tile. */
+const faceCaption = (person: Person): string => {
+    const { face } = person.card;
+    const settled = person.state === "confirmed" || person.state === "byTag";
+
+    return settled
+        ? person.byApp
+            ? `Tagged from their face, ${momentOf(face)}`
+            : `Seen ${face.kind === "video" ? "at " : "in the "}${momentOf(face)}`
+        : `Their face? ${momentOf(face)}`;
+};
+
+/**
+ * Their face on a tagged performer's tile: a cameo in its corner, ringed brass when it is
+ * settled and dashed while it waits for a yes, whose menu says whether it is them.
+ */
+const FaceCameo: React.FC<{
     mediaId: string;
     tagId: string;
     person: Person;
@@ -78,30 +93,28 @@ const FaceOnCard: React.FC<{
         <Menu position="bottom-start" shadow="md" withinPortal>
             <Menu.Target>
                 <UnstyledButton
-                    aria-label="Their face in this item"
-                    style={{ padding: "0 0.5rem 0.375rem", textAlign: "left" }}
+                    aria-label={
+                        decide.error
+                            ? "Their face in this item: not saved"
+                            : "Their face in this item"
+                    }
+                    title={decide.error ? "Not saved" : faceCaption(person)}
+                    style={{
+                        display: "block",
+                        width: 40,
+                        height: 40,
+                        minHeight: 0,
+                        borderRadius: "50%",
+                        overflow: "hidden",
+                        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.5)",
+                        outline: decide.error
+                            ? "2px solid var(--mantine-color-oxblood-5)"
+                            : settled
+                              ? "2px solid var(--mantine-color-brass-6)"
+                              : "2px dashed var(--mantine-color-yellow-6)",
+                    }}
                 >
-                    <Group gap={6} wrap="nowrap">
-                        <Box
-                            style={{
-                                borderRadius: 8,
-                                outline: settled
-                                    ? "2px solid var(--mantine-color-brass-6)"
-                                    : "2px dashed var(--mantine-color-yellow-6)",
-                            }}
-                        >
-                            <FaceCropView crop={face.crop} size={36} />
-                        </Box>
-                        <Text size="xs" c={decide.error ? "oxblood.4" : "dimmed"} lh={1.2}>
-                            {decide.error
-                                ? "Not saved"
-                                : settled
-                                  ? person.byApp
-                                      ? `Tagged from their face, ${momentOf(face)}`
-                                      : `Seen ${face.kind === "video" ? "at " : "in the "}${momentOf(face)}`
-                                  : `Their face? ${momentOf(face)}`}
-                        </Text>
-                    </Group>
+                    <FaceCropView crop={face.crop} size={40} />
                 </UnstyledButton>
             </Menu.Target>
             <Menu.Dropdown>
@@ -657,14 +670,24 @@ export const ItemPerformers: React.FC<{
                 faceFor={(tagId) => {
                     const person = onCard(tagId);
 
-                    return person ? (
-                        <FaceOnCard
-                            mediaId={mediaId}
-                            tagId={tagId}
-                            person={person}
-                            onSeek={seekFace}
-                        />
-                    ) : null;
+                    if (!person) return null;
+
+                    const { face } = person.card;
+                    const playable = face.kind === "video" && face.atMs !== null;
+
+                    return {
+                        cameo: (
+                            <FaceCameo
+                                mediaId={mediaId}
+                                tagId={tagId}
+                                person={person}
+                                onSeek={seekFace}
+                            />
+                        ),
+                        caption: faceCaption(person),
+                        seek: playable ? () => seekFace(face) : undefined,
+                        at: playable ? momentOf(face) : undefined,
+                    };
                 }}
             >
                 {also.length + suggested.length + named.length > 0 && (

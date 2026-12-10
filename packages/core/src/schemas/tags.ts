@@ -89,10 +89,10 @@ export const privateFacetRefinement = {
  * A tag's picture, as the client draws it (§6 "A tag's picture").
  *
  * Two URLs because two sizes are drawn and neither may stand in for the other: the large one on
- * every small card is megabytes for a row of tags, and the small one on a tile is a blur.
+ * every small picture is megabytes for a list of tags, and the small one on a tile is a blur.
  */
 export const tagPictureSchema = z.object({
-    /** About 600 pixels wide: the browse tile and the tag page's inset. */
+    /** About 600 pixels wide: the browse tile, the tag page's inset and an item's tag tiles. */
     url: z.string(),
     /** About 240 pixels wide: everything drawn at 72–88 CSS pixels. */
     smallUrl: z.string(),

@@ -66,3 +66,25 @@ a.column:focus-visible {
         color: var(--mantine-color-dimmed);
     }
 }
+
+// The peek card's glance: the shape, set back behind the words beside it.
+.histogram[data-quiet] {
+    gap: 2px;
+
+    .column {
+        min-height: 0;
+    }
+
+    .bar {
+        background: rgba(var(--ps-accent-rgb), 0.45);
+    }
+
+    .ghost {
+        border-color: rgba(var(--ps-accent-rgb), 0.25);
+        background: none;
+    }
+
+    .labels span {
+        font-size: 10px;
+    }
+}

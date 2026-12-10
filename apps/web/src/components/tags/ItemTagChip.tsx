@@ -10,6 +10,7 @@ import type { ItemTagChip as Chip } from "@/lib/api/itemTags";
 import { CloseGlyph } from "@/components/media/Glyph";
 
 import { TagKindGlyph } from "./TagKindGlyph";
+import { PeekAction, TagPeek } from "./TagPeek";
 import { TagPictureDialog } from "./TagPictureDialog";
 import { useWebSearchAvailable, WebSearchDialog } from "./WebSearch";
 import classes from "./ItemTagChip.module.scss";
@@ -21,25 +22,29 @@ import classes from "./ItemTagChip.module.scss";
  * were a dead end: seeing "Jane Doe" on one video gave no way to the rest of hers. The name is
  * now the way in and × is a target of its own, so a tap meant to explore cannot delete.
  *
- * **The name opens a menu rather than going somewhere at once.** There are two places worth
- * going -- the library narrowed to this tag, and the tag's own page -- and neither is so much
- * the obvious one that the other should cost a trip through it. Both are real links, so a
- * middle-click or a long-press opens them in a new tab like any other.
+ * **A tag with a picture is a tile** (§6 "A tag's picture", redrawn 2026-12-10): the browse
+ * page's tile at item scale. The picture is the whole card -- a performer's 4:5 portrait, a
+ * source's or keyword's 16:9 frame -- with the name on a scrim across its foot. An item carries
+ * about one tag of each facet, so it can afford the room; the old card put an 88-pixel picture
+ * beside a name and spent most of itself on empty brass.
  *
- * **A tag with a picture is a card, not a chip** (§6 "A tag's picture"): the picture at 88
- * pixels across, 72 on a phone, with the name beside it. Never at a chip's height, where a face
- * is a smudge and worse than the name alone. The menu and the × are the chip's.
+ * - **Pressing it opens the tag's page.** Everything else is in the tag's peek card (§6 "A
+ *   tag's peek card"), over the tile after a resting pointer or a long press, with what only
+ *   makes sense on this item under "On this item": their face, this frame as their picture,
+ *   and taking the tag off.
+ * - **× sits on the picture's corner**, shown on hover or focus, always on a touch screen.
+ * - **Their face in this item** (`face`) is a cameo in the other corner, ringed brass when it is
+ *   settled and dashed while it waits for a yes, with where it was seen under the name; the
+ *   cameo's own menu says whether it is them (§5f "People in this item").
  *
- * Where the page has a moment to offer -- the playhead, or the photograph itself -- the menu
- * also takes it as the tag's picture, framed in a dialogue first.
- *
- * A chip still being saved has no tag id yet, so it is drawn but goes nowhere: a link to a tag
- * that may yet fail to be created would be a link to a 404.
+ * A tag without a picture is still a chip, a name and a ×, whose name opens a menu: the clip
+ * editors draw them so, and a picture-less tag is otherwise only one still being saved, which
+ * has no tag id yet and so goes nowhere -- a link to a tag that may yet fail to be created would
+ * be a link to a 404.
  *
  * **A performer's × asks how** (§5f "People in this item"): "Remove tag" only takes it off, and
  * the faces may suggest them again; "Not them" also says they are not in it, so nothing puts them
- * back. And where the faces found them in the item, the card carries that face (`face`), so who is
- * tagged and who was seen are one card, not two lists.
+ * back.
  */
 
 /** The moment of the item on screen, for "use this as their picture". */
@@ -50,17 +55,29 @@ export interface ItemMoment {
     atMs: () => number | null;
 }
 
+/** Their face in the item, on a performer's tile. */
+export interface TileFace {
+    /** The face itself, in the tile's corner: a control of its own. */
+    cameo: React.ReactNode;
+    /** Where it was seen, under the name. */
+    caption: string;
+    /** Play from it, for the peek card's "Go to their face"; absent for a photograph. */
+    seek?: () => void;
+    /** The moment, beside that action. */
+    at?: string;
+}
+
 interface ItemTagChipProps {
     chip: Chip;
     /** `notThem` is the choice `removeChoice` offers; absent, the server's default. */
     onRemove: (name: string, notThem?: boolean) => void;
     /** Ask "Remove tag" or "Not them" rather than taking it off at once: a performer's. */
     removeChoice?: boolean;
-    /** Their face in the item, under the name; a chip with one is drawn as a card. */
-    face?: React.ReactNode;
+    /** Their face in the item; a chip with one is drawn as a tile. */
+    face?: TileFace | null;
     /**
-     * A card whatever it has: a performer's, so every one on an item is the same size (§6 "A
-     * tag's picture"), or any tag beside others that are cards. Without a picture yet -- the
+     * A tile whatever it has: a performer's, so every one on an item is the same size (§6 "A
+     * tag's picture"), or any tag beside others that are tiles. Without a picture yet -- the
      * pass that draws one is minutes behind a new performer -- the facet's glyph holds its place.
      */
     card?: boolean;
@@ -69,6 +86,9 @@ interface ItemTagChipProps {
     picture?: TagPicture | null;
     moment?: ItemMoment;
 }
+
+const REMOVE_HINT = "Only take it off. Their face may be suggested again.";
+const NOT_THEM_HINT = "They are not in this item: never suggest or tag them on it again.";
 
 export const ItemTagChip: React.FC<ItemTagChipProps> = ({
     chip,
@@ -86,6 +106,12 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
     const [searching, setSearching] = useState(false);
     const searchable = useWebSearchAvailable(kind);
 
+    const frameLabel =
+        moment?.kind === "video"
+            ? "Use this frame as their picture…"
+            : "Use this photo as their picture…";
+
+    // A chip's menu: a chip has no picture to hover, so its name opens this instead.
     const menu = (target: React.ReactNode) => (
         <Menu position="bottom-start" shadow="md" withinPortal>
             <Menu.Target>{target}</Menu.Target>
@@ -105,51 +131,76 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                     <Menu.Item onClick={() => setSearching(true)}>Search the web…</Menu.Item>
                 )}
                 {moment && kind && (
-                    <Menu.Item onClick={() => setFraming(moment.atMs())}>
-                        {moment.kind === "video"
-                            ? "Use this frame as their picture…"
-                            : "Use this photo as their picture…"}
-                    </Menu.Item>
+                    <Menu.Item onClick={() => setFraming(moment.atMs())}>{frameLabel}</Menu.Item>
                 )}
             </Menu.Dropdown>
         </Menu>
     );
 
-    const remove = pending ? (
-        <span className={classes.end} aria-label="Saving">
-            <Loader size={10} color="brass" />
-        </span>
-    ) : removeChoice ? (
-        <Menu position="bottom-end" shadow="md" withinPortal>
-            <Menu.Target>
-                <UnstyledButton className={classes.end} aria-label={`Remove ${name}…`}>
-                    <CloseGlyph size={10} />
-                </UnstyledButton>
-            </Menu.Target>
-            <Menu.Dropdown maw={280}>
-                <Menu.Label>{name}</Menu.Label>
-                <Menu.Item onClick={() => onRemove(name, false)}>
-                    Remove tag
-                    <Text size="xs" c="dimmed">
-                        Only take it off. Their face may be suggested again.
-                    </Text>
-                </Menu.Item>
-                <Menu.Item onClick={() => onRemove(name, true)}>
-                    Not them
-                    <Text size="xs" c="dimmed">
-                        They are not in this item: never suggest or tag them on it again.
-                    </Text>
-                </Menu.Item>
-            </Menu.Dropdown>
-        </Menu>
-    ) : (
-        <UnstyledButton
-            className={classes.end}
-            aria-label={`Remove ${name}`}
-            onClick={() => onRemove(name)}
-        >
-            <CloseGlyph size={10} />
-        </UnstyledButton>
+    const removeControl = (className: string, glyph: number) =>
+        pending ? (
+            <span className={className} aria-label="Saving">
+                <Loader size={glyph} color="brass" />
+            </span>
+        ) : removeChoice ? (
+            <Menu position="bottom-end" shadow="md" withinPortal>
+                <Menu.Target>
+                    <UnstyledButton className={className} aria-label={`Remove ${name}…`}>
+                        <CloseGlyph size={glyph} />
+                    </UnstyledButton>
+                </Menu.Target>
+                <Menu.Dropdown maw={280}>
+                    <Menu.Label>{name}</Menu.Label>
+                    <Menu.Item onClick={() => onRemove(name, false)}>
+                        Remove tag
+                        <Text size="xs" c="dimmed">
+                            {REMOVE_HINT}
+                        </Text>
+                    </Menu.Item>
+                    <Menu.Item onClick={() => onRemove(name, true)}>
+                        Not them
+                        <Text size="xs" c="dimmed">
+                            {NOT_THEM_HINT}
+                        </Text>
+                    </Menu.Item>
+                </Menu.Dropdown>
+            </Menu>
+        ) : (
+            <UnstyledButton
+                className={className}
+                aria-label={`Remove ${name}`}
+                onClick={() => onRemove(name)}
+            >
+                <CloseGlyph size={glyph} />
+            </UnstyledButton>
+        );
+
+    // What the peek card offers that only makes sense on this item.
+    const actions = (
+        <>
+            {face?.seek && (
+                <PeekAction label="Go to their face" hint={face.at} onClick={face.seek} />
+            )}
+            {moment && kind && (
+                <PeekAction label={frameLabel} onClick={() => setFraming(moment.atMs())} />
+            )}
+            {removeChoice ? (
+                <>
+                    <PeekAction
+                        label="Remove tag"
+                        detail={REMOVE_HINT}
+                        onClick={() => onRemove(name, false)}
+                    />
+                    <PeekAction
+                        label="Not them"
+                        detail={NOT_THEM_HINT}
+                        onClick={() => onRemove(name, true)}
+                    />
+                </>
+            ) : (
+                <PeekAction label="Remove tag" onClick={() => onRemove(name)} />
+            )}
+        </>
     );
 
     const framer = moment && kind && tagId && framing !== undefined && (
@@ -172,37 +223,51 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
     );
 
     if (picture || face || card) {
-        // A chip still being saved has no tag to open a menu on: drawn, going nowhere.
-        const opens = (target: React.ReactElement) => (tagId ? menu(target) : target);
+        // The picture drawn at 148-176 CSS pixels: the 600-pixel rendering, since the 240 is a
+        // blur at that size on any screen denser than 1x.
+        const body = (
+            <>
+                {picture ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={picture.url} alt="" loading="lazy" decoding="async" />
+                ) : (
+                    <span className={classes.placeholder}>
+                        <TagKindGlyph kind={kind ?? "tag"} />
+                    </span>
+                )}
+                <span className={classes.scrim}>
+                    <span className={classes.tileName}>{name}</span>
+                    {face?.caption && <span className={classes.tileCaption}>{face.caption}</span>}
+                </span>
+            </>
+        );
 
         return (
             <span
-                className={classes.card}
+                className={classes.tile}
                 data-portrait={kind === "performer" || undefined}
                 data-source={source}
                 data-pending={pending || undefined}
             >
-                {opens(
-                    <UnstyledButton className={classes.cardPicture} title={name}>
-                        {picture ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={picture.smallUrl} alt="" loading="lazy" decoding="async" />
-                        ) : (
-                            <span className={classes.placeholder}>
-                                <TagKindGlyph kind={kind ?? "tag"} />
-                            </span>
-                        )}
-                    </UnstyledButton>
+                {/* A chip still being saved has no tag to go to: drawn, going nowhere. */}
+                {tagId ? (
+                    <TagPeek tagId={tagId} actions={actions} position="right-start">
+                        <Link
+                            href={`/tags/${encodeURIComponent(tagId)}`}
+                            prefetch={false}
+                            className={classes.tilePicture}
+                            title={name}
+                        >
+                            {body}
+                        </Link>
+                    </TagPeek>
+                ) : (
+                    <span className={classes.tilePicture} title={name}>
+                        {body}
+                    </span>
                 )}
-                <span className={classes.cardBody}>
-                    {opens(
-                        <UnstyledButton className={classes.cardName} title={name}>
-                            <span className={classes.cardLabel}>{name}</span>
-                        </UnstyledButton>
-                    )}
-                    {face}
-                </span>
-                {remove}
+                {face && <span className={classes.cameo}>{face.cameo}</span>}
+                {removeControl(classes.tileRemove, 12)}
                 {dialog}
             </span>
         );
@@ -222,7 +287,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                 </span>
             )}
 
-            {remove}
+            {removeControl(classes.end, 10)}
             {dialog}
         </span>
     );

@@ -3639,8 +3639,8 @@ ratings across the whole room, scaled to the tag's number of ratings.
 picture that leads to a tag. The card shows:
 
 - the picture, the name, the aliases, the facet and the counts
-- the ratings histogram above, with "N rated of M · avg · your usual", and "never watched / last
-  opened"
+- "N rated of M · avg · your usual", then the ratings histogram, small and muted (2026-12-10: it
+  is a glance, and the tag's page has the full one), and "never watched / last opened"
 - the viewer's four top-rated videos, topped up from the day's shuffle when fewer are rated
 - "Show in library" and "Their page"
 
@@ -3657,9 +3657,12 @@ One request (`/api/tags/:id/peek`) carries all of it, run off the thread (§20).
 - **Built on a controlled `Popover`.** Mantine's `HoverCard` can only be opened by a hover.
 - **"Often with" was left off** on purpose. The tag's page carries it, and the card is for
   recognising someone, not for exploring.
-- **Insights only, for now.** The card covers performer rows (name and face), both halves of a
-  pair, and keyword rows. Library tiles would need tag ids in the tile payload. The item page's
-  tag cards already have their own menu. Each place is a separate decision.
+- **Insights, and an item's tags.** On Insights the card covers performer rows (name and face),
+  both halves of a pair, and keyword rows. On an item's page (2026-12-10) it opens beside each
+  tag's tile and adds "On this item": go to their face, this frame as their picture, and "Remove
+  tag" / "Not them" — what the tile's menu used to hold, so the tile itself is one link to the
+  tag's page. Library tiles would need tag ids in the tile payload; each place is a separate
+  decision.
 
 ### Searching the web for a tag
 
@@ -3833,16 +3836,29 @@ than the name alone.
 | browse tile                | the tile's picture, in place of the day's sample                                                                   |
 | browse row, companions row | a performer: an 88-pixel square in a column before the name's; anything else: the first frame of the strip, ringed |
 | the tag's page             | an inset beside the name over the window (above it on a phone); the window keeps the day's sample                  |
-| an item's tags             | a card (the picture, the name beside it, ×) in place of the chip; tags without a picture stay chips, below them    |
+| an item's tags             | a tile: the picture is the card, the name on a scrim across its foot, × on its corner (below)                      |
 | the tag boxes' suggestions | beside the name, at the card's size                                                                                |
 | Review › Faces, Matches    | first among the faces for comparison                                                                               |
 
 Deliberately not: the filter panel, whose twenty chips a facet would become a wall of pictures;
 grid tiles; Manage, which is for tidying names; a clip's tags, which are in a dense list.
 
-**Choosing one.** On an item, each tag's menu offers "Use this frame as their picture…" (for a
-photograph, "Use this photo…"). The page's action row is full on a phone, and the tag's own menu
-is where the question about that tag is asked. On any tag's page, "Choose a picture…" in its ⋯
+**An item's tags are tiles** (redrawn 2026-12-10, from a round of mockups). The card that put an
+88-pixel picture beside the name was as wide as its name and as tall as the name wrapped, so a row
+of them never lined up, and most of each was empty brass around a small picture. An item carries
+about one tag of each facet (on the NAS that day: 1.03 performers, 1.0 sources, 1.09 keywords an
+item, never more than five), and nearly every one has a picture, so the item page can afford the
+browse tile at item scale: a performer's 4:5 portrait 176 pixels across (148 on a phone), a
+source's or keyword's 16:9 frame 260 across, from the 600-pixel rendering. Pressing it opens the
+tag's page; resting on it, or a long press, opens the tag's peek card beside it, which carries
+the rest (below). × is on the picture's corner, on hover — always on a touch screen. A performer's
+face in this item is a cameo in the other corner, ringed brass once settled and dashed while it
+waits, with where it was seen under the name; its own menu asks whether it is them. A tag still
+being saved, and the clip editors' tags, stay chips.
+
+**Choosing one.** On an item, each tag's peek card offers "Use this frame as their picture…" (for
+a photograph, "Use this photo…") under "On this item". The page's action row is full on a phone,
+and the tag's own card is where the question about that tag is asked. On any tag's page, "Choose a picture…" in its ⋯
 menu (and "Choose another…" on the inset) offers the page's own shelves, then the chosen item's
 frames — the generated ones and anybody's captures — then the crop. Any other moment of a video is
 chosen on the item, where the player is. On a performer's page, "Choose their picture" turns

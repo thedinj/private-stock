@@ -10,7 +10,7 @@ import { facetLabelPlural } from "@/lib/facetLabels";
 import { facetField, fieldKey, fieldTitle } from "@/lib/viewerKeys";
 import { KeyTip } from "@/components/KeyTip";
 import { SectionLabel } from "@/components/media/SectionLabel";
-import { ItemTagChip, type ItemMoment } from "@/components/tags/ItemTagChip";
+import { ItemTagChip, type ItemMoment, type TileFace } from "@/components/tags/ItemTagChip";
 import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { TagNameInput } from "@/components/tags/TagNameInput";
 
@@ -72,8 +72,8 @@ interface FacetBoxProps {
     moment?: ItemMoment;
     /** Ask "Remove tag" or "Not them" on ×: a performer's. */
     removeChoice?: boolean;
-    /** A tag's face in the item, for its card. */
-    faceFor?: (tagId: string) => React.ReactNode;
+    /** A tag's face in the item, for its tile. */
+    faceFor?: (tagId: string) => TileFace | null;
     /** Before the box: what is asked first, ahead of typing a name. */
     lead?: React.ReactNode;
     /** After the chips: who else may be in it. */
@@ -109,10 +109,10 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
         chip.tagId ? (pictures.get(chip.tagId) ?? null) : null;
     const faceOf = (chip: (typeof chips)[number]) =>
         chip.tagId && faceFor ? faceFor(chip.tagId) : null;
-    // A card where there is a picture of them or their face in the item, and a performer always
-    // (§6 "A tag's picture"); a chip otherwise. Once one tag in the box is a card, all of them
+    // A tile where there is a picture of them or their face in the item, and a performer always
+    // (§6 "A tag's picture"); a chip otherwise. Once one tag in the box is a tile, all of them
     // are -- a tag added a moment ago has no picture yet, and drawing it as a chip under the
-    // cards made it a different size from its neighbours until one arrived. The glyph holds the
+    // tiles made it a different size from its neighbours until one arrived. The glyph holds the
     // picture's place meanwhile.
     const hasCard = (chip: (typeof chips)[number]) =>
         kind === "performer" || pictureOf(chip) !== null || Boolean(faceOf(chip));
@@ -212,10 +212,10 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
                 input
             )}
 
-            {/* Cards where any tag here has a picture, chips where none does (§6 "A tag's
-                picture"): never chips standing beside cards four times their height. */}
+            {/* Tiles where any tag here has a picture, chips where none does (§6 "A tag's
+                picture"): never chips standing beside tiles ten times their height. */}
             {cards.length > 0 && (
-                <Group gap={8} wrap="wrap" mt={4} align="flex-start">
+                <Group gap={12} wrap="wrap" mt={4} align="flex-start">
                     {cards.map((chip) => (
                         <ItemTagChip
                             key={chip.name}
