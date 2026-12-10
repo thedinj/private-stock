@@ -24,10 +24,16 @@ const progressSchema = z
          * enough yet", which is not news and must never clear a mark somebody set by hand.
          */
         watched: z.literal(true).optional(),
+        /**
+         * A taste played to its end in the tasting (§14j): the item has been opened, though not
+         * watched. Moves "last viewed" and nothing else, so it leaves "Never opened" and is not
+         * counted as a view.
+         */
+        tasted: z.literal(true).optional(),
     })
-    // A ping that says neither is a position from a tab opened before resume points went; there
-    // is nothing left to store it in.
-    .refine((body) => body.finished || body.watched, "Nothing to record");
+    // A ping that says none of these is a position from a tab opened before resume points went;
+    // there is nothing left to store it in.
+    .refine((body) => body.finished || body.watched || body.tasted, "Nothing to record");
 
 /**
  * A view that counted: the watched threshold reached, or the end (§14b). At most two per arrival

@@ -21,6 +21,7 @@ import {
     SIZE_BANDS,
     allowsPrivate,
     tagKinds,
+    watchedFilterSchema,
     type TagScope,
 } from "@private-stock/core";
 
@@ -31,6 +32,8 @@ import { describeGroup } from "@/lib/filterWords";
 import {
     DATE_AXES,
     MEASURES,
+    NOT_SEEN_FOR_CHOICES,
+    NOT_SEEN_FOR_SHORT,
     clearFilters,
     fileFilterGroups,
     hasClearableFilters,
@@ -274,6 +277,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         (view.favorite ? 1 : 0) +
         (view.unrated ? 1 : 0) +
         (view.watched ? 1 : 0) +
+        (view.notSeenFor !== null ? 1 : 0) +
         view.reviewedFor.length +
         view.notReviewedFor.length +
         (view.minRating !== null || view.maxRating !== null ? 1 : 0) +
@@ -609,7 +613,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                                 onChange={(value) =>
                                     onChange({
                                         ...view,
-                                        watched: value === "any" ? null : (value as "yes" | "no"),
+                                        watched: watchedFilterSchema.safeParse(value).data ?? null,
                                     })
                                 }
                                 data={[
@@ -620,6 +624,48 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                                     // then made one filter look like two.
                                     { value: "yes", label: "Yes" },
                                     { value: "no", label: "No" },
+                                    // The two halves of "no" (§14j): nothing recorded at all,
+                                    // or opened -- or tasted -- and left.
+                                    { value: "never", label: "Unopened" },
+                                    { value: "started", label: "Started" },
+                                ]}
+                            />
+                        </Group>
+                    )}
+
+                    {/* How long since you last saw it, never-viewed included (§14j): the
+                    "loved, not seen lately" shelf's See all lands here. */}
+                    {!small && (
+                        <Group gap="xs" align="center">
+                            <Text size="sm" c="dimmed">
+                                Not seen for
+                            </Text>
+                            <SegmentedControl
+                                size="xs"
+                                color="brass"
+                                value={String(view.notSeenFor ?? "any")}
+                                onChange={(value) =>
+                                    onChange({
+                                        ...view,
+                                        notSeenFor: value === "any" ? null : Number(value),
+                                    })
+                                }
+                                data={[
+                                    { value: "any", label: "Any" },
+                                    ...NOT_SEEN_FOR_CHOICES.map((days) => ({
+                                        value: String(days),
+                                        label: NOT_SEEN_FOR_SHORT[days],
+                                    })),
+                                    // A hand-edited or shelf-made value still shows as chosen.
+                                    ...(view.notSeenFor !== null &&
+                                    !NOT_SEEN_FOR_CHOICES.includes(view.notSeenFor)
+                                        ? [
+                                              {
+                                                  value: String(view.notSeenFor),
+                                                  label: `${view.notSeenFor} d`,
+                                              },
+                                          ]
+                                        : []),
                                 ]}
                             />
                         </Group>

@@ -42,14 +42,25 @@ const view = (overrides: Partial<LibraryView> = {}): LibraryView => ({
 });
 
 describe("parseView", () => {
-    it("reads only the two words it knows for watched", () => {
+    it("reads only the words it knows for watched", () => {
         // Three states, and the URL is hand-editable by design (§14). Anything else has to
         // mean "don't care" rather than silently filtering to one side of a question the
         // address did not actually ask.
         expect(parseView(new URLSearchParams("watched=yes")).watched).toBe("yes");
         expect(parseView(new URLSearchParams("watched=no")).watched).toBe("no");
+        expect(parseView(new URLSearchParams("watched=never")).watched).toBe("never");
+        expect(parseView(new URLSearchParams("watched=started")).watched).toBe("started");
         expect(parseView(new URLSearchParams("watched=1")).watched).toBeNull();
         expect(parseView(new URLSearchParams("watched=")).watched).toBeNull();
+    });
+
+    it("round-trips not seen for, and ignores a nonsense number", () => {
+        const parsed = parseView(new URLSearchParams("notSeenFor=60"));
+
+        expect(parsed.notSeenFor).toBe(60);
+        expect(viewToParams(parsed).get("notSeenFor")).toBe("60");
+        expect(parseView(new URLSearchParams("notSeenFor=-3")).notSeenFor).toBeNull();
+        expect(parseView(new URLSearchParams("notSeenFor=soon")).notSeenFor).toBeNull();
     });
 
     it("returns the defaults for an empty URL", () => {
@@ -92,6 +103,7 @@ describe("parseView", () => {
             favorite: true,
             unrated: true,
             watched: "no",
+            notSeenFor: null,
             reviewedFor: ["p1"],
             notReviewedFor: ["p2"],
             playback: "blocked",

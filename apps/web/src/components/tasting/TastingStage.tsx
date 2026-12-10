@@ -35,6 +35,7 @@ import { useStageOpinion } from "@/lib/stage/useStageOpinion";
 import { useDoubleTap, useSwipe } from "@/lib/stage/useStageGestures";
 import { useStageSuggestion } from "@/lib/stage/useStageSuggestion";
 import { tasteCut } from "@/lib/tasting/castTastes";
+import { recordTaste } from "@/lib/tasting/recordTaste";
 import { readTastingPosition, saveTastingPosition } from "@/lib/tasting/restore";
 import {
     pickAnotherSegment,
@@ -77,6 +78,9 @@ import classes from "./Tasting.module.scss";
  * to. No resume position and no watched mark of its own: a few seconds from the middle of
  * something is not watching it, exactly as a reel is not (§14d). What was judged here is passed
  * over on every lap after, so a set like "Unrated only" drains as it is worked through.
+ *
+ * One thing is written unpressed: a taste that plays to its end records the item as opened
+ * (`recordTaste`, §14j) -- last viewed, never watched -- so "Never opened" drains as it is tasted.
  */
 
 interface TastingStageProps {
@@ -428,7 +432,11 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     /** The thing on stage has had its time. Only the arrival that is still on stage may say so. */
     const finished = useCallback(
         (from: string | null) => {
-            if (from !== null && from === serialRef.current) step(1);
+            if (from !== null && from === serialRef.current) {
+                // A serial is `nonce:id`; the taste that ran out is this item's (§14j).
+                recordTaste(from.slice(from.indexOf(":") + 1));
+                step(1);
+            }
         },
         [step]
     );

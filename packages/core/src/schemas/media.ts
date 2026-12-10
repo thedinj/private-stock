@@ -131,6 +131,16 @@ export const parseLookFrame = (like: string): LookFrame => {
     return { mediaId: mediaId ?? like, atMs: at === undefined ? null : Number(at) };
 };
 
+/**
+ * The Watched filter's answers (§14b, §14j).
+ *
+ * Yes and no are `watchedAt`. The other two split "no" by whether the item has been opened at
+ * all: `never` has no view, no watched mark and no rating -- an imported rating counts as seen,
+ * since somebody judged it -- and `started` was viewed (a taste counts) but is not watched.
+ */
+export const watchedFilterSchema = z.enum(["yes", "no", "never", "started"]);
+export type WatchedFilter = z.infer<typeof watchedFilterSchema>;
+
 export const mediaQuerySchema = z.object({
     kind: mediaKindSchema.optional(),
     rootId: z.string().optional(),
@@ -199,7 +209,14 @@ export const mediaQuerySchema = z.object({
      * five stars that I have not seen" reads as the viewer's `unwatched` applied on top of
      * Dad's filter, which is exactly what §6 says about the equivalent request for ratings.
      */
-    watched: z.enum(["yes", "no"]).optional(),
+    watched: watchedFilterSchema.optional(),
+    /**
+     * Not seen for at least this many days: never viewed, or last viewed before then (§14j).
+     *
+     * The viewer's own history, like `watched`. Never-viewed counts as not seen, so "loved, not
+     * seen lately" keeps what was rated before the app could record a view.
+     */
+    notSeenFor: z.coerce.number().int().min(1).max(3650).optional(),
     /**
      * Review pass ids the item has been through, ANDed (§14d "Reviewing recordings for a reel").
      *

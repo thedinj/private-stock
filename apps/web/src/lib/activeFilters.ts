@@ -9,7 +9,15 @@ import {
     describeRule,
     type FilterNames,
 } from "./filterWords";
-import { DATE_AXES, MEASURES, NO_DATES, type LibraryView, type Measure } from "./libraryQuery";
+import {
+    DATE_AXES,
+    MEASURES,
+    NO_DATES,
+    WATCHED_LABELS,
+    notSeenForLabel,
+    type LibraryView,
+    type Measure,
+} from "./libraryQuery";
 import { normalizeTagLogic } from "./tagLogic";
 import { formatTimecode } from "./timecode";
 
@@ -146,8 +154,16 @@ export const activeFilters = (
             id: "watched",
             // The control this chip stands for is labelled "Watched", and a chip that
             // renamed it made the same filter look like two.
-            label: view.watched === "yes" ? "Watched" : "Not watched",
+            label: WATCHED_LABELS[view.watched],
             clear: (current) => ({ ...current, watched: null, page: 0 }),
+        });
+    }
+
+    if (view.notSeenFor !== null) {
+        filters.push({
+            id: "notSeenFor",
+            label: notSeenForLabel(view.notSeenFor),
+            clear: (current) => ({ ...current, notSeenFor: null, page: 0 }),
         });
     }
 

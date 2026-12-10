@@ -27,6 +27,16 @@ import { db } from "../db.js";
  */
 export const WATCHED = `(um."watchedAt" IS NOT NULL)`;
 
+/**
+ * Never opened by the viewer (§14j): no view, no watched mark and no rating. An imported rating
+ * counts as having seen it -- somebody judged it -- so the 2026-10-04 ratings stay out. True for a
+ * missing row, like `NOT WATCHED`.
+ */
+export const NEVER_OPENED = `(um."lastViewedAt" IS NULL AND um."watchedAt" IS NULL AND um."rating" IS NULL)`;
+
+/** Opened but not watched (§14j): a view or a taste was recorded, the watched mark was not. */
+export const STARTED = `(um."lastViewedAt" IS NOT NULL AND um."watchedAt" IS NULL)`;
+
 const ensureRow = (userId: string, mediaId: string): void => {
     db.prepare(
         `INSERT INTO "UserMedia" ("userId", "mediaId", "updatedAt")

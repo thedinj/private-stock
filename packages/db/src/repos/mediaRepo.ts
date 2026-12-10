@@ -24,7 +24,7 @@ import * as searchRepo from "./searchRepo.js";
 import * as tagRepo from "./tagRepo.js";
 import { SAVED_AT_MS, nameOriginRuleSql } from "./itemFacts.js";
 import { allTagsSql, anyTagSql } from "./tagSql.js";
-import { WATCHED } from "./userMediaRepo.js";
+import { NEVER_OPENED, STARTED, WATCHED } from "./userMediaRepo.js";
 
 /**
  * The library query.
@@ -546,6 +546,7 @@ const needsUserJoin = (query: MediaQuery): boolean =>
     // The viewer's own row, like `watched`, so here rather than in `readsRatingRow`.
     query.sort === "lastViewed" ||
     query.watched !== undefined ||
+    query.notSeenFor !== undefined ||
     groupsReadUserMedia(query.groups);
 
 const OVERLAY_JOIN = `
@@ -1031,6 +1032,18 @@ const buildFilters = (
         where.push(WATCHED);
     } else if (query.watched === "no") {
         where.push(`NOT ${WATCHED}`);
+    } else if (query.watched === "never") {
+        where.push(NEVER_OPENED);
+    } else if (query.watched === "started") {
+        where.push(STARTED);
+    }
+
+    // The viewer's history too (§14j). Never viewed counts as not seen.
+    if (query.notSeenFor !== undefined) {
+        where.push(
+            `(um."lastViewedAt" IS NULL OR um."lastViewedAt" < datetime('now', '-' || :notSeenFor || ' days'))`
+        );
+        params.notSeenFor = query.notSeenFor;
     }
 
     /**

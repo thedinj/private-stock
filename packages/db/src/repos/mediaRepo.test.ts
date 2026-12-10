@@ -661,6 +661,54 @@ describe("watched", () => {
     });
 });
 
+describe("never opened, started, and not seen for (§14j)", () => {
+    const ids = (query: Partial<typeof baseQuery> & Record<string, unknown>) =>
+        new Set(
+            mediaRepo.listMedia({ ...baseQuery, ...query }, USER, [ROOT]).rows.map((row) => row.id)
+        );
+
+    const setup = () => {
+        const untouched = addItem(1, { title: "Untouched", durationMs: 1, size: 1 });
+        const tasted = addItem(2, { title: "Tasted", durationMs: 1, size: 1 });
+        const watched = addItem(3, { title: "Watched", durationMs: 1, size: 1 });
+        // Rated without ever being opened here, as the imported ratings were.
+        const rated = addItem(4, { title: "Rated", durationMs: 1, size: 1 });
+        const hearted = addItem(5, { title: "Hearted", durationMs: 1, size: 1 });
+
+        userMediaRepo.recordView(USER, tasted, false);
+        userMediaRepo.recordView(USER, watched, true);
+        userMediaRepo.markWatched(USER, watched);
+        userMediaRepo.setRating(USER, rated, 4);
+        userMediaRepo.setFavorite(USER, hearted, true);
+
+        return { untouched, tasted, watched, rated, hearted };
+    };
+
+    it("splits not watched into never opened and started", () => {
+        const { untouched, tasted, hearted } = setup();
+
+        // A heart is not having seen it; a rating is.
+        expect(ids({ watched: "never" })).toEqual(new Set([untouched, hearted]));
+        expect(ids({ watched: "started" })).toEqual(new Set([tasted]));
+        expect(ids({ watched: "no" })).toEqual(new Set([untouched, tasted, hearted]));
+    });
+
+    it("counts never viewed as not seen, and a recent view as seen", () => {
+        const { untouched, tasted, watched, rated, hearted } = setup();
+
+        sharedDb
+            .prepare(
+                `UPDATE "UserMedia" SET "lastViewedAt" = datetime('now', '-90 days')
+                  WHERE "userId" = ? AND "mediaId" = ?`
+            )
+            .run(USER, watched);
+
+        expect(ids({ notSeenFor: 60 })).toEqual(new Set([untouched, watched, rated, hearted]));
+        expect(ids({ notSeenFor: 120 })).toEqual(new Set([untouched, rated, hearted]));
+        expect(ids({ notSeenFor: 60 }).has(tasted)).toBe(false);
+    });
+});
+
 describe("reviewed for a pass", () => {
     const pass = (ownerId: string, name: string): string => {
         const passId = `${ownerId.slice(0, 8)}-${name}`;

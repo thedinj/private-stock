@@ -7,10 +7,12 @@ import {
     naturalDirection,
     savedQuerySchema,
     sortHasDirection,
+    watchedFilterSchema,
     type FilterGroup,
     type MediaSort,
     type SavedQuery,
     type SortDirection,
+    type WatchedFilter,
 } from "@private-stock/core";
 
 import { currentScreen } from "./screenFit";
@@ -118,7 +120,9 @@ export interface LibraryView {
      * filter here that is always the viewer's own even inside somebody else's shared filter
      * — what you have watched is your history, not a property of the item.
      */
-    watched: "yes" | "no" | null;
+    watched: WatchedFilter | null;
+    /** Not seen for at least this many days, never-viewed included (§14j), or null. */
+    notSeenFor: number | null;
     /**
      * The viewer's review passes an item must have been through, and must not have been through
      * yet (§14d "Reviewing recordings for a reel"): "Reviewed for Players", "Not yet reviewed for
@@ -300,6 +304,35 @@ const parseBound = (params: URLSearchParams, measure: Measure, end: "min" | "max
 /** The address's `like`, checked as the server will check it, so a bad one is dropped here. */
 const LIKE_PARAM = mediaQuerySchema.shape.like.unwrap();
 
+/**
+ * What each answer to the Watched filter reads as, on its chip and in a summary (§14b, §14j).
+ * The control is labelled "Watched", so yes and no stay short there; these stand alone.
+ */
+export const WATCHED_LABELS: Record<WatchedFilter, string> = {
+    yes: "Watched",
+    no: "Not watched",
+    never: "Never opened",
+    started: "Started, not finished",
+};
+
+/** The filter panel's choices for "Not seen for", in days, with their short labels. */
+export const NOT_SEEN_FOR_CHOICES: readonly number[] = [30, 60, 180, 365];
+export const NOT_SEEN_FOR_SHORT: Record<number, string> = {
+    30: "1 mo",
+    60: "2 mo",
+    180: "6 mo",
+    365: "1 yr",
+};
+
+/** "Not seen for 2 months": in a year or months when it is a round number of them. */
+export const notSeenForLabel = (days: number): string =>
+    days === 365
+        ? "Not seen for a year"
+        : days % 30 === 0 && days >= 60
+          ? `Not seen for ${days / 30} months`
+          : `Not seen for ${days} day${days === 1 ? "" : "s"}`;
+const NOT_SEEN_FOR = mediaQuerySchema.shape.notSeenFor.unwrap();
+
 export const DEFAULT_VIEW: LibraryView = {
     root: null,
     search: "",
@@ -318,6 +351,7 @@ export const DEFAULT_VIEW: LibraryView = {
     favorite: false,
     unrated: false,
     watched: null,
+    notSeenFor: null,
     reviewedFor: [],
     notReviewedFor: [],
     playback: null,
@@ -403,8 +437,8 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         groups: parseGroups(params.get("groups")),
         favorite: params.get("favorite") === "1",
         unrated: params.get("unrated") === "1",
-        watched:
-            params.get("watched") === "yes" ? "yes" : params.get("watched") === "no" ? "no" : null,
+        watched: watchedFilterSchema.safeParse(params.get("watched")).data ?? null,
+        notSeenFor: NOT_SEEN_FOR.safeParse(params.get("notSeenFor")).data ?? null,
         // A pass on both lists is a contradiction a hand edit can make; "not yet" wins, since
         // it is the backlog's side and the one that shows more.
         reviewedFor: idList(params.get("reviewedFor")).filter(
@@ -490,6 +524,7 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     if (view.favorite) params.set("favorite", "1");
     if (view.unrated) params.set("unrated", "1");
     if (view.watched) params.set("watched", view.watched);
+    if (view.notSeenFor !== null) params.set("notSeenFor", String(view.notSeenFor));
     if (view.reviewedFor.length > 0) params.set("reviewedFor", view.reviewedFor.join(","));
     if (view.notReviewedFor.length > 0) {
         params.set("notReviewedFor", view.notReviewedFor.join(","));
@@ -658,6 +693,7 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.favorite ||
     view.unrated ||
     view.watched !== null ||
+    view.notSeenFor !== null ||
     view.reviewedFor.length > 0 ||
     view.notReviewedFor.length > 0 ||
     view.playback !== null ||
@@ -806,6 +842,7 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     favorite: false,
     unrated: false,
     watched: null,
+    notSeenFor: null,
     reviewedFor: [],
     notReviewedFor: [],
     playback: null,
@@ -984,6 +1021,7 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     if (query.favorite) params.set("favorite", "1");
     if (query.unrated) params.set("unrated", "1");
     if (query.watched) params.set("watched", query.watched);
+    if (query.notSeenFor !== undefined) params.set("notSeenFor", String(query.notSeenFor));
     if (query.reviewedFor && query.reviewedFor.length > 0) {
         params.set("reviewedFor", query.reviewedFor.join(","));
     }
@@ -1065,6 +1103,7 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         favorite: parsed.favorite,
         unrated: parsed.unrated,
         watched: parsed.watched ?? undefined,
+        notSeenFor: parsed.notSeenFor,
         reviewedFor: parsed.reviewedFor,
         notReviewedFor: parsed.notReviewedFor,
         playback: parsed.playback ?? undefined,

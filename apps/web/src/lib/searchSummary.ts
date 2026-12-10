@@ -12,8 +12,10 @@ import {
     DATE_AXES,
     DEFAULT_VIEW,
     MEASURES,
+    WATCHED_LABELS,
     effectiveDirection,
     effectiveSort,
+    notSeenForLabel,
     type LibraryView,
 } from "./libraryQuery";
 import { DIRECTION_LABELS, SORT_LABELS } from "./sortWords";
@@ -67,7 +69,8 @@ const searchTerms = (view: LibraryView, names: SummaryNames): string[] => {
     terms.push(...view.groups.map((group) => describeGroup(group, { ...names, tag })));
     if (view.favorite) terms.push("Favourites");
     if (view.unrated) terms.push("Unrated");
-    if (view.watched) terms.push(view.watched === "yes" ? "Watched" : "Not watched");
+    if (view.watched) terms.push(WATCHED_LABELS[view.watched]);
+    if (view.notSeenFor !== null) terms.push(notSeenForLabel(view.notSeenFor));
     terms.push(...view.reviewedFor.map((id) => describeReviewFilter(id, true, names)));
     terms.push(...view.notReviewedFor.map((id) => describeReviewFilter(id, false, names)));
     if (view.minRating !== null || view.maxRating !== null) {
