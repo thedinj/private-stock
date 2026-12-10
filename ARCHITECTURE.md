@@ -12228,7 +12228,7 @@ that counts a set opens it, as on the wall.
   the Coverage card. Each ring's gap opens what is missing.
 - **Where names come from**: what found each video's first performer tag (the earliest the
   person can see): their own hand, a face match, a name on screen, the file's name or metadata;
-  then "not tagged, but a name was spotted" (a mention it was not refused for, and no performer) and nobody.
+  then "waiting for you to check" (a mention it was not refused for, and no performer) and nobody.
   **First, by when it was written**, so one video has one answer and the slices add up. **By what
   found the name, not by who wrote the row**: `MediaTag.source` is `user` for every tag a press
   wrote, and most presses agree with a suggestion. Read as `source`, the first production pass put

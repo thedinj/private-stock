@@ -293,7 +293,7 @@ const NameOrigins: React.FC<{ view: InsightsView }> = ({ view }) => {
     return (
         <Card
             title="Where names come from"
-            rule={`How each video got its first ${PERFORMER()}, or whether a name was spotted but not tagged yet`}
+            rule={`How each video got its first ${PERFORMER()}, or whether one is waiting for you to check`}
         >
             <div className={classes.split}>
                 <svg
@@ -359,7 +359,7 @@ const LibraryOrganised: React.FC<{ view: InsightsView }> = ({ view }) => {
 
     const segments = [
         { key: "tagged", label: `With a ${PERFORMER()}`, color: HUE.verdigris },
-        { key: "named", label: "Not tagged, but a name was spotted", color: HUE.oxblood },
+        { key: "named", label: "Waiting for you to check", color: HUE.oxblood },
         { key: "nothing", label: "Nobody yet", color: HUE.well },
     ] as const;
 
