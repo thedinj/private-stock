@@ -320,6 +320,29 @@ describe("searchCaptures", () => {
         list(MEDIA_B, ROOT_B, "Bravo");
     });
 
+    /** The room's jumbotron: any of your own you may see, and never anybody else's. */
+    it("draws one of this person's own visible stills", () => {
+        const mine = capture(MEDIA_A, 1).still;
+        capture(MEDIA_A, 2, { by: THEM });
+        const elsewhere = capture(MEDIA_B, 1).still;
+
+        // Over and over, because the draw is random.
+        for (let i = 0; i < 20; i++) {
+            expect(artifactRepo.drawCapture(scope([ROOT_A]), null)?.id).toBe(mine);
+        }
+
+        expect(artifactRepo.drawCapture(scope(), elsewhere)?.id).toBe(elsewhere);
+        // One it drew before and may no longer show is drawn again.
+        expect(artifactRepo.drawCapture(scope([ROOT_A]), elsewhere)?.id).toBe(mine);
+        expect(artifactRepo.drawCapture(scope([]), null)).toBeNull();
+    });
+
+    it("draws nothing for somebody with no stills", () => {
+        capture(MEDIA_A, 1, { by: THEM });
+
+        expect(artifactRepo.drawCapture(scope(), null)).toBeNull();
+    });
+
     /** Hiding is "do not show me this" (§6); an item put away does not return through its stills. */
     it("leaves out stills of an item this person has hidden", () => {
         capture(MEDIA_A, 1);

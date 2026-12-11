@@ -138,5 +138,13 @@ export const patchShelves = (
         return { ...shelf, items: [...items] };
     });
 
-    return changed ? { ...home, shelves } : home;
+    let hero = home.hero;
+
+    // A still is the viewer's own picture, not the item's cover, so only a video's is patched.
+    if (hero?.type === "item" && hero.item.id === mediaId) {
+        hero = { ...hero, item: { ...hero.item, ...patch } };
+        changed = true;
+    }
+
+    return changed ? { ...home, hero, shelves } : home;
 };

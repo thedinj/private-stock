@@ -4,6 +4,7 @@ import {
     LOVED_NOT_LATELY_DAYS,
     SHELF_TILES,
     type BuiltinShelf,
+    type HomeHero,
     type HomeLayout,
     type HomeResponse,
     type MediaListItem,
@@ -25,6 +26,7 @@ import {
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
+import { toCapture } from "./frameService";
 import { inRoom, roomOf } from "./room";
 import { listMediaReads, listPage } from "./mediaService";
 import { queryCacheKey } from "./queryCacheKey";
@@ -215,6 +217,56 @@ function* runQuery(
     }
 
     return (yield* listMediaReads(query, auth, overlayUserId)).items;
+}
+
+/** A random video, from the sample "Something else" draws on, and as steady within a visit. */
+function* drawItem(auth: AuthContext, seed: number | undefined): ReadPlan<MediaListItem | null> {
+    // Spelled as `runQuery` spells the shelf's, so the two share one shuffle.
+    const query = {
+        sort: "addedAt",
+        direction: "desc",
+        page: 0,
+        ...BUILTIN_QUERIES.random,
+        limit: SHELF_TILES,
+    } as MediaQuery;
+    const key = seed === undefined ? null : `hero:item:${queryCacheKey(query, auth)}:${seed}`;
+    let ids = key === null ? undefined : dealt.peek(key);
+
+    if (ids === undefined) {
+        // A few, because the sample can hold one that has since been trashed or hidden.
+        ids = draw(yield* sampleFor(query, auth), 5);
+
+        if (key !== null) dealt.set(key, ids);
+    }
+
+    const rows = yield* read("listByIds", ids, auth.userId, auth.accessibleRootIds);
+
+    return (yield* listPage(rows.slice(0, 1), auth.userId))[0] ?? null;
+}
+
+/**
+ * The jumbotron (§14): one of the viewer's own stills, else a random video. Drawn once a visit
+ * (`seed`), so a refetch does not change the picture under somebody looking at it; a still
+ * discarded meanwhile is drawn again, and a first still taken meanwhile replaces the video.
+ */
+function* heroReads(auth: AuthContext, seed: number | undefined): ReadPlan<HomeHero | null> {
+    const key = seed === undefined ? null : `hero:still:${auth.userId}:${roomOf(auth)}:${seed}`;
+    const kept = key === null ? undefined : dealt.peek(key);
+    const row = yield* read(
+        "drawCapture",
+        { userId: auth.userId, accessibleRootIds: auth.accessibleRootIds },
+        kept?.[0] ?? null
+    );
+
+    if (row) {
+        if (key !== null && kept?.[0] !== row.id) dealt.set(key, [row.id]);
+
+        return { type: "still", still: toCapture(row, auth) };
+    }
+
+    const item = yield* drawItem(auth, seed);
+
+    return item ? { type: "item", item } : null;
 }
 
 /** An empty shelf that says why it is empty, rather than a blank row with no explanation. */
@@ -449,6 +501,7 @@ const pinnedFilterShelves = (layout: HomeLayout, auth: AuthContext): Shelf[] => 
 function* homeReads(auth: AuthContext, seed?: number): ReadPlan<HomeResponse> {
     const { layout, isDefault } = layoutFor(auth);
     const shelves = [...layout, ...pinnedFilterShelves(layout, auth)].slice(0, MAX_SHELVES);
+    const hero = yield* heroReads(auth, seed);
     const resolved: ResolvedShelf[] = [];
 
     for (const [index, shelf] of shelves.entries()) {
@@ -456,6 +509,7 @@ function* homeReads(auth: AuthContext, seed?: number): ReadPlan<HomeResponse> {
     }
 
     return {
+        hero,
         /**
          * The household default is one layout for every room, so a shelf in it can name
          * another room's playlist, view or tag (§21). Inherited rather than arranged, it

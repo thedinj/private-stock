@@ -619,7 +619,7 @@ const discardOne = async (
 };
 
 /** A capture as the lists draw it: the still, its item, and its grid rendering. */
-const toCapture = (row: artifactRepo.CaptureSummaryRow, auth: AuthContext): Capture => ({
+export const toCapture = (row: artifactRepo.CaptureSummaryRow, auth: AuthContext): Capture => ({
     artifactId: row.id,
     kind: "capture",
     // The grid-sized rendering when there is one, as the strip draws it.

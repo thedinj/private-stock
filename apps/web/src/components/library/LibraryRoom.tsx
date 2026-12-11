@@ -6,6 +6,7 @@ import { Anchor, Box, Button, Center, Group, Loader, Stack, Text, Title } from "
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
+    HomeHero,
     HomeResponse,
     LibrarySummary,
     PourResponse,
@@ -31,6 +32,7 @@ import { useSavedFilters } from "@/lib/api/savedFilters";
 import { savedFilterHref } from "@/lib/libraryQuery";
 import { useLiveUpdates } from "@/lib/events/useLiveUpdates";
 import { useLibraries } from "@/lib/api/libraries";
+import { formatTimecode } from "@/lib/timecode";
 import { useFlipGrid } from "@/lib/useFlipGrid";
 import { useGridWidth } from "@/lib/useGridWidth";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -205,26 +207,45 @@ export const ShelfTiles: React.FC<{ items: MediaListItem[]; live?: boolean }> = 
 };
 
 /**
- * The picture window.
+ * The jumbotron.
  *
- * One thing, offered. Not a carousel: a rotating hero is a decision nobody asked to be given
- * repeatedly, and it makes the first thing you see depend on how long you took to look at it.
+ * One thing, offered: a still the viewer once took, which Play opens at its moment, or a random
+ * video for somebody with none. Not a carousel: a rotating hero is a decision nobody asked to be
+ * given repeatedly, and it makes the first thing you see depend on how long you took to look.
  */
-const Hero: React.FC<{ item: MediaListItem; eyebrow: string; shelf: MediaListItem[] }> = ({
-    item,
-    eyebrow,
-    shelf,
-}) => {
-    // Videos only: a photograph's probed length is one frame, and read as "0:00".
-    const duration = item.kind === "video" ? formatDuration(item.durationMs) : null;
-
-    const facts = [duration, item.height ? `${item.height}p` : null].filter(Boolean);
+const Hero: React.FC<{ hero: HomeHero }> = ({ hero }) => {
+    const { mediaId, title, picture, atMs, eyebrow, line } =
+        hero.type === "still"
+            ? {
+                  mediaId: hero.still.mediaId,
+                  title: hero.still.mediaTitle,
+                  // The still itself: its rendering is a tile's width, and this is the screen's.
+                  picture: hero.still.fullUrl,
+                  atMs: hero.still.atMs,
+                  eyebrow: "Your still",
+                  line: [
+                      hero.still.label,
+                      hero.still.atMs === null ? null : `at ${formatTimecode(hero.still.atMs)}`,
+                  ],
+              }
+            : {
+                  mediaId: hero.item.id,
+                  title: hero.item.title,
+                  picture: hero.item.coverUrl,
+                  atMs: null,
+                  eyebrow: "Something else",
+                  line: [
+                      formatDuration(hero.item.durationMs),
+                      hero.item.height ? `${hero.item.height}p` : null,
+                  ],
+              };
+    const facts = line.filter(Boolean);
 
     return (
         <Box className={`${classes.bleed} ${classes.hero}`}>
-            {item.coverUrl ? (
+            {picture ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.coverUrl} alt="" className={classes.heroImage} />
+                <img src={picture} alt="" className={classes.heroImage} />
             ) : (
                 <Box className={classes.heroFallback} />
             )}
@@ -234,16 +255,16 @@ const Hero: React.FC<{ item: MediaListItem; eyebrow: string; shelf: MediaListIte
 
             <Box className={classes.heroCopy}>
                 <Text className={classes.eyebrow}>{eyebrow}</Text>
-                <h1 className={classes.heroTitle}>{item.title}</h1>
+                <h1 className={classes.heroTitle}>{title}</h1>
                 {facts.length > 0 && <Text className={classes.heroLine}>{facts.join(" · ")}</Text>}
                 <Group gap="sm" wrap="wrap">
                     <Button
                         component={Link}
-                        href={`/media/${item.id}`}
+                        href={`/media/${mediaId}${atMs === null ? "" : `?at=${Math.round(atMs)}`}`}
                         color="brass"
                         size="md"
-                        // The shelf it heads, so playing on from it walks the rest of the row.
-                        onClick={() => rememberShelf(shelf)}
+                        // On its own: there is no row it heads to play on into.
+                        onClick={rememberReturn}
                     >
                         Play
                     </Button>
@@ -383,7 +404,7 @@ export const LibraryRoom: React.FC = () => {
     });
 
     /**
-     * Tonight's pour (§14j), where the hero would be. Dealt on the first ask of the day, which
+     * Tonight's pour (§14j), under the jumbotron. Dealt on the first ask of the day, which
      * reads the whole unseen backlog once; after that it is a stored row. Held a minute, so
      * coming back from an item shows what it reached without a refetch on every hop.
      */
@@ -413,22 +434,7 @@ export const LibraryRoom: React.FC = () => {
         (shelf) => shelf.items.length > 0
     );
 
-    /**
-     * What to offer: the first thing on the first shelf that has anything.
-     *
-     * Not from "recently viewed" while another shelf has something. Nothing here is long enough
-     * to be left part way through, so the item you viewed last is the one you have just finished,
-     * and offering it back is the one suggestion that is nearly always wrong. Otherwise the
-     * layout decides rather than a fixed builtin: the room is the user's, and a hero that insisted
-     * on "recently added" would ignore a room they arranged themselves.
-     */
-    const filled = shelves.filter((shelf) => shelf.items.length > 0);
-    const heroShelf =
-        filled.find(
-            (shelf) =>
-                !(shelf.shelf.source === "builtin" && shelf.shelf.builtin === "recentlyViewed")
-        ) ?? filled[0];
-    const hero = heroShelf?.items[0];
+    const hero = home?.hero ?? null;
 
     if (homeLoading && !home) {
         return (
@@ -450,25 +456,17 @@ export const LibraryRoom: React.FC = () => {
         return <LoadFailed error={homeError} what="the room" onRetry={() => void refetchHome()} />;
     }
 
-    if (!hero) {
+    if (!hero && shelves.length === 0) {
         return <RoomEmpty hasLibrary={(libraries?.libraries.length ?? 1) > 0} />;
     }
 
     return (
         <Box>
-            {/* The pour takes the hero's place once it is poured (§14j); a room with nothing
-                left to pour -- every item seen -- keeps its picture window. */}
-            {pourShown ? (
-                <PourCard tonight={pour} />
-            ) : (
-                <Hero
-                    item={hero}
-                    shelf={heroShelf?.items ?? [hero]}
-                    eyebrow={heroShelf?.title ?? "In the library"}
-                />
-            )}
+            {hero && <Hero hero={hero} />}
 
-            <Stack gap={40} mt={40}>
+            <Stack gap={40} mt={hero ? 40 : 0}>
+                {pourShown && <PourCard tonight={pour} />}
+
                 {shelves.map((shelf) => (
                     <Box key={shelf.key}>
                         <SectionHead

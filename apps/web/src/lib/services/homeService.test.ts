@@ -34,9 +34,16 @@ let recentlyViewedCalls: number[] = [];
 let shuffles: [number, number][] = [];
 /** Every set of ids hydrated by id, in the order asked for. */
 let hydrated: string[][] = [];
+/** The stills the viewer has, for the jumbotron; a draw takes the kept one or the first. */
+let stills: string[] = [];
 
 vi.mock("@private-stock/db", () => {
     const mediaRepo = {
+        drawCapture: (_scope: unknown, keptId: string | null) => {
+            const id = keptId !== null && stills.includes(keptId) ? keptId : stills[0];
+
+            return id === undefined ? null : { id };
+        },
         listByIds: (ids: string[]) => {
             hydrated.push(ids);
 
@@ -128,6 +135,8 @@ vi.mock("@private-stock/db", () => {
     };
 });
 
+vi.mock("./frameService", () => ({ toCapture: (row: { id: string }) => ({ artifactId: row.id }) }));
+
 vi.mock("./mediaService", () => ({
     listPage: function* (rows: { id: string }[]) {
         return rows;
@@ -166,6 +175,8 @@ beforeEach(() => {
     recentlyViewedCalls = [];
     shuffles = [];
     hydrated = [];
+    // A still, so the jumbotron shuffles and hydrates nothing the shelves' tests would count.
+    stills = ["kept-still"];
     adminLayout = DEFAULT_HOME_LAYOUT;
 });
 
@@ -411,6 +422,36 @@ describe("what each shelf asks for", () => {
         withLayout([{ source: "tag", tagId: "t1", title: "Golden hour", limit: 3 }]);
 
         expect(getHome(AUTH).shelves[0].title).toBe("Golden hour");
+    });
+});
+
+describe("the jumbotron", () => {
+    it("is one of the viewer's stills, the same one for a whole visit", () => {
+        stills = ["one"];
+        expect(getHome(AUTH, 501).hero).toEqual({ type: "still", still: { artifactId: "one" } });
+
+        // A newer still would be drawn first; this visit keeps the one it showed.
+        stills = ["two", "one"];
+        expect(getHome(AUTH, 501).hero).toEqual({ type: "still", still: { artifactId: "one" } });
+        expect(getHome(AUTH, 502).hero).toEqual({ type: "still", still: { artifactId: "two" } });
+    });
+
+    it("draws another once its still is discarded", () => {
+        stills = ["one"];
+        getHome(AUTH, 503);
+        stills = ["two"];
+
+        expect(getHome(AUTH, 503).hero).toEqual({ type: "still", still: { artifactId: "two" } });
+    });
+
+    it("is a random video, held for the visit, for somebody with no stills", () => {
+        stills = [];
+        withLayout([]);
+
+        const first = getHome(AUTH, 504).hero;
+
+        expect(first?.type).toBe("item");
+        expect(getHome(AUTH, 504).hero).toEqual(first);
     });
 });
 

@@ -57,6 +57,7 @@ const page = (...items: MediaListItem[]): MediaListResponse => ({
 });
 
 const home = (...items: MediaListItem[]): HomeResponse => ({
+    hero: null,
     shelves: [
         {
             key: "recent",

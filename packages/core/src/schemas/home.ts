@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { captureSchema } from "./captures.js";
 import type { FilterGroup } from "./filterLogic.js";
 import { mediaListItemSchema } from "./media.js";
 
@@ -103,8 +104,7 @@ export type HomeLayout = z.infer<typeof homeLayoutSchema>;
  * playlists and no saved filters, which is precisely the state of a library on the day it is
  * first scanned.
  *
- * What is new leads: the hero is drawn from it anyway, and the row under the hero should be
- * the rest of the shelf the hero came from rather than what was just watched.
+ * What is new leads, rather than what was just watched.
  */
 export const DEFAULT_HOME_LAYOUT: HomeLayout = [
     { source: "builtin", builtin: "recentlyAdded", limit: SHELF_TILES },
@@ -141,7 +141,19 @@ export const resolvedShelfSchema = z.object({
 });
 export type ResolvedShelf = z.infer<typeof resolvedShelfSchema>;
 
+/**
+ * The jumbotron (§14): one of the viewer's own stills, drawn at random each visit, or a random
+ * video for somebody who has none in this room.
+ */
+export const homeHeroSchema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("still"), still: captureSchema }),
+    z.object({ type: z.literal("item"), item: mediaListItemSchema }),
+]);
+export type HomeHero = z.infer<typeof homeHeroSchema>;
+
 export const homeResponseSchema = z.object({
+    /** Null only in a room with no still of the viewer's and no video. */
+    hero: homeHeroSchema.nullable(),
     shelves: z.array(resolvedShelfSchema),
     /** Whether this is the inherited default rather than a layout the user arranged. */
     isDefault: z.boolean(),

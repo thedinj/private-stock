@@ -93,8 +93,8 @@ const pourView = (day: string): LibraryView => ({
  * each a different way into the library and ticked with its lens. The day switcher goes back
  * through the last month's.
  *
- * Chosen from a round of mockups (2026-12-10, "A · On the room"): the first thing on the room,
- * where the hero was. Taste it and Screen it play it in order; Open the pour shows it in the grid.
+ * Chosen from a round of mockups (2026-12-10, "A · On the room"), and under the jumbotron since
+ * 2026-12-11. Taste it and Screen it play it in order; Open the pour shows it in the grid.
  * What the evening has reached -- viewed, tasted or rated since -- fades, so the strip reads as
  * how far through you are.
  */
@@ -159,9 +159,9 @@ export const PourCard: React.FC<{ tonight: PourResponse }> = ({ tonight }) => {
                             ›
                         </Button>
                     </Group>
-                    <h1 id="pour-title" className={classes.title}>
+                    <h2 id="pour-title" className={classes.title}>
                         {isTonight ? "Tonight’s pour" : "An earlier pour"}
-                    </h1>
+                    </h2>
                     <Text size="sm" c="dimmed">
                         {[
                             `${present.length} videos`,

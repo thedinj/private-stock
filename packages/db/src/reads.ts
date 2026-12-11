@@ -55,6 +55,8 @@ export const reads = {
     // The home page's shelves (`homeService`): a shuffled shelf's sample, and the rows behind
     // recently viewed.
     shuffledIds: mediaRepo.shuffledIds,
+    // The jumbotron's still.
+    drawCapture: artifactRepo.drawCapture,
     // The daily pour (§14j), dealt once a day: which loved performers have gone unvisited, a walk
     // of every performer tag in the room.
     lovedColdPerformers: pourRepo.lovedColdPerformers,

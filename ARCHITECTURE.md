@@ -9493,7 +9493,7 @@ declared.
 
 There are two places now, at one address:
 
-- **The room** (`/`) — a hero offering what you were last watching, the home shelves beneath
+- **The room** (`/`) — a jumbotron ("The jumbotron" below), the home shelves beneath
   it, and each library as a named door. Built on `/api/home`, which had been shipping since
   §6 with no page consuming it.
 - **The cellar** (`/?root=<id>`, `/?view=grid`) — the grid, unchanged. Same pager, same
@@ -9516,6 +9516,13 @@ count-and-cover-per-root endpoint were missing.
 nothing else set", which is not a state anything can navigate _to_. `mode` is `room | grid |
 gallery`, and its default depends on whether a root is named — so `/` and `/?root=abc` still
 cost no parameter, and every link to either is one spelling.
+
+**The jumbotron is one of your own stills** (owner, 2026-12-11), drawn at random each visit and
+held for it; Play opens its video at the still's moment. It shows the still at full size, since
+the rendering beside it is a tile's width. Somebody with no still in this room gets a random video.
+It replaced the first item of the first shelf, which a room with a pour had not shown since the
+pour took its place. Drawn with the shelves in `/api/home`, so the page does not change shape to
+fit it: the shuffle reads only the owner's index entries, then tries items until one may be shown.
 
 **The detail page pours first.** It is the film, its name, a rating and one way in; the facts,
 the provenance and the delete live in a drawer. (The tags and the note lived there too, and
@@ -11050,9 +11057,6 @@ where it left each item in `lib/resumePoint.ts`, in memory, for as long as the p
 returns there on arrival. A reload or a new tab starts at the beginning, and nothing of it reaches
 the server.
 
-**The room's hero skips "Recently viewed"** while another shelf has something: the item you viewed
-last is one you have just finished, and offering it back is nearly always wrong.
-
 ### Cover from the current frame
 
 Pause where you want and make that the cover. Small, self-contained, and already anticipated:
@@ -12445,12 +12449,13 @@ alike are worth seeing together; the mix is across the evening, not inside a min
 - **A filter, not a new kind of set.** `pour=<day>` limits any library address to that pour and
   `sort=pour` orders it as poured, so the tasting, the showcase, the viewer's next and the grid
   all walk it with no new code. The pour is the viewer's own, like `watched`.
-- **On the room, in the hero's place** (chosen 2026-12-10 from three mockups: on the room, a
+- **On the room, under the jumbotron** (in its place until 2026-12-11, when the owner was not sure
+  the tasting should come first; chosen 2026-12-10 from three mockups: on the room, a
   page of its own, or only a button into the tasting). The title, the running time, a strip of
   the thirty each ticked with its lens's colour, a legend in the order poured naming the look's
   video and the performer, and Taste it, Screen it and Open the pour. What the evening has
   reached -- viewed or tasted since it was poured, or rated if it was poured as never opened --
-  fades. With nothing to pour the room keeps its picture window.
+  fades. With nothing to pour there is no card.
 - **Delete in the tasting.** The viewer's Delete key and its dialog, copies and all (§10d); the
   taste holds while it is open and the item is passed over after. Every tasting, not only the
   pour's.

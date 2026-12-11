@@ -284,7 +284,7 @@ export interface CaptureSummaryRow extends ArtifactRow {
     isCover: 1 | null;
 }
 
-interface CaptureScope {
+export interface CaptureScope {
     userId: string;
     /** Null means every root, which is what an administrator is given. */
     accessibleRootIds: string[] | null;
@@ -393,6 +393,44 @@ export const countCaptures = (query: Pick<CaptureQuery, "search">, scope: Captur
             )
             .get(params) as { n: number }
     ).n;
+};
+
+/**
+ * One of this person's stills at random, for the room's jumbotron (§14), or the one already drawn
+ * (`keptId`) while it may still be shown.
+ *
+ * The shuffle reads only the owner's entries in `idx_Artifact_capture_owner`; the items behind
+ * them are then tried one at a time until one passes, so a cold NAS pays for a still or two
+ * rather than for every item a still was ever taken of. The subquery's `LIMIT -1` keeps its
+ * order: without a limit SQLite may drop the ORDER BY of a subquery that is joined.
+ */
+export const drawCapture = (
+    scope: CaptureScope,
+    keptId: string | null
+): CaptureSummaryRow | null => {
+    const { where, params } = buildCaptureSearch({}, scope);
+    const find = (id: string) =>
+        db.prepare(`${CAPTURE_SUMMARY} ${where} AND a."id" = :id`).get({ ...params, id }) as
+            CaptureSummaryRow | undefined;
+    const kept = keptId === null ? undefined : find(keptId);
+
+    if (kept) return kept;
+
+    const id = db
+        .prepare(
+            `SELECT a."id"
+               FROM (SELECT "rowid" AS "r" FROM "Artifact"
+                      WHERE "kind" = 'capture' AND "createdByUserId" = :userId
+                      ORDER BY random() LIMIT -1) pick
+              CROSS JOIN "Artifact" a ON a."rowid" = pick."r"
+              CROSS JOIN "Media" m ON m."id" = a."mediaId"
+              ${where}
+              LIMIT 1`
+        )
+        .pluck()
+        .get(params) as string | undefined;
+
+    return id === undefined ? null : (find(id) ?? null);
 };
 
 /**
