@@ -24,7 +24,7 @@ import {
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 
-import { tailStartMs, type ClosestFrame } from "@private-stock/core";
+import { reviewStartMs, type ClosestFrame } from "@private-stock/core";
 
 import { CastItemRow } from "@/components/CastItemRow";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -767,8 +767,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
 
     /**
      * Into review mode or out of it, on this item: `true` is the pass last used here, a pass
-     * id that one, `false` off. Into it jumps to the tail, since the item is already open and
-     * its opening point has passed; out of it, or switching pass, leaves the playhead alone.
+     * id that one, `false` off. Into it jumps to where review opens here -- the tail, or before
+     * the first face -- since the item is already open and its opening point has passed; out
+     * of it, or switching pass, leaves the playhead alone.
      */
     const setReviewMode = useCallback(
         (review: boolean | string) => {
@@ -778,9 +779,12 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
 
             router.replace(withReview(window.location.pathname + window.location.search, review));
 
-            const tail = entering && data ? tailStartMs(getActiveDomain(), data.durationMs) : null;
+            const start =
+                entering && data
+                    ? reviewStartMs(getActiveDomain(), data.durationMs, data.firstFaceMs)
+                    : null;
 
-            if (tail !== null) seekRef.current?.(tail);
+            if (start !== null) seekRef.current?.(start);
         },
         [router, data]
     );
@@ -1438,10 +1442,16 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             mediaId={data.id}
                             durationMs={data.durationMs}
                             startAtMs={startAtMs}
-                            // The room's tail, only in review mode: watching opens at the
-                            // start, so whole recordings can still be queued (§21).
+                            // Where the room looks first, only in review mode: watching opens
+                            // at the start, so whole recordings can still be queued (§21).
                             roomStartMs={
-                                reviewing ? tailStartMs(getActiveDomain(), data.durationMs) : null
+                                reviewing
+                                    ? reviewStartMs(
+                                          getActiveDomain(),
+                                          data.durationMs,
+                                          data.firstFaceMs
+                                      )
+                                    : null
                             }
                             spriteVttUrl={data.spriteVttUrl}
                             poster={data.coverUrl}
@@ -1468,9 +1478,10 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                                       // Where the next one will open in review mode, or the
                                       // warm buffers a beginning nobody is shown (§21).
                                       (reviewing
-                                          ? tailStartMs(
+                                          ? reviewStartMs(
                                                 getActiveDomain(),
-                                                nextDetail.data.durationMs
+                                                nextDetail.data.durationMs,
+                                                nextDetail.data.firstFaceMs
                                             )
                                           : null))
                                     : null

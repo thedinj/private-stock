@@ -111,6 +111,7 @@ export const reads = {
     activeCopies: dupeRepo.activeCopies,
     reviewMarks: reviewPassRepo.marksFor,
     clipsAtRisk: reelRepo.clipsAtRiskFor,
+    firstFaceAt: faceRepo.firstFaceAt,
     // The admin's processing view (`getProcessingStatus`), polled every couple of seconds while
     // work runs: ~120 pages cold, 0.5-1.7 s of the web's thread on the NAS (2026-12-02).
     currentScanRun: scanRepo.currentRun,

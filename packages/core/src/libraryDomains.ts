@@ -89,6 +89,13 @@ export interface DomainProfile {
      * the start, so a run of whole recordings can still be queued.
      */
     tailMs: number | null;
+    /**
+     * Whether review mode opens a little before the first face rather than at the start (§21
+     * "Where a room looks first"). A Cellar video opens on title cards and a studio's intro, and
+     * a pass there is about who is in it; the first legible face is where that begins. Only
+     * where there is no tail -- the tail already says where to look.
+     */
+    reviewOpensAtFace: boolean;
 }
 
 /**
@@ -115,6 +122,7 @@ export const domainProfiles: Record<DomainKind, DomainProfile> = {
         // into a family video to read.
         skipsStages: ["embed", "ocr"],
         tailMs: null,
+        reviewOpensAtFace: false,
     },
     cellar: {
         kind: "cellar",
@@ -129,6 +137,7 @@ export const domainProfiles: Record<DomainKind, DomainProfile> = {
         },
         skipsStages: [],
         tailMs: null,
+        reviewOpensAtFace: true,
     },
     games: {
         kind: "games",
@@ -149,6 +158,7 @@ export const domainProfiles: Record<DomainKind, DomainProfile> = {
         // Saved after the fact, so the moment is in the last seconds (§14d "Reviewing
         // recordings for a reel").
         tailMs: 10_000,
+        reviewOpensAtFace: false,
     },
 };
 
@@ -201,20 +211,60 @@ export const domainTailMs = (domain: string | null | undefined): number | null =
     return known === null ? null : domainProfiles[known].tailMs;
 };
 
-/**
- * Where an item opens in this room: the start of its tail, or null for "the beginning, as
- * usual". Null too when the length is not known yet, and never below zero for an item shorter
- * than the tail -- that one is all tail.
- */
-export const tailStartMs = (
-    domain: string | null | undefined,
-    durationMs: number | null | undefined
-): number | null => {
-    const tail = domainTailMs(domain);
+/** How long before the first face a review opens, so the cut into the scene is seen (§21). */
+export const REVIEW_FACE_LEAD_MS = 2_000;
 
-    if (tail === null || durationMs == null || !Number.isFinite(durationMs) || durationMs <= 0) {
+/**
+ * A first face later than this share of the item is not trusted as the end of the intro (§21):
+ * on the Cellar's 8,320 videos the median first legible face was 9% in, and one this late more
+ * often means the detector missed the earlier ones than that a quarter of the item is intro.
+ */
+export const REVIEW_FACE_CAP = 0.25;
+
+/** Where a review opens without a face to go by: past most intros, before most of anything. */
+export const REVIEW_FALLBACK_SHARE = 0.1;
+
+/** Shorter than this, an item has no intro worth skipping and opens at the start. */
+export const REVIEW_SKIP_MIN_MS = 30_000;
+
+/**
+ * Where an item opens in review mode in this room (§21 "Where a room looks first"), or null for
+ * "the beginning, as usual". Null too while the length is not known.
+ *
+ * - A room with a tail opens at the start of it, never below zero for an item shorter than the
+ *   tail -- that one is all tail.
+ * - A room that opens at faces opens `REVIEW_FACE_LEAD_MS` before the first legible face
+ *   (`firstFaceMs`, null when the faces stage has not run or found none), unless that face is
+ *   past `REVIEW_FACE_CAP`; then, or without one, `REVIEW_FALLBACK_SHARE` of the way in. A face
+ *   at the very start opens at the start: the item has no intro.
+ * - Every other room opens at the start.
+ */
+export const reviewStartMs = (
+    domain: string | null | undefined,
+    durationMs: number | null | undefined,
+    firstFaceMs: number | null = null
+): number | null => {
+    const known = parseDomain(domain);
+
+    if (known === null || durationMs == null || !Number.isFinite(durationMs) || durationMs <= 0) {
         return null;
     }
 
-    return Math.max(0, Math.round(durationMs - tail));
+    const profile = domainProfiles[known];
+
+    if (profile.tailMs !== null) {
+        return Math.max(0, Math.round(durationMs - profile.tailMs));
+    }
+
+    if (!profile.reviewOpensAtFace || durationMs < REVIEW_SKIP_MIN_MS) {
+        return null;
+    }
+
+    if (firstFaceMs !== null && firstFaceMs <= durationMs * REVIEW_FACE_CAP) {
+        const target = firstFaceMs - REVIEW_FACE_LEAD_MS;
+
+        return target > 0 ? Math.round(target) : null;
+    }
+
+    return Math.round(durationMs * REVIEW_FALLBACK_SHARE);
 };

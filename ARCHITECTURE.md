@@ -8668,8 +8668,8 @@ filtered set, with five additions and one mode.
   bookkeeping, asked of the library ("Not yet reviewed for"), and marking happens in the mode or
   from the selection bar. On a phone the button is not offered, since there is no `d` (Play ▸
   Review still enters the mode, and the in-mode control is shown so it can be stopped).
-  In the mode, each item opens where the room looks first -- the tail in the Game Room, the start
-  elsewhere -- and the next waits for `d` -- autoplay-next is set aside, since rolling on would
+  In the mode, each item opens where the room looks first -- the tail in the Game Room, just
+  before the first face in the Cellar, the start in the Parlour (§21) -- and the next waits for `d` -- autoplay-next is set aside, since rolling on would
   carry a recording away mid-decision. `go` carries the parameter through the set; an item opened
   any other way opens as usual, from the start. Which items are walked is entirely the set's
   business.
@@ -14369,7 +14369,7 @@ A Game Room recording is about thirty seconds, saved by hand _after_ the moment 
 so the moment is at its end and the first twenty seconds are run-up. The profile says so as
 `tailMs` (10 s in the Game Room, null elsewhere), and three things follow it:
 
-- **The viewer opens there in review mode only** (`tailStartMs`, `openingTarget`'s
+- **The viewer opens there in review mode only** (`reviewStartMs`, `openingTarget`'s
   `roomStartMs`, §14d), unless the address names a moment or the item was left part way this
   visit. Watching opens at the start like every room, so a run of whole recordings can still be
   queued; until 2026-11-08 every Game Room item opened at the tail, which made that impossible. The warmed next item buffers the same
@@ -14381,6 +14381,21 @@ so the moment is at its end and the first twenty seconds are run-up. The profile
   a data migration that marks only the Game Room's existing preview outcomes stale. A recipe
   version bump would have re-rendered every preview in every room for a change that is not about
   the Cellar.
+
+**A Cellar video opens in review mode just before its first face** (`reviewOpensAtFace`,
+`reviewStartMs`; decided 2026-12-11). A pass there is mostly about who is in a video and what is
+watermarked on it, and opening at 0:00 spent every item on title cards and a studio's intro. The
+first face is the signal for where those end: OCR cannot be, since a watermark is on screen
+throughout. The item's detail carries `firstFaceMs`, the earliest sampled face that passes the line
+Suggestions draws for being shown (`LEGIBLE_EYES`, `LEGIBLE_SCORE`), which a corner watermark's
+or a title card's small face does not. The viewer opens two seconds before it, so the cut into the
+scene is seen; a face in the opening seconds opens at the start. Without one -- the faces stage
+not run, or nothing legible -- or with the first one past a quarter of the item, it opens a tenth
+of the way in: measured on the Cellar's 8,320 videos the median first legible face was 50 s, 9%,
+in, and one later than a quarter (a fifth of those with a face) more often means the earlier
+faces were missed than that a quarter is intro. Anything under thirty seconds opens at the start.
+The warmed next item buffers the same point. The Parlour keeps opening at the start: nobody
+asked, and a family video's opening is usually the point of it.
 
 A fact about the content, like `skipsStages`, so it is in the profile and not a setting. Review
 mode is every room's (§14d "Reviewing recordings for a reel"); the tail is only where it puts

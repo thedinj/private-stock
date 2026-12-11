@@ -907,6 +907,11 @@ export const mediaDetailSchema = mediaListItemSchema.extend({
     /** WebVTT thumbnail track for the scrubber, or null until the sprite job has run. */
     spriteVttUrl: z.string().nullable(),
     /**
+     * When a legible face is first on screen, or null: no faces yet, none found, or a photograph.
+     * Where review mode opens in a room that opens at faces (§21 "Where a room looks first").
+     */
+    firstFaceMs: z.number().nullable(),
+    /**
      * What the player will receive, and why (§8).
      *
      * "original" is direct play. "segments" is direct play too, as a playlist of byte ranges of

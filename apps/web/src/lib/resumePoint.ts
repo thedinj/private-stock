@@ -79,7 +79,8 @@ export const parseAtParam = (raw: string | null): number | null => {
 
 /**
  * Where an item opens: an explicit moment when the address names one, else where it was left,
- * else where the room looks first (`roomStartMs`: a Game Room recording's tail, §21).
+ * else where the room looks first (`roomStartMs`, §21: a Game Room recording's tail, a Cellar
+ * video's first face).
  *
  * The explicit moment is **not** subject to `RESUME_EDGE_MS`. The edges exist to discard noise
  * in a position recorded while somebody watched; a moment somebody chose — the one a capture

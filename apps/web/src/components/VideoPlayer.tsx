@@ -79,8 +79,8 @@ interface VideoPlayerProps {
     startAtMs?: number | null;
     /**
      * Where this room opens an item when nothing else says where (§21 "Where a room looks
-     * first") -- a Game Room recording's last ten seconds. Loses to `startAtMs` and to a
-     * position left this visit. See `openingTarget`.
+     * first") -- a Game Room recording's last ten seconds, a Cellar video's first face. Loses
+     * to `startAtMs` and to a position left this visit. See `openingTarget`.
      */
     roomStartMs?: number | null;
     onUnplayable?: () => void;

@@ -15,6 +15,8 @@ import {
     assertSafeRelativePath,
     assessPlayback,
     describeBlocker,
+    LEGIBLE_EYES,
+    LEGIBLE_SCORE,
     titleFromPath,
     withSortOverride,
     type MediaDetail,
@@ -30,6 +32,7 @@ import { dataPaths, loadConfig } from "@private-stock/core/server";
 import {
     db,
     dupeRepo,
+    faceRepo,
     jobRepo,
     mediaAttributeRepo,
     mediaRepo,
@@ -438,6 +441,7 @@ export function* itemReadAhead(mediaId: string, auth: AuthContext): ReadPlan<voi
     yield* read("activeCopies", mediaId);
     yield* read("reviewMarks", auth.userId, mediaId);
     yield* read("clipsAtRisk", mediaId, auth.userId);
+    yield* read("firstFaceAt", mediaId, LEGIBLE_EYES, LEGIBLE_SCORE);
 }
 
 /** `getMediaDetail` after its rows have been read ahead: what the viewer's route asks for. */
@@ -500,6 +504,12 @@ export const getMediaDetail = (mediaId: string, auth: AuthContext): MediaDetail 
         spriteVttUrl: row.spriteVttPath
             ? artifactUrl(row.id, "spriteVtt", row.spriteVttPath, row.spriteVttGeneratedAt)
             : null,
+        // The same line Suggestions draws for a face worth showing: a corner watermark's or a
+        // title card's small face does not pass it (§21 "Where a room looks first").
+        firstFaceMs:
+            row.kind === "video"
+                ? faceRepo.firstFaceAt(mediaId, LEGIBLE_EYES, LEGIBLE_SCORE)
+                : null,
         tags: toMediaTags(tagRepo.listForMedia(mediaId, auth.userId), auth),
         // Every frame that could represent this item, the current one marked (§13). Carried
         // on the detail rather than fetched separately, so the strip is there when the panel

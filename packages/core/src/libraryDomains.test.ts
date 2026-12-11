@@ -6,7 +6,7 @@ import {
     domainSkipsStage,
     parseDomain,
     roomToOpen,
-    tailStartMs,
+    reviewStartMs,
 } from "./libraryDomains.js";
 
 describe("domains (§21)", () => {
@@ -57,17 +57,37 @@ describe("domains (§21)", () => {
 });
 
 describe("where a room looks first (§21)", () => {
-    it("opens a Game Room recording ten seconds before its end, and the others at the start", () => {
-        expect(tailStartMs("games", 30_000)).toBe(20_000);
-        expect(tailStartMs("family", 30_000)).toBeNull();
-        expect(tailStartMs("cellar", 30_000)).toBeNull();
+    it("opens a Game Room recording ten seconds before its end, and the Parlour at the start", () => {
+        expect(reviewStartMs("games", 30_000)).toBe(20_000);
+        expect(reviewStartMs("family", 600_000, 60_000)).toBeNull();
     });
 
     it("starts at zero for anything shorter than the tail, and waits for a known length", () => {
-        expect(tailStartMs("games", 6_000)).toBe(0);
-        expect(tailStartMs("games", null)).toBeNull();
-        expect(tailStartMs("games", 0)).toBeNull();
-        expect(tailStartMs("arcade", 30_000)).toBeNull();
+        expect(reviewStartMs("games", 6_000)).toBe(0);
+        expect(reviewStartMs("games", null)).toBeNull();
+        expect(reviewStartMs("games", 0)).toBeNull();
+        expect(reviewStartMs("cellar", null, 5_000)).toBeNull();
+        expect(reviewStartMs("arcade", 30_000)).toBeNull();
+    });
+
+    it("opens a Cellar video two seconds before its first face", () => {
+        expect(reviewStartMs("cellar", 600_000, 50_000)).toBe(48_000);
+    });
+
+    it("opens a Cellar video at the start when a face is there from the first frame", () => {
+        expect(reviewStartMs("cellar", 600_000, 0)).toBeNull();
+        expect(reviewStartMs("cellar", 600_000, 1_500)).toBeNull();
+    });
+
+    it("opens a tenth of the way in without a face, or with one past a quarter", () => {
+        expect(reviewStartMs("cellar", 600_000, null)).toBe(60_000);
+        expect(reviewStartMs("cellar", 600_000, 150_000)).toBe(148_000);
+        expect(reviewStartMs("cellar", 600_000, 150_001)).toBe(60_000);
+    });
+
+    it("opens a short Cellar video at the start", () => {
+        expect(reviewStartMs("cellar", 29_999, null)).toBeNull();
+        expect(reviewStartMs("cellar", 29_999, 10_000)).toBeNull();
     });
 });
 

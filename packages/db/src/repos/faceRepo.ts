@@ -340,6 +340,21 @@ const visible = (rootIds: readonly string[], params: Record<string, unknown>): s
         : `m."listable" = 1 AND m."listRootId" IN (${rootIds.map((_, i) => `:root${i}`).join(", ")})`;
 };
 
+/**
+ * When a video first shows a face at least this large and this sure, or null (§21 "Where a room
+ * looks first"). Read through the item's at most a dozen faces by the `(mediaId, vectorIndex)`
+ * key; a photograph's faces have no moment and are never the answer.
+ */
+export const firstFaceAt = (mediaId: string, minEyes: number, minScore: number): number | null =>
+    (
+        db
+            .prepare(
+                `SELECT min("atMs") AS "atMs" FROM "Face"
+                  WHERE "mediaId" = ? AND "atMs" IS NOT NULL AND "eyes" >= ? AND "score" >= ?`
+            )
+            .get(mediaId, minEyes, minScore) as { atMs: number | null }
+    ).atMs;
+
 /** Faces as a list shows them, by id. */
 export const shownFaces = (faceIds: readonly string[]): ShownFace[] =>
     db
