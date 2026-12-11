@@ -154,6 +154,11 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
     return (
         <Combobox
             store={combobox}
+            // The input's width, and always below it. Sized to its rows, the list ran past a
+            // phone's screen; allowed to flip, it could open over the dialogue's own close button.
+            width="target"
+            position="bottom"
+            middlewares={{ flip: false, shift: false }}
             onOptionSubmit={(value) => {
                 onChoose(decode(value));
                 combobox.closeDropdown();
@@ -180,7 +185,13 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
 
             <Combobox.Dropdown hidden={empty}>
                 <Combobox.Options>
-                    <ScrollArea.Autosize mah={420} type="scroll" scrollbars="y">
+                    <ScrollArea.Autosize
+                        mah={420}
+                        type="scroll"
+                        scrollbars="y"
+                        // Held to the dropdown's width, as `TagNameInput`'s list is: see `.suggestions`.
+                        className={classes.suggestions}
+                    >
                         {groups.map((group) => {
                             const withPictures =
                                 group.kind === "performer" || group.tags.some((tag) => tag.picture);

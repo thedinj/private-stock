@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Box, Modal } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 
 import type { MediaTag, TagScope } from "@private-stock/core";
 
@@ -9,6 +10,7 @@ import { useAuth } from "@/lib/api/AuthProvider";
 import { useItemFacetTags } from "@/lib/api/itemTags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { saveLastTag } from "@/lib/lastTag";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 import { fieldTitle, type ViewerField } from "@/lib/viewerKeys";
 import { AnyTagInput, choiceKey, type AnyTagChoice } from "@/components/tags/AnyTagInput";
 import { TagNameInput } from "@/components/tags/TagNameInput";
@@ -56,6 +58,11 @@ const savedIn = (tags: MediaTag[], kind: string, scope: TagScope): MediaTag[] =>
 
 export const QuickTag: React.FC<QuickTagProps> = ({ mediaId, tags, field, onClose, onSaid }) => {
     const userId = useAuth().user?.id ?? "";
+    /** A phone's screen: the dialogue takes all of it, the box at the top and the list below. */
+    const narrow = useMediaQuery("(max-width: 48em)") ?? false;
+
+    // A phone's Back closes it, rather than leaving the item under it (§14).
+    useCloseOnBack(field !== null, onClose);
 
     // One writer per box, by name: a hook cannot be called in a loop.
     const performer = useItemFacetTags(
@@ -126,6 +133,7 @@ export const QuickTag: React.FC<QuickTagProps> = ({ mediaId, tags, field, onClos
             onClose={onClose}
             title={title}
             size="lg"
+            fullScreen={narrow}
             // Over the stage and under nothing: the picture stays in view either side of it.
             yOffset="8dvh"
         >
