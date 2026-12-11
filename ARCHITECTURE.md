@@ -12551,7 +12551,21 @@ screen. `.dockerignore` leaves `.git` out of the context, so the image cannot wo
 `BUILD_DATE` as build args, declared after the dependency install so a new commit does not
 invalidate it. `next.config.ts` inlines them as `NEXT_PUBLIC_BUILD_*`, and outside Docker asks
 git itself. The build line is also the door to the admin tools (seven taps, `admin` scope only),
-which hold per-device diagnostics such as §8b's warming overlay.
+which hold per-device diagnostics such as §8b's warming overlay, and screenshot mode.
+
+**Screenshot mode is for sharing a screen without sharing the library.** One switch, two
+halves, each at a single place, and that was the condition on building it: a version that had
+to be applied component by component would miss one. Pictures are blurred by a rule in
+`globals.scss` that names elements (`img`, `video`, `canvas`, anything with an inline `url(`)
+rather than components. Names are masked as API answers arrive (`lib/screenshotMode.ts`), by
+field name, into other letters of the same length and case, so wrapping and truncation still
+show. CSS could not do that half: a filename and a button label look alike to it.
+
+While it is on **every write is refused** but a short list playback needs, because a form holding
+a masked name would save it over the real one. The refusal is in the browser, with the masking;
+the server knows nothing of the mode. It does not cover what is typed or in the address bar
+(search terms included), account names, or a TV being cast to. The list of field names fails
+open: **a new field holding the library's own words has to be added to `MASKED_KEYS`**.
 
 ### The dev server is on Turbopack, and the reason is navigation
 

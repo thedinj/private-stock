@@ -1,6 +1,7 @@
 import type { TagScope } from "@private-stock/core";
 
 import { roomKey } from "@/lib/activeDomain";
+import { isScreenshotMode } from "@/lib/screenshotMode";
 
 /**
  * The last name entered into a tag box, for `=` to bring back (§14b "One box for typing a tag").
@@ -13,6 +14,8 @@ const keyFor = (kind: string, scope: TagScope, userId: string): string =>
     roomKey(`ps:lastTag:${userId}:${kind}:${scope}`);
 
 export const readLastTag = (kind: string, scope: TagScope, userId: string): string | null => {
+    if (isScreenshotMode()) return null;
+
     try {
         return localStorage.getItem(keyFor(kind, scope, userId));
     } catch {
@@ -21,6 +24,8 @@ export const readLastTag = (kind: string, scope: TagScope, userId: string): stri
 };
 
 export const saveLastTag = (kind: string, scope: TagScope, userId: string, name: string): void => {
+    if (isScreenshotMode()) return;
+
     try {
         localStorage.setItem(keyFor(kind, scope, userId), name);
     } catch {

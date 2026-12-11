@@ -8,6 +8,7 @@ import {
 } from "@private-stock/core";
 
 import { getActiveDomain } from "../activeDomain";
+import { isScreenshotMode, maskResponse, writeAllowed } from "../screenshotMode";
 
 /**
  * The browser-side API client.
@@ -342,6 +343,14 @@ export interface ApiOptions extends RequestInit {
 const authorizedFetch = async (path: string, options: ApiOptions = {}): Promise<Response> => {
     const { skipRetry, ...init } = options;
 
+    if (isScreenshotMode() && !writeAllowed(path, init.method ?? "GET")) {
+        throw new ApiError(
+            403,
+            "SCREENSHOT_MODE",
+            "Screenshot mode is on, so nothing is saved. Turn it off in About."
+        );
+    }
+
     const headers = new Headers(init.headers);
     const sent = accessToken;
 
@@ -387,7 +396,9 @@ export const api = async <T>(path: string, options: ApiOptions = {}): Promise<T>
         return undefined as T;
     }
 
-    return (await response.json()) as T;
+    const body = (await response.json()) as T;
+
+    return isScreenshotMode() ? maskResponse(path, body) : body;
 };
 
 /**

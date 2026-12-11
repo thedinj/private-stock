@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { roomKey } from "./activeDomain";
 import { parseView, SCREENING_PARAM } from "./libraryQuery";
+import { isScreenshotMode } from "./screenshotMode";
 import { NO_SUMMARY_NAMES, summarizeSearch } from "./searchSummary";
 
 /**
@@ -313,6 +314,9 @@ const TAG_NAMES_KEY = "ps:libraryTagNames";
 const TAG_NAMES_KEPT = 200;
 
 export const rememberTagNames = (names: Record<string, string>): void => {
+    // The names on screen are masks; kept, they would outlast the mode.
+    if (isScreenshotMode()) return;
+
     try {
         const merged = { ...readTagNames(localStorage.getItem(roomKey(TAG_NAMES_KEY))) };
 
@@ -361,7 +365,7 @@ export const useRememberedTagNames = (): Record<string, string> => {
         () => null
     );
 
-    return useMemo(() => readTagNames(raw), [raw]);
+    return useMemo(() => (isScreenshotMode() ? {} : readTagNames(raw)), [raw]);
 };
 
 /**

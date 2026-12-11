@@ -458,3 +458,19 @@ body {
     font-family: var(--font-display), Georgia, serif;
     font-weight: 400;
 }
+
+/**
+ * Screenshot mode (§15): every picture blurred, so a screen can be shared. The names are the
+ * other half, in `lib/screenshotMode.ts`.
+ *
+ * By element rather than by component, so a picture added next year is covered without being
+ * told. The inline `url(` is how every sprite crop is drawn. `!important` beats the inline and
+ * animated filters some pictures carry, and the app's own artwork blurs along with the rest,
+ * which is the safe way to be wrong. Scaled by the window so that a full-screen frame is as
+ * unreadable as a tile.
+ */
+:root[data-screenshot] :is(img, video, canvas, svg image, [style*="url("]) {
+    filter: blur(max(24px, 6vmin)) !important;
+    // Otherwise a blur reaches past its own edges and over whatever is beside it.
+    clip-path: inset(0);
+}

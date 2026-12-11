@@ -4,6 +4,7 @@ import { z } from "zod";
 import { MAX_EXPORT_REELS } from "@private-stock/core";
 
 import { roomKey } from "./activeDomain";
+import { isScreenshotMode, maskText } from "./screenshotMode";
 
 /**
  * The reels set aside to go to Resolve together (§14d "Editor export").
@@ -49,6 +50,10 @@ const snapshot = (): CartReel[] => {
         const parsed = cartSchema.safeParse(raw ? JSON.parse(raw) : []);
 
         reels = parsed.success ? parsed.data.slice(0, MAX_EXPORT_REELS) : EMPTY;
+
+        if (isScreenshotMode()) {
+            reels = reels.map((reel) => ({ ...reel, name: maskText(reel.name) }));
+        }
     } catch {
         // A value this code did not write: an empty cart rather than a broken page.
     }
@@ -59,6 +64,9 @@ const snapshot = (): CartReel[] => {
 };
 
 const write = (reels: CartReel[]) => {
+    // The names held here are masks, and the cart would keep them after the mode is off.
+    if (isScreenshotMode()) return;
+
     try {
         if (reels.length === 0) localStorage.removeItem(roomKey(KEY));
         else localStorage.setItem(roomKey(KEY), JSON.stringify(reels));

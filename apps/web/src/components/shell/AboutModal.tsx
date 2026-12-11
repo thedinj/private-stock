@@ -6,6 +6,7 @@ import { Anchor, Divider, Modal, Stack, Switch, Text, Title, UnstyledButton } fr
 import { CorkStamp } from "@/components/shell/CorkStamp";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { buildInfo } from "@/lib/buildInfo";
+import { isScreenshotMode, setScreenshotMode } from "@/lib/screenshotMode";
 import { recordTap, tapsRemaining } from "@/lib/tapUnlock";
 import { deviceWarmingRefusal } from "@/lib/videoWarming";
 import { setEnabled, useWarmingHudEnabled } from "@/lib/warmMonitor";
@@ -142,6 +143,15 @@ export const AboutModal: React.FC<AboutModalProps> = ({ opened, onClose }) => {
                             onChange={(event) => setEnabled(event.currentTarget.checked)}
                             label="Show warming overlay"
                             description="A badge over every player saying whether the next item is buffering, and how each join went. This device only."
+                        />
+
+                        {/* Read during render: the modal's contents are only ever drawn in the
+                            browser, and switching reloads the page. */}
+                        <Switch
+                            checked={isScreenshotMode()}
+                            onChange={(event) => setScreenshotMode(event.currentTarget.checked)}
+                            label="Screenshot mode"
+                            description="Blurs every picture and video and scrambles names, for sharing a screen. Nothing can be saved while it is on. This device only; reloads the page."
                         />
 
                         <Text size="sm">

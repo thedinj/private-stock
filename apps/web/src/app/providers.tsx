@@ -15,6 +15,7 @@ import { ScreenLockProvider } from "@/components/shell/ScreenLock";
 import { AuthProvider } from "@/lib/api/AuthProvider";
 import { CastProvider } from "@/lib/cast/CastProvider";
 import { getActiveDomain } from "@/lib/activeDomain";
+import { isScreenshotMode } from "@/lib/screenshotMode";
 import { roomThemes } from "@/theme";
 
 /**
@@ -100,6 +101,9 @@ export const Providers: React.FC<{ children: React.ReactNode }> = ({ children })
         // The faces and the room's texture are CSS, keyed on this (globals.scss).
         document.documentElement.dataset.domain = active;
         setDomain(active);
+
+        // Before the first paint, so no picture is ever drawn sharp (globals.scss).
+        if (isScreenshotMode()) document.documentElement.dataset.screenshot = "";
     }, []);
 
     const [queryClient] = useState(
