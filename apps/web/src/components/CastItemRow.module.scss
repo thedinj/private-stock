@@ -1,0 +1,115 @@
+// The item at the head of the TV's remote, while casting (§11).
+
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: var(--mantine-spacing-md);
+    margin-block-end: var(--mantine-spacing-xs);
+    padding-block-end: var(--mantine-spacing-xs);
+    border-bottom: 1px solid var(--ps-hairline);
+}
+
+.title {
+    overflow: hidden;
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.15rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.people {
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.person {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    height: 44px;
+    border-radius: var(--mantine-radius-md);
+    color: inherit;
+    text-decoration: none;
+    -webkit-touch-callout: none;
+}
+
+.person:hover .name {
+    color: var(--mantine-color-brass-4);
+}
+
+.face {
+    display: grid;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--mantine-color-dark-6);
+    color: var(--mantine-color-dimmed);
+}
+
+// A portrait, 4:5: the head is at the top of it.
+.face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 20%;
+}
+
+.name {
+    max-width: 9rem;
+    overflow: hidden;
+    font-size: var(--mantine-font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// Their names while there is room for them: one or two.
+.people:not([data-count="1"], [data-count="2"]) .name {
+    display: none;
+}
+
+.more {
+    flex: none;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-sm);
+}
+
+// Two rows on a phone: what it is and who is in it, then what you think of it.
+@media (max-width: 48em) {
+    .row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: var(--mantine-spacing-xs);
+    }
+
+    .row:not(:has(.people)) .title {
+        grid-column: 1 / -1;
+        padding-block: 4px;
+    }
+
+    .title {
+        font-size: 1rem;
+    }
+
+    .people {
+        max-width: 46vw;
+    }
+
+    .people:not([data-count="1"]) .name {
+        display: none;
+    }
+
+    .person {
+        min-width: 38px;
+    }
+
+    .tag {
+        justify-self: end;
+    }
+}

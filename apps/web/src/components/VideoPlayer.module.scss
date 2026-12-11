@@ -246,6 +246,26 @@
     pointer-events: auto;
 }
 
+/** The item at the head of the remote (`CastItemRow`) needs more room than the remote does. */
+.player[data-casting] .controls > [data-cast-item] {
+    max-width: 56rem;
+}
+
+/**
+ * A phone on its side: the transport joins the dock's one row, so that with the item above it the
+ * remote does not take most of what height there is.
+ */
+@media (min-width: 48em) and (max-height: 32em) {
+    .player[data-casting] .controls > * {
+        max-width: 56rem;
+    }
+
+    .player[data-casting] .remoteTransport {
+        flex-basis: auto;
+        padding-block: 0;
+    }
+}
+
 /** The player is the screen in full screen: the dock spans it. */
 .player[data-casting][data-fullscreen] .controls {
     inset-inline: 0;

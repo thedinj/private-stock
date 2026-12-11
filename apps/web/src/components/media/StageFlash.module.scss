@@ -46,8 +46,12 @@
  * stage's own flow would be underneath it -- present, correct, and invisible, the fault this
  * exists to fix. Matched with `:has()` on whatever the flash is mounted beside, as the frame
  * matches it, so the player does not have to know the flash exists.
+ *
+ * While casting too (§11): the stage is then as tall as the film has frames, and its top is
+ * usually scrolled away, while the glasses that were pressed are on the docked remote.
  */
-*:has([data-fullscreen]) > .flash {
+*:has([data-fullscreen]) > .flash,
+*:has([data-casting]) > .flash {
     position: fixed;
     inset-block-start: calc(var(--mantine-spacing-xl) + var(--ps-safe-top));
     z-index: calc(var(--mantine-z-index-modal) + 1);

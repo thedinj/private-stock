@@ -26,6 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { tailStartMs, type ClosestFrame } from "@private-stock/core";
 
+import { CastItemRow } from "@/components/CastItemRow";
 import { LoadFailed } from "@/components/LoadFailed";
 import { MediaDetailsDrawer } from "@/components/media/MediaDetailsDrawer";
 import { ItemPerformers } from "@/components/faces/ItemPerformers";
@@ -299,6 +300,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     const resumeAfterQuickTag = useRef(false);
     const overlayOpen =
         lightboxOpen || whoIsThisOpen || neighbourhoodFrom !== null || quickField !== null;
+
+    /** This item is on a TV, for the key handler, which is above what knows. */
+    const castingRef = useRef(false);
 
     const openQuickTag = useCallback((field: QuickTagField) => {
         const element = elementRef.current;
@@ -885,8 +889,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
              * are both w. Not on a repeat, which would type the letter into the box it opened.
              *
              * In full screen, where the boxes under the stage are not drawn, a tag's key opens
-             * its box over the picture instead of leaving (`QuickTag`); `e` opens the box for any
-             * kind, full screen or not.
+             * its box over the picture instead of leaving (`QuickTag`) -- and while casting, when
+             * every frame of the film stands between here and those boxes (§11). `e` opens the
+             * box for any kind, anywhere.
              */
             const press = keyPress(event);
             const field = fieldForPress(press);
@@ -894,8 +899,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             if (field && !overlayOpen) {
                 event.preventDefault();
                 if (event.repeat) return;
-                if (field !== "note" && document.fullscreenElement) openQuickTag(field);
-                else jumpToField(field);
+                if (field !== "note" && (document.fullscreenElement || castingRef.current)) {
+                    openQuickTag(field);
+                } else jumpToField(field);
                 return;
             }
 
@@ -1070,6 +1076,8 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         follow: go,
     });
 
+    castingRef.current = castControl?.active ?? false;
+
     /** Captures, as pins on the frames the TV is moved by while casting. */
     const captureMarks = useMemo(
         () =>
@@ -1155,7 +1163,10 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
               }
             : null;
 
-    /** The rating in the bar of a full screen, where the row under the stage is gone (§14b). */
+    /**
+     * The rating in the bar of a full screen, where the row under the stage is gone (§14b), and
+     * on the remote while casting, where it is a long scroll down (§11).
+     */
     const stageJudge = (
         <RatingControl
             rating={shownRating}
@@ -1189,10 +1200,8 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
 
     /**
      * The bin, in the bar's "more" menu: in fullscreen the row under the stage is gone, and
-     * without a keyboard it was out of reach there. And the rating, while casting, when the bar is
-     * the TV's remote and has no room for it.
+     * without a keyboard it was out of reach there.
      */
-    const ratingInMenu = castControl?.active ?? false;
     const stageMenu = (
         <>
             <Menu.Label>This item</Menu.Label>
@@ -1205,16 +1214,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             >
                 Tag…
             </Menu.Item>
-            {ratingInMenu && (
-                <Box px="sm" py={4}>
-                    <RatingControl
-                        rating={shownRating}
-                        favorite={shownFavorite}
-                        onChange={setOpinion}
-                        celebration={null}
-                    />
-                </Box>
-            )}
             {trashable === "allowed" && (
                 <Menu.Item
                     color="oxblood"
@@ -1526,6 +1525,16 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             suggestion={stageAsk}
                             onClose={closeStage}
                             cast={castControl}
+                            castItem={
+                                <CastItemRow
+                                    title={data.title}
+                                    judge={stageJudge}
+                                    performers={data.tags.filter(
+                                        (tag) => tag.kind === "performer" && !tag.private
+                                    )}
+                                    onTag={() => openQuickTag("any")}
+                                />
+                            }
                             captureMarks={captureMarks}
                             caption={{
                                 title: data.title,

@@ -316,6 +316,11 @@ interface VideoPlayerProps {
      * where it went.
      */
     cast?: CastControl | null;
+    /**
+     * The item itself, at the head of the remote while casting (`CastItemRow`): the frames push
+     * the row under the stage a long scroll down the page.
+     */
+    castItem?: React.ReactNode;
     /** Where somebody captured a still, in ms: pins on the frames shown while casting. */
     captureMarks?: number[];
     /**
@@ -457,6 +462,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     steps = null,
     menuItems,
     cast = null,
+    castItem,
     captureMarks,
     caption = null,
     judge,
@@ -2308,7 +2314,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 );
             })}
 
-            {caption && isFullscreen && !bare && (
+            {/* Not while casting: the remote says it (`CastItemRow`), and it lay over the cover. */}
+            {caption && isFullscreen && !bare && !casting && (
                 <StageCaption
                     {...caption}
                     hidden={controlsIdle}
@@ -2346,6 +2353,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     className={classes.controls}
                     {...barHover}
                 >
+                    {casting && castItem}
                     {cornered && suggestion}
                     {cornered && narrow && judge && (
                         <div className={stageClasses.judgeRow}>{judge}</div>

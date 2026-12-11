@@ -6843,6 +6843,17 @@ screen the player is the screen, and the frames scroll in what the cover leaves,
 **A still is taken from the TV's moment** -- stills are cut from the file on the server, so the
 picture here need not be playing -- from the dock's camera or `s`.
 
+**The item heads the remote** (2026-12-11, `CastItemRow`). The frames come before the row under the
+stage, so on a long film the title, the rating and the performers were a long scroll away, on a
+desktop as much as a phone, and in full screen out of reach. The dock now opens with them: the
+title, who is in it (up to three faces, leading where their tiles do), the glasses and the heart,
+and **Tag…**. One row on a wide screen, two on a phone; in full screen on a phone held sideways, the
+transport joins the dock's one row to pay for it, and the full screen's own caption is not drawn. The page below is unchanged. With it, `w` `o` `t` and shift `t` open
+their box over the page while casting, as in full screen (§14 "Hotkeys"), rather than scrolling
+past every frame to the one below, and the acknowledgement of a key (§14b) stays at the top of the
+window. Chosen from mockups over: the item first with the frames in a panel, the two side by side,
+and one large still with the frames near it.
+
 The sheet scrolled in a box of its own under the remote at first (one day, 2026-11-22). On a phone
 a swipe reached either the box or the page and never both, the box ran under the foot of the
 screen, and a fixed share of the screen for it was wrong on every screen but one. Rejected with
@@ -9242,7 +9253,7 @@ free.
 
 **Tagging without leaving the picture** (2026-12-10). The boxes `w` `o` `t` and shift `t` jump to
 are under the stage, which a full screen does not draw, so there the keys used to leave full screen
-first. Now, in full screen, they open that box over the picture instead (`QuickTag`): the film
+first. Now, in full screen -- and while casting (§11) -- they open that box over the picture instead (`QuickTag`): the film
 pauses (a picture's hold stops) while it is up and carries on when it closes; **Enter adds the name
 and closes it**, and Enter on the empty box closes it too -- one name per opening, the key again for
 another. Esc closes it as well, in one press (the box takes it from the suggestion list, which otherwise kept it), and the full screen stays (2026-12-11, `useKeepEscape`): the key
