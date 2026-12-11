@@ -10,6 +10,11 @@
     border: 1px solid var(--ps-hairline);
 }
 
+// The card as a phone's sheet, clear of the home bar.
+.sheet {
+    padding-bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
+}
+
 .picture {
     flex: 0 0 auto;
     display: flex;

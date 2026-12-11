@@ -2,7 +2,17 @@
 
 import { cloneElement, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Anchor, Group, Popover, Skeleton, Stack, Text, UnstyledButton } from "@mantine/core";
+import {
+    Anchor,
+    Drawer,
+    Group,
+    Popover,
+    Skeleton,
+    Stack,
+    Text,
+    UnstyledButton,
+} from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 
 import type { TagPeek as TagPeekData } from "@private-stock/core";
 
@@ -10,6 +20,7 @@ import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { useTagFavorite, useTagPeek } from "@/lib/api/tags";
 import { facetLabel } from "@/lib/facetLabels";
 import { since } from "@/lib/since";
+import { useCloseOnBack } from "@/lib/useCloseOnBack";
 import { today } from "@/lib/useTagSeed";
 
 import { RatingHistogram } from "./RatingHistogram";
@@ -30,7 +41,8 @@ import classes from "./TagPeek.module.scss";
  *   and its heart, thumbnails, columns and links all work. Leaving both closes it after
  *   `CLOSE_DELAY_MS`, long enough to cross the gap between the name and the card.
  * - **A long press** opens it on a phone, where there is no hover. The tap that ends the press is
- *   swallowed, so the name does not also navigate; a plain tap navigates as it always did.
+ *   swallowed, so the name does not also navigate; a plain tap navigates as it always did. On a
+ *   phone the card is then a sheet from the bottom of the screen: there is no room beside a name.
  *
  * Built on a controlled `Popover` rather than Mantine's `HoverCard`, which has no way to be
  * opened by anything but a hover.
@@ -45,6 +57,11 @@ import classes from "./TagPeek.module.scss";
 const OPEN_DELAY_MS = 350;
 const CLOSE_DELAY_MS = 150;
 const LONG_PRESS_MS = 500;
+/** How long after the finger lifts a click still belongs to the long press. */
+const PRESS_CLICK_MS = 400;
+
+/** A phone, upright or on its side: too small for the card to sit beside anything. */
+const PHONE = "(max-width: 48em), (pointer: coarse) and (max-height: 32em)";
 
 interface TagPeekProps {
     tagId: string;
@@ -64,7 +81,10 @@ export const TagPeek: React.FC<TagPeekProps> = ({
     actions,
     position = "bottom-start",
 }) => {
-    const [opened, setOpened] = useState(false);
+    // By what opened it: a hover's card is always a popover, even in a narrow desktop window.
+    const [opened, setOpened] = useState<"hover" | "press" | null>(null);
+    const sheet = (useMediaQuery(PHONE) ?? false) && opened === "press";
+    const close = useCallback(() => setOpened(null), []);
     // Asked for once the pointer arrives, and kept: a second hover reads the cache.
     const [wanted, setWanted] = useState(false);
     const [searching, setSearching] = useState(false);
@@ -72,6 +92,11 @@ export const TagPeek: React.FC<TagPeekProps> = ({
     const closeTimer = useRef<number | undefined>(undefined);
     const pressTimer = useRef<number | undefined>(undefined);
     const pressed = useRef(false);
+    /** When the finger of the last press lifted; infinite while it is down. */
+    const releasedAt = useRef(0);
+
+    // A phone's Back closes the sheet, rather than leaving the page under it (§14).
+    useCloseOnBack(sheet, close);
 
     const clear = (timer: React.MutableRefObject<number | undefined>): void => {
         window.clearTimeout(timer.current);
@@ -92,7 +117,7 @@ export const TagPeek: React.FC<TagPeekProps> = ({
     const leave = useCallback(() => {
         clear(openTimer);
         clear(closeTimer);
-        closeTimer.current = window.setTimeout(() => setOpened(false), CLOSE_DELAY_MS);
+        closeTimer.current = window.setTimeout(() => setOpened(null), CLOSE_DELAY_MS);
     }, []);
 
     const onPointerEnter = (event: React.PointerEvent): void => {
@@ -101,7 +126,7 @@ export const TagPeek: React.FC<TagPeekProps> = ({
         stay();
         setWanted(true);
         clear(openTimer);
-        openTimer.current = window.setTimeout(() => setOpened(true), OPEN_DELAY_MS);
+        openTimer.current = window.setTimeout(() => setOpened("hover"), OPEN_DELAY_MS);
     };
 
     const onPointerLeave = (event: React.PointerEvent): void => {
@@ -112,15 +137,28 @@ export const TagPeek: React.FC<TagPeekProps> = ({
         if (event.pointerType === "mouse") return;
 
         pressed.current = false;
+        releasedAt.current = Infinity;
         setWanted(true);
         clear(pressTimer);
         pressTimer.current = window.setTimeout(() => {
             pressed.current = true;
-            setOpened(true);
+            setOpened("press");
         }, LONG_PRESS_MS);
     };
 
-    const endPress = (): void => clear(pressTimer);
+    const endPress = (): void => {
+        clear(pressTimer);
+        releasedAt.current = performance.now();
+    };
+
+    // The sheet rises under the finger that is still pressing, so lifting it could land a click on
+    // what has just appeared there: closing it, or choosing "Remove tag".
+    const onSheetClickCapture = (event: React.MouseEvent): void => {
+        if (performance.now() - releasedAt.current > PRESS_CLICK_MS) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+    };
 
     // The tap that ends a long press is not a tap on the name.
     const onClickCapture = (event: React.MouseEvent): void => {
@@ -147,11 +185,42 @@ export const TagPeek: React.FC<TagPeekProps> = ({
             own(event);
         };
 
+    const card = (
+        <>
+            {data ? (
+                <PeekBody
+                    peek={data}
+                    replace={sheet}
+                    onSearch={() => {
+                        close();
+                        setSearching(true);
+                    }}
+                />
+            ) : isError ? (
+                <Text size="sm" c="dimmed">
+                    Couldn&apos;t load this one.
+                </Text>
+            ) : (
+                <PeekSkeleton />
+            )}
+            {/* Here rather than in the body, so they work before the figures land: they
+                need nothing the request brings. A choice closes the card. */}
+            {actions && (
+                <div className={classes.actions} onClick={() => close()}>
+                    <Text className={classes.actionsLabel}>On this item</Text>
+                    {actions}
+                </div>
+            )}
+        </>
+    );
+
     return (
         <>
             <Popover
-                opened={opened}
-                onChange={setOpened}
+                opened={opened !== null && !sheet}
+                onChange={(open) => {
+                    if (!open) close();
+                }}
                 position={position}
                 shadow="md"
                 withinPortal
@@ -178,31 +247,24 @@ export const TagPeek: React.FC<TagPeekProps> = ({
                     }}
                     onPointerLeave={onPointerLeave}
                 >
-                    {data ? (
-                        <PeekBody
-                            peek={data}
-                            onSearch={() => {
-                                setOpened(false);
-                                setSearching(true);
-                            }}
-                        />
-                    ) : isError ? (
-                        <Text size="sm" c="dimmed">
-                            Couldn&apos;t load this one.
-                        </Text>
-                    ) : (
-                        <PeekSkeleton />
-                    )}
-                    {/* Here rather than in the body, so they work before the figures land: they
-                        need nothing the request brings. A choice closes the card. */}
-                    {actions && (
-                        <div className={classes.actions} onClick={() => setOpened(false)}>
-                            <Text className={classes.actionsLabel}>On this item</Text>
-                            {actions}
-                        </div>
-                    )}
+                    {card}
                 </Popover.Dropdown>
             </Popover>
+            {/* React's events cross the portal, so this hears a click on the sheet or behind it. */}
+            <span style={{ display: "contents" }} onClickCapture={onSheetClickCapture}>
+                <Drawer
+                    opened={sheet}
+                    onClose={close}
+                    position="bottom"
+                    size="auto"
+                    withCloseButton={false}
+                    padding="md"
+                    classNames={{ body: classes.sheet }}
+                    styles={{ content: { height: "auto", maxHeight: "90dvh" } }}
+                >
+                    {card}
+                </Drawer>
+            </span>
             {/* Out here rather than in the card, which goes as soon as the pointer leaves it. */}
             {searching && <WebSearchDialog tagId={tagId} onClose={() => setSearching(false)} />}
         </>
@@ -233,7 +295,12 @@ const counts = (peek: TagPeekData): string =>
         .map(([count, one, many]) => `${number(count as number)} ${count === 1 ? one : many}`)
         .join(" · ");
 
-const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek, onSearch }) => {
+const PeekBody: React.FC<{
+    peek: TagPeekData;
+    onSearch: () => void;
+    /** In a sheet, a link takes the place of the history entry Back closes the sheet by. */
+    replace: boolean;
+}> = ({ peek, onSearch, replace }) => {
     const { tag, ratings, strip } = peek;
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, peek.favorite);
     const aliases = tag.aliases ?? [];
@@ -248,6 +315,7 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
             <Group gap="sm" wrap="nowrap" align="flex-start">
                 <Link
                     href={page}
+                    replace={replace}
                     prefetch={false}
                     className={classes.picture}
                     data-portrait={performer || undefined}
@@ -265,6 +333,7 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
                     <Anchor
                         component={Link}
                         href={page}
+                        replace={replace}
                         prefetch={false}
                         className={classes.name}
                         title={tag.name}
@@ -337,6 +406,7 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
                         <Link
                             key={item.id}
                             href={`/media/${item.id}`}
+                            replace={replace}
                             prefetch={false}
                             className={classes.thumb}
                             title={item.title}
@@ -351,7 +421,13 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
             )}
 
             <Group justify="space-between" gap="xs">
-                <Anchor component={Link} href={library(peek)} prefetch={false} size="sm">
+                <Anchor
+                    component={Link}
+                    href={library(peek)}
+                    replace={replace}
+                    prefetch={false}
+                    size="sm"
+                >
                     Show in library
                 </Anchor>
                 {searchable && (
@@ -359,7 +435,7 @@ const PeekBody: React.FC<{ peek: TagPeekData; onSearch: () => void }> = ({ peek,
                         Search the web
                     </Anchor>
                 )}
-                <Anchor component={Link} href={page} prefetch={false} size="sm">
+                <Anchor component={Link} href={page} replace={replace} prefetch={false} size="sm">
                     {performer ? "Their page" : "Tag page"} →
                 </Anchor>
             </Group>

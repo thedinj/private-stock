@@ -3653,7 +3653,9 @@ One request (`/api/tags/:id/peek`) carries all of it, run off the thread (§20).
   opens nothing.
 - **A long press on a phone.** There is no hover on a phone, so a long press opens the card and
   swallows the tap that ends it. A plain tap still navigates as it always did. A tap-to-open card
-  was rejected because it would put an extra tap on every row.
+  was rejected because it would put an extra tap on every row. On a phone the card is a sheet from
+  the bottom of the screen (2026-12-11): placed against the tile, it ran off the edge. Back closes
+  it.
 - **Built on a controlled `Popover`.** Mantine's `HoverCard` can only be opened by a hover.
 - **"Often with" was left off** on purpose. The tag's page carries it, and the card is for
   recognising someone, not for exploring.
