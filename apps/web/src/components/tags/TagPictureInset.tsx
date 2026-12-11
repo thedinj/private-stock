@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import { Box } from "@mantine/core";
+import { ActionIcon, Box, Menu } from "@mantine/core";
 
 import type { MediaListItem, Tag, TagPicture } from "@private-stock/core";
+
+import { MoreGlyph } from "@/components/media/Glyph";
+import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
 
 import classes from "./TagPictureInset.module.scss";
 
@@ -13,13 +18,21 @@ import classes from "./TagPictureInset.module.scss";
  * the day's sample from their items; this is who they are.
  *
  * Pressing it opens the item it was taken from, at that moment, for as long as that item exists.
- * Changing it is the page's Edit (`TagEditPanel`).
+ * Its menu chooses another, keeps an automatic one so no job redraws it, and takes back a picture
+ * somebody chose -- the automatic one then shows, if there is one. The Edit panel offers the same
+ * beside the name and aliases; here it is one press from the picture itself.
  *
  * A tag with no picture at all shows a stand-in here instead: the cover of the window's item,
- * the same one its browse tile showed.
+ * the same one its browse tile showed. It changes with the seed; the page's picture dialogue,
+ * which the menu opens, keeps it when it happens to be right.
  */
 
-type TagPictureInsetProps = { tag: Tag } & (
+type TagPictureInsetProps = {
+    tag: Tag;
+    /** Opens the page's picture dialogue, which also keeps a stand-in. */
+    onChoose: () => void;
+    onDone?: (message: string) => void;
+} & (
     | { picture: TagPicture; standIn?: undefined }
     | { picture?: null; standIn: MediaListItem & { coverUrl: string } }
 );
@@ -27,7 +40,19 @@ type TagPictureInsetProps = { tag: Tag } & (
 const originHref = (mediaId: string | null, atMs: number | null): string | null =>
     mediaId ? `/media/${encodeURIComponent(mediaId)}${atMs === null ? "" : `?at=${atMs}`}` : null;
 
-export const TagPictureInset: React.FC<TagPictureInsetProps> = ({ tag, picture, standIn }) => {
+export const TagPictureInset: React.FC<TagPictureInsetProps> = ({
+    tag,
+    picture,
+    standIn,
+    onChoose,
+    onDone,
+}) => {
+    const clear = useClearTagPicture(tag.id, (next) =>
+        onDone?.(
+            next ? `${tag.name}'s automatic picture is back` : `${tag.name} has no picture now`
+        )
+    );
+    const keep = useKeepTagPicture(tag.id, () => onDone?.(`Kept ${tag.name}'s picture`));
     const origin = picture
         ? originHref(picture.mediaId, picture.atMs)
         : originHref(standIn.id, null);
@@ -51,6 +76,54 @@ export const TagPictureInset: React.FC<TagPictureInsetProps> = ({ tag, picture, 
             ) : (
                 <Box className={classes.picture}>{image}</Box>
             )}
+
+            <Menu position="bottom-end" shadow="md" withinPortal>
+                <Menu.Target>
+                    <ActionIcon
+                        variant="filled"
+                        color="dark"
+                        size="lg"
+                        radius="xl"
+                        className={classes.more}
+                        aria-label={`${tag.name}'s picture`}
+                    >
+                        <MoreGlyph size={16} />
+                    </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                    <Menu.Label>
+                        {!picture
+                            ? "A stand-in from their items"
+                            : picture.source === "user"
+                              ? "Chosen picture"
+                              : tag.kind === "performer"
+                                ? "From their faces"
+                                : "Picked from their items"}
+                    </Menu.Label>
+                    {origin && (
+                        <Menu.Item component={Link} href={origin}>
+                            Open where it was taken
+                        </Menu.Item>
+                    )}
+                    {picture?.source === "auto" && (
+                        <Menu.Item disabled={keep.isPending} onClick={() => keep.mutate(undefined)}>
+                            Keep this picture
+                        </Menu.Item>
+                    )}
+                    <Menu.Item onClick={onChoose}>
+                        {picture ? "Choose another…" : "Keep or choose a picture…"}
+                    </Menu.Item>
+                    {picture?.source === "user" && (
+                        <Menu.Item
+                            color="oxblood"
+                            disabled={clear.isPending}
+                            onClick={() => clear.mutate(undefined)}
+                        >
+                            Remove this picture
+                        </Menu.Item>
+                    )}
+                </Menu.Dropdown>
+            </Menu>
         </Box>
     );
 };

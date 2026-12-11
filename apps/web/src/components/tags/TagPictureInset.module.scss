@@ -33,6 +33,13 @@
     }
 }
 
+.more {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    opacity: 0.85;
+}
+
 // A phone: smaller, above the name rather than beside it -- never below 88 pixels across.
 @media (max-width: 48em) {
     .inset {
@@ -41,5 +48,11 @@
         &[data-portrait] {
             width: 88px;
         }
+    }
+
+    // A thumb's worth for the menu, over a picture this small.
+    .more {
+        right: -10px;
+        bottom: -10px;
     }
 }

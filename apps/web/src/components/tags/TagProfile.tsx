@@ -28,6 +28,7 @@ import { TagClipsShelf } from "./TagClipsShelf";
 import { KindCounts } from "./KindCounts";
 import { TagEditPanel } from "./TagEditPanel";
 import { TagPictureInset } from "./TagPictureInset";
+import { TagPicturePicker } from "./TagPicturePicker";
 import { TagRatingLine } from "./TagRatingLine";
 import { useWebSearchAvailable, WebSearchButton, WebSearchSheet } from "./WebSearch";
 import classes from "./TagProfile.module.scss";
@@ -59,6 +60,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const { data, error, isLoading, refetch } = useTagProfile(tagId, seed);
     const heart = useTagFavorite(tagId, data?.favorite ?? false);
     const [editing, setEditing] = useState(false);
+    const [choosingPicture, setChoosingPicture] = useState(false);
     const [searching, setSearching] = useState(false);
     const hasEngines = useWebSearchAvailable(data?.tag.kind);
     /** An administrator keeps the way in when there are no engines: it leads to adding one. */
@@ -225,11 +227,22 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                     <Box className={classes.heroLine}>
                         {/* Their own picture, beside the name: the window is the day's sample of
                             their items, this is who they are (§6 "A tag's picture"). Without
-                            one, a stand-in, which Edit can keep. */}
+                            one, a stand-in, which the inset's menu can keep. */}
                         {tag.picture ? (
-                            <TagPictureInset tag={tag} picture={tag.picture} />
+                            <TagPictureInset
+                                tag={tag}
+                                picture={tag.picture}
+                                onChoose={() => setChoosingPicture(true)}
+                                onDone={setDone}
+                            />
                         ) : (
-                            standIn && <TagPictureInset tag={tag} standIn={standIn} />
+                            standIn && (
+                                <TagPictureInset
+                                    tag={tag}
+                                    standIn={standIn}
+                                    onChoose={() => setChoosingPicture(true)}
+                                />
+                            )
                         )}
                         <Box className={classes.heroText}>
                             {/* The way back says which kind this is; only its being yours needs
@@ -332,6 +345,17 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
             {touch && searching && (
                 <WebSearchSheet subject={tag} onClose={() => setSearching(false)} />
             )}
+
+            {/* From the picture's own menu; the Edit panel opens its own, over itself. */}
+            <TagPicturePicker
+                opened={choosingPicture}
+                onClose={() => setChoosingPicture(false)}
+                tag={tag}
+                faces={facesToChoose}
+                standIn={standIn}
+                photos={data.imageCount > 0}
+                videos={data.videoCount > 0}
+            />
 
             <TagEditPanel
                 opened={editing}
