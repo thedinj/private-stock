@@ -9245,7 +9245,9 @@ are under the stage, which a full screen does not draw, so there the keys used t
 first. Now, in full screen, they open that box over the picture instead (`QuickTag`): the film
 pauses (a picture's hold stops) while it is up and carries on when it closes; **Enter adds the name
 and closes it**, and Enter on the empty box closes it too -- one name per opening, the key again for
-another. Esc closes it as well, in one press (the box takes it from the suggestion list, which otherwise kept it), though on a full screen the browser also takes that press to leave it.
+another. Esc closes it as well, in one press (the box takes it from the suggestion list, which otherwise kept it), and the full screen stays (2026-12-11, `useKeepEscape`): the key
+is locked to the page while the box is up, since a full screen otherwise takes it first. Holding Esc
+still leaves. The lock is Chromium's and needs HTTPS; elsewhere the press also leaves the full screen.
 `r` still leaves for the note. **`e` opens one box for any kind**, full screen or not (`AnyTagInput`,
 `GET /api/tags/search`): what is typed is searched in every box at once -- performers, sources,
 keywords, your private keywords -- each answered by the server's rule exactly as that box would,

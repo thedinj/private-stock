@@ -10,6 +10,7 @@ import { useItemFacetTags } from "@/lib/api/itemTags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { saveLastTag } from "@/lib/lastTag";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
+import { useKeepEscape } from "@/lib/useKeepEscape";
 import { fieldTitle, type ViewerField } from "@/lib/viewerKeys";
 import { AnyTagInput, choiceKey, type AnyTagChoice } from "@/components/tags/AnyTagInput";
 import { TagNameInput } from "@/components/tags/TagNameInput";
@@ -24,7 +25,7 @@ import { TagNameInput } from "@/components/tags/TagNameInput";
  *
  * **Enter adds and closes.** One name per opening: the press that opened it opens it again for a
  * second. Enter on an empty box closes it too, so Enter is always the way out; Escape works as
- * well, in one press, though on a full screen the browser also takes that press to leave it.
+ * well, in one press, and leaves the full screen as it was (`useKeepEscape`).
  *
  * The writes are the item page's boxes' own (`useItemFacetTags`), in the same queue per box, so a
  * name added here and one added below cannot overtake each other. Mounted for as long as the item
@@ -68,6 +69,7 @@ export const QuickTag: React.FC<QuickTagProps> = ({
     const userId = useAuth().user?.id ?? "";
     // A phone's Back closes it, rather than leaving the item under it (§14).
     useCloseOnBack(field !== null, onClose);
+    useKeepEscape(field !== null);
 
     // One writer per box, by name: a hook cannot be called in a loop.
     const performer = useItemFacetTags(
