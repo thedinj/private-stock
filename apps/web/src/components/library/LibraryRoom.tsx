@@ -404,16 +404,14 @@ export const LibraryRoom: React.FC = () => {
     });
 
     /**
-     * Tonight's pour (§14j), under the jumbotron. Dealt on the first ask of the day, which
-     * reads the whole unseen backlog once; after that it is a stored row. Held a minute, so
-     * coming back from an item shows what it reached without a refetch on every hop.
+     * The pour (§14j), under the jumbotron: this evening's, or the line that asks for one. Held
+     * a minute, so coming back from an item shows what it reached without a refetch every hop.
      */
     const { data: pour } = useQuery({
-        queryKey: queryKeys.pour.day(null),
+        queryKey: queryKeys.pour.of(null),
         queryFn: () => api<PourResponse>("/api/pour"),
         staleTime: 60_000,
     });
-    const pourShown = pour !== undefined && pour.items.some((entry) => entry.item !== null);
 
     const { data: libraries } = useLibraries();
 
@@ -465,7 +463,7 @@ export const LibraryRoom: React.FC = () => {
             {hero && <Hero hero={hero} />}
 
             <Stack gap={40} mt={hero ? 40 : 0}>
-                {pourShown && <PourCard tonight={pour} />}
+                {pour && <PourCard room={pour} />}
 
                 {shelves.map((shelf) => (
                     <Box key={shelf.key}>

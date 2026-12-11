@@ -57,7 +57,7 @@ export const reads = {
     shuffledIds: mediaRepo.shuffledIds,
     // The jumbotron's still.
     drawCapture: artifactRepo.drawCapture,
-    // The daily pour (§14j), dealt once a day: which loved performers have gone unvisited, a walk
+    // The pour (§14j), dealt when asked for: which loved performers have gone unvisited, a walk
     // of every performer tag in the room.
     lovedColdPerformers: pourRepo.lovedColdPerformers,
     listRecentlyViewed: mediaRepo.listRecentlyViewed,

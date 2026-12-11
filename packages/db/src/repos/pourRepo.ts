@@ -2,50 +2,44 @@ import { db } from "../db.js";
 import { NEVER_OPENED } from "./userMediaRepo.js";
 
 /**
- * The daily pour (§14j): one row per person, room and day, holding what was dealt as JSON.
+ * The pours (§14j): one row for each, holding what was dealt as JSON.
  *
- * Written once, the first time a day's pour is asked for, and never edited: the pour holds still
- * while it is watched, and what has been judged in it shows through the items' own state.
+ * Written once, when it is asked for, and never edited: a pour holds still while it is watched,
+ * and what has been judged in it shows through the items' own state.
  */
 
-export const find = (userId: string, domain: string, day: string): string | undefined =>
-    (
-        db
-            .prepare(
-                `SELECT "itemsJson" FROM "DailyPour"
-                  WHERE "userId" = ? AND "domain" = ? AND "day" = ?`
-            )
-            .get(userId, domain, day) as { itemsJson: string } | undefined
-    )?.itemsJson;
+export interface PourRow {
+    id: string;
+    itemsJson: string;
+    /** When it was poured, as an ISO instant. */
+    pouredAt: string;
+}
 
-/**
- * Keeps the first pour of a day and ignores any later one: two tabs dealing at once must agree,
- * and the caller reads the row back rather than trusting its own deal.
- */
-export const save = (userId: string, domain: string, day: string, itemsJson: string): void => {
+/** Keeps a pour. */
+export const save = (id: string, userId: string, domain: string, itemsJson: string): void => {
     db.prepare(
-        `INSERT INTO "DailyPour" ("userId", "domain", "day", "itemsJson")
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT("userId", "domain", "day") DO NOTHING`
-    ).run(userId, domain, day, itemsJson);
+        `INSERT INTO "Pour" ("id", "userId", "domain", "itemsJson") VALUES (?, ?, ?, ?)`
+    ).run(id, userId, domain, itemsJson);
 };
 
-/** The days with a pour in this room, newest first. */
-export const days = (userId: string, domain: string): string[] =>
+/** This viewer's pours in this room, newest first. A handful: `prune` keeps it so. */
+export const list = (userId: string, domain: string): PourRow[] =>
     db
         .prepare(
-            `SELECT "day" FROM "DailyPour" WHERE "userId" = ? AND "domain" = ? ORDER BY "day" DESC`
+            `SELECT "id", "itemsJson",
+                    strftime('%Y-%m-%dT%H:%M:%SZ', "createdAt") AS "pouredAt"
+               FROM "Pour" WHERE "userId" = ? AND "domain" = ?
+              ORDER BY "createdAt" DESC, "rowid" DESC`
         )
-        .pluck()
-        .all(userId, domain) as string[];
+        .all(userId, domain) as PourRow[];
 
-/** Forgets pours before `fromDay`. Days sort as text, being `YYYY-MM-DD`. */
-export const pruneBefore = (userId: string, domain: string, fromDay: string): void => {
-    db.prepare(`DELETE FROM "DailyPour" WHERE "userId" = ? AND "domain" = ? AND "day" < ?`).run(
-        userId,
-        domain,
-        fromDay
-    );
+/** Forgets all but the newest `keep` in this room. */
+export const prune = (userId: string, domain: string, keep: number): void => {
+    db.prepare(
+        `DELETE FROM "Pour" WHERE "id" IN (
+            SELECT "id" FROM "Pour" WHERE "userId" = ? AND "domain" = ?
+             ORDER BY "createdAt" DESC, "rowid" DESC LIMIT -1 OFFSET ?)`
+    ).run(userId, domain, keep);
 };
 
 /**

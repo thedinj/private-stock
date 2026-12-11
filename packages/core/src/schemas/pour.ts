@@ -3,8 +3,8 @@ import { z } from "zod";
 import { mediaListItemSchema } from "./media.js";
 
 /**
- * The daily pour (§14j): an evening's worth of videos dealt once a day for each person in each
- * room, in sections -- each a different way into the library, a lens.
+ * The pour (§14j): an evening's worth of videos, dealt when somebody asks for one, in sections --
+ * each a different way into the library, a lens.
  *
  * Every lens is an explicit rule, never a guess at taste (§5e "Ruled out"): what looks like a
  * video you loved, one loved performer not visited for two months, never opened, loved and not
@@ -20,9 +20,6 @@ export const pourReasonSchema = z.enum([
     "started",
 ]);
 export type PourReason = z.infer<typeof pourReasonSchema>;
-
-/** A calendar day in the household's zone, `YYYY-MM-DD`. */
-export const pourDaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A day is YYYY-MM-DD");
 
 /**
  * One poured item as stored: what it was, why, and -- so its note holds still while it is watched
@@ -52,8 +49,10 @@ export const POUR_MIX: Record<PourReason, number> = {
     chance: 6,
     started: 0,
 };
-/** Days of pours kept, today included, and offered on the room's day switcher. */
-export const POUR_KEEP_DAYS = 30;
+/** How many pours are kept for each person and room, and offered on the card's arrows. */
+export const POUR_KEEP = 30;
+/** The hour, in the household's zone, at which an evening is over and its pours put away. */
+export const POUR_MORNING_HOUR = 5;
 
 export const pourItemSchema = z.object({
     /** The item as a tile; null once it has gone -- trashed, hidden, or out of reach. */
@@ -71,13 +70,23 @@ export const pourItemSchema = z.object({
 });
 export type PourItem = z.infer<typeof pourItemSchema>;
 
+/** A pour as the card's arrows name it. */
+export const pourStopSchema = z.object({
+    /** What its library address names (`pour=`). */
+    id: z.string(),
+    pouredAt: z.string(),
+    /** Poured this evening, rather than an earlier one. */
+    tonight: z.boolean(),
+});
+export type PourStop = z.infer<typeof pourStopSchema>;
+
+export const pourSchema = pourStopSchema.extend({ items: z.array(pourItemSchema) });
+export type Pour = z.infer<typeof pourSchema>;
+
 export const pourResponseSchema = z.object({
-    /** The pour's day: the one its library address names (`pour=`). */
-    day: pourDaySchema,
-    /** Today, in the household's zone, so a past pour can be told from tonight's. */
-    today: pourDaySchema,
-    items: z.array(pourItemSchema),
-    /** Every day with a pour still kept, newest first: the day switcher's stops. */
-    days: z.array(pourDaySchema),
+    /** The pour asked for -- unnamed, this evening's latest -- or null with none this evening. */
+    pour: pourSchema.nullable(),
+    /** Every pour still kept, newest first. */
+    pours: z.array(pourStopSchema),
 });
 export type PourResponse = z.infer<typeof pourResponseSchema>;

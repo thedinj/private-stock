@@ -12441,8 +12441,21 @@ dealt mostly from what had gone unseen, with judging as its purpose. The owner's
 point is a mix of different ways into the library; rating and hearting are welcome in it, but
 they are not what it is for. So it is dealt in lenses, and it plays straight through.
 
-**An evening's worth, dealt once a day, kept.** Thirty videos for each person and room, six from
-each of five lenses (`POUR_MIX`):
+**Asked for, as often as wanted** (changed 2026-12-11). It was dealt the first time the room was
+opened each day, which gave it to people who did not want one and no second to people who did. Now
+a button deals it, so nothing is read or stored until somebody asks.
+
+- **A line until asked.** "Pour an evening", and "Earlier pours" where there are any. It stays for
+  somebody who never pours (owner, 2026-12-11): gone, it could not be found again.
+- **The card until morning.** This evening's latest pour is the whole card; after five
+  (`POUR_MORNING_HOUR`, the throttle's time zone) it is the line again, so an ignored pour does not
+  sit there. An evening runs past midnight.
+- **Pour another** deals a fresh thirty with nothing in it that this evening has already poured,
+  and another loved video and performer where there are others. The earlier pour is kept, so a
+  button pressed by mistake costs nothing.
+
+**An evening's worth, kept.** Thirty videos for each person and room, six from each of five
+lenses (`POUR_MIX`):
 
 - **A look** -- the videos nearest a loved one by look (§5e), found by the same search as "more
   like this", the loved one left out. "6 that look like ...".
@@ -12458,29 +12471,28 @@ cold -- is made up from never opened and then at random, each labelled as what i
 search that fails for any other reason costs the lens, not the pour. Started, not finished was a
 reason in the first deal and was dropped: it is a backlog, not a lens.
 
-**Played in sections, a lens at a time**, the sections in the day's own order. Six that look
+**Played in sections, a lens at a time**, the sections in the pour's own order. Six that look
 alike are worth seeing together; the mix is across the evening, not inside a minute.
 
 - **Plays straight through.** A tasting of a pour skips nothing it has played, judged or not, lap
   after lap; only what fails to play or is deleted is passed over. Other tastings still pass over
   what was judged in them, which is what working through "Unrated only" needs (§14g "Judging
   while tasting").
-- **Stored, not recomputed** (`DailyPour`, one row of JSON per person, room and day). Recomputed,
-  the pour would change under you as you watched it. The day is the household's (the throttle's
-  time zone), not the browser's. Dealt on the first ask of the day, off the request thread.
-- **A month of history.** Thirty days kept, and the card's date has arrows either side to go back
-  through them; Taste it, Screen it and Open the pour work on any of them. A past day that was
-  never poured is not dealt after the fact.
-- **A filter, not a new kind of set.** `pour=<day>` limits any library address to that pour and
+- **Stored, not recomputed** (`Pour`, one row of JSON with an id of its own). Recomputed, the pour
+  would change under you as you watched it. Dealt off the request thread.
+- **The last thirty kept** for each person and room, and the card's date has arrows either side to
+  go through them; Taste it, Screen it and Open the pour work on any of them.
+- **A filter, not a new kind of set.** `pour=<id>` limits any library address to that pour and
   `sort=pour` orders it as poured, so the tasting, the showcase, the viewer's next and the grid
-  all walk it with no new code. The pour is the viewer's own, like `watched`.
+  all walk it with no new code. The pour is the viewer's own; somebody else's id matches nothing.
+  Addresses from when a pour was named by its day open empty.
 - **On the room, under the jumbotron** (in its place until 2026-12-11, when the owner was not sure
   the tasting should come first; chosen 2026-12-10 from three mockups: on the room, a
   page of its own, or only a button into the tasting). The title, the running time, a strip of
   the thirty each ticked with its lens's colour, a legend in the order poured naming the look's
   video and the performer, and Taste it, Screen it and Open the pour. What the evening has
   reached -- viewed or tasted since it was poured, or rated if it was poured as never opened --
-  fades. With nothing to pour there is no card.
+  fades.
 - **Delete in the tasting.** The viewer's Delete key and its dialog, copies and all (§10d); the
   taste holds while it is open and the item is passed over after. Every tasting, not only the
   pour's.
@@ -12488,14 +12500,15 @@ alike are worth seeing together; the mix is across the evening, not inside a min
 ### Rejected
 
 - **A pour page of its own**, the mockup's wine list: one more page to visit before anything
-  plays. Its fortnight down the side became the card's day arrows.
+  plays. Its fortnight down the side became the card's arrows.
 - **A play log**, for "watched five times in spring". Still declined (§14i "Rejected"); history
   only starts in late September, so it would say nothing yet.
 - **Unvisited corners** by folder or date added: one folder holds almost everything and it all
   arrived in one import. Performer is the one axis with spread, and the pour uses it.
-- **Dealt overnight by the worker**, so it is ready before anyone arrives and every day has one.
-  On demand is preferred (owner, 2026-12-10): nothing is dealt for a room nobody opens, and a
-  day without a pour in the history is a day nobody looked.
+- **Dealt without being asked**: overnight by the worker (2026-12-10), or on the day's first visit,
+  as it shipped.
+- **A setting to turn it off, and a choice of lenses or size** (2026-12-11). One line is little
+  enough to ignore; the mix is the point, and the library's filters already give one lens alone.
 - **Lenses offered and not taken**: started but not finished, a length unlike what you usually
   watch, and a year ago.
 

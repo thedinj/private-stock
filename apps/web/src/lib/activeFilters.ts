@@ -15,7 +15,6 @@ import {
     NO_DATES,
     WATCHED_LABELS,
     notSeenForLabel,
-    pourDayLabel,
     type LibraryView,
     type Measure,
 } from "./libraryQuery";
@@ -163,7 +162,7 @@ export const activeFilters = (
     if (view.pour !== null) {
         filters.push({
             id: "pour",
-            label: `The pour of ${pourDayLabel(view.pour)}`,
+            label: "A pour",
             clear: (current) => ({ ...current, pour: null, page: 0 }),
         });
     }

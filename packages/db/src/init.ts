@@ -2062,16 +2062,16 @@ export function initializeDatabase(db: Database): void {
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
-        -- The day's pour (§14j): what was dealt, kept so it holds still as it is watched.
-        CREATE TABLE IF NOT EXISTS "DailyPour" (
+        -- A pour (§14j): what was dealt, kept so it holds still as it is watched.
+        CREATE TABLE IF NOT EXISTS "Pour" (
+            "id" TEXT PRIMARY KEY,
             "userId" TEXT NOT NULL,
             "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
-            "day" TEXT NOT NULL CHECK(length("day") = 10),
             "itemsJson" TEXT NOT NULL CHECK(length("itemsJson") <= 20000),
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY ("userId", "domain", "day"),
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
+        CREATE INDEX IF NOT EXISTS "idx_Pour_room" ON "Pour" ("userId", "domain", "createdAt");
 
         CREATE TABLE IF NOT EXISTS "UserPref" (
             "userId" TEXT NOT NULL,

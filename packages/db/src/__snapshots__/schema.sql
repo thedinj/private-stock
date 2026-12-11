@@ -101,16 +101,6 @@ CREATE TABLE "CollectionPin" (
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
-CREATE TABLE "DailyPour" (
-            "userId" TEXT NOT NULL,
-            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
-            "day" TEXT NOT NULL CHECK(length("day") = 10),
-            "itemsJson" TEXT NOT NULL CHECK(length("itemsJson") <= 20000),
-            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY ("userId", "domain", "day"),
-            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
-        );
-
 CREATE TABLE "DupeClustered" (
             "mediaId" TEXT NOT NULL PRIMARY KEY,
             "at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -902,6 +892,15 @@ CREATE TABLE "PlaylistItem" (
             UNIQUE ("playlistId", "mediaId")
         );
 
+CREATE TABLE "Pour" (
+            "id" TEXT PRIMARY KEY,
+            "userId" TEXT NOT NULL,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "itemsJson" TEXT NOT NULL CHECK(length("itemsJson") <= 20000),
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
 CREATE TABLE "Reel" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "ownerId" TEXT NOT NULL,
@@ -1496,6 +1495,8 @@ CREATE INDEX "idx_PhashVideo_band7" ON "PhashVideo" ("band7");
 
 CREATE INDEX "idx_PlaylistItem_playlistId_position"
             ON "PlaylistItem" ("playlistId", "position");
+
+CREATE INDEX "idx_Pour_room" ON "Pour" ("userId", "domain", "createdAt");
 
 CREATE INDEX "idx_ReelItem_clipId" ON "ReelItem" ("clipId");
 

@@ -358,11 +358,11 @@ const SORT_COLUMNS: Record<MediaQuery["sort"], string> = {
      * it is still far inside 64 bits.
      */
     /**
-     * Where the item stands in the viewer's pour of `:pourDay` (§14j): the array index in the
+     * Where the item stands in the viewer's pour `:pourId` (§14j): the array index in the
      * stored JSON. A handful of rows, read for a set of thirty.
      */
-    pour: `(SELECT j."key" FROM "DailyPour" p, json_each(p."itemsJson") j
-             WHERE p."userId" = :userId AND p."day" = :pourDay
+    pour: `(SELECT j."key" FROM "Pour" p, json_each(p."itemsJson") j
+             WHERE p."userId" = :userId AND p."id" = :pourId
                AND json_extract(j."value", '$.mediaId') = m."id")`,
     fresh: `((CASE WHEN ${NEVER_OPENED} THEN 2
                    WHEN um."lastViewedAt" >= datetime('now', '-60 days') THEN 0
@@ -1061,19 +1061,18 @@ const buildFilters = (
     }
 
     /**
-     * The viewer's pour of a day (§14j). Every room's pour of that day is read, and the room's
-     * libraries -- the only roots this request reaches -- leave the room's own.
+     * One of the viewer's pours (§14j). Somebody else's id matches nothing.
      */
     if (query.pour !== undefined) {
         where.push(
             `m."id" IN (SELECT json_extract(j."value", '$.mediaId')
-                          FROM "DailyPour" p, json_each(p."itemsJson") j
-                         WHERE p."userId" = :userId AND p."day" = :pourDay)`
+                          FROM "Pour" p, json_each(p."itemsJson") j
+                         WHERE p."userId" = :userId AND p."id" = :pourId)`
         );
-        params.pourDay = query.pour;
+        params.pourId = query.pour;
     } else if (query.sort === "pour") {
         // Ordered by a pour without one: every row ties, and the order is the tiebreak's.
-        params.pourDay = null;
+        params.pourId = null;
     }
 
     // The viewer's history too (§14j). Never viewed counts as not seen.

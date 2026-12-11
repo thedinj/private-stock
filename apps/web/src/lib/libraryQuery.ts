@@ -124,7 +124,7 @@ export interface LibraryView {
     watched: WatchedFilter | null;
     /** Not seen for at least this many days, never-viewed included (§14j), or null. */
     notSeenFor: number | null;
-    /** The viewer's pour of this day (§14j), or null. */
+    /** One of the viewer's pours (§14j), by id, or null. */
     pour: string | null;
     /**
      * The viewer's review passes an item must have been through, and must not have been through
@@ -318,15 +318,6 @@ export const WATCHED_LABELS: Record<WatchedFilter, string> = {
     started: "Started, not finished",
 };
 
-/** A pour's day as words: "Thursday 10 December". Read as a calendar day, whatever the zone. */
-export const pourDayLabel = (day: string): string =>
-    new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        timeZone: "UTC",
-    });
-
 /** The filter panel's choices for "Not seen for", in days, with their short labels. */
 export const NOT_SEEN_FOR_CHOICES: readonly number[] = [30, 60, 180, 365];
 export const NOT_SEEN_FOR_SHORT: Record<number, string> = {
@@ -344,7 +335,7 @@ export const notSeenForLabel = (days: number): string =>
           ? `Not seen for ${days / 30} months`
           : `Not seen for ${days} day${days === 1 ? "" : "s"}`;
 const NOT_SEEN_FOR = mediaQuerySchema.shape.notSeenFor.unwrap();
-const POUR_DAY = mediaQuerySchema.shape.pour.unwrap();
+const POUR_ID = mediaQuerySchema.shape.pour.unwrap();
 
 export const DEFAULT_VIEW: LibraryView = {
     root: null,
@@ -453,7 +444,7 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         unrated: params.get("unrated") === "1",
         watched: watchedFilterSchema.safeParse(params.get("watched")).data ?? null,
         notSeenFor: NOT_SEEN_FOR.safeParse(params.get("notSeenFor")).data ?? null,
-        pour: POUR_DAY.safeParse(params.get("pour")).data ?? null,
+        pour: POUR_ID.safeParse(params.get("pour")).data ?? null,
         // A pass on both lists is a contradiction a hand edit can make; "not yet" wins, since
         // it is the backlog's side and the one that shows more.
         reviewedFor: idList(params.get("reviewedFor")).filter(

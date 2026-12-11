@@ -37,7 +37,7 @@ export const mediaSortSchema = z.enum([
      */
     "fresh",
     /**
-     * The order a day's pour was poured in (§14j). Only with `pour`; without one there is nothing
+     * The order a pour was poured in (§14j). Only with `pour`; without one there is nothing
      * to order by, and the service falls back to date added.
      */
     "pour",
@@ -239,12 +239,13 @@ export const mediaQuerySchema = z.object({
      */
     notSeenFor: z.coerce.number().int().min(1).max(3650).optional(),
     /**
-     * Only what the viewer's pour of this day holds (§14j), `YYYY-MM-DD`. A pour is the viewer's
-     * own, like `watched`: in somebody else's shared filter it is still the viewer's pour.
+     * Only what this pour of the viewer's holds (§14j), by id. A pour is the viewer's own: in
+     * somebody else's shared filter it matches nothing. A day, which named a pour until
+     * 2026-12-11, still parses -- a saved filter may hold one -- and matches nothing either.
      */
     pour: z
         .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .regex(/^[0-9a-f-]{10,36}$/)
         .optional(),
     /**
      * Review pass ids the item has been through, ANDed (§14d "Reviewing recordings for a reel").

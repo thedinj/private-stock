@@ -4,14 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Box, Button, Group, Text } from "@mantine/core";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { PourItem, PourReason, PourResponse } from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { openFullScreenMode } from "@/lib/fullScreenEntry";
-import { DEFAULT_VIEW, pourDayLabel, type LibraryView } from "@/lib/libraryQuery";
+import { DEFAULT_VIEW, type LibraryView } from "@/lib/libraryQuery";
 import { usePlayFromTop } from "@/lib/playFromTop";
 import { rememberShelf } from "@/lib/returnTo";
 import { TASTING_PATH } from "@/lib/showcase/set";
@@ -81,53 +81,114 @@ const runningTime = (items: PourItem[]): string | null => {
 };
 
 /** The pour as a library view: its items, in the order poured (§14j). */
-const pourView = (day: string): LibraryView => ({
+const pourView = (id: string): LibraryView => ({
     ...DEFAULT_VIEW,
     kind: "video",
-    pour: day,
+    pour: id,
     sort: "pour",
 });
 
+/** "Thursday 10 December, 21:40", in the browser's own clock. */
+const pouredLabel = (pouredAt: string): string => {
+    const at = new Date(pouredAt);
+    const day = at.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+
+    return `${day}, ${at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+};
+
 /**
- * Tonight's pour, on the room (§14j): an evening's worth of videos dealt once a day in sections,
- * each a different way into the library and ticked with its lens. The day switcher goes back
- * through the last month's.
+ * The pour, on the room (§14j): an evening's worth of videos dealt when somebody asks, in
+ * sections, each a different way into the library and ticked with its lens. Until one is asked
+ * for it is a single line, so it costs little to somebody who never does.
  *
- * Chosen from a round of mockups (2026-12-10, "A · On the room"), and under the jumbotron since
- * 2026-12-11. Taste it and Screen it play it in order; Open the pour shows it in the grid.
- * What the evening has reached -- viewed, tasted or rated since -- fades, so the strip reads as
- * how far through you are.
+ * Chosen from a round of mockups (2026-12-10, "A · On the room"), under the jumbotron and asked
+ * for rather than dealt since 2026-12-11. Taste it and Screen it play it in order; Open the pour
+ * shows it in the grid; Pour another deals a fresh one, and the arrows go back through the
+ * earlier ones. What the evening has reached -- viewed, tasted or rated since -- fades, so the
+ * strip reads as how far through you are.
  */
-export const PourCard: React.FC<{ tonight: PourResponse }> = ({ tonight }) => {
+export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
     const router = useRouter();
-    /** The day on the switcher; null for tonight's. */
-    const [shownDay, setShownDay] = useState<string | null>(null);
-    const { data: past } = useQuery({
-        queryKey: queryKeys.pour.day(shownDay),
-        queryFn: () => api<PourResponse>(`/api/pour?day=${shownDay}`),
-        enabled: shownDay !== null,
+    const queryClient = useQueryClient();
+    /** The pour the arrows chose; null for this evening's latest, or the line. */
+    const [shownId, setShownId] = useState<string | null>(null);
+    const { data: chosen, isFetching: choosing } = useQuery({
+        queryKey: queryKeys.pour.of(shownId),
+        queryFn: () => api<PourResponse>(`/api/pour?id=${shownId}`),
+        enabled: shownId !== null,
         placeholderData: keepPreviousData,
         staleTime: 60_000,
     });
-    const pour = shownDay !== null && past ? past : tonight;
-    const isTonight = pour.day === pour.today;
-    const at = tonight.days.indexOf(pour.day);
-    const earlier = at >= 0 ? (tonight.days[at + 1] ?? null) : null;
-    const later = at > 0 ? tonight.days[at - 1] : null;
-    const goTo = (day: string | null) => setShownDay(day === tonight.today ? null : day);
-
+    const pouring = useMutation({
+        mutationFn: () => api<PourResponse>("/api/pour", { method: "POST" }),
+        onSuccess: async (poured) => {
+            // A read begun before this would otherwise land after it and put the old one back.
+            await queryClient.cancelQueries({ queryKey: queryKeys.pour.all() });
+            queryClient.setQueryData(queryKeys.pour.of(null), poured);
+            setShownId(null);
+        },
+    });
     const playFromTop = usePlayFromTop();
+
+    const pour = (shownId !== null ? chosen?.pour : null) ?? room.pour;
+    const pourButton = (
+        <Button
+            variant="default"
+            size="md"
+            loading={pouring.isPending}
+            onClick={() => pouring.mutate()}
+        >
+            {room.pour ? "Pour another" : "Pour an evening"}
+        </Button>
+    );
+    const failed = pouring.isError && (
+        <Text size="sm" c="red" role="alert">
+            {pouring.error.message}
+        </Text>
+    );
+
+    if (!pour) {
+        const last = room.pours[0];
+
+        return (
+            <Group component="section" gap="sm" aria-label="The pour">
+                {pourButton}
+                {last && (
+                    <Button
+                        variant="subtle"
+                        color="gray"
+                        size="md"
+                        loading={shownId !== null && choosing}
+                        onClick={() => setShownId(last.id)}
+                    >
+                        Earlier pours
+                    </Button>
+                )}
+                {failed}
+            </Group>
+        );
+    }
+
+    const at = room.pours.findIndex((stop) => stop.id === pour.id);
+    const earlier = at >= 0 ? (room.pours[at + 1]?.id ?? null) : null;
+    const later = at > 0 ? room.pours[at - 1].id : null;
+    const goTo = (id: string | null) => {
+        // What it said was about pressing it here.
+        pouring.reset();
+        setShownId(id === room.pour?.id ? null : id);
+    };
+
     const present = pour.items.filter((entry) => entry.item !== null);
     const touched = present.filter((entry) => entry.touched).length;
     const time = runningTime(present);
-    const view = pourView(pour.day);
+    const view = pourView(pour.id);
     const tiles = present.flatMap((entry) => (entry.item ? [entry.item] : []));
 
     const taste = () => {
         forgetTastingPosition();
         openFullScreenMode(
             TASTING_PATH,
-            new URLSearchParams({ kind: "video", pour: pour.day, sort: "pour" }),
+            new URLSearchParams({ kind: "video", pour: pour.id, sort: "pour" }),
             (href) => router.push(href)
         );
     };
@@ -143,24 +204,24 @@ export const PourCard: React.FC<{ tonight: PourResponse }> = ({ tonight }) => {
                             size="compact-sm"
                             disabled={earlier === null}
                             onClick={() => goTo(earlier)}
-                            aria-label="The pour the day before"
+                            aria-label="The pour before"
                         >
                             ‹
                         </Button>
-                        <Text className={classes.eyebrow}>{pourDayLabel(pour.day)}</Text>
+                        <Text className={classes.eyebrow}>{pouredLabel(pour.pouredAt)}</Text>
                         <Button
                             variant="subtle"
                             color="gray"
                             size="compact-sm"
                             disabled={later === null}
                             onClick={() => goTo(later)}
-                            aria-label="The pour the day after"
+                            aria-label="The pour after"
                         >
                             ›
                         </Button>
                     </Group>
                     <h2 id="pour-title" className={classes.title}>
-                        {isTonight ? "Tonight’s pour" : "An earlier pour"}
+                        {pour.tonight ? "Tonight’s pour" : "An earlier pour"}
                     </h2>
                     <Text size="sm" c="dimmed">
                         {[
@@ -186,15 +247,28 @@ export const PourCard: React.FC<{ tonight: PourResponse }> = ({ tonight }) => {
                     </Button>
                     <Button
                         component={Link}
-                        href={`/?pour=${pour.day}&sort=pour&view=grid`}
+                        href={`/?pour=${pour.id}&sort=pour&view=grid`}
                         variant="subtle"
                         color="gray"
                         size="md"
                     >
                         Open the pour
                     </Button>
+                    {pourButton}
+                    {/* Looking back, with nothing poured this evening: back to the line. */}
+                    {room.pour === null && (
+                        <Button
+                            variant="subtle"
+                            color="gray"
+                            size="md"
+                            onClick={() => setShownId(null)}
+                        >
+                            Put it away
+                        </Button>
+                    )}
                 </Group>
             </div>
+            {failed}
 
             <div className={classes.strip}>
                 {present.map((entry) =>

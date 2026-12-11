@@ -16,7 +16,6 @@ import {
     effectiveDirection,
     effectiveSort,
     notSeenForLabel,
-    pourDayLabel,
     type LibraryView,
 } from "./libraryQuery";
 import { DIRECTION_LABELS, SORT_LABELS } from "./sortWords";
@@ -72,7 +71,7 @@ const searchTerms = (view: LibraryView, names: SummaryNames): string[] => {
     if (view.unrated) terms.push("Unrated");
     if (view.watched) terms.push(WATCHED_LABELS[view.watched]);
     if (view.notSeenFor !== null) terms.push(notSeenForLabel(view.notSeenFor));
-    if (view.pour !== null) terms.push(`The pour of ${pourDayLabel(view.pour)}`);
+    if (view.pour !== null) terms.push("A pour");
     terms.push(...view.reviewedFor.map((id) => describeReviewFilter(id, true, names)));
     terms.push(...view.notReviewedFor.map((id) => describeReviewFilter(id, false, names)));
     if (view.minRating !== null || view.maxRating !== null) {

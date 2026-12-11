@@ -4,12 +4,12 @@ import { POUR_SIZE } from "@private-stock/core";
 
 vi.mock("@private-stock/db", () => ({}));
 
-const { compose, pourSeed, todayIn } = await import("./pourService");
+const { compose, dealtBefore, eveningIn, pourSeed } = await import("./pourService");
 
 const ids = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`);
 
-describe("the daily pour (§14j)", () => {
+describe("the pour (§14j)", () => {
     const lenses = (over: Partial<Record<string, string[]>> = {}) => [
         { reason: "look" as const, ids: over.look ?? [], likeId: "liked" },
         {
@@ -70,7 +70,7 @@ describe("the daily pour (§14j)", () => {
         expect(poured.filter((entry) => entry.reason === "chance")).toHaveLength(21);
     });
 
-    it("orders the sections by the day's draw", () => {
+    it("orders the sections by the pour's draw", () => {
         const sections = (draws: number[]) => {
             let i = 0;
 
@@ -85,20 +85,35 @@ describe("the daily pour (§14j)", () => {
         expect(sections([0.9, 0.2, 0.3])).toEqual(["n", "c", "k"]);
     });
 
-    it("deals the same for a day, and anew the next", () => {
-        expect(pourSeed("u", "cellar", "2026-12-10")).toBe(pourSeed("u", "cellar", "2026-12-10"));
-        expect(pourSeed("u", "cellar", "2026-12-10")).not.toBe(
-            pourSeed("u", "cellar", "2026-12-11")
-        );
-        expect(pourSeed("u", "cellar", "2026-12-10")).not.toBe(
-            pourSeed("u", "family", "2026-12-10")
-        );
+    it("leaves out what this evening has poured, and makes up the shortfall", () => {
+        const before = dealtBefore([
+            { mediaId: "k0", reason: "look", likeId: "liked", seenAt: null },
+            { mediaId: "n0", reason: "neverOpened", seenAt: null },
+            { mediaId: "p0", reason: "performer", tagId: "t", seenAt: null },
+        ]);
+        const never = ids("n", 40);
+        const poured = compose(
+            lenses({ look: ids("k", 3), performer: ["p0"], never }),
+            [{ reason: "neverOpened", ids: never }],
+            () => 0.5,
+            before.mediaIds
+        ).map((entry) => entry.mediaId);
+
+        expect(poured).toHaveLength(POUR_SIZE);
+        expect(poured.filter((id) => before.mediaIds.has(id))).toEqual([]);
+        expect([...before.likeIds, ...before.tagIds]).toEqual(["liked", "t"]);
     });
 
-    it("keeps the household's day, not the server's", () => {
-        const late = new Date("2026-12-11T03:00:00Z");
+    it("draws differently for each pour", () => {
+        expect(pourSeed("a")).not.toBe(pourSeed("b"));
+    });
 
-        expect(todayIn("UTC", late)).toBe("2026-12-11");
-        expect(todayIn("America/New_York", late)).toBe("2026-12-10");
+    it("keeps the household's evening, which runs past midnight", () => {
+        const at = new Date("2026-12-11T07:00:00Z");
+
+        expect(eveningIn("UTC", at)).toBe("2026-12-11");
+        // Two in the morning in New York: still the tenth's evening. Five is the next.
+        expect(eveningIn("America/New_York", at)).toBe("2026-12-10");
+        expect(eveningIn("America/New_York", new Date("2026-12-11T10:00:00Z"))).toBe("2026-12-11");
     });
 });
