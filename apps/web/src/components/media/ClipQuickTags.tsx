@@ -109,7 +109,7 @@ export const ClipQuickTags: React.FC<ClipQuickTagsProps> = ({ clip }) => {
                 kind={destination.kind}
                 scope={destination.scope}
                 value={[]}
-                exclude={here}
+                present={here}
                 placeholder="Add a tag, Enter to save"
                 onChange={(next) =>
                     next.forEach((name) => adders.current.get(destinationKey(destination))?.(name))

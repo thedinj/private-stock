@@ -88,7 +88,7 @@ const ClipTagField: React.FC<FieldProps> = ({ clip, destination }) => {
                     kind={kind}
                     scope={scope}
                     value={[]}
-                    exclude={chips.map((chip) => chip.name)}
+                    present={chips.map((chip) => chip.name)}
                     placeholder={scope === "public" ? `Add ${plural}…` : `Add private ${plural}…`}
                     onChange={(next) => next.forEach(add)}
                     searchValue={search}

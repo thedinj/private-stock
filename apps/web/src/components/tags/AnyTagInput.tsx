@@ -9,6 +9,7 @@ import { normalizeName, type Tag, type TagScope } from "@private-stock/core";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 
+import { AlreadyAdded } from "./AlreadyAdded";
 import { TagKindGlyph } from "./TagKindGlyph";
 import classes from "./TagNameInput.module.scss";
 
@@ -30,6 +31,9 @@ import classes from "./TagNameInput.module.scss";
  * is, so where nothing answers to it the list offers it once per kind, as `TagNameInput` offers
  * "Add …" in its own.
  *
+ * **What the item already has is listed and says so** (`AlreadyAdded`). Left out, a name already
+ * on it looked like one the library did not know.
+ *
  * Close spellings (`near`) are shown only when no box has a real match: "did you mean" is for when
  * there is nothing better, not a second list under every answer.
  */
@@ -42,7 +46,7 @@ export interface AnyTagChoice {
 }
 
 interface AnyTagInputProps {
-    /** Already on the item, by `choiceKey`: left out of the matches. */
+    /** Already on the item, by `choiceKey`: marked in the matches. */
     present: ReadonlySet<string>;
     onChoose: (choice: AnyTagChoice) => void;
     /** Enter with nothing typed. */
@@ -87,15 +91,9 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
     const groups = useMemo(() => {
         if (typed === "" || !data) return [];
 
-        const matched = data.groups.map((group) => ({
-            ...group,
-            tags: group.tags.filter(
-                (tag) => !present.has(choiceKey(group.kind, group.scope, tag.name))
-            ),
-        }));
-        const real = matched.some((group) => !group.near && group.tags.length > 0);
+        const real = data.groups.some((group) => !group.near && group.tags.length > 0);
 
-        return matched
+        return data.groups
             .filter((group) => group.tags.length > 0 && (!group.near || !real))
             .map((group) => ({
                 title: group.near
@@ -105,7 +103,7 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                 scope: group.scope,
                 tags: group.tags,
             }));
-    }, [data, present, typed]);
+    }, [data, typed]);
 
     /** "New …" once per kind, where nothing in any box already answers to the name. */
     const coined = useMemo(() => {
@@ -195,6 +193,8 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                         {groups.map((group) => {
                             const withPictures =
                                 group.kind === "performer" || group.tags.some((tag) => tag.picture);
+                            const isOn = (tag: Tag) =>
+                                present.has(choiceKey(group.kind, group.scope, tag.name));
 
                             return (
                                 <Combobox.Group
@@ -214,7 +214,11 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                                                 {withPictures &&
                                                     picture(group.kind, tag.picture?.smallUrl)}
                                                 <Stack gap={0} miw={0} style={{ flex: 1 }}>
-                                                    <Text size="sm" truncate>
+                                                    <Text
+                                                        size="sm"
+                                                        truncate
+                                                        c={isOn(tag) ? "dimmed" : undefined}
+                                                    >
                                                         {tag.name}
                                                     </Text>
                                                     {(tag.aliases ?? []).length > 0 && (
@@ -223,9 +227,17 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                                                         </Text>
                                                     )}
                                                 </Stack>
-                                                <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                                                    {(tag.mediaCount ?? 0).toLocaleString()}
-                                                </Text>
+                                                {isOn(tag) ? (
+                                                    <AlreadyAdded />
+                                                ) : (
+                                                    <Text
+                                                        size="xs"
+                                                        c="dimmed"
+                                                        style={{ flex: "none" }}
+                                                    >
+                                                        {(tag.mediaCount ?? 0).toLocaleString()}
+                                                    </Text>
+                                                )}
                                             </Group>
                                         </Combobox.Option>
                                     ))}

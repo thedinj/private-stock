@@ -111,14 +111,16 @@ export const QuickTag: React.FC<QuickTagProps> = ({
     );
 
     const add = ({ kind, scope, name }: AnyTagChoice) => {
+        // Already on it: nothing is sent, and "Tagged" would say otherwise.
         const had = present.has(choiceKey(kind, scope, name));
+        const said = had ? "Already tagged" : "Tagged";
 
         writerFor(kind, scope).add(name);
         saveLastTag(kind, scope, userId, name);
         if (!had) onAdded?.({ kind, scope, name });
         onSaid(
             "saved",
-            `Tagged ${name} (${scope === "private" ? "private " : ""}${facetLabel(kind).toLowerCase()})`
+            `${said} ${name} (${scope === "private" ? "private " : ""}${facetLabel(kind).toLowerCase()})`
         );
         onClose();
     };
@@ -174,7 +176,7 @@ export const QuickTag: React.FC<QuickTagProps> = ({
                             kind={box.kind}
                             scope={box.scope}
                             value={[]}
-                            exclude={writers[field].chips.map((chip) => chip.name)}
+                            present={writers[field].chips.map((chip) => chip.name)}
                             placeholder={
                                 box.scope === "private"
                                     ? `Add a private ${facetLabel(box.kind).toLowerCase()}…`

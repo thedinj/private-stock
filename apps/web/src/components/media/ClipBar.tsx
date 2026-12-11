@@ -139,7 +139,7 @@ const PendingTagBox: React.FC<{
                 label={title}
                 value={names}
                 onChange={onNames}
-                exclude={names}
+                present={names}
                 placeholder={names.length === 0 ? hint : undefined}
                 searchValue={typed}
                 onSearchChange={setTyped}

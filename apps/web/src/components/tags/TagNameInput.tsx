@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/api/AuthProvider";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
 import { readLastTag, saveLastTag } from "@/lib/lastTag";
 
+import { AlreadyAdded } from "./AlreadyAdded";
 import { TagKindGlyph } from "./TagKindGlyph";
 import classes from "./TagNameInput.module.scss";
 
@@ -67,12 +68,14 @@ interface TagNameInputProps extends Omit<TagsInputProps, "data" | "renderOption"
     /** Which of the two systems the name resolves in (§6). */
     scope: TagScope;
     /**
-     * Names to leave out of the suggestions, for a box whose chips are drawn outside it.
+     * Names already on whatever is being tagged: their rows say so (`AlreadyAdded`).
      *
-     * `TagsInput` hides what is in its own `value`; the item page keeps its chips elsewhere and
-     * the box empty, so without this it offered the tags the item already has.
+     * They used to be left out of the list, and a performer already on the item then looked like
+     * one the library had never heard of. Choosing one adds nothing. (A box that keeps its chips
+     * in its own `value` still leaves them out -- `TagsInput` does that -- but there the chip is
+     * in the box being typed in.)
      */
-    exclude?: string[];
+    present?: string[];
     /**
      * Called when a name the vocabulary already has is added -- picked from the list, or typed
      * in full and entered -- with that tag's own name (an alias resolves to it). Not called for a
@@ -115,7 +118,7 @@ const liftAboveKeyboard = (box: HTMLElement | null): void => {
 export const TagNameInput: React.FC<TagNameInputProps> = ({
     kind,
     scope,
-    exclude,
+    present,
     onPick,
     onFocus,
     onChange,
@@ -185,7 +188,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
             </span>
         );
 
-    const excluded = useMemo(() => new Set((exclude ?? []).map(normalizeName)), [exclude]);
+    const already = useMemo(() => new Set((present ?? []).map(normalizeName)), [present]);
 
     /**
      * A row saying a new name will be coined, when nothing already answers to it.
@@ -198,7 +201,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
     const typedName = normalizeName(typed);
     const offering =
         typedName !== "" &&
-        !excluded.has(typedName) &&
+        !already.has(typedName) &&
         !names.some((name) =>
             [name, ...(aliases.get(name) ?? [])].some(
                 (candidate) => normalizeName(candidate) === typedName
@@ -240,9 +243,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                 .map((option) => [option.value, option])
         );
         const offer = offering ? items.get(offering) : undefined;
-        const shown = names
-            .filter((name) => !excluded.has(normalizeName(name)))
-            .flatMap((name) => items.get(name) ?? []);
+        const shown = names.flatMap((name) => items.get(name) ?? []);
 
         if (!near && shown.length > 0) return shown.slice(0, limit);
 
@@ -307,12 +308,13 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
 
                 const aka = aliases.get(option.value) ?? [];
                 const picture = pictures.get(option.value);
+                const isOn = already.has(normalizeName(option.value));
 
                 return (
                     <Group justify="space-between" gap="sm" w="100%" miw={0} wrap="nowrap">
                         {slot(picture)}
                         <Stack gap={0} miw={0} style={{ flex: 1 }}>
-                            <Text size="sm" truncate>
+                            <Text size="sm" truncate c={isOn ? "dimmed" : undefined}>
                                 {option.value}
                             </Text>
                             {aka.length > 0 && (
@@ -321,9 +323,13 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                                 </Text>
                             )}
                         </Stack>
-                        <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                            {(counts.get(option.value) ?? 0).toLocaleString()}
-                        </Text>
+                        {isOn ? (
+                            <AlreadyAdded />
+                        ) : (
+                            <Text size="xs" c="dimmed" style={{ flex: "none" }}>
+                                {(counts.get(option.value) ?? 0).toLocaleString()}
+                            </Text>
+                        )}
                     </Group>
                 );
             }}

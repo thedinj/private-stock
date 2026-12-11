@@ -37,7 +37,7 @@ const ClipFacetBox: React.FC<ClipFacetBoxProps> = ({ clipId, mediaId, kind, scop
                 kind={kind}
                 scope={scope}
                 value={[]}
-                exclude={chips.map((chip) => chip.name)}
+                present={chips.map((chip) => chip.name)}
                 placeholder={scope === "public" ? `Add ${plural}…` : `Add private ${plural}…`}
                 onChange={(next) => next.forEach(add)}
                 error={error ?? undefined}

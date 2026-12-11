@@ -10519,6 +10519,13 @@ start, a glued spelling of four letters or more, and a near spelling still do. A
 nobody can add to stops describing the library within a week, so coining a name that is a
 _prefix of an existing one_ has to keep working.
 
+**A suggestion already on the item is listed and marked** "✓ Already added" in place of its count
+(2026-12-11), in this box and in the any-tag box (§14 "Hotkeys"). They used to be left out, so
+typing a performer the item had showed nothing, or only other people -- which reads as "the library
+does not know that name". Choosing one changes nothing, and over the picture it says "Already
+tagged". Enter in the any-tag box still takes the best match even when it is one of these: skipping
+to the next would tag Annabel for somebody who typed Anna.
+
 **`=` in an empty box brings back the last name** entered in a box of its kind (2026-12-07), typed
 out for Enter to add: the same person or keyword across a run of items. Each facet keeps its own,
 shared and private keywords apart, in the browser (`lib/lastTag.ts`) -- per room and per account,
