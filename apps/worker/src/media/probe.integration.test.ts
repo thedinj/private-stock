@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
@@ -156,28 +156,42 @@ describe("probeFile timing facts for editor export", () => {
 });
 
 describe("the frame size the way up a player shows it (§14h)", () => {
-    /** A coded 64x48 landscape frame carrying a display rotation, as a phone writes one. */
-    const turned = async (name: string, rotation: string): Promise<string> => {
-        const coded = await encode(`coded-${name}`, "testsrc=size=64x48:rate=5");
-        const file = path.join(workDir, name);
+    /** The 3x3 transform in an MP4 track header: 16.16 fixed point, the last column 2.30. */
+    const displayMatrix = (degrees: number): Buffer => {
+        const cos = Math.round(Math.cos((degrees * Math.PI) / 180));
+        const sin = Math.round(Math.sin((degrees * Math.PI) / 180));
+        const matrix = Buffer.alloc(36);
 
-        await execFileAsync(await resolveFfmpeg(), [
-            "-v",
-            "error",
-            "-display_rotation",
-            rotation,
-            "-i",
-            coded,
-            "-c",
-            "copy",
-            file,
-        ]);
+        [cos, sin, 0, -sin, cos, 0, 0, 0].forEach((value, index) =>
+            matrix.writeInt32BE(value * 0x10000, index * 4)
+        );
+        matrix.writeInt32BE(0x40000000, 32);
+
+        return matrix;
+    };
+
+    /**
+     * A coded 64x48 landscape frame carrying a display rotation, as a phone writes one.
+     *
+     * Written into the track header by hand because no ffmpeg option does it everywhere:
+     * `-display_rotation` arrived in 6.0 and the image ships 5.1, whose `rotate` tag later
+     * versions dropped.
+     */
+    const turned = async (name: string, degrees: number): Promise<string> => {
+        const file = await encode(name, "testsrc=size=64x48:rate=5");
+        const bytes = await readFile(file);
+        // Past the track header's type, because the movie header carries a matrix of its own.
+        const at = bytes.indexOf(displayMatrix(0), bytes.indexOf("tkhd"));
+
+        expect(at).toBeGreaterThan(0);
+        displayMatrix(degrees).copy(bytes, at);
+        await writeFile(file, bytes);
 
         return file;
     };
 
     it("files a quarter-turned frame as upright, either way round", async () => {
-        for (const rotation of ["90", "-90"]) {
+        for (const rotation of [90, -90]) {
             const file = await turned(`quarter${rotation}.mp4`, rotation);
             const probe = await probeFile(file);
 
@@ -187,7 +201,7 @@ describe("the frame size the way up a player shows it (§14h)", () => {
     });
 
     it("leaves a half-turned frame as coded", async () => {
-        const probe = await probeFile(await turned("half.mp4", "180"));
+        const probe = await probeFile(await turned("half.mp4", 180));
 
         expect([probe.width, probe.height]).toEqual([64, 48]);
     });
