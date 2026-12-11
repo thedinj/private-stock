@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Box, Modal } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
 
 import type { MediaTag, TagScope } from "@private-stock/core";
 
@@ -58,9 +57,6 @@ const savedIn = (tags: MediaTag[], kind: string, scope: TagScope): MediaTag[] =>
 
 export const QuickTag: React.FC<QuickTagProps> = ({ mediaId, tags, field, onClose, onSaid }) => {
     const userId = useAuth().user?.id ?? "";
-    /** A phone's screen: the dialogue takes all of it, the box at the top and the list below. */
-    const narrow = useMediaQuery("(max-width: 48em)") ?? false;
-
     // A phone's Back closes it, rather than leaving the item under it (§14).
     useCloseOnBack(field !== null, onClose);
 
@@ -133,7 +129,6 @@ export const QuickTag: React.FC<QuickTagProps> = ({ mediaId, tags, field, onClos
             onClose={onClose}
             title={title}
             size="lg"
-            fullScreen={narrow}
             // Over the stage and under nothing: the picture stays in view either side of it.
             yOffset="8dvh"
         >

@@ -1897,9 +1897,12 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
 
             <ViewerKeysHelp opened={helpOpen} onClose={closeHelp} />
 
-            {/* Keyed by the item: what is typed, and the writes' queues, are this one's. */}
+            {/* Keyed by the item: what is typed, and the writes' queues, are this one's. The name in
+                the key is needed: the trash dialogue below is a sibling keyed by the same item, and
+                under one key React lost track of this box and left it on the screen, open and
+                deaf to its own X. */}
             <QuickTag
-                key={data.id}
+                key={`quickTag:${data.id}`}
                 mediaId={data.id}
                 tags={data.tags}
                 field={quickField}
@@ -1932,7 +1935,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                 page survives stepping to the next one and the ticks belong to this one. */}
             {trashable === "allowed" && (
                 <TrashConfirm
-                    key={data.id}
+                    key={`trash:${data.id}`}
                     opened={trashOpen}
                     onClose={trashDialog.close}
                     mediaId={data.id}
