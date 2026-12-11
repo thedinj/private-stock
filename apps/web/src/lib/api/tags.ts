@@ -22,6 +22,7 @@ import type {
     TagPicture,
     TagProfile,
     TagScope,
+    TagSearchAllResponse,
     TagSearchResponse,
     VocabularyResponse,
     Tag,
@@ -128,6 +129,22 @@ export const useTagSearch = (kind: string, scope: TagScope, typed: string, enabl
         enabled: enabled && typed !== "",
         placeholderData: keepPreviousData,
         // A name coined in another tab or by somebody else has nothing to invalidate here.
+        staleTime: 0,
+    });
+
+/**
+ * What was typed, searched in every tag box at once, for the any-tag box (§14 "Hotkeys", `e`).
+ * Debounced and cancelled as one box's search is (`useTagSearch`).
+ */
+export const useTagSearchAll = (typed: string, enabled: boolean) =>
+    useQuery({
+        queryKey: queryKeys.tags.searchAll(typed),
+        queryFn: ({ signal }) =>
+            api<TagSearchAllResponse>(`/api/tags/search?q=${encodeURIComponent(typed)}`, {
+                signal,
+            }),
+        enabled: enabled && typed !== "",
+        placeholderData: keepPreviousData,
         staleTime: 0,
     });
 

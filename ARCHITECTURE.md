@@ -9235,8 +9235,22 @@ free.
 | Through the set  | `n` next · `p` previous                                                                                                                                                                                                               |
 | Marking a clip   | `[` in · `]` out, and the clip bar's Name field takes the keys (§14d)                                                                                                                                                                 |
 | Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating (the same number again clears it) · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                 |
-| Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · shift `t` the private keyword box · `r` the note · `Esc` leaves a field                                                                                            |
+| Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · shift `t` the private keyword box · `r` the note · `e` any tag, of any kind · `Esc` leaves a field                                                                 |
 | Anywhere         | `/` search · `?` these keys · shift `s` Private screening (§14h) · `Esc`, with nothing else to leave, back to where you came from                                                                                                     |
+
+**Tagging without leaving the picture** (2026-12-10). The boxes `w` `o` `t` and shift `t` jump to
+are under the stage, which a full screen does not draw, so there the keys used to leave full screen
+first. Now, in full screen, they open that box over the picture instead (`QuickTag`): the film
+pauses (a picture's hold stops) while it is up and carries on when it closes; **Enter adds the name
+and closes it**, and Enter on the empty box closes it too -- one name per opening, the key again for
+another. Esc closes it as well, in one press (the box takes it from the suggestion list, which otherwise kept it), though on a full screen the browser also takes that press to leave it.
+`r` still leaves for the note. **`e` opens one box for any kind**, full screen or not (`AnyTagInput`,
+`GET /api/tags/search`): what is typed is searched in every box at once -- performers, sources,
+keywords, your private keywords -- each answered by the server's rule exactly as that box would,
+in one trip to a reader, and shown under the box it is in. The best match is chosen for Enter only
+once the list answers what is in the box, so a fast Enter never adds the match for a prefix, and a new name is never chosen for Enter -- coining one is an arrow and Enter, or a click. A name
+nothing answers to is offered once per kind ("Add "x" as a performer"), since a name alone cannot
+say what it is; close spellings appear only when no box has a real match. The stage bar's "⋯" menu has **Tag…** with `e` beside it: the way in without a keyboard, and the one place on a full screen that names the key.
 
 **One map, every full screen** (2026-12-06). The tasting (§14g) and the showcase (§14f) had grown
 keys of their own that meant other things in the viewer: arrows stepped, the number row rated, `o`

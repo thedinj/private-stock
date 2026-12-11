@@ -12,6 +12,7 @@ import {
     Center,
     Group,
     Loader,
+    Kbd,
     Menu,
     Popover,
     SegmentedControl,
@@ -54,6 +55,8 @@ import { RatingControl } from "@/components/RatingControl";
 import { TagEditor } from "@/components/TagEditor";
 import { TranscodeNotice } from "@/components/TranscodeNotice";
 import { TrashConfirm } from "@/components/TrashConfirm";
+import { QuickTag, type QuickTagField } from "@/components/media/QuickTag";
+import { TagKindGlyph } from "@/components/tags/TagKindGlyph";
 import { StillStage } from "@/components/media/StillStage";
 import { ViewerKeysHelp } from "@/components/media/ViewerKeysHelp";
 import { VideoPlayer } from "@/components/VideoPlayer";
@@ -91,7 +94,13 @@ import { useCast } from "@/lib/cast/CastProvider";
 import { useCastItem } from "@/lib/cast/useCastItem";
 import { parseAtParam, resumeTarget, visitPosition } from "@/lib/resumePoint";
 import { isTypingTarget } from "@/lib/typingTarget";
-import { fieldForPress, keyPress, type ViewerField } from "@/lib/viewerKeys";
+import {
+    actionKeys,
+    fieldForPress,
+    keyPress,
+    stageAction,
+    type ViewerField,
+} from "@/lib/viewerKeys";
 import { useSpillLight } from "@/lib/useSpillLight";
 import { useWarmIntent } from "@/lib/warmMonitor";
 import { useStageFlash } from "@/lib/stage/useStageFlash";
@@ -282,7 +291,27 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
      */
     const [neighbourhoodFrom, setNeighbourhoodFrom] = useState<NeighbourhoodCentre | null>(null);
     const resumeAfterNeighbourhood = useRef(false);
-    const overlayOpen = lightboxOpen || whoIsThisOpen || neighbourhoodFrom !== null;
+    /**
+     * The tag box over the picture (§14 "Hotkeys", `QuickTag`): which one is open, and whether the
+     * film was playing when it opened, so closing it carries on. It takes the keys while it is up.
+     */
+    const [quickField, setQuickField] = useState<QuickTagField | null>(null);
+    const resumeAfterQuickTag = useRef(false);
+    const overlayOpen =
+        lightboxOpen || whoIsThisOpen || neighbourhoodFrom !== null || quickField !== null;
+
+    const openQuickTag = useCallback((field: QuickTagField) => {
+        const element = elementRef.current;
+
+        resumeAfterQuickTag.current = element !== null && !element.paused;
+        element?.pause();
+        setQuickField(field);
+    }, []);
+    const closeQuickTag = useCallback(() => {
+        setQuickField(null);
+        if (resumeAfterQuickTag.current) void elementRef.current?.play().catch(() => {});
+        resumeAfterQuickTag.current = false;
+    }, []);
 
     /**
      * Whether the trash confirmation has the keyboard -- for the same reason as the lightbox.
@@ -854,12 +883,25 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
              * Straight into a field: w who, o origin, t tag (Shift for the private box), r
              * remark -- by what the field is, not the room's word for it, so Players and People
              * are both w. Not on a repeat, which would type the letter into the box it opened.
+             *
+             * In full screen, where the boxes under the stage are not drawn, a tag's key opens
+             * its box over the picture instead of leaving (`QuickTag`); `e` opens the box for any
+             * kind, full screen or not.
              */
-            const field = fieldForPress(keyPress(event));
+            const press = keyPress(event);
+            const field = fieldForPress(press);
 
             if (field && !overlayOpen) {
                 event.preventDefault();
-                if (!event.repeat) jumpToField(field);
+                if (event.repeat) return;
+                if (field !== "note" && document.fullscreenElement) openQuickTag(field);
+                else jumpToField(field);
+                return;
+            }
+
+            if (stageAction("viewer", press) === "anyTag" && !overlayOpen) {
+                event.preventDefault();
+                if (!event.repeat) openQuickTag("any");
                 return;
             }
 
@@ -1003,6 +1045,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         needsPass,
         openHelp,
         jumpToField,
+        openQuickTag,
         setOpinion,
         showFlash,
         reviewAndNext,
@@ -1150,9 +1193,18 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
      * the TV's remote and has no room for it.
      */
     const ratingInMenu = castControl?.active ?? false;
-    const stageMenu = (ratingInMenu || trashable === "allowed") && (
+    const stageMenu = (
         <>
             <Menu.Label>This item</Menu.Label>
+            {/* The any-tag box (§14 "Hotkeys"), from the bar: the way to it without a keyboard,
+                and where its key is shown, since in full screen nothing else names it. */}
+            <Menu.Item
+                leftSection={<TagKindGlyph kind="tag" size={16} />}
+                rightSection={<Kbd size="xs">{actionKeys("anyTag")[0]}</Kbd>}
+                onClick={() => openQuickTag("any")}
+            >
+                Tag…
+            </Menu.Item>
             {ratingInMenu && (
                 <Box px="sm" py={4}>
                     <RatingControl
@@ -1488,7 +1540,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             preloadMediaId={sequence.nextId}
                             preloadSrc={warmableStill}
                             // Held while "Who is this?" asks about it, as the film is paused.
-                            dwellMs={whoIsThisOpen ? null : hold}
+                            dwellMs={whoIsThisOpen || quickField !== null ? null : hold}
                             onDwellEnded={onDwellEnded}
                             dwellSeconds={dwellSeconds}
                             onDwellSeconds={setDwellSeconds}
@@ -1844,6 +1896,22 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             />
 
             <ViewerKeysHelp opened={helpOpen} onClose={closeHelp} />
+
+            {/* Keyed by the item: what is typed, and the writes' queues, are this one's. */}
+            <QuickTag
+                key={data.id}
+                mediaId={data.id}
+                tags={data.tags}
+                field={quickField}
+                onClose={closeQuickTag}
+                onSaid={(state, text) =>
+                    showFlash(
+                        state === "failed"
+                            ? { state, subject: "refused", text }
+                            : { state, subject: "note", text }
+                    )
+                }
+            />
 
             {/* A new pass from the menu, or the one review mode needs to start. Closed
                 with no pass to review for, it leaves the mode rather than stranding it. */}

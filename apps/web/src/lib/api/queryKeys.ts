@@ -211,6 +211,11 @@ export const queryKeys = {
             typed,
         ],
         /**
+         * What the any-tag box is offered for what was typed (§14 "Hotkeys", `e`): every facet's
+         * box searched at once. Under `tags.all()`, so whatever refreshes the vocabulary reaches it.
+         */
+        searchAll: (typed: string) => ["tags", "searchAll", typed],
+        /**
          * What a ticked selection carries, keyed by the ids themselves.
          *
          * Under `tags` rather than `media` so a vocabulary change reaches it: a rename moves

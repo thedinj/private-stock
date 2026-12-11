@@ -38,6 +38,7 @@ import {
     type TagCompanionsResponse,
     type TagNamesResponse,
     type TagPeek,
+    type TagSearchAllResponse,
     type TagRatings,
     type TagProfile,
     type TagScope,
@@ -312,6 +313,40 @@ export const searchTagsOffThread = (
     args: Parameters<typeof searchTagsReads>,
     signal?: AbortSignal
 ): Promise<TagSearchResponse> => runOffThread(searchTagsReads(...args), signal);
+
+/** Every box the item page draws, in its order: each facet's public box, then its private one. */
+const EVERY_BOX: readonly { kind: string; scope: TagScope }[] = tagKinds.flatMap((kind) =>
+    allowsPrivate(kind)
+        ? [
+              { kind, scope: "public" as const },
+              { kind, scope: "private" as const },
+          ]
+        : [{ kind, scope: "public" as const }]
+);
+
+/**
+ * What was typed, searched in every box at once (§14 "Hotkeys", `e`): each box's answer, as that
+ * box would give it, in one trip to a reader rather than one request per box.
+ */
+function* searchAllTagsReads(
+    typed: string,
+    auth: AuthContext,
+    limit: number
+): ReadPlan<TagSearchAllResponse> {
+    const groups: TagSearchAllResponse["groups"] = [];
+
+    for (const { kind, scope } of EVERY_BOX) {
+        groups.push({ kind, scope, ...(yield* searchTagsReads(kind, scope, typed, auth, limit)) });
+    }
+
+    return { groups };
+}
+
+/** `searchAllTags` on a reader thread, given up when its client has gone, as one box's is. */
+export const searchAllTagsOffThread = (
+    args: Parameters<typeof searchAllTagsReads>,
+    signal?: AbortSignal
+): Promise<TagSearchAllResponse> => runOffThread(searchAllTagsReads(...args), signal);
 
 /**
  * Facets that exist, in display order.

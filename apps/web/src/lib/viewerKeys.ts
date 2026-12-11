@@ -57,6 +57,7 @@ export type ViewerAction =
     | "anotherMoment"
     | "spotlight"
     | "open"
+    | "anyTag"
     | "close"
     | "help";
 
@@ -359,6 +360,22 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
     { group: "fields", presses: ["t"], shown: "t", does: "", field: "tag" },
     { group: "fields", presses: ["T"], shown: "Shift t", does: "", field: "privateTag" },
     { group: "fields", presses: ["r"], shown: "r", does: "", field: "note" },
+    {
+        group: "fields",
+        // Shown only: the presses are the field keys above, which the page answers this way in
+        // full screen, where the boxes under the stage are not drawn.
+        presses: [],
+        shown: "w o t",
+        does: "In full screen: the box opens over the picture, which pauses. Enter adds the name and closes it",
+    },
+    {
+        group: "fields",
+        presses: ["e"],
+        shown: "e",
+        does: "Any tag, of any kind, in one box: what you type is looked for in all of them",
+        action: "anyTag",
+        tip: ["e"],
+    },
     {
         group: "fields",
         presses: [],

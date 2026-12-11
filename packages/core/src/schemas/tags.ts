@@ -197,6 +197,20 @@ export const tagSearchResponseSchema = z.object({
 });
 export type TagSearchResponse = z.infer<typeof tagSearchResponseSchema>;
 
+/**
+ * What was typed, searched in every facet's box at once (§14 "Hotkeys", `e`): one group per
+ * facet and system, in the order the item page draws its boxes, each as one box would answer.
+ */
+export const tagSearchAllResponseSchema = z.object({
+    groups: z.array(
+        tagSearchResponseSchema.extend({
+            kind: facetKindSchema,
+            scope: tagScopeSchema,
+        })
+    ),
+});
+export type TagSearchAllResponse = z.infer<typeof tagSearchAllResponseSchema>;
+
 export const createTagSchema = z
     .object({
         kind: facetKindSchema,
