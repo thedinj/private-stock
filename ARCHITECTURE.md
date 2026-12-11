@@ -2441,7 +2441,7 @@ faces".)
   two tabs, held in the address: **To check** — "Likely", then the performer's Matches rows
   (`FaceReviewSheet` narrowed to them, with its kind control and keys), then the name-only
   hand-off — and **Their face**. Any other tag, or anybody but an administrator, gets only "Find
-  untagged" — offered straight from the tag page's menu since 2026-10-30, rather than as an
+  untagged" — offered straight from the tag's page since 2026-10-30, rather than as an
   Organise button opening a page with one link on it. Above the shelves they were asked for on every visit, since
   they were within reach of the viewport, and each read crosses every face in the library
   (`reviewPairs`) — synchronous SQLite on the web process's one thread, from pages the worker's
@@ -3614,10 +3614,31 @@ private state.
   favourite with nothing listable under it leaves the browse page (only tags that carry something
   are listed) but its own page still answers.
 
+### The tag page's header
+
+**A poster, then a bar of actions, then the shelves** (decided 2026-12-11, from a round of mockups).
+The window keeps the day's picture, with the tag's own picture, name, counts and aliases at its
+foot. Everything that can be done is in the bar under it.
+
+- **Edit stands beside Organise.** It is wanted as often, and it was two presses away behind one
+  of two ⋯ menus that both changed the tag. Both menus are gone. `e` opens it too.
+- **One Edit panel** (`TagEditPanel`): the picture first, then the name, aliases and facet, and
+  Merge, Publish and Delete at its foot. From the right on a wide screen, from the foot of a
+  phone. Anybody may choose a picture, so anybody has the button; somebody who may not change the
+  vocabulary gets the picture alone. The row menus on the browse pages and Manage open the same
+  form and dialogues (`TagDialogs`).
+- **No "See all".** The counts already link to the same set, as does each shelf's own heading.
+- **The bar stays at the top on a wide screen** as the shelves scroll. On a phone it is four equal
+  buttons, a glyph over a word, and scrolls away: a phone's screen is too short to give it up.
+- **Where there is nothing to organise, the place is Find untagged's** ("Untagged" on a phone).
+- **The ratings are one line**: the shape, the average and how many. Pressing it opens the
+  histogram. In the bar on a wide screen, under the name on a phone.
+
 ### A tag's ratings
 
 **A tag's page shows a histogram of the viewer's ratings of its videos** (decided 2026-12-02). It
-has five brass columns, 1★ to 5★, under the counts. Behind them is a dashed ghost: the viewer's
+has five brass columns, 1★ to 5★, and opens from the ratings line (2026-12-11; it stood under the
+counts before, and pushed the actions down). Behind them is a dashed ghost: the viewer's
 ratings across the whole room, scaled to the tag's number of ratings.
 
 - **Scaled, not drawn at its own counts.** At its own counts the room would be a wall the tag's
@@ -3734,13 +3755,13 @@ TagPicture  tagId → Tag (cascade), source ('user' | 'auto'), relPath, smallRel
 - **An automatic picture that is right can be kept too** (decided 2026-11-30). Once every
   performer, source and keyword had an automatic picture (2026-10-11), a stand-in was rare and
   "Keep" with it — yet the automatic one is redrawn whenever a better face is confirmed or a
-  typical look moves. "Keep this picture" in the inset's menu and the tile's menu copies the
+  typical look moves. "Keep this picture" in the Edit panel and the tile's menu copies the
   automatic picture's files to a chosen one, with its item, moment and crop (`keepTagPicture`).
   Copied rather than cut again, because it is already framed; copied rather than shared, because
   the jobs overwrite and the sweep removes the automatic files. "Remove this picture" then hands
   back to the automatic one as it does for any choice.
-- **One picture dialogue on the tag's page** (2026-10-09). The ⋯ menu's "Choose a picture…" and
-  the inset's menu open the same dialogue (`TagPicturePicker`), with every way to a picture in
+- **One picture dialogue on the tag's page** (2026-10-09). It is `TagPicturePicker`, opened from
+  the Edit panel (2026-12-11; from the ⋯ menu and the inset's own before), with every way to a picture in
   it: their faces, confirmed or settled by a tag (a library performer, to an administrator — every moment, largest
   first, the box starting around the face pressed, on the frame it was really seen in, with the
   other frames it may be offered beside it: §9 "What a tile shows"), their items' frames, and keeping the
@@ -3860,11 +3881,11 @@ being saved, and the clip editors' tags, stay chips.
 
 **Choosing one.** On an item, each tag's peek card offers "Use this frame as their picture…" (for
 a photograph, "Use this photo…") under "On this item". The page's action row is full on a phone,
-and the tag's own card is where the question about that tag is asked. On any tag's page, "Choose a picture…" in its ⋯
-menu (and "Choose another…" on the inset) offers the page's own shelves, then the chosen item's
+and the tag's own card is where the question about that tag is asked. On any tag's page, "Choose a picture…" in its
+Edit panel offers the page's own shelves, then the chosen item's
 frames — the generated ones and anybody's captures — then the crop. Any other moment of a video is
 chosen on the item, where the player is. On a performer's page, "Choose their picture" turns
-"Their face" into choices, and the crop starts around the face pressed. The inset's menu takes a
+"Their face" into choices, and the crop starts around the face pressed. The Edit panel takes a
 chosen picture back. Uploading a file is not offered: the app faces the internet, an upload is an
 image parser fed by a stranger, and the library is where the pictures are.
 
@@ -11416,6 +11437,7 @@ heart moved from leading the actions to beside the name — it is about who this
 done to the set — and on a phone the row is one line of 44px controls, See all without its count.
 "Open in library" left that menu (See all is the same grid), and "Choose a picture…" shows there
 only when there is no picture inset, whose own menu is otherwise the one place to choose.
+(2026-12-11: See all and both menus are gone. §6, "The tag page's header".)
 
 **From the top** is listed first, being the plainest reading of "Play": it opens the first item
 of the set — whichever page is on screen — in the viewer, with the set recorded at page one so

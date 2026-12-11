@@ -1,0 +1,30 @@
+.line {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: var(--mantine-font-size-sm);
+    color: var(--mantine-color-oak-3);
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--mantine-color-brass-4);
+    }
+}
+
+.bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    width: 64px;
+    height: 22px;
+
+    span {
+        flex: 1;
+        // A rating never given is still one of the five.
+        min-height: 1px;
+        border-radius: 1px 1px 0 0;
+        background: var(--mantine-color-brass-6);
+    }
+}

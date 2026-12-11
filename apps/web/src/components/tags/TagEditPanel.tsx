@@ -1,0 +1,216 @@
+"use client";
+
+import { useState } from "react";
+import { Button, Divider, Drawer, Group, Stack, Text } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+
+import type { MediaListItem, Tag, TagScope } from "@private-stock/core";
+
+import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
+import { useCloseOnBack, useStepOnBack } from "@/lib/useCloseOnBack";
+
+import { DeleteTagDialog, MergeTagDialog, PublishTagDialog, TagEditForm } from "./TagDialogs";
+import { TagPicturePicker } from "./TagPicturePicker";
+import classes from "./TagEditPanel.module.scss";
+
+/**
+ * Everything that changes a tag, in one panel on its page (§6 "The tag page's header").
+ *
+ * The picture first, which anybody who can see the tag may choose; then its name, aliases and
+ * facet, and at the foot the ways it ends, for whoever may change the vocabulary. From the right
+ * on a wide screen and from the foot on a phone, so the page it is about stays in sight.
+ *
+ * What it opens on top -- the picture dialogue, a merge -- takes Escape first and leaves the panel
+ * as it was. So does a phone's Back, over the picture dialogue.
+ */
+
+interface TagEditPanelProps {
+    opened: boolean;
+    onClose: () => void;
+    tag: Tag;
+    scope: TagScope;
+    /** Whether this viewer may change the vocabulary this tag is in. */
+    curator: boolean;
+    /** The picture shown while the tag has none. */
+    standIn: (MediaListItem & { coverUrl: string }) | null;
+    /** What the picture dialogue has to offer. */
+    faces: boolean;
+    photos: boolean;
+    videos: boolean;
+    onDone: (message: string) => void;
+    /** After a delete or a merge, when there is no tag here any more. */
+    onGone: () => void;
+}
+
+type Child = "picture" | "merge" | "delete" | "publish";
+
+const PictureSection: React.FC<{
+    tag: Tag;
+    standIn: TagEditPanelProps["standIn"];
+    onChoose: () => void;
+    onDone: (message: string) => void;
+}> = ({ tag, standIn, onChoose, onDone }) => {
+    const { picture } = tag;
+    const clear = useClearTagPicture(tag.id, (next) =>
+        onDone(next ? `${tag.name}'s automatic picture is back` : `${tag.name} has no picture now`)
+    );
+    const keep = useKeepTagPicture(tag.id, () => onDone(`Kept ${tag.name}'s picture`));
+    const url = picture?.url ?? standIn?.coverUrl;
+    const origin = picture
+        ? picture.source === "user"
+            ? "Chosen picture"
+            : tag.kind === "performer"
+              ? "From their faces"
+              : "Picked from their items"
+        : standIn
+          ? "A stand-in from their items"
+          : "No picture yet";
+
+    return (
+        <Group gap="md" wrap="nowrap" align="flex-start">
+            {url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                    src={url}
+                    alt=""
+                    className={classes.picture}
+                    data-portrait={tag.kind === "performer" || undefined}
+                />
+            )}
+            <Stack gap="xs" align="flex-start">
+                <Text size="sm" c="dimmed">
+                    {origin}
+                </Text>
+                <Button variant="default" onClick={onChoose}>
+                    {picture ? "Choose another…" : "Choose a picture…"}
+                </Button>
+                {picture?.source === "auto" && (
+                    <Button
+                        variant="default"
+                        loading={keep.isPending}
+                        onClick={() => keep.mutate(undefined)}
+                    >
+                        Keep this picture
+                    </Button>
+                )}
+                {picture?.source === "user" && (
+                    <Button
+                        variant="subtle"
+                        color="oxblood"
+                        loading={clear.isPending}
+                        onClick={() => clear.mutate(undefined)}
+                    >
+                        Remove this picture
+                    </Button>
+                )}
+            </Stack>
+        </Group>
+    );
+};
+
+export const TagEditPanel: React.FC<TagEditPanelProps> = ({
+    opened,
+    onClose,
+    tag,
+    scope,
+    curator,
+    standIn,
+    faces,
+    photos,
+    videos,
+    onDone,
+    onGone,
+}) => {
+    const phone = useMediaQuery("(max-width: 48em)") ?? false;
+    const [child, setChild] = useState<Child | null>(null);
+    const closeChild = () => setChild(null);
+    const close = () => {
+        closeChild();
+        onClose();
+    };
+    const shared = { tag, scope, onClose: closeChild, onDone };
+
+    useCloseOnBack(opened && phone, close);
+    // The picture dialogue only. A delete or a merge leaves the page as it closes, and taking a step's
+    // history entry off in the same moment would undo that navigation.
+    useStepOnBack(opened && phone && child === "picture", closeChild);
+
+    return (
+        <>
+            <Drawer
+                opened={opened}
+                onClose={close}
+                // Escape belongs to what is open on top.
+                closeOnEscape={child === null}
+                position={phone ? "bottom" : "right"}
+                size={phone ? "88%" : 420}
+                styles={{ body: { paddingTop: "var(--mantine-spacing-md)" } }}
+                title={curator ? "Edit tag" : "Picture"}
+            >
+                <Stack gap="lg">
+                    <PictureSection
+                        tag={tag}
+                        standIn={standIn}
+                        onChoose={() => setChild("picture")}
+                        onDone={onDone}
+                    />
+
+                    {curator && (
+                        <>
+                            <Divider />
+                            <TagEditForm
+                                tag={tag}
+                                scope={scope}
+                                onClose={close}
+                                onDone={onDone}
+                                // On a phone it would raise the keyboard over the picture.
+                                focusName={!phone}
+                            />
+                            <Divider />
+                            <Group gap="xs">
+                                <Button variant="default" onClick={() => setChild("merge")}>
+                                    Merge…
+                                </Button>
+                                {/* The owner's, never an administrator's (§6). */}
+                                {scope === "private" && (
+                                    <Button variant="default" onClick={() => setChild("publish")}>
+                                        Publish…
+                                    </Button>
+                                )}
+                                <Button
+                                    variant="subtle"
+                                    color="oxblood"
+                                    ml="auto"
+                                    onClick={() => setChild("delete")}
+                                >
+                                    Delete…
+                                </Button>
+                            </Group>
+                        </>
+                    )}
+                </Stack>
+            </Drawer>
+
+            {/* The one place a picture is chosen (§6 "A tag's picture"): their faces, their
+                photos or their videos, largest first, or the stand-in, kept. */}
+            <TagPicturePicker
+                opened={child === "picture"}
+                onClose={closeChild}
+                tag={tag}
+                faces={faces}
+                standIn={standIn}
+                photos={photos}
+                videos={videos}
+            />
+            <MergeTagDialog {...shared} opened={child === "merge"} onGone={onGone} />
+            <DeleteTagDialog
+                tag={tag}
+                opened={child === "delete"}
+                onClose={closeChild}
+                onDone={onDone}
+                onGone={onGone}
+            />
+            <PublishTagDialog {...shared} opened={child === "publish"} />
+        </>
+    );
+};

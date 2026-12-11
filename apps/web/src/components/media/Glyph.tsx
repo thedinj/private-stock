@@ -391,6 +391,14 @@ export const SearchGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/** Out on the web, rather than in the library. */
+export const GlobeGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <circle cx="12" cy="12" r="8.2" />
+        <path d="M3.8 12h16.4M12 3.8c4.6 4.8 4.6 11.6 0 16.4M12 3.8c-4.6 4.8-4.6 11.6 0 16.4" />
+    </Glyph>
+);
+
 /** A performer: head and shoulders. */
 export const PerformerGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

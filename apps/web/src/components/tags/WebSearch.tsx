@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+    ActionIcon,
     Alert,
     Anchor,
     Box,
@@ -25,6 +26,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { searchesAnyName, webSearchUrl, type Tag, type WebSearchEngine } from "@private-stock/core";
 
 import { KeyTip } from "@/components/KeyTip";
+import { GlobeGlyph } from "@/components/media/Glyph";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useTagPeek } from "@/lib/api/tags";
 import { useWebSearches } from "@/lib/api/webSearches";
@@ -238,9 +240,14 @@ export const WebSearchButton: React.FC<{
         <Popover.Target>
             <Box>
                 <KeyTip label="Look this name up on a search site" keys={["w"]}>
-                    <Button variant="default" onClick={() => onChange(!opened)}>
-                        {TITLE}
-                    </Button>
+                    <ActionIcon
+                        variant="default"
+                        size="input-sm"
+                        aria-label={TITLE}
+                        onClick={() => onChange(!opened)}
+                    >
+                        <GlobeGlyph size={18} />
+                    </ActionIcon>
                 </KeyTip>
             </Box>
         </Popover.Target>

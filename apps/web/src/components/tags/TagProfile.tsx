@@ -3,26 +3,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-    Alert,
-    Anchor,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Menu,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Anchor, Box, Button, Center, Group, Loader, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
 import { SHARP_OR_SMOOTH, tagProfileKind, type MediaListItem } from "@private-stock/core";
 
 import { FavoriteToggle } from "@/components/FavoriteToggle";
+import { KeyTip } from "@/components/KeyTip";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PlayMenu } from "@/components/PlayMenu";
 import { SectionHead, ShelfTiles } from "@/components/library/LibraryRoom";
+import { GlobeGlyph, ListGlyph, PencilGlyph } from "@/components/media/Glyph";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useTagFavorite, useTagProfile } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
@@ -35,10 +26,9 @@ import { useTagSeed } from "@/lib/useTagSeed";
 import { CompanionsSection } from "./CompanionsSection";
 import { TagClipsShelf } from "./TagClipsShelf";
 import { KindCounts } from "./KindCounts";
-import { RatingHistogram } from "./RatingHistogram";
+import { TagEditPanel } from "./TagEditPanel";
 import { TagPictureInset } from "./TagPictureInset";
-import { TagPicturePicker } from "./TagPicturePicker";
-import { TagRowActions } from "./TagRowActions";
+import { TagRatingLine } from "./TagRatingLine";
 import { useWebSearchAvailable, WebSearchButton, WebSearchSheet } from "./WebSearch";
 import classes from "./TagProfile.module.scss";
 
@@ -53,16 +43,14 @@ import classes from "./TagProfile.module.scss";
  * For a performer, the people they appear with, because that is the next question -- below the
  * shelves, and fetched on its own once it nears the viewport (`CompanionsSection`).
  *
- * The actions are the house plate's (§14, "house rules"): Play, the one filled button, with its
- * three ways behind it as on the library; See all, the way into the grid where organising
- * happens; Organise where it has work to offer; the rest behind the menu. The heart sits by the
- * name -- it is about who this is, not something to do with the set -- and answers to `h` as an
- * item's does (§6 "Favourite tags"): one key for "I like this" wherever there is one thing on
- * screen to like.
+ * The actions are a bar under the window, which stays at the top of a wide screen as the shelves
+ * scroll, and on a phone is equal buttons in one row that scroll away (§6 "The tag page's
+ * header"). Play is the one filled button; Edit and Organise are as near as each other, because
+ * they are wanted as often. The counts are the way into the grid, so there is no See all beside
+ * them. The heart sits by the name -- it is about who this is, not something to do with the set
+ * -- and answers to `h` as an item's does (§6 "Favourite tags"): one key for "I like this"
+ * wherever there is one thing on screen to like.
  */
-
-/** A thumb's worth on a phone (CLAUDE.md). */
-const TOUCH_HEIGHT = "2.75rem";
 
 export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const router = useRouter();
@@ -70,23 +58,22 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const { seed } = useTagSeed();
     const { data, error, isLoading, refetch } = useTagProfile(tagId, seed);
     const heart = useTagFavorite(tagId, data?.favorite ?? false);
-    const [choosingPicture, setChoosingPicture] = useState(false);
+    const [editing, setEditing] = useState(false);
     const [searching, setSearching] = useState(false);
     const hasEngines = useWebSearchAvailable(data?.tag.kind);
     /** An administrator keeps the way in when there are no engines: it leads to adding one. */
     const searchable = data !== undefined && (hasEngines || hasScope("admin"));
     const [done, setDone] = useState<string | null>(null);
     const playFromTop = usePlayFromTop();
-    /** The scss's phone: the picture over the name, and the row of actions kept to one line. */
+    /** The scss's phone: the actions are equal buttons, each its glyph over its name. */
     const touch = useMediaQuery("(max-width: 48em)") ?? false;
-    const touchHeight = touch ? TOUCH_HEIGHT : undefined;
     const { toggle } = heart;
     const loaded = data !== undefined;
 
     /**
-     * h for heart, as on an item's page, and w for the web. An effect because a key binding is a subscription to
-     * the window, not a fetch; it steps aside for typing -- a rename dialogue opened from the
-     * menu is a text box -- and for a held key, which would otherwise flicker the mark.
+     * h for heart, as on an item's page, e to edit and w for the web. An effect because a key
+     * binding is a subscription to the window, not a fetch; it steps aside for typing -- the edit
+     * panel is mostly text boxes -- and for a held key, which would otherwise flicker the mark.
      */
     useEffect(() => {
         if (!loaded) {
@@ -95,7 +82,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
 
         const listener = (event: KeyboardEvent) => {
             if (
-                (event.key !== "h" && event.key !== "w") ||
+                !["h", "e", "w"].includes(event.key) ||
                 event.repeat ||
                 event.ctrlKey ||
                 event.metaKey ||
@@ -105,12 +92,17 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 return;
             }
 
-            if (event.key === "w") {
-                // Not over a dialogue, which the search would open on top of.
-                if (!searchable || document.querySelector('[aria-modal="true"]')) return;
+            if (event.key !== "h") {
+                // Not over a dialogue, which either would open on top of.
+                if (document.querySelector('[aria-modal="true"]')) return;
+                if (event.key === "w" && !searchable) return;
 
                 event.preventDefault();
-                setSearching(true);
+                if (event.key === "w") {
+                    setSearching(true);
+                } else {
+                    setEditing(true);
+                }
                 return;
             }
 
@@ -157,7 +149,6 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
      * those are on the counts beside the name.
      */
     const kind = tagProfileKind(data);
-    const shown = kind === "video" ? data.videoCount : data.imageCount;
     const setParams = new URLSearchParams({ view: "grid", tags: tag.id });
     if (kind === "image") setParams.set("kind", "image");
     const allHref = `/?${setParams.toString()}`;
@@ -174,11 +165,31 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     /**
      * Organise is a button only where it opens real work -- a library performer's suggestions and
      * faces, for an administrator, the same test as the faces above. Anywhere else its page held
-     * one link, Find untagged, so the menu offers that link directly (`TagOrganise`).
+     * one link, Find untagged, so the bar offers that link directly (`TagOrganise`).
      */
     const organises = facesToChoose;
     /** With no picture of its own, the window's item stands in, as it did on the browse tile. */
     const standIn = !tag.picture && hero?.coverUrl ? { ...hero, coverUrl: hero.coverUrl } : null;
+
+    /** Your ratings of their videos: under the name on a phone, otherwise in the bar. */
+    const ratings = data.videoCount > 0 && data.ratings.mine.rated > 0 && (
+        <TagRatingLine
+            counts={data.ratings.mine.counts}
+            rated={data.ratings.mine.rated}
+            average={data.ratings.mine.average}
+            room={data.ratings.room}
+            videoCount={data.videoCount}
+            href={(n) =>
+                `/?${new URLSearchParams({
+                    view: "grid",
+                    kind: "video",
+                    tags: tag.id,
+                    minRating: String(n),
+                    maxRating: String(n),
+                }).toString()}`
+            }
+        />
+    );
 
     const shelf = (title: string, items: MediaListItem[], href: string) =>
         items.length > 0 && (
@@ -190,10 +201,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
 
     return (
         <Box>
-            <Box
-                className={`${classes.bleed} ${classes.hero}`}
-                data-pictured={tag.picture || standIn ? true : undefined}
-            >
+            <Box className={`${classes.bleed} ${classes.hero}`}>
                 {hero?.coverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={hero.coverUrl} alt="" className={classes.heroImage} />
@@ -204,197 +212,141 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 <Box className={classes.scrimFoot} />
 
                 <Box className={classes.heroCopy}>
-                    {/* Their own picture, beside the name: the window is the day's sample of
-                        their items, this is who they are (§6 "A tag's picture"). Without one, a
-                        stand-in, which the inset's menu can keep. */}
-                    {tag.picture ? (
-                        <TagPictureInset
-                            tag={tag}
-                            picture={tag.picture}
-                            onChoose={() => setChoosingPicture(true)}
-                            onDone={setDone}
-                        />
-                    ) : (
-                        standIn && (
-                            <TagPictureInset
-                                tag={tag}
-                                standIn={standIn}
-                                onChoose={() => setChoosingPicture(true)}
-                            />
-                        )
-                    )}
-                    <Box className={classes.heroText}>
-                        <Anchor
-                            component={Link}
-                            href={back}
-                            size="xs"
-                            c="oak.3"
-                            underline="never"
-                            className={classes.back}
-                        >
-                            ← {facetLabelPlural(tag.kind)}
-                        </Anchor>
-                        <Text className={classes.eyebrow}>
-                            {tag.private
-                                ? `Your ${facetLabel(tag.kind).toLowerCase()}`
-                                : facetLabel(tag.kind)}
-                        </Text>
-                        <Group gap="sm" wrap="nowrap" align="center">
-                            <h1 className={classes.title}>{tag.name}</h1>
-                            <FavoriteToggle
-                                favorite={heart.favorite}
-                                onToggle={toggle}
-                                burstKey={heart.burstKey}
-                                shortcut
-                                subject={tag.name}
-                                // A thumb's worth, and level with the name rather than lost in it.
-                                size="xl"
-                            />
-                        </Group>
-                        {(tag.aliases?.length ?? 0) > 0 && (
-                            <Text size="sm" c="oak.3">
-                                also {tag.aliases?.join(", ")}
-                            </Text>
+                    <Anchor
+                        component={Link}
+                        href={back}
+                        size="xs"
+                        c="oak.3"
+                        underline="never"
+                        className={classes.back}
+                    >
+                        ← {facetLabelPlural(tag.kind)}
+                    </Anchor>
+                    <Box className={classes.heroLine}>
+                        {/* Their own picture, beside the name: the window is the day's sample of
+                            their items, this is who they are (§6 "A tag's picture"). Without
+                            one, a stand-in, which Edit can keep. */}
+                        {tag.picture ? (
+                            <TagPictureInset tag={tag} picture={tag.picture} />
+                        ) : (
+                            standIn && <TagPictureInset tag={tag} standIn={standIn} />
                         )}
-                        <KindCounts
-                            tagId={tag.id}
-                            videoCount={data.videoCount}
-                            imageCount={data.imageCount}
-                            clipCount={data.clipCount}
-                            size="lg"
-                        />
-                        {data.videoCount > 0 && data.ratings.mine.rated > 0 && (
-                            // Your ratings of their videos against the room's (§6 "A tag's
-                            // ratings"); a column opens the videos at that rating.
-                            <Box className={classes.ratings}>
-                                <RatingHistogram
-                                    counts={data.ratings.mine.counts}
-                                    room={data.ratings.room.counts}
-                                    href={(n) =>
-                                        `/?${new URLSearchParams({
-                                            view: "grid",
-                                            kind: "video",
-                                            tags: tag.id,
-                                            minRating: String(n),
-                                            maxRating: String(n),
-                                        }).toString()}`
-                                    }
-                                />
-                                <Text size="xs" c="oak.3">
-                                    {data.ratings.mine.rated.toLocaleString()} of{" "}
-                                    {data.videoCount.toLocaleString()} rated · avg{" "}
-                                    {data.ratings.mine.average?.toFixed(1)}★
-                                    {data.ratings.room.average !== null &&
-                                        ` · your usual ${data.ratings.room.average.toFixed(1)}★`}
+                        <Box className={classes.heroText}>
+                            {/* The way back says which kind this is; only its being yours needs
+                                saying. */}
+                            {tag.private && (
+                                <Text className={classes.eyebrow}>
+                                    Your {facetLabel(tag.kind).toLowerCase()}
                                 </Text>
-                            </Box>
-                        )}
-
-                        <Group gap="xs" wrap="wrap" mt={4}>
-                            {/* Play, See all and Organise in the open; on a phone they and the
-                                menu are one line, so See all drops its count there. */}
-                            {/* Both are about the items. A tag only your clips carry has none,
-                                and its clips have their own shelf and "See all" below. */}
-                            {total > 0 && (
-                                <>
-                                    <PlayMenu
-                                        setParams={setParams}
-                                        onFromTop={(review) =>
-                                            void playFromTop(parseView(setParams), review).catch(
-                                                () => undefined
-                                            )
-                                        }
-                                        empty={total === 0}
-                                        height={touchHeight}
-                                    />
-                                    <Button
-                                        component={Link}
-                                        href={allHref}
-                                        variant="default"
-                                        h={touchHeight}
-                                    >
-                                        {touch ? "See all" : `See all ${shown.toLocaleString()}`}
-                                    </Button>
-                                </>
                             )}
-                            {/* Finding more of this tag is its own page: what it asks
-                            reads faces across the library, and browsing must never wait on it
-                            (§6 "Tags", §5f "Starting from the performer"). */}
-                            {organises && (
-                                <Button
-                                    component={Link}
-                                    href={`/tags/${tag.id}/organise`}
-                                    prefetch={false}
-                                    variant="default"
-                                    h={touchHeight}
-                                >
-                                    Organise
-                                </Button>
-                            )}
-                            {searchable && !touch && (
-                                <WebSearchButton
-                                    subject={tag}
-                                    opened={searching}
-                                    onChange={setSearching}
+                            <Group gap="sm" wrap="nowrap" align="center">
+                                <h1 className={classes.title}>{tag.name}</h1>
+                                <FavoriteToggle
+                                    favorite={heart.favorite}
+                                    onToggle={toggle}
+                                    burstKey={heart.burstKey}
+                                    shortcut
+                                    subject={tag.name}
+                                    // A thumb's worth, and level with the name rather than lost
+                                    // in it.
+                                    size="xl"
                                 />
-                            )}
-                            <TagRowActions
-                                tag={{ ...tag, mediaCount: total }}
-                                scope={scope}
-                                curator={tag.private || hasScope("admin")}
-                                onDone={setDone}
-                                // An edit refreshes this page through the vocabulary cascade; a
-                                // delete or merge leaves no tag here, so it goes back to the list.
-                                onGone={() => router.push(back)}
-                                // Where the inset shows, its own menu is where a picture is
-                                // chosen: one place for it, not two menus offering the same.
-                                onChoosePicture={
-                                    tag.picture || standIn
-                                        ? undefined
-                                        : () => setChoosingPicture(true)
-                                }
-                                leading={
-                                    <>
-                                        {!organises && (
-                                            <Menu.Item
-                                                component={Link}
-                                                href={untaggedMentionsHref(tag.id)}
-                                                prefetch={false}
-                                            >
-                                                Find untagged
-                                            </Menu.Item>
-                                        )}
-                                        {/* Behind the menu on a phone, whose row is one line. */}
-                                        {searchable && touch && (
-                                            <Menu.Item onClick={() => setSearching(true)}>
-                                                Search the web…
-                                            </Menu.Item>
-                                        )}
-                                    </>
-                                }
-                                libraryLink={false}
-                                touch={touch}
-                                variant="menu"
-                            />
-                        </Group>
+                            </Group>
+                            <Group gap="xs" style={{ rowGap: 0 }}>
+                                <KindCounts
+                                    tagId={tag.id}
+                                    videoCount={data.videoCount}
+                                    imageCount={data.imageCount}
+                                    clipCount={data.clipCount}
+                                    size="lg"
+                                />
+                                {(tag.aliases?.length ?? 0) > 0 && (
+                                    <Text size="sm" c="oak.3">
+                                        also {tag.aliases?.join(", ")}
+                                    </Text>
+                                )}
+                            </Group>
+                            {touch && ratings}
+                        </Box>
                     </Box>
                 </Box>
+            </Box>
+
+            <Box className={`${classes.bleed} ${classes.bar}`}>
+                <Box className={classes.actions}>
+                    {/* About the items. A tag only your clips carry has none, and its clips have
+                        their own shelf below. */}
+                    {total > 0 && (
+                        <PlayMenu
+                            setParams={setParams}
+                            onFromTop={(review) =>
+                                void playFromTop(parseView(setParams), review).catch(
+                                    () => undefined
+                                )
+                            }
+                            empty={total === 0}
+                        />
+                    )}
+                    <KeyTip label="Picture, name and aliases" keys={["e"]}>
+                        <Button
+                            variant="default"
+                            leftSection={<PencilGlyph size={16} />}
+                            onClick={() => setEditing(true)}
+                        >
+                            Edit
+                        </Button>
+                    </KeyTip>
+                    {/* Finding more of this tag is its own page: what it asks reads faces across
+                        the library, and browsing must never wait on it (§6 "Tags", §5f "Starting
+                        from the performer"). */}
+                    <Button
+                        component={Link}
+                        href={organises ? `/tags/${tag.id}/organise` : untaggedMentionsHref(tag.id)}
+                        prefetch={false}
+                        variant="default"
+                        leftSection={<ListGlyph size={16} />}
+                    >
+                        {organises ? "Organise" : touch ? "Untagged" : "Find untagged"}
+                    </Button>
+                    {searchable &&
+                        (touch ? (
+                            <Button
+                                variant="default"
+                                leftSection={<GlobeGlyph size={16} />}
+                                aria-label="Search the web"
+                                onClick={() => setSearching(true)}
+                            >
+                                Web
+                            </Button>
+                        ) : (
+                            <WebSearchButton
+                                subject={tag}
+                                opened={searching}
+                                onChange={setSearching}
+                            />
+                        ))}
+                </Box>
+                {!touch && ratings}
             </Box>
 
             {touch && searching && (
                 <WebSearchSheet subject={tag} onClose={() => setSearching(false)} />
             )}
 
-            {/* The one place a picture is chosen (§6 "A tag's picture"): their faces, their
-                photos or their videos, largest first, or the stand-in, kept. */}
-            <TagPicturePicker
-                opened={choosingPicture}
-                onClose={() => setChoosingPicture(false)}
-                tag={tag}
-                faces={facesToChoose}
+            <TagEditPanel
+                opened={editing}
+                onClose={() => setEditing(false)}
+                tag={{ ...tag, mediaCount: total }}
+                scope={scope}
+                curator={tag.private || hasScope("admin")}
                 standIn={standIn}
+                faces={facesToChoose}
                 photos={data.imageCount > 0}
                 videos={data.videoCount > 0}
+                onDone={setDone}
+                // An edit refreshes this page through the vocabulary cascade; a delete or merge
+                // leaves no tag here, so it goes back to the list.
+                onGone={() => router.push(back)}
             />
 
             {done && (

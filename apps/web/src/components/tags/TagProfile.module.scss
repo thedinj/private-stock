@@ -14,9 +14,11 @@
     position: relative;
     overflow: hidden;
     background-color: var(--ps-well);
-    // Taller than the room's on a phone: the copy here is a name, counts and a row of controls,
-    // and 300px left the buttons sitting on the name.
-    height: min(460px, max(380px, 62vw));
+    // The copy is in the flow, at the foot, so a long name makes the window taller instead of
+    // running out of the top of it.
+    display: flex;
+    align-items: flex-end;
+    min-height: 340px;
 }
 
 .heroImage {
@@ -76,12 +78,19 @@
     );
 }
 
-// The picture, where the tag has one, then the words: side by side, their feet level.
 .heroCopy {
-    position: absolute;
-    left: calc(var(--app-shell-padding) + var(--ps-safe-left));
-    right: calc(var(--app-shell-padding) + var(--ps-safe-right));
-    bottom: clamp(16px, 2.4vw, 40px);
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px calc(var(--app-shell-padding) + var(--ps-safe-right)) 20px
+        calc(var(--app-shell-padding) + var(--ps-safe-left));
+}
+
+// The picture, where the tag has one, then the words: side by side, their feet level.
+.heroLine {
     display: flex;
     align-items: flex-end;
     gap: clamp(16px, 2vw, 28px);
@@ -89,39 +98,88 @@
 
 .heroText {
     min-width: 0;
-    max-width: 640px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-// Your ratings of them, under the counts: narrow enough to read as a figure, not a chart.
-.ratings {
-    width: 220px;
-    max-width: 100%;
+    max-width: 900px;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    margin-top: 2px;
 }
 
-// A phone: the picture above the name, where beside it would leave the name a column of letters.
+// What can be done with them, and what you thought of them: under the window, and then at the top
+// of the page while the shelves go by, so Edit and Organise are never scrolled away. The browse
+// pages' toolbar (`BrowseToolbar.module.scss`), at this page's bleed.
+.bar {
+    position: sticky;
+    top: var(--app-shell-header-offset, 0rem);
+    // Just under AppShell (100), as that toolbar is.
+    z-index: calc(var(--mantine-z-index-app) - 1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--mantine-spacing-md);
+    padding: 8px calc(var(--app-shell-padding) + var(--ps-safe-right)) 8px
+        calc(var(--app-shell-padding) + var(--ps-safe-left));
+    // `.bleed` pulls a page's first child up into its padding; this is its second.
+    margin-top: 0;
+    background-color: color-mix(in srgb, var(--ps-ground) 88%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: inset 0 -1px 0 var(--ps-hairline);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+}
+
+// A phone: the picture above the name, where beside it would leave the name a column of letters,
+// and the actions across one row -- a glyph over a word -- that scroll away with the page.
 @media (max-width: 48em) {
-    .heroCopy {
+    .hero {
+        min-height: 300px;
+    }
+
+    .heroLine {
         flex-direction: column;
         align-items: flex-start;
         gap: 10px;
     }
 
-    // Room for the picture over the name, which otherwise pushes the name off the top.
-    .hero[data-pictured] {
-        height: 520px;
+    .bar {
+        position: static;
+    }
+
+    .actions {
+        flex: 1;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+
+        :global(.mantine-Button-root) {
+            width: 100%;
+            height: 58px;
+            padding-inline: 4px;
+            font-size: 13px;
+        }
+
+        :global(.mantine-Button-inner) {
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        :global(.mantine-Button-section) {
+            margin: 0;
+        }
+
+        :global(.mantine-Button-label) {
+            height: auto;
+        }
     }
 }
 
 .back {
     align-self: flex-start;
-    margin-bottom: 6px;
 }
 
 .eyebrow {

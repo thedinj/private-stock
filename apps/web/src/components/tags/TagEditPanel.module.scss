@@ -1,0 +1,15 @@
+.picture {
+    flex: none;
+    width: 160px;
+    max-width: 45%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--mantine-radius-sm);
+    border: 1px solid rgba(var(--ps-accent-rgb), 0.45);
+    background-color: var(--ps-well);
+
+    &[data-portrait] {
+        width: 112px;
+        aspect-ratio: 4 / 5;
+    }
+}

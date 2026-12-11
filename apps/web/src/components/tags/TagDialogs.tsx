@@ -1,0 +1,428 @@
+"use client";
+
+import { useState } from "react";
+import {
+    Alert,
+    Button,
+    Checkbox,
+    Group,
+    Modal,
+    Select,
+    Stack,
+    TagsInput,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
+
+import { tagKinds, type Tag, type TagScope } from "@private-stock/core";
+
+import { ApiError } from "@/lib/api/client";
+import { facetLabel } from "@/lib/facetLabels";
+import {
+    useDeleteTag,
+    useMergeTags,
+    useSetTagScope,
+    useUpdateTag,
+    useVocabulary,
+} from "@/lib/api/tags";
+
+/**
+ * Changing a tag: the edit form, and the merge, delete and publish dialogues (§6).
+ *
+ * Apart from what opens them, because two things do: a row's own actions (`TagRowActions`) and
+ * the edit panel on the tag's page (`TagEditPanel`).
+ *
+ * Every action here changes what items already say, and the house style is to state the
+ * consequence rather than ask "are you sure" (`TrashConfirm`, `LibraryDialogs`). So each
+ * dialogue names the number it will affect before the button is pressed -- the count is already
+ * in the row, and quoting it is the difference between a warning and a shrug.
+ */
+
+interface TagChangeProps {
+    tag: Tag;
+    scope: TagScope;
+    onClose: () => void;
+    onDone: (message: string) => void;
+}
+
+interface TagDialogProps extends TagChangeProps {
+    opened: boolean;
+}
+
+interface TagGoneProps extends TagDialogProps {
+    /** After a delete or a merge, when the tag this was opened on no longer exists. */
+    onGone?: () => void;
+}
+
+const FACETS = tagKinds.map((kind) => ({ value: kind, label: facetLabel(kind) }));
+
+const items = (count: number): string => `${count} item${count === 1 ? "" : "s"}`;
+
+/** The server's own words: it knows why an action was refused, and the reason is the point. */
+const reason = (error: unknown): string | null =>
+    error instanceof ApiError ? error.message : error ? "Something went wrong" : null;
+
+interface TagEditFormProps extends TagChangeProps {
+    /** Start in the name, ready to type over. */
+    focusName?: boolean;
+}
+
+/**
+ * Name, aliases and facet. Mounted while it is open, so it starts from the tag as it is now, not
+ * as the form was last left: the server rewrites the alias set on a swap -- the new name leaves
+ * it, the old one joins.
+ */
+export const TagEditForm: React.FC<TagEditFormProps> = ({
+    tag,
+    scope,
+    onClose,
+    onDone,
+    focusName = true,
+}) => {
+    const [name, setName] = useState(tag.name);
+    const [kind, setKind] = useState(tag.kind);
+    const [aliases, setAliases] = useState<string[]>(tag.aliases ?? []);
+    /**
+     * Off to begin with: most renames correct a spelling, and keeping the misspelling as a name
+     * that still resolves is the opposite of what was wanted (§5b "Aliases").
+     */
+    const [keepOldName, setKeepOldName] = useState(false);
+    const count = tag.mediaCount ?? 0;
+    const renamed = name.trim() !== tag.name;
+
+    const rename = useUpdateTag((saved) => {
+        onClose();
+        // The facet is named when it changed, because the row leaves this table's filter the
+        // moment it moves and the message is the only trace of where it went.
+        const where = saved.kind !== tag.kind ? ` in ${facetLabel(saved.kind)}` : "";
+
+        onDone(renamed ? `Renamed to ${saved.name}${where}` : `Saved ${saved.name}${where}`);
+    });
+
+    return (
+        <Stack gap="md">
+            <Text size="sm">
+                A new name shows on every item carrying it — {items(count)}. Nothing is added or
+                removed.
+            </Text>
+
+            <TextInput
+                label="Name"
+                value={name}
+                maxLength={200}
+                data-autofocus={focusName || undefined}
+                onChange={(event) => setName(event.currentTarget.value)}
+            />
+
+            {/* Only when there is an old name to keep. Renaming onto one of the aliases
+                below with this ticked swaps the two -- the married name becomes the
+                name, and the maiden name still finds the tag. */}
+            {renamed && (
+                <Checkbox
+                    label={`Keep "${tag.name}" as an alias`}
+                    checked={keepOldName}
+                    onChange={(event) => setKeepOldName(event.currentTarget.checked)}
+                />
+            )}
+
+            <TagsInput
+                label="Also known as"
+                description={`Typing any of these, anywhere, uses ${name.trim() || tag.name}. Searches find it by them too.`}
+                placeholder="Add a name and press Enter"
+                value={aliases}
+                onChange={setAliases}
+                maxTags={50}
+                clearable
+            />
+
+            {/* Moving a facet is a rename of a different kind: a performer filed as a
+                plain tag is a mistake people make constantly and could not fix.
+                Public only -- a private tag has nowhere to move to (§6). */}
+            {scope === "public" && (
+                <Select
+                    label="Facet"
+                    data={FACETS}
+                    value={kind}
+                    onChange={(value) => setKind(value ?? tag.kind)}
+                    allowDeselect={false}
+                />
+            )}
+
+            {reason(rename.error) && (
+                <Alert color="oxblood" variant="light">
+                    {reason(rename.error)}
+                </Alert>
+            )}
+
+            <Group justify="flex-end">
+                <Button variant="default" onClick={onClose}>
+                    Cancel
+                </Button>
+                <Button
+                    loading={rename.isPending}
+                    disabled={!name.trim()}
+                    onClick={() =>
+                        rename.mutate({
+                            id: tag.id,
+                            name: name.trim(),
+                            kind,
+                            aliases,
+                            keepOldNameAsAlias: renamed && keepOldName,
+                        })
+                    }
+                >
+                    Save
+                </Button>
+            </Group>
+        </Stack>
+    );
+};
+
+export const MergeTagDialog: React.FC<TagGoneProps> = ({
+    tag,
+    scope,
+    opened,
+    onClose,
+    onDone,
+    onGone,
+}) => {
+    const [target, setTarget] = useState<string | null>(null);
+    /**
+     * On to begin with: a merge that forgets the folded name invites the duplicate straight
+     * back, the next time somebody types it.
+     */
+    const [keepAlias, setKeepAlias] = useState(true);
+    /**
+     * What to fold this tag into, searched on the server.
+     *
+     * It used to be the rows of the vocabulary table that happened to be on screen, so a
+     * duplicate could only be merged into a tag on the same page — and the commonest merge is
+     * a stray spelling into the canonical name, which sort order puts nowhere near it. The
+     * table's own endpoint already searches, pages and counts, so this is that hook with a
+     * facet fixed rather than anything new.
+     */
+    const [search, setSearch] = useState("");
+    const [debouncedSearch] = useDebouncedValue(search, 300);
+
+    const targets = useVocabulary(
+        {
+            scope,
+            kind: tag.kind,
+            search: debouncedSearch || undefined,
+            page: 0,
+            pageSize: 50,
+        },
+        opened
+    );
+
+    const count = tag.mediaCount ?? 0;
+    const merge = useMergeTags((result) => {
+        onClose();
+        onDone(`Merged — ${items(result.affected)} moved`);
+        onGone?.();
+    });
+
+    return (
+        <Modal opened={opened} onClose={onClose} title="Merge tag" centered>
+            <Stack gap="md">
+                <Text size="sm">
+                    The {items(count)} tagged <strong>{tag.name}</strong> will be tagged with the
+                    tag you choose instead, and <strong>{tag.name}</strong> is deleted.
+                </Text>
+
+                <Alert variant="light" color="brass">
+                    This cannot be undone.
+                </Alert>
+
+                <Select
+                    label="Merge into"
+                    placeholder="Choose a tag"
+                    searchable
+                    searchValue={search}
+                    onSearchChange={setSearch}
+                    /**
+                     * The server already matched, on `nameNorm`. Filtering again in the
+                     * browser would do it on `name` instead and quietly drop a hit that
+                     * differed only by case or punctuation — which is precisely the kind
+                     * of near-duplicate somebody opens this dialogue to fold away.
+                     */
+                    filter={({ options }) => options}
+                    nothingFoundMessage={
+                        targets.isLoading ? "Looking…" : "No other tag in this facet"
+                    }
+                    data={(targets.data?.tags ?? [])
+                        // Same facet and same system, never itself: a merge across any of
+                        // those is refused by the server, so offering it offers a failure.
+                        .filter((other) => other.id !== tag.id)
+                        .map((other) => ({
+                            value: other.id,
+                            label: `${other.name} (${other.mediaCount ?? 0})`,
+                        }))}
+                    value={target}
+                    onChange={setTarget}
+                    data-autofocus
+                />
+
+                {/* The folded tag's own aliases come along regardless; this is only about
+                    its name. Untick it for a stray typo nobody should be able to type
+                    their way back to. */}
+                <Checkbox
+                    label={`Keep "${tag.name}" as an alias`}
+                    description={`Typing "${tag.name}" will then use the tag you chose, instead of creating it again.`}
+                    checked={keepAlias}
+                    onChange={(event) => setKeepAlias(event.currentTarget.checked)}
+                />
+
+                {reason(merge.error) && (
+                    <Alert color="oxblood" variant="light">
+                        {reason(merge.error)}
+                    </Alert>
+                )}
+
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button
+                        color="oxblood"
+                        loading={merge.isPending}
+                        disabled={!target}
+                        onClick={() =>
+                            target && merge.mutate({ id: tag.id, intoTagId: target, keepAlias })
+                        }
+                    >
+                        Merge
+                    </Button>
+                </Group>
+            </Stack>
+        </Modal>
+    );
+};
+
+export const DeleteTagDialog: React.FC<Omit<TagGoneProps, "scope">> = ({
+    tag,
+    opened,
+    onClose,
+    onDone,
+    onGone,
+}) => {
+    const count = tag.mediaCount ?? 0;
+    const remove = useDeleteTag((result) => {
+        onClose();
+        onDone(`Deleted — removed from ${items(result.affected)}`);
+        onGone?.();
+    });
+
+    return (
+        <Modal opened={opened} onClose={onClose} title="Delete tag?" centered>
+            <Stack gap="md">
+                <Text size="sm">
+                    <strong>{tag.name}</strong> is removed from {items(count)}.
+                </Text>
+
+                {/* Said plainly, because "delete" next to a count of items reads as though
+                    it removes the items -- the same worry the Forget library dialog has. */}
+                <Alert variant="light" color="brass">
+                    The items themselves are untouched. Only the tag goes.
+                </Alert>
+
+                {reason(remove.error) && (
+                    <Alert color="oxblood" variant="light">
+                        {reason(remove.error)}
+                    </Alert>
+                )}
+
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onClose}>
+                        Keep it
+                    </Button>
+                    <Button
+                        color="oxblood"
+                        loading={remove.isPending}
+                        onClick={() => remove.mutate(tag.id)}
+                    >
+                        Delete
+                    </Button>
+                </Group>
+            </Stack>
+        </Modal>
+    );
+};
+
+export const PublishTagDialog: React.FC<TagDialogProps> = ({
+    tag,
+    scope,
+    opened,
+    onClose,
+    onDone,
+}) => {
+    const count = tag.mediaCount ?? 0;
+    const setScope = useSetTagScope((result) => {
+        onClose();
+
+        // Said rather than done quietly: an alias the destination already gives to another tag
+        // cannot come along, and somebody who relied on it should hear that it is gone.
+        const dropped = result.aliasesDropped
+            ? ` — ${result.aliasesDropped} alias${result.aliasesDropped === 1 ? " was" : "es were"} already in use there and stayed behind`
+            : "";
+
+        onDone(
+            scope === "private"
+                ? `Published — ${items(result.affected)} are now public${dropped}`
+                : `Made private — ${items(result.affected)}${dropped}`
+        );
+    });
+
+    return (
+        <Modal
+            opened={opened}
+            onClose={onClose}
+            title={scope === "private" ? "Publish tag?" : "Make private?"}
+            centered
+        >
+            <Stack gap="md">
+                {scope === "private" ? (
+                    <>
+                        <Text size="sm">
+                            Everyone will see <strong>{tag.name}</strong> and the {items(count)} you
+                            have put it on.
+                        </Text>
+                        <Alert variant="light" color="brass">
+                            Public tags are searchable by everybody, so those items become findable
+                            by this name.
+                        </Alert>
+                    </>
+                ) : (
+                    <Text size="sm">
+                        <strong>{tag.name}</strong> becomes yours alone, along with the{" "}
+                        {items(count)} carrying it. Only possible while nobody else has used it.
+                    </Text>
+                )}
+
+                {reason(setScope.error) && (
+                    <Alert color="oxblood" variant="light">
+                        {reason(setScope.error)}
+                    </Alert>
+                )}
+
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button
+                        loading={setScope.isPending}
+                        onClick={() =>
+                            setScope.mutate({
+                                id: tag.id,
+                                scope: scope === "private" ? "public" : "private",
+                            })
+                        }
+                    >
+                        {scope === "private" ? "Publish" : "Make private"}
+                    </Button>
+                </Group>
+            </Stack>
+        </Modal>
+    );
+};
