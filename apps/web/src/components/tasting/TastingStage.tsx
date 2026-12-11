@@ -9,6 +9,8 @@ import { CastGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { isGrand, StageFlash } from "@/components/media/StageFlash";
 import { ViewerKeysHelp } from "@/components/media/ViewerKeysHelp";
 import { StillSlots } from "@/components/media/StillSlots";
+import type { QuickTagField } from "@/components/media/QuickTag";
+import type { AnyTagChoice } from "@/components/tags/AnyTagInput";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import {
     useTastingClipSeconds,
@@ -57,6 +59,7 @@ import { mayWarmNextItem } from "@/lib/videoWarming";
 
 import { TastingControls } from "./TastingControls";
 import { TastingTrash } from "./TastingTrash";
+import { TastingTag } from "./TastingTag";
 import { useTastingCast } from "./useTastingCast";
 import { useTastingPages } from "./useTastingPages";
 
@@ -173,6 +176,16 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     const [helpOpen, setHelpOpen] = useState(false);
     /** The item whose deletion is being asked about (§14j), or null; the taste holds meanwhile. */
     const [trashing, setTrashing] = useState<string | null>(null);
+    /**
+     * The tag box (§14 "Hotkeys", `QuickTag`): the item it is on and which box, closed when that
+     * is null. The item is the one on stage when it opened, since a TV's queue moves on under it,
+     * and is kept after it closes so that a failed write is still said.
+     */
+    const [tagging, setTagging] = useState<{
+        item: MediaListItem;
+        field: QuickTagField | null;
+    } | null>(null);
+    const tagOpen = tagging !== null && tagging.field !== null;
     const [mayCue, setMayCue] = useState(false);
 
     // Asked after mount: it reads `navigator.connection`, which the server does not have.
@@ -386,6 +399,12 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
         follow: followTv,
     });
     const onTv = tv?.active ?? false;
+    /**
+     * Held here for the time being: by a hold, by something open over the stage, or while the
+     * tasting is handed to a TV -- the picker and the first cut take seconds, and it played on
+     * here through them.
+     */
+    const paused = held || helpOpen || trashing !== null || tagOpen || (tv?.starting ?? false);
     const wasOnTv = useRef(false);
 
     /**
@@ -467,7 +486,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     const dwell = useStillDwell({
         arrivalKey: serial ?? "",
         dwellMs: photoOnStage && visit && !onTv ? visit.holdMs : null,
-        held: held || helpOpen || trashing !== null,
+        held: paused,
         onEnded: () => finished(serial),
     });
     const { begin } = dwell;
@@ -593,7 +612,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
      * count rather than adding to it.
      */
     useEffect(() => {
-        if (!current || held || helpOpen || trashing !== null || onTv) return;
+        if (!current || paused || onTv) return;
 
         const id = current.item.id;
         let lastPosition = positionRef.current;
@@ -616,7 +635,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
         }, 1_000);
 
         return () => clearInterval(timer);
-    }, [current, held, helpOpen, trashing, onTv, giveUp]);
+    }, [current, paused, onTv, giveUp]);
 
     // --- Judging (§14g "Judging while tasting") ---
 
@@ -800,6 +819,67 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
 
     /** Performers said yes to here, for the caption: the rows are never refetched. */
     const [tagged, setTagged] = useState<ReadonlyMap<string, readonly string[]>>(() => new Map());
+    /** Sources and keywords added here, likewise. */
+    const [keyworded, setKeyworded] = useState<ReadonlyMap<string, readonly string[]>>(
+        () => new Map()
+    );
+
+    const openTag = (field: QuickTagField) => {
+        if (!current) return;
+
+        setMenu(null);
+        setTagging({ item: current.item, field });
+    };
+
+    const closeTag = useCallback(
+        () => setTagging((open) => (open ? { ...open, field: null } : open)),
+        []
+    );
+
+    const onTagAdded = ({ kind, scope, name }: AnyTagChoice) => {
+        if (!tagging) return;
+
+        const { id } = tagging.item;
+        const addName = (names: ReadonlyMap<string, readonly string[]>) =>
+            new Map(names).set(id, [...(names.get(id) ?? []), name]);
+
+        if (kind === "performer") setTagged(addName);
+        else if (scope === "public") setKeyworded(addName);
+
+        // Tagging is judging, as the performer's yes is. A TV may have moved on from the item, and
+        // then there is no arrival to wait out.
+        if (id === currentId) judge(id, true);
+        else if (!playsStraight) setJudged((previous) => addTo(previous, id));
+    };
+
+    const onTagSaid = (state: "saved" | "failed", text: string) => {
+        if (!tagging) return;
+
+        const { id, title } = tagging.item;
+
+        if (state === "failed") {
+            // The caption goes back to what the row says rather than show a name that did not take.
+            const without = (names: ReadonlyMap<string, readonly string[]>) => {
+                const next = new Map(names);
+
+                next.delete(id);
+
+                return next;
+            };
+
+            setTagged(without);
+            setKeyworded(without);
+        }
+
+        // Over another item's picture by now, it says which it means.
+        const said = id === currentId ? text : `${text} — ${title}`;
+
+        flashControl.show(
+            state === "failed"
+                ? { state, subject: "refused", text: said }
+                : { state, subject: "note", text: said }
+        );
+    };
 
     const suggestion = useStageSuggestion({
         itemId: currentId,
@@ -819,13 +899,14 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
             held ||
             helpOpen ||
             trashing !== null ||
+            tagOpen ||
             menu !== null ||
             pointerOnControls ||
             !current ||
             onTv ||
             // A jump button's own strip of lengths.
             stageRef.current?.querySelector("[data-expanded]") != null,
-        [held, helpOpen, trashing, menu, pointerOnControls, current, onTv]
+        [held, helpOpen, trashing, tagOpen, menu, pointerOnControls, current, onTv]
     );
     const { idle, dismiss: dismissControls } = useDismissableIdleControls(true, holdControls);
 
@@ -925,6 +1006,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                 if (current && hasScope("delete")) setTrashing(current.item.id);
             },
             confirm: () => suggestion?.onYes(),
+            anyTag: () => openTag("any"),
             anotherMoment: reroll,
             open: openItem,
             help: () => setHelpOpen(true),
@@ -934,7 +1016,10 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                 if (!document.fullscreenElement) onExit();
             },
         },
-        !helpOpen && trashing === null && menu === null
+        !helpOpen && trashing === null && !tagOpen && menu === null,
+        (field) => {
+            if (field !== "note") openTag(field);
+        }
     );
 
     /**
@@ -990,7 +1075,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                             spriteVttUrl={null}
                             poster={videoLayer.item.coverUrl}
                             span={videoLayer.span}
-                            held={!videoLayer.live || held || helpOpen || trashing !== null}
+                            held={!videoLayer.live || paused}
                             muted={muted}
                             rate={videoLayer.live ? rate : 1}
                             elementRef={videoLayer.live ? elementRef : undefined}
@@ -1135,7 +1220,12 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                                   ],
                                   morePerformers:
                                       current.item.performerCount - current.item.performers.length,
-                                  tags: current.item.tags.map((tag) => tag.name),
+                                  tags: [
+                                      ...new Set([
+                                          ...current.item.tags.map((tag) => tag.name),
+                                          ...(keyworded.get(current.item.id) ?? []),
+                                      ]),
+                                  ],
                                   moreTags: current.item.tagCount - current.item.tags.length,
                               }
                             : null
@@ -1164,6 +1254,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                     }}
                     speed={videoOnStage && !onTv ? { rate, onRate: setRate } : null}
                     onOpen={openItem}
+                    onTag={() => openTag("any")}
                     onShowcase={toShowcase}
                     onToggleFullscreen={toggleFullscreen}
                     onClose={onExit}
@@ -1196,6 +1287,17 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
             </div>
             {/* Beside the stage rather than in it: a click in it is not a click on the picture. */}
             <ViewerKeysHelp opened={helpOpen} onClose={() => setHelpOpen(false)} mode="tasting" />
+            {/* The name in the key keeps it apart from the trash dialogue's, keyed by an item too. */}
+            {tagging && (
+                <TastingTag
+                    key={`tag:${tagging.item.id}`}
+                    mediaId={tagging.item.id}
+                    field={tagging.field}
+                    onClose={closeTag}
+                    onSaid={onTagSaid}
+                    onAdded={onTagAdded}
+                />
+            )}
             {trashing !== null && (
                 <TastingTrash
                     key={trashing}

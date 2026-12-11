@@ -47,7 +47,8 @@ export interface TvState {
     finished: boolean;
     /**
      * What the TV is playing is a tasting's queue of cut tastes (§14g, "On a TV"), not an item
-     * page's films. From the `customData` sent with it, so a reloaded tab still knows.
+     * page's films. From what the TV says it is playing, so a reloaded tab still knows, and from
+     * the book (`CastBook.tasting`) while it says nothing.
      */
     tasting: boolean;
 }
@@ -66,7 +67,8 @@ export interface TasteCut {
  * asked again. `leaving` is the item the TV was just told to leave: for a moment after a load
  * the TV still reports it, and that must not read as the TV having moved there by itself.
  * `finished` is what has been reported as played to the end since the queue was loaded -- a
- * finish counts a view, so each is reported once.
+ * finish counts a view, so each is reported once. `tasting` is whether the last queue this tab
+ * loaded was a tasting's, for the moments the TV does not say what it is playing.
  */
 export interface CastBook {
     agreedId: string | null;
@@ -74,6 +76,7 @@ export interface CastBook {
     refused: Set<string>;
     leaving: string | null;
     finished: Set<string>;
+    tasting: boolean;
 }
 
 interface CastValue {
@@ -133,6 +136,7 @@ const emptyBook = (): CastBook => ({
     refused: new Set(),
     leaving: null,
     finished: new Set(),
+    tasting: false,
 });
 
 const CastContext = createContext<CastValue | null>(null);
@@ -227,10 +231,17 @@ const tasteItemFor = (link: CastLink, cut: TasteCut): chrome.cast.media.QueueIte
     return item;
 };
 
-const isTaste = (info: chrome.cast.media.MediaInfo | null | undefined): boolean => {
-    const data: unknown = info?.customData;
+/**
+ * By the address as well as the `customData`: a receiver that reports an item without the data
+ * sent with it would otherwise read as not tasting, and the tasting would play here too.
+ */
+const isTaste = (info: chrome.cast.media.MediaInfo): boolean => {
+    const data: unknown = info.customData;
 
-    return Boolean(data && typeof data === "object" && "taste" in data && data.taste === true);
+    return (
+        Boolean(data && typeof data === "object" && "taste" in data && data.taste === true) ||
+        /[?&]taste=/.test(info.contentId ?? "")
+    );
 };
 
 const mediaIdOf = (info: chrome.cast.media.MediaInfo | null | undefined): string | null => {
@@ -282,6 +293,7 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 const finished =
                     media?.playerState === chrome.cast.media.PlayerState.IDLE &&
                     media.idleReason === chrome.cast.media.IdleReason.FINISHED;
+                const info = player.mediaInfo ?? media?.media;
                 const loaded =
                     (player.isMediaLoaded &&
                         player.playerState !== chrome.cast.media.PlayerState.IDLE) ||
@@ -293,7 +305,7 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         ? {
                               mediaId: mediaIdOf(player.mediaInfo) ?? mediaIdOf(media?.media),
                               loaded,
-                              tasting: isTaste(player.mediaInfo ?? media?.media),
+                              tasting: info ? isTaste(info) : book.current.tasting,
                               playing:
                                   !player.isPaused &&
                                   player.playerState !== chrome.cast.media.PlayerState.IDLE,
@@ -519,6 +531,7 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         await call((done, fail) => session.getSessionObj().queueLoad(request, done, fail));
         book.current.queuedIds = links.map((link) => link.mediaId);
+        book.current.tasting = false;
         // A new queue: the same item may be played to the end again, and that is another view.
         book.current.finished = new Set();
     }, []);
@@ -581,7 +594,10 @@ export const CastProvider: React.FC<{ children: React.ReactNode }> = ({ children
         book.current = {
             ...emptyBook(),
             queuedIds: tastes.map(({ link }) => link.mediaId),
+            tasting: true,
         };
+        // Now rather than at the TV's next report, so the page does not play on in between.
+        setTv((current) => ({ ...current, tasting: true }));
     }, []);
 
     const appendTastes = useCallback(async (tastes: Array<{ link: CastLink; cut: TasteCut }>) => {

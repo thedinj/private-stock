@@ -11992,7 +11992,8 @@ and played with repeat-all, so a sleeping phone's TV goes round what it has. As 
 all but the last three played are dropped, and come round again at the tail with a fresh moment;
 a set smaller than a queue is queued once and loops.
 
-**The phone is the remote.** The stage plays nothing while the TV tastes: the item the TV is on,
+**The phone is the remote.** The stage holds from the press of Cast until the TV has the queue,
+and plays nothing while the TV tastes: the item the TV is on,
 dimmed, under the TV's name, with the TV's progress along the bottom. Hold, previous, next and
 mute drive the TV, and the stage follows the TV's item, so the title is its. **Open hands the TV
 the whole film** from the moment the taste had reached, and the item page arrives agreed with it.
@@ -12034,8 +12035,12 @@ the item on stage.
   viewer, or following the TV, lands on it. On a TV it is not queued again; what is queued plays
   out. A set judged to the end says so.
 
-Not here: Delete (§14b), keyword tags, and a shortcut to a "blind spots" set — the filters are
-that already.
+- **Tag it** (2026-12-11), with the viewer's keys and box (`w` `o` `t` shift `t` `e`, §14
+  "Tagging without leaving the picture") and a Tag button in the bar, full screen or not: there are
+  no boxes under this stage to jump to. The show holds while the box is open; a TV plays on, and the
+  tag goes to the item that was on it when the box opened. A tag added counts as judging it.
+
+Not here: a shortcut to a "blind spots" set — the filters are that already.
 
 ## 14h. Private screening
 

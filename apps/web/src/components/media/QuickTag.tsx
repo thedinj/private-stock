@@ -43,6 +43,8 @@ interface QuickTagProps {
     onClose: () => void;
     /** Said over the picture: a name on its way, or a write that failed. */
     onSaid: (state: "saved" | "failed", text: string) => void;
+    /** A name the item did not have was sent. */
+    onAdded?: (choice: AnyTagChoice) => void;
 }
 
 const BOX_OF: Record<Exclude<QuickTagField, "any">, { kind: string; scope: TagScope }> = {
@@ -55,7 +57,14 @@ const BOX_OF: Record<Exclude<QuickTagField, "any">, { kind: string; scope: TagSc
 const savedIn = (tags: MediaTag[], kind: string, scope: TagScope): MediaTag[] =>
     tags.filter((tag) => tag.kind === kind && tag.private === (scope === "private"));
 
-export const QuickTag: React.FC<QuickTagProps> = ({ mediaId, tags, field, onClose, onSaid }) => {
+export const QuickTag: React.FC<QuickTagProps> = ({
+    mediaId,
+    tags,
+    field,
+    onClose,
+    onSaid,
+    onAdded,
+}) => {
     const userId = useAuth().user?.id ?? "";
     // A phone's Back closes it, rather than leaving the item under it (§14).
     useCloseOnBack(field !== null, onClose);
@@ -102,8 +111,11 @@ export const QuickTag: React.FC<QuickTagProps> = ({ mediaId, tags, field, onClos
     );
 
     const add = ({ kind, scope, name }: AnyTagChoice) => {
+        const had = present.has(choiceKey(kind, scope, name));
+
         writerFor(kind, scope).add(name);
         saveLastTag(kind, scope, userId, name);
+        if (!had) onAdded?.({ kind, scope, name });
         onSaid(
             "saved",
             `Tagged ${name} (${scope === "private" ? "private " : ""}${facetLabel(kind).toLowerCase()})`

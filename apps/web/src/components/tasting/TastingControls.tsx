@@ -21,6 +21,7 @@ import {
     TimerGlyph,
 } from "@/components/media/Glyph";
 import type { StageFlashMessage } from "@/components/media/StageFlash";
+import { TagKindGlyph } from "@/components/tags/TagKindGlyph";
 import { RatingControl } from "@/components/RatingControl";
 import { SkipButton } from "@/components/SkipButton";
 import { StageBar } from "@/components/stage/StageBar";
@@ -96,6 +97,8 @@ interface TastingControlsProps {
     speed: { rate: number; onRate: (rate: number) => void } | null;
     onToggleMute: () => void;
     onOpen: () => void;
+    /** The box for a tag of any kind. */
+    onTag: () => void;
     onShowcase: () => void;
     onToggleFullscreen: () => void;
     onClose: () => void;
@@ -131,6 +134,7 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
     speed,
     onToggleMute,
     onOpen,
+    onTag,
     onShowcase,
     onToggleFullscreen,
     onClose,
@@ -300,6 +304,14 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
 
                     {!compact && (
                         <>
+                            <StageButton
+                                action="anyTag"
+                                label="Tag…"
+                                disabled={!hasItem}
+                                onClick={onTag}
+                            >
+                                <TagKindGlyph kind="tag" size={20} />
+                            </StageButton>
                             <Menu
                                 opened={menu === "speed"}
                                 onChange={(open) => onMenu(open ? "speed" : null)}
@@ -369,6 +381,15 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
                             <Stack gap="sm" maw="calc(100vw - 48px)">
                                 {compact && (
                                     <>
+                                        <Button
+                                            variant="light"
+                                            h={TOUCH_TARGET}
+                                            leftSection={<TagKindGlyph kind="tag" size={20} />}
+                                            disabled={!hasItem}
+                                            onClick={onTag}
+                                        >
+                                            Tag…
+                                        </Button>
                                         <Group gap="xs" grow>
                                             <Button
                                                 variant="light"

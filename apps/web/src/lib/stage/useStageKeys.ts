@@ -3,7 +3,14 @@
 import { useEffect, useRef } from "react";
 
 import { isTypingTarget } from "@/lib/typingTarget";
-import { keyPress, stageAction, type StageMode, type ViewerAction } from "@/lib/viewerKeys";
+import {
+    fieldForPress,
+    keyPress,
+    stageAction,
+    type StageMode,
+    type ViewerAction,
+    type ViewerField,
+} from "@/lib/viewerKeys";
 
 /**
  * The keys of a stage outside the viewer -- the tasting and the showcase -- looked up in the one
@@ -31,12 +38,16 @@ export const useStageKeys = (
     mode: StageMode,
     handlers: StageKeyHandlers,
     /** False while something over the stage has the keyboard: a menu, the help. */
-    enabled: boolean
+    enabled: boolean,
+    /** A field's key, in a mode that answers them. */
+    onField?: (field: ViewerField) => void
 ): void => {
     const latest = useRef(handlers);
+    const latestField = useRef(onField);
     const listening = useRef(false);
 
     latest.current = handlers;
+    latestField.current = onField;
 
     /**
      * Off at once, and back on only after the key that closed whatever was open: the Escape that
@@ -61,6 +72,16 @@ export const useStageKeys = (
             if (event.metaKey || event.ctrlKey || event.altKey) return;
 
             const press = keyPress(event);
+            const field = latestField.current ? fieldForPress(press, mode) : null;
+
+            if (field) {
+                // Not typed into the box it opens.
+                event.preventDefault();
+                if (!event.repeat) latestField.current?.(field);
+
+                return;
+            }
+
             const action = stageAction(mode, press);
             const handler = action ? latest.current[action] : undefined;
 

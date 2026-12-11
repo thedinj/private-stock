@@ -45,6 +45,8 @@ export interface TastingCast {
     available: boolean;
     /** The TV is playing a tasting: the stage is its remote, and plays nothing itself. */
     active: boolean;
+    /** On its way to a TV, from the press until the TV has it: the stage holds meanwhile. */
+    starting: boolean;
     deviceName: string | null;
     playing: boolean;
     muted: boolean;
@@ -71,6 +73,7 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
     const cast = useCast();
     const mint = useCastLinks();
     const [message, setMessage] = useState<string | null>(null);
+    const [starting, setStarting] = useState(false);
 
     const latest = useRef({ ...options, cast, mint });
 
@@ -119,6 +122,7 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
         setMessage(null);
         // Busy through the device picker, as the item page's Cast is.
         session.setBusy(true);
+        setStarting(true);
 
         void (session.connected ? Promise.resolve(true) : session.connect())
             .then(async (ok) => {
@@ -150,7 +154,10 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
                 await session.playTastes(tastes);
             })
             .catch(() => setMessage("The TV couldn't start the tasting."))
-            .finally(() => session.setBusy(false));
+            .finally(() => {
+                session.setBusy(false);
+                setStarting(false);
+            });
     }, [tastesFor]);
 
     // Keep enough queued, checked again whenever the page comes back into view -- a phone
@@ -321,6 +328,7 @@ export const useTastingCast = (options: TastingCastOptions): TastingCast | null 
     return {
         available: true,
         active,
+        starting,
         deviceName: cast.deviceName,
         playing: cast.tv.playing,
         muted: cast.tv.muted,

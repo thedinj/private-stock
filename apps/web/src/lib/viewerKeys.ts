@@ -355,10 +355,17 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
 
     // One letter per field, by what the field is rather than what the room calls it: w for who,
     // o for origin, t for tag, r for remark. Shift+T is the private box under the shared one.
-    { group: "fields", presses: ["w"], shown: "w", does: "", field: "performer" },
-    { group: "fields", presses: ["o"], shown: "o", does: "", field: "source" },
-    { group: "fields", presses: ["t"], shown: "t", does: "", field: "tag" },
-    { group: "fields", presses: ["T"], shown: "Shift t", does: "", field: "privateTag" },
+    { group: "fields", presses: ["w"], shown: "w", does: "", field: "performer", modes: PLAYING },
+    { group: "fields", presses: ["o"], shown: "o", does: "", field: "source", modes: PLAYING },
+    { group: "fields", presses: ["t"], shown: "t", does: "", field: "tag", modes: PLAYING },
+    {
+        group: "fields",
+        presses: ["T"],
+        shown: "Shift t",
+        does: "",
+        field: "privateTag",
+        modes: PLAYING,
+    },
     { group: "fields", presses: ["r"], shown: "r", does: "", field: "note" },
     {
         group: "fields",
@@ -366,7 +373,11 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         // full screen, where the boxes under the stage are not drawn.
         presses: [],
         shown: "w o t",
-        does: "In full screen: the box opens over the picture, which pauses. Enter adds the name and closes it",
+        does: "The box opens over the picture, which pauses. Enter adds the name and closes it",
+        modes: PLAYING,
+        doesIn: {
+            viewer: "In full screen: the box opens over the picture, which pauses. Enter adds the name and closes it",
+        },
     },
     {
         group: "fields",
@@ -375,12 +386,14 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Any tag, of any kind, in one box: what you type is looked for in all of them",
         action: "anyTag",
         tip: ["e"],
+        modes: PLAYING,
     },
     {
         group: "fields",
         presses: [],
         shown: "=",
         does: "In an empty tag box: the last tag entered in one like it. Enter adds it",
+        modes: PLAYING,
     },
     {
         group: "fields",
@@ -441,8 +454,9 @@ export const keyPress = ({ key, code, shiftKey }: KeyFacts): string => {
 };
 
 /** The field a press jumps into, if it is one of theirs. */
-export const fieldForPress = (press: string): ViewerField | null =>
-    VIEWER_KEYS.find((binding) => binding.field && binding.presses.includes(press))?.field ?? null;
+export const fieldForPress = (press: string, mode: StageMode = "viewer"): ViewerField | null =>
+    stageKeys(mode).find((binding) => binding.field && binding.presses.includes(press))?.field ??
+    null;
 
 /** A field's key as the keys pressed together, for its tooltip: `["Shift", "T"]`. */
 export const fieldKey = (field: ViewerField): string[] => {

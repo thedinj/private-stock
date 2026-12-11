@@ -113,6 +113,14 @@ describe("jumping to a field", () => {
         expect(fieldForPress("n")).toBeNull();
     });
 
+    it("opens the tag boxes in the tasting, which has no note", () => {
+        expect(fieldForPress("w", "tasting")).toBe("performer");
+        expect(fieldForPress("T", "tasting")).toBe("privateTag");
+        expect(fieldForPress("r", "tasting")).toBeNull();
+        expect(stageAction("tasting", "e")).toBe("anyTag");
+        expect(fieldForPress("w", "showcase")).toBeNull();
+    });
+
     it("knows each facet box's field", () => {
         expect(facetField("performer", "public")).toBe("performer");
         expect(facetField("source", "public")).toBe("source");
