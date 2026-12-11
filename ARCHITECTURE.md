@@ -10242,6 +10242,13 @@ already know uses — and the cursor goes with it. What holds it open is everyth
 viewer is still using it: a paused video, a scrub in progress, the pointer resting on the bar,
 an open menu.
 
+**A full screen arrives without it** (2026-12-11). Entering full screen, or stepping to the next
+item in one (which mounts a new player), shows the picture alone until the viewer moves. The bar
+used to show on arrival like the players it copies, and in review that laid its shadow across the
+bottom of every item for its first seconds -- where watermarks sit, and spotting one is part of
+reviewing. The showcase's drift keeps its wait: it runs on the same timer, and must not start the
+moment the wall opens.
+
 ### One overlay
 
 The viewer, the tasting (§14g) and the showcase (§14f) draw their full-screen controls from one

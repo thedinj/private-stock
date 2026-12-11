@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * On a full screen the picture is the whole point and a bar across the bottom of it is a
  * permanent caption on a film. Every player people already know — YouTube, Plex, VLC, the
  * browser's own — shows the bar on arrival, drops it once nothing has happened for a couple of
- * seconds, and brings it back on the first sign of a viewer. This is that rule.
+ * seconds, and brings it back on the first sign of a viewer. This is that rule, except the
+ * first part: here a full screen arrives without the bar (`useDismissableIdleControls`).
  *
  * Only on a full screen: in the page the bar is *below* the picture rather than over it, it
  * hides nothing, and a bar that came and went as the pointer crossed the page would be a
@@ -53,7 +54,7 @@ export const useIdleControls = (
     active: boolean,
     hold: () => boolean,
     idleMs: number = IDLE_MS
-): boolean => useDismissableIdleControls(active, hold, idleMs).idle;
+): boolean => useIdleState(active, hold, idleMs, false).idle;
 
 /**
  * The same, with a way to put the controls away on purpose.
@@ -63,13 +64,43 @@ export const useIdleControls = (
  * `dismiss` is that second tap. It does not ask `hold` -- a paused video holds the bar against
  * the timer, not against the viewer asking for the picture back -- and the bar stays down until
  * the next sign of life.
+ *
+ * **It arrives hidden.** A full screen that turns up -- entered, or carried to the next item,
+ * which mounts a new player -- shows the picture and nothing over it until the viewer moves.
+ * Showing the bar on arrival meant every step through a set laid a shadow across the bottom of
+ * the picture for a couple of seconds, which is exactly where a watermark sits and reviewing is
+ * partly looking for one. The pointer brings it back the moment it is wanted.
  */
 export const useDismissableIdleControls = (
     active: boolean,
     hold: () => boolean,
     idleMs: number = IDLE_MS
+): { idle: boolean; dismiss: () => void } => useIdleState(active, hold, idleMs, true);
+
+/**
+ * `hiddenOnArrival` is off for the plain hook because the showcase also uses it as a clock: its
+ * drift starts on idle (§14f), and a wall that began moving the moment it opened would not be
+ * waiting for quiet.
+ */
+const useIdleState = (
+    active: boolean,
+    hold: () => boolean,
+    idleMs: number,
+    hiddenOnArrival: boolean
 ): { idle: boolean; dismiss: () => void } => {
-    const [idle, setIdle] = useState(false);
+    const [idle, setIdle] = useState(active && hiddenOnArrival);
+
+    /**
+     * Adjusted during render rather than in the effect, so the render that turns `active` on is
+     * already hidden. The full-screen player only learns it is full screen in the commit that
+     * mounts it; an effect would let one frame of the bar through on every item.
+     */
+    const [wasActive, setWasActive] = useState(active);
+
+    if (active !== wasActive) {
+        setWasActive(active);
+        setIdle(active && hiddenOnArrival);
+    }
     const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     /**
@@ -136,5 +167,5 @@ export const useDismissableIdleControls = (
         setIdle(true);
     }, [active]);
 
-    return { idle, dismiss };
+    return { idle: active && idle, dismiss };
 };
