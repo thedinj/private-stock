@@ -264,12 +264,12 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
     },
     {
         group: "review",
-        presses: digits("Numpad", 1, 5),
-        shown: "Numpad 1–5",
-        does: "Rate it. The same number again clears it",
+        presses: digits("Numpad", 0, 5),
+        shown: "Numpad 1–5 · 0",
+        does: "Rate it. Numpad 0 clears it",
         action: "rate",
         modes: PLAYING,
-        tip: ["Numpad 1–5"],
+        tip: ["Numpad 1–5", "Numpad 0"],
     },
     {
         group: "review",

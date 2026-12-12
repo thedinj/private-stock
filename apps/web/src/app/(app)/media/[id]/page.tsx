@@ -111,7 +111,7 @@ import { getActiveDomain, roomRuns } from "@/lib/activeDomain";
 import { usePlaybackPref, useDwellSeconds } from "@/lib/playbackPrefs";
 import { useFitsFollowsScreen } from "@/lib/privateScreening";
 import { DWELL_CHOICES, dwellMs, snapDwellSeconds, stageMode, stillSource } from "@/lib/stageDwell";
-import { ratingAfterPressing, ratingWhilePending } from "@/lib/api/userMedia";
+import { ratingFromNumpad, ratingWhilePending } from "@/lib/api/userMedia";
 import { useReviewPasses, useSetReviewMark } from "@/lib/api/reviewPasses";
 import { NameReviewPass } from "@/components/media/NameReviewPass";
 import { ReviewControl } from "@/components/media/ReviewControl";
@@ -988,15 +988,16 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
              * Here rather than in the player, because a rating is a fact about the item and
              * not about playback — so it works on a photograph, which has no player at all.
              *
-             * Pressing the rating you already gave takes it back, exactly as clicking the
-             * star you already gave does. One rule, one function, two controls.
+             * 1–5 set the rating and 0 clears it. Pressing the rating you already gave keeps
+             * it -- unlike clicking the star -- because a press to confirm, made without the
+             * stars in sight, used to clear it unnoticed (`ratingFromNumpad`).
              */
-            const numpad = /^Numpad([1-5])$/.exec(event.code);
+            const numpad = /^Numpad([0-5])$/.exec(event.code);
 
             if (numpad && !overlayOpen) {
                 event.preventDefault();
                 setOpinion({
-                    rating: ratingAfterPressing(Number(numpad[1]), ratingRef.current),
+                    rating: ratingFromNumpad(Number(numpad[1])),
                 });
                 return;
             }

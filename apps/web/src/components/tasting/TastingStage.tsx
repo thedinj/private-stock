@@ -20,11 +20,7 @@ import {
     useTastingPhotoSeconds,
 } from "@/lib/playbackPrefs";
 import { getActiveDomain } from "@/lib/activeDomain";
-import {
-    ratingAfterPressing,
-    type UserMediaPatch,
-    type UserMediaResult,
-} from "@/lib/api/userMedia";
+import { ratingFromNumpad, type UserMediaPatch, type UserMediaResult } from "@/lib/api/userMedia";
 import type { TasteCut } from "@/lib/cast/CastProvider";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useItemWarming, useOpenItem } from "@/lib/openItem";
@@ -709,10 +705,8 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
         [current, judge, saveOpinion]
     );
 
-    const rateItem = (value: number) => {
-        const before = shownRef.current;
-
-        if (before) setOpinion({ rating: ratingAfterPressing(value, before.rating) });
+    const rateItem = (digit: number) => {
+        if (shownRef.current) setOpinion({ rating: ratingFromNumpad(digit) });
     };
 
     const toggleFavorite = () => {

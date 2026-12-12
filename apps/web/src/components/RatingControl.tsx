@@ -126,7 +126,7 @@ export const RatingControl: React.FC<RatingControlProps> = ({
     const tier = ratingTier(hovered > 0 ? hovered : null);
     const keys = (
         <>
-            <Kbd size="xs">Numpad 1</Kbd>–<Kbd size="xs">5</Kbd> · the same again clears it
+            <Kbd size="xs">Numpad 1</Kbd>–<Kbd size="xs">5</Kbd> · <Kbd size="xs">0</Kbd> clears it
         </>
     );
 

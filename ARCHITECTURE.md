@@ -9269,7 +9269,7 @@ free.
 | Playing          | `space` / `k` play/pause · `←` `→` ±5 s, shift ±30 s · `j` `l` by the bar's jump lengths (§14b) · `,` `.` frame step (paused) · `0`–`9` jump to 0–90% · `-` `+` speed (0.25×–4×) · `m` mute · `f` full screen · `s` capture the frame |
 | Through the set  | `n` next · `p` previous                                                                                                                                                                                                               |
 | Marking a clip   | `[` in · `]` out, and the clip bar's Name field takes the keys (§14d)                                                                                                                                                                 |
-| Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating (the same number again clears it) · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                 |
+| Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating, numpad `0` clears it · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                 |
 | Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · shift `t` the private keyword box · `r` the note · `e` any tag, of any kind · `Esc` leaves a field                                                                 |
 | Anywhere         | `/` search · `?` these keys · shift `s` Private screening (§14h) · `Esc`, with nothing else to leave, back to where you came from                                                                                                     |
 
@@ -9358,6 +9358,17 @@ rating by feel — 3, no, 4 — would stack them. The same text goes to a polite
 heart; the numpad beside the ratings was the natural home and is full, since numpad `+` is the
 player's speed key. The tooltips on the stars and the heart name both keys, because nothing else
 did.
+
+**The numpad never clears by repeating; numpad `0` clears** (2026-12-12). The flash did not cure
+the press that cleared: pressing the rating already given, to confirm it, is a habit, and a quiet
+"Rating cleared" over the picture went unseen — the rating was gone without anyone knowing. So
+`1`–`5` only ever set the rating (the same one again is a confirmation, flashed like any other) and
+`0`, the one numpad digit nothing used, takes it back. **Clicking the star already given still
+clears it**: with the mouse the stars are in front of you, so the gesture is seen as it lands. The
+two controls disagree on purpose; `ratingAfterPressing` is the stars' rule and `ratingFromNumpad`
+the keys'. Turned down: a double press to clear (the same key, so a stray repeat still clears), a
+held key (undiscoverable, fiddly in full screen), and a louder flash with an undo (it still depends
+on noticing).
 
 **Five stars and a new favourite are celebrated**, on purpose and a little too much. They are the
 two verdicts somebody would say out loud: the message over the picture grows, glows, counts the
@@ -12075,8 +12086,7 @@ the item on stage.
 - **Rate and heart**, with the viewer's write (`useUserMedia`) and the viewer's answer over the
   picture (`StageFlash`). A rating marks the item watched, as every rating does (§14b "What
   watched means"), though a taste is not watching: decided by the owner, because a judgement is
-  what was being asked for. Keys: the numpad's 1–5 and `h`, as in the viewer. The same number again
-  clears it. On screen, the glasses and the heart in the bar.
+  what was being asked for. Keys: the numpad's 1–5 (0 clears) and `h`, as in the viewer. On screen, the glasses and the heart in the bar.
 - **Another moment** (`a`, and a button in the bar): a fresh random segment of the same
   film, at least a clip away from the one on screen (`pickAnotherSegment`), under a new token so
   the player seeks to it. The answer to a random ten seconds landing on nothing, and to a clip too

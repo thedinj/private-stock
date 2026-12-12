@@ -95,11 +95,23 @@ export const ratingWhilePending = (
 ): number | null => (pending && "rating" in pending ? (pending.rating ?? null) : stored);
 
 /**
- * What pressing a number means, given what is already stored.
+ * What clicking a star means, given what is already stored.
  *
- * Pressing the rating you already gave takes it back, which is exactly what clicking the
- * star you already gave does — the only way to return to unrated, and a rule people find by
- * trying it rather than by being told. Shared so the two controls cannot disagree about it.
+ * Clicking the star you already gave takes it back — a rule people find by trying it, and safe
+ * with the mouse because the stars are in front of you when you click them.
+ *
+ * The numpad does not share it (`ratingFromNumpad`).
  */
 export const ratingAfterPressing = (pressed: number, current: number | null): number | null =>
     pressed === current ? null : pressed;
+
+/**
+ * What a numpad digit means: 1–5 set that rating, 0 clears it (§14b).
+ *
+ * Unlike the stars, pressing the rating already given keeps it. The numpad is pressed by
+ * somebody watching the picture, often in full screen with the stars out of sight, and
+ * pressing the rating again to confirm it is a habit — so the same key cleared the rating
+ * without anyone noticing (2026-12-12). Clearing is its own key now, which a confirming press
+ * cannot hit.
+ */
+export const ratingFromNumpad = (digit: number): number | null => (digit === 0 ? null : digit);

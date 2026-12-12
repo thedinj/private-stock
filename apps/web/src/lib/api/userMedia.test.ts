@@ -1,26 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { ratingAfterPressing, ratingWhilePending } from "./userMedia";
+import { ratingAfterPressing, ratingFromNumpad, ratingWhilePending } from "./userMedia";
 
 /**
- * What a number key means, given what is already stored (§6, §14b).
+ * What clicking a star means, given what is already stored (§6, §14b).
  *
- * Pure, and shared by the two controls that set a rating: the stars and the numpad. The rule
- * is discovered by trying it rather than read anywhere, so the two must behave identically —
- * a keyboard that could not take a rating back, when the mouse could, would read as the
- * keyboard being broken.
+ * The numpad deliberately does not follow it — see the next block.
  */
 
-describe("pressing a rating", () => {
+describe("clicking a star", () => {
     it("sets it when it differs from what is stored", () => {
         expect(ratingAfterPressing(4, null)).toBe(4);
         expect(ratingAfterPressing(4, 2)).toBe(4);
     });
 
-    /**
-     * The same one again takes it back. This is the only route to unrated: there is no
-     * "clear" control, by design — the gesture is the same one that set it.
-     */
+    /** The same one again takes it back: the mouse's route to unrated. */
     it("clears it when it is the one already given", () => {
         expect(ratingAfterPressing(3, 3)).toBeNull();
     });
@@ -30,6 +24,20 @@ describe("pressing a rating", () => {
         for (const pressed of [1, 2, 3, 4, 5]) {
             expect(ratingAfterPressing(pressed, null)).toBe(pressed);
         }
+    });
+});
+
+/**
+ * What a numpad digit means (§14b): a confirming press must never clear, because it is made by
+ * somebody who cannot see the stars. 0 is the only way the numpad clears.
+ */
+describe("pressing a numpad digit", () => {
+    it("sets 1–5, whatever is stored", () => {
+        for (const digit of [1, 2, 3, 4, 5]) expect(ratingFromNumpad(digit)).toBe(digit);
+    });
+
+    it("clears with 0", () => {
+        expect(ratingFromNumpad(0)).toBeNull();
     });
 });
 
