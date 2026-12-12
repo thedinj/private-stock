@@ -30,6 +30,7 @@ import {
     type FilterRule,
     type NameOrigin,
     nameOrigins,
+    ratingTier,
     type Tag,
 } from "@private-stock/core";
 
@@ -754,6 +755,9 @@ const RatingValue: React.FC<{ rule: RatingRule; onChange: (rule: FilterRule) => 
                 value={stars}
                 onChange={(value) => value > 0 && onChange(make(op, value))}
             />
+            <Text size="sm" c="dimmed">
+                {ratingTier(stars)?.title}
+            </Text>
         </Group>
     );
 };

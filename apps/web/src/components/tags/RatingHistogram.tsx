@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { ratingTier } from "@private-stock/core";
+
 import { histogramColumns } from "@/lib/ratingHistogram";
 
 import classes from "./RatingHistogram.module.scss";
@@ -53,7 +55,7 @@ export const RatingHistogram: React.FC<RatingHistogramProps> = ({
             >
                 {columns.map((column, index) => {
                     const stars = index + 1;
-                    const title = `${column.count} rated ${stars}★`;
+                    const title = `${column.count} rated ${stars}★ · ${ratingTier(stars)?.title ?? ""}`;
                     const body = (
                         <>
                             {column.ghost !== null && (

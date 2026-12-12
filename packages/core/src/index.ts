@@ -10,6 +10,7 @@ export * from "./paths.js";
 export * from "./invitationCode.js";
 export * from "./merge.js";
 export * from "./ranges.js";
+export * from "./ratingTiers.js";
 export * from "./dupes.js";
 export * from "./phash.js";
 export * from "./tilePrint.js";

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Loader, VisuallyHidden } from "@mantine/core";
 
+import { ratingTier } from "@private-stock/core";
+
 import { Burst } from "./Burst";
 import classes from "./StageFlash.module.scss";
 
@@ -26,6 +28,10 @@ import classes from "./StageFlash.module.scss";
  * **Five stars and a new favourite are made a fuss of.** Bigger, lit, the stars arriving one
  * after another and a spray of them (or of hearts) behind. They are the verdicts somebody would
  * say out loud; a four and an un-favourite are recorded as quietly as everything else.
+ *
+ * **One to four are said by their tier's name** (`RATING_TIERS`): "Balanced", "Full-Bodied".
+ * Five keeps its random word of praise instead, in lit italic -- it need not match the tier's
+ * name in the glasses' tooltip (2026-12-11).
  */
 
 export type StageFlashState = "pending" | "saved" | "failed";
@@ -87,7 +93,10 @@ const spoken = (message: StageFlashMessage): string => {
     if (message.subject === "rating") {
         if (message.state === "failed") return "Could not save your rating.";
         if (message.rating === null) return "Rating cleared.";
-        return `Rated ${message.rating} ${message.rating === 1 ? "star" : "stars"}.`;
+        const stars = `${message.rating} ${message.rating === 1 ? "star" : "stars"}`;
+        if (message.rating === 5) return `Rated ${stars}. ${message.accolade}!`;
+        const tier = ratingTier(message.rating);
+        return tier ? `Rated ${tier.title}, ${stars}.` : `Rated ${stars}.`;
     }
 
     if (message.state === "failed") return "Could not save your favourite.";
@@ -128,6 +137,9 @@ const Body: React.FC<{ message: StageFlashMessage }> = ({ message }) => {
             </span>
             {message.rating === null && <span>Rating cleared</span>}
             {message.rating === 5 && <span className={classes.accolade}>{message.accolade}</span>}
+            {message.rating !== null && message.rating !== 5 && (
+                <span>{ratingTier(message.rating)?.title}</span>
+            )}
         </>
     );
 };

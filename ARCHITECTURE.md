@@ -9363,7 +9363,11 @@ did.
 two verdicts somebody would say out loud: the message over the picture grows, glows, counts the
 stars in one by one (or beats the heart twice) and throws a spray of them behind it — with a word
 for five that changes each time (Chef's kiss, Masterpiece, Top shelf, Bravo), because the same
-praise on the fortieth item reads as a label rather than a reaction. Clicks and keys take one path —
+praise on the fortieth item reads as a label rather than a reaction. One to four are said by their
+tier's name: **Corked, Thin, Balanced, Full-Bodied, Library Selection** (`RATING_TIERS` in core,
+each with a line of what it means, shown when a glass is hovered). Five keeps its random praise
+rather than "Library Selection" — the message need not match the tooltip (2026-12-11). Names are for one
+value; ranges and averages keep their stars ("4–5★", "3.4★"). Clicks and keys take one path —
 the stars and the heart are controlled by the page, which saves for them — so either one gets the
 message over the picture and a spray from the control under the title. A four, a cleared rating and
 an un-favourite stay quiet. Under reduced motion the glow and the size stay and the movement goes.

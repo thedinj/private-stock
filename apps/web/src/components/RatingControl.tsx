@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Box, Group, Kbd, Rating, Tooltip } from "@mantine/core";
+import { Box, Group, Kbd, Rating, Stack, Text, Tooltip } from "@mantine/core";
+
+import { ratingTier } from "@private-stock/core";
 
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { Burst } from "@/components/media/Burst";
@@ -23,7 +25,9 @@ import classes from "./RatingControl.module.scss";
  *
  * **The tooltips name the keys** (§14b), because nothing else on screen does: the number pad
  * rates and `h` favourites, and a shortcut nobody is told about is one only its author uses.
- * Slow to open on the glasses, which are hovered on the way to clicking one.
+ * Slow to open on the glasses, which are hovered on the way to clicking one. Once open it names
+ * the glass under the pointer -- "Balanced", and what that means (`RATING_TIERS`) -- so the
+ * scale is learnt where it is used.
  *
  * **Five glasses and a new favourite burst from here too** (see `Burst`), however they were
  * given, for whoever is looking at this row rather than at the picture.
@@ -119,15 +123,32 @@ export const RatingControl: React.FC<RatingControlProps> = ({
         shownBefore.current = shown;
     }, [shown]);
 
+    const tier = ratingTier(hovered > 0 ? hovered : null);
+    const keys = (
+        <>
+            <Kbd size="xs">Numpad 1</Kbd>–<Kbd size="xs">5</Kbd> · the same again clears it
+        </>
+    );
+
     return (
         <Group gap="xs" wrap="nowrap">
             <Tooltip
                 label={
-                    <>
-                        <Kbd size="xs">Numpad 1</Kbd>–<Kbd size="xs">5</Kbd> · the same again clears
-                        it
-                    </>
+                    tier ? (
+                        <Stack gap={4} maw={280}>
+                            <Text size="sm" fw={600}>
+                                {tier.title}
+                            </Text>
+                            <Text size="xs">{tier.description}</Text>
+                            <Text size="xs" c="dimmed">
+                                {keys}
+                            </Text>
+                        </Stack>
+                    ) : (
+                        keys
+                    )
                 }
+                multiline
                 openDelay={600}
             >
                 <Rating
