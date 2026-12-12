@@ -56,6 +56,14 @@ export const requestProcessing = (mediaId: string, stageName: string, auth: Auth
         throw new ValidationError(`Unknown processing stage "${stageName}"`);
     }
 
+    if (stage.runsOn) {
+        // Nothing here would run the job: the desktop helper reads what is owed in its own
+        // window (§5d "A second reading on the desktop"). Said, rather than queued and left.
+        throw new ValidationError(
+            `${stage.describe} is done by the desktop helper, not on request`
+        );
+    }
+
     const media = mediaRepo.findBasic(mediaId);
 
     if (!media) {

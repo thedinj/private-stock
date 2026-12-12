@@ -46,6 +46,7 @@ export * from "./ocrRead.js";
 export * from "./ocrStill.js";
 export * from "./ocrTune.js";
 export * from "./ocrTagMatch.js";
+export * from "./desktopOcr.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/dupes.js";
 export * from "./schemas/build.js";

@@ -1409,6 +1409,64 @@ server refuses if OCR has read the strings on more items since.
 - Sharing the review with faces (§5f), which proposes performers from a different kind of
   evidence and reuses this row for it, and later with §5e's "keep suggesting".
 
+### A second reading on the desktop
+
+Built 2026-12-12. Tesseract on the NAS misses text. The desktop PC has an RTX 3070, so a **desktop
+helper** reads the library a second time overnight with a GPU reader. Its findings are stored
+**beside** Tesseract's, not instead of them.
+
+**The bake-off that chose the reader** (2026-12-12). 169 videos were used: 9 from the test bench,
+60 with reviewed text, and 100 that Tesseract had found empty. Every candidate replayed through the
+real `runReadPlan`, so each was judged on the job's own plan and floors.
+
+| reader                          | bench read | reviewed read | with Tesseract | "empty" items with text | per frame |
+| ------------------------------- | ---------: | ------------: | -------------: | ----------------------: | --------: |
+| Tesseract (NAS settings)        |        65% |           68% |              — |                     14% |    292 ms |
+| RapidOCR, PP-OCRv5 server (GPU) |       100% |           81% |            83% |                     68% |    320 ms |
+| Florence-2 large (GPU)          |       100% |           83% |            84% |                     70% |    640 ms |
+| Qwen3-VL 2B (GPU)               |        99% |           80% |            83% |                     65% |      ~6 s |
+
+The library's owner judged 427 of the new strings blind, from blurred crops: 283 right, 137
+close, 7 junk. **RapidOCR produced no junk** (211 right and 54 close of its 265), and it is the
+fastest, so it won. Qwen3-VL 8B was dropped: it took 57 s a frame in 14.5 GB. The headline finding
+is that **Tesseract's "empty" is wrong about two items in three**. That is why the helper works
+through those items first.
+
+**A stage that runs elsewhere** (`runsOn: "desktop"` in the registry, §7b). `ocrDesktop` is an
+opt-in stage that requires `ocr`. It has no worker handler: the sweep never queues it and it
+cannot be requested for one item. Its switch, outcomes, ledger and progress bar are a stage's
+like any other. The helper asks for work, and the outcome is recorded when it posts back.
+
+- **What it is given.** `POST /api/desktop/claim` returns up to 40 owed items, Tesseract-empty
+  ones first and then newest first. It answers `busy` while anyone is using the library or
+  processing is paused (§7c), and `off` or `done` otherwise. There is no lease. The helper sends
+  the ids it already holds tonight, and an item it never posts is simply offered again tomorrow.
+  A room that does not read text (§21) is settled `skipped` at the claim, because the worker's
+  dispatch check never sees this stage.
+- **How it reads.** It reads the **original**, over the share, at the library's `networkPath`
+  (§13). Each frame is cut with one ffmpeg seek, in colour and at most 1920 wide. A video goes
+  through core's `runReadPlan`, the job's own driver, with the GPU reader answering for
+  Tesseract, and posts reconciled findings. A photograph posts its raw lines, and the server
+  applies `stillFindings`, so both readers face the same known-text floors.
+- **How it is stored.** `MediaText.reader` records which reader read a string (`tesseract` or
+  `desktop`). Each reader's run replaces only its own unreviewed rows. A string the other reader
+  already has, or that a person has reviewed, is not stored twice (`keepReviewed`). A copy
+  borrows only Tesseract's unreviewed rows; the helper reads each copy itself. The outcome's
+  recipe is `<engine>/<OCR recipe>`, so a change of engine or settings shows as stale (§7b).
+- **The key.** One key is made on the OCR tab and shown once; the server stores only its hash.
+  It is a `psd_` bearer token on two routes, and in production they also answer only from a
+  private address (§12). It opens no other route, and the helper holds no user session.
+
+**When it runs is the PC's business**, in a git-ignored `helper.config.json` beside it. A
+scheduled task wakes the PC at 02:05. The helper waits for a named task to finish first (on this
+PC, the nightly sync to the NAS), stops taking items at 05:00, and then lets the PC sleep, unless
+somebody used it in the last 15 minutes. The quiet-hours window answers the earlier objection:
+work on the desktop must not compete with the person using it.
+
+**The reader is a long-lived Python child** (`apps/helper/ocr/server.py`, in its own uv
+environment with PyTorch for CUDA), spoken to in JSON lines. Loading the models costs seconds and
+a frame costs a third of one, so it is started once a night.
+
 ## 5c. Search — SQLite FTS5, not Elasticsearch
 
 **Decision: FTS5. Elasticsearch is rejected for this deployment.** Revisit only if the
@@ -1800,8 +1858,9 @@ the OCR matches and the face matches (§5f); the OCR section already lists that 
   stored.
 - **Colour and brightness controls.** A look is asked for in words, from a moment, or (later) from
   looks the app finds — not with swatches and sliders.
-- **Processing off the NAS.** No desktop helper and no rented GPU; the bake-off below is what made
-  that affordable.
+- **Processing off the NAS.** No rented GPU, and no desktop helper for embeddings; the bake-off
+  below is what made that affordable. (OCR has since gained a desktop helper, in quiet hours only:
+  §5d "A second reading on the desktop".)
 - **Unsupervised piles of whole videos.** Clustering the sample into twelve piles produced two of
   six that could be tagged as one, for either model. A pile that needs picking through costs more
   than tagging its members one at a time.
@@ -1976,7 +2035,8 @@ a container capped at 1.5 GiB including its page cache (§20) — on a host with
 a **desktop helper** — a process on another machine that claims embedding jobs and posts
 vectors back, the first thing other than the worker to do background work. That was costed
 (8.7 h for the whole library on a 16-core desktop) and is not needed: the model that fits the
-NAS was as good as the one that does not.
+NAS was as good as the one that does not. The helper OCR later got (§5d "A second reading on the
+desktop") is the pattern that would carry it, if a model that does not fit ever wins.
 
 **The two families genuinely disagree** — they share only 41% of their top ten for the same
 search — so "a tie" is not "the same results". It is two different sets of results that the
@@ -4026,6 +4086,7 @@ appliesTo   all | video | image
 priority    queue order; lower runs first
 maxAttempts failures before the item is left alone; null to keep trying
 needsProbe  wait for the probe: not swept, counted or requestable until it has run
+runsOn      "desktop": performed by the desktop helper, never queued or requested (§5d)
 ```
 
 Adding a capability is an entry here and a job handler. No column, no backfill query, no new
@@ -9269,7 +9330,7 @@ free.
 | Playing          | `space` / `k` play/pause · `←` `→` ±5 s, shift ±30 s · `j` `l` by the bar's jump lengths (§14b) · `,` `.` frame step (paused) · `0`–`9` jump to 0–90% · `-` `+` speed (0.25×–4×) · `m` mute · `f` full screen · `s` capture the frame |
 | Through the set  | `n` next · `p` previous                                                                                                                                                                                                               |
 | Marking a clip   | `[` in · `]` out, and the clip bar's Name field takes the keys (§14d)                                                                                                                                                                 |
-| Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating, numpad `0` clears it · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                 |
+| Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating, numpad `0` clears it · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                             |
 | Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · shift `t` the private keyword box · `r` the note · `e` any tag, of any kind · `Esc` leaves a field                                                                 |
 | Anywhere         | `/` search · `?` these keys · shift `s` Private screening (§14h) · `Esc`, with nothing else to leave, back to where you came from                                                                                                     |
 
@@ -14427,7 +14488,9 @@ was the obvious design, and it is three switches for every stage that would only
 way. The admin page is not a cockpit. The worker checks the job's file's room before running any
 stage and records `skipped`, which settles the stage at its version (§7b "Outcomes"), so the sweep
 does not offer the item again; one check at dispatch rather than in each handler, so a second
-skipped stage is a profile edit. A version bump of `faces` re-offers every game clip once, and
+skipped stage is a profile edit. The desktop helper's stage never reaches dispatch, so its claim makes
+the same check (§5d "A second reading on the desktop"). Every room that skips `ocr` skips
+`ocrDesktop` too. A version bump of `faces` re-offers every game clip once, and
 each is skipped without being read.
 
 The faces auto-tag stays one switch for the whole library: on in the Parlour as in the Cellar.

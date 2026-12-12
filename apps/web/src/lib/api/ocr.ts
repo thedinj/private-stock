@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-query";
 
 import type {
+    DesktopKey,
+    DesktopStatus,
     OcrBench,
     OcrExpectedInput,
     TuneEstimates,
@@ -259,6 +261,23 @@ export const useSaveOcrSettings = () => {
             }),
         // The response is the new view, outdated count included; nothing else reads it.
         onSuccess: (next) => queryClient.setQueryData(queryKeys.ocr.settings(), next),
+    });
+};
+
+/** Whether the desktop helper has a key, and what it last did (§5d "A second reading on the desktop"). */
+export const useDesktopStatus = () =>
+    useQuery({
+        queryKey: queryKeys.ocr.desktop(),
+        queryFn: () => api<DesktopStatus>("/api/admin/desktop"),
+    });
+
+/** A new helper key, shown once by the caller; the last key stops working. */
+export const useMakeDesktopKey = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => api<DesktopKey>("/api/admin/desktop/key", { method: "POST" }),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ocr.desktop() }),
     });
 };
 

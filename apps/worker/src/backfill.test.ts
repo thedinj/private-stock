@@ -91,6 +91,16 @@ describe("the stage sweep", () => {
         expect(queuedKinds()).toContain("ocr");
     });
 
+    it("never queues a stage the desktop helper performs, even switched on", () => {
+        const item = givenMedia("m1");
+
+        // No handler here would claim it; the helper reads what is owed itself (§5d).
+        backfillStages(db, { ocr: true, ocrDesktop: true }, everythingOwed(item));
+
+        expect(queuedKinds()).toContain("ocr");
+        expect(queuedKinds()).not.toContain("ocrDesktop");
+    });
+
     it("stops sweeping an automatic stage that was switched off", () => {
         const item = givenMedia("m1");
 

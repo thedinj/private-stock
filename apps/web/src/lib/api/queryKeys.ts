@@ -508,6 +508,8 @@ export const queryKeys = {
         counts: () => ["ocr", "counts"],
         /** How OCR reads, and how much of the library predates the current settings. */
         settings: () => ["ocr", "settings"],
+        /** Whether the desktop helper has a key, and what it last did (§5d). */
+        desktop: () => ["ocr", "desktop"],
         /** The test bench: the nominated videos and their latest comparison. */
         bench: () => ["ocr", "bench"],
         /** The latest tuning run, polled while it goes. */

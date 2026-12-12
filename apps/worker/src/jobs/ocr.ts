@@ -7,6 +7,7 @@ import {
     type StageOutcome,
 } from "@private-stock/core";
 import {
+    knownText,
     mediaRepo,
     mediaTextRepo,
     ocrTagMatchRepo,
@@ -17,7 +18,6 @@ import {
 import { readText } from "../media/readText.js";
 import { resolveSource } from "../media/sourcePath.js";
 import { settledTwin } from "../media/twin.js";
-import { knownText } from "./knownText.js";
 import type { JobRow } from "../queue.js";
 
 /**

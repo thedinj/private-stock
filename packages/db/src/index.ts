@@ -16,6 +16,7 @@ export { join, read, reads, runNow, type ReadName, type ReadPlan } from "./reads
 export { runOffThread } from "./readPool.js";
 export { warmHotTables } from "./warmUp.js";
 export * from "./repos/index.js";
+export { knownText } from "./knownText.js";
 export { generateBaseline, renderSchemaSql, BASELINE_PATH } from "./baseline.js";
 export { initializeDatabase } from "./init.js";
 /**

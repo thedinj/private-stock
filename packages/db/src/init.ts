@@ -1068,8 +1068,14 @@ export function initializeDatabase(db: Database): void {
             "originalText" TEXT CHECK("originalText" IS NULL OR length("originalText") BETWEEN 1 AND 500),
             "reviewedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
             "reviewedAt" DATETIME,
+            "reader" TEXT NOT NULL DEFAULT 'tesseract' CHECK(length("reader") BETWEEN 1 AND 20),
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE
         );
+
+        -- "reader" is which engine read the string (§5d "A second reading on the desktop"):
+        -- 'tesseract' for the ocr job, 'desktop' for the helper's GPU reader. Each run replaces
+        -- only its own unreviewed rows. Open text, like "MediaStage"."stage"; the vocabulary is
+        -- ocrReaderSchema in @private-stock/core.
 
         -- The review columns above (§5d "Reviewing what was read"), described here because a
         -- comment inside the table would become part of its stored SQL, which the migration

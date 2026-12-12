@@ -120,7 +120,7 @@ export const domainProfiles: Record<DomainKind, DomainProfile> = {
         },
         // Look is for watching by look, which is the Cellar's idea; there is little text burned
         // into a family video to read.
-        skipsStages: ["embed", "ocr"],
+        skipsStages: ["embed", "ocr", "ocrDesktop"],
         tailMs: null,
         reviewOpensAtFace: false,
     },
@@ -154,7 +154,7 @@ export const domainProfiles: Record<DomainKind, DomainProfile> = {
         // killfeeds -- into the search index and the review queue. The look-alike fingerprints
         // (`phash`, `tileprint`) matched clips of one map under one HUD far more often than
         // copies of one clip; identical copies are still found from the identity hash.
-        skipsStages: ["faces", "embed", "ocr", "phash", "tileprint"],
+        skipsStages: ["faces", "embed", "ocr", "ocrDesktop", "phash", "tileprint"],
         // Saved after the fact, so the moment is in the last seconds (§14d "Reviewing
         // recordings for a reel").
         tailMs: 10_000,

@@ -53,6 +53,11 @@ export const SETTING_KEYS = {
     roomsOff: "rooms.off",
     /** The sites a tag can be searched for on (§6). Saved from Tags › Manage. */
     webSearches: "webSearches",
+    /**
+     * The desktop helper's key, as a SHA-256 hex digest (§5d "A second reading on the desktop").
+     * Made on the OCR tab, shown once; the key itself is never stored.
+     */
+    desktopKeyHash: "desktop.keyHash",
 } as const;
 
 /** The rooms that are on, in `domainKinds` order (§21 "Turning a room off"). Anyone may read it. */

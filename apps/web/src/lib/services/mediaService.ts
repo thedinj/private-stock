@@ -611,6 +611,8 @@ const provenanceFor = (
             // it is not offered: the probe is the thing to ask for.
             runnable:
                 applies &&
+                // The desktop helper's stages are not run on request (§5d).
+                !definition?.runsOn &&
                 (!definition?.needsProbe || probedAt !== null) &&
                 // Likewise a stage whose prerequisite has not settled (`requires`).
                 (!definition ||

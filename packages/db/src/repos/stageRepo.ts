@@ -307,6 +307,87 @@ export const mediaIdsNeedingStage = (stage: StageDefinition, limit = 500): Pendi
         )
         .all({ ...stageParams(stage), limit }) as PendingItem[];
 
+export interface DesktopWorkItem {
+    mediaId: string;
+    kind: "image" | "video";
+    durationMs: number | null;
+    relPath: string;
+    networkPath: string;
+    /** The library's room, which may skip the stage (§21). */
+    domain: string;
+}
+
+/**
+ * The next items for the desktop helper (§5d "A second reading on the desktop").
+ *
+ * The sweep's own `owing` rule and registry clause, so "owed" means what it means to every other
+ * stage; but read by the helper's request rather than turned into jobs, since nothing on the NAS
+ * would run them. Two differences:
+ *
+ *  - **Only files the helper can reach**: in an enabled library with a network path, which is how
+ *    the helper's machine opens the original.
+ *  - **What Tesseract found empty goes first.** That is where the bake-off found nearly all of the
+ *    gain: real text on two thirds of the items Tesseract had called empty. Newest first after.
+ *
+ * `exclude` is what the helper already holds, so asking again mid-batch hands out new items.
+ */
+export const desktopWork = (
+    stage: StageDefinition,
+    limit: number,
+    exclude: string[] = []
+): DesktopWorkItem[] =>
+    db
+        .prepare(
+            `${owing(stage, false)}
+             SELECT m."id" AS "mediaId", m."kind", m."durationMs", f."relPath", r."networkPath", r."domain"
+               FROM "owing" w
+              CROSS JOIN "Media" m ON m."id" = w."id"
+              CROSS JOIN "MediaFileLink" fl ON fl."mediaId" = m."id" AND fl."role" = 'original'
+              CROSS JOIN "MediaFile" f ON f."id" = fl."fileId"
+              CROSS JOIN "MediaRoot" r ON r."id" = f."rootId"
+               LEFT JOIN "MediaStage" t ON t."mediaId" = m."id" AND t."stage" = 'ocr'
+              WHERE f."state" = 'active' AND f."classification" = 'media'
+                AND r."enabled" = 1 AND r."networkPath" IS NOT NULL
+                AND m."id" NOT IN (SELECT "value" FROM json_each(:exclude))
+                ${registryClause(stage)}
+              ORDER BY (t."state" = 'empty') DESC, m."addedAt" DESC
+              LIMIT :limit`
+        )
+        .all({
+            ...stageParams(stage),
+            limit,
+            exclude: JSON.stringify(exclude),
+        }) as DesktopWorkItem[];
+
+/**
+ * When the desktop helper last recorded anything, and what it recorded in the last day.
+ *
+ * Read from the stage's own outcome rows, which every result writes, so the helper needs no
+ * table of its own for the admin page to say whether it is running.
+ */
+export const desktopActivity = (
+    stage: string
+): { lastAt: string | null; done: number; empty: number; failed: number } => {
+    const last = db
+        .prepare(`SELECT MAX("at") AS "lastAt" FROM "MediaStage" WHERE "stage" = ?`)
+        .get(stage) as { lastAt: string | null };
+    const counts = db
+        .prepare(
+            `SELECT "state", COUNT(*) AS n FROM "MediaStage"
+              WHERE "stage" = ? AND "at" >= datetime('now', '-1 day')
+              GROUP BY "state"`
+        )
+        .all(stage) as { state: string; n: number }[];
+    const count = (state: string) => counts.find((row) => row.state === state)?.n ?? 0;
+
+    return {
+        lastAt: last.lastAt,
+        done: count("done"),
+        empty: count("empty"),
+        failed: count("failed"),
+    };
+};
+
 /**
  * The newest item's rowid: the sweep's sign that items have arrived since it last looked.
  *

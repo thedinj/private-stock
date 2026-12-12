@@ -37,6 +37,7 @@ pnpm db:diagnose             # row counts, sizes, and what the slow queries actu
 pnpm dev:test-account        # sign-in + test-pattern library for checking work on `pnpm dev` (below)
 pnpm models:fetch            # download + verify the §5e models (once; needed by smoke and integration)
 pnpm bench:embed             # what the models cost on this machine; --smoke checks they answer
+pnpm helper -- --minutes 10  # desktop OCR helper, a short run now (§5d; apps/helper/run.ps1 nightly)
 # db:baseline and db:reset were the pre-release workflow and now refuse to run — see below
 
 ./docker/smoke.sh            # after pnpm build: does the container's boot sequence work?
@@ -84,6 +85,7 @@ Tasks mirror every command above.
 ```
 apps/web/        Next.js — pages, admin UI, /api/*, media + art serving
 apps/worker/     scanner, job queue runner, ffmpeg pipelines (plain Node, no framework)
+apps/helper/     desktop OCR helper: a GPU reader run overnight on a PC, not in the container
 packages/core/   zod schemas, domain vocabulary, typed errors, path safety, pure logic
 packages/db/     better-sqlite3 client, init.ts, migrations/, repos/
 docker/          Dockerfile, compose files, entrypoint, QNAP notes

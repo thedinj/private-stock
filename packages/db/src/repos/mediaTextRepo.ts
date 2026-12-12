@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
     keepReviewed,
     normalizeText,
+    type OcrReader,
     type OcrReviewAction,
     type OcrReviewState,
     type OcrStatus,
@@ -44,6 +45,8 @@ export interface MediaTextRow extends Omit<ReconciledText, "firstAtMs" | "lastAt
     originalText: string | null;
     reviewedByUserId: string | null;
     reviewedAt: string | null;
+    /** Which engine read it (§5d "A second reading on the desktop"). */
+    reader: OcrReader;
 }
 
 interface StoredRow {
@@ -64,12 +67,13 @@ interface StoredRow {
     originalText: string | null;
     reviewedByUserId: string | null;
     reviewedAt: string | null;
+    reader: OcrReader;
 }
 
 const SELECT_COLUMNS = `"id", "mediaId", "text", "textNorm", "firstAtMs", "lastAtMs",
                         "confidence", "occurrences", "stability",
                         "boxX", "boxY", "boxW", "boxH",
-                        "reviewState", "originalText", "reviewedByUserId", "reviewedAt"`;
+                        "reviewState", "originalText", "reviewedByUserId", "reviewedAt", "reader"`;
 
 const toRow = (stored: StoredRow): MediaTextRow => ({
     id: stored.id,
@@ -89,6 +93,7 @@ const toRow = (stored: StoredRow): MediaTextRow => ({
     originalText: stored.originalText,
     reviewedByUserId: stored.reviewedByUserId,
     reviewedAt: stored.reviewedAt,
+    reader: stored.reader,
 });
 
 /**
@@ -181,27 +186,33 @@ const insertStatement = () =>
         `INSERT INTO "MediaText" (
              "id", "mediaId", "text", "textNorm", "firstAtMs", "lastAtMs",
              "confidence", "occurrences", "stability", "boxX", "boxY", "boxW", "boxH",
-             "reviewState", "originalText", "reviewedByUserId", "reviewedAt"
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             "reviewState", "originalText", "reviewedByUserId", "reviewedAt", "reader"
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
-/** The reviewed rows an item already has, which a re-run must leave alone and not repeat. */
-const reviewedFor = (mediaId: string): MediaTextRow[] =>
+/**
+ * The rows a run for `reader` must leave alone and not repeat: every reviewed row, and the other
+ * readers' unreviewed ones (§5d "A second reading on the desktop").
+ *
+ * A string the other engine already read is not stored twice. Each reader's run replaces only its
+ * own rows, so the second to read a watermark drops its copy, and the item shows it once.
+ */
+const accountedFor = (mediaId: string, reader: OcrReader): MediaTextRow[] =>
     (
         db
             .prepare(
                 `SELECT ${SELECT_COLUMNS} FROM "MediaText"
-                  WHERE "mediaId" = ? AND "reviewState" IS NOT NULL`
+                  WHERE "mediaId" = ? AND ("reviewState" IS NOT NULL OR "reader" <> ?)`
             )
-            .all(mediaId) as StoredRow[]
+            .all(mediaId, reader) as StoredRow[]
     ).map(toRow);
 
 /**
- * Replace an item's machine findings with a new run's.
+ * Replace one reader's machine findings on an item with a new run's.
  *
- * Only the unreviewed rows go. Reviewed ones stay, and any new finding a reviewed row already
- * accounts for is dropped (`keepReviewed`), so a dismissed watermark does not come back and a
- * corrected one is not shown twice.
+ * Only that reader's unreviewed rows go. Reviewed ones stay, and any new finding a reviewed row
+ * already accounts for is dropped (`keepReviewed`), so a dismissed watermark does not come back
+ * and a corrected one is not shown twice. So is one the other reader has already stored.
  *
  * `hasTimeline` is false for a still, which has no `atMs` to record — the same rule
  * `Artifact.atMs` follows.
@@ -209,17 +220,18 @@ const reviewedFor = (mediaId: string): MediaTextRow[] =>
 export const replaceMachineFindings = (
     mediaId: string,
     findings: ReconciledText[],
-    hasTimeline = true
+    hasTimeline = true,
+    reader: OcrReader = "tesseract"
 ): void => {
     const remove = db.prepare(
-        `DELETE FROM "MediaText" WHERE "mediaId" = ? AND "reviewState" IS NULL`
+        `DELETE FROM "MediaText" WHERE "mediaId" = ? AND "reader" = ? AND "reviewState" IS NULL`
     );
     const insert = insertStatement();
 
     db.transaction(() => {
-        remove.run(mediaId);
+        remove.run(mediaId, reader);
 
-        for (const finding of keepReviewed(findings, reviewedFor(mediaId))) {
+        for (const finding of keepReviewed(findings, accountedFor(mediaId, reader))) {
             insert.run(
                 randomUUID(),
                 mediaId,
@@ -237,7 +249,8 @@ export const replaceMachineFindings = (
                 null,
                 null,
                 null,
-                null
+                null,
+                reader
             );
         }
     })();
@@ -249,6 +262,9 @@ export const replaceMachineFindings = (
  * The same bytes say the same thing, so a string somebody dismissed or corrected on one copy
  * is dismissed or corrected on the other. This item's own reviewed rows still win: they are
  * kept, and the twin's readings of the same strings are not added beside them.
+ *
+ * Only Tesseract's: this is the `ocr` job borrowing an answer. The twin's unreviewed desktop
+ * readings stay behind; the helper reads this copy for itself.
  */
 export const adoptFindings = (
     mediaId: string,
@@ -256,14 +272,16 @@ export const adoptFindings = (
     hasTimeline = true
 ): void => {
     const remove = db.prepare(
-        `DELETE FROM "MediaText" WHERE "mediaId" = ? AND "reviewState" IS NULL`
+        `DELETE FROM "MediaText"
+          WHERE "mediaId" = ? AND "reader" = 'tesseract' AND "reviewState" IS NULL`
     );
     const insert = insertStatement();
+    const adopted = twinRows.filter((row) => row.reader === "tesseract" || row.reviewState);
 
     db.transaction(() => {
         remove.run(mediaId);
 
-        for (const row of keepReviewed(twinRows, reviewedFor(mediaId))) {
+        for (const row of keepReviewed(adopted, accountedFor(mediaId, "tesseract"))) {
             insert.run(
                 randomUUID(),
                 mediaId,
@@ -281,7 +299,8 @@ export const adoptFindings = (
                 row.reviewState,
                 row.originalText,
                 row.reviewedByUserId,
-                row.reviewedAt
+                row.reviewedAt,
+                row.reader
             );
         }
     })();

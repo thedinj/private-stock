@@ -1,4 +1,4 @@
-import { needsWork, type StageDefinition, type StageState } from "@private-stock/core";
+import { findStage, needsWork, type StageDefinition, type StageState } from "@private-stock/core";
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1118,6 +1118,78 @@ describe("settled failures (§10g)", () => {
         expect(stageRepo.summarizeSettledFailures(probe, library)).toEqual({
             count: 5,
             bytes: 1500,
+        });
+    });
+});
+
+/**
+ * The desktop helper's work (§5d "A second reading on the desktop"): what is owed, reachable, and
+ * what Tesseract found empty first.
+ */
+describe("desktop work", () => {
+    const desktop = findStage("ocrDesktop")!;
+    const ocr = findStage("ocr")!;
+
+    const add = (id: string, addedAt: string, ocrState: StageState | null): void => {
+        addMedia(id);
+        db.prepare(
+            `UPDATE "Media" SET "probedAt" = CURRENT_TIMESTAMP, "addedAt" = ? WHERE "id" = ?`
+        ).run(addedAt, id);
+        if (ocrState) {
+            stageRepo.record({ mediaId: id, stage: "ocr", version: ocr.version, state: ocrState });
+        }
+    };
+
+    const work = (exclude: string[] = []) =>
+        stageRepo.desktopWork(desktop, 10, exclude).map((item) => item.mediaId);
+
+    beforeEach(() => {
+        db.prepare(`UPDATE "MediaRoot" SET "networkPath" = '\\\\nas\\Videos' WHERE "id" = ?`).run(
+            ROOT
+        );
+    });
+
+    it("waits for Tesseract, then takes what it found empty first", () => {
+        add("old-empty", "2026-01-01 00:00:00", "empty");
+        add("new-done", "2026-06-01 00:00:00", "done");
+        add("newer-empty", "2026-03-01 00:00:00", "empty");
+        add("unread", "2026-07-01 00:00:00", null);
+
+        expect(work()).toEqual(["newer-empty", "old-empty", "new-done"]);
+    });
+
+    it("hands each item out once a helper holds it, and not again once it is read", () => {
+        add("a", "2026-01-01 00:00:00", "empty");
+        add("b", "2026-02-01 00:00:00", "empty");
+
+        expect(work(["b"])).toEqual(["a"]);
+
+        stageRepo.record({
+            mediaId: "a",
+            stage: desktop.name,
+            version: desktop.version,
+            state: "done",
+        });
+
+        expect(work()).toEqual(["b"]);
+    });
+
+    it("offers nothing from a library the helper cannot reach", () => {
+        add("a", "2026-01-01 00:00:00", "empty");
+        db.prepare(`UPDATE "MediaRoot" SET "networkPath" = NULL WHERE "id" = ?`).run(ROOT);
+
+        expect(work()).toEqual([]);
+    });
+
+    it("gives the helper the path its own machine opens", () => {
+        add("a", "2026-01-01 00:00:00", "empty");
+
+        const [item] = stageRepo.desktopWork(desktop, 1);
+
+        expect(item).toMatchObject({
+            relPath: "a.mp4",
+            networkPath: "\\\\nas\\Videos",
+            kind: "video",
         });
     });
 });

@@ -68,9 +68,9 @@ describe("stage enablement", () => {
             return 7;
         });
 
-        // `cover` was switched off; `ocr`, `embed` and `faces` are off by default; the rest are
-        // running.
-        expect(asked.sort()).toEqual(["cover", "embed", "faces", "ocr"]);
+        // `cover` was switched off; `ocr`, `embed`, `faces` and `ocrDesktop` are off by default;
+        // the rest are running.
+        expect(asked.sort()).toEqual(["cover", "embed", "faces", "ocr", "ocrDesktop"]);
         expect(rows.find((entry) => entry.name === "cover")?.pending).toBe(7);
         expect(rows.find((entry) => entry.name === "phash")?.pending).toBeNull();
     });

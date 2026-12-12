@@ -109,6 +109,16 @@ export interface StageDefinition {
      * empty is the handler's to answer: there is nothing to read, so it records `empty` too.
      */
     requires?: Partial<Record<"image" | "video", string>>;
+    /**
+     * Who does the work, when it is not the worker (§5d "A second reading on the desktop").
+     *
+     * `desktop` is the helper on another machine, which asks the web app for items and posts
+     * what it read. The worker has no handler for such a stage and the sweep queues no jobs for
+     * it: the helper reads the same `owing` set straight from `MediaStage`. Nor can it be run on
+     * one item, since nothing would run the job until the helper's next window. The switch, the
+     * outcome rows, the ledger and the progress bar are everything else a stage has, unchanged.
+     */
+    runsOn?: "desktop";
     /** Shown in the admin view; explains what the stage is for in one line. */
     describe: string;
 }
@@ -394,6 +404,30 @@ export const STAGES: StageDefinition[] = [
         needsProbe: true,
         requires: { video: "sprite", image: "cover" },
         describe: "The faces in each item, so performers can be suggested for you to confirm",
+    },
+    /**
+     * Text read a second time, by a GPU reader on the desktop (§5d "A second reading on the
+     * desktop").
+     *
+     * The bake-off that justified it: on a hundred videos Tesseract had found nothing on, the GPU
+     * reader found real text on sixty-eight, and on the reviewed bench it read 81% against 68%.
+     * Its findings are stored beside Tesseract's, not instead of them.
+     *
+     * `requires` OCR so that it reads what Tesseract has already been through, which is what lets
+     * the helper take the items Tesseract called empty first. `optIn` and `runsOn: "desktop"`:
+     * nothing happens until an administrator switches it on *and* a helper is running.
+     */
+    {
+        name: "ocrDesktop",
+        version: 1,
+        mode: "optIn",
+        appliesTo: "all",
+        priority: 210,
+        maxAttempts: 2,
+        needsProbe: true,
+        requires: { video: "ocr", image: "ocr" },
+        runsOn: "desktop",
+        describe: "Text read again by the desktop helper's GPU reader, beside Tesseract's",
     },
 ];
 

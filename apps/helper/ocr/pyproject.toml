@@ -1,0 +1,24 @@
+# The desktop helper's reader (ARCHITECTURE.md §5d "A second reading on the desktop").
+#
+# Its own environment, managed by uv, so nothing else on the machine can break it by updating.
+# PyTorch comes from the CUDA 13.0 index, the build the bake-off measured on the RTX 3070.
+[project]
+name = "private-stock-ocr"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "rapidocr==3.10.1",
+    "torch==2.10.*",
+    "pillow>=11",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true

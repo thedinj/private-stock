@@ -22,6 +22,7 @@ import { StageSwitch } from "./StageSwitch";
  */
 const CONFIGURED_ELSEWHERE: Record<string, { href: string; label: string }> = {
     ocr: { href: "/admin/processing?tab=ocr", label: "OCR settings" },
+    ocrDesktop: { href: "/admin/processing?tab=ocr", label: "Desktop helper" },
 };
 
 /** What runs across the whole library (§7b): one row per stage in the registry. */

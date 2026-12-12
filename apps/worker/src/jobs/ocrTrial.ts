@@ -1,9 +1,8 @@
 import { ocrSettingsSchema, type OcrTrialFinding } from "@private-stock/core";
-import { mediaRepo, ocrTrialRepo } from "@private-stock/db";
+import { knownText, mediaRepo, ocrTrialRepo } from "@private-stock/db";
 
 import { readText } from "../media/readText.js";
 import { resolveSource } from "../media/sourcePath.js";
-import { knownText } from "./knownText.js";
 import type { JobRow } from "../queue.js";
 
 /**

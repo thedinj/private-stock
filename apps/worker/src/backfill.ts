@@ -159,7 +159,9 @@ export const backfillStages = (
      * the chance to.
      */
     for (const stage of STAGES) {
-        if (!sweepIncludes(stage, policy)) {
+        // A stage the desktop helper performs is never queued: no handler here would claim the
+        // jobs, and the helper reads what is owed straight from `MediaStage` (§5d).
+        if (!sweepIncludes(stage, policy) || stage.runsOn) {
             continue;
         }
 

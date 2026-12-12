@@ -24,6 +24,7 @@ let failNext = false;
 let onRead: (() => void) | null = null;
 
 vi.mock("@private-stock/db", () => ({
+    knownText: () => ({ matcher: null, strings: new Set() }),
     mediaRepo: { findBasic: () => ({ kind: "video", durationMs: 60_000 }) },
     ocrTrialRepo: {
         nextPending: (mediaId: string) =>

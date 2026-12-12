@@ -746,6 +746,7 @@ CREATE TABLE "MediaText" (
             "originalText" TEXT CHECK("originalText" IS NULL OR length("originalText") BETWEEN 1 AND 500),
             "reviewedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
             "reviewedAt" DATETIME,
+            "reader" TEXT NOT NULL DEFAULT 'tesseract' CHECK(length("reader") BETWEEN 1 AND 20),
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE
         );
 

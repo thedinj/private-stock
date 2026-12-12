@@ -298,6 +298,70 @@ describe("reviewed findings and re-runs", () => {
  * whose counts drift drops out of the review queue and nothing says so. So this checks it
  * against the grouping it stands in for, after a long random run of every kind of change.
  */
+/**
+ * Two readers, one item (§5d "A second reading on the desktop").
+ *
+ * The desktop helper's GPU reader stores beside Tesseract rather than instead of it, so each run
+ * may replace only its own rows -- and the second to read a watermark must not show it twice.
+ */
+describe("two readers", () => {
+    const texts = () =>
+        mediaTextRepo.listForMedia(MEDIA_A).map((row) => `${row.reader}:${row.text}`);
+
+    it("replaces only its own rows, in either order", () => {
+        mediaTextRepo.replaceMachineFindings(MEDIA_A, [finding("EXAMPLE.COM")]);
+        mediaTextRepo.replaceMachineFindings(
+            MEDIA_A,
+            [finding("SECOND READ", { box: { x: 0.1, y: 0.1, w: 0.2, h: 0.05 } })],
+            true,
+            "desktop"
+        );
+        // Tesseract again, finding nothing: the desktop reading stays.
+        mediaTextRepo.replaceMachineFindings(MEDIA_A, []);
+
+        expect(texts()).toEqual(["desktop:SECOND READ"]);
+
+        mediaTextRepo.replaceMachineFindings(MEDIA_A, [finding("EXAMPLE.COM")]);
+        mediaTextRepo.replaceMachineFindings(MEDIA_A, [], true, "desktop");
+
+        expect(texts()).toEqual(["tesseract:EXAMPLE.COM"]);
+    });
+
+    it("does not store what the other reader already has", () => {
+        mediaTextRepo.replaceMachineFindings(MEDIA_A, [finding("EXAMPLE.COM")]);
+        // The same watermark in the same place, read a character differently, plus something new.
+        mediaTextRepo.replaceMachineFindings(
+            MEDIA_A,
+            [
+                finding("EXAMPLE.C0M"),
+                finding("NEW TEXT", { box: { x: 0.1, y: 0.1, w: 0.2, h: 0.05 } }),
+            ],
+            true,
+            "desktop"
+        );
+
+        expect(texts().sort()).toEqual(["desktop:NEW TEXT", "tesseract:EXAMPLE.COM"]);
+    });
+
+    it("lets a copy borrow only Tesseract's unreviewed readings", () => {
+        mediaTextRepo.replaceMachineFindings(MEDIA_B, [finding("EXAMPLE.COM")]);
+        mediaTextRepo.replaceMachineFindings(
+            MEDIA_B,
+            [finding("DESKTOP ONLY", { box: { x: 0.1, y: 0.1, w: 0.2, h: 0.05 } })],
+            true,
+            "desktop"
+        );
+
+        mediaTextRepo.adoptFindings(
+            MEDIA_A,
+            mediaTextRepo.listForMedia(MEDIA_B, { includeDismissed: true })
+        );
+
+        // The helper reads this copy for itself; the `ocr` job borrows only its own answer.
+        expect(texts()).toEqual(["tesseract:EXAMPLE.COM"]);
+    });
+});
+
 describe("the per-string summary", () => {
     beforeEach(addUser);
 

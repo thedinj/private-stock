@@ -26,6 +26,8 @@ COPY packages/core/package.json packages/core/
 COPY packages/db/package.json packages/db/
 COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
+# Named in the lockfile, so --frozen-lockfile needs it; it runs on a PC, not here (§5d).
+COPY apps/helper/package.json apps/helper/
 # pnpm applies these during install (`patchedDependencies` in pnpm-workspace.yaml), and a patch
 # that is not in the context fails the install rather than being skipped.
 COPY patches/ patches/

@@ -1,0 +1,8 @@
+# The helper's own settings, with its key: made from helper.config.example.json.
+helper.config.json
+# uv's environment for the reader.
+ocr/.venv/
+# The proxy's own root certificate, copied from the NAS (README in run.ps1).
+proxy-ca.crt
+# Each night's log.
+logs/

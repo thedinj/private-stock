@@ -28,6 +28,7 @@ import {
 import { invalidateProcessing } from "@/lib/api/processing";
 import { queryKeys } from "@/lib/api/queryKeys";
 
+import { DesktopHelperCard } from "./DesktopHelperCard";
 import { OcrBench } from "./OcrBench";
 import { OcrSettingsFields } from "./OcrSettingsFields";
 import { OcrTunePanel } from "./OcrTunePanel";
@@ -303,6 +304,8 @@ export const OcrConfigPanel: React.FC = () => {
                     </Accordion.Panel>
                 </Accordion.Item>
             </Accordion>
+
+            <DesktopHelperCard />
         </Stack>
     );
 };

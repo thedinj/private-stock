@@ -27,3 +27,9 @@ dist-image
 # the local copies as context would only add a few hundred MB to every build.
 models/*
 !models/manifest.json
+# The desktop OCR helper runs on a PC, never in the image (§5d). Its Python environment is
+# several GB of PyTorch, and its config holds the helper's key.
+apps/helper/ocr/.venv
+apps/helper/helper.config.json
+apps/helper/proxy-ca.crt
+apps/helper/logs

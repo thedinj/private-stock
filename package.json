@@ -28,7 +28,8 @@
         "icons:render": "node scripts/render-icons.mjs",
         "bench:seed": "pnpm --filter @private-stock/worker bench:seed",
         "bench": "pnpm --filter @private-stock/worker bench",
-        "bench:embed": "pnpm --filter @private-stock/worker bench:embed"
+        "bench:embed": "pnpm --filter @private-stock/worker bench:embed",
+        "helper": "pnpm --filter @private-stock/core build && pnpm --filter @private-stock/helper start"
     },
     "devDependencies": {
         "prettier": "^3.4.2",
