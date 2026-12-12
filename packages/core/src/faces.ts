@@ -675,6 +675,19 @@ export const bestMatch = (
 export const FACE_SEARCH_RESULTS = 100;
 
 /**
+ * The largest picture a face search takes as an upload (§14k "Utilities"). The browser redraws
+ * whatever it was given as a JPEG at most 2,560 px wide -- as wide as the worker reads a frame --
+ * which is rarely past a couple of megabytes; the cap is for anything not sent by the page.
+ */
+export const FACE_UPLOAD_MAX_BYTES = 8 * 1024 * 1024;
+
+/** How wide the browser redraws an uploaded picture: the width the worker reads a frame at. */
+export const FACE_UPLOAD_WIDTH = 2560;
+
+/** How many uploaded searches one person may have waiting at once. */
+export const FACE_UPLOADS_WAITING_MAX = 3;
+
+/**
  * The items whose faces are most like `query`, each by its most alike face, best first (§5f "Who
  * is this?"). No line: the question is where somebody was seen before, and a weak answer is still
  * an answer. Read straight from the stored bytes, a byte a dimension, as the look search does

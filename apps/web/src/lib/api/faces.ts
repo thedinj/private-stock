@@ -206,6 +206,25 @@ export const useStartFaceSearch = () => {
 };
 
 /**
+ * Who is in this picture? (§14k "Utilities"): search the library's faces from a picture somebody
+ * uploaded, sent as the JPEG the page redrew it as. Anybody may; the search is theirs alone.
+ */
+export const useStartUploadedFaceSearch = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (picture: Blob) =>
+            api<FaceSearch>("/api/faces/search/upload", {
+                method: "POST",
+                body: picture,
+                headers: { "Content-Type": "image/jpeg" },
+            }),
+        onSuccess: (search) =>
+            queryClient.setQueryData(queryKeys.faceSearch.detail(search.id), search),
+    });
+};
+
+/**
  * Where else a person is seen (§5f "Elsewhere"): a search from their stored faces, started when
  * their page is opened — read as a query, so it starts once a visit and opening them again finds
  * it — and then followed as any search is.

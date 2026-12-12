@@ -7,12 +7,14 @@ import {
     FACE_SEARCH_RESULTS,
     SAME_PERSON_IN_ITEM,
     decodeVectorFile,
+    faceUploadRelPath,
     findStage,
     nearestFaces,
     nearestPerformers,
     normaliseVector,
     type StoredFaceSearch,
 } from "@private-stock/core";
+import { loadConfig } from "@private-stock/core/server";
 import { faceSearchRepo, mediaRepo } from "@private-stock/db";
 
 import { facesInChild } from "../embed/embedder.js";
@@ -65,12 +67,14 @@ const likeliestPerformers = (
         .map((match) => ({ ...match, score: round(match.score) }));
 
 /**
- * One search's frame, read and searched for: the moment `atMs` of a video, or a photograph whole
- * when `atMs` is null. Exported for its integration test.
+ * One search's frame, read and searched for: the moment `atMs` of a video, or a picture whole when
+ * `atMs` is null — a photograph of the library's, or one uploaded (§14k "Utilities"), which has no
+ * `mediaId` and so no item of its own to find itself in or leave out. Exported for its
+ * integration test.
  */
 export const searchFrame = async (
     absolutePath: string,
-    search: { id: string; mediaId: string; atMs: number | null }
+    search: { id: string; mediaId: string | null; atMs: number | null }
 ): Promise<StoredFaceSearch> => {
     // Wanted once, here, and not kept: outside the data directory, where no sweep must know them.
     const framePath = path.join(os.tmpdir(), `private-stock-face-search-${search.id}.webp`);
@@ -116,7 +120,7 @@ export const searchFrame = async (
 
         const vectors = decodeVectorFile(new Uint8Array(await readFile(vectorsPath))).vectors;
         const { faces: library, rooms } = await libraryFaces();
-        const own = library.get(search.mediaId);
+        const own = search.mediaId !== null ? library.get(search.mediaId) : undefined;
 
         return (
             result.faces
@@ -125,9 +129,10 @@ export const searchFrame = async (
                     // Which of the item's own stored faces this is, so naming it confirms that
                     // person there too. The faces of one video share its light and grain, so the
                     // within-an-item line is the one to hold it to.
-                    const [self] = own
-                        ? nearestFaces(query, new Map([[search.mediaId, own]]), { count: 1 })
-                        : [];
+                    const [self] =
+                        own && search.mediaId !== null
+                            ? nearestFaces(query, new Map([[search.mediaId, own]]), { count: 1 })
+                            : [];
 
                     return {
                         x: face.x,
@@ -142,7 +147,7 @@ export const searchFrame = async (
                         performers: likeliestPerformers(query, rooms),
                         matches: nearestFaces(query, library, {
                             count: KEPT_PER_FACE,
-                            exclude: search.mediaId,
+                            exclude: search.mediaId ?? undefined,
                         }).map((match) => ({ ...match, score: round(match.score) })),
                     };
                 })
@@ -215,7 +220,47 @@ const fromFacesOf = (json: string | null): { mediaId: string; vectorIndex: numbe
         : null;
 };
 
+/**
+ * Every uploaded picture's search waiting (§14k "Utilities"), one job with no item. The picture is
+ * deleted once read, whatever came of it: it was sent for this question and no other, and the
+ * person asking still has it. One the worker stopped part-way through is read again next time.
+ */
+const runUploads = async (signal: AbortSignal): Promise<void> => {
+    faceSearchRepo.resumeInterrupted(null);
+
+    for (let row = faceSearchRepo.nextPending(null); row; row = faceSearchRepo.nextPending(null)) {
+        if (!faceSearchRepo.markRunning(row.id)) {
+            continue;
+        }
+
+        const picture = path.resolve(loadConfig().dataDir, faceUploadRelPath(row.id));
+
+        try {
+            faceSearchRepo.complete(
+                row.id,
+                JSON.stringify(
+                    await searchFrame(picture, { id: row.id, mediaId: null, atMs: null })
+                )
+            );
+        } catch (error) {
+            if (signal.aborted) {
+                throw error;
+            }
+
+            faceSearchRepo.fail(row.id, error instanceof Error ? error.message : String(error));
+        }
+
+        await rm(picture, { force: true });
+    }
+};
+
 export const runFaceSearch = async (job: JobRow, signal: AbortSignal): Promise<void> => {
+    if (!job.mediaId && !job.fileId) {
+        await runUploads(signal);
+
+        return;
+    }
+
     if (!job.mediaId || !job.fileId) {
         throw new Error("faceSearch job requires both mediaId and fileId");
     }

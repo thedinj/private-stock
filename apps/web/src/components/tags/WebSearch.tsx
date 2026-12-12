@@ -59,7 +59,7 @@ export const useWebSearchAvailable = (kind: string | undefined): boolean => {
  * Open every address, and count those the browser blocked. Opened blank and cut loose first:
  * `noopener` would make `window.open` answer null whether it was blocked or not.
  */
-const openAll = (urls: string[]): number =>
+export const openAll = (urls: string[]): number =>
     urls.filter((url) => {
         const tab = window.open("about:blank", "_blank");
         if (!tab) return true;

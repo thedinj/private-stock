@@ -239,7 +239,7 @@ CREATE TABLE "FaceRefusal" (
 
 CREATE TABLE "FaceSearch" (
             "id" TEXT NOT NULL PRIMARY KEY,
-            "mediaId" TEXT NOT NULL,
+            "mediaId" TEXT,
             "atMs" INTEGER NOT NULL,
             "state" TEXT NOT NULL DEFAULT 'pending' CHECK("state" IN ('pending', 'running', 'done', 'failed')),
             "resultJson" TEXT CHECK("resultJson" IS NULL OR length("resultJson") <= 400000),

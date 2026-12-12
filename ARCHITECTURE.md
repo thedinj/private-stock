@@ -12551,6 +12551,56 @@ alike are worth seeing together; the mix is across the evening, not inside a min
 - **Lenses offered and not taken**: started but not finished, a length unlike what you usually
   watch, and a year ago.
 
+## 14k. Utilities
+
+**A page of the library's tools pointed at something you bring** (decided 2026-12-12): words to
+look up on the room's search sites, and a picture to find the faces of. Open to every account, at
+the foot of the main list under Insights — visited now and then, like it. Two utilities, chosen by
+the owner from a longer list (a picture's pHash against the library, a file's hash, a look search
+from a picture, a filename dry run, OCR of a picture, finding an item by path); the others wait
+until they are asked for.
+
+### Search the web
+
+The room's engines (§6 "Searching the web for a tag") with typed words in place of a tag's name
+(`webSearchUrlForTerm`). **Every engine of the room**, whatever facets it is for: the words are
+nobody's tag, so no facet is the wrong one. **Taken as typed**, for `{any}` too — a tag's names are
+quoted to make phrases of them, but typed words were not asked for as a phrase, and quotes can be
+typed. Links, as there: the server never contacts a site. Enter opens the first engine.
+
+### Who is in this picture?
+
+"Who is this?" (§5f) with an uploaded picture in place of a frame: the same `faceSearch` job,
+models, `nearestFaces` over every stored face, and result view.
+
+- **Anybody may ask, and only they may see it.** Every other face surface is an administrator's.
+  This one is not, because it shows nothing new: matches are filtered to items the asker can open in
+  this room, exactly as a frame's are, and a confirmed name that is somebody's private tag is left
+  out. A search from an upload is its uploader's alone — an administrator asking for someone else's
+  is told it has gone.
+- **Read-only.** The matches and who it most likely is, with nothing to name: a picture from
+  outside is nobody's item to tag, and the person asking may not be one who names anybody.
+  `nameFromSearch` refuses an upload's search.
+- **The browser redraws the picture as a JPEG** at most 2,560 px wide — the width the worker reads a
+  frame at — before sending it. So anything the browser can show is accepted (HEIC on a phone,
+  say), and the server only takes JPEG, checked by its first bytes: on an internet-facing server
+  the worker's ffmpeg decodes one well-worn format from a stranger's bytes, not whatever they sent.
+  The body is the picture itself, read after authentication and no further than 8 MiB.
+- **Scratch, written to `dataDir/uploads/faces/<search id>.jpg`.** Not the system temp directory:
+  the web and the worker share `/data`, not `/tmp`. The worker deletes the picture once it has
+  read it, whatever came of it; the person asking still has it, and "Try again" sends it again as a
+  new search. The web process sweeps pictures with no row an hour old (a worker stopped first, or an
+  upload that failed between file and row). Rows go after a day with the rest of `FaceSearch`.
+- **`FaceSearch.mediaId` is null for an upload**, and one `faceSearch` job with no item runs every
+  upload waiting — the queue's uniqueness holds one pending job per kind, item and file, so a second
+  upload while it runs is picked up by it, as a second press on an item is. Requested work, so it
+  is not held back by the working window or by somebody being active.
+- **Three waiting at once, per person.** A fourth is refused until one finishes: the worker reads
+  each in seconds, and nothing else stops one account queueing a stream of decodes.
+- **Kept on the page only.** Unlike the viewer's, the search is not in the address: leaving the page
+  or choosing another picture starts over. The picture can be chosen, dropped, or pasted anywhere
+  on the page.
+
 ## 15. Dev here, run on the QNAP
 
 **Local (Windows).** `pnpm dev` runs `next dev --turbopack` and the worker under tsx watch, against a

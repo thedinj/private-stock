@@ -41,10 +41,12 @@ vi.mock("@private-stock/db", async () => {
         },
         faceSearchRepo: {
             find: (id: string) =>
-                id === "s1"
+                id === "s1" || id === "upload"
                     ? {
-                          id: "s1",
-                          mediaId: "src",
+                          id,
+                          // An uploaded picture's search has no item, and is its uploader's.
+                          mediaId: id === "upload" ? null : "src",
+                          requestedByUserId: id === "upload" ? "viewer" : "u1",
                           atMs: 1000,
                           state: "done",
                           error: null,
@@ -54,7 +56,7 @@ vi.mock("@private-stock/db", async () => {
                                   y: 0.1,
                                   w: 0.2,
                                   h: 0.3,
-                                  self: state.self,
+                                  self: id === "upload" ? null : state.self,
                                   performers: state.performers,
                                   matches: state.matches,
                               },
@@ -421,5 +423,39 @@ describe("naming the face on the frame", () => {
                 { ...admin, scopes: [] }
             )
         ).toThrow(/administrator/);
+    });
+});
+
+describe("a search from an uploaded picture (§14k)", () => {
+    const viewer: AuthContext = { ...admin, userId: "viewer", scopes: [] };
+
+    it("is its uploader's to read, whether or not they are an administrator", () => {
+        state.matches = [{ mediaId: "a", vectorIndex: 0, score: 0.5 }];
+
+        expect(faceSearchMatches("upload", 0, viewer).matches.map(({ title }) => title)).toEqual([
+            "a",
+        ]);
+    });
+
+    it("is nobody else's, administrators included", () => {
+        expect(() => faceSearchMatches("upload", 0, admin)).toThrow(/has gone/);
+        expect(() => faceSearchMatches("upload", 0, { ...viewer, userId: "other" })).toThrow(
+            /has gone/
+        );
+    });
+
+    it("leaves a search from a frame to administrators", () => {
+        expect(() => faceSearchMatches("s1", 0, viewer)).toThrow(/administrator/);
+    });
+
+    it("names nobody", () => {
+        expect(() =>
+            nameFromSearch(
+                "upload",
+                0,
+                { performer: { by: "id", tagId: "jane" }, people: [] },
+                { ...admin, userId: "viewer" }
+            )
+        ).toThrow(/does not name/);
     });
 });

@@ -52,6 +52,15 @@ export const faceFileRelPath = (mediaId: string): string =>
     `faces/${fanout(mediaId)}/${mediaId}.vec`;
 
 /**
+ * A picture uploaded to search the library's faces with (§14k "Utilities"), waiting for the worker.
+ * Scratch: the worker deletes it once read, and the web process sweeps any left behind by a worker
+ * that stopped first. Named by its search's id, so no row needs to hold a path.
+ */
+export const FACE_UPLOAD_DIR = "uploads/faces";
+
+export const faceUploadRelPath = (searchId: string): string => `${FACE_UPLOAD_DIR}/${searchId}.jpg`;
+
+/**
  * Every library performer's face reference, as the `faceAnchors` job last wrote it (§5f "One
  * face, one score"): what a face is scored against, by the review and by tagging that runs by
  * itself.

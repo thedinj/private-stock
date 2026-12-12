@@ -125,3 +125,40 @@ describe("running", () => {
         expect(jobs()).toHaveLength(1);
     });
 });
+
+describe("a search from an uploaded picture (§14k)", () => {
+    it("queues one item-less job for every upload waiting, apart from the items' searches", () => {
+        faceSearchRepo.start("m1", 0, USER);
+        faceSearchRepo.startUpload("u1", USER);
+        faceSearchRepo.startUpload("u2", USER);
+
+        expect(jobs()).toEqual([
+            { mediaId: "m1", fileId: "f1", priority: 20, requestedByUserId: USER },
+            { mediaId: null, fileId: null, priority: 20, requestedByUserId: USER },
+        ]);
+        expect(faceSearchRepo.nextPending(null)?.id).toBe("u1");
+        expect(faceSearchRepo.nextPending("m1")?.mediaId).toBe("m1");
+    });
+
+    it("counts what one person has waiting, and lists what may still be on disk", () => {
+        faceSearchRepo.startUpload("u1", USER);
+        faceSearchRepo.startUpload("u2", USER);
+        faceSearchRepo.markRunning("u1");
+        faceSearchRepo.complete("u1", "[]");
+
+        expect(faceSearchRepo.uploadsWaiting(USER)).toBe(1);
+        expect(faceSearchRepo.uploadIds().sort()).toEqual(["u1", "u2"]);
+    });
+
+    it("gives back an upload a stopped worker was reading, and leaves the items' alone", () => {
+        const item = faceSearchRepo.start("m1", 0, USER);
+        faceSearchRepo.startUpload("u1", USER);
+        faceSearchRepo.markRunning(item);
+        faceSearchRepo.markRunning("u1");
+
+        faceSearchRepo.resumeInterrupted(null);
+
+        expect(faceSearchRepo.find("u1")?.state).toBe("pending");
+        expect(faceSearchRepo.find(item)?.state).toBe("running");
+    });
+});

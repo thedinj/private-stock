@@ -1607,10 +1607,11 @@ export function initializeDatabase(db: Database): void {
         -- stored faces most like it across the library. Scratch, like a trial: read back whole,
         -- to be shown, so JSON; kept a day, long enough to come back to from an item it found.
         -- "fromFacesJson": searched from a person's stored faces rather than a frame (§5f
-        -- "Elsewhere"), the faces as [{ mediaId, vectorIndex }].
+        -- "Elsewhere"), the faces as [{ mediaId, vectorIndex }]. A null "mediaId" is a picture
+        -- somebody uploaded (§14k "Utilities"), waiting at uploads/faces/<id>.jpg until read.
         CREATE TABLE IF NOT EXISTS "FaceSearch" (
             "id" TEXT NOT NULL PRIMARY KEY,
-            "mediaId" TEXT NOT NULL,
+            "mediaId" TEXT,
             "atMs" INTEGER NOT NULL,
             "state" TEXT NOT NULL DEFAULT 'pending' CHECK("state" IN ('pending', 'running', 'done', 'failed')),
             "resultJson" TEXT CHECK("resultJson" IS NULL OR length("resultJson") <= 400000),

@@ -6,6 +6,7 @@ import { ActionIcon, Box, Button, Group, Loader, Modal, Paper, Stack, Text } fro
 import { useMediaQuery } from "@mantine/hooks";
 
 import {
+    FACE_UPLOAD_WIDTH,
     matchStrength,
     type FaceCrop,
     type FaceReviewFace,
@@ -45,6 +46,9 @@ import { TOUCH_TARGET } from "@/theme";
  * face was seen in and the same person's other moments there — and "Play it here" plays the item
  * beside the results. Leaving for an item is still one step away, and does not lose the search:
  * it is in the page's address (`who`, `whoFace`), so Back from that item reopens it as it was.
+ *
+ * **A picture somebody uploads** (§14k "Utilities") is asked about the same way, by anybody, and
+ * answered read-only: the matches, and who it most likely is, with nothing to name.
  */
 
 const BOX = "var(--mantine-color-brass-4)";
@@ -53,7 +57,7 @@ const BOX = "var(--mantine-color-brass-4)";
 const PICTURE_WIDTH = 1280;
 
 /** The frame on screen, as the browser drew it. */
-interface Picture {
+export interface Picture {
     url: string;
     width: number;
     height: number;
@@ -64,7 +68,7 @@ interface Picture {
  * decoded yet, or a picture the browser will not let a page read back.
  */
 const drawPicture = (
-    source: HTMLVideoElement | HTMLImageElement,
+    source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
     sourceWidth: number,
     sourceHeight: number
 ): Picture | null => {
@@ -111,6 +115,47 @@ const pictureOfPhoto = (src: string | null): Promise<Picture | null> =>
         image.onerror = () => resolve(null);
         image.src = src;
     });
+
+/**
+ * A picture somebody chose from their device (§14k "Utilities"): what is sent, redrawn as a JPEG at
+ * the width the worker reads a frame at — so whatever format the browser can show is asked about,
+ * and the server decodes only JPEG — and what is shown while it is read. Null for a file the
+ * browser cannot draw.
+ */
+export const pictureOfFile = async (
+    file: File
+): Promise<{ upload: Blob; picture: Picture } | null> => {
+    let bitmap: ImageBitmap;
+
+    try {
+        bitmap = await createImageBitmap(file);
+    } catch {
+        return null;
+    }
+
+    try {
+        const scale = Math.min(1, FACE_UPLOAD_WIDTH / bitmap.width);
+        const canvas = document.createElement("canvas");
+
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+
+        const context = canvas.getContext("2d");
+
+        if (!context || canvas.width === 0 || canvas.height === 0) return null;
+
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        const upload = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/jpeg", 0.92)
+        );
+        const picture = drawPicture(canvas, canvas.width, canvas.height);
+
+        return upload && picture ? { upload, picture } : null;
+    } finally {
+        bitmap.close();
+    }
+};
 
 /**
  * The frame, kept for the visit so that Back from an item a search found shows it again. Session
@@ -644,8 +689,100 @@ const Matches: React.FC<{
     );
 };
 
-/** Asking about one moment: the frame, its faces, and the matches for the face chosen. */
-const Asked: React.FC<{
+/**
+ * Where a face in an uploaded picture is seen (§14k "Utilities"): the same matches, best first and
+ * each looked at in place, and who it most likely is — read-only, since a picture from outside the
+ * library is nobody's item to tag, and the person asking may not be one who names anybody.
+ */
+const SeenIn: React.FC<{ searchId: string; index: number }> = ({ searchId, index }) => {
+    const { data, isPending, isError, error } = useFaceSearchMatches(searchId, index);
+    const [viewing, setViewing] = useState<FaceReviewFace | null>(null);
+
+    if (isPending) {
+        return (
+            <Group gap="sm" justify="center" p="md">
+                <Loader size="sm" />
+            </Group>
+        );
+    }
+
+    if (isError) {
+        return (
+            <Text size="sm" c="oxblood">
+                {error.message}
+            </Text>
+        );
+    }
+
+    if (data.matches.length === 0) {
+        return (
+            <Text size="sm" c="dimmed" ta="center">
+                Nobody in this room&rsquo;s libraries has a face to compare with yet.
+            </Text>
+        );
+    }
+
+    return (
+        <Stack gap="xs">
+            {data.likely.length > 0 && (
+                <Group gap={8} wrap="wrap">
+                    <Text size="sm" c="dimmed">
+                        Most likely:
+                    </Text>
+                    {data.likely.map((tag) => (
+                        <Group key={tag.tagId} gap={4} wrap="nowrap">
+                            <PerformerLink tagId={tag.tagId} name={tag.name} />
+                            {tag.score !== null && (
+                                <Text size="xs" c="dimmed">
+                                    {STRENGTH_LABEL[matchStrength(tag.score)].toLowerCase()}
+                                </Text>
+                            )}
+                        </Group>
+                    ))}
+                </Group>
+            )}
+            <Text size="xs" c="dimmed">
+                The {data.matches.length} most alike, best first. &ldquo;Look&rdquo; shows where
+                each was seen.
+            </Text>
+            <CardRows>
+                {data.matches.map((match) => {
+                    const strength = STRENGTH_LABEL[matchStrength(match.score)];
+                    const who =
+                        match.confirmed?.name ?? match.performers.map((tag) => tag.name).join(", ");
+
+                    return (
+                        <PersonCardView
+                            key={match.face.id}
+                            face={match.face}
+                            others={match.others}
+                            size={CARD}
+                            mark={MARKS.open}
+                            look="plain"
+                            caption={who ? `${strength} · ${who}` : strength}
+                            lit
+                            label={match.title}
+                            onPlay={setViewing}
+                            file={match.file}
+                        />
+                    );
+                })}
+            </CardRows>
+
+            <FaceViewDrawer
+                face={viewing}
+                onClose={() => setViewing(null)}
+                note="The search stays as it is while you look."
+            />
+        </Stack>
+    );
+};
+
+/**
+ * Asking about one moment: the frame, its faces, and the matches for the face chosen. Read-only
+ * for an uploaded picture, which names nobody.
+ */
+export const Asked: React.FC<{
     searchId: string | null;
     picture: Picture | null;
     chosen: number | null;
@@ -653,7 +790,8 @@ const Asked: React.FC<{
     failedToStart: string | null;
     onRetry: () => void;
     atMs: number | null;
-}> = ({ searchId, picture, chosen, onChoose, failedToStart, onRetry, atMs }) => {
+    readOnly?: boolean;
+}> = ({ searchId, picture, chosen, onChoose, failedToStart, onRetry, atMs, readOnly = false }) => {
     const { data: search } = useFaceSearch(searchId);
     const what = atMs === null ? "photo" : "frame";
 
@@ -708,7 +846,10 @@ const Asked: React.FC<{
                         selected={selected}
                         onSelect={onChoose}
                     />
-                    {selected !== null && searchId && (
+                    {selected !== null && searchId && readOnly && (
+                        <SeenIn key={selected} searchId={searchId} index={selected} />
+                    )}
+                    {selected !== null && searchId && !readOnly && (
                         <Matches
                             // Each face is its own question, with its own name and marks.
                             key={selected}

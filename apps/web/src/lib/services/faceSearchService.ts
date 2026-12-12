@@ -1,6 +1,13 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import * as path from "node:path";
+
 import {
     AuthorizationError,
+    ConflictError,
     FACE_SEARCH_RESULTS,
+    FACE_UPLOAD_DIR,
+    FACE_UPLOADS_WAITING_MAX,
     LOOKS_LIKE,
     NotFoundError,
     ValidationError,
@@ -13,7 +20,9 @@ import {
     type ElsewhereStart,
     type FaceSearchStart,
     type StoredFaceSearch,
+    faceUploadRelPath,
 } from "@private-stock/core";
+import { loadConfig } from "@private-stock/core/server";
 import {
     appearanceRepo,
     db,
@@ -44,7 +53,9 @@ import { inRoom } from "./room";
  * moment, or a photograph whole — and for the one they choose, the items across the library whose faces are most like it — however weak the best
  * of them, since the question is where somebody was seen before.
  *
- * Administrators only, as every face surface is.
+ * Administrators only, as every face surface is -- except a search from a picture somebody uploaded
+ * (§14k "Utilities"), which anybody may ask and only they may see. It finds nothing more than the
+ * items they could already open, and it says who nobody is: naming from it is not offered.
  */
 
 /** How many of the same person's other moments a match offers for a closer look. */
@@ -66,19 +77,100 @@ const visibleItem = (mediaId: string, auth: AuthContext) => {
     return item;
 };
 
-/** The search, if it is one the asker may see: its item must be visible to them. */
-const visibleSearch = (id: string, auth: AuthContext) => {
-    requireAdmin(auth);
+/**
+ * Whether the asker may see this search: an uploaded picture's is its uploader's alone, and any
+ * other is an administrator's. Said as "not found" for somebody else's upload, which is theirs.
+ */
+const mayRead = (
+    row: { mediaId: string | null; requestedByUserId: string | null },
+    auth: AuthContext
+): void => {
+    if (row.mediaId !== null) {
+        requireAdmin(auth);
+    } else if (row.requestedByUserId !== auth.userId) {
+        throw new NotFoundError("That search has gone. Ask again.");
+    }
+};
 
+/** The search, if it is one the asker may see: its item, if it has one, must be visible to them. */
+const visibleSearch = (id: string, auth: AuthContext) => {
     const row = faceSearchRepo.find(id);
 
     if (!row) {
-        throw new NotFoundError("That search has gone. Ask again from the item.");
+        throw new NotFoundError("That search has gone. Ask again.");
     }
 
-    visibleItem(row.mediaId, auth);
+    mayRead(row, auth);
+
+    if (row.mediaId !== null) visibleItem(row.mediaId, auth);
 
     return row;
+};
+
+/** How old a picture with no search must be before it is swept: past the moment of its upload. */
+const STRAY_UPLOAD_MS = 60 * 60 * 1000;
+
+/**
+ * Pictures whose search has gone, or never arrived, left by a worker that stopped before reading
+ * them or an upload that failed between the file and its row. Only those an hour old: a picture is
+ * written before its row, so a younger one may be an upload in progress.
+ */
+const sweepStrayUploads = async (dir: string): Promise<void> => {
+    const names = await readdir(dir).catch(() => [] as string[]);
+    const kept = new Set(faceSearchRepo.uploadIds().map((id) => `${id}.jpg`));
+
+    for (const name of names) {
+        if (kept.has(name)) continue;
+
+        const file = path.join(dir, name);
+        const info = await stat(file).catch(() => null);
+
+        if (info && Date.now() - info.mtimeMs > STRAY_UPLOAD_MS) {
+            await rm(file, { force: true });
+        }
+    }
+};
+
+/** A JPEG starts FF D8 FF; anything else was not drawn by the page, and is not decoded. */
+const isJpeg = (bytes: Uint8Array): boolean =>
+    bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+/**
+ * Who is in a picture somebody uploaded (§14k "Utilities"): the same search as a frame's, over
+ * every stored face, with nothing left out. The page redraws whatever it was given as a JPEG, so
+ * the worker's ffmpeg only ever decodes that one well-worn format from a stranger's bytes.
+ */
+export const startUploadedFaceSearch = async (
+    bytes: Uint8Array,
+    auth: AuthContext
+): Promise<FaceSearch> => {
+    if (!isJpeg(bytes)) {
+        throw new ValidationError("Send the picture as a JPEG");
+    }
+
+    if (faceSearchRepo.uploadsWaiting(auth.userId) >= FACE_UPLOADS_WAITING_MAX) {
+        throw new ConflictError(
+            "Pictures you sent are still being read. Wait for one of them to finish."
+        );
+    }
+
+    const dataDir = loadConfig().dataDir;
+    const dir = path.resolve(dataDir, FACE_UPLOAD_DIR);
+    const id = randomUUID();
+    const file = path.resolve(dataDir, faceUploadRelPath(id));
+
+    await sweepStrayUploads(dir);
+    await mkdir(dir, { recursive: true });
+    await writeFile(file, bytes);
+
+    try {
+        faceSearchRepo.startUpload(id, auth.userId);
+    } catch (error) {
+        await rm(file, { force: true });
+        throw error;
+    }
+
+    return faceSearch(id, auth);
 };
 
 const storedOf = (resultJson: string | null): StoredFaceSearch =>
@@ -140,15 +232,16 @@ const LIKELY = 5;
  * performer on the item asked from counts as alike however they score: the face is in it.
  */
 function* likelyPerformersReads(
-    mediaId: string,
+    mediaId: string | null,
     face: StoredFaceSearch[number],
     matched: readonly { tagId: string; score: number; firm: boolean }[],
     tagged: readonly string[],
     auth: AuthContext
 ): ReadPlan<FaceSearchMatches["likely"]> {
-    const [here] = face.self
-        ? yield* read("shownFacesAt", [{ mediaId, vectorIndex: face.self.vectorIndex }])
-        : [];
+    const [here] =
+        face.self && mediaId
+            ? yield* read("shownFacesAt", [{ mediaId, vectorIndex: face.self.vectorIndex }])
+            : [];
     const confirmedHere = here?.tagId ?? null;
     const firm = new Map<string, number>();
     const loose = new Map<string, number>();
@@ -222,25 +315,28 @@ function* faceSearchMatchesReads(
     index: number,
     auth: AuthContext
 ): ReadPlan<FaceSearchMatches> {
-    requireAdmin(auth);
-
     const row = yield* read("findFaceSearch", id);
 
     if (!row) {
-        throw new NotFoundError("That search has gone. Ask again from the item.");
+        throw new NotFoundError("That search has gone. Ask again.");
     }
+
+    mayRead(row, auth);
 
     const face = storedOf(row.resultJson)[index];
     const listed = yield* read(
         "listByIds",
-        [row.mediaId, ...(face?.matches ?? []).map((match) => match.mediaId)],
+        [
+            ...(row.mediaId !== null ? [row.mediaId] : []),
+            ...(face?.matches ?? []).map((match) => match.mediaId),
+        ],
         auth.userId,
         auth.accessibleRootIds
     );
     // As tiles without their tags, for the title a tile would show.
     const items = new Map(listed.map((row) => [row.id, toListItem(row)]));
 
-    if (!items.has(row.mediaId)) {
+    if (row.mediaId !== null && !items.has(row.mediaId)) {
         throw new NotFoundError("Item not found");
     }
 
@@ -261,7 +357,10 @@ function* faceSearchMatchesReads(
     for (const tagId of new Set(found.flatMap((shown) => (shown.tagId ? [shown.tagId] : [])))) {
         const tag = yield* read("findTag", tagId);
 
-        if (tag) confirmedTags.set(tagId, tag.name);
+        // Somebody's private tag names nobody to anybody else.
+        if (tag && (tag.ownerId === null || tag.ownerId === auth.userId)) {
+            confirmedTags.set(tagId, tag.name);
+        }
     }
     const performers = new Map<string, { tagId: string; name: string }[]>();
     // The person each matched face is in its item, and their clearest few faces there: one query
@@ -289,7 +388,7 @@ function* faceSearchMatchesReads(
 
     for (const tag of yield* read(
         "tagsForMediaIds",
-        [row.mediaId, ...found.map((shown) => shown.mediaId)],
+        [...(row.mediaId !== null ? [row.mediaId] : []), ...found.map((shown) => shown.mediaId)],
         auth.userId
     )) {
         if (tag.kind === "performer") {
@@ -311,7 +410,8 @@ function* faceSearchMatchesReads(
 
         return tagIds.map((tagId) => ({ tagId, score, firm: tagIds.length === 1 }));
     });
-    const tagged = (performers.get(row.mediaId) ?? []).map((tag) => tag.tagId);
+    const tagged =
+        row.mediaId !== null ? (performers.get(row.mediaId) ?? []).map((tag) => tag.tagId) : [];
 
     return {
         likely: yield* likelyPerformersReads(row.mediaId, face, matched, tagged, auth),
@@ -390,7 +490,16 @@ export const nameFromSearch = (
     decision: FaceSearchName,
     auth: AuthContext
 ): { tagId: string; name: string; tagged: number; refused: number } => {
-    const row = visibleSearch(id, auth);
+    requireAdmin(auth);
+
+    const found = visibleSearch(id, auth);
+
+    // An uploaded picture is nobody's item, and its search is read-only (§14k "Utilities").
+    if (found.mediaId === null) {
+        throw new ValidationError("A search from an uploaded picture does not name anybody");
+    }
+
+    const row = { ...found, mediaId: found.mediaId };
     const face = storedOf(row.resultJson)[index];
 
     if (!face) {

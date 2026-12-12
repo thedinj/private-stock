@@ -104,3 +104,22 @@ export const webSearchUrl = (engine: WebSearchEngine, names: string[]): string |
 
     return empty ? null : url;
 };
+
+/**
+ * The address that searches `engine` for words somebody typed (§14k "Utilities"), rather than a
+ * tag's names. Taken as typed for `{name}` and `{any}` alike: quoting them, as a tag's names are,
+ * would make a phrase of words that were not asked for as one, and anybody who wants a phrase can
+ * type the quotes. Null when nothing was typed, or nothing is left of it for a slug.
+ */
+export const webSearchUrlForTerm = (engine: WebSearchEngine, term: string): string | null => {
+    const words = term.trim();
+    let empty = !words;
+    const url = engine.url.replace(PLACEHOLDER, (_, placeholder: string) => {
+        const text = placeholder === "slug" ? slug(words) : words;
+        if (!text) empty = true;
+
+        return encodeURIComponent(text);
+    });
+
+    return empty ? null : url;
+};

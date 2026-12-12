@@ -39,19 +39,13 @@ export const rejectCrossSite = (request: Request): void => {
 const UNAUTHENTICATED_BODY_LIMIT = 16 * 1024;
 
 /**
- * Read a small JSON body, refusing it as soon as it is known to be too large.
+ * Read a body of at most `limit` bytes, refusing it as soon as it is known to be too large.
  *
  * `Content-Length` is checked first because it costs nothing, but it is the caller's claim and
  * may be absent under chunked encoding — so the stream is counted as it arrives as well, and
  * abandoned at the limit rather than read to the end.
- *
- * Malformed JSON is the caller's mistake and answers 400. `request.json()` threw a bare
- * `SyntaxError` for it, which reached the log as an internal error.
  */
-export const readSmallJson = async (
-    request: Request,
-    limit = UNAUTHENTICATED_BODY_LIMIT
-): Promise<unknown> => {
+export const readCappedBytes = async (request: Request, limit: number): Promise<Uint8Array> => {
     const declared = Number(request.headers.get("content-length"));
 
     if (Number.isFinite(declared) && declared > limit) {
@@ -89,6 +83,21 @@ export const readSmallJson = async (
         bytes.set(chunk, offset);
         offset += chunk.byteLength;
     }
+
+    return bytes;
+};
+
+/**
+ * Read a small JSON body, refusing it as soon as it is known to be too large.
+ *
+ * Malformed JSON is the caller's mistake and answers 400. `request.json()` threw a bare
+ * `SyntaxError` for it, which reached the log as an internal error.
+ */
+export const readSmallJson = async (
+    request: Request,
+    limit = UNAUTHENTICATED_BODY_LIMIT
+): Promise<unknown> => {
+    const bytes = await readCappedBytes(request, limit);
 
     try {
         return JSON.parse(new TextDecoder().decode(bytes));

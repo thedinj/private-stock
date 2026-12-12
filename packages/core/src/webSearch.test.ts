@@ -8,6 +8,7 @@ import {
     webSearchEngineSchema,
     webSearchListSchema,
     webSearchUrl,
+    webSearchUrlForTerm,
     type WebSearchEngine,
 } from "./webSearch.js";
 
@@ -54,6 +55,28 @@ describe("webSearchUrl", () => {
     it("asks for several names only where the engine can", () => {
         expect(webSearchUrl(engine(NAME), ["a", "b"])).toBeNull();
         expect(webSearchUrl(engine(SLUG), ["a", "b"])).toBeNull();
+    });
+});
+
+describe("webSearchUrlForTerm", () => {
+    it("takes the words as typed, for {any} too", () => {
+        expect(webSearchUrlForTerm(engine(NAME), "  red door ")).toBe(
+            "https://example.test/?q=red%20door"
+        );
+        expect(new URL(webSearchUrlForTerm(engine(ANY), 'red "door"')!).searchParams.get("q")).toBe(
+            'red "door"'
+        );
+    });
+
+    it("makes a slug for {slug}", () => {
+        expect(webSearchUrlForTerm(engine(SLUG), "Zoë O'Brien")).toBe(
+            "https://example.test/people/zoe-obrien"
+        );
+    });
+
+    it("has no address for nothing typed, or nothing to make a slug of", () => {
+        expect(webSearchUrlForTerm(engine(NAME), "   ")).toBeNull();
+        expect(webSearchUrlForTerm(engine(SLUG), "!!!")).toBeNull();
     });
 });
 
