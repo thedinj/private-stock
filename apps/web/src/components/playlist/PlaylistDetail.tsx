@@ -507,7 +507,6 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                 <TileGrid
                     arrangement={arrangement}
                     tileStep={tileStep}
-                    gallery={view.mode === "gallery"}
                     stale={itemsQuery.isPlaceholderData}
                     tiles={items.map((item, index) => ({
                         key: item.id,

@@ -1,5 +1,5 @@
 import { GRID_GAP } from "./gridGeometry";
-import { GALLERY_SCALE, TILE_STEPS, type TileStep } from "./tileSize";
+import { TILE_STEPS, type TileStep } from "./tileSize";
 
 /**
  * How a browsing grid's tiles are shaped (§14b, "Arrangements").
@@ -101,10 +101,10 @@ interface WideLayout {
 }
 
 /** Double-width's columns and row height in a grid this wide. Never fewer than two columns. */
-export const wideLayout = (width: number, step: TileStep, gallery: boolean): WideLayout => {
+export const wideLayout = (width: number, step: TileStep): WideLayout => {
     const { width: base, minCols } = TILE_STEPS[step];
-    const least = Math.max(2, gallery ? minCols - 1 : minCols);
-    const target = base * WIDE_SCALE * (gallery ? GALLERY_SCALE : 1);
+    const least = Math.max(2, minCols);
+    const target = base * WIDE_SCALE;
     const columns = Math.max(least, Math.floor((width + GRID_GAP) / (target + GRID_GAP)));
     const column = Math.max(1, (width - GRID_GAP * (columns - 1)) / columns);
     const height = column / CELL_ASPECT;
@@ -122,9 +122,7 @@ export const wideLayout = (width: number, step: TileStep, gallery: boolean): Wid
 export const WALL_GAP = 6;
 
 /** The height a wall's rows are near: each is scaled until it spans the page. */
-export const wallRowHeight = (step: TileStep, gallery: boolean): number =>
-    // Not the whole of Gallery's scale: a row is already taller than a tile of the same step.
-    Math.round(TILE_STEPS[step].width * 1.15 * (gallery ? 1.4 : 1));
+export const wallRowHeight = (step: TileStep): number => Math.round(TILE_STEPS[step].width * 1.15);
 
 /* ------------------------------------------------------------------ Shelves */
 

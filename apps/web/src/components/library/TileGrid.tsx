@@ -34,7 +34,6 @@ interface GridTile {
 interface TileGridProps {
     arrangement: Arrangement;
     tileStep: TileStep;
-    gallery: boolean;
     tiles: GridTile[];
     /** The next answer is loading and these are the last one's (`settling`). */
     stale: boolean;
@@ -47,7 +46,6 @@ interface TileGridProps {
 export const TileGrid: React.FC<TileGridProps> = ({
     arrangement,
     tileStep,
-    gallery,
     tiles,
     stale,
     selecting = false,
@@ -61,9 +59,9 @@ export const TileGrid: React.FC<TileGridProps> = ({
 
     const slots =
         arrangement === "wide"
-            ? wideSlots(tiles, width, tileStep, gallery)
+            ? wideSlots(tiles, width, tileStep)
             : arrangement === "wall"
-              ? wallSlots(tiles, width, tileStep, gallery)
+              ? wallSlots(tiles, width, tileStep)
               : null;
 
     const style: React.CSSProperties =
@@ -72,7 +70,7 @@ export const TileGrid: React.FC<TileGridProps> = ({
             : arrangement === "wide"
               ? {
                     display: "grid",
-                    gridTemplateColumns: `repeat(${wideLayout(width ?? 0, tileStep, gallery).columns}, minmax(0, 1fr))`,
+                    gridTemplateColumns: `repeat(${wideLayout(width ?? 0, tileStep).columns}, minmax(0, 1fr))`,
                     gap: GRID_GAP,
                 }
               : {
@@ -81,7 +79,7 @@ export const TileGrid: React.FC<TileGridProps> = ({
                     // and nothing to get wrong on the first render.
                     gridTemplateColumns: SIZED_TRACKS,
                     gap: GRID_GAP,
-                    ...tileGridVars(tileStep, gallery),
+                    ...tileGridVars(tileStep),
                 };
 
     const wall = arrangement === "wall";
@@ -115,13 +113,8 @@ interface Slot {
     shape: TileShape;
 }
 
-const wideSlots = (
-    tiles: GridTile[],
-    width: number | null,
-    tileStep: TileStep,
-    gallery: boolean
-): Slot[] => {
-    const layout = wideLayout(width ?? 0, tileStep, gallery);
+const wideSlots = (tiles: GridTile[], width: number | null, tileStep: TileStep): Slot[] => {
+    const layout = wideLayout(width ?? 0, tileStep);
 
     return packWide(
         tiles.map((tile) => tile.aspect),
@@ -138,18 +131,13 @@ const wideSlots = (
  * _Rejected: flex growth alone_, which needs no measuring: it only ever stretches a row, so a
  * picture whose neighbour did not quite fit took a row to itself at twice the height asked for.
  */
-const wallSlots = (
-    tiles: GridTile[],
-    width: number | null,
-    tileStep: TileStep,
-    gallery: boolean
-): Slot[] => {
+const wallSlots = (tiles: GridTile[], width: number | null, tileStep: TileStep): Slot[] => {
     const aspects = tiles.map((tile) => tileAspect(tile.aspect, 1));
     // A pixel short: `clientWidth` is rounded, and a row half a pixel too wide would wrap.
     const { rows } = justify(
         aspects,
         Math.max(1, (width ?? 0) - 1),
-        wallRowHeight(tileStep, gallery),
+        wallRowHeight(tileStep),
         WALL_GAP
     );
 

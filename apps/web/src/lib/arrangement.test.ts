@@ -70,12 +70,12 @@ describe("packWide", () => {
 
 describe("wideLayout", () => {
     it("is never fewer than two columns, however narrow or large", () => {
-        expect(wideLayout(388, 5, true).columns).toBe(2);
-        expect(wideLayout(0, 2, false).columns).toBe(2);
+        expect(wideLayout(388, 5).columns).toBe(2);
+        expect(wideLayout(0, 2).columns).toBe(2);
     });
 
     it("makes two columns close to 16:9", () => {
-        const layout = wideLayout(1200, 2, false);
+        const layout = wideLayout(1200, 2);
 
         expect(layout.aspectOf(1)).toBeCloseTo(3 / 4);
         expect(layout.aspectOf(2)).toBeGreaterThan(1.5);

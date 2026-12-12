@@ -9603,7 +9603,7 @@ than by looking:
 
 ### Tile size
 
-The library's tiles, and a playlist's, are as big as the viewer makes them: a six-notch slider
+The library's tiles, and a playlist's, are as big as the viewer makes them: an eight-notch slider
 beside Grid/Gallery, behind a 44px button on a phone, where it opens over the grid so each notch
 can be seen taking effect.
 
@@ -9612,9 +9612,12 @@ can be seen taking effect.
   travel. Each step is a width and a floor on columns. The width decides on a desktop, so a tile
   keeps its size as the window or the filter column changes; the floor decides on a phone, which
   gets three, two or one across for certain (the four-pixel fault above, generalised).
-- **One size for both layouts.** Gallery is Grid at 320/190 and one column fewer, so the default
-  step is what the two layouts were before they could be sized, and the largest step stops
-  Gallery at 640px, the width covers are made.
+- **One size for both layouts.** Gallery's tiles are Grid's at every step, in every arrangement:
+  switching between them changes what a tile does (its preview plays), never its size or place.
+  _Rejected (2026-12-11): Gallery at 320/190 and one column fewer_, which was what Gallery looked
+  like before tiles could be sized; once the viewer picks the size, the jump on switching was
+  only a surprise. Gallery's default is therefore smaller than it was (190, not 320), and the
+  steps run up to Gallery's old largest, 640px, the width covers are made, for both.
 - **Per device, in `localStorage`** like the playback preferences: a phone at arm's length and a
   monitor across a desk want different sizes for the same rack, and nothing syncs.
 - The browser still does the arithmetic. The step is three custom properties on the grid

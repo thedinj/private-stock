@@ -247,7 +247,6 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                 <TileGrid
                     arrangement={arrangement}
                     tileStep={tileStep}
-                    gallery={gallery}
                     stale={page.isPlaceholderData}
                     selecting={selected.size > 0}
                     tiles={entries.map((entry, index) => {

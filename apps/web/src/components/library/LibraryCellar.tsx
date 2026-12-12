@@ -1129,7 +1129,6 @@ export const LibraryCellar: React.FC = () => {
                                 gridRef={flip.ref}
                                 arrangement={arrangement}
                                 tileStep={tileStep}
-                                gallery={gallery}
                                 stale={pageQuery.isPlaceholderData}
                                 selecting={selected.length > 0}
                                 tiles={items.map((item, index) => ({

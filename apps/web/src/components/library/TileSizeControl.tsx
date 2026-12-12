@@ -12,7 +12,7 @@ import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
  * "Arrangements").
  *
  * Beside the layout switch because it is the same kind of choice -- how to look at this set, not
- * which set -- and one size serves both layouts. A slider of six notches on a desktop. On a phone,
+ * which set -- and one size serves both layouts. A slider of eight notches on a desktop. On a phone,
  * whose header has room for Play and the switch and nothing else, a thumb-sized button that opens
  * the same slider over the grid, so each notch can be watched taking effect.
  */
