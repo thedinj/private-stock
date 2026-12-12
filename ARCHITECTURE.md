@@ -9641,7 +9641,9 @@ three arrangements, beside tile size, independent of Grid/Gallery, remembered pe
   shift-select and the viewer's next. The price is that the grid measures its width.
 - **Wall**: every picture its own shape (clamped 0.6–2.2) in rows that span the page, the
   showcase's `justify`. The title is over the foot of the picture: under the pointer or focus on a
-  desktop, one line always on a touch screen, and on every tile while anything is ticked.
+  desktop, and on every tile while anything is ticked. A touch screen's wall has no titles
+  (2026-12-12): with no pointer they were always on, over every picture, and Even and
+  Double-width are one switch away for reading names.
 
 `TileGrid` lays all three out and hands each tile the box its picture goes in.
 

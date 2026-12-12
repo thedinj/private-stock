@@ -1,8 +1,12 @@
 /**
  * A picture on the wall (§14b, "Arrangements"). The tile fills it, and its text is drawn over the
  * foot of the picture in a strip `--wall-caption` tall: nothing until it is pointed at, one line
- * where there is no pointer or while tiles are being ticked, two under the pointer. The badges
- * along the foot of the picture read the same number, and move up out of its way.
+ * while tiles are being ticked, two under the pointer. The badges along the foot of the picture
+ * read the same number, and move up out of its way.
+ *
+ * A touch screen has nothing to point with, so its wall is pictures alone (2026-12-12): the
+ * title strip there was always on, over every picture, and the names are one switch away in
+ * Even or Double-width.
  */
 .wallSlot {
     --wall-caption: 0px;
@@ -17,21 +21,16 @@
     }
 }
 
-@media (hover: hover) {
-    [data-selecting] > .wallSlot {
-        --wall-caption: 30px;
-    }
+// Ticking still names every tile, a phone's included: what is ticked has to be readable.
+[data-selecting] > .wallSlot {
+    --wall-caption: 30px;
+}
 
+@media (hover: hover) {
     .wallSlot:hover,
     .wallSlot:focus-within,
     [data-selecting] > .wallSlot:hover {
         --wall-caption: 50px;
-    }
-}
-
-@media (hover: none) {
-    .wallSlot {
-        --wall-caption: 30px;
     }
 }
 
