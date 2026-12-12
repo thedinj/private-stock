@@ -10743,7 +10743,12 @@ follow, written down so the next page starts from them.
    filled oxblood, and anything that deletes asks first. No `window.confirm`.
 8. **Two layouts of one list are a `SegmentedControl` showing both**, never a button labelled
    with the state it is not in. The same job gets the same control on every page: Grid/Gallery
-   is `LayoutSwitch`, Arrange is one button on a playlist and on a reel.
+   is `LayoutSwitch`, Arrange is one button on a playlist and on a reel. Since 2026-12-11 the
+   switch reads **Grid / Previews**: gallery tiles are Grid's size, so what it switches is
+   whether previews play. Its icon is Grid's nine tiles with a play mark in the middle one,
+   lighting the other eight in turn while hovered (still under reduced motion). _Rejected:_ the
+   old big-picture-over-two-small icon (now false), a film strip, a reel, and pause/play for the
+   pair. The value stays `gallery` in code and URLs.
 9. **On a coarse pointer every control is 44px** — buttons, segmented controls, switches, stars
    and text inputs, by one rule in `globals.scss` rather than per component. Icon buttons
    keep Mantine's size: a 36px square stretched to 44 tall stands off the line of its row.

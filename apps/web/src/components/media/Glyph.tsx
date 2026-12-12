@@ -173,12 +173,27 @@ export const GridGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
-/** The gallery layout: large pictures, few to a row. */
+/**
+ * The gallery layout, called Previews: Grid's own nine tiles with a play mark in the middle one.
+ *
+ * Gallery tiles are Grid's size, so a drawing of bigger pictures (which this was) said the one
+ * thing that is no longer true; what differs is that the previews play. The eight tiles are in
+ * order round the edge, in a `data-turns` group, so a caller can light them in turn on hover
+ * (`LayoutSwitch`) -- still, it is the same picture.
+ */
 export const GalleryGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
-        <rect x="3" y="4" width="18" height="9" rx="1.2" />
-        <rect x="3" y="15" width="8" height="5" rx="1" />
-        <rect x="13" y="15" width="8" height="5" rx="1" />
+        <g data-turns="">
+            <rect x="3.5" y="3.5" width="4.5" height="4.5" rx="0.8" />
+            <rect x="9.75" y="3.5" width="4.5" height="4.5" rx="0.8" />
+            <rect x="16" y="3.5" width="4.5" height="4.5" rx="0.8" />
+            <rect x="16" y="9.75" width="4.5" height="4.5" rx="0.8" />
+            <rect x="16" y="16" width="4.5" height="4.5" rx="0.8" />
+            <rect x="9.75" y="16" width="4.5" height="4.5" rx="0.8" />
+            <rect x="3.5" y="16" width="4.5" height="4.5" rx="0.8" />
+            <rect x="3.5" y="9.75" width="4.5" height="4.5" rx="0.8" />
+        </g>
+        <path d="M10.3 9.4v5.2l4.4-2.6z" fill="currentColor" stroke="none" />
     </Glyph>
 );
 
