@@ -5,16 +5,13 @@
 #   .\run.ps1 -Minutes 10     a short run now, for trying it out; never sleeps
 #
 # If the NAS proxy signs with its own authority (the LAN setup, `tls internal`), copy its root
-# certificate here once as proxy-ca.crt:
+# certificate here once as proxy-ca.crt (the helper trusts it from there):
 #   ssh <nas> "docker exec private-stock-caddy cat /data/caddy/pki/authorities/local/root.crt" > proxy-ca.crt
 param([int]$Minutes = 0)
 
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $repo = Resolve-Path (Join-Path $here "..\..")
-
-$ca = Join-Path $here "proxy-ca.crt"
-if (Test-Path $ca) { $env:NODE_EXTRA_CA_CERTS = $ca }
 
 $logs = Join-Path $here "logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
