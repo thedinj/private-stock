@@ -27,6 +27,7 @@ import {
 } from "@private-stock/core";
 import { lastActiveAt, loadConfig } from "@private-stock/core/server";
 import {
+    jobRepo,
     knownText,
     mediaRepo,
     mediaTextRepo,
@@ -168,6 +169,8 @@ export const recordDesktopResult = (result: DesktopResult): void => {
     // Text is part of what an item matches on, so the document is now out of date.
     searchRepo.requestReindex([result.mediaId]);
     ocrTagMatchRepo.rematchStrings([...before, ...stringsOf(result.mediaId)]);
+    // A name read here may tag by itself (§5d "A full name on screen").
+    jobRepo.enqueueKind("screenNames", 210);
 
     stageRepo.record({
         mediaId: result.mediaId,

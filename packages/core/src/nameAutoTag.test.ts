@@ -13,33 +13,46 @@ import {
 describe("screenNameTags", () => {
     const untrusted = { earned: 0, refused: false, clash: false };
     const earned = { earned: 3, refused: false, clash: false };
-
-    it("takes a full name, alone or inside other text, read right", () => {
-        expect(screenNameTags({ kind: "exact", matchedText: "KATE LYNX" }, untrusted)).toBe(true);
-        expect(screenNameTags({ kind: "contains", matchedText: "KATE LYNX" }, undefined)).toBe(
-            true
-        );
-        expect(screenNameTags({ kind: "near", matchedText: "KATE LYNX" }, earned)).toBe(false);
+    const performer = (kind: string, matchedText: string) => ({
+        kind,
+        matchedText,
+        tagKind: "performer",
     });
 
-    it("takes a one-word name only once the performer has earned it", () => {
-        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, untrusted)).toBe(false);
-        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, undefined)).toBe(false);
-        expect(screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, earned)).toBe(true);
-        expect(screenNameTags({ kind: "contains", matchedText: "SOLAZOLA" }, earned)).toBe(true);
+    it("takes a full name, alone or inside other text, read right", () => {
+        expect(screenNameTags(performer("exact", "KATE LYNX"), untrusted)).toBe(true);
+        expect(screenNameTags(performer("contains", "KATE LYNX"), undefined)).toBe(true);
+        expect(screenNameTags(performer("near", "KATE LYNX"), earned)).toBe(false);
+    });
+
+    it("takes a one-word name without the performer having earned it, unless refused or shared", () => {
+        expect(screenNameTags(performer("exact", "SOLAZOLA"), untrusted)).toBe(true);
+        expect(screenNameTags(performer("contains", "SOLAZOLA"), untrusted)).toBe(true);
+        expect(screenNameTags(performer("exact", "SOLAZOLA"), undefined)).toBe(false);
         expect(
-            screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, { ...earned, refused: true })
+            screenNameTags(performer("exact", "SOLAZOLA"), { ...untrusted, refused: true })
         ).toBe(false);
-        expect(
-            screenNameTags({ kind: "exact", matchedText: "SOLAZOLA" }, { ...earned, clash: true })
-        ).toBe(false);
+        expect(screenNameTags(performer("exact", "SOLAZOLA"), { ...untrusted, clash: true })).toBe(
+            false
+        );
+    });
+
+    it("takes a source's name on the same terms, with no facts to weigh", () => {
+        const source = (kind: string, matchedText: string) => ({
+            kind,
+            matchedText,
+            tagKind: "source",
+        });
+
+        expect(screenNameTags(source("contains", "examplesite"), undefined)).toBe(true);
+        expect(screenNameTags(source("exact", "Example Site"), undefined)).toBe(true);
+        expect(screenNameTags(source("near", "examplesite"), undefined)).toBe(false);
+        expect(screenNameTags(source("exact", "exsi"), undefined)).toBe(false);
     });
 
     it("never takes a misreading or a short name, however trusted", () => {
-        expect(screenNameTags({ kind: "near", matchedText: "SOLAZOLA" }, earned)).toBe(false);
-        expect(
-            screenNameTags({ kind: "exact", matchedText: "CHRIS" }, { ...earned, earned: 99 })
-        ).toBe(false);
+        expect(screenNameTags(performer("near", "SOLAZOLA"), earned)).toBe(false);
+        expect(screenNameTags(performer("exact", "CHRIS"), { ...earned, earned: 99 })).toBe(false);
     });
 });
 

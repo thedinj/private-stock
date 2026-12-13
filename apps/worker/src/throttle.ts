@@ -92,6 +92,8 @@ export const CONCURRENCY: Record<string, number> = {
     insights: 1,
     // Library-wide reads, then one tag batch per performer (§5d "Tagging from a name, by itself").
     nameAutoTag: 1,
+    // Its on-screen part alone, queued as text is read.
+    screenNames: 1,
     reelRender: 1,
     backup: 1,
 };

@@ -14,16 +14,52 @@ const PAIRS = [
         id: "full",
         tagId: "jane",
         tagName: "Jane Smith",
+        tagKind: "performer",
         kind: "contains",
         matchedText: "JANE SMITH",
     },
-    { id: "short", tagId: "kim", tagName: "Kim", kind: "exact", matchedText: "KIM" },
+    {
+        id: "short",
+        tagId: "kim",
+        tagName: "Kim",
+        tagKind: "performer",
+        kind: "exact",
+        matchedText: "KIM",
+    },
+    // One word, and nobody has tagged them yet: no longer held back for that (2026-12-13).
+    {
+        id: "handle",
+        tagId: "sola",
+        tagName: "solazola",
+        tagKind: "performer",
+        kind: "exact",
+        matchedText: "SOLAZOLA",
+    },
+    {
+        id: "site",
+        tagId: "vale",
+        tagName: "brightvale",
+        tagKind: "source",
+        kind: "contains",
+        matchedText: "brightvale",
+    },
 ];
+
+let filenameReads = 0;
 
 vi.mock("@private-stock/db", () => ({
     db: { transaction: (run: () => void) => run },
     settingRepo: { get: () => ({ enabled, byUserId: "admin", since: null }) },
-    nameAutoTagRepo: { candidates: () => [], performers: () => [] },
+    nameAutoTagRepo: {
+        candidates: () => {
+            filenameReads += 1;
+            return [];
+        },
+        performers: (tagIds: string[]) =>
+            tagIds.includes("sola")
+                ? [{ tagId: "sola", earned: 0, refused: false, clash: false }]
+                : [],
+    },
     faceDecisionRepo: { record: (_: unknown, run: () => void) => run() },
     searchRepo: { requestReindex: () => undefined },
     changeLogRepo: { recordMany: () => undefined },
@@ -45,12 +81,13 @@ vi.mock("@private-stock/db", () => ({
     },
 }));
 
-const { runNameAutoTag } = await import("./nameAutoTag.js");
+const { runNameAutoTag, runScreenNames } = await import("./nameAutoTag.js");
 
 beforeEach(() => {
     enabled = true;
     calls = [];
     refused = [];
+    filenameReads = 0;
     vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
@@ -63,6 +100,12 @@ describe("a full name on screen", () => {
             ["skip", "full", "m2"],
             ["tag", "ocr", "m1"],
             ["decide", ["full"], "accepted", "admin", "b1"],
+            ["skip", "handle", "m2"],
+            ["tag", "ocr", "m1"],
+            ["decide", ["handle"], "accepted", "admin", "b1"],
+            ["skip", "site", "m2"],
+            ["tag", "ocr", "m1"],
+            ["decide", ["site"], "accepted", "admin", "b1"],
         ]);
     });
 
@@ -70,12 +113,28 @@ describe("a full name on screen", () => {
         refused = ["m1", "m2"];
         await runNameAutoTag();
 
-        expect(calls).toEqual([["skip", "full", "m1", "m2"]]);
+        expect(calls).toEqual([
+            ["skip", "full", "m1", "m2"],
+            ["skip", "handle", "m1", "m2"],
+            ["skip", "site", "m1", "m2"],
+        ]);
+    });
+
+    it("is accepted as text is read, without the filename pass", async () => {
+        await runScreenNames();
+
+        expect(calls.filter((call) => call[0] === "decide").map((call) => call[1])).toEqual([
+            ["full"],
+            ["handle"],
+            ["site"],
+        ]);
+        expect(filenameReads).toBe(0);
     });
 
     it("does nothing with the switch off", async () => {
         enabled = false;
         await runNameAutoTag();
+        await runScreenNames();
 
         expect(calls).toEqual([]);
     });

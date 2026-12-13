@@ -7,6 +7,7 @@ import {
     type StageOutcome,
 } from "@private-stock/core";
 import {
+    jobRepo,
     knownText,
     mediaRepo,
     mediaTextRepo,
@@ -49,6 +50,8 @@ const stringsOf = (mediaId: string): string[] =>
  */
 const rematch = (mediaId: string, before: string[]): void => {
     ocrTagMatchRepo.rematchStrings([...before, ...stringsOf(mediaId)]);
+    // A name read here may tag by itself (§5d "A full name on screen"); one waiting job at most.
+    jobRepo.enqueueKind("screenNames", 210);
 };
 
 /**

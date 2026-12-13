@@ -487,6 +487,19 @@ describe("decisions", () => {
         expect(repo.untouchedNames()).toEqual([]);
     });
 
+    it("include a source's, saying which kind of tag it is", () => {
+        addTag("vale", "source", "brightvale");
+        mediaTextRepo.replaceMachineFindings("m2", [finding("brightvale.tv")]);
+        repo.rematchStrings(["brightvale.tv"]);
+
+        expect(
+            repo
+                .untouchedNames()
+                .map((row) => `${row.tagKind}:${row.kind}`)
+                .sort()
+        ).toEqual(["performer:exact", "source:contains"]);
+    });
+
     it("go with the tag when it is deleted", () => {
         db.prepare(`DELETE FROM "Tag" WHERE "id" = 'jane'`).run();
 

@@ -52,9 +52,12 @@ const acceptScreenNames = async (byUserId: string): Promise<number> => {
     let tagged = 0;
 
     const untouched = ocrTagMatchRepo.untouchedNames();
+    const performerIds = untouched
+        .filter((pair) => pair.tagKind === "performer")
+        .map((pair) => pair.tagId);
     const trust = new Map(
         nameAutoTagRepo
-            .performers([...new Set(untouched.map((pair) => pair.tagId))], NAME_SCREEN_TRUST_FIELDS)
+            .performers([...new Set(performerIds)], NAME_SCREEN_TRUST_FIELDS)
             .map((performer) => [performer.tagId, performer])
     );
 
@@ -93,14 +96,36 @@ const acceptScreenNames = async (byUserId: string): Promise<number> => {
     return tagged;
 };
 
-export const runNameAutoTag = async (): Promise<void> => {
+/** Whoever turned the rule on, while it is on; null while it is off. */
+const switchedOnBy = (): string | null => {
     const setting = nameAutoTagSettingSchema.safeParse(
         settingRepo.get(SETTING_KEYS.nameAutoTag, {})
     );
 
-    if (!setting.success || !setting.data.enabled || !setting.data.byUserId) return;
+    return setting.success && setting.data.enabled ? (setting.data.byUserId ?? null) : null;
+};
 
-    const byUserId = setting.data.byUserId;
+/**
+ * Only the names on screen, queued as text is read -- by the `ocr` job and the desktop helper's
+ * results -- so a pair the rule would accept is accepted before anybody sees it in To tag. The
+ * hourly whole pass would get there too, but by then it had often been clicked by hand: 13 full
+ * names in the four days before this. Cheap: one read of the pending pairs.
+ */
+export const runScreenNames = async (): Promise<void> => {
+    const byUserId = switchedOnBy();
+
+    if (!byUserId) return;
+
+    const read = await acceptScreenNames(byUserId);
+
+    if (read > 0) console.log(`Names on screen tagged ${read} item(s)`);
+};
+
+export const runNameAutoTag = async (): Promise<void> => {
+    const byUserId = switchedOnBy();
+
+    if (!byUserId) return;
+
     const pairs = nameAutoTagRepo.candidates(null);
     const picked = pickNameAutoTags(
         pairs,

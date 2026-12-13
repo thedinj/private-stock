@@ -96,30 +96,30 @@ export const nameAutoTags = (facts: NameAutoTagFacts): { tier: NameTier; tags: b
 export const NAME_SCREEN_TRUST_FIELDS = ["filename", "title", "metadata", "screen"] as const;
 
 /**
- * Whether on-screen text tags the performer it names without being asked (§5d "A full name on
- * screen", "A one-word name on screen"): what was read is their name, alone or inside other text,
- * and either a full name, or a one-word name of a performer who has earned it -- `NAME_EARNED`
- * items naming them that a person tagged with them, none refused, and no other tag's name in the
- * room (`performer`, counted over `NAME_SCREEN_TRUST_FIELDS`). A misreading or a short name is
- * always asked about.
+ * Whether on-screen text tags the performer or source it names without being asked (§5d "A full
+ * name on screen", "A one-word name on screen"): what was read is the name, alone or inside other
+ * text, and it is a full name or a one-word name of 6 letters or more.
+ *
+ * A performer's one-word name also needs nobody to have refused them and no other tag's name in
+ * the room to share it. It no longer needs them to have **earned** it, as the filename rule does
+ * (2026-12-13): 91 such pairs had been accepted by hand in the four days the rule held them back,
+ * and none of any kind ever rejected. A source has no refusals and no facts: the pair query
+ * already leaves out a string another tag in the room was read from. A misreading or a short name
+ * is always asked about.
  */
 export const screenNameTags = (
-    pair: { kind: string; matchedText: string },
-    performer: Pick<NameAutoTagFacts, "earned" | "refused" | "clash"> | undefined
+    pair: { kind: string; matchedText: string; tagKind: string },
+    performer: Pick<NameAutoTagFacts, "refused" | "clash"> | undefined
 ): boolean => {
     if (pair.kind !== "exact" && pair.kind !== "contains") return false;
 
     const tier = nameTier(pair.matchedText);
 
     if (tier === "strong") return true;
+    if (tier !== "medium") return false;
+    if (pair.tagKind === "source") return true;
 
-    return (
-        tier === "medium" &&
-        performer !== undefined &&
-        performer.earned >= NAME_EARNED &&
-        !performer.refused &&
-        !performer.clash
-    );
+    return performer !== undefined && !performer.refused && !performer.clash;
 };
 
 /** One performer as the rule reads them, with who they are. */

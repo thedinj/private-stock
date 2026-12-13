@@ -675,6 +675,27 @@ kind, ever rejected; after photographs were read (§5d "Photographs") every pair
 these or a misreading, and 17 of the 24 read right passed. Misreadings (`near`) and short names
 are still asked about; Wrong under Tagged for you takes one back as before.
 
+**Without earning it, sources too, and as soon as it is read** (2026-12-13, agreed with the owner).
+Earned trust held back the pairs that were then accepted by hand anyway: of the 125 accepted by
+hand in the four days after it shipped, 91 were one-word performer names the rule was waiting on,
+8 were sources (the rule took performers only) and 13 were full names clicked before the hourly
+run got to them. With 850 pairs decided and none ever rejected, and only 10 items ever left out
+(half of them misreadings), three changes:
+
+- **A one-word name on screen no longer needs to be earned**: a medium name tags if nobody has
+  refused the performer and no other tag in the room shares the name. The filename rule keeps
+  `NAME_EARNED`; it has never been measured against on-screen evidence.
+- **Sources too**, strong or medium, on the pair query's own test that no other tag in the room
+  was read from the same text. A source has no refusals.
+- **At once.** The `ocr` job and the desktop helper's results queue `screenNames`, the on-screen
+  half of `nameAutoTag` alone (one read of the pending pairs, one waiting job at most), so a pair
+  is accepted before it reaches To tag. The hourly whole pass still runs.
+
+What still asks: misreadings (`near`), names under six letters, and a string two tags in the
+room were read from. The desktop reader's strings (§5d "A second reading on the desktop") go
+through the same rule. No brake was added: its bake-off strings were judged right or close on all
+but 7 of 427, and a wrong tag is taken off under Tagged for you as before.
+
 **Why under Names, not Faces** (2026-11-30, first built on Faces › Would tag beside the face
 auto-tagger): a name in a file's name is the same kind of evidence as a name read on screen, and
 neither is a face. Review › OCR became **Review › Names** — To tag (OCR's queue), By name (this
