@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Box, Button, Group, Text } from "@mantine/core";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { PourItem, PourReason, PourResponse } from "@private-stock/core";
+import type { Pour, PourItem, PourReason, PourResponse } from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -20,15 +20,24 @@ import { forgetTastingPosition } from "@/lib/tasting/restore";
 import classes from "./PourCard.module.scss";
 
 /**
- * Each lens's tick, from the theme's own colours (§14j). They differ in lightness as well as hue,
- * so the ticks stay apart for colour-blind eyes. `started` is only in pours dealt before
- * 2026-12-10.
+ * Each lens's tick, from the theme's own colours (§14j), a hue for each family of lenses -- by look,
+ * by a tag, by your history, by what the library has learnt, and chance -- and a lightness for
+ * each lens in it, so two of a family in one pour stay apart, for colour-blind eyes too. `started`
+ * is only in pours dealt before 2026-12-10.
  */
 const TICK: Record<PourReason, string> = {
     look: "var(--mantine-color-verdigris-4)",
+    drift: "var(--mantine-color-verdigris-7)",
     performer: "var(--mantine-color-slate-3)",
+    pairing: "var(--mantine-color-slate-6)",
+    latelyLoved: "var(--mantine-color-slate-1)",
+    source: "var(--mantine-color-slate-8)",
+    tag: "var(--mantine-color-slate-5)",
     neverOpened: "var(--mantine-color-brass-4)",
+    newlyNamed: "var(--mantine-color-brass-7)",
+    stranger: "var(--mantine-color-brass-1)",
     lovedNotLately: "var(--mantine-color-oxblood-3)",
+    secondChance: "var(--mantine-color-oxblood-6)",
     chance: "var(--mantine-color-oak-8)",
     started: "var(--mantine-color-oak-3)",
 };
@@ -42,29 +51,74 @@ const listed = (names: string[]): string =>
         ? (names[0] ?? "")
         : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
+/** The names an item was poured for, each once, in the order poured. */
+const namesOf = (items: PourItem[]): string[] => [
+    ...new Set(items.flatMap((item) => item.tagName ?? [])),
+];
+
 /** The legend's words for a reason, with how many of the pour it gave. */
 const legendLabel = (reason: PourReason, items: PourItem[]): string => {
     const count = items.length;
+    const names = namesOf(items);
+    const like = items.find((item) => item.likeTitle !== null)?.likeTitle;
 
     switch (reason) {
-        case "look": {
-            const like = items.find((item) => item.likeTitle !== null)?.likeTitle;
-
+        case "look":
             return like ? `${count} that look like “${short(like)}”` : `${count} alike by look`;
-        }
+        case "drift":
+            return like ? `${count} drifting from “${short(like)}”` : `${count} drifting by look`;
         case "neverOpened":
             return `${count} never opened`;
         case "lovedNotLately":
             return `${count} loved, not seen lately`;
-        case "performer": {
-            const names = [...new Set(items.flatMap((item) => item.tagName ?? []))];
+        case "performer":
+        case "source":
+        case "tag":
+            return names.length > 0 ? `${count} from ${listed(names)}` : `${count} from one tag`;
+        case "pairing": {
+            const pair = items.find((item) => item.pairTagName !== null)?.pairTagName;
 
-            return names.length > 0 ? `${count} from ${listed(names)}` : `${count} from performers`;
+            return names.length > 0 && pair
+                ? `${count} with ${names[0]} and ${pair}`
+                : `${count} from a pairing`;
         }
+        case "latelyLoved":
+            return names.length > 0
+                ? `${count} more from ${listed(names)}, loved lately`
+                : `${count} loved lately`;
+        case "secondChance":
+            return `${count} for a second chance`;
+        case "newlyNamed":
+            return `${count} newly named`;
+        case "stranger":
+            return `${count} with someone not yet named`;
         case "started":
             return `${count} started, not finished`;
         case "chance":
             return `${count} at random`;
+    }
+};
+
+/** The card's heading: the evening's one idea, where it is on one (§14j "A theme"). */
+const pourTitle = (pour: Pour, present: PourItem[]): string => {
+    const when = pour.tonight ? "Tonight" : "An evening";
+    const name = namesOf(present)[0];
+    const like = present.find((item) => item.likeTitle !== null)?.likeTitle;
+    const pair = present.find((item) => item.pairTagName !== null)?.pairTagName;
+
+    switch (pour.theme) {
+        case "vertical":
+            return name
+                ? `${when}: ${name}, first to last`
+                : `${when}: one performer, first to last`;
+        case "drift":
+            return like ? `${when}: a drift from “${short(like)}”` : `${when}: a drift`;
+        case "pairing":
+            return name && pair ? `${when}: ${name} and ${pair}` : `${when}: a pairing`;
+        case "stranger":
+            return `${when}: someone not yet named`;
+        case null:
+            return pour.tonight ? "Tonight’s pour" : "An earlier pour";
     }
 };
 
@@ -221,7 +275,7 @@ export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
                         </Button>
                     </Group>
                     <h2 id="pour-title" className={classes.title}>
-                        {pour.tonight ? "Tonight’s pour" : "An earlier pour"}
+                        {pourTitle(pour, present)}
                     </h2>
                     <Text size="sm" c="dimmed">
                         {[

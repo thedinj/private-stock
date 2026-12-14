@@ -899,6 +899,7 @@ CREATE TABLE "Pour" (
             "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
             "itemsJson" TEXT NOT NULL CHECK(length("itemsJson") <= 20000),
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "theme" TEXT CHECK("theme" IS NULL OR length("theme") BETWEEN 1 AND 32),
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
@@ -1374,6 +1375,9 @@ CREATE INDEX "idx_MediaStage_stage_state_version"
 
 CREATE INDEX "idx_MediaTag_batchId"
             ON "MediaTag" ("batchId") WHERE "batchId" IS NOT NULL;
+
+CREATE INDEX "idx_MediaTag_foundBy"
+            ON "MediaTag" ("createdAt", "mediaId") WHERE "foundBy" IS NOT NULL;
 
 CREATE INDEX "idx_MediaTag_ocr"
             ON "MediaTag" ("createdAt", "id") WHERE "source" = 'ocr' AND "userId" IS NULL;

@@ -4,7 +4,7 @@ import { POUR_SIZE } from "@private-stock/core";
 
 vi.mock("@private-stock/db", () => ({}));
 
-const { compose, dealtBefore, eveningIn, pourSeed } = await import("./pourService");
+const { compose, dealtBefore, eveningIn, pourSeed, shuffle } = await import("./pourService");
 
 const ids = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`);
@@ -102,6 +102,52 @@ describe("the pour (§14j)", () => {
         expect(poured).toHaveLength(POUR_SIZE);
         expect(poured.filter((id) => before.mediaIds.has(id))).toEqual([]);
         expect([...before.likeIds, ...before.tagIds]).toEqual(["liked", "t"]);
+    });
+
+    it("makes a section of its own for a spare whose lens was not drawn", () => {
+        const chance = ids("c", 40);
+        const poured = compose(
+            [
+                { reason: "drift" as const, ids: ids("d", 6), likeId: "liked" },
+                { reason: "pairing" as const, ids: ids("p", 6), tagId: "a", pairTagId: "b" },
+            ],
+            [
+                { reason: "neverOpened", ids: [] },
+                { reason: "chance", ids: chance },
+            ],
+            () => 0.5
+        );
+
+        expect(poured).toHaveLength(POUR_SIZE);
+        expect(poured.filter((entry) => entry.reason === "chance")).toHaveLength(18);
+        expect(poured.find((entry) => entry.reason === "pairing")).toEqual({
+            mediaId: "p0",
+            reason: "pairing",
+            tagId: "a",
+            pairTagId: "b",
+        });
+    });
+
+    it("counts a pairing's both performers and a stranger as poured this evening", () => {
+        const before = dealtBefore([
+            { mediaId: "x", reason: "pairing", tagId: "a", pairTagId: "b", seenAt: null },
+            { mediaId: "y", reason: "stranger", newPersonId: "s", seenAt: null },
+        ]);
+
+        expect([...before.tagIds]).toEqual(["a", "b"]);
+        expect([...before.newPersonIds]).toEqual(["s"]);
+    });
+
+    it("shuffles the same way from the same draw, and keeps every item", () => {
+        const draw = () => {
+            let state = 0.37;
+
+            return () => (state = (state * 9301 + 0.49297) % 1);
+        };
+        const items = ids("i", 20);
+
+        expect(shuffle(items, draw())).toEqual(shuffle(items, draw()));
+        expect(shuffle(items, draw()).sort()).toEqual([...items].sort());
     });
 
     it("draws differently for each pour", () => {

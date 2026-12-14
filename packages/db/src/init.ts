@@ -1015,6 +1015,10 @@ export function initializeDatabase(db: Database): void {
         -- (§5d). Only those rows, which are a sliver of the table.
         CREATE INDEX IF NOT EXISTS "idx_MediaTag_ocr"
             ON "MediaTag" ("createdAt", "id") WHERE "source" = 'ocr' AND "userId" IS NULL;
+        -- What the library found a name for lately, for the pour's "Newly named" (§14j): only
+        -- the rows a face or a name read wrote.
+        CREATE INDEX IF NOT EXISTS "idx_MediaTag_foundBy"
+            ON "MediaTag" ("createdAt", "mediaId") WHERE "foundBy" IS NOT NULL;
 
         -- Deliberate EAV escape hatch for scraped long-tail fields (§5b). For display and
         -- search only — anything the app branches on gets a real column. 'embedded' is what
@@ -2069,13 +2073,15 @@ export function initializeDatabase(db: Database): void {
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
-        -- A pour (§14j): what was dealt, kept so it holds still as it is watched.
+        -- A pour (§14j): what was dealt, kept so it holds still as it is watched. "theme" is the
+        -- one idea it is on ("PourTheme"), or NULL for the mix of lenses.
         CREATE TABLE IF NOT EXISTS "Pour" (
             "id" TEXT PRIMARY KEY,
             "userId" TEXT NOT NULL,
             "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
             "itemsJson" TEXT NOT NULL CHECK(length("itemsJson") <= 20000),
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "theme" TEXT CHECK("theme" IS NULL OR length("theme") BETWEEN 1 AND 32),
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS "idx_Pour_room" ON "Pour" ("userId", "domain", "createdAt");

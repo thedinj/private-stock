@@ -57,9 +57,14 @@ export const reads = {
     shuffledIds: mediaRepo.shuffledIds,
     // The jumbotron's still.
     drawCapture: artifactRepo.drawCapture,
-    // The pour (§14j), dealt when asked for: which loved performers have gone unvisited, a walk
-    // of every performer tag in the room.
-    lovedColdPerformers: pourRepo.lovedColdPerformers,
+    // The pour (§14j), dealt when asked for: its lenses' walks of a kind of tag in the room, of
+    // what was tagged lately, and of the strangers among the faces.
+    lovedColdTags: pourRepo.lovedColdTags,
+    lovedPerformers: pourRepo.lovedPerformers,
+    latelyLovedPerformers: pourRepo.latelyLovedPerformers,
+    pairings: pourRepo.pairings,
+    newlyNamedIds: pourRepo.newlyNamedIds,
+    strangers: pourRepo.strangers,
     listRecentlyViewed: mediaRepo.listRecentlyViewed,
     // Tags (`tagService`): a tag box's suggestions and search, the pictures beside them, and a
     // tag's page. Each is a handful of indexed rows, and each was 0.5-1.6 s of the web's thread

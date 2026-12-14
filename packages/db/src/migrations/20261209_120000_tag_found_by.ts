@@ -63,5 +63,8 @@ export function up(db: Database): void {
 }
 
 export function down(db: Database): void {
+    // The pour's index on it (20261214), where a schema built whole is being taken down.
+    db.exec(`DROP INDEX IF EXISTS "idx_MediaTag_foundBy";`);
+
     if (has(db)) db.exec(`ALTER TABLE "MediaTag" DROP COLUMN "foundBy";`);
 }

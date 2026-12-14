@@ -12590,22 +12590,47 @@ a button deals it, so nothing is read or stored until somebody asks.
   and another loved video and performer where there are others. The earlier pour is kept, so a
   button pressed by mistake costs nothing.
 
-**An evening's worth, kept.** Thirty videos for each person and room, six from each of five
-lenses (`POUR_MIX`):
+**An evening's worth, kept.** Thirty videos for each person and room: five lenses of six,
+drawn from a pool (`POUR_POOL`, `POUR_LENSES`, `POUR_SHARE`), or one idea for the whole evening.
+
+**A pool of lenses, five drawn** (2026-12-14). The first pour was always the same five; only the
+seed changed, and two of them were plain random draws, so pours felt alike. The pool is put in the
+pour's own order and dealt down until five lenses have something this evening has not poured. A
+lens whose stage the room skips is never drawn (look and drift need `embed`, a stranger `faces`),
+and one that fails costs the lens, never the evening.
 
 - **A look** -- the videos nearest a loved one by look (§5e), found by the same search as "more
   like this", the loved one left out. "6 that look like ...".
+- **A drift** -- three hops of look, two videos at each, each hop from the last video taken: it
+  starts at something loved and ends somewhere a search would not have gone. Three look searches,
+  not six, for the NAS's sake (owner, 2026-12-14).
 - **A performer** -- one loved performer nobody has visited in 60 days, their unopened videos
-  first.
+  first. **A source** and **a tag** are the same rule over the other tag kinds.
+- **A pairing** -- a performer with two loved videos, and somebody who shares at least two videos
+  with them and of whose own the viewer has opened at most one: their videos together, then the
+  co-star's.
+- **Lately loved** -- a performer hearted or rated four and up in the last fortnight: theirs not
+  seen in that fortnight, unopened first.
 - **Never opened.**
 - **Loved, not seen lately** -- 4 stars or a heart, not seen in 60 days.
+- **A second chance** -- rated two or three stars, not seen for a year.
+- **Newly named** -- tagged in the last fortnight from a face or a name read on screen or in the
+  filename (`MediaTag.foundBy`): what the library has just learnt.
+- **A stranger** -- one of New people's gatherings (§5f), seen in three videos or more. Lens only:
+  naming stays in the viewer's "Who is this?".
 - **Chance** -- anything at all.
 
+**A theme, about one pour in five** (`POUR_THEMED_CHANCE`, by the pour's own draw; owner,
+2026-12-14). The whole evening is one idea, in its own order, and the card is titled by it
+(`Pour.theme`): **a vertical** (a loved performer, first video to last by date taken), **a long
+drift** (fifteen hops, stopped at ten seconds), **a pairing**, or **a stranger**. One that cannot
+make twelve (`POUR_THEME_MIN`) is passed over for the next; none can, and the pour is mixed. This
+qualifies "the mix is the point": the mix is across the evenings now, as well as inside one.
+
 An item appears once, under the first lens that offered it, so the look's run stays whole. A lens
-that comes up short -- no loved video has been through the embed stage yet, no performer is
-cold -- is made up from never opened and then at random, each labelled as what it is. A look
-search that fails for any other reason costs the lens, not the pour. Started, not finished was a
-reason in the first deal and was dropped: it is a backlog, not a lens.
+that comes up short is made up from never opened and then at random, each labelled as what it is
+-- in a section of its own where that lens was not drawn. Started, not finished was a reason in
+the first deal and was dropped: it is a backlog, not a lens.
 
 **Played in sections, a lens at a time**, the sections in the pour's own order. Six that look
 alike are worth seeing together; the mix is across the evening, not inside a minute.
@@ -12644,7 +12669,8 @@ alike are worth seeing together; the mix is across the evening, not inside a min
 - **Dealt without being asked**: overnight by the worker (2026-12-10), or on the day's first visit,
   as it shipped.
 - **A setting to turn it off, and a choice of lenses or size** (2026-12-11). One line is little
-  enough to ignore; the mix is the point, and the library's filters already give one lens alone.
+  enough to ignore; the mix is the point, and the library's filters already give one lens alone. Per-room
+  configuration by an administrator was raised again 2026-12-14 and tabled in favour of the pool.
 - **Lenses offered and not taken**: started but not finished, a length unlike what you usually
   watch, and a year ago.
 
