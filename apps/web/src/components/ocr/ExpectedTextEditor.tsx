@@ -67,7 +67,8 @@ export const ExpectedTextEditor: React.FC<{ item: OcrBenchItem }> = ({ item }) =
                 value={expected}
                 onChange={setExpected}
                 maxTags={50}
-                splitChars={[]}
+                // Text on screen has commas in it; a pasted list still splits by line or tab.
+                splitChars={["\r", "\n", "\t"]}
                 clearable
             />
             <Group gap="sm" wrap="wrap">

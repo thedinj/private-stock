@@ -299,7 +299,13 @@ export const theme = createTheme({
         TextInput: { defaultProps: { autoComplete: "off" } },
         Textarea: { defaultProps: { autoComplete: "off" } },
         Autocomplete: { defaultProps: { autoComplete: "off" } },
-        TagsInput: { defaultProps: { autoComplete: "off" } },
+        /**
+         * A pasted list becomes one chip per line or cell, not one long chip. Mantine splits a
+         * paste on these characters only (default: comma). `\r` and `\n` separately cover all
+         * three line endings -- the empty piece between `\r\n` is dropped. Typing is unaffected:
+         * a key is matched by `event.key`, which is "Enter" or "Tab", never the character.
+         */
+        TagsInput: { defaultProps: { autoComplete: "off", splitChars: [",", "\r", "\n", "\t"] } },
         NumberInput: { defaultProps: { autoComplete: "off" } },
         /**
          * Panels over the page wear the page's surface, not Mantine's neutral grey.
