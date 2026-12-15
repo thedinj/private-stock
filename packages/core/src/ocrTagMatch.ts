@@ -351,14 +351,21 @@ export const matchTagNames = (
         }
     }
 
-    // A name inside a longer name is not a second finding: "Jane" in "Jane Doe".
+    // A name inside a longer name is not a second finding: "Jane" in "Jane Doe". And a misreading
+    // is not one where the same letters read better as somebody else: `PYRA FAE` is Pyra Fae read
+    // right, not Lyra Fae read wrong, when both are names. Two names one edit apart otherwise
+    // propose each other on every item either is read on. A misreading equally far from both
+    // still offers both — the text cannot say which it was.
     const standing = found.filter(
         (match) =>
             !found.some(
                 (other) =>
                     other.start <= match.start &&
                     other.end >= match.end &&
-                    other.end - other.start > match.end - match.start
+                    (other.end - other.start > match.end - match.start ||
+                        (match.kind === "near" &&
+                            other.tagId !== match.tagId &&
+                            (other.kind !== "near" || other.score > match.score)))
             )
     );
 

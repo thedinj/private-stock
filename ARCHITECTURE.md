@@ -1323,6 +1323,10 @@ cannot: `JaneDoe` is two words only once split, and `D0E` or `VALENTlNA` is one 
 splitting at its digit or its stray lowercase letter would break apart.
 
 Overlapping matches keep the longest, so "Jane" does not also propose itself inside "Jane Doe".
+And a misreading loses to a better reading of the same letters as somebody else: `PYRA FAE` is
+Pyra Fae read right, not Lyra Fae read wrong. Without that, two performers a letter apart propose
+each other on every item either is read on, and the only way to quiet it — rejecting the pair —
+also stops the right one being tagged. A misreading equally far from both still offers both.
 
 **A confirmed match is a person's tag.** Accepting writes `source = 'user'` with a `TagBatch`,
 for the same reason bulk tagging does (above): the decision is a person's judgement, exercised

@@ -77,6 +77,24 @@ describe("matchTagNames", () => {
         expect(found("savannah")).toEqual([]);
     });
 
+    it("does not read a name as a misreading of another one edit away", () => {
+        const twins = buildTagMatcher([
+            { tagId: "pyra", name: "Pyra Fae" },
+            { tagId: "lyra", name: "Lyra Fae" },
+        ]);
+        const of = (text: string): Array<[string, string]> =>
+            matchTagNames(text, twins).map((match) => [match.tagId, match.kind]);
+
+        expect(of("PYRA FAE")).toEqual([["pyra", "exact"]]);
+        expect(of("LyraFae")).toEqual([["lyra", "exact"]]);
+        expect(of("with Pyra Fae and Lyra Fae")).toEqual([
+            ["pyra", "contains"],
+            ["lyra", "contains"],
+        ]);
+        // Misread from both alike: the text cannot choose, so both are offered.
+        expect(of("Kyra Fae").map(([tagId]) => tagId).sort()).toEqual(["lyra", "pyra"]);
+    });
+
     it("keeps the longer of two overlapping names", () => {
         expect(found("Jane Doe")).toEqual([["jane", "exact", "Jane Doe"]]);
         expect(found("Jane Doe").map(([tagId]) => tagId)).not.toContain("janeOnly");
