@@ -12585,8 +12585,9 @@ they are not what it is for. So it is dealt in lenses, and it plays straight thr
 opened each day, which gave it to people who did not want one and no second to people who did. Now
 a button deals it, so nothing is read or stored until somebody asks.
 
-- **A line until asked.** "Pour an evening", and "Earlier pours" where there are any. It stays for
-  somebody who never pours (owner, 2026-12-11): gone, it could not be found again.
+- **A line until asked.** "Pour an evening", and "Earlier pours" (to the Pours page) where there
+  are any. It stays for somebody who never pours (owner, 2026-12-11): gone, it could not be found
+  again.
 - **The card until morning.** This evening's latest pour is the whole card; after five
   (`POUR_MORNING_HOUR`, the throttle's time zone) it is the line again, so an ignored pour does not
   sit there. An evening runs past midnight.
@@ -12645,8 +12646,12 @@ alike are worth seeing together; the mix is across the evening, not inside a min
   while tasting").
 - **Stored, not recomputed** (`Pour`, one row of JSON with an id of its own). Recomputed, the pour
   would change under you as you watched it. Dealt off the request thread.
-- **The last thirty kept** for each person and room, and the card's date has arrows either side to
-  go through them; Taste it, Screen it and Open the pour work on any of them.
+- **The last thirty kept** for each person and room, on **a Pours page of their own** (`/pours`,
+  2026-12-15), newest first in runs by evening ("Tonight", "Last night", then the date), each the
+  same card as the room's and read as it scrolls near. The room shows only this evening's latest
+  and links there ("All pours"); until 2026-12-15 the card's date had arrows either side to go
+  back through them. Pour another is on the page too. Taste it, Screen it and Open the pour work
+  on any of them. Reached from the card, not the sidebar: the room is where it is offered.
 - **A filter, not a new kind of set.** `pour=<id>` limits any library address to that pour and
   `sort=pour` orders it as poured, so the tasting, the showcase, the viewer's next and the grid
   all walk it with no new code. The pour is the viewer's own; somebody else's id matches nothing.
@@ -12664,8 +12669,9 @@ alike are worth seeing together; the mix is across the evening, not inside a min
 
 ### Rejected
 
-- **A pour page of its own**, the mockup's wine list: one more page to visit before anything
-  plays. Its fortnight down the side became the card's arrows.
+- **A pour page as the way in**, the mockup's wine list: one more page to visit before anything
+  plays. Its fortnight down the side became the card's arrows, and those became the Pours page
+  (2026-12-15) -- for the earlier pours only; tonight's is still on the room.
 - **A play log**, for "watched five times in spring". Still declined (§14i "Rejected"); history
   only starts in late September, so it would say nothing yet.
 - **Unvisited corners** by folder or date added: one folder holds almost everything and it all

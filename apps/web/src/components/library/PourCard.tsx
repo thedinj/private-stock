@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Box, Button, Group, Text } from "@mantine/core";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { Pour, PourItem, PourReason, PourResponse } from "@private-stock/core";
 
@@ -150,93 +149,72 @@ const pouredLabel = (pouredAt: string): string => {
     return `${day}, ${at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 };
 
+/** "21:40", in the browser's own clock: the time alone, under a heading that says the evening. */
+export const pouredTime = (pouredAt: string): string =>
+    new Date(pouredAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
 /**
- * The pour, on the room (§14j): an evening's worth of videos dealt when somebody asks, in
- * sections, each a different way into the library and ticked with its lens. Until one is asked
- * for it is a single line, so it costs little to somebody who never does.
- *
- * Chosen from a round of mockups (2026-12-10, "A · On the room"), under the jumbotron and asked
- * for rather than dealt since 2026-12-11. Taste it and Screen it play it in order; Open the pour
- * shows it in the grid; Pour another deals a fresh one, and the arrows go back through the
- * earlier ones. What the evening has reached -- viewed, tasted or rated since -- fades, so the
- * strip reads as how far through you are.
+ * Pours one (§14j), for the card and the Pours page alike: what comes back is this evening's
+ * latest and the list of every pour kept, which is the whole of what both read.
  */
-export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
-    const router = useRouter();
+export const usePourAnother = () => {
     const queryClient = useQueryClient();
-    /** The pour the arrows chose; null for this evening's latest, or the line. */
-    const [shownId, setShownId] = useState<string | null>(null);
-    const { data: chosen, isFetching: choosing } = useQuery({
-        queryKey: queryKeys.pour.of(shownId),
-        queryFn: () => api<PourResponse>(`/api/pour?id=${shownId}`),
-        enabled: shownId !== null,
-        placeholderData: keepPreviousData,
-        staleTime: 60_000,
-    });
-    const pouring = useMutation({
+
+    return useMutation({
         mutationFn: () => api<PourResponse>("/api/pour", { method: "POST" }),
         onSuccess: async (poured) => {
             // A read begun before this would otherwise land after it and put the old one back.
             await queryClient.cancelQueries({ queryKey: queryKeys.pour.all() });
             queryClient.setQueryData(queryKeys.pour.of(null), poured);
-            setShownId(null);
         },
     });
-    const playFromTop = usePlayFromTop();
+};
 
-    const pour = (shownId !== null ? chosen?.pour : null) ?? room.pour;
-    const pourButton = (
-        <Button
-            variant="default"
-            size="md"
-            loading={pouring.isPending}
-            onClick={() => pouring.mutate()}
-        >
-            {room.pour ? "Pour another" : "Pour an evening"}
-        </Button>
-    );
-    const failed = pouring.isError && (
+/** The button that deals a pour, and what it says when that fails. */
+export const PourButton: React.FC<{
+    pouring: ReturnType<typeof usePourAnother>;
+    first: boolean;
+}> = ({ pouring, first }) => (
+    <Button
+        variant="default"
+        size="md"
+        loading={pouring.isPending}
+        onClick={() => pouring.mutate()}
+    >
+        {first ? "Pour an evening" : "Pour another"}
+    </Button>
+);
+
+const PourFailed: React.FC<{ pouring: ReturnType<typeof usePourAnother> }> = ({ pouring }) =>
+    pouring.isError ? (
         <Text size="sm" c="red" role="alert">
             {pouring.error.message}
         </Text>
-    );
+    ) : null;
 
-    if (!pour) {
-        const last = room.pours[0];
-
-        return (
-            <Group component="section" gap="sm" aria-label="The pour">
-                {pourButton}
-                {last && (
-                    <Button
-                        variant="subtle"
-                        color="gray"
-                        size="md"
-                        loading={shownId !== null && choosing}
-                        onClick={() => setShownId(last.id)}
-                    >
-                        Earlier pours
-                    </Button>
-                )}
-                {failed}
-            </Group>
-        );
-    }
-
-    const at = room.pours.findIndex((stop) => stop.id === pour.id);
-    const earlier = at >= 0 ? (room.pours[at + 1]?.id ?? null) : null;
-    const later = at > 0 ? room.pours[at - 1].id : null;
-    const goTo = (id: string | null) => {
-        // What it said was about pressing it here.
-        pouring.reset();
-        setShownId(id === room.pour?.id ? null : id);
-    };
+/**
+ * One pour, drawn (§14j): its date and heading, the strip of the evening in sections each ticked
+ * with its lens, and the legend. Taste it and Screen it play it in order; Open the pour shows it
+ * in the grid. What the evening has reached -- viewed, tasted or rated since -- fades, so the
+ * strip reads as how far through you are. `actions` go after those three.
+ */
+export const PourBody: React.FC<{
+    pour: Pour;
+    eyebrow: string;
+    actions?: React.ReactNode;
+    children?: React.ReactNode;
+    /** h3 under a page's own headings, as on the Pours page. */
+    heading?: "h2" | "h3";
+}> = ({ pour, eyebrow, actions, children, heading: Heading = "h2" }) => {
+    const router = useRouter();
+    const playFromTop = usePlayFromTop();
 
     const present = pour.items.filter((entry) => entry.item !== null);
     const touched = present.filter((entry) => entry.touched).length;
     const time = runningTime(present);
     const view = pourView(pour.id);
     const tiles = present.flatMap((entry) => (entry.item ? [entry.item] : []));
+    const titleId = `pour-title-${pour.id}`;
 
     const taste = () => {
         forgetTastingPosition();
@@ -248,35 +226,13 @@ export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
     };
 
     return (
-        <Box component="section" className={classes.card} aria-labelledby="pour-title">
+        <Box component="section" className={classes.card} aria-labelledby={titleId}>
             <div className={classes.head}>
                 <div>
-                    <Group gap={4} wrap="nowrap" className={classes.days}>
-                        <Button
-                            variant="subtle"
-                            color="gray"
-                            size="compact-sm"
-                            disabled={earlier === null}
-                            onClick={() => goTo(earlier)}
-                            aria-label="The pour before"
-                        >
-                            ‹
-                        </Button>
-                        <Text className={classes.eyebrow}>{pouredLabel(pour.pouredAt)}</Text>
-                        <Button
-                            variant="subtle"
-                            color="gray"
-                            size="compact-sm"
-                            disabled={later === null}
-                            onClick={() => goTo(later)}
-                            aria-label="The pour after"
-                        >
-                            ›
-                        </Button>
-                    </Group>
-                    <h2 id="pour-title" className={classes.title}>
+                    <Text className={classes.eyebrow}>{eyebrow}</Text>
+                    <Heading id={titleId} className={classes.title}>
                         {pourTitle(pour, present)}
-                    </h2>
+                    </Heading>
                     <Text size="sm" c="dimmed">
                         {[
                             `${present.length} videos`,
@@ -308,21 +264,10 @@ export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
                     >
                         Open the pour
                     </Button>
-                    {pourButton}
-                    {/* Looking back, with nothing poured this evening: back to the line. */}
-                    {room.pour === null && (
-                        <Button
-                            variant="subtle"
-                            color="gray"
-                            size="md"
-                            onClick={() => setShownId(null)}
-                        >
-                            Put it away
-                        </Button>
-                    )}
+                    {actions}
                 </Group>
             </div>
-            {failed}
+            {children}
 
             <div className={classes.strip}>
                 {present.map((entry) =>
@@ -373,5 +318,49 @@ export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
                 })}
             </div>
         </Box>
+    );
+};
+
+/**
+ * The pour, on the room (§14j): this evening's latest, dealt when somebody asks. Until one is
+ * asked for it is a single line, so it costs little to somebody who never does.
+ *
+ * Chosen from a round of mockups (2026-12-10, "A · On the room"), under the jumbotron and asked
+ * for rather than dealt since 2026-12-11. The room holds one pour only since 2026-12-15: the
+ * arrows that stepped back through the earlier ones gave way to the Pours page, which has them
+ * all, and the card links to it.
+ */
+export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
+    const pouring = usePourAnother();
+    const pour = room.pour;
+    const allPours = room.pours.length > 0 && (
+        <Button component={Link} href="/pours" variant="subtle" color="gray" size="md">
+            {pour ? "All pours" : "Earlier pours"}
+        </Button>
+    );
+
+    if (!pour) {
+        return (
+            <Group component="section" gap="sm" aria-label="The pour">
+                <PourButton pouring={pouring} first />
+                {allPours}
+                <PourFailed pouring={pouring} />
+            </Group>
+        );
+    }
+
+    return (
+        <PourBody
+            pour={pour}
+            eyebrow={pouredLabel(pour.pouredAt)}
+            actions={
+                <>
+                    <PourButton pouring={pouring} first={false} />
+                    {allPours}
+                </>
+            }
+        >
+            <PourFailed pouring={pouring} />
+        </PourBody>
     );
 };
