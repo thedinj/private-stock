@@ -14,16 +14,6 @@ import { db } from "../db.js";
 
 const marks = (items: unknown[]): string => items.map(() => "?").join(", ");
 
-const chunks = <T>(items: T[], size = 500): T[][] => {
-    const out: T[][] = [];
-
-    for (let at = 0; at < items.length; at += size) {
-        out.push(items.slice(at, at + size));
-    }
-
-    return out;
-};
-
 /**
  * Every reading that could hold a handle, on items these libraries show: not dismissed, and not a
  * string somebody has already said who it is -- an accepted pair is a rule, and its string is
@@ -49,25 +39,40 @@ export const handleFindings = (rootIds: string[]): HandleFinding[] => {
         .all(...rootIds) as HandleFinding[];
 };
 
-/** The public performers and sources on each of these items, in the room. */
-export const tagsOn = (mediaIds: string[], domain: DomainKind): Map<string, ProposalTag[]> => {
+/**
+ * The public performers and sources of the room on every item `handleFindings` reads, by item.
+ *
+ * One join over the same readings rather than the items' ids in chunks: on the NAS the chunks
+ * were a second for five thousand items, warm, and the join is under a tenth of that.
+ */
+export const tagsOnFindings = (
+    rootIds: string[],
+    domain: DomainKind
+): Map<string, ProposalTag[]> => {
     const byItem = new Map<string, ProposalTag[]>();
 
-    for (const chunk of chunks([...new Set(mediaIds)])) {
-        const rows = db
-            .prepare(
-                `SELECT mt."mediaId", g."id" AS "tagId", g."name", g."kind"
-                   FROM "MediaTag" mt
-                   JOIN "Tag" g ON g."id" = mt."tagId"
-                  WHERE mt."mediaId" IN (${marks(chunk)}) AND mt."userId" IS NULL
-                    AND g."ownerId" IS NULL AND g."kind" IN ('performer', 'source')
-                    AND g."domain" = ?`
-            )
-            .all(...chunk, domain) as Array<ProposalTag & { mediaId: string }>;
+    if (rootIds.length === 0) {
+        return byItem;
+    }
 
-        for (const { mediaId, ...tag } of rows) {
-            byItem.set(mediaId, [...(byItem.get(mediaId) ?? []), tag]);
-        }
+    const rows = db
+        .prepare(
+            `SELECT DISTINCT t."mediaId", g."id" AS "tagId", g."name", g."kind"
+               FROM "MediaText" t
+               JOIN "Media" m ON m."id" = t."mediaId"
+               JOIN "MediaTag" mt ON mt."mediaId" = t."mediaId" AND mt."userId" IS NULL
+               JOIN "Tag" g ON g."id" = mt."tagId"
+              WHERE instr(t."textNorm", '/') > 0
+                AND t."reviewState" IS NOT 'dismissed'
+                AND m."listable" = 1
+                AND m."listRootId" IN (${marks(rootIds)})
+                AND g."ownerId" IS NULL AND g."kind" IN ('performer', 'source')
+                AND g."domain" = ?`
+        )
+        .all(...rootIds, domain) as Array<ProposalTag & { mediaId: string }>;
+
+    for (const { mediaId, ...tag } of rows) {
+        byItem.set(mediaId, [...(byItem.get(mediaId) ?? []), tag]);
     }
 
     return byItem;

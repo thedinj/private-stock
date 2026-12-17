@@ -78,10 +78,7 @@ const proposalsFor = (auth: AuthContext): HandleProposal[] => {
         };
     };
 
-    const tags = nameProposalRepo.tagsOn(
-        findings.map((finding) => finding.mediaId),
-        room
-    );
+    const tags = nameProposalRepo.tagsOnFindings(auth.accessibleRootIds, room);
 
     return groupHandles(findings, known, (mediaId) => tags.get(mediaId) ?? []);
 };
