@@ -747,6 +747,7 @@ CREATE TABLE "MediaText" (
             "reviewedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
             "reviewedAt" DATETIME,
             "reader" TEXT NOT NULL DEFAULT 'tesseract' CHECK(length("reader") BETWEEN 1 AND 20),
+            "correctedByBatchId" TEXT REFERENCES "TagBatch" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE
         );
 
@@ -1393,6 +1394,9 @@ CREATE UNIQUE INDEX "idx_MediaTag_unique_user"
 
 CREATE INDEX "idx_MediaTextString_count"
             ON "MediaTextString" (-"rowCount", "textNorm");
+
+CREATE INDEX "idx_MediaText_correctedBy"
+            ON "MediaText" ("correctedByBatchId") WHERE "correctedByBatchId" IS NOT NULL;
 
 CREATE INDEX "idx_MediaText_mediaId" ON "MediaText" ("mediaId");
 

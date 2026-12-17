@@ -1073,6 +1073,7 @@ export function initializeDatabase(db: Database): void {
             "reviewedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
             "reviewedAt" DATETIME,
             "reader" TEXT NOT NULL DEFAULT 'tesseract' CHECK(length("reader") BETWEEN 1 AND 20),
+            "correctedByBatchId" TEXT REFERENCES "TagBatch" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE
         );
 
@@ -1092,6 +1093,11 @@ export function initializeDatabase(db: Database): void {
         --
         -- "originalText" is the engine's reading before somebody corrected it, kept so the edit
         -- can be shown and undone, and so a re-run that misreads the same way recognises it.
+        --
+        -- "correctedByBatchId" is the OCR accept whose correction this is (§5d "A misreading is
+        -- corrected, not aliased"): null for a correction a person typed. Undoing that batch puts
+        -- the reading back, and a correction somebody has edited or confirmed since is theirs, so
+        -- it loses the link and stays.
 
         -- Every read is "the text for this item", and the cascade above needs it too: without
         -- an index on the child column SQLite scans the whole table to delete one item's rows.
@@ -1101,6 +1107,11 @@ export function initializeDatabase(db: Database): void {
         -- evidence from the watermark, with a different timestamp -- and the reconciler is
         -- the only writer, replacing an item's rows wholesale.
         CREATE INDEX IF NOT EXISTS "idx_MediaText_mediaId" ON "MediaText" ("mediaId");
+
+        -- The readings one accept corrected, to put back when it is undone, and every correction
+        -- an accept made, for "Read right after all?" (§5d). Few rows: partial.
+        CREATE INDEX IF NOT EXISTS "idx_MediaText_correctedBy"
+            ON "MediaText" ("correctedByBatchId") WHERE "correctedByBatchId" IS NOT NULL;
 
         -- Expanding one string into the items that show it, keyed on mediaId for the cursor.
         -- "reviewState" rides along so the OCR match queue's pending count, which skips

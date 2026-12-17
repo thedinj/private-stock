@@ -249,3 +249,109 @@ export const ocrRuleTagUndoSchema = z.object({
     id: z.string().min(1).max(64),
 });
 export type OcrRuleTagUndoInput = z.infer<typeof ocrRuleTagUndoSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Fixing what was read, from the tag and from the queue (§5d "Putting a mistake right")
+
+/** One place a string was read, for its thumbnail: the shape the Rules list uses. */
+const ocrSampleSchema = ocrMatchRowSchema.shape.sample;
+
+/**
+ * Findings of one string that were corrected from another reading: what the engine read, and
+ * whether an accept made the correction (and so can take it back) or a person typed it.
+ */
+export const ocrCorrectionGroupSchema = z.object({
+    originalText: z.string(),
+    itemCount: z.number(),
+    /** The accept that made it, or null for a correction somebody typed or kept. */
+    batchId: z.string().nullable(),
+    batchAt: z.string().nullable(),
+    /** The accept was undone and the correction stayed: from before undo put text back. */
+    batchUndone: z.boolean(),
+});
+export type OcrCorrectionGroup = z.infer<typeof ocrCorrectionGroupSchema>;
+
+/** One string a performer's or source's tags came from, or that names them (§5d). */
+export const ocrReadOnRowSchema = z.object({
+    textNorm: z.string(),
+    text: z.string(),
+    /** Items the string is read on, and how many of them carry the tag. */
+    itemCount: z.number(),
+    taggedCount: z.number(),
+    matchId: z.string(),
+    kind: ocrMatchKindSchema,
+    state: ocrMatchStateSchema.nullable(),
+    sample: ocrSampleSchema,
+    corrections: z.array(ocrCorrectionGroupSchema),
+});
+export type OcrReadOnRow = z.infer<typeof ocrReadOnRowSchema>;
+
+export const ocrReadOnSchema = z.object({
+    rows: z.array(ocrReadOnRowSchema),
+});
+export type OcrReadOn = z.infer<typeof ocrReadOnSchema>;
+
+/**
+ * Correct every finding of one string at once. `expectedCount` is the item count the row showed:
+ * refused if the string has been read on more items since, as an accept is.
+ */
+export const ocrStringEditSchema = z.object({
+    textNorm: z.string().min(1).max(500),
+    text: z
+        .string()
+        .trim()
+        .min(1)
+        .max(500)
+        .refine((value) => value.replace(/\s+/g, " ").length > 0, "Text cannot be blank"),
+    expectedCount: z.number().int().min(0),
+});
+export type OcrStringEditInput = z.infer<typeof ocrStringEditSchema>;
+
+/** Findings of a string corrected from one reading: put the reading back, or keep the correction. */
+export const ocrCorrectionTargetSchema = z.object({
+    textNorm: z.string().min(1).max(500),
+    originalText: z.string().min(1).max(500),
+});
+export type OcrCorrectionTarget = z.infer<typeof ocrCorrectionTargetSchema>;
+
+/** Dismiss every finding of one string. */
+export const ocrStringDismissSchema = z.object({
+    textNorm: z.string().min(1).max(500),
+});
+export type OcrStringDismissInput = z.infer<typeof ocrStringDismissSchema>;
+
+/** Take a tag off every item a string is read on: "Not them" for a whole string. */
+export const ocrStringUntagSchema = z.object({
+    textNorm: z.string().min(1).max(500),
+    tagId: z.string().min(1).max(64),
+    expectedCount: z.number().int().min(0),
+});
+export type OcrStringUntagInput = z.infer<typeof ocrStringUntagSchema>;
+
+/** A tag a reading names, for the "Read right after all?" rows. */
+export const ocrNamedTagSchema = z.object({
+    tagId: z.string(),
+    tagName: z.string(),
+    tagKind: z.string(),
+});
+
+/**
+ * An accept's correction whose original reading now names somebody outright (§5d "Read right
+ * after all?"): a name or alias added since that the reading was right all along.
+ */
+export const ocrRecheckSchema = z.object({
+    textNorm: z.string(),
+    text: z.string(),
+    originalText: z.string(),
+    itemCount: z.number(),
+    batchAt: z.string(),
+    /** Who the reading as it was names, that the correction does not. */
+    namedNow: z.array(ocrNamedTagSchema),
+    sample: ocrSampleSchema,
+});
+export type OcrRecheck = z.infer<typeof ocrRecheckSchema>;
+
+export const ocrRechecksSchema = z.object({
+    rows: z.array(ocrRecheckSchema),
+});
+export type OcrRechecks = z.infer<typeof ocrRechecksSchema>;

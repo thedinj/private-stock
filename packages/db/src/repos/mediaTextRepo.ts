@@ -379,7 +379,12 @@ const inChunks = (ids: string[], run: (chunk: string[]) => void): void => {
     }
 };
 
-/** Mark rows confirmed or dismissed. */
+/**
+ * Mark rows confirmed or dismissed.
+ *
+ * Either way the row is now a person's decision, so an accept that corrected it no longer owns
+ * it: undoing that accept leaves it as it is.
+ */
 export const setReviewState = (
     ids: string[],
     state: "confirmed" | "dismissed",
@@ -391,7 +396,7 @@ export const setReviewState = (
                 .prepare(
                     `UPDATE "MediaText"
                         SET "reviewState" = ?, "reviewedByUserId" = ?,
-                            "reviewedAt" = CURRENT_TIMESTAMP
+                            "reviewedAt" = CURRENT_TIMESTAMP, "correctedByBatchId" = NULL
                       WHERE "id" IN (${chunk.map(() => "?").join(", ")})`
                 )
                 .run(state, userId, ...chunk)
@@ -406,6 +411,9 @@ export const setReviewState = (
  * so a second correction can still be undone to what was actually read. Correcting a row back
  * to exactly what was read is the same as confirming it, and is recorded that way: an "edit"
  * that changes nothing would show an edited badge over the original text.
+ *
+ * A correction made here is a person's, so it is no accept's any more (`correctedByBatchId`); an
+ * accept marks its own afterwards with `markCorrectedBy`, once its batch exists.
  */
 export const editText = (ids: string[], text: string, userId: string): void => {
     const textNorm = normalizeText(text);
@@ -423,7 +431,8 @@ export const editText = (ids: string[], text: string, userId: string): void => {
                             "text" = :text,
                             "textNorm" = :textNorm,
                             "reviewedByUserId" = :userId,
-                            "reviewedAt" = CURRENT_TIMESTAMP
+                            "reviewedAt" = CURRENT_TIMESTAMP,
+                            "correctedByBatchId" = NULL
                       WHERE "id" IN (${chunk.map((_, index) => `:id${index}`).join(", ")})`
                 )
                 .run({
@@ -447,7 +456,7 @@ export const restore = (ids: string[]): void => {
     const update = db.prepare(
         `UPDATE "MediaText"
             SET "text" = ?, "textNorm" = ?, "originalText" = NULL, "reviewState" = NULL,
-                "reviewedByUserId" = NULL, "reviewedAt" = NULL
+                "reviewedByUserId" = NULL, "reviewedAt" = NULL, "correctedByBatchId" = NULL
           WHERE "id" = ?`
     );
 
@@ -459,6 +468,123 @@ export const restore = (ids: string[]): void => {
         }
     })();
 };
+
+/**
+ * Record that these corrections were an OCR accept's (§5d), so undoing its batch puts them back.
+ * Only rows that are still corrections: one the accept found already read right is a confirmation.
+ */
+export const markCorrectedBy = (ids: string[], batchId: string): void => {
+    db.transaction(() =>
+        inChunks(ids, (chunk) =>
+            db
+                .prepare(
+                    `UPDATE "MediaText" SET "correctedByBatchId" = ?
+                      WHERE "id" IN (${chunk.map(() => "?").join(", ")})
+                        AND "reviewState" = 'edited'`
+                )
+                .run(batchId, ...chunk)
+        )
+    )();
+};
+
+/** What restoring some corrections changed: their items, and the strings before and after. */
+export interface Restored {
+    mediaIds: string[];
+    textNorms: string[];
+}
+
+const restoreRows = (rows: Array<{ id: string; mediaId: string; textNorm: string }>): Restored => {
+    restore(rows.map((row) => row.id));
+
+    const after = findByIds(rows.map((row) => row.id));
+
+    return {
+        mediaIds: [...new Set(rows.map((row) => row.mediaId))],
+        textNorms: [...new Set([...rows, ...after].map((row) => row.textNorm))],
+    };
+};
+
+/**
+ * Put back what an undone accept corrected (§5d): every reading it rewrote that nobody has
+ * edited, confirmed or dismissed since. Those are a person's now and stay.
+ */
+export const restoreForBatch = (batchId: string): Restored =>
+    db.transaction(() =>
+        restoreRows(
+            db
+                .prepare(
+                    `SELECT "id", "mediaId", "textNorm" FROM "MediaText"
+                      WHERE "correctedByBatchId" = ? AND "reviewState" = 'edited'`
+                )
+                .all(batchId) as Array<{ id: string; mediaId: string; textNorm: string }>
+        )
+    )();
+
+/**
+ * Put back the engine's reading on every finding of one string that was corrected from
+ * `originalText`: one row of a performer's "Read on screen" (§5d).
+ */
+export const restoreString = (textNorm: string, originalText: string): Restored =>
+    db.transaction(() =>
+        restoreRows(
+            db
+                .prepare(
+                    `SELECT "id", "mediaId", "textNorm" FROM "MediaText"
+                      WHERE "textNorm" = ? AND "originalText" = ? AND "reviewState" = 'edited'`
+                )
+                .all(textNorm, originalText) as Array<{
+                id: string;
+                mediaId: string;
+                textNorm: string;
+            }>
+        )
+    )();
+
+/**
+ * Keep an accept's correction as a person's own (§5d "Read right after all?"): it stops being
+ * the accept's, so undoing the accept leaves it, and nobody is asked about it again.
+ */
+export const keepCorrection = (textNorm: string, originalText: string, userId: string): string[] =>
+    db
+        .prepare(
+            `UPDATE "MediaText"
+                SET "correctedByBatchId" = NULL, "reviewedByUserId" = ?,
+                    "reviewedAt" = CURRENT_TIMESTAMP
+              WHERE "textNorm" = ? AND "originalText" = ? AND "correctedByBatchId" IS NOT NULL
+          RETURNING "mediaId"`
+        )
+        .pluck()
+        .all(userId, textNorm, originalText) as string[];
+
+/** One correction an accept made, grouped by what it read and what it now says. */
+export interface AcceptCorrection {
+    text: string;
+    textNorm: string;
+    originalText: string;
+    batchId: string;
+    batchAt: string;
+    batchUndoneAt: string | null;
+    itemCount: number;
+    sampleMediaId: string;
+}
+
+/**
+ * Every correction an accept made that still stands, grouped (§5d "Read right after all?"). Few:
+ * one group per misreading somebody accepted, from the partial index.
+ */
+export const acceptCorrections = (): AcceptCorrection[] =>
+    db
+        .prepare(
+            `SELECT t."text", t."textNorm", t."originalText", b."id" AS "batchId",
+                    b."createdAt" AS "batchAt", b."undoneAt" AS "batchUndoneAt",
+                    COUNT(DISTINCT t."mediaId") AS "itemCount", MIN(t."mediaId") AS "sampleMediaId"
+               FROM "MediaText" t
+               JOIN "TagBatch" b ON b."id" = t."correctedByBatchId"
+              WHERE t."correctedByBatchId" IS NOT NULL AND t."reviewState" = 'edited'
+              GROUP BY t."textNorm", t."originalText", b."id"
+              ORDER BY b."createdAt" DESC`
+        )
+        .all() as AcceptCorrection[];
 
 /**
  * Where a page of strings continues from: the last row's sort value and its `textNorm`.

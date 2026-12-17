@@ -479,12 +479,22 @@ export const useTagBatches = () =>
         queryFn: () => api<{ batches: TagBatch[] }>("/api/tags/bulk/batches"),
     });
 
-export const useUndoBatch = (onDone?: (result: { removed: number }) => void) =>
-    useVocabularyMutation(
+/**
+ * Withdraw a batch. An OCR accept is one, and undoing it also puts back the readings it corrected
+ * (§5d), so the OCR lists are owed a look too. See docs/CACHE_KEYS.md.
+ */
+export const useUndoBatch = (onDone?: (result: { removed: number }) => void) => {
+    const queryClient = useQueryClient();
+
+    return useVocabularyMutation(
         (id: string) =>
             api<{ removed: number }>(`/api/tags/bulk/batches/${id}`, { method: "DELETE" }),
-        onDone
+        (result) => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.all() });
+            onDone?.(result);
+        }
     );
+};
 
 /**
  * "Not them", from "Find untagged" (§5d): the items leave the filter and the performer's

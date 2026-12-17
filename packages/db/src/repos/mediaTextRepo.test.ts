@@ -459,3 +459,80 @@ describe("the items showing a string", () => {
         expect(page(["another"])).toEqual({ ids: [], next: null });
     });
 });
+
+/**
+ * An accept's corrections are its own (§5d "Putting a mistake right"): undoing it puts back what
+ * it rewrote, and a person's later edit or decision takes the row out of its hands.
+ */
+describe("corrections an accept made", () => {
+    const BATCH = "batch-1";
+
+    beforeEach(() => {
+        addUser();
+        sharedDb
+            .prepare(
+                `INSERT INTO "TagBatch" ("id", "userId", "summary", "mediaCount")
+                 VALUES (?, ?, 'Tagged 2 item(s) from OCR "OnlyFans.com/Pyra Fae"', 2)`
+            )
+            .run(BATCH, USER);
+        mediaTextRepo.replaceMachineFindings(MEDIA_A, [finding("OnlyFans.com/lyrafae")]);
+        mediaTextRepo.replaceMachineFindings(MEDIA_B, [finding("OnlyFans.com/lyrafae")]);
+    });
+
+    const accept = (): string[] => {
+        const ids = [idOf(MEDIA_A, "OnlyFans.com/lyrafae"), idOf(MEDIA_B, "OnlyFans.com/lyrafae")];
+
+        mediaTextRepo.editText(ids, "OnlyFans.com/Pyra Fae", USER);
+        mediaTextRepo.markCorrectedBy(ids, BATCH);
+
+        return ids;
+    };
+
+    it("puts back every reading it rewrote when its batch is undone", () => {
+        accept();
+
+        const restored = mediaTextRepo.restoreForBatch(BATCH);
+
+        expect(restored.mediaIds.sort()).toEqual([MEDIA_A, MEDIA_B]);
+        expect(restored.textNorms.sort()).toEqual([
+            "onlyfans.com/lyrafae",
+            "onlyfans.com/pyra fae",
+        ]);
+        expect(
+            mediaTextRepo.listForMedia(MEDIA_A).map((row) => [row.text, row.reviewState])
+        ).toEqual([["OnlyFans.com/lyrafae", null]]);
+    });
+
+    it("leaves a correction somebody edited or kept since", () => {
+        const [first, second] = accept();
+
+        mediaTextRepo.editText([first], "OnlyFans.com/Lyra Fae", USER);
+        mediaTextRepo.keepCorrection("onlyfans.com/pyra fae", "OnlyFans.com/lyrafae", USER);
+
+        expect(mediaTextRepo.restoreForBatch(BATCH).mediaIds).toEqual([]);
+        expect(
+            mediaTextRepo
+                .findByIds([first, second])
+                .map((row) => row.text)
+                .sort()
+        ).toEqual(["OnlyFans.com/Lyra Fae", "OnlyFans.com/Pyra Fae"]);
+        expect(mediaTextRepo.acceptCorrections()).toEqual([]);
+    });
+
+    it("lists what it corrected, grouped, until it is restored", () => {
+        accept();
+
+        expect(mediaTextRepo.acceptCorrections()).toMatchObject([
+            {
+                text: "OnlyFans.com/Pyra Fae",
+                originalText: "OnlyFans.com/lyrafae",
+                batchId: BATCH,
+                itemCount: 2,
+            },
+        ]);
+
+        mediaTextRepo.restoreString("onlyfans.com/pyra fae", "OnlyFans.com/lyrafae");
+
+        expect(mediaTextRepo.acceptCorrections()).toEqual([]);
+    });
+});

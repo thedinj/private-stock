@@ -404,6 +404,49 @@ export const correctedText = (
 };
 
 /**
+ * What a misreading is corrected to: the name or alias it was taken for, in the shape it was read.
+ *
+ * Of the tag's names, the one closest to the misread span once both are folded and squashed, so
+ * a handle misread as `ursecretgirlfrient` becomes the alias `ursecretgirlfriend` rather than the
+ * performer's display name, and the handle stays searchable (§5d "A misreading is corrected").
+ * A span read glued stays glued (`lyrafae`, not `Lyra Fae.manyvids.com`'s worth of spaces), and
+ * one read all in capitals or all in lower case keeps that case, so the correction changes the
+ * letters that were misread and nothing else. Null when the tag has no names.
+ */
+export const correctionName = (matchedText: string, names: string[]): string | null => {
+    const squash = (text: string): string => foldForComparison(text).replace(/ /g, "");
+    const read = squash(matchedText);
+    let best: string | null = null;
+    let bestScore = -1;
+
+    for (const name of names) {
+        const score = similarity(squash(name), read);
+
+        if (score > bestScore) {
+            best = name;
+            bestScore = score;
+        }
+    }
+
+    if (best === null) {
+        return null;
+    }
+
+    const shaped = /\s/.test(matchedText.trim()) ? best : best.replace(/\s+/g, "");
+    const letters = matchedText.replace(/[^\p{L}]/gu, "");
+
+    if (letters.length > 0 && letters === letters.toLowerCase()) {
+        return shaped.toLowerCase();
+    }
+
+    if (letters.length > 1 && letters === letters.toUpperCase()) {
+        return shaped.toUpperCase();
+    }
+
+    return shaped;
+};
+
+/**
  * Where on an item a tag's name was found (§5b "One rule for names").
  *
  * `metadata` is the file's own tags — a title, a comment, an artist — values only, so a tag

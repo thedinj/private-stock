@@ -1335,8 +1335,12 @@ per string, even when one row accepts pairs from two of its strings, so that wit
 leaves the other.
 
 **A misreading is corrected, not aliased.** Accepting a near match first runs a whole-string
-correction, replacing the misread span with the tag's name, so search is fixed as well as the
-tags. Adding the misreading as an alias was rejected. An alias is a name people use for the tag,
+correction, replacing the misread span with the name it was taken for, so search is fixed as well
+as the tags. **The name, not the display name** (2026-12-16, `correctionName`): of the tag's name
+and aliases, the one closest to the misread span, in the shape it was read -- glued if it was read
+glued, in its case if it was all one case. `ursecretgirlfrient` becomes the alias
+`ursecretgirlfriend`; it used to become "Pyra Fae", and the handle the alias exists for vanished
+from the item's text and search. Adding the misreading as an alias was rejected. An alias is a name people use for the tag,
 `JANE D0E` is not one, and the vocabulary is shared and read as fact. That is the risk "Text, not
 tags" was written to keep out.
 
@@ -1387,10 +1391,49 @@ misreading, which is a different string from the one corrected, and anything lef
   reviving the batch. One consequence, deliberately: undoing the accept from the bulk-tag history
   takes the rule's tags with it. Undoing a "never" lets the pair be suggested
   again.
+- **Undoing an accept puts back what it corrected.** Its corrections carry its batch
+  (`MediaText.correctedByBatchId`), and withdrawing the batch -- from Rules, the bulk history or a
+  tag's Read on screen -- restores those readings and rematches them. A correction somebody has
+  edited, confirmed, dismissed or kept since is theirs and stays.
 
 A misread string is not covered by a rule made for a correct one, and not by the correction
 either: corrections are one-off. Folding new readings toward an accepted string is the deferred
 "corroboration across items" above.
+
+### Putting a mistake right
+
+Built 2026-12-16, after `lyrafae` was accepted as a misreading of Pyra Fae before Lyra Fae was a
+name. One click rewrote the reading on every item showing it, so the text, the search index and
+the tags all said Pyra Fae; undoing the accept took the tags back and left the text, and nothing
+anywhere showed the rewrite. Six items were repaired by hand. Three things make the next one a job
+for the person who made it:
+
+- **Undo restores the text** (above): an accept owns its corrections until a person touches them.
+  The migration linked the corrections made before the column existed, from the history: an
+  accept writes its corrections and its batch in one transaction, as one person, and the batch's
+  summary quotes the corrected string.
+- **Starting from the tag: Read on screen.** A tab of a library performer's Organise page, and a
+  section of a library source's, in a room that reads screens. Every string with a pair for the
+  tag, with how many items show it and how many of those carry the tag; strings with corrections
+  first, each correction saying what was read and who corrected it, with **Restore reading** and,
+  for an accept's, **Undo the accept**. A string can be corrected for every item it is read on
+  (refused if read on more items than the row said, as an accept is), stop tagging by itself
+  (withdrawing the rule), be taken off the tag's items as a whole ("Not them", which declines the
+  rule there, as taking it off by hand does), or be dismissed. It starts from the tag because that
+  is where the mistake was noticed: Lyra's items carried the wrong performer. One list, not pages:
+  the strings that name one performer are tens.
+- **Read right after all?** Above To tag, an accept's correction whose reading as it was names
+  somebody outright now -- by a name or alias added since, exactly or glued in, not as another
+  misreading -- and whom the correction does not name. **Restore the reading** puts it back, and
+  the matcher files it under the name it really is; **Keep the correction** makes it the person's
+  own, so it is not asked about again and an undo of the accept leaves it. Matched when the list is
+  asked for rather than flagged when a name is added: accepts that corrected something are few,
+  and a stored flag would go stale with every name.
+
+The text itself was already an override: `text` is what is shown and searched, `originalText` what
+the engine read, and a re-read drops a reading either of them accounts for (`keepReviewed`). The
+one missing fact was who made a correction, so that is the one column added; renaming the pair
+into explicit read and override columns would touch every OCR query and gain nothing.
 
 ### When matching runs, and the counts
 

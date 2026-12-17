@@ -10,6 +10,7 @@ import { NameAutoTagCard } from "@/components/names/NameAutoTagCard";
 import { NamesTaggedLog } from "@/components/names/NamesTaggedLog";
 import { OcrQueueSheet } from "@/components/ocr/OcrQueueSheet";
 import { OcrRuleSheet } from "@/components/ocr/OcrRuleSheet";
+import { ReadRightAfterAll } from "@/components/ocr/ReadRightAfterAll";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { roomRuns } from "@/lib/activeDomain";
@@ -21,7 +22,7 @@ import { defineView, enumField, textField, useUrlSearch, useUrlView } from "@/li
  * by OCR, or in its file name, title and details.
  *
  * - **To tag** is OCR's queue: items with a name read on screen nobody has decided about, newest
- *   first. Tagging one makes the pair a rule, so the queue only ever holds what is new. It opens
+ *   first, under any correction a new name says was a mistake ("Read right after all?"). Tagging one makes the pair a rule, so the queue only ever holds what is new. It opens
  *   on videos; photos are behind its kind control, since they are the exception in this
  *   collection.
  * - **By name** is the switch for names in file names, titles and details tagging by themselves
@@ -109,6 +110,7 @@ const NamesReview: React.FC = () => {
                 {readsScreens && (
                     <Tabs.Panel value="queue">
                         <Stack gap="md">
+                            <ReadRightAfterAll />
                             <ReviewKindFilter
                                 value={view.media}
                                 onChange={(media) => apply({ media })}

@@ -48,6 +48,25 @@ export const matchVocabulary = (): TagNameEntry[] =>
 
 export const loadMatcher = (): TagMatcher => buildTagMatcher(matchVocabulary());
 
+/** Every name and alias of these tags: what a misreading of one may be corrected to (§5d). */
+export const namesOf = (tagIds: string[]): Map<string, string[]> => {
+    const names = new Map<string, string[]>();
+
+    for (const chunk of chunks([...new Set(tagIds)])) {
+        for (const row of db
+            .prepare(
+                `SELECT "id" AS "tagId", "name" FROM "Tag" WHERE "id" IN (${marks(chunk)})
+                 UNION ALL
+                 SELECT "tagId", "name" FROM "TagAlias" WHERE "tagId" IN (${marks(chunk)})`
+            )
+            .all(...chunk, ...chunk) as TagNameEntry[]) {
+            names.set(row.tagId, [...(names.get(row.tagId) ?? []), row.name]);
+        }
+    }
+
+    return names;
+};
+
 /**
  * The item `m` is in the room of the pair `o`'s tag (§21).
  *
@@ -1223,3 +1242,81 @@ export const sampleFinding = (textNorm: string): SampleFinding | undefined =>
               LIMIT 1`
         )
         .get(textNorm) as SampleFinding | undefined;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Read on screen: starting from the tag (§5d "Putting a mistake right")
+
+/** One string that names a tag, as the tag's "Read on screen" lists it. */
+export interface ReadOnRow {
+    matchId: string;
+    textNorm: string;
+    text: string;
+    kind: string;
+    state: "accepted" | "rejected" | null;
+    itemCount: number;
+    taggedCount: number;
+}
+
+/**
+ * Every string with a pair for this tag, whatever its state, with how many items show it and how
+ * many of those carry the tag. Bounded by the strings that name one performer or source: tens,
+ * not thousands, so it is one list rather than pages (§5d).
+ */
+export const readOnTag = (tagId: string, limit: number): ReadOnRow[] =>
+    db
+        .prepare(
+            `SELECT o."id" AS "matchId", o."textNorm", COALESCE(s."text", o."textNorm") AS "text",
+                    o."kind", o."state",
+                    (SELECT COUNT(DISTINCT t."mediaId") FROM "MediaText" t
+                      WHERE t."textNorm" = o."textNorm"
+                        AND t."reviewState" IS NOT 'dismissed') AS "itemCount",
+                    (SELECT COUNT(DISTINCT t."mediaId") FROM "MediaText" t
+                       JOIN "MediaTag" mt ON mt."mediaId" = t."mediaId" AND mt."tagId" = o."tagId"
+                      WHERE t."textNorm" = o."textNorm"
+                        AND t."reviewState" IS NOT 'dismissed') AS "taggedCount"
+               FROM "OcrTagMatch" o
+               LEFT JOIN "MediaTextString" s ON s."textNorm" = o."textNorm"
+              WHERE o."tagId" = ?
+              ORDER BY "itemCount" DESC, o."textNorm"
+              LIMIT ?`
+        )
+        .all(tagId, limit) as ReadOnRow[];
+
+/** Findings of these strings that were corrected, grouped by what was read and who corrected it. */
+export interface CorrectionGroupRow {
+    textNorm: string;
+    originalText: string;
+    itemCount: number;
+    batchId: string | null;
+    batchAt: string | null;
+    batchUndoneAt: string | null;
+}
+
+export const correctionsOf = (textNorms: string[]): CorrectionGroupRow[] =>
+    chunks([...new Set(textNorms)]).flatMap(
+        (chunk) =>
+            db
+                .prepare(
+                    `SELECT t."textNorm", t."originalText", COUNT(DISTINCT t."mediaId") AS "itemCount",
+                            b."id" AS "batchId", b."createdAt" AS "batchAt",
+                            b."undoneAt" AS "batchUndoneAt"
+                       FROM "MediaText" t
+                       LEFT JOIN "TagBatch" b ON b."id" = t."correctedByBatchId"
+                      WHERE t."textNorm" IN (${marks(chunk)})
+                        AND t."reviewState" = 'edited' AND t."originalText" IS NOT NULL
+                      GROUP BY t."textNorm", t."originalText", b."id"
+                      ORDER BY b."createdAt" DESC`
+                )
+                .all(...chunk) as CorrectionGroupRow[]
+    );
+
+/** The items showing a string that carry a tag: what "Not them" for the string takes it off. */
+export const taggedShowing = (textNorm: string, tagId: string): string[] =>
+    db
+        .prepare(
+            `SELECT DISTINCT t."mediaId" FROM "MediaText" t
+               JOIN "MediaTag" mt ON mt."mediaId" = t."mediaId" AND mt."tagId" = ?
+              WHERE t."textNorm" = ? AND t."reviewState" IS NOT 'dismissed'`
+        )
+        .pluck()
+        .all(tagId, textNorm) as string[];

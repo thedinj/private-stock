@@ -2,6 +2,7 @@ import {
     ConflictError,
     NotFoundError,
     correctedText,
+    correctionName,
     normalizeText,
     type OcrChangeResult,
     type OcrCounts,
@@ -80,8 +81,27 @@ const boxOf = (row: {
         ? null
         : { x: row.boxX, y: row.boxY, w: row.boxW, h: row.boxH };
 
+/**
+ * What a near match corrects the string to (§5d "A misreading is corrected, not aliased"): the
+ * misread span replaced by the name or alias it was taken for, shaped as it was read, so a
+ * misread handle becomes the handle and not the performer's display name.
+ */
+const correctionOf = (
+    text: string,
+    pair: { matchedText: string; tagId: string; tagName: string },
+    names: Map<string, string[]>
+): string =>
+    correctedText(
+        text,
+        pair,
+        correctionName(pair.matchedText, names.get(pair.tagId) ?? []) ?? pair.tagName
+    );
+
+const namesFor = (pairs: Array<{ kind: string; tagId: string }>): Map<string, string[]> =>
+    ocrTagMatchRepo.namesOf(pairs.filter((pair) => pair.kind === "near").map((pair) => pair.tagId));
+
 const toCandidate =
-    (text: string) =>
+    (text: string, names: Map<string, string[]>) =>
     (row: ocrTagMatchRepo.CandidateRow): OcrMatchCandidate => ({
         matchId: row.id,
         tagId: row.tagId,
@@ -91,10 +111,10 @@ const toCandidate =
         matchedText: row.matchedText,
         state: row.state,
         untagged: row.untagged,
-        correctedText: row.kind === "near" ? correctedText(text, row, row.tagName) : null,
+        correctedText: row.kind === "near" ? correctionOf(text, row, names) : null,
     });
 
-const sampleOf = (textNorm: string): OcrMatchRow["sample"] => {
+export const sampleOf = (textNorm: string): OcrMatchRow["sample"] => {
     const found = ocrTagMatchRepo.sampleFinding(textNorm);
 
     if (!found) {
@@ -147,6 +167,7 @@ export const listQueue = (query: OcrQueueQuery, auth: AuthContext): OcrQueuePage
     });
     const mediaIds = page.rows.map((row) => row.mediaId);
     const candidates = ocrTagMatchRepo.itemCandidates(mediaIds);
+    const names = namesFor(candidates);
     const heads = new Map(mediaTextRepo.listItemHeads(mediaIds).map((head) => [head.id, head]));
 
     const items = page.rows.flatMap((row): OcrQueueItem[] => {
@@ -181,7 +202,7 @@ export const listQueue = (query: OcrQueueQuery, auth: AuthContext): OcrQueuePage
                 untagged: candidate.untagged,
                 correctedText:
                     candidate.kind === "near"
-                        ? correctedText(candidate.text, candidate, candidate.tagName)
+                        ? correctionOf(candidate.text, candidate, names)
                         : null,
             });
             strings.set(candidate.textNorm, string);
@@ -221,6 +242,7 @@ export const listMatches = (query: OcrMatchQuery, auth: AuthContext): OcrMatchPa
         page.rows.map((row) => row.textNorm),
         roomOf(auth)
     );
+    const names = namesFor(candidates);
 
     const rows = page.rows.map((row): OcrMatchRow => ({
         textNorm: row.textNorm,
@@ -229,7 +251,7 @@ export const listMatches = (query: OcrMatchQuery, auth: AuthContext): OcrMatchPa
         sample: sampleOf(row.textNorm),
         candidates: candidates
             .filter((candidate) => candidate.textNorm === row.textNorm)
-            .map(toCandidate(row.text)),
+            .map(toCandidate(row.text, names)),
     }));
 
     return { rows, next: page.next ? encodeCursor(page.next) : null };
@@ -367,19 +389,20 @@ const acceptString = (
 
     const text = ocrTagMatchRepo.stringText(textNorm) ?? textNorm;
     const near = pairs.filter((pair) => pair.kind === "near");
-    const corrected = near.reduce(
-        (current, pair) => correctedText(current, pair, pair.tagName),
-        text
-    );
+    const names = namesFor(near);
+    const corrected = near.reduce((current, pair) => correctionOf(current, pair, names), text);
 
     const { result, recount } = db.transaction(
         (): { result: OcrMatchResult; recount: string[] } => {
             let now = textNorm;
             let decided: Array<{ id: string; tagId: string }> = pairs;
             const rematched: string[] = [];
+            let rewritten: string[] = [];
 
             if (near.length > 0 && corrected !== text) {
                 const rows = mediaTextRepo.scopeStrings([textNorm], "edit");
+
+                rewritten = rows.map((row) => row.id);
 
                 mediaTextRepo.editText(
                     rows.map((row) => row.id),
@@ -415,6 +438,9 @@ const acceptString = (
                 // A person agreeing with what was read on screen (§14i).
                 foundBy: "onScreen",
             });
+
+            // The corrections are this accept's, so undoing it puts the readings back (§5d).
+            mediaTextRepo.markCorrectedBy(rewritten, batchId);
 
             for (const { pair, skip } of owed) {
                 const pairNow = decided.find((row) => row.tagId === pair.tagId);

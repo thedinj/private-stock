@@ -10,7 +10,14 @@ import {
     type SavedQuery,
     type TagBatch,
 } from "@private-stock/core";
-import { mediaRepo, searchRepo, tagBatchRepo, tagRepo } from "@private-stock/db";
+import {
+    mediaRepo,
+    mediaTextRepo,
+    ocrTagMatchRepo,
+    searchRepo,
+    tagBatchRepo,
+    tagRepo,
+} from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { batchUndone, tagsChangedOn, vocabularyChanged } from "./ocrMatchHooks";
@@ -233,6 +240,15 @@ export const undoBulkTag = (batchId: string, auth: AuthContext): { removed: numb
 
     searchRepo.requestReindex(affected);
     batchUndone(batchId, affected, tagIds);
+
+    // An OCR accept also corrected misreadings: put back what it rewrote (§5d), after its pairs
+    // reopened, so the strings that went away take no pending pairs with them.
+    const restored = mediaTextRepo.restoreForBatch(batchId);
+
+    if (restored.mediaIds.length > 0) {
+        searchRepo.requestReindex(restored.mediaIds);
+        ocrTagMatchRepo.rematchStrings(restored.textNorms);
+    }
 
     return { removed };
 };

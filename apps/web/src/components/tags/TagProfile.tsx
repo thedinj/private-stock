@@ -14,6 +14,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { PlayMenu } from "@/components/PlayMenu";
 import { SectionHead, ShelfTiles } from "@/components/library/LibraryRoom";
 import { GlobeGlyph, ListGlyph, PencilGlyph } from "@/components/media/Glyph";
+import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useTagFavorite, useTagProfile } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
@@ -166,10 +167,13 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const facesToChoose = tag.kind === "performer" && !tag.private && hasScope("admin");
     /**
      * Organise is a button only where it opens real work -- a library performer's suggestions and
-     * faces, for an administrator, the same test as the faces above. Anywhere else its page held
-     * one link, Find untagged, so the bar offers that link directly (`TagOrganise`).
+     * faces, for an administrator, the same test as the faces above, or a library source's text
+     * read on screen (§5d), in a room that reads screens. Anywhere else its page held one link,
+     * Find untagged, so the bar offers that link directly (`TagOrganise`).
      */
-    const organises = facesToChoose;
+    const organises =
+        facesToChoose ||
+        (tag.kind === "source" && !tag.private && hasScope("admin") && roomRuns("ocr"));
     /** With no picture of its own, the window's item stands in, as it did on the browse tile. */
     const standIn = !tag.picture && hero?.coverUrl ? { ...hero, coverUrl: hero.coverUrl } : null;
 

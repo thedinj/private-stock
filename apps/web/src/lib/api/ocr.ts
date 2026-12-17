@@ -17,6 +17,7 @@ import type {
     TuneStartInput,
     TuneView,
     OcrChangeResult,
+    OcrCorrectionTarget,
     OcrCounts,
     OcrEditInput,
     OcrMatchDecideInput,
@@ -28,11 +29,16 @@ import type {
     OcrQueueAcceptInput,
     OcrQueuePage,
     OcrQueueSkipInput,
+    OcrReadOn,
+    OcrRechecks,
     OcrReviewInput,
     OcrRuleTagPage,
     OcrRuleTagUndoInput,
     OcrSettings,
     OcrSettingsView,
+    OcrStringDismissInput,
+    OcrStringEditInput,
+    OcrStringUntagInput,
     ReviewMedia,
 } from "@private-stock/core";
 import { reviewMediaKind } from "@private-stock/core";
@@ -242,6 +248,62 @@ export const useManualOcrMatch = () =>
     useMatchMutation<OcrMatchManualInput>("matches/manual", true);
 export const useUndoRuleTag = () =>
     useMatchMutation<OcrRuleTagUndoInput, OcrChangeResult>("rules/tags/undo", true);
+
+/**
+ * Every string read on screen that names one performer or source, with its corrections: the tag's
+ * "Read on screen" (§5d "Putting a mistake right"). One list, not pages: tens of strings.
+ */
+export const useOcrReadOn = (tagId: string) =>
+    useQuery({
+        queryKey: queryKeys.ocr.readOn(tagId),
+        queryFn: () => api<OcrReadOn>(`/api/tags/${encodeURIComponent(tagId)}/screen`),
+    });
+
+/** Accept corrections whose reading as it was names somebody now: "Read right after all?". */
+export const useOcrRechecks = (enabled = true) =>
+    useQuery({
+        enabled,
+        queryKey: queryKeys.ocr.rechecks(),
+        queryFn: () => api<OcrRechecks>("/api/ocr/rechecks"),
+    });
+
+/**
+ * After a change made from a tag's "Read on screen" or the rechecks: what any OCR action reaches,
+ * and those two lists refetched, since they are what is on screen and short. See
+ * docs/CACHE_KEYS.md.
+ */
+export const refreshCorrections = (queryClient: QueryClient, mediaIds: string[]): void => {
+    afterChange(queryClient, mediaIds);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.readOnAll() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.rechecks() });
+};
+
+const useCorrectionMutation = <Input>(path: string, tags: boolean) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (input: Input) =>
+            api<OcrChangeResult>(`/api/ocr/strings/${path}`, {
+                method: "POST",
+                body: JSON.stringify(input),
+            }),
+        onSuccess: (result) => {
+            refreshCorrections(queryClient, result.mediaIds);
+
+            if (tags) {
+                invalidateVocabulary(queryClient);
+            }
+        },
+    });
+};
+
+export const useEditOcrString = () => useCorrectionMutation<OcrStringEditInput>("edit", false);
+export const useRestoreOcrCorrection = () =>
+    useCorrectionMutation<OcrCorrectionTarget>("restore", false);
+export const useKeepOcrCorrection = () => useCorrectionMutation<OcrCorrectionTarget>("keep", false);
+export const useDismissOcrString = () =>
+    useCorrectionMutation<OcrStringDismissInput>("dismiss", false);
+export const useUntagOcrString = () => useCorrectionMutation<OcrStringUntagInput>("untag", true);
 
 /** How OCR reads, and how much of the library predates the current settings (§5d). */
 export const useOcrSettings = () =>

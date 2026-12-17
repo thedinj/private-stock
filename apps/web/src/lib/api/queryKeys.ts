@@ -506,6 +506,12 @@ export const queryKeys = {
             params,
         ],
         counts: () => ["ocr", "counts"],
+        /** Every string that names one performer or source, with its corrections (§5d). */
+        readOn: (tagId: string) => ["ocr", "readOn", tagId],
+        /** Every tag's "Read on screen": what a change to text or tags from one of them reaches. */
+        readOnAll: () => ["ocr", "readOn"],
+        /** Accept corrections whose reading as it was names somebody now (§5d). */
+        rechecks: () => ["ocr", "rechecks"],
         /** How OCR reads, and how much of the library predates the current settings. */
         settings: () => ["ocr", "settings"],
         /** Whether the desktop helper has a key, and what it last did (§5d). */

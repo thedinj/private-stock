@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     buildTagMatcher,
     correctedText,
+    correctionName,
     matchTagNames,
     mentionsIn,
     type TagNameEntry,
@@ -92,7 +93,11 @@ describe("matchTagNames", () => {
             ["lyra", "contains"],
         ]);
         // Misread from both alike: the text cannot choose, so both are offered.
-        expect(of("Kyra Fae").map(([tagId]) => tagId).sort()).toEqual(["lyra", "pyra"]);
+        expect(
+            of("Kyra Fae")
+                .map(([tagId]) => tagId)
+                .sort()
+        ).toEqual(["lyra", "pyra"]);
     });
 
     it("keeps the longer of two overlapping names", () => {
@@ -172,6 +177,29 @@ describe("correctedText", () => {
 
     it("leaves text alone when the span is not in it", () => {
         expect(correctedText("JANE DOE", { matchedText: "x" }, "Jane Doe")).toBe("JANE DOE");
+    });
+});
+
+describe("correctionName", () => {
+    it("corrects to the alias the misreading was taken for, not the display name", () => {
+        expect(
+            correctionName("ursecretgirlfrient", ["Pyra Fae", "ursecretgirlfriend", "pyrafae"])
+        ).toBe("ursecretgirlfriend");
+    });
+
+    it("keeps a glued reading glued and in its case", () => {
+        expect(correctionName("lyrafae", ["Lyra Fae"])).toBe("lyrafae");
+        expect(correctionName("LYRAFAE", ["Lyra Fae"])).toBe("LYRAFAE");
+        expect(correctionName("LyraFae", ["Lyra Fae"])).toBe("LyraFae");
+    });
+
+    it("keeps a spaced reading spaced", () => {
+        expect(correctionName("JANE D0E", ["Jane Doe"])).toBe("JANE DOE");
+        expect(correctionName("Jane D0e", ["Jane Doe"])).toBe("Jane Doe");
+    });
+
+    it("has nothing to offer for a tag with no names", () => {
+        expect(correctionName("x", [])).toBeNull();
     });
 });
 

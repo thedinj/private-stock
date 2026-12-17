@@ -66,7 +66,7 @@ vi.mock("@private-stock/db", () => ({
         },
     },
     artifactRepo: { findEffectiveCover: () => undefined },
-    mediaTextRepo: {},
+    mediaTextRepo: { markCorrectedBy: () => undefined },
     searchRepo: { requestReindex: () => write("reindex") },
     jobRepo: {
         enqueueKind: (kind: string, priority: number, delay: number) =>
@@ -94,6 +94,7 @@ vi.mock("@private-stock/db", () => ({
         affectedMediaIds: () => ["m1", "m2"],
     },
     ocrTagMatchRepo: {
+        namesOf: () => new Map<string, string[]>(),
         findPairs: (_textNorm: string, tagIds: string[]) =>
             stored.filter((row) => tagIds.includes(row.tagId)),
         findPairIds: (_textNorm: string, tagIds: string[]) =>

@@ -9,6 +9,7 @@ import { reviewMedia, suggestionViewSchema } from "@private-stock/core";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PerformerFacesTab } from "@/components/faces/PerformerFacesTab";
 import { PerformerSuggestions, SuggestionViewControl } from "@/components/faces/SuggestionsSheet";
+import { ReadOnScreen } from "@/components/ocr/ReadOnScreen";
 import { SectionHead } from "@/components/library/LibraryRoom";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { PagePlate } from "@/components/shell/PagePlate";
@@ -33,9 +34,11 @@ import { useTagSeed } from "@/lib/useTagSeed";
  *   items where a face of theirs and their name agreed; Suggestions does that now.)
  * - **Faces**: who is confirmed as them, their own items with nobody confirmed yet, and who was
  *   ruled out — each correctable (§5f "Their faces").
+ * - **Read on screen**: the text that names them, corrections first, each correctable and
+ *   undoable (§5d "Putting a mistake right"), in a room that reads screens.
  *
- * Everything else -- a source, a keyword, a private tag, or anybody but an administrator -- has
- * only the grid hand-off, "Find untagged".
+ * A library source gets Read on screen too, in such a room. Everything else -- a keyword, a
+ * private tag, or anybody but an administrator -- has only the grid hand-off, "Find untagged".
  */
 
 const FindUntagged: React.FC<{ tagId: string; name: string }> = ({ tagId, name }) => (
@@ -64,25 +67,32 @@ const PerformerOrganise: React.FC<{ tagId: string; name: string }> = ({ tagId, n
     const view = useMemo(
         () =>
             defineView(`/tags/${tagId}/organise`, {
-                tab: enumField("tab", ["check", "face"], "check"),
+                tab: enumField("tab", ["check", "face", "screen"], "check"),
                 media: enumField("media", reviewMedia, "video"),
                 show: enumField("show", suggestionViewSchema.options, "toReview"),
             }),
         [tagId]
     );
     const [state, apply] = useUrlView(view);
+    // A room without faces or screens (§21) has no such tab, whatever the address says.
+    const shown =
+        (state.tab === "face" && !roomRuns("faces")) || (state.tab === "screen" && !roomRuns("ocr"))
+            ? "check"
+            : state.tab;
 
     return (
         <Tabs
-            // A room without faces (§21) has no Faces tab, whatever the address says.
-            value={roomRuns("faces") ? state.tab : "check"}
-            onChange={(value) => value && apply({ tab: value === "face" ? "face" : "check" })}
+            value={shown}
+            onChange={(value) =>
+                value && apply({ tab: value === "face" || value === "screen" ? value : "check" })
+            }
             color="brass"
             keepMounted={false}
         >
             <Tabs.List mb="lg">
                 <Tabs.Tab value="check">To check</Tabs.Tab>
                 {roomRuns("faces") && <Tabs.Tab value="face">Faces</Tabs.Tab>}
+                {roomRuns("ocr") && <Tabs.Tab value="screen">Read on screen</Tabs.Tab>}
             </Tabs.List>
 
             <Tabs.Panel value="check">
@@ -115,6 +125,10 @@ const PerformerOrganise: React.FC<{ tagId: string; name: string }> = ({ tagId, n
             <Tabs.Panel value="face">
                 <PerformerFacesTab tagId={tagId} name={name} />
             </Tabs.Panel>
+
+            <Tabs.Panel value="screen">
+                <ReadOnScreen tagId={tagId} tagName={name} />
+            </Tabs.Panel>
         </Tabs>
     );
 };
@@ -139,6 +153,8 @@ export const TagOrganise: React.FC<{ tagId: string }> = ({ tagId }) => {
 
     const { tag } = data;
     const reviewsFaces = tag.kind === "performer" && !tag.private && hasScope("admin");
+    const readsSource =
+        tag.kind === "source" && !tag.private && hasScope("admin") && roomRuns("ocr");
 
     return (
         <Stack gap="lg">
@@ -150,6 +166,14 @@ export const TagOrganise: React.FC<{ tagId: string }> = ({ tagId }) => {
 
             {reviewsFaces ? (
                 <PerformerOrganise tagId={tag.id} name={tag.name} />
+            ) : readsSource ? (
+                <Stack gap={40}>
+                    <Box>
+                        <SectionHead title="Read on screen" />
+                        <ReadOnScreen tagId={tag.id} tagName={tag.name} />
+                    </Box>
+                    <FindUntagged tagId={tag.id} name={tag.name} />
+                </Stack>
             ) : (
                 <FindUntagged tagId={tag.id} name={tag.name} />
             )}
