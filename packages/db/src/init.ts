@@ -1254,6 +1254,31 @@ export function initializeDatabase(db: Database): void {
 
         CREATE INDEX IF NOT EXISTS "idx_OcrTagMatchSkip_mediaId" ON "OcrTagMatchSkip" ("mediaId");
 
+        -- New names (§5d "New names"): a decision about a name proposed from what was read on
+        -- screen, keyed by the room and the name squashed -- never by what proposed it, so the
+        -- decision holds whichever kind of evidence proposes the name next. Waiting is having no
+        -- row, and every decision is undone: Later and Not a name by deleting the row, Added by
+        -- undoing what adding did first -- its batch, the aliases it gave, a rename, and the tag
+        -- itself if adding coined it and nothing else carries it. "itemCount" is the items it was
+        -- read on when decided, which is how Later says how many came since.
+        CREATE TABLE IF NOT EXISTS "NameProposal" (
+            "id" TEXT PRIMARY KEY NOT NULL,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "nameKey" TEXT NOT NULL CHECK(length("nameKey") BETWEEN 1 AND 64),
+            "evidence" TEXT NOT NULL DEFAULT 'handle' CHECK("evidence" IN ('handle')),
+            "state" TEXT NOT NULL CHECK("state" IN ('later', 'notName', 'added')),
+            "note" TEXT CHECK("note" IS NULL OR length("note") <= 500),
+            "itemCount" INTEGER NOT NULL DEFAULT 0,
+            "tagId" TEXT REFERENCES "Tag" ("id") ON DELETE SET NULL,
+            "batchId" TEXT REFERENCES "TagBatch" ("id") ON DELETE SET NULL,
+            "coinedTag" INTEGER CHECK("coinedTag" IS NULL OR "coinedTag" = 1),
+            "addedAliases" TEXT CHECK("addedAliases" IS NULL OR json_valid("addedAliases")),
+            "renamedFrom" TEXT CHECK("renamedFrom" IS NULL OR length("renamedFrom") <= 200),
+            "decidedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "decidedAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE ("domain", "nameKey")
+        );
+
         -- Which tags an item's own text names: its filename and folders, its title, the text read
         -- out of its picture, the file's own tags (§5b "One rule for names"). Written by the one
         -- name matcher -- the OCR review's -- so "does this text name this tag" has one answer

@@ -1320,3 +1320,24 @@ export const taggedShowing = (textNorm: string, tagId: string): string[] =>
         )
         .pluck()
         .all(tagId, textNorm) as string[];
+
+/** The pairs a batch decided: what an undo is about to reopen. */
+export const pairIdsOfBatch = (batchId: string): string[] =>
+    db
+        .prepare(`SELECT "id" FROM "OcrTagMatch" WHERE "batchId" = ?`)
+        .pluck()
+        .all(batchId) as string[];
+
+/**
+ * Of these pairs, deletes the ones chosen by hand that are open again: a pair New names made to
+ * tag what showed a handle (§5d "New names"), which its undo takes away rather than leaving in To
+ * tag as a suggestion nobody made.
+ */
+export const dropOpenManual = (matchIds: string[]): void => {
+    for (const chunk of chunks(matchIds)) {
+        db.prepare(
+            `DELETE FROM "OcrTagMatch"
+              WHERE "id" IN (${marks(chunk)}) AND "kind" = 'manual' AND "state" IS NULL`
+        ).run(...chunk);
+    }
+};

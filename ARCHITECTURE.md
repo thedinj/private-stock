@@ -1435,6 +1435,45 @@ the engine read, and a re-read drops a reading either of them accounts for (`kee
 one missing fact was who made a correction, so that is the one column added; renaming the pair
 into explicit read and override columns would touch every OCR query and gain nothing.
 
+### New names
+
+Built 2026-12-16 (Review › Names › New names). Captions name people the vocabulary does not know
+yet: `onlyfans.com/lunacorvid`, `fansly.com/luna_corvid`. Matching can only offer names that
+exist, so these sat in the readings unused. New names proposes them.
+
+- **Evidence is a handle on two items.** A reading shaped `<domain>/<handle>` (any domain; a
+  site's furniture such as `Profile/1004/` is skipped), its handle read on at least two items of
+  the room. Mining the production readings settled both: requiring a domain somebody had marked
+  as meaningful did not reduce the junk, which comes from the handle side, and one item's worth
+  is a typo as often as a name.
+- **One proposal per name.** Spellings that squash alike (`luna_corvid`, `luna.corvid`) are one
+  proposal; readings that fold onto it (`lunac0rvid`) are its misreadings, corrected to the
+  handle when it is added unless turned off. Folding is the only merging: `lyrafae` and `pyrafae`
+  are one letter apart and two people, so a handle one letter from a name says so ("a different
+  name, or a misreading of theirs") and is still proposed.
+- **What is known is left out.** A handle any name or alias of the room already says is
+  matching's to offer in To tag, and a string with an accepted pair is somebody's already.
+- **Where it goes, then its names** (mockup round one, option B). A new performer, a new source,
+  or one that exists -- defaulting to the performer on at least half of its items, since the
+  items already say who it is. A name split from the handle (`Luna Corvid`, only where the
+  handle shows where the words break) is offered as primary, and every spelling read as an
+  alias, on unless turned off. For an existing tag a different primary renames it, its old name
+  kept as an alias; a new name that is already somebody's offers "Add to it instead".
+- **Adding is one batch.** Every item that shows the handle (or a corrected misreading) is tagged
+  as one undoable batch, and the strings' pairs are accepted with it, so it is also under Rules.
+- **Every decision can be left.** Waiting, Later (with an optional note, and "+N since" when it is
+  read on more items -- it does not come back by itself), Not a name, and Added. Later and Not a
+  name are brought back; Added is undone, which withdraws the batch (tags and corrections), the
+  pairs it made, the aliases it gave and a rename, and deletes the tag if adding coined it and
+  nothing else carries it. There is no "never".
+- **Keyed by the name, not the detector.** A decision (`NameProposal`) is the room and the name
+  squashed; `evidence` records what proposed it. A second detector -- names read without a URL,
+  if one is ever found that does not drown in junk -- proposes into the same lists, and a name
+  turned down as a handle stays turned down.
+- **Grouped on request, not stored.** About ten thousand readings hold a slash on the real
+  library, and grouping them is milliseconds, so proposals are never stale and the only rows are
+  decisions.
+
 ### When matching runs, and the counts
 
 `ocrTagMatchRepo.rematchStrings` matches a set of strings, stores the result and applies rules. It

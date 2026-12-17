@@ -1,4 +1,9 @@
-import type { PerformerPeopleQuery, ReviewMedia, SuggestionView } from "@private-stock/core";
+import type {
+    NameProposalList,
+    PerformerPeopleQuery,
+    ReviewMedia,
+    SuggestionView,
+} from "@private-stock/core";
 
 /**
  * Every TanStack Query cache key, declared once.
@@ -512,6 +517,10 @@ export const queryKeys = {
         readOnAll: () => ["ocr", "readOn"],
         /** Accept corrections whose reading as it was names somebody now (§5d). */
         rechecks: () => ["ocr", "rechecks"],
+        /** New names, every list (§5d "New names"): what a decision about one reaches. */
+        newNames: () => ["ocr", "newNames"],
+        /** One list of New names: Waiting, Later, Not a name or Added. */
+        newNamesOf: (list: NameProposalList) => ["ocr", "newNames", list],
         /** How OCR reads, and how much of the library predates the current settings. */
         settings: () => ["ocr", "settings"],
         /** Whether the desktop helper has a key, and what it last did (§5d). */

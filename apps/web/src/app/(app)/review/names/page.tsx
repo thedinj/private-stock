@@ -4,10 +4,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Button, Stack, Tabs } from "@mantine/core";
 
-import { reviewMedia } from "@private-stock/core";
+import { nameProposalLists, reviewMedia } from "@private-stock/core";
 
 import { NameAutoTagCard } from "@/components/names/NameAutoTagCard";
 import { NamesTaggedLog } from "@/components/names/NamesTaggedLog";
+import { NewNames } from "@/components/names/NewNames";
 import { OcrQueueSheet } from "@/components/ocr/OcrQueueSheet";
 import { OcrRuleSheet } from "@/components/ocr/OcrRuleSheet";
 import { ReadRightAfterAll } from "@/components/ocr/ReadRightAfterAll";
@@ -28,6 +29,9 @@ import { defineView, enumField, textField, useUrlSearch, useUrlView } from "@/li
  * - **By name** is the switch for names in file names, titles and details tagging by themselves
  *   (§5d "Tagging from a name, by itself"), and whose names would tag how many items.
  * - **Tagged for you** is everything either tagged by itself, in one list, for checking it.
+ * - **New names** proposes performers and sources from handles read on screen that nobody answers
+ *   to yet (§5d "New names"), in four lists -- Waiting, Later, Not a name, Added -- every one of
+ *   which can be left again.
  * - **Rules** is every OCR decision by its text, for withdrawing one.
  *
  * In a room that does not read screens (§21) only By name and Tagged for you are here: file names
@@ -38,7 +42,8 @@ import { defineView, enumField, textField, useUrlSearch, useUrlView } from "@/li
  * returns to the same list.
  */
 const namesView = defineView("/review/names", {
-    tab: enumField("tab", ["queue", "byName", "auto", "rules"], "queue"),
+    tab: enumField("tab", ["queue", "newNames", "byName", "auto", "rules"], "queue"),
+    list: enumField("list", nameProposalLists, "waiting"),
     match: enumField("match", ["accepted", "rejected"], "accepted"),
     q: textField("q"),
     media: enumField("media", reviewMedia, "video"),
@@ -52,7 +57,9 @@ const NamesReview: React.FC = () => {
 
     // OCR's own tabs are not here where screens are not read.
     const tab =
-        !readsScreens && (view.tab === "queue" || view.tab === "rules") ? "byName" : view.tab;
+        !readsScreens && (view.tab === "queue" || view.tab === "rules" || view.tab === "newNames")
+            ? "byName"
+            : view.tab;
     const byMedia = readsScreens ? counts.data?.waiting : undefined;
     const waiting =
         byMedia && (view.media === "all" ? byMedia.video + byMedia.image : byMedia[view.media]);
@@ -102,6 +109,7 @@ const NamesReview: React.FC = () => {
                             {waiting ? ` · ${waiting.toLocaleString()}` : ""}
                         </Tabs.Tab>
                     )}
+                    {readsScreens && <Tabs.Tab value="newNames">New names</Tabs.Tab>}
                     <Tabs.Tab value="byName">By name</Tabs.Tab>
                     <Tabs.Tab value="auto">Tagged for you</Tabs.Tab>
                     {readsScreens && <Tabs.Tab value="rules">Rules</Tabs.Tab>}
@@ -118,6 +126,12 @@ const NamesReview: React.FC = () => {
                             />
                             <OcrQueueSheet media={view.media} />
                         </Stack>
+                    </Tabs.Panel>
+                )}
+
+                {readsScreens && (
+                    <Tabs.Panel value="newNames">
+                        <NewNames list={view.list} onList={(list) => apply({ list })} />
                     </Tabs.Panel>
                 )}
 
