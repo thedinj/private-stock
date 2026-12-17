@@ -6,7 +6,7 @@ import {
     mediaKinds,
     isShuffle,
     naturalDirection,
-    onScreenTerms,
+    itemsReadingHandle,
     PLAYBACK_RULES,
     searchTerms,
     rowidShuffleParams,
@@ -22,6 +22,7 @@ import {
 import { db } from "../db.js";
 import type { ArtifactKind, ArtifactRow } from "./artifactRepo.js";
 import * as mentionRepo from "./mentionRepo.js";
+import * as nameProposalRepo from "./nameProposalRepo.js";
 import * as searchRepo from "./searchRepo.js";
 import * as tagRepo from "./tagRepo.js";
 import { SAVED_AT_MS, nameOriginRuleSql } from "./itemFacts.js";
@@ -906,25 +907,16 @@ const groupSourceSql = (
  * The lists are fixed words, never input, so they are written into the statement as literals.
  */
 /**
- * Items whose text read on screen holds any of the terms (`MediaQuery.onScreen`), squashed as the
- * terms are: the separators a handle is written with -- space, `_`, `.`, `-` -- taken out of the
- * stored reading. One pass over the readings rather than a probe per item; the readings are tens
- * of thousands of short rows. No terms matches nothing: the filter asked a question.
+ * Items a handle is read on (`MediaQuery.handle`): exactly the items of its New names proposal,
+ * found the same way -- the room's readings shaped like an address, grouped by handle in
+ * `itemsReadingHandle` -- rather than an approximation in SQL that a short handle would widen.
  */
-const onScreenSql = (terms: string[], params: Record<string, unknown>): string => {
-    if (terms.length === 0) {
-        return "1 = 0";
-    }
+const handleSql = (handle: string, rootIds: string[], params: Record<string, unknown>): string => {
+    params.handleIds = JSON.stringify(
+        itemsReadingHandle(nameProposalRepo.handleFindings(rootIds), handle)
+    );
 
-    const squashed = `replace(replace(replace(replace(t."textNorm", ' ', ''), '_', ''), '.', ''), '-', '')`;
-
-    terms.forEach((term, i) => {
-        params[`onScreen${i}`] = term;
-    });
-
-    return `m."id" IN (SELECT t."mediaId" FROM "MediaText" t
-                        WHERE t."reviewState" IS NOT 'dismissed'
-                          AND (${terms.map((_, i) => `instr(${squashed}, :onScreen${i}) > 0`).join(" OR ")}))`;
+    return `m."id" IN (SELECT value FROM json_each(:handleIds))`;
 };
 
 const playbackBlockedSql = (): string => {
@@ -1151,8 +1143,8 @@ const buildFilters = (
         where.push(playbackBlockedSql());
     }
 
-    if (query.onScreen !== undefined) {
-        where.push(onScreenSql(onScreenTerms(query.onScreen), params));
+    if (query.handle !== undefined) {
+        where.push(handleSql(query.handle, rootIds, params));
     }
 
     /**

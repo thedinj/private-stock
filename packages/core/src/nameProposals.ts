@@ -192,6 +192,34 @@ export interface HandleProposal {
     near: Array<{ tagId: string; name: string }>;
 }
 
+/** A handle key with the glyphs recognition confuses discounted: what groups its misreadings. */
+const foldOf = (key: string): string => foldForComparison(key).replace(/ /g, "");
+
+/**
+ * The items a handle is read on, its misreadings' included: exactly the items of its proposal
+ * (`groupHandles`), which groups by the same fold. The Library's `handle` filter, so "See the
+ * items" on New names shows the items the row counts and no others.
+ */
+export const itemsReadingHandle = (findings: HandleFinding[], handle: string): string[] => {
+    const fold = foldOf(handleKey(handle));
+
+    if (fold === "") {
+        return [];
+    }
+
+    return [
+        ...new Set(
+            findings
+                .filter((finding) => {
+                    const read = handleOf(finding.text);
+
+                    return read !== null && foldOf(handleKey(read.handle)) === fold;
+                })
+                .map((finding) => finding.mediaId)
+        ),
+    ];
+};
+
 /** Items a handle has to be read on before it is proposed: one is a typo as often as a name. */
 export const PROPOSAL_MIN_ITEMS = 2;
 
@@ -236,7 +264,7 @@ export const groupHandles = (
         }
 
         const key = handleKey(read.handle);
-        const fold = foldForComparison(key).replace(/ /g, "");
+        const fold = foldOf(key);
         const group = byFold.get(fold);
 
         if (group) {

@@ -29,7 +29,7 @@ import {
     useUndoNameProposal,
 } from "@/lib/api/nameProposals";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
-import { onScreenHref } from "@/lib/libraryQuery";
+import { handleHref } from "@/lib/libraryQuery";
 
 /**
  * New names (§5d "New names"): handles read on screen -- `onlyfans.com/lunacorvid` -- that no
@@ -72,12 +72,10 @@ const Thumb: React.FC<{ row: NameProposal }> = ({ row }) => {
     );
 };
 
-const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /**
  * Where a row's handle is, and two ways to look into it: the web, through the search sites the
- * tag page uses (§6), and the items themselves -- the library filtered to what reads the handle or
- * a misreading of it, which is what adding it would tag.
+ * tag page uses (§6), and the items themselves -- the library filtered to the items the row counts,
+ * the handle's and its misreadings', which is what adding it would tag.
  *
  * The items open in this tab, and Back returns to the list. A new tab is a new session to the
  * cellar's gate (§21), which asks for the PIN again before the library shows (2026-12-17).
@@ -91,14 +89,7 @@ const Seen: React.FC<{ row: NameProposal }> = ({ row }) => {
                 {[...row.domains, plural(row.itemCount, "item", "items")].join(" · ")}
             </Text>
             {row.itemCount > 0 && (
-                <Anchor
-                    component={Link}
-                    size="sm"
-                    href={onScreenHref([
-                        row.key,
-                        ...row.misreadings.map((misread) => squash(misread.text)),
-                    ])}
-                >
+                <Anchor component={Link} size="sm" href={handleHref(row.handle)}>
                     See the items
                 </Anchor>
             )}

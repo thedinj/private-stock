@@ -194,11 +194,11 @@ export const activeFilters = (
         }
     }
 
-    if (view.onScreen) {
+    if (view.handle) {
         filters.push({
-            id: "onScreen",
-            label: `On screen: ${view.onScreen.split(",").join(" or ")}`,
-            clear: (current) => ({ ...current, onScreen: null, page: 0 }),
+            id: "handle",
+            label: `Handle on screen: ${view.handle}`,
+            clear: (current) => ({ ...current, handle: null, page: 0 }),
         });
     }
 

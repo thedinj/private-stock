@@ -7,6 +7,7 @@ import {
     groupHandles,
     handleKnown,
     handleOf,
+    itemsReadingHandle,
     likelyTag,
     proposalNames,
     splitHandle,
@@ -202,5 +203,36 @@ describe("alreadyTagged", () => {
         expect(alreadyTagged({ itemCount: 7, coTags: [{ ...tag, itemCount: 7 }] })).toBe(true);
         expect(alreadyTagged({ itemCount: 7, coTags: [{ ...tag, itemCount: 6 }] })).toBe(false);
         expect(alreadyTagged({ itemCount: 7, coTags: [] })).toBe(false);
+    });
+});
+
+describe("itemsReadingHandle", () => {
+    const finding = (mediaId: string, text: string) => ({
+        mediaId,
+        text,
+        textNorm: text.toLowerCase(),
+    });
+    const findings = [
+        finding("a", "onlyfans.com/lunacorvid"),
+        finding("a", "fansly.com/Luna_Corvid"),
+        finding("b", "onlyfans.com/lunac0rvid"),
+        finding("c", "onlyfans.com/lunacorvidx"),
+        finding("d", "lunacorvid on stage"),
+        finding("e", "onlyfans.com/lunacorvid"),
+    ];
+
+    it("is the items of the handle's proposal, misreadings included", () => {
+        const proposal = groupHandles(
+            findings,
+            () => ({ known: false, near: [] }),
+            () => []
+        ).find((row) => row.key === "lunacorvid");
+
+        expect(itemsReadingHandle(findings, "lunacorvid")).toEqual(["a", "b", "e"]);
+        expect(itemsReadingHandle(findings, "Luna.Corvid")).toEqual(proposal?.mediaIds);
+    });
+
+    it("finds nothing for an empty handle", () => {
+        expect(itemsReadingHandle(findings, "__")).toEqual([]);
     });
 });

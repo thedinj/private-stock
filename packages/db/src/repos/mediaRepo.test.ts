@@ -2096,7 +2096,7 @@ describe("retitleAfterMove", () => {
     });
 });
 
-describe("text read on screen", () => {
+describe("a handle read on screen", () => {
     const read = (mediaId: string, text: string, reviewState: string | null = null): void => {
         sharedDb
             .prepare(
@@ -2106,24 +2106,32 @@ describe("text read on screen", () => {
             )
             .run(randomUUID(), mediaId, text, text.toLowerCase(), reviewState);
     };
-    const titles = (onScreen: string): string[] =>
+    const titles = (handle: string): string[] =>
         mediaRepo
-            .listMedia({ ...baseQuery, sort: "title", direction: "asc", onScreen }, USER, [ROOT])
+            .listMedia({ ...baseQuery, sort: "title", direction: "asc", handle }, USER, [ROOT])
             .rows.map((row) => row.title);
 
-    it("finds a handle however its separators were read, and its misreadings", () => {
+    it("finds the items New names counts for it, its misreadings' included, and no others", () => {
         read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "OnlyFans.com/Luna_Corvid");
         read(addItem(2, { title: "B", durationMs: 1, size: 1 }), "fansly.com/lunac0rvid");
-        read(addItem(3, { title: "C", durationMs: 1, size: 1 }), "onlyfans.com/somebody");
-        read(addItem(4, { title: "D", durationMs: 1, size: 1 }), "lunacorvid", "dismissed");
+        read(addItem(3, { title: "C", durationMs: 1, size: 1 }), "onlyfans.com/lunacorvidx");
+        read(addItem(4, { title: "D", durationMs: 1, size: 1 }), "lunacorvid");
+        read(addItem(5, { title: "E", durationMs: 1, size: 1 }), "x.com/lunacorvid", "dismissed");
 
-        expect(titles("lunacorvid")).toEqual(["A"]);
-        expect(titles("lunacorvid,lunac0rvid")).toEqual(["A", "B"]);
+        expect(titles("lunacorvid")).toEqual(["A", "B"]);
+        expect(titles("Luna_Corvid")).toEqual(["A", "B"]);
     });
 
-    it("matches nothing when no term is long enough to ask about", () => {
-        read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "x.com/ab");
+    it("is not a text search: a short handle is not found inside a longer one", () => {
+        read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "onlyfans.com/piper");
+        read(addItem(2, { title: "B", durationMs: 1, size: 1 }), "onlyfans.com/pipermaru");
 
-        expect(titles("ab")).toEqual([]);
+        expect(titles("piper")).toEqual(["A"]);
+    });
+
+    it("matches nothing for a handle nobody reads", () => {
+        read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "x.com/somebody");
+
+        expect(titles("nobody")).toEqual([]);
     });
 });
