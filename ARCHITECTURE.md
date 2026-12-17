@@ -1479,11 +1479,13 @@ exist, so these sat in the readings unused. New names proposes them.
   nothing else carries it. There is no "never".
 - **Skip, not "Not a name".** `piper` is a name, and no use as a tag. The list was renamed for
   that; the stored state is still `notName`.
-- **Look before deciding.** Each row searches the web for the handle in a new tab, and opens the
-  library on every item whose text read on screen holds the handle or one of its misreadings --
-  what adding it would tag. That is the library's `onScreen` filter: squashed terms,
-  comma-separated, matched against the readings with their separators taken out, one pass over
-  `MediaText`. Clips and captures cannot answer it and are left out, as for `mentions`.
+- **Look before deciding.** Each row searches the web for the handle through the tag page's
+  search sites (§6), and opens the library on every item whose text read on screen holds the
+  handle or one of its misreadings -- what adding it would tag. In the same tab: a new tab is a new
+  session to the cellar's gate, which asked for the PIN before the library showed. That is the
+  library's `onScreen` filter: squashed terms, comma-separated, matched against the readings with
+  their separators taken out, one pass over `MediaText`. Clips and captures cannot answer it and
+  are left out, as for `mentions`.
 - **Keyed by the name, not the detector.** A decision (`NameProposal`) is the room and the name
   squashed; `evidence` records what proposed it. A second detector -- names read without a URL,
   if one is ever found that does not drown in junk -- proposes into the same lists, and a name

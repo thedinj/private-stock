@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Link from "next/link";
 import {
     Alert,
     Anchor,
@@ -19,6 +20,7 @@ import type { NameProposal, NameProposalList } from "@private-stock/core";
 import { plural } from "@/components/ocr/OcrMatchParts";
 import { OcrThumb } from "@/components/ocr/OcrThumb";
 import classes from "@/components/ocr/OcrReview.module.scss";
+import { WebSearchButton } from "@/components/tags/WebSearch";
 import {
     useAddNameProposal,
     useBringBackNameProposal,
@@ -73,37 +75,45 @@ const Thumb: React.FC<{ row: NameProposal }> = ({ row }) => {
 const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /**
- * Where a row's handle is, and two ways to look into it: the web, in a new tab, and the items
- * themselves -- the library filtered to what reads the handle or a misreading of it, which is
- * what adding it would tag.
+ * Where a row's handle is, and two ways to look into it: the web, through the search sites the
+ * tag page uses (§6), and the items themselves -- the library filtered to what reads the handle or
+ * a misreading of it, which is what adding it would tag.
+ *
+ * The items open in this tab, and Back returns to the list. A new tab is a new session to the
+ * cellar's gate (§21), which asks for the PIN again before the library shows (2026-12-17).
  */
-const Seen: React.FC<{ row: NameProposal }> = ({ row }) => (
-    <Group gap="xs" wrap="wrap">
-        <Text size="sm" c="dimmed">
-            {[...row.domains, plural(row.itemCount, "item", "items")].join(" · ")}
-        </Text>
-        {row.itemCount > 0 && (
-            <Anchor
-                size="sm"
-                href={onScreenHref([
-                    row.key,
-                    ...row.misreadings.map((misread) => squash(misread.text)),
-                ])}
-                target="_blank"
-            >
-                See the items ↗
-            </Anchor>
-        )}
-        <Anchor
-            size="sm"
-            href={`https://www.google.com/search?q=${encodeURIComponent(`"${row.handle}"`)}`}
-            target="_blank"
-            rel="noreferrer noopener"
-        >
-            Search the web ↗
-        </Anchor>
-    </Group>
-);
+const Seen: React.FC<{ row: NameProposal }> = ({ row }) => {
+    const [searching, setSearching] = useState(false);
+
+    return (
+        <Group gap="xs" wrap="wrap">
+            <Text size="sm" c="dimmed">
+                {[...row.domains, plural(row.itemCount, "item", "items")].join(" · ")}
+            </Text>
+            {row.itemCount > 0 && (
+                <Anchor
+                    component={Link}
+                    size="sm"
+                    href={onScreenHref([
+                        row.key,
+                        ...row.misreadings.map((misread) => squash(misread.text)),
+                    ])}
+                >
+                    See the items
+                </Anchor>
+            )}
+            <WebSearchButton
+                subject={{
+                    name: row.handle,
+                    kind: "performer",
+                    aliases: row.names.filter((name) => name !== row.handle),
+                }}
+                opened={searching}
+                onChange={setSearching}
+            />
+        </Group>
+    );
+};
 
 /** Search for a performer or source that exists, to add the name to. */
 const ExistingPicker: React.FC<{ onPick: (target: Target) => void }> = ({ onPick }) => {
