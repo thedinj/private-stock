@@ -57,9 +57,10 @@ import classes from "./TagNameInput.module.scss";
  * long by the time anybody reads it, so the height costs little. Where one row has a picture
  * every row keeps the slot, a glyph standing in, so all the rows are one size.
  *
- * **`=` in an empty box brings back the last name entered in a box of its kind** (`lastTag.ts`),
- * typed out and not yet added: Enter adds it. Caught as what was typed rather than as a key,
- * because a phone's keyboard does not say which key it was.
+ * **`=` in an empty box adds the last name entered in a box of its kind** (`lastTag.ts`) at once,
+ * as if it had been typed and entered: the same name across a run of items is one press each.
+ * Caught as what was typed rather than as a key, because a phone's keyboard does not say which
+ * key it was.
  */
 
 interface TagNameInputProps extends Omit<TagsInputProps, "data" | "renderOption"> {
@@ -250,31 +251,51 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
         return offer ? [offer, ...shown.slice(0, limit - 1)] : shown.slice(0, limit);
     };
 
+    /** What `TagsInput` hands up when names are added or removed, and what `=` adds through. */
+    const change = (next: string[], recalled?: string) => {
+        const added = next.filter((name) => !(value ?? []).includes(name));
+        const last = added.at(-1);
+
+        if (last) saveLastTag(kind, scope, userId, knownAs(last) ?? last);
+
+        onChange?.(next);
+
+        // A recalled name was saved as its tag's own, and was entered before: it is known
+        // though the search that would say so has not run.
+        const known =
+            added.length === 1 ? (added[0] === recalled ? recalled : knownAs(added[0])) : null;
+
+        if (known) onPick?.(known);
+    };
+
+    const setSearch = (search: string) => {
+        setOwnSearch(search);
+        onSearchChange?.(search);
+    };
+
     return (
         <TagsInput
             className={className ? `${classes.box} ${className}` : classes.box}
             data={offering ? [...names, offering] : names}
             value={value}
-            onChange={(next) => {
-                const added = next.filter((name) => !(value ?? []).includes(name));
-                const last = added.at(-1);
-
-                if (last) saveLastTag(kind, scope, userId, knownAs(last) ?? last);
-
-                onChange?.(next);
-
-                const known = added.length === 1 ? knownAs(added[0]) : null;
-
-                if (known) onPick?.(known);
-            }}
+            onChange={(next) => change(next)}
             searchValue={searchValue ?? ownSearch}
             onSearchChange={(entered) => {
-                // Nothing to bring back types nothing: left there, leaving the box would add a tag
-                // called "=".
-                const search = entered === "=" ? (readLastTag(kind, scope, userId) ?? "") : entered;
+                if (entered !== "=") {
+                    setSearch(entered);
+                    return;
+                }
 
-                setOwnSearch(search);
-                onSearchChange?.(search);
+                // Added outright, and the box left empty for the next. Nothing to bring back
+                // types nothing: left there, leaving the box would add a tag called "=".
+                setSearch("");
+
+                const recalled = readLastTag(kind, scope, userId);
+                const current = value ?? [];
+
+                if (recalled && !current.includes(recalled)) {
+                    change([...current, recalled], recalled);
+                }
             }}
             // A facet on a real library runs to hundreds and the dropdown would render every
             // match. Fifty is more than anybody reads before narrowing what they typed.

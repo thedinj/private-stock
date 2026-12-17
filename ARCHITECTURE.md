@@ -10717,10 +10717,11 @@ does not know that name". Choosing one changes nothing, and over the picture it 
 tagged". Enter in the any-tag box still takes the best match even when it is one of these: skipping
 to the next would tag Annabel for somebody who typed Anna.
 
-**`=` in an empty box brings back the last name** entered in a box of its kind (2026-12-07), typed
-out for Enter to add: the same person or keyword across a run of items. Each facet keeps its own,
-shared and private keywords apart, in the browser (`lib/lastTag.ts`) -- per room and per account,
-since a private keyword is nobody else's. Filled in rather than added, so it can be seen first.
+**`=` in an empty box adds the last name** entered in a box of its kind (2026-12-07), at once: the
+same person or keyword across a run of items, one press each. Each facet keeps its own, shared and
+private keywords apart, in the browser (`lib/lastTag.ts`) -- per room and per account, since a
+private keyword is nobody else's. It was filled in for Enter to add at first, so it could be seen
+before it went on; that second press was the one everybody made without looking (2026-12-16).
 
 **Untagging takes tag ids, and the screen lists them.** It used to be the Tag dialogue in
 another mode, inheriting a box for typing — so removing a tag meant remembering how somebody
