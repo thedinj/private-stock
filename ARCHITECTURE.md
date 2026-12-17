@@ -1445,12 +1445,15 @@ exist, so these sat in the readings unused. New names proposes them.
   site's furniture such as `Profile/1004/` is skipped), its handle read on at least two items of
   the room. Mining the production readings settled both: requiring a domain somebody had marked
   as meaningful did not reduce the junk, which comes from the handle side, and one item's worth
-  is a typo as often as a name.
+  is a typo as often as a name. A handle needs five letters and digits: of the first evening's 112
+  skips 33 were shorter (`the`, `its`, `mom`, `pip`), and nothing that short was added.
 - **One proposal per name.** Spellings that squash alike (`luna_corvid`, `luna.corvid`) are one
   proposal; readings that fold onto it (`lunac0rvid`) are its misreadings, corrected to the
-  handle when it is added unless turned off. Folding is the only merging: `lyrafae` and `pyrafae`
-  are one letter apart and two people, so a handle one letter from a name says so ("a different
-  name, or a misreading of theirs") and is still proposed.
+  handle when it is added unless turned off. A handle cut short by the frame's edge or a line's
+  end is a misreading too: one whose fold starts exactly one longer handle's (or a chain of them)
+  and is read on no more items -- `thefleshmechan` and `thefleshmechani` are thefleshmechanic,
+  which was coined twice while they were apart. The start of two handles (`victoria`) stays its
+  own. Nothing else merges: `lyrafae` and `pyrafae` are one letter apart and two people.
 - **What is known is left out.** A handle any name or alias of the room already says is
   matching's to offer in To tag, and a string with an accepted pair is somebody's already. "Says"
   is judged three ways, because the first week showed handles of known people waiting (2026-12-17):
@@ -1460,6 +1463,15 @@ exist, so these sat in the readings unused. New names proposes them.
   wrong). A handle that runs on past a name (`jillkassidyy`) is matched as containing it: the
   matcher had let the same tag's one-edit-away reading of the whole word hide that, which also
   offered such strings in To tag as misreadings and would have "corrected" `coconeyx` to Coconey.
+- **A misreading of a name is not a new name.** A handle a letter away from a name of the room,
+  or the start of one (`piperqui`, Piper Quinn; a bare `piper` too), may be a misreading of it
+  (`near`), and says so on its row. Matching cannot see the second -- the reading holds less than
+  the name -- so the names are scanned for it. Where every item it is read on carries that name
+  already there is nothing to decide, and it is left out like a known one; otherwise it goes to
+  that name by default, tagging its items and adding **no alias**, since the handle is a
+  misreading and not something they are called. The first evening made a dozen such aliases
+  (`rickikiti` for Rickikitti, `liias` for liiias) that tagged nothing; together with the cut-off
+  readings, 92 of its 112 skips would not have been asked (2026-12-17).
 - **Already tagged waits apart.** A handle whose every item carries the tag it would go to tags
   nothing when added -- it only gives an alias for items read later. It was more than half of
   Waiting (128 of 223), and adding one read as "tag 7" while tagging none, so these have their
@@ -1468,7 +1480,10 @@ exist, so these sat in the readings unused. New names proposes them.
   or one that exists -- defaulting to the performer on at least half of its items, since the
   items already say who it is. A name split from the handle (`Luna Corvid`, only where the
   handle shows where the words break) is offered as primary, and every spelling read as an
-  alias, on unless turned off. For an existing tag a different primary renames it, its old name
+  alias, on unless turned off. The split keeps a digit inside a word in the word and drops single
+  letters and the dressing (`vip`, `xxx`, `xo`, a leading `the`, `its`, `real`): "Honeybunn Y",
+  "Sex Line V" and "Zoeywgr Vip" were offered, and taken. A handle that does not split is also
+  offered without its dressing (`emilyrvip`, emilyr). For an existing tag a different primary renames it, its old name
   kept as an alias; a new name that is already somebody's offers "Add to it instead".
 - **Adding is one batch.** Every item that shows the handle (or a corrected misreading) is tagged
   as one undoable batch, and the strings' pairs are accepted with it, so it is also under Rules.

@@ -11,6 +11,7 @@ import {
     likelyTag,
     proposalNames,
     splitHandle,
+    undressHandle,
     type HandleFinding,
     type ProposalTag,
 } from "./nameProposals";
@@ -40,6 +41,8 @@ describe("handleOf", () => {
     it("refuses what is not a name", () => {
         expect(handleOf("no domain here")).toBeNull();
         expect(handleOf("x.com/ab1")).toBeNull();
+        expect(handleOf("onlyfans.com/the")).toBeNull();
+        expect(handleOf("onlyfans.com/anab")).toBeNull();
         expect(handleOf("site.com/12345")).toBeNull();
     });
 });
@@ -55,6 +58,25 @@ describe("splitHandle", () => {
     it("does not guess where a glued handle breaks", () => {
         expect(splitHandle("lunacorvid")).toBeNull();
         expect(splitHandle("LUNACORVID")).toBeNull();
+    });
+
+    it("does not split at a digit inside a word, nor keep a letter or the dressing", () => {
+        expect(splitHandle("honeybunn3y")).toBeNull();
+        expect(splitHandle("k8lyn096")).toBeNull();
+        expect(splitHandle("SexLineV8")).toBe("Sex Line");
+        expect(splitHandle("ZoeywgrVIP")).toBeNull();
+        expect(splitHandle("TheElizabethDuff")).toBe("Elizabeth Duff");
+        expect(splitHandle("Maso-brat33")).toBe("Maso Brat");
+    });
+});
+
+describe("undressHandle", () => {
+    it("takes the dressing off a handle", () => {
+        expect(undressHandle("emilyrvip")).toBe("emilyr");
+        expect(undressHandle("therealkaterina69")).toBe("katerina69");
+        expect(undressHandle("julia_xxx")).toBe("julia");
+        expect(undressHandle("bo_vip")).toBeNull();
+        expect(undressHandle("lunacorvid")).toBeNull();
     });
 });
 
@@ -149,6 +171,12 @@ describe("proposalNames", () => {
             })
         ).toEqual(["Luna Corvid", "luna_corvid", "lunacorvid"]);
     });
+
+    it("offers a handle that does not split without its dressing, last", () => {
+        expect(
+            proposalNames({ handle: "emilyrvip", variants: [{ text: "emilyrvip", itemCount: 2 }] })
+        ).toEqual(["emilyrvip", "emilyr"]);
+    });
 });
 
 describe("correctHandle", () => {
@@ -172,7 +200,7 @@ describe("handleKnown", () => {
             handle,
             matcher,
             (tagId) => tagId !== "away",
-            (tagId) => tagId
+            (tagId) => ({ name: tagId, kind: "performer" })
         );
 
     it("knows a handle whose separators a glued name does not have", () => {
@@ -188,7 +216,21 @@ describe("handleKnown", () => {
     });
 
     it("offers a name one letter away as near, not known", () => {
-        expect(known("pyrafae")).toEqual({ known: false, near: [{ tagId: "lyra", name: "lyra" }] });
+        expect(known("pyrafae")).toEqual({
+            known: false,
+            near: [{ tagId: "lyra", name: "lyra", kind: "performer", how: "letter" }],
+        });
+    });
+
+    it("offers a name the handle is the start of as cut short", () => {
+        expect(known("lyraf")).toEqual({
+            known: false,
+            near: [{ tagId: "lyra", name: "lyra", kind: "performer", how: "cut" }],
+        });
+        expect(known("jillkass")).toEqual({
+            known: false,
+            near: [{ tagId: "jill", name: "jill", kind: "performer", how: "cut" }],
+        });
     });
 
     it("leaves out names of another room", () => {
@@ -234,5 +276,71 @@ describe("itemsReadingHandle", () => {
 
     it("finds nothing for an empty handle", () => {
         expect(itemsReadingHandle(findings, "__")).toEqual([]);
+    });
+});
+
+describe("cut short and misread", () => {
+    const tag = { tagId: "fm", name: "thefleshmechanic", kind: "source" };
+
+    it("takes a handle cut short for the longer one, never as its name", () => {
+        const proposals = groupHandles(
+            [
+                finding("a", "x.com/thefleshmechanic"),
+                finding("b", "x.com/thefleshmechanic"),
+                finding("c", "x.com/thefleshmechan"),
+                finding("d", "x.com/thefleshmechan"),
+                finding("e", "x.com/thefleshmechani"),
+            ],
+            unknown,
+            untagged
+        );
+
+        expect(proposals.map((row) => [row.key, row.itemCount])).toEqual([["thefleshmechanic", 5]]);
+        expect(proposals[0].misreadings.map((row) => row.text).sort()).toEqual([
+            "thefleshmechan",
+            "thefleshmechani",
+        ]);
+        expect(
+            itemsReadingHandle([finding("c", "x.com/thefleshmechan")], "thefleshmechan")
+        ).toEqual(["c"]);
+    });
+
+    it("keeps the start of two different handles, and one read more than the longer, apart", () => {
+        const keys = groupHandles(
+            [
+                finding("a", "x.com/victoria"),
+                finding("b", "x.com/victoria"),
+                finding("c", "x.com/victoriarae"),
+                finding("d", "x.com/victoriarae"),
+                finding("e", "x.com/victoriajune"),
+                finding("f", "x.com/victoriajune"),
+                finding("g", "x.com/lunacorvid"),
+                finding("h", "x.com/lunacorvid"),
+                finding("i", "x.com/lunacorvid"),
+                finding("j", "x.com/lunacorvidx"),
+                finding("k", "x.com/lunacorvidx"),
+            ],
+            unknown,
+            untagged
+        ).map((row) => row.key);
+
+        expect(keys.sort()).toEqual([
+            "lunacorvid",
+            "lunacorvidx",
+            "victoria",
+            "victoriajune",
+            "victoriarae",
+        ]);
+    });
+
+    it("knows a misreading whose every item carries the name it misreads", () => {
+        const near = () => ({
+            known: false as const,
+            near: [{ ...tag, how: "cut" as const }],
+        });
+        const read = [finding("a", "x.com/thefleshmech"), finding("b", "x.com/thefleshmech")];
+
+        expect(groupHandles(read, near, () => [tag])[0].known).toBe(true);
+        expect(groupHandles(read, near, (id) => (id === "a" ? [tag] : []))[0].known).toBe(false);
     });
 });

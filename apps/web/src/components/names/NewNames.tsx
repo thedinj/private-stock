@@ -145,10 +145,23 @@ const ExistingPicker: React.FC<{ onPick: (target: Target) => void }> = ({ onPick
     );
 };
 
-const initialTarget = (row: NameProposal): Target =>
-    row.likely
-        ? { tagId: row.likely.tagId, name: row.likely.name, tagKind: row.likely.kind }
-        : { kind: "performer" };
+/**
+ * Where a row goes unless changed: the performer or source its items already carry, else the one
+ * name it may be a misreading of -- a letter away, or cut short -- else a new performer.
+ */
+const initialTarget = (row: NameProposal): Target => {
+    const to = row.likely ?? (row.near.length === 1 ? row.near[0] : null);
+
+    return to ? { tagId: to.tagId, name: to.name, tagKind: to.kind } : { kind: "performer" };
+};
+
+/**
+ * Going to a name the handle may be a misreading of tags its items and makes no alias: the
+ * misreadings made aliases on the first evening tagged nothing and taught matching to find the
+ * misreading everywhere (2026-12-17). An alias that is really theirs can still be turned on.
+ */
+const misreads = (row: NameProposal, target: Target): boolean =>
+    "tagId" in target && row.near.some((name) => name.tagId === target.tagId);
 
 /** A proposal nobody has decided about: where it goes, its names, and the three decisions. */
 const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
@@ -157,11 +170,15 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
     const decide = useDecideNameProposal();
     const [target, setTarget] = useState<Target>(() => initialTarget(row));
     const [picking, setPicking] = useState(false);
-    const [primary, setPrimary] = useState(() =>
-        row.likely ? row.likely.name : (row.names[0] ?? row.handle)
-    );
+    const [primary, setPrimary] = useState(() => {
+        const first = initialTarget(row);
+
+        return "tagId" in first ? first.name : (row.names[0] ?? row.handle);
+    });
     const [typedNames, setTypedNames] = useState<string[]>([]);
-    const [off, setOff] = useState<Set<string>>(new Set());
+    const [off, setOff] = useState<Set<string>>(
+        () => new Set(misreads(row, initialTarget(row)) ? row.names : [])
+    );
     const [fixOff, setFixOff] = useState<Set<string>>(new Set());
     const [draft, setDraft] = useState("");
     const [laterNote, setLaterNote] = useState<string | null>(null);
@@ -196,9 +213,16 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
         row.likely?.tagId === existing.tagId &&
         row.coTags[0]?.itemCount === row.itemCount;
     const tagging = tagsNone ? "" : `, tag ${row.itemCount}`;
-    const label = existing
-        ? `${renaming ? `Rename ${existing.name} to “${primary.trim()}”` : `Add ${plural(chosen.length, "alias", "aliases")} to ${existing.name}`}${tagging}`
-        : `Create ${kindWord} “${primary.trim()}”${tagging}`;
+    const label = !existing
+        ? `Create ${kindWord} “${primary.trim()}”${tagging}`
+        : renaming
+          ? `Rename ${existing.name} to “${primary.trim()}”${tagging}`
+          : chosen.length === 0
+            ? tagsNone
+                ? `Read it as ${existing.name}`
+                : `Tag ${row.itemCount} ${existing.name}`
+            : `Add ${plural(chosen.length, "alias", "aliases")} to ${existing.name}${tagging}`;
+    const misread = existing !== null && misreads(row, existing);
 
     const onError = (cause: unknown) => setError(errorText(cause));
 
@@ -224,6 +248,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
     const pickExisting = (next: Target) => {
         setTarget(next);
         setPicking(false);
+        setOff(new Set(misreads(row, next) ? row.names : []));
 
         if ("tagId" in next) {
             setPrimary(next.name);
@@ -269,8 +294,15 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                     )}
                     {row.near.length > 0 && (
                         <Text size="sm" c="dimmed" mt={4}>
-                            One letter from {row.near.map((tag) => tag.name).join(", ")}: a
-                            different name, or a misreading of theirs.
+                            {row.near
+                                .map((tag) =>
+                                    tag.how === "cut"
+                                        ? `${tag.name} cut short`
+                                        : `one letter from ${tag.name}`
+                                )
+                                .join("; ")
+                                .replace(/^./, (first) => first.toUpperCase())}
+                            : a misreading of theirs, or a different name.
                         </Text>
                     )}
                 </div>
@@ -303,8 +335,10 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                         <Text size="sm">
                             <b>{existing.name}</b>{" "}
                             <Text span c="dimmed" size="xs">
-                                {existing.tagKind} · keeps its tags, aliases and picture; the names
-                                below are added to it.
+                                {existing.tagKind} ·{" "}
+                                {misread
+                                    ? "taken for a misreading of theirs: its items are tagged, and no name is added unless you turn one on below."
+                                    : "keeps its tags, aliases and picture; the names below are added to it."}
                             </Text>
                         </Text>
                     )}

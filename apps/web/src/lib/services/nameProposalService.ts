@@ -54,21 +54,23 @@ const proposalsFor = (auth: AuthContext): HandleProposal[] => {
     const findings = nameProposalRepo.handleFindings(auth.accessibleRootIds);
     const matcher = ocrTagMatchRepo.loadMatcher();
     const inRoom = nameProposalRepo.roomTagIds(room);
-    const names = new Map<string, string>();
-    const nameOf = (tagId: string): string => {
-        if (!names.has(tagId)) {
-            names.set(tagId, tagRepo.findById(tagId)?.name ?? "");
+    const tags = new Map<string, { name: string; kind: string }>();
+    const tagOf = (tagId: string): { name: string; kind: string } => {
+        if (!tags.has(tagId)) {
+            const tag = tagRepo.findById(tagId);
+
+            tags.set(tagId, { name: tag?.name ?? "", kind: tag?.kind ?? "performer" });
         }
 
-        return names.get(tagId)!;
+        return tags.get(tagId)!;
     };
 
     const known = (handle: string): HandleKnown =>
-        handleKnown(handle, matcher, (tagId) => inRoom.has(tagId), nameOf);
+        handleKnown(handle, matcher, (tagId) => inRoom.has(tagId), tagOf);
 
-    const tags = nameProposalRepo.tagsOnFindings(auth.accessibleRootIds, room);
+    const carried = nameProposalRepo.tagsOnFindings(auth.accessibleRootIds, room);
 
-    return groupHandles(findings, known, (mediaId) => tags.get(mediaId) ?? []);
+    return groupHandles(findings, known, (mediaId) => carried.get(mediaId) ?? []);
 };
 
 const toRow = (

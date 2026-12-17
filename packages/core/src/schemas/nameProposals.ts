@@ -40,7 +40,18 @@ export const nameProposalSchema = z.object({
     coTags: z.array(proposalTagSchema.extend({ itemCount: z.number().int() })),
     /** Where it goes unless changed: the performer most of its items already carry. */
     likely: proposalTagSchema.nullable(),
-    near: z.array(z.object({ tagId: z.string(), name: z.string() })),
+    /**
+     * Names it may be a misreading of: a letter away, or one of them cut short. Going to one of
+     * them tags its items without making the handle an alias, unless an alias is turned on.
+     */
+    near: z.array(
+        z.object({
+            tagId: z.string(),
+            name: z.string(),
+            kind: z.string(),
+            how: z.enum(["letter", "cut"]),
+        })
+    ),
     sample: ocrMatchRowSchema.shape.sample,
     decision: z
         .object({

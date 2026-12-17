@@ -2123,10 +2123,11 @@ describe("a handle read on screen", () => {
     });
 
     it("is not a text search: a short handle is not found inside a longer one", () => {
-        read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "onlyfans.com/piper");
-        read(addItem(2, { title: "B", durationMs: 1, size: 1 }), "onlyfans.com/pipermaru");
+        read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "onlyfans.com/pipers");
+        read(addItem(2, { title: "B", durationMs: 1, size: 1 }), "onlyfans.com/pipers");
+        read(addItem(3, { title: "C", durationMs: 1, size: 1 }), "onlyfans.com/pipersmaru");
 
-        expect(titles("piper")).toEqual(["A"]);
+        expect(titles("pipers")).toEqual(["A", "B"]);
     });
 
     it("matches nothing for a handle nobody reads", () => {
