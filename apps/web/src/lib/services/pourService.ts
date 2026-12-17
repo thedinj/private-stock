@@ -256,6 +256,19 @@ type Deal = {
     seed: number;
     random: () => number;
     before: Before;
+    /** How long each step took, in milliseconds, for the line a deal logs. */
+    took: Array<[string, number]>;
+};
+
+/** Runs one step of a deal and notes how long it took. */
+const timed = async <T>(deal: Deal, step: string, run: () => Promise<T>): Promise<T> => {
+    const started = performance.now();
+
+    try {
+        return await run();
+    } finally {
+        deal.took.push([step, Math.round(performance.now() - started)]);
+    }
 };
 
 /** Days that count as lately, for Lately loved and Newly named. */
@@ -605,7 +618,7 @@ const runsHere = (deal: Deal, need: string | undefined): boolean =>
  * that this evening has not. A lens that fails costs the lens, never the evening.
  */
 const dealMixed = async (deal: Deal): Promise<Dealt[]> => {
-    const spares = await runOffThread(sparesReads(deal));
+    const spares = await timed(deal, "spares", () => runOffThread(sparesReads(deal)));
     const buckets: Bucket[] = [];
 
     for (const reason of shuffle(POUR_POOL, deal.random)) {
@@ -613,7 +626,7 @@ const dealMixed = async (deal: Deal): Promise<Dealt[]> => {
         if (!runsHere(deal, LENS_NEEDS[reason])) continue;
 
         try {
-            const bucket = await lens(reason, deal, spares);
+            const bucket = await timed(deal, reason, () => lens(reason, deal, spares));
 
             if (bucket?.ids.some((id) => !deal.before.mediaIds.has(id))) buckets.push(bucket);
         } catch (error) {
@@ -695,7 +708,10 @@ const dealTheme = async (deal: Deal): Promise<{ theme: PourTheme; dealt: Dealt[]
         if (!runsHere(deal, THEME_NEEDS[name])) continue;
 
         try {
-            const dealt = themed(await theme(name, deal), deal.before.mediaIds);
+            const dealt = themed(
+                await timed(deal, `theme ${name}`, () => theme(name, deal)),
+                deal.before.mediaIds
+            );
 
             if (dealt) return { theme: name, dealt };
         } catch (error) {
@@ -770,6 +786,38 @@ const poursHere = (auth: AuthContext): { rows: pourRepo.PourRow[]; pours: PourSt
 };
 
 /**
+ * The deals running now, by viewer and room, each to the id of the pour it will keep.
+ *
+ * A deal takes long enough on the NAS that somebody leaves and comes back to a card that still
+ * says there is no pour, asks again, and gets two (2026-12-16 and 17). So a second ask while one
+ * is dealing waits for it, and a read says one is coming (`pouring`). In memory: one web process
+ * deals, and a restart forgets nothing worth keeping -- the deal it cut short kept nothing.
+ */
+const dealing = new Map<string, Promise<string>>();
+
+const dealKey = (auth: AuthContext): string => `${auth.userId}:${roomOf(auth)}`;
+
+/**
+ * `run` for `key`, or the one already running for it: never two at once. The key is free again
+ * once it settles, either way.
+ */
+export const singleFlight = <T>(
+    flights: Map<string, Promise<T>>,
+    key: string,
+    run: () => Promise<T>
+): Promise<T> => {
+    const running = flights.get(key);
+
+    if (running) return running;
+
+    const flight = run().finally(() => flights.delete(key));
+
+    flights.set(key, flight);
+
+    return flight;
+};
+
+/**
  * A pour in the request's room: the one named, or this evening's latest. With none this evening
  * there is nothing to show until somebody asks for one -- reading never deals it.
  */
@@ -780,7 +828,7 @@ export const getPour = async (auth: AuthContext, id?: string): Promise<PourRespo
     if (at < 0) {
         if (id !== undefined) throw new NotFoundError("That pour is no longer kept");
 
-        return { pour: null, pours };
+        return { pour: null, pours, pouring: dealing.has(dealKey(auth)) };
     }
 
     const theme = pourThemeSchema.safeParse(rows[at].theme);
@@ -790,14 +838,40 @@ export const getPour = async (auth: AuthContext, id?: string): Promise<PourRespo
         items: await runOffThread(itemsReads(entriesOf(rows[at]), auth)),
     };
 
-    return { pour, pours };
+    return { pour, pours, pouring: dealing.has(dealKey(auth)) };
 };
 
 /**
  * Deals a pour and keeps it, and answers with it. Nothing this evening has poured is in it. About
  * one in five is on one idea; the rest are five lenses from the pool.
+ *
+ * One at a time for a viewer in a room: asked again while one is dealing, it answers with that
+ * one (`dealing`). And `first` -- "Pour an evening", asked from a card that has none -- answers
+ * with this evening's when there is one already, poured while the card was not looking.
  */
-export const pourAnother = async (auth: AuthContext): Promise<PourResponse> => {
+export const pourAnother = async (
+    auth: AuthContext,
+    options: { first?: boolean } = {}
+): Promise<PourResponse> => {
+    const key = dealKey(auth);
+    const running = dealing.get(key);
+
+    if (running) {
+        await running;
+
+        return getPour(auth);
+    }
+
+    if (options.first && poursHere(auth).pours.some((pour) => pour.tonight)) {
+        return getPour(auth);
+    }
+
+    return getPour(auth, await singleFlight(dealing, key, () => dealOne(auth)));
+};
+
+/** Deals one pour and keeps it: its id. */
+const dealOne = async (auth: AuthContext): Promise<string> => {
+    const started = performance.now();
     const domain = roomOf(auth);
     const { rows, pours } = poursHere(auth);
     const id = randomUUID();
@@ -807,9 +881,15 @@ export const pourAnother = async (auth: AuthContext): Promise<PourResponse> => {
         seed,
         random: generator(seed),
         before: dealtBefore(rows.filter((_, i) => pours[i].tonight).flatMap(entriesOf)),
+        took: [],
     };
     const onIdea = deal.random() < POUR_THEMED_CHANCE ? await dealTheme(deal) : null;
     const dealt = onIdea?.dealt ?? (await dealMixed(deal));
+
+    // What a deal costs, step by step, to find what makes it slow on the NAS (2026-12-17).
+    console.info(
+        `[pour] dealt ${onIdea ? `on ${onIdea.theme}` : "the mix"} in ${Math.round(performance.now() - started)} ms: ${deal.took.map(([step, ms]) => `${step} ${ms}`).join(", ")}`
+    );
 
     if (dealt.length === 0) {
         throw new ConflictError("There is nothing left here to pour this evening");
@@ -831,5 +911,14 @@ export const pourAnother = async (auth: AuthContext): Promise<PourResponse> => {
     );
     pourRepo.prune(auth.userId, domain, POUR_KEEP);
 
-    return getPour(auth, id);
+    return id;
+};
+
+/** Forgets one of the viewer's pours in this room, and answers with the room as it is then. */
+export const deletePour = async (auth: AuthContext, id: string): Promise<PourResponse> => {
+    if (!pourRepo.remove(id, auth.userId, roomOf(auth))) {
+        throw new NotFoundError("That pour is no longer kept");
+    }
+
+    return getPour(auth);
 };

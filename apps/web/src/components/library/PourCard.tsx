@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Box, Button, Group, Text } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -161,7 +162,9 @@ export const usePourAnother = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: () => api<PourResponse>("/api/pour", { method: "POST" }),
+        // `first`: the evening's first, which the server answers with one poured meanwhile.
+        mutationFn: (first: boolean) =>
+            api<PourResponse>("/api/pour", { method: "POST", body: JSON.stringify({ first }) }),
         onSuccess: async (poured) => {
             // A read begun before this would otherwise land after it and put the old one back.
             await queryClient.cancelQueries({ queryKey: queryKeys.pour.all() });
@@ -170,20 +173,81 @@ export const usePourAnother = () => {
     });
 };
 
-/** The button that deals a pour, and what it says when that fails. */
+/**
+ * How often the room's pour is read again while one is being dealt: a page that came back to a
+ * deal under way (`PourResponse.pouring`) shows it landing rather than asking for another.
+ */
+export const POUR_DEALING_POLL_MS = 3_000;
+
+/** For the room's pour query: read again every few seconds while one is being dealt. */
+export const pollWhilePouring = (query: { state: { data?: PourResponse } }): number | false =>
+    query.state.data?.pouring ? POUR_DEALING_POLL_MS : false;
+
+/**
+ * The button that deals a pour, and what it says when that fails. Spinning while this page asked
+ * for one, and while one asked for elsewhere -- before leaving, in another tab -- is being dealt.
+ */
 export const PourButton: React.FC<{
     pouring: ReturnType<typeof usePourAnother>;
     first: boolean;
-}> = ({ pouring, first }) => (
+    dealing: boolean;
+}> = ({ pouring, first, dealing }) => (
     <Button
         variant="default"
         size="md"
-        loading={pouring.isPending}
-        onClick={() => pouring.mutate()}
+        loading={pouring.isPending || dealing}
+        onClick={() => pouring.mutate(first)}
     >
         {first ? "Pour an evening" : "Pour another"}
     </Button>
 );
+
+/**
+ * Forgets a pour: there to clear away test pours, so it asks once, in place -- no browser dialog
+ * -- and then it is gone. What it poured is untouched; only the list of it goes.
+ */
+export const DeletePour: React.FC<{ id: string }> = ({ id }) => {
+    const queryClient = useQueryClient();
+    const [asking, setAsking] = useState(false);
+    const remove = useMutation({
+        mutationFn: () => api<PourResponse>(`/api/pour?id=${id}`, { method: "DELETE" }),
+        onSuccess: async (room) => {
+            await queryClient.cancelQueries({ queryKey: queryKeys.pour.all() });
+            queryClient.removeQueries({ queryKey: queryKeys.pour.of(id) });
+            queryClient.setQueryData(queryKeys.pour.of(null), room);
+        },
+    });
+
+    if (!asking) {
+        return (
+            <Button variant="subtle" color="gray" size="md" onClick={() => setAsking(true)}>
+                Delete
+            </Button>
+        );
+    }
+
+    return (
+        <Group gap="xs">
+            <Text size="sm">Delete this pour?</Text>
+            <Button
+                color="red"
+                size="md"
+                loading={remove.isPending}
+                onClick={() => remove.mutate()}
+            >
+                Delete
+            </Button>
+            <Button variant="default" size="md" onClick={() => setAsking(false)}>
+                Keep
+            </Button>
+            {remove.isError && (
+                <Text size="sm" c="red" role="alert">
+                    {remove.error.message}
+                </Text>
+            )}
+        </Group>
+    );
+};
 
 const PourFailed: React.FC<{ pouring: ReturnType<typeof usePourAnother> }> = ({ pouring }) =>
     pouring.isError ? (
@@ -342,7 +406,7 @@ export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
     if (!pour) {
         return (
             <Group component="section" gap="sm" aria-label="The pour">
-                <PourButton pouring={pouring} first />
+                <PourButton pouring={pouring} first dealing={room.pouring} />
                 {allPours}
                 <PourFailed pouring={pouring} />
             </Group>
@@ -355,8 +419,9 @@ export const PourCard: React.FC<{ room: PourResponse }> = ({ room }) => {
             eyebrow={pouredLabel(pour.pouredAt)}
             actions={
                 <>
-                    <PourButton pouring={pouring} first={false} />
+                    <PourButton pouring={pouring} first={false} dealing={room.pouring} />
                     {allPours}
+                    <DeletePour id={pour.id} />
                 </>
             }
         >

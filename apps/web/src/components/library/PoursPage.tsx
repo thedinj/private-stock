@@ -11,7 +11,14 @@ import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useNearViewport } from "@/lib/useNearViewport";
 
-import { PourBody, PourButton, pouredTime, usePourAnother } from "./PourCard";
+import {
+    DeletePour,
+    PourBody,
+    PourButton,
+    pollWhilePouring,
+    pouredTime,
+    usePourAnother,
+} from "./PourCard";
 
 /** The day an evening began on, in the browser's clock: a pour at 01:00 belongs to the night before. */
 const eveningOf = (at: Date): Date => {
@@ -69,7 +76,12 @@ const KeptPour: React.FC<{ stop: PourStop; room: PourResponse }> = ({ stop, room
     return (
         <div ref={ref}>
             {pour ? (
-                <PourBody pour={pour} eyebrow={pouredTime(pour.pouredAt)} heading="h3" />
+                <PourBody
+                    pour={pour}
+                    eyebrow={pouredTime(pour.pouredAt)}
+                    heading="h3"
+                    actions={<DeletePour id={pour.id} />}
+                />
             ) : isError ? (
                 <LoadFailed error={error} what="this pour" onRetry={() => void refetch()} />
             ) : (
@@ -97,6 +109,7 @@ export const PoursPage: React.FC = () => {
         queryKey: queryKeys.pour.of(null),
         queryFn: () => api<PourResponse>("/api/pour"),
         staleTime: 60_000,
+        refetchInterval: pollWhilePouring,
     });
 
     return (
@@ -104,7 +117,13 @@ export const PoursPage: React.FC = () => {
             <PagePlate
                 eyebrow="This room"
                 title="Pours"
-                actions={<PourButton pouring={pouring} first={!room?.pours.length} />}
+                actions={
+                    <PourButton
+                        pouring={pouring}
+                        first={!room?.pours.some((pour) => pour.tonight)}
+                        dealing={room?.pouring ?? false}
+                    />
+                }
                 back={{ href: "/", label: "Home", phoneOnly: true }}
             />
             {pouring.isError && (

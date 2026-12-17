@@ -12714,6 +12714,17 @@ a button deals it, so nothing is read or stored until somebody asks.
 - **Pour another** deals a fresh thirty with nothing in it that this evening has already poured,
   and another loved video and performer where there are others. The earlier pour is kept, so a
   button pressed by mistake costs nothing.
+- **One deal at a time** (2026-12-17). A deal takes long enough on the NAS that somebody left,
+  came back to the line, asked again, and got two (16 and 17 December). Asked while one is dealing
+  for them in the room, the server answers with that one; a read says one is coming (`pouring`),
+  so the button spins and the card reads again every three seconds until it lands. And "Pour an
+  evening" asks with `first`, which answers with this evening's when one was poured meanwhile --
+  only Pour another deals beside it. The running deals are held in the web process's memory: one
+  process deals, and a deal a restart cuts short kept nothing. Each deal logs what every step
+  took (`[pour] dealt the mix in … ms: spares …, look …`), to find what makes it slow before
+  changing anything.
+- **Delete** on every pour, the card's and the Pours page's (2026-12-17), asked once in place:
+  testing in production leaves pours nobody wants. It forgets the pour and nothing it poured.
 
 **An evening's worth, kept.** Thirty videos for each person and room: five lenses of six,
 drawn from a pool (`POUR_POOL`, `POUR_LENSES`, `POUR_SHARE`), or one idea for the whole evening.

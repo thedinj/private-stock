@@ -22,7 +22,7 @@ import { getActiveDomain } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { MediaTile } from "@/components/MediaTile";
 import { PlaylistCard } from "@/components/playlist/PlaylistCard";
-import { PourCard } from "@/components/library/PourCard";
+import { PourCard, pollWhilePouring } from "@/components/library/PourCard";
 import { pictureAspect, shelfTiles } from "@/lib/arrangement";
 import { GRID_GAP } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
@@ -411,6 +411,7 @@ export const LibraryRoom: React.FC = () => {
         queryKey: queryKeys.pour.of(null),
         queryFn: () => api<PourResponse>("/api/pour"),
         staleTime: 60_000,
+        refetchInterval: pollWhilePouring,
     });
 
     const { data: libraries } = useLibraries();

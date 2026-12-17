@@ -41,6 +41,12 @@ export const list = (userId: string, domain: string): PourRow[] =>
         )
         .all(userId, domain) as PourRow[];
 
+/** Forgets one of this viewer's pours in this room. Whether there was one. */
+export const remove = (id: string, userId: string, domain: string): boolean =>
+    db
+        .prepare(`DELETE FROM "Pour" WHERE "id" = ? AND "userId" = ? AND "domain" = ?`)
+        .run(id, userId, domain).changes > 0;
+
 /** Forgets all but the newest `keep` in this room. */
 export const prune = (userId: string, domain: string, keep: number): void => {
     db.prepare(

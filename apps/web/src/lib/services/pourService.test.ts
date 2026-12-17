@@ -4,7 +4,8 @@ import { POUR_SIZE } from "@private-stock/core";
 
 vi.mock("@private-stock/db", () => ({}));
 
-const { compose, dealtBefore, eveningIn, pourSeed, shuffle } = await import("./pourService");
+const { compose, dealtBefore, eveningIn, pourSeed, shuffle, singleFlight } =
+    await import("./pourService");
 
 const ids = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`);
@@ -161,5 +162,49 @@ describe("the pour (§14j)", () => {
         // Two in the morning in New York: still the tenth's evening. Five is the next.
         expect(eveningIn("America/New_York", at)).toBe("2026-12-10");
         expect(eveningIn("America/New_York", new Date("2026-12-11T10:00:00Z"))).toBe("2026-12-11");
+    });
+});
+
+describe("one pour dealt at a time", () => {
+    it("answers a second ask while one is running with the same deal", async () => {
+        const flights = new Map<string, Promise<string>>();
+        let release = (_id: string) => {};
+        const run = vi.fn(() => new Promise<string>((resolve) => (release = resolve)));
+
+        const first = singleFlight(flights, "me:cellar", run);
+        const second = singleFlight(flights, "me:cellar", run);
+
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(flights.has("me:cellar")).toBe(true);
+
+        release("pour-1");
+
+        expect(await first).toBe("pour-1");
+        expect(await second).toBe("pour-1");
+        expect(flights.has("me:cellar")).toBe(false);
+    });
+
+    it("deals for another viewer or room apart, and again once the last has landed", async () => {
+        const flights = new Map<string, Promise<string>>();
+        const run = vi.fn(async () => "pour");
+
+        await Promise.all([
+            singleFlight(flights, "me:cellar", run),
+            singleFlight(flights, "me:games", run),
+        ]);
+        await singleFlight(flights, "me:cellar", run);
+
+        expect(run).toHaveBeenCalledTimes(3);
+    });
+
+    it("frees the room when a deal fails", async () => {
+        const flights = new Map<string, Promise<string>>();
+
+        await expect(
+            singleFlight(flights, "me:cellar", async () => {
+                throw new Error("nothing left");
+            })
+        ).rejects.toThrow("nothing left");
+        expect(flights.size).toBe(0);
     });
 });

@@ -135,5 +135,7 @@ export const pourResponseSchema = z.object({
     pour: pourSchema.nullable(),
     /** Every pour still kept, newest first. */
     pours: z.array(pourStopSchema),
+    /** One is being dealt for this viewer here now: it lands in a while, and asking again waits for it. */
+    pouring: z.boolean(),
 });
 export type PourResponse = z.infer<typeof pourResponseSchema>;
