@@ -164,13 +164,18 @@ export interface Pairing {
  * Pairings (§14j "A pairing"): a performer with at least two loved videos, and another performer
  * who shares at least two videos with them and of whose own this viewer has opened at most one.
  * Not loved themselves -- the point is somebody barely seen.
+ *
+ * Every step `MATERIALIZED`, and driven from the loved performers' videos: written as one join of
+ * `tagged` with itself, SQLite planned `tagged` inline and redid it inside the loop, and the query
+ * took 85 seconds of an 86-second pour on the NAS (2026-12-17). Built once, the self-join finds its
+ * partners by an automatic index on the video: 50 ms on a copy of the same data, same pairings.
  */
 export const pairings = (userId: string, rootIds: string[]): Pairing[] => {
     if (rootIds.length === 0) return [];
 
     return db
         .prepare(
-            `WITH "tagged" AS (
+            `WITH "tagged" AS MATERIALIZED (
                 SELECT mt."tagId", m."id" AS "mediaId", ${LOVED} AS "loved",
                        um."lastViewedAt" IS NOT NULL AS "opened"
                   FROM "MediaTag" mt
@@ -179,15 +184,22 @@ export const pairings = (userId: string, rootIds: string[]): Pairing[] => {
                   LEFT JOIN "UserMedia" um ON um."mediaId" = m."id" AND um."userId" = :userId
                  WHERE (mt."userId" IS NULL OR mt."userId" = :userId) AND um."hidden" IS NULL
             ),
-            "byTag" AS (
+            "byTag" AS MATERIALIZED (
                 SELECT "tagId", sum("loved") AS "loved", sum("opened") AS "opened"
                   FROM "tagged" GROUP BY "tagId"
+            ),
+            "lovedOn" AS MATERIALIZED (
+                SELECT t."tagId", t."mediaId"
+                  FROM "tagged" t
+                  JOIN "byTag" la ON la."tagId" = t."tagId" AND la."loved" >= 2
+            ),
+            "seldom" AS MATERIALIZED (
+                SELECT "tagId" FROM "byTag" WHERE "loved" < 2 AND "opened" <= 1
             )
             SELECT a."tagId" AS "lovedId", b."tagId" AS "coStarId"
-              FROM "tagged" a
+              FROM "lovedOn" a
               JOIN "tagged" b ON b."mediaId" = a."mediaId" AND b."tagId" <> a."tagId"
-              JOIN "byTag" la ON la."tagId" = a."tagId" AND la."loved" >= 2
-              JOIN "byTag" lb ON lb."tagId" = b."tagId" AND lb."loved" < 2 AND lb."opened" <= 1
+             WHERE b."tagId" IN (SELECT "tagId" FROM "seldom")
              GROUP BY a."tagId", b."tagId"
             HAVING count(*) >= 2
              ORDER BY a."tagId", b."tagId"`

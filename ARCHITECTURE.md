@@ -12722,7 +12722,9 @@ a button deals it, so nothing is read or stored until somebody asks.
   only Pour another deals beside it. The running deals are held in the web process's memory: one
   process deals, and a deal a restart cuts short kept nothing. Each deal logs what every step
   took (`[pour] dealt the mix in … ms: spares …, look …`), to find what makes it slow before
-  changing anything.
+  changing anything. The first two said it: the pairing lens took 85 of a pour's 86 seconds,
+  its query re-deriving every performer's videos inside a self-join; built once, 50 ms on a copy
+  of the same data. The rest ran in under 3.5 s each, the look and the drift slowest.
 - **Delete** on every pour, the card's and the Pours page's (2026-12-17), asked once in place:
   testing in production leaves pours nobody wants. It forgets the pour and nothing it poured.
 
