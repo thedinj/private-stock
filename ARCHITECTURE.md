@@ -1452,7 +1452,18 @@ exist, so these sat in the readings unused. New names proposes them.
   are one letter apart and two people, so a handle one letter from a name says so ("a different
   name, or a misreading of theirs") and is still proposed.
 - **What is known is left out.** A handle any name or alias of the room already says is
-  matching's to offer in To tag, and a string with an accepted pair is somebody's already.
+  matching's to offer in To tag, and a string with an accepted pair is somebody's already. "Says"
+  is judged three ways, because the first week showed handles of known people waiting (2026-12-17):
+  matched as read; matched squashed, since a handle's separators are not a name's (`yui_woo` is
+  Yuiwoo); and folded, so a handle equal to a name once look-alike glyphs are discounted is that
+  name whichever of the two was misread (the tag `ellalowe1` was coined from `ellalowel` read
+  wrong). A handle that runs on past a name (`jillkassidyy`) is matched as containing it: the
+  matcher had let the same tag's one-edit-away reading of the whole word hide that, which also
+  offered such strings in To tag as misreadings and would have "corrected" `coconeyx` to Coconey.
+- **Already tagged waits apart.** A handle whose every item carries the tag it would go to tags
+  nothing when added -- it only gives an alias for items read later. It was more than half of
+  Waiting (128 of 223), and adding one read as "tag 7" while tagging none, so these have their
+  own list, and the add button does not claim to tag anything there.
 - **Where it goes, then its names** (mockup round one, option B). A new performer, a new source,
   or one that exists -- defaulting to the performer on at least half of its items, since the
   items already say who it is. A name split from the handle (`Luna Corvid`, only where the
@@ -1461,11 +1472,18 @@ exist, so these sat in the readings unused. New names proposes them.
   kept as an alias; a new name that is already somebody's offers "Add to it instead".
 - **Adding is one batch.** Every item that shows the handle (or a corrected misreading) is tagged
   as one undoable batch, and the strings' pairs are accepted with it, so it is also under Rules.
-- **Every decision can be left.** Waiting, Later (with an optional note, and "+N since" when it is
-  read on more items -- it does not come back by itself), Not a name, and Added. Later and Not a
-  name are brought back; Added is undone, which withdraws the batch (tags and corrections), the
+- **Every decision can be left.** Waiting, Already tagged, Later (with an optional note, and "+N
+  since" when it is read on more items -- it does not come back by itself), Skipped, and Added.
+  Later and Skipped are brought back; Added is undone, which withdraws the batch (tags and corrections), the
   pairs it made, the aliases it gave and a rename, and deletes the tag if adding coined it and
   nothing else carries it. There is no "never".
+- **Skip, not "Not a name".** `piper` is a name, and no use as a tag. The list was renamed for
+  that; the stored state is still `notName`.
+- **Look before deciding.** Each row searches the web for the handle in a new tab, and opens the
+  library on every item whose text read on screen holds the handle or one of its misreadings --
+  what adding it would tag. That is the library's `onScreen` filter: squashed terms,
+  comma-separated, matched against the readings with their separators taken out, one pass over
+  `MediaText`. Clips and captures cannot answer it and are left out, as for `mentions`.
 - **Keyed by the name, not the detector.** A decision (`NameProposal`) is the room and the name
   squashed; `evidence` records what proposed it. A second detector -- names read without a URL,
   if one is ever found that does not drown in junk -- proposes into the same lists, and a name

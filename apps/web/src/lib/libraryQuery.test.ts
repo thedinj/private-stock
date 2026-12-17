@@ -71,7 +71,7 @@ describe("parseView", () => {
         const parsed = parseView(
             new URLSearchParams(
                 "search=rain&kind=video&sort=title&tags=a,b&favorite=1&unrated=1" +
-                    "&watched=no&reviewedFor=p1&notReviewedFor=p2&playback=blocked&minRating=3&view=gallery&notTags=c&mentions=e&lookText=neon" +
+                    "&watched=no&reviewedFor=p1&notReviewedFor=p2&playback=blocked&minRating=3&view=gallery&notTags=c&mentions=e&onScreen=lunacorvid,lunac0rvid&lookText=neon" +
                     "&addedFrom=2026-10-03&capturedFrom=2025-10-01&capturedTo=2025-10-15" +
                     `&groups=${encodeURIComponent(
                         JSON.stringify([
@@ -94,6 +94,7 @@ describe("parseView", () => {
             lookText: "neon",
             like: "",
             mentions: "e",
+            onScreen: "lunacorvid,lunac0rvid",
             groups: [
                 {
                     match: "any",

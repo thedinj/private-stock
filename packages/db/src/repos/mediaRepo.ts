@@ -6,6 +6,7 @@ import {
     mediaKinds,
     isShuffle,
     naturalDirection,
+    onScreenTerms,
     PLAYBACK_RULES,
     searchTerms,
     rowidShuffleParams,
@@ -904,6 +905,28 @@ const groupSourceSql = (
  * `playbackFilter.test.ts` asks both about each.
  * The lists are fixed words, never input, so they are written into the statement as literals.
  */
+/**
+ * Items whose text read on screen holds any of the terms (`MediaQuery.onScreen`), squashed as the
+ * terms are: the separators a handle is written with -- space, `_`, `.`, `-` -- taken out of the
+ * stored reading. One pass over the readings rather than a probe per item; the readings are tens
+ * of thousands of short rows. No terms matches nothing: the filter asked a question.
+ */
+const onScreenSql = (terms: string[], params: Record<string, unknown>): string => {
+    if (terms.length === 0) {
+        return "1 = 0";
+    }
+
+    const squashed = `replace(replace(replace(replace(t."textNorm", ' ', ''), '_', ''), '.', ''), '-', '')`;
+
+    terms.forEach((term, i) => {
+        params[`onScreen${i}`] = term;
+    });
+
+    return `m."id" IN (SELECT t."mediaId" FROM "MediaText" t
+                        WHERE t."reviewState" IS NOT 'dismissed'
+                          AND (${terms.map((_, i) => `instr(${squashed}, :onScreen${i}) > 0`).join(" OR ")}))`;
+};
+
 const playbackBlockedSql = (): string => {
     const norm = (column: string) => `nullif(lower(trim(m."${column}")), '')`;
     const list = (values: Iterable<string>) =>
@@ -1126,6 +1149,10 @@ const buildFilters = (
 
     if (query.playback === "blocked") {
         where.push(playbackBlockedSql());
+    }
+
+    if (query.onScreen !== undefined) {
+        where.push(onScreenSql(onScreenTerms(query.onScreen), params));
     }
 
     /**

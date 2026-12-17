@@ -272,6 +272,7 @@ const whereFor = (kind: KindSql, query: LibraryQuery, scope: Scope): Builder | n
         query.reviewedFor?.length ||
         query.notReviewedFor?.length ||
         query.playback ||
+        query.onScreen ||
         query.animated ||
         (query.unusedOnly && kind.unused === null)
     ) {

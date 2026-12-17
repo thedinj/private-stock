@@ -30,7 +30,7 @@ import { defineView, enumField, textField, useUrlSearch, useUrlView } from "@/li
  *   (§5d "Tagging from a name, by itself"), and whose names would tag how many items.
  * - **Tagged for you** is everything either tagged by itself, in one list, for checking it.
  * - **New names** proposes performers and sources from handles read on screen that nobody answers
- *   to yet (§5d "New names"), in four lists -- Waiting, Later, Not a name, Added -- every one of
+ *   to yet (§5d "New names"), in five lists -- Waiting, Already tagged, Later, Skipped, Added -- every one of
  *   which can be left again.
  * - **Rules** is every OCR decision by its text, for withdrawing one.
  *

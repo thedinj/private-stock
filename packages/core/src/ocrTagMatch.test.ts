@@ -105,6 +105,12 @@ describe("matchTagNames", () => {
         expect(found("Jane Doe").map(([tagId]) => tagId)).not.toContain("janeOnly");
     });
 
+    it("reads a handle that runs on past a name as containing it, not as misreading it", () => {
+        // `valentinaa` is one edit from Valentina as a whole word too; that must not hide her.
+        expect(found("onlyfans.com/valentinaa")).toEqual([["valentina", "contains", "valentina"]]);
+        expect(found("janedoex")).toEqual([["jane", "contains", "janedoe"]]);
+    });
+
     it("still finds the shorter name where it stands alone", () => {
         expect(found("Jane")).toEqual([["janeOnly", "exact", "Jane"]]);
     });

@@ -162,6 +162,20 @@ export const parseLookFrame = (like: string): LookFrame => {
 export const watchedFilterSchema = z.enum(["yes", "no", "never", "started"]);
 export type WatchedFilter = z.infer<typeof watchedFilterSchema>;
 
+/** Most terms an `onScreen` filter asks about: a handle and its misreadings, not a list. */
+export const ON_SCREEN_MAX_TERMS = 10;
+
+/** An `onScreen` filter's terms, squashed: lower case, letters and digits, three or more. */
+export const onScreenTerms = (value: string): string[] =>
+    [
+        ...new Set(
+            value
+                .split(",")
+                .map((term) => term.toLowerCase().replace(/[^a-z0-9]/g, ""))
+                .filter((term) => term.length >= 3)
+        ),
+    ].slice(0, ON_SCREEN_MAX_TERMS);
+
 export const mediaQuerySchema = z.object({
     kind: mediaKindSchema.optional(),
     rootId: z.string().optional(),
@@ -201,6 +215,15 @@ export const mediaQuerySchema = z.object({
      * most like it, best first, whatever else narrows them.
      */
     lookText: z.string().trim().min(1).max(200).optional(),
+    /**
+     * Text read on screen (§5d "New names"): items any of whose readings, not dismissed, holds
+     * one of these, comma-separated -- `lunacorvid,lunac0rvid`, a handle and its misreadings.
+     *
+     * Squashed on both sides, letters and digits only, so `luna_corvid` and `Luna.Corvid` are
+     * the same term, and a handle is found however its separators were read. Not the search box,
+     * which finds what an item is called or tagged and has never seen the screen's text.
+     */
+    onScreen: z.string().trim().min(1).max(400).optional(),
     /**
      * A look given as a moment of an item: "more like this" (§5e "Search runs in two passes").
      *

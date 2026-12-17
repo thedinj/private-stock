@@ -6,11 +6,15 @@ import { tagNameSchema } from "./tags.js";
 /**
  * New names (§5d "New names"): the lists, a proposal as the screen shows it, and the decisions.
  *
- * Every decision can be taken back, so there is no list a proposal cannot leave: Later and Not a
- * name are brought back to Waiting, and an Added one is undone from Added.
+ * Every decision can be taken back, so there is no list a proposal cannot leave: Later and Skipped
+ * are brought back to Waiting, and an Added one is undone from Added. Already tagged is Waiting's
+ * other half rather than a decision: nobody decided them, and adding one would tag nothing.
+ *
+ * Skipped is stored as `notName`, its first name: a handle can be a name and still no use as a
+ * tag -- `piper` -- and the list said otherwise.
  */
 
-export const nameProposalLists = ["waiting", "later", "notName", "added"] as const;
+export const nameProposalLists = ["waiting", "tagged", "later", "notName", "added"] as const;
 export const nameProposalListSchema = z.enum(nameProposalLists);
 export type NameProposalList = z.infer<typeof nameProposalListSchema>;
 
@@ -65,6 +69,7 @@ export const nameProposalPageSchema = z.object({
     next: z.number().int().nullable(),
     counts: z.object({
         waiting: z.number().int(),
+        tagged: z.number().int(),
         later: z.number().int(),
         notName: z.number().int(),
         added: z.number().int(),

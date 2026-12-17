@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { buildTagMatcher } from "./ocrTagMatch";
 import {
+    alreadyTagged,
     correctHandle,
     groupHandles,
+    handleKnown,
     handleOf,
     likelyTag,
     proposalNames,
@@ -152,5 +155,52 @@ describe("correctHandle", () => {
         expect(correctHandle("Fansly.com/lunac0rvid", "lunac0rvid", "lunacorvid")).toBe(
             "Fansly.com/lunacorvid"
         );
+    });
+});
+
+describe("handleKnown", () => {
+    const matcher = buildTagMatcher([
+        { tagId: "yui", name: "Yuiwoo" },
+        { tagId: "ella", name: "ellalowe1" },
+        { tagId: "jill", name: "Jill Kassidy" },
+        { tagId: "lyra", name: "Lyra Fae" },
+        { tagId: "away", name: "Coconey" },
+    ]);
+    const known = (handle: string) =>
+        handleKnown(
+            handle,
+            matcher,
+            (tagId) => tagId !== "away",
+            (tagId) => tagId
+        );
+
+    it("knows a handle whose separators a glued name does not have", () => {
+        expect(known("yui_woo")).toEqual({ known: true });
+    });
+
+    it("knows a handle that runs on past a name", () => {
+        expect(known("jillkassidyy")).toEqual({ known: true });
+    });
+
+    it("knows a handle a name was coined from misread, the other way round", () => {
+        expect(known("ellalowel")).toEqual({ known: true });
+    });
+
+    it("offers a name one letter away as near, not known", () => {
+        expect(known("pyrafae")).toEqual({ known: false, near: [{ tagId: "lyra", name: "lyra" }] });
+    });
+
+    it("leaves out names of another room", () => {
+        expect(known("coconeyx")).toEqual({ known: false, near: [] });
+    });
+});
+
+describe("alreadyTagged", () => {
+    const tag = { tagId: "a", name: "A", kind: "performer" };
+
+    it("is a proposal whose every item carries where it would go", () => {
+        expect(alreadyTagged({ itemCount: 7, coTags: [{ ...tag, itemCount: 7 }] })).toBe(true);
+        expect(alreadyTagged({ itemCount: 7, coTags: [{ ...tag, itemCount: 6 }] })).toBe(false);
+        expect(alreadyTagged({ itemCount: 7, coTags: [] })).toBe(false);
     });
 });

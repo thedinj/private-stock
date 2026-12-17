@@ -194,6 +194,14 @@ export const activeFilters = (
         }
     }
 
+    if (view.onScreen) {
+        filters.push({
+            id: "onScreen",
+            label: `On screen: ${view.onScreen.split(",").join(" or ")}`,
+            clear: (current) => ({ ...current, onScreen: null, page: 0 }),
+        });
+    }
+
     if (view.playback) {
         filters.push({
             id: "playback",

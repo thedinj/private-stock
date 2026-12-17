@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -2091,5 +2093,37 @@ describe("retitleAfterMove", () => {
         const item = addItem(3, { title: "Same", durationMs: 1000, size: 1 });
 
         expect(mediaRepo.retitleAfterMove(item, "Same", "Same")).toBe(false);
+    });
+});
+
+describe("text read on screen", () => {
+    const read = (mediaId: string, text: string, reviewState: string | null = null): void => {
+        sharedDb
+            .prepare(
+                `INSERT INTO "MediaText" ("id", "mediaId", "text", "textNorm", "confidence",
+                                          "occurrences", "stability", "reviewState")
+                 VALUES (?, ?, ?, ?, 0.9, 1, 1, ?)`
+            )
+            .run(randomUUID(), mediaId, text, text.toLowerCase(), reviewState);
+    };
+    const titles = (onScreen: string): string[] =>
+        mediaRepo
+            .listMedia({ ...baseQuery, sort: "title", direction: "asc", onScreen }, USER, [ROOT])
+            .rows.map((row) => row.title);
+
+    it("finds a handle however its separators were read, and its misreadings", () => {
+        read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "OnlyFans.com/Luna_Corvid");
+        read(addItem(2, { title: "B", durationMs: 1, size: 1 }), "fansly.com/lunac0rvid");
+        read(addItem(3, { title: "C", durationMs: 1, size: 1 }), "onlyfans.com/somebody");
+        read(addItem(4, { title: "D", durationMs: 1, size: 1 }), "lunacorvid", "dismissed");
+
+        expect(titles("lunacorvid")).toEqual(["A"]);
+        expect(titles("lunacorvid,lunac0rvid")).toEqual(["A", "B"]);
+    });
+
+    it("matches nothing when no term is long enough to ask about", () => {
+        read(addItem(1, { title: "A", durationMs: 1, size: 1 }), "x.com/ab");
+
+        expect(titles("ab")).toEqual([]);
     });
 });

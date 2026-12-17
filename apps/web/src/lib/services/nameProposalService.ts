@@ -4,8 +4,9 @@ import {
     NotFoundError,
     correctHandle,
     groupHandles,
+    alreadyTagged,
+    handleKnown,
     likelyTag,
-    matchTagNames,
     normalizeName,
     normalizeText,
     proposalNames,
@@ -62,21 +63,8 @@ const proposalsFor = (auth: AuthContext): HandleProposal[] => {
         return names.get(tagId)!;
     };
 
-    const known = (handle: string): HandleKnown => {
-        const matches = matchTagNames(handle, matcher).filter((match) => inRoom.has(match.tagId));
-
-        if (matches.some((match) => match.kind !== "near")) {
-            return { known: true };
-        }
-
-        return {
-            known: false,
-            near: [...new Set(matches.map((match) => match.tagId))].map((tagId) => ({
-                tagId,
-                name: nameOf(tagId),
-            })),
-        };
-    };
+    const known = (handle: string): HandleKnown =>
+        handleKnown(handle, matcher, (tagId) => inRoom.has(tagId), nameOf);
 
     const tags = nameProposalRepo.tagsOnFindings(auth.accessibleRootIds, room);
 
@@ -122,7 +110,10 @@ const toRow = (
     };
 };
 
-/** One list, a page at a time. Waiting is the proposals nobody decided, most items first. */
+/**
+ * One list, a page at a time. Waiting is the proposals nobody decided that would tag something,
+ * most items first; Already tagged the ones whose items all carry where they would go.
+ */
 export const listProposals = (query: NameProposalQuery, auth: AuthContext): NameProposalPage => {
     requireAdmin(auth);
 
@@ -130,11 +121,13 @@ export const listProposals = (query: NameProposalQuery, auth: AuthContext): Name
     const decisions = nameProposalRepo.listDecisions(roomOf(auth));
     const decided = new Map(decisions.map((decision) => [decision.nameKey, decision]));
     const byKey = new Map(proposals.map((proposal) => [proposal.key, proposal]));
-    const waiting = proposals.filter((proposal) => !proposal.known && !decided.has(proposal.key));
+    const undecided = proposals.filter((proposal) => !proposal.known && !decided.has(proposal.key));
+    const waiting = undecided.filter((proposal) => !alreadyTagged(proposal));
+    const tagged = undecided.filter((proposal) => alreadyTagged(proposal));
 
     const keys =
-        query.list === "waiting"
-            ? waiting.map((proposal) => proposal.key)
+        query.list === "waiting" || query.list === "tagged"
+            ? (query.list === "waiting" ? waiting : tagged).map((proposal) => proposal.key)
             : decisions
                   .filter((decision) => decision.state === query.list)
                   .map((decision) => decision.nameKey);
@@ -146,6 +139,7 @@ export const listProposals = (query: NameProposalQuery, auth: AuthContext): Name
         next: end < keys.length ? end : null,
         counts: {
             waiting: waiting.length,
+            tagged: tagged.length,
             later: decisions.filter((decision) => decision.state === "later").length,
             notName: decisions.filter((decision) => decision.state === "notName").length,
             added: decisions.filter((decision) => decision.state === "added").length,

@@ -1,4 +1,5 @@
 import { foldForComparison } from "./ocr.js";
+import { matchTagNames, type TagMatcher } from "./ocrTagMatch.js";
 
 /**
  * New names (§5d "New names"): people and studios proposed from what is read on screen, before
@@ -117,6 +118,47 @@ export type HandleKnown =
     | { known: true }
     /** Nobody, but these names are one misread letter away. */
     | { known: false; near: Array<{ tagId: string; name: string }> };
+
+/**
+ * What the room's vocabulary knows of a handle: a name or alias that says it, or the names one
+ * misread letter away.
+ *
+ * Matched as read, and squashed too, since a handle's separators are not a name's: `yui_woo` is
+ * Yuiwoo and `suck-a-saurus` is Suckasaurus, though matching the reading word by word sees two
+ * and three words. And a handle that folds onto a name -- equal once the glyphs recognition
+ * confuses are discounted -- is that name, whichever of the two was misread: the tag `ellalowe1`
+ * was coined from `ellalowel` read wrong, and proposing the handle again as somebody new is
+ * proposing her twice.
+ */
+export const handleKnown = (
+    handle: string,
+    matcher: TagMatcher,
+    inRoom: (tagId: string) => boolean,
+    nameOf: (tagId: string) => string
+): HandleKnown => {
+    const squashed = handleKey(handle);
+    const folded = foldForComparison(squashed).replace(/ /g, "");
+
+    if ((matcher.folded.get(folded) ?? []).some(inRoom)) {
+        return { known: true };
+    }
+
+    const matches = [handle, squashed]
+        .flatMap((text) => matchTagNames(text, matcher))
+        .filter((match) => inRoom(match.tagId));
+
+    if (matches.some((match) => match.kind !== "near")) {
+        return { known: true };
+    }
+
+    return {
+        known: false,
+        near: [...new Set(matches.map((match) => match.tagId))].map((tagId) => ({
+            tagId,
+            name: nameOf(tagId),
+        })),
+    };
+};
 
 export interface ProposalTag {
     tagId: string;
@@ -296,6 +338,14 @@ export const likelyTag = (
         ? top
         : null;
 };
+
+/**
+ * Whether adding a proposal would tag nothing: every item it is read on carries the performer or
+ * source it would go to already. Adding it then gives that tag an alias and no items, which is
+ * worth something only for items not read yet, so it waits apart from the ones that tag.
+ */
+export const alreadyTagged = (proposal: Pick<HandleProposal, "coTags" | "itemCount">): boolean =>
+    likelyTag(proposal)?.itemCount === proposal.itemCount;
 
 /** The reading with the misread handle replaced by the handle, for correcting it on accept. */
 export const correctHandle = (text: string, misread: string, handle: string): string => {

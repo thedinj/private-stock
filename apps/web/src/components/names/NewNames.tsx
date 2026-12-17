@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
     Alert,
+    Anchor,
     Badge,
     Button,
     Checkbox,
@@ -26,6 +27,7 @@ import {
     useUndoNameProposal,
 } from "@/lib/api/nameProposals";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
+import { onScreenHref } from "@/lib/libraryQuery";
 
 /**
  * New names (§5d "New names"): handles read on screen -- `onlyfans.com/lunacorvid` -- that no
@@ -34,8 +36,9 @@ import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
  * Each row says where the name goes first -- a new performer, a new source, or one that exists,
  * defaulting to the performer most of its items already carry -- then its names: a primary, and
  * every other spelling as an alias, on unless turned off. Adding tags every item that shows it as
- * one batch and makes its strings rules. Every list can be left: Later and Not a name are brought
- * back, and Added is undone.
+ * one batch and makes its strings rules. Every list can be left: Later and Skipped are brought
+ * back, and Added is undone. Already tagged holds the undecided ones whose items all carry where
+ * they would go: adding one gives an alias and tags nothing.
  */
 
 const errorText = (error: unknown): string =>
@@ -67,10 +70,39 @@ const Thumb: React.FC<{ row: NameProposal }> = ({ row }) => {
     );
 };
 
+const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Where a row's handle is, and two ways to look into it: the web, in a new tab, and the items
+ * themselves -- the library filtered to what reads the handle or a misreading of it, which is
+ * what adding it would tag.
+ */
 const Seen: React.FC<{ row: NameProposal }> = ({ row }) => (
-    <Text size="sm" c="dimmed">
-        {[...row.domains, plural(row.itemCount, "item", "items")].join(" · ")}
-    </Text>
+    <Group gap="xs" wrap="wrap">
+        <Text size="sm" c="dimmed">
+            {[...row.domains, plural(row.itemCount, "item", "items")].join(" · ")}
+        </Text>
+        {row.itemCount > 0 && (
+            <Anchor
+                size="sm"
+                href={onScreenHref([
+                    row.key,
+                    ...row.misreadings.map((misread) => squash(misread.text)),
+                ])}
+                target="_blank"
+            >
+                See the items ↗
+            </Anchor>
+        )}
+        <Anchor
+            size="sm"
+            href={`https://www.google.com/search?q=${encodeURIComponent(`"${row.handle}"`)}`}
+            target="_blank"
+            rel="noreferrer noopener"
+        >
+            Search the web ↗
+        </Anchor>
+    </Group>
 );
 
 /** Search for a performer or source that exists, to add the name to. */
@@ -157,9 +189,15 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
         : undefined;
 
     const busy = add.isPending || decide.isPending;
+    // Going where every item is already: it gives names and tags nothing, so it does not say so.
+    const tagsNone =
+        existing !== null &&
+        row.likely?.tagId === existing.tagId &&
+        row.coTags[0]?.itemCount === row.itemCount;
+    const tagging = tagsNone ? "" : `, tag ${row.itemCount}`;
     const label = existing
-        ? `${renaming ? `Rename ${existing.name} to “${primary.trim()}”, ` : `Add ${plural(chosen.length, "alias", "aliases")} to ${existing.name}, `}tag ${row.itemCount}`
-        : `Create ${kindWord} “${primary.trim()}”, tag ${row.itemCount}`;
+        ? `${renaming ? `Rename ${existing.name} to “${primary.trim()}”` : `Add ${plural(chosen.length, "alias", "aliases")} to ${existing.name}`}${tagging}`
+        : `Create ${kindWord} “${primary.trim()}”${tagging}`;
 
     const onError = (cause: unknown) => setError(errorText(cause));
 
@@ -421,7 +459,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                                 decide.mutate({ key: row.key, state: "notName" }, { onError })
                             }
                         >
-                            Not a name
+                            Skip
                         </Button>
                     </Group>
                 ) : (
@@ -497,7 +535,7 @@ const DecidedRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                 )}
                 {!added && (
                     <Text size="sm" c="dimmed">
-                        {decision.state === "later" ? "Moved to Later" : "Marked not a name"} on{" "}
+                        {decision.state === "later" ? "Moved to Later" : "Skipped"} on{" "}
                         {dateOf(decision.decidedAt)}.
                     </Text>
                 )}
@@ -536,8 +574,9 @@ const DecidedRow: React.FC<{ row: NameProposal }> = ({ row }) => {
 
 const EMPTY: Record<NameProposalList, string> = {
     waiting: "No new names waiting. A handle read on two items or more appears here.",
+    tagged: "Nothing here: every handle waiting would tag something.",
     later: "Nothing put off for later.",
-    notName: "Nothing marked not a name.",
+    notName: "Nothing skipped.",
     added: "No names added from here yet.",
 };
 
@@ -559,12 +598,20 @@ export const NewNames: React.FC<{
                 onChange={(value) => onList(value as NameProposalList)}
                 data={[
                     { value: "waiting", label: counted("Waiting", counts?.waiting) },
+                    { value: "tagged", label: counted("Already tagged", counts?.tagged) },
                     { value: "later", label: counted("Later", counts?.later) },
-                    { value: "notName", label: counted("Not a name", counts?.notName) },
+                    { value: "notName", label: counted("Skipped", counts?.notName) },
                     { value: "added", label: counted("Added", counts?.added) },
                 ]}
                 style={{ alignSelf: "flex-start" }}
             />
+            {list === "tagged" && (
+                <Text size="sm" c="dimmed">
+                    Every item these are read on already carries the performer or source they would
+                    go to. Adding one gives it a name to answer to for items read later, and tags
+                    nothing now.
+                </Text>
+            )}
             {proposals.isError && (
                 <Alert color="oxblood" variant="light">
                     {errorText(proposals.error)}
@@ -577,7 +624,7 @@ export const NewNames: React.FC<{
             )}
             <div>
                 {rows.map((row) =>
-                    list === "waiting" ? (
+                    list === "waiting" || list === "tagged" ? (
                         <WaitingRow key={row.key} row={row} />
                     ) : (
                         <DecidedRow key={row.key} row={row} />

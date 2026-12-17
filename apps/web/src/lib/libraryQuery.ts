@@ -107,6 +107,11 @@ export interface LibraryView {
      */
     mentions: string | null;
     /**
+     * Text read on screen, squashed terms comma-separated -- a handle and its misreadings -- or
+     * null (§5d "New names": "See the items").
+     */
+    onScreen: string | null;
+    /**
      * Any, all or none of a list of rules (§14e). The facet sections' "any of" mode and
      * Favourites chip are groups with `facet` set; the Advanced editor's have none. Read and
      * written through `tagLogic.ts`, which keeps the two from treading on each other.
@@ -351,6 +356,7 @@ export const DEFAULT_VIEW: LibraryView = {
     lookText: "",
     like: "",
     mentions: null,
+    onScreen: null,
     groups: [],
     favorite: false,
     unrated: false,
@@ -439,6 +445,7 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         lookText: params.get("like") ? "" : (params.get("lookText") ?? "").trim().slice(0, 200),
         like: LIKE_PARAM.safeParse(params.get("like")).data ?? "",
         mentions: params.get("mentions") || null,
+        onScreen: params.get("onScreen") || null,
         groups: parseGroups(params.get("groups")),
         favorite: params.get("favorite") === "1",
         unrated: params.get("unrated") === "1",
@@ -526,6 +533,7 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     if (view.lookText) params.set("lookText", view.lookText);
     if (view.like) params.set("like", view.like);
     if (view.mentions) params.set("mentions", view.mentions);
+    if (view.onScreen) params.set("onScreen", view.onScreen);
     if (view.groups.length > 0) params.set("groups", JSON.stringify(view.groups));
     if (view.favorite) params.set("favorite", "1");
     if (view.unrated) params.set("unrated", "1");
@@ -696,6 +704,7 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.tags.length > 0 ||
     view.notTags.length > 0 ||
     view.mentions !== null ||
+    view.onScreen !== null ||
     view.groups.length > 0 ||
     view.favorite ||
     view.unrated ||
@@ -846,6 +855,7 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     lookText: "",
     like: "",
     mentions: null,
+    onScreen: null,
     groups: [],
     favorite: false,
     unrated: false,
@@ -1025,6 +1035,7 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     if (query.tags && query.tags.length > 0) params.set("tags", query.tags.join(","));
     if (query.notTags && query.notTags.length > 0) params.set("notTags", query.notTags.join(","));
     if (query.mentions) params.set("mentions", query.mentions);
+    if (query.onScreen) params.set("onScreen", query.onScreen);
     if (query.groups && query.groups.length > 0) {
         params.set("groups", JSON.stringify(query.groups));
     }
@@ -1110,6 +1121,7 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         tags: parsed.tags,
         notTags: parsed.notTags,
         mentions: parsed.mentions,
+        onScreen: parsed.onScreen,
         groups: parsed.groups,
         favorite: parsed.favorite,
         unrated: parsed.unrated,
@@ -1187,6 +1199,13 @@ export const savedFilterHref = (filter: { id: string; query: SavedQuery | null }
  */
 export const untaggedMentionsHref = (tagId: string, kind: LibraryKind = "video"): string =>
     `/?${viewToParams({ ...DEFAULT_VIEW, kind, mode: "grid", mentions: tagId, notTags: [tagId] })}`;
+
+/**
+ * The library, showing every item -- videos and photos -- whose text read on screen holds any of
+ * the terms: a handle and its misreadings, from New names (§5d), to see what adding it would tag.
+ */
+export const onScreenHref = (terms: string[]): string =>
+    `/?${viewToParams({ ...DEFAULT_VIEW, kind: "all", mode: "grid", onScreen: terms.join(",") })}`;
 
 /** Where one review pass stands in the view's filter: reviewed for it, not yet, or neither. */
 export type ReviewFilterState = "yes" | "no" | null;
