@@ -146,7 +146,12 @@ const work = async (config: HelperConfig, deadline: Date): Promise<void> => {
         engine?.close();
     }
 
-    log(`done: ${read} items read`);
+    // Said apart, because "done" alone read as "nothing left" when it was the clock that stopped it.
+    log(
+        Date.now() >= deadline.getTime()
+            ? `out of time: ${read} items read; the rest wait for the next run`
+            : `finished: ${read} items read`
+    );
 };
 
 main().catch((error: unknown) => {

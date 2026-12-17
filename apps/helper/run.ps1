@@ -26,7 +26,7 @@ try {
     pnpm --filter @private-stock/core build *>> $log
     $pnpmArgs = @("--filter", "@private-stock/helper", "start")
     if ($Minutes -gt 0) { $pnpmArgs += @("--", "--minutes", "$Minutes") }
-    pnpm @args *>&1 | Tee-Object -FilePath $log -Append
+    pnpm @pnpmArgs *>&1 | Tee-Object -FilePath $log -Append
 } finally {
     Pop-Location
 }
