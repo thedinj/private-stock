@@ -1466,6 +1466,37 @@ export function initializeDatabase(db: Database): void {
             "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
 
+        -- One person, two tags (§5f): the pairs of performers the detectors took for one person,
+        -- found after each references run and replaced whole. Stored only so the Review link can
+        -- say how many are waiting at the cost of a count of a dozen rows. "tagId" is the one the
+        -- evidence is about, "otherTagId" who they may be; "rank" the detectors' order.
+        CREATE TABLE IF NOT EXISTS "SamePersonPair" (
+            "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "otherTagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "kind" TEXT NOT NULL CHECK("kind" IN ('faces', 'noOwnFace', 'onePerson')),
+            "rank" INTEGER NOT NULL,
+            "similarity" REAL,
+            "items" INTEGER,
+            "outOf" INTEGER,
+            PRIMARY KEY ("tagId", "otherTagId")
+        ) WITHOUT ROWID;
+
+        -- What an administrator said of a pair (§5f "One person, two tags"): Later, or Different
+        -- people. Keyed by the pair whichever way round, so it holds whichever detector finds it
+        -- next. Waiting is having no row; Bring back deletes it. A merge or a deletion takes it
+        -- with the tag. "items": the evidence in items when it was put off, for "N more since".
+        CREATE TABLE IF NOT EXISTS "SamePersonDecision" (
+            "tagIdLow" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "tagIdHigh" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "state" TEXT NOT NULL CHECK("state" IN ('later', 'different')),
+            "items" INTEGER,
+            "decidedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "decidedAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK("tagIdLow" < "tagIdHigh"),
+            PRIMARY KEY ("tagIdLow", "tagIdHigh")
+        ) WITHOUT ROWID;
+
         -- What the references run must look at again (§5f "Only what changed"), kept by the
         -- triggers below whichever path made the change: 'item', an item whose faces were found
         -- again, deleted, confirmed, set aside or taken out of grouping; 'tag', a library

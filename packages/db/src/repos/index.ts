@@ -25,6 +25,7 @@ export * as mentionRepo from "./mentionRepo.js";
 export * as searchRepo from "./searchRepo.js";
 export * as mediaTextRepo from "./mediaTextRepo.js";
 export * as nameProposalRepo from "./nameProposalRepo.js";
+export * as samePersonRepo from "./samePersonRepo.js";
 export * as mediaAttributeRepo from "./mediaAttributeRepo.js";
 export * as ocrTrialRepo from "./ocrTrialRepo.js";
 export * as faceSearchRepo from "./faceSearchRepo.js";

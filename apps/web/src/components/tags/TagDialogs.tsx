@@ -179,15 +179,24 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     );
 };
 
-export const MergeTagDialog: React.FC<TagGoneProps> = ({
+interface MergeTagDialogProps extends TagGoneProps {
+    /**
+     * The tag to start on, where whoever opened it already knows: One person, two tags (§5f)
+     * opens it on the pair's other half. Read once, when the dialogue is mounted.
+     */
+    into?: { id: string; name: string };
+}
+
+export const MergeTagDialog: React.FC<MergeTagDialogProps> = ({
     tag,
     scope,
     opened,
     onClose,
     onDone,
     onGone,
+    into,
 }) => {
-    const [target, setTarget] = useState<string | null>(null);
+    const [target, setTarget] = useState<string | null>(into?.id ?? null);
     /**
      * On to begin with: a merge that forgets the folded name invites the duplicate straight
      * back, the next time somebody types it.
@@ -202,7 +211,7 @@ export const MergeTagDialog: React.FC<TagGoneProps> = ({
      * table's own endpoint already searches, pages and counts, so this is that hook with a
      * facet fixed rather than anything new.
      */
-    const [search, setSearch] = useState("");
+    const [search, setSearch] = useState(into?.name ?? "");
     const [debouncedSearch] = useDebouncedValue(search, 300);
 
     const targets = useVocabulary(
@@ -261,7 +270,10 @@ export const MergeTagDialog: React.FC<TagGoneProps> = ({
                         }))}
                     value={target}
                     onChange={setTarget}
-                    data-autofocus
+                    // Opened on a tag already chosen, the list would cover the alias box, and a
+                    // click on the chosen name would quietly clear it.
+                    allowDeselect={!into}
+                    data-autofocus={into ? undefined : true}
                 />
 
                 {/* The folded tag's own aliases come along regardless; this is only about

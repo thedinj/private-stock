@@ -63,6 +63,7 @@ const state = vi.hoisted(() => ({
     setting: {} as Record<string, unknown>,
     decided: [] as string[][],
     batches: [] as { assignments: unknown[]; source: string; userId: string }[],
+    samePersonWrites: [] as unknown[][],
 }));
 
 const only = <T extends Record<K, string>, K extends string>(
@@ -136,6 +137,11 @@ vi.mock("@private-stock/db", () => ({
         },
     },
     changeLogRepo: { recordMany: () => undefined },
+    // One person, two tags (§5f): no library of tags here, so only whether a run writes the pairs.
+    samePersonRepo: {
+        detectorInputs: () => ({ performers: [], tagged: [], people: [] }),
+        replacePairs: (pairs: unknown[]) => state.samePersonWrites.push(pairs),
+    },
     faceRepo: {
         takeStale: () => {
             const stale = state.stale;
@@ -247,6 +253,7 @@ beforeEach(() => {
     state.decided = [];
     state.decisions = [];
     state.batches = [];
+    state.samePersonWrites = [];
 });
 
 /** The people of an item, as the table holds them. */
@@ -262,6 +269,13 @@ const tables = () => ({
 });
 
 describe("face references", () => {
+    it("writes the pairs that may be one person once, and not again while they stand", async () => {
+        await runFaceAnchors();
+        await runFaceAnchors();
+
+        expect(state.samePersonWrites).toEqual([[]]);
+    });
+
     it("finds a performer's face from their tags alone, partners and all", async () => {
         // Jane (1) is in every item; each item has somebody else as well.
         item("a1", [1, 5]);

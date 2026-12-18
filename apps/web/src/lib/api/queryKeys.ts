@@ -2,6 +2,7 @@ import type {
     NameProposalList,
     PerformerPeopleQuery,
     ReviewMedia,
+    SamePersonList,
     SuggestionView,
 } from "@private-stock/core";
 
@@ -236,6 +237,16 @@ export const queryKeys = {
          * `tags` so a rename reaches it through `invalidateVocabulary`.
          */
         names: (tagIds: string) => ["tags", "names", tagIds],
+        /**
+         * One person, two tags (§5f): every list and the Review link's count. Under `tags` so a
+         * merge or a delete -- which takes the pair with the tag -- reaches them through
+         * `invalidateVocabulary`.
+         */
+        samePerson: () => ["tags", "samePerson"],
+        /** One list of them: Waiting, Later or Different. */
+        samePersonOf: (list: SamePersonList) => ["tags", "samePerson", "list", list],
+        /** How many wait, for the Review link. */
+        samePersonWaiting: () => ["tags", "samePerson", "waiting"],
         /**
          * Whether the names are still being matched against the library, asked by Find untagged
          * (§5d "Still matching"). Under `tags` so coining a name -- which queues the match --

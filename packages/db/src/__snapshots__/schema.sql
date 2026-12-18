@@ -992,6 +992,29 @@ CREATE TABLE "ReviewPass" (
             UNIQUE ("ownerId", "domain", "name")
         );
 
+CREATE TABLE "SamePersonDecision" (
+            "tagIdLow" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "tagIdHigh" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "state" TEXT NOT NULL CHECK("state" IN ('later', 'different')),
+            "items" INTEGER,
+            "decidedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "decidedAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK("tagIdLow" < "tagIdHigh"),
+            PRIMARY KEY ("tagIdLow", "tagIdHigh")
+        ) WITHOUT ROWID;
+
+CREATE TABLE "SamePersonPair" (
+            "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "otherTagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "kind" TEXT NOT NULL CHECK("kind" IN ('faces', 'noOwnFace', 'onePerson')),
+            "rank" INTEGER NOT NULL,
+            "similarity" REAL,
+            "items" INTEGER,
+            "outOf" INTEGER,
+            PRIMARY KEY ("tagId", "otherTagId")
+        ) WITHOUT ROWID;
+
 CREATE TABLE "SavedFilter" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "userId" TEXT NOT NULL,

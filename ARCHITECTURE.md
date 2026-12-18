@@ -3501,6 +3501,82 @@ lightbox, matched to performers' references — answered a different question:
   picture shown while it reads is that moment from the original. The results' cards name their
   files, and after a save the bar links to the performer's page.
 
+### One person, two tags
+
+**Built 2026-12-18** (Review › Same person?), from measurements on production. Sometimes one performer ends up with two tags. One
+name comes from a file name, the other from a caption, a handle or a hand. `nameNorm` and aliases
+(§5b) stop a respelling of a name the vocabulary already has. They cannot see `AlaineCheekz` beside
+`Alaine Cheeks`, a handle beside a stage name, or a stage name beside a real one. The cure exists:
+a merge that keeps the folded name as an alias. What is missing is anything that tells an
+administrator that a merge is needed. A split tag stays split until somebody happens to notice that
+two pages show one face.
+
+**Three detectors, because no single one finds them all.** Measured on a production snapshot
+(2026-12-18: 548 performer references, about 150,000 pairs in the same room), each found
+duplicates the other two could not see:
+
+1. **Two references alike.** The faces of the two references are close (`performerCentre`, §5f
+   "One face, one score"), and each is the other's nearest. This finds the pair that is never
+   tagged together. One pair scored 0.75, mutually nearest; the next was 0.54. The 0.45–0.50 band
+   holds about 35 pairs, which are lookalikes. A first line of **0.6, mutual nearest** asks about
+   one pair today.
+2. **No face of its own.** On a tag's items with people in them, no person is theirs: every one is
+   claimed by another tag on the item, either confirmed or settled by the tag at `TAG_SETTLES_LINE`.
+   One particular other tag claims a person on most of them. This finds the pair that is _usually_
+   tagged together, when the items also hold a co-star, so "one person on screen" fails. The typical
+   case is a performer tagged from file names that name both the handle and the stage name. A
+   **floor of 2 items, a share of at least half, and none of their own** found six pairs. Five were
+   plainly one person. The sixth (2 of 6) may be a couple's account, which is why it is a
+   question and not a rule.
+3. **Shared items with one person on screen.** Both tags are on at least two items, and each of
+   those items has a single legible person. This finds the pair where neither tag has a reference,
+   or neither face has been claimed. It found one pair the other two missed: 3 of the smaller tag's
+   5 items, one person on each.
+
+**Pairs on the same items with two people on screen are partners, not one person.** Most of the
+pairs with the most shared items are partners, with references that are far apart. Requiring "no
+face of its own" or "one person on screen" is what keeps them out. Plain overlap would fill the
+queue with them.
+
+**Names are not a detector, yet.** Name likeness would have found one of the eight (a handle
+that is the name plus digits). It would have found none of the cases that prompted this, where
+the names have nothing in common. It can be added once there is a case only it would catch.
+
+**Where it is asked.** Review › **Same person?**, for administrators only, because merging is
+theirs (§5b). It is shown in every room that reads faces. Each row is a pair: both performers side
+by side, each with their picture, name, aliases and item count, and the evidence in words. For
+example: "B's face is on 2 of A's 3 items with people in them, and every face on them is already
+somebody else's", or "Their faces are 0.75 alike, and each looks more like the other than like
+anybody else". At about ten rows a plain list is enough, in the detectors' order. There is no
+paging. If that ever stops being true, the lines are too low.
+
+- **Same person: merge into B** opens the vocabulary's own merge dialogue, already on B, with the
+  alias box ticked. The smaller tag is folded into the larger by default: fewer items move, and the
+  name most items already answer to is kept. **into A instead** opens it the other way. A merge
+  already carries faces and the chosen picture (§5f "Corrections stick", §6 "A tag's picture"), and
+  the pair goes with the folded tag.
+- **Different people** and **Later** move the pair to lists of their own, as New names' decisions
+  do (§5d), and **Bring back** moves it home from either. Nothing but the merge is one-way. A
+  decision is kept for the pair whichever way round it is found, and whichever detector finds it
+  next; Different people stays until somebody brings it back. A Later pair says how many more items
+  back it up since it was put off.
+
+**The Review link says how many wait.** "Counts nobody acts on" (§20) took the counts off Review,
+because each was a scan behind every page. This one is different: the queue grows quietly and only
+a merge clears it, so the count is the only thing that brings an administrator to it. It is
+affordable because **the pairs are stored**. The worker runs the detectors at the end of every
+references run (`faceAnchors`), where the references are already in memory, and writes the pairs to
+`SamePersonPair` only when they changed: about 0.1 s to read the tags and people and 0.3 s to
+compare on the production snapshot. The link reads a count of a dozen rows. Working the pairs out
+when the page is opened was the first plan; it would have put the detectors behind every page the
+count is on. The decisions are `SamePersonDecision`, keyed by the pair. Pairs are within one room,
+because `mergeTags` refuses two rooms.
+
+**Run on the production snapshot** (2026-12-18), the three detectors found seven pairs: one by
+faces, three with no face of their own, three by one person on screen. Two people whose shared items
+look like one person but whose references are far apart (under 0.3) were dropped, as the rule
+intends.
+
 ### What faces give back
 
 - **Performers on the untagged 88%**, which is the point.

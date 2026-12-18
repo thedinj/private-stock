@@ -18,6 +18,7 @@ import {
     NEW_PERSON_SCORE,
     NEW_PERSON_UNMATCHED,
     encodeFaceAnchors,
+    findSamePersonPairs,
     performerCentre,
     sharedFace,
     vectorSimilarity,
@@ -33,6 +34,7 @@ import {
     faceAutoTagRepo,
     faceDecisionRepo,
     faceRepo,
+    samePersonRepo,
     searchRepo,
     settingRepo,
     tagBatchRepo,
@@ -349,9 +351,13 @@ interface Kept {
 
 let kept: Kept | null = null;
 
+/** The pairs last written (§5f "One person, two tags"), so an unchanged set is not rewritten. */
+let lastSamePerson: string | null = null;
+
 /** Forget what runs keep, so the next does the whole library: after a failure, and for tests. */
 export const forgetFaceReferences = (): void => {
     kept = null;
+    lastSamePerson = null;
 };
 
 /** Which faces a person is, in any order: how a person gathered again keeps their row. */
@@ -692,6 +698,16 @@ const pass = async (): Promise<void> => {
 
     const anchors = [...state.anchors.values()];
 
+    // Performers who may be one person under two names (§5f "One person, two tags"). Every run,
+    // as the proposals are: a tag or a merge changes them without any face doing.
+    const samePerson = findSamePersonPairs({ ...samePersonRepo.detectorInputs(), anchors });
+    const samePersonKey = JSON.stringify(samePerson);
+
+    if (samePersonKey !== lastSamePerson) {
+        samePersonRepo.replacePairs(samePerson);
+        lastSamePerson = samePersonKey;
+    }
+
     console.log(
         `Face references, ${full ? "the whole library" : "what changed"}, ` +
             `${Date.now() - started} ms: ${regathered.size} item(s) gathered, ` +
@@ -699,7 +715,8 @@ const pass = async (): Promise<void> => {
             `${anchors.length} performer(s), ` +
             `${anchors.filter((a) => a.confirmedItems === 0).length} from their tags alone; ` +
             `${written}; ` +
-            `${proposals.length} item(s) the rule would tag` +
+            `${proposals.length} item(s) the rule would tag, ` +
+            `${samePerson.length} pair(s) that may be one person` +
             (applied > 0 ? `, ${applied} tagged` : "")
     );
 };

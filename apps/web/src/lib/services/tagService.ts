@@ -183,7 +183,7 @@ const toTag = (row: tagRepo.TagWithCountRow | tagRepo.TagRow): Tag => ({
  * With its aliases because the screen that just saved them renders what comes back, and a
  * response without them would read as the save having dropped them.
  */
-const readTag = (tagId: string): Tag => {
+export const readTag = (tagId: string): Tag => {
     // Only ever called with a tag the caller has just checked, or just made, in its room.
     const row = tagRepo.findById(tagId);
 

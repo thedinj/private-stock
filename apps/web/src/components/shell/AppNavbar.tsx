@@ -14,6 +14,8 @@ import { useSavedFilters } from "@/lib/api/savedFilters";
 import { parseView, savedFilterHref } from "@/lib/libraryQuery";
 import { useLibraries } from "@/lib/api/libraries";
 import { useProcessingPause } from "@/lib/api/processing";
+import { useSamePersonWaiting } from "@/lib/api/samePerson";
+import { roomRuns } from "@/lib/activeDomain";
 import {
     FIRST_LIBRARY_QUERY,
     forgetLastLibrarySearch,
@@ -538,8 +540,11 @@ export const AppNavbar: React.FC<{
  * where nobody looking for Reels reads past them -- and four entries, one per question an
  * administrator arrives with (§12c):
  *
- * - **Review** — what needs a decision: duplicates, OCR, unreadable files, the trash. One entry
- *   over four queues, returning to the one last used; the queues switch at the top of the page.
+ * - **Review** — what needs a decision: duplicates, names, faces, unreadable files, the trash. One
+ *   entry over the queues, returning to the one last used; the queues switch at the top of the
+ *   page. Says how many performers may be one person under two names (§5f "One person, two
+ *   tags"): the one queue that grows quietly and costs a merge to clear, read from a table of a
+ *   dozen rows the worker keeps.
  * - **Libraries** — what is catalogued, and how new files are found.
  * - **Processing** — what is done to the files and whether it is healthy. Says "paused" when it
  *   is, because a paused library looks exactly like a broken one from anywhere else.
@@ -555,6 +560,7 @@ export const AppNavbarUpkeep: React.FC<{ onNavigate: () => void }> = ({ onNaviga
     const reviewHref = useRememberedSectionHref("review");
     const isAdmin = hasScope("admin");
     const { data: pause } = useProcessingPause(isAdmin);
+    const { data: samePerson } = useSamePersonWaiting(isAdmin && roomRuns("faces"));
 
     if (!isAdmin) return null;
 
@@ -573,6 +579,13 @@ export const AppNavbarUpkeep: React.FC<{ onNavigate: () => void }> = ({ onNaviga
                 href={reviewHref}
                 label="Review"
                 active={pathname.startsWith("/review")}
+                rightSection={
+                    samePerson?.waiting ? (
+                        <Text size="xs" c="brass.4" title="Performers who may be one person">
+                            {samePerson.waiting} same?
+                        </Text>
+                    ) : null
+                }
                 {...upkeepProps}
             />
             <NavLink
