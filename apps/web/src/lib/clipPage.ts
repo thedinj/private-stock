@@ -20,16 +20,6 @@ export const clipHref = (clipId: string, view: LibraryView, fromTop = false): st
     return `/clips/${encodeURIComponent(clipId)}?${params.toString()}`;
 };
 
-/** Open a clip on its page, from a grid or a shelf whose address is the way back. */
-export const useOpenClip = (): ((clipId: string, view: LibraryView) => void) => {
-    const router = useRouter();
-
-    return (clipId, view) => {
-        rememberReturn();
-        router.push(clipHref(clipId, view));
-    };
-};
-
 /**
  * Play the Clips tab from the top: its first clip's page, rolling on. The run is fetched here
  * under the page's own key, so the page arrives to a cache hit.

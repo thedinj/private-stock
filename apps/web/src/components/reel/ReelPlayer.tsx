@@ -72,6 +72,8 @@ interface ReelPlayerProps {
     rollOn?: boolean;
     /** The page's own switches, beside Loop. */
     controls?: React.ReactNode;
+    /** Kept at the playhead, in the source file's milliseconds (`VideoPlayer`'s). */
+    positionRef?: { current: number };
 }
 
 export const ReelPlayer: React.FC<ReelPlayerProps> = ({
@@ -81,6 +83,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     onCurrent,
     rollOn = true,
     controls,
+    positionRef,
 }) => {
     const [cue, setCue] = useState<Cue>(() => ({
         index: Math.max(
@@ -262,6 +265,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                 preloadStartMs={next?.clip.startMs ?? null}
                 /* See the note above: a reel writes no history. */
                 reportProgress={false}
+                positionRef={positionRef}
                 timeline={{ offsetMs, totalMs: playableMs, onSeek: seekReel }}
                 atEnd={ended}
                 // A run that stops at each span replays that span; one that rolls on has stopped

@@ -8,7 +8,7 @@ import { SectionHead } from "@/components/library/LibraryRoom";
 import { ClipCard } from "@/components/media/ClipCard";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
-import { useOpenClip } from "@/lib/clipPage";
+import { clipHref } from "@/lib/clipPage";
 import { DEFAULT_VIEW } from "@/lib/libraryQuery";
 import { GRID_GAP, GRID_TRACKS } from "@/lib/gridGeometry";
 
@@ -28,10 +28,8 @@ export const TagClipsShelf: React.FC<{ tagId: string }> = ({ tagId }) => {
         queryKey: queryKeys.media.libraryPage(`shelf:${params.toString()}`, 0),
         queryFn: () => api<LibraryListResponse>(`/api/library?${params.toString()}`),
     });
-    const openClip = useOpenClip();
     // Opening one carries on through this tag's clips, as the Clips tab filtered to it would.
-    const open = (clipId: string) =>
-        openClip(clipId, { ...DEFAULT_VIEW, mode: "grid", kind: "clip", tags: [tagId] });
+    const run = { ...DEFAULT_VIEW, mode: "grid" as const, kind: "clip" as const, tags: [tagId] };
 
     const clips = (data?.items ?? []).flatMap((entry) =>
         entry.type === "clip" ? [entry.clip] : []
@@ -52,12 +50,10 @@ export const TagClipsShelf: React.FC<{ tagId: string }> = ({ tagId }) => {
                     <ClipCard
                         key={clip.id}
                         clip={clip}
-                        // A shelf is for looking and playing; ticking is the Clips tab's.
-                        selected={false}
-                        onToggle={() => open(clip.id)}
-                        onPlay={() => open(clip.id)}
-                        square={false}
-                        showSource={false}
+                        href={clipHref(clip.id, run)}
+                        // The shelves above are covers, still until pointed at. No checkbox: a
+                        // shelf is for looking and playing; ticking is the Clips tab's.
+                        gallery={false}
                     />
                 ))}
             </div>

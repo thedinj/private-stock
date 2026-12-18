@@ -57,7 +57,7 @@ import {
 import { describeBulkResult } from "@/components/library/describeBulkResult";
 import { PRIORITY_TILES } from "@/lib/gridGeometry";
 import { effectiveSort, libraryRequestParams, type LibraryView } from "@/lib/libraryQuery";
-import { useOpenClip } from "@/lib/clipPage";
+import { clipHref } from "@/lib/clipPage";
 import { useDwellSeconds } from "@/lib/playbackPrefs";
 import type { TileStep } from "@/lib/tileSize";
 
@@ -151,7 +151,6 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
         onStopPlaying();
     };
 
-    const openClip = useOpenClip();
     const discard = useDiscardCaptures();
     const rename = useRenameCapture();
 
@@ -287,13 +286,10 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                                 render: (shape, wall) => (
                                     <ClipCard
                                         clip={entry.clip}
+                                        href={clipHref(entry.clip.id, view)}
+                                        gallery={gallery}
                                         selected={isSelected}
                                         onToggle={() => toggle(entry)}
-                                        onPlay={() => openClip(entry.clip.id, view)}
-                                        square={false}
-                                        // The viewer names the video; on the library's grid
-                                        // a third line made every row a clip is in taller.
-                                        showSource={false}
                                         shape={shape}
                                         wall={wall}
                                     />

@@ -8661,6 +8661,9 @@ writes no public `MediaTag`, so it is never on an administrator's list (§5d) �
 alone, like the clips. The bar's tags start empty for every span: carried over from the last, they
 would be wrong as often as right, and silently so.
 
+> **Superseded 2026-12-18**: the card's tag line and its popover (`ClipQuickTags`) are gone, and a
+> click on a clip opens it (§14e "A clip's tile"). One clip is tagged on its page or by selection.
+
 **The wall's own tag line is the way in, and the rest of the card still ticks** (2026-11-08). Until
 then the browser could only add: one clip's tags were reached by opening its video, and a selection
 had Tag… and nothing to take a name off. The popover, the viewer and the dialogue's Untag… came out
@@ -11923,7 +11926,7 @@ was a modal over the grid, and a modal could not go fullscreen: fullscreen lays 
 the page (§14b "Fullscreen is given to the document"), and inside a transformed, clipped dialog
 "the page" was the dialog. Opening a clip, Play from the top and a tag page's "Your clips" shelf
 all arrive there; the page runs the reel player over that query's run, starting at the clip, with
-the clip's stars, heart and tag boxes under it and a link to its video at the in point.
+the clip's stars, heart and tag boxes under it and **Watch the whole video from here** (below).
 
 - **Not the item page.** `/media/:id` is about a file — progress, review, casting, captures, the
   set walk by ids — and nearly all of it would need a "but not for a clip". The reel player
@@ -11937,9 +11940,41 @@ the clip's stars, heart and tag boxes under it and a link to its video at the in
 - **A clip not in its run** — past the first 200, or opened with no query — plays alone
   (`/api/clips/:id/play`) rather than carrying on through a set it is not in.
 
+- **Into the whole video, at the moment on screen** (2026-12-18): a button under the player, and
+  **Enter** -- the tasting's and the showcase's "open the item", not over a control or a box. The
+  playhead while it is inside the clip (read from the player's `positionRef`, threaded through
+  `ReelPlayer`); the clip's in point when it is not, which is before the first frame and after the
+  clip has stopped at its out point.
+
 **All still plays only its videos and photos.** The item viewer's set walk (`/api/media/ids`), its
 warming and its restore know only items; stepping it into a span of another file and back out is
 the delicate part of the player, and was judged not worth that risk.
+
+#### A clip's tile
+
+Decided 2026-12-18. The Clips tab is mostly for **opening a clip to watch it, and from there the
+whole video**; making reels is the smaller job. The tile was built the other way round -- a click
+ticked it, a play button in a corner watched it, a 44px tag editor sat under every picture -- so it
+now behaves as a video tile does (`ClipCard`, on the video tile's own stylesheet):
+
+- **The tile is a link to the clip's page**, carrying the tab's query (`clipHref`); a middle click
+  opens a new tab.
+- **The checkbox shows on hover and focus**, always once ticked and always on a touch screen, as on
+  a video tile. Ticking for a reel, Tag… and stars on a selection are unchanged.
+- **Top right opens the whole video at the clip's in point** (`/media/:id?at=`), where a video tile
+  keeps its contact sheet, under the heart when there is one.
+- **Its preview is its own stretch**, not the item's preview file: `/api/media/:id/stream` from the
+  in point, muted, back to the in point at the out point, at the clip's speed. Previews plays it
+  while on screen, the grid on hover, both under the tiles' decoder budget (`useTilePreview`). A
+  source the browser cannot open as it stands -- MPEG-TS's playlist, a rendition not made yet --
+  errors and the tile keeps its still; the preview never asks for a transcode or a cut.
+- **The tags are over the picture on hover**; the caption is the clip's name (its video's title when
+  it has none), then its video's title (or "at 0:12" when that is the name), and "in N" reels.
+- **The tag line's editor is gone**, and `ClipQuickTags` with it: one clip's tags are fixed on its
+  page, or on a selection. Rejected: keeping it as a hover control -- a second editor for what the
+  page and the selection already do.
+
+A tag page's "Your clips" shelf uses the same tile, without the checkbox and still until pointed at.
 
 ### Telling a filter from a sort
 

@@ -23,11 +23,10 @@ import { formatTimecode } from "@/lib/timecode";
 /**
  * One capture on the Captures page (§9).
  *
- * Modelled on `ClipCard`, with one deliberate difference: **clicking the picture enlarges it**
- * rather than selecting it. A clip's thumbnail is only a reminder of a span, and selecting is
- * that page's whole purpose; a capture *is* the picture, and clicking a picture means looking
- * at it — the rule `FrameLightbox` was written for. Selecting has its own box, with a target
- * big enough to hit on a phone.
+ **Clicking the picture enlarges it** rather than selecting it: a capture *is* the picture, and
+ * clicking a picture means looking at it — the rule `FrameLightbox` was written for. (A clip's
+ * tile opens the clip, for the same reason, since 2026-12-18.) Selecting has its own box, with a
+ * target big enough to hit on a phone.
  *
  * The link underneath opens the video at the moment the still was taken, which is the other
  * thing anybody does with one.

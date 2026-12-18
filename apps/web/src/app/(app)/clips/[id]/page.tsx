@@ -1,14 +1,14 @@
 "use client";
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ActionIcon, Anchor, Box, Group, Rating, Stack, Switch, Text } from "@mantine/core";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ActionIcon, Box, Button, Group, Rating, Stack, Switch, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 
 import type { LibraryClipRun, ReelEntry } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
+import { OpenGlyph } from "@/components/media/Glyph";
 import { CLIP_TAG_FIELDS, ClipTagFields } from "@/components/media/ClipTagFields";
 import { ReelPlayer } from "@/components/reel/ReelPlayer";
 import { PageLoader } from "@/components/shell/PageLoader";
@@ -161,6 +161,53 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
 
     const marks = useMarkClips();
 
+    /**
+     * Into the whole video, at the moment on screen (§14e "Playing the small kinds"): the
+     * playhead while it is inside this clip, its in point otherwise -- before the first frame,
+     * or still on the last clip's file at a join.
+     */
+    const router = useRouter();
+    const positionRef = useRef(0);
+    const openWhole = useRef<() => void>(() => undefined);
+
+    openWhole.current = () => {
+        if (!current) return;
+
+        const { mediaId, startMs, endMs } = current.clip;
+        const at = positionRef.current;
+        const atMs = at > startMs && at < endMs ? Math.round(at) : startMs;
+
+        rememberReturn();
+        router.push(`/media/${encodeURIComponent(mediaId)}?at=${atMs}`);
+    };
+
+    /** Enter, as in the tasting and the showcase: open the item. Not over a control or a box. */
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (
+                event.key !== "Enter" ||
+                event.repeat ||
+                event.defaultPrevented ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey ||
+                isTypingTarget(event.target) ||
+                (event.target instanceof Element &&
+                    event.target.closest("button, a[href], [role='button'], [role='slider']"))
+            ) {
+                return;
+            }
+
+            event.preventDefault();
+            openWhole.current();
+        };
+
+        document.addEventListener("keydown", onKeyDown);
+
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, []);
+
     const failed = run.isError ? run.error : alone.isError ? alone.error : null;
 
     if (failed) {
@@ -208,6 +255,7 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                 startId={id}
                 onCurrent={follow}
                 rollOn={rollOn && !typing}
+                positionRef={positionRef}
                 controls={
                     <Switch
                         size="xs"
@@ -224,17 +272,22 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
             />
 
             <Group justify="space-between" wrap="wrap" gap="xs">
-                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
-                    {formatTimecode(clip.startMs)}–{formatTimecode(clip.endMs)} of{" "}
-                    <Anchor
-                        component={Link}
-                        href={`/media/${clip.mediaId}?at=${clip.startMs}`}
-                        size="sm"
-                        onClick={rememberReturn}
+                <Group gap="sm" wrap="wrap" style={{ minWidth: 0 }}>
+                    <Button
+                        variant="light"
+                        color="brass"
+                        size="compact-sm"
+                        leftSection={<OpenGlyph size={14} />}
+                        onClick={() => openWhole.current()}
+                        title="Open the whole video at this moment (Enter)"
                     >
+                        Watch the whole video from here
+                    </Button>
+                    <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
+                        {formatTimecode(clip.startMs)}–{formatTimecode(clip.endMs)} of{" "}
                         {clip.mediaTitle}
-                    </Anchor>
-                </Text>
+                    </Text>
+                </Group>
 
                 {/* Your judgement of the span (§14d "Clips in the library"). The same number
                     again clears it. */}

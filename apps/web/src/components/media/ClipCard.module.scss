@@ -1,0 +1,7 @@
+// What a clip tile has that a video tile does not; the rest is `MediaTile.module.scss`.
+
+/** "in 3": how many reels hold it. Never squeezed by the byline beside it. */
+.reels {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
