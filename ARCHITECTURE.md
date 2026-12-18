@@ -11359,7 +11359,8 @@ is one, shown on hover and focus as the checkbox is, always on a touch screen --
 hovered or focused tile, the viewer's key for it. While it is open, `n` and `p` (the viewer's next
 and previous) and the arrows in its header move it to the page's next or previous video, so a page
 of videos reads as one sheet after another; `g` again or Esc closes it. A tap on a frame opens the
-video there (`?at=`), as a skimmed click does; "Open the video" opens it from the start. Videos
+video there (`?at=`), as a skimmed click does; "Open the video", held at the pane's foot while
+the frames scroll under it, opens it from the start. Videos
 only, on every library tab that has them: on All, the photos are skipped. Nothing is playing, so the
 grid has no "now" frame, no played line, and no legend unless clips or captures are marked.
 

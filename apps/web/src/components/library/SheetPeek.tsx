@@ -140,7 +140,7 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
             size={portrait ? "70%" : 520}
             overlayProps={{ backgroundOpacity: 0.15 }}
             lockScroll={false}
-            classNames={{ body: classes.body, title: classes.titleSlot }}
+            classNames={{ content: classes.content, body: classes.body, title: classes.titleSlot }}
             title={
                 video && (
                     <Group gap="xs" wrap="nowrap" className={classes.header}>
@@ -180,7 +180,9 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
                 <>
                     {/* Keyed, so each video's grid starts at its own top. */}
                     <Sheet key={video.id} mediaId={video.id} portrait={portrait} onPick={open} />
-                    <Group justify="center" mt="md">
+                    {/* Held at the foot of the pane, so it is there however far down the frames
+                        have been scrolled. */}
+                    <Group justify="center" className={classes.footer}>
                         <Button
                             variant="default"
                             leftSection={<OpenGlyph size={16} />}

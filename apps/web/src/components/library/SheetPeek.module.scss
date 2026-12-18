@@ -1,8 +1,23 @@
 // A video's contact sheet, from the library (§14b "A tile's contact sheet").
 
+/**
+ * A column, so the body can take the height the frames leave and the footer sit at the pane's
+ * foot even under a short film's two rows. The pane still scrolls: the body grows past it.
+ */
+.content {
+    display: flex;
+    flex-direction: column;
+}
+
 /** The frames scroll in the panel, under its title -- as the viewer's sheet does. */
 .body {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-md);
     padding-top: 0;
+    // The footer is the pane's foot, so nothing is left under it to scroll into.
+    padding-bottom: 0;
 }
 
 /** The title slot takes the header's width, so the name between the steps can clip. */
@@ -18,4 +33,21 @@
 .name {
     flex: 1;
     min-width: 0;
+}
+
+/**
+ * "Open the video", held at the foot of the pane while the frames scroll under it: the header's
+ * mirror, on the same surface (an unbacked sticky bar shows what scrolls beneath it) with the
+ * hairline above it saying where the fixed part begins. Across the body's padding, edge to edge.
+ */
+.footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    // Pushed to the foot when the frames are short; held there by `sticky` when they are long.
+    margin: auto calc(-1 * var(--mb-padding, var(--mantine-spacing-md))) 0;
+    padding: var(--mantine-spacing-sm) var(--mb-padding, var(--mantine-spacing-md))
+        max(var(--mantine-spacing-sm), env(safe-area-inset-bottom, 0px));
+    background-color: var(--ps-surface);
+    border-top: 1px solid var(--ps-hairline);
 }
