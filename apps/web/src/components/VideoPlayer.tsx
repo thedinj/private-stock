@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActionIcon, Box, Button, Drawer, Group, Menu, Text } from "@mantine/core";
+import { ActionIcon, Box, Drawer, Group, Menu, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
 import { CastSheet } from "@/components/CastSheet";
@@ -10,6 +10,7 @@ import { ViewerKeyTip } from "@/components/KeyTip";
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
 import { StageCaption, type StageCaptionContent } from "@/components/stage/StageCaption";
 import { SkipButton } from "@/components/SkipButton";
+import { SpeedButton } from "@/components/SpeedButton";
 import { StageBar } from "@/components/stage/StageBar";
 import { StageButton } from "@/components/stage/StageButton";
 import { StageCorner } from "@/components/stage/StageCorner";
@@ -2113,15 +2114,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         cast.start(video ? video.currentTime * 1000 : positionMs);
     };
 
-    const speedLabel = `${Number(speed)}×`;
     const speedItems = SPEEDS.map((rate) => (
         <Menu.Item
             key={rate}
             onClick={() => {
                 const video = videoRef.current;
-                if (video) video.playbackRate = Number(rate);
+                if (video) video.playbackRate = rate;
             }}
-            rightSection={Number(rate) === Number(speed) ? <CheckGlyph size={16} /> : null}
+            rightSection={rate === Number(speed) ? <CheckGlyph size={16} /> : null}
         >
             {rate}×
         </Menu.Item>
@@ -2624,32 +2624,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                 </ActionIcon>
                             )}
 
-                        {/* The speed as a word that opens a menu, not a form field: the Select
-                            it replaces was too narrow on a phone to show its own value, and its
-                            list was as narrow as the field, so the labels wrapped. */}
+                        {/* The speed as a word, not a form field: the Select it replaced was
+                            too narrow on a phone to show its own value. A press switches to and
+                            from the speed last chosen; a hold chooses (§14b). */}
                         {!compact && !remote && (
-                            <Menu
-                                position="top-end"
-                                withinPortal
-                                classNames={{ item: classes.menuItem }}
-                            >
-                                <Menu.Target>
-                                    {keyTip(
-                                        "speed",
-                                        "Playback speed",
-                                        <Button
-                                            variant="subtle"
-                                            color="brass"
-                                            size="compact-sm"
-                                            h={coarse ? 44 : undefined}
-                                            aria-label="Playback speed"
-                                        >
-                                            {speedLabel}
-                                        </Button>
-                                    )}
-                                </Menu.Target>
-                                <Menu.Dropdown>{speedItems}</Menu.Dropdown>
-                            </Menu>
+                            <SpeedButton
+                                rate={Number(speed)}
+                                onRate={(rate) => {
+                                    const video = videoRef.current;
+                                    if (video) video.playbackRate = rate;
+                                }}
+                                coarse={coarse}
+                                h={coarse ? 44 : undefined}
+                            />
                         )}
 
                         {!compact &&
@@ -2764,7 +2751,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                                             onClick={() => setMoreView("speed")}
                                                             rightSection={
                                                                 <Text size="xs" c="dimmed">
-                                                                    {speedLabel} ›
+                                                                    {Number(speed)}× ›
                                                                 </Text>
                                                             }
                                                         >

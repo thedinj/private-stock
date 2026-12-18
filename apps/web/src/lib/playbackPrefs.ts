@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { DEFAULT_ARRANGEMENT, snapArrangement, type Arrangement } from "./arrangement";
+import { DEFAULT_ALTERNATE_SPEED, snapAlternateSpeed, type Speed } from "./playbackRate";
 import {
     DEFAULT_SKIP_BACK,
     DEFAULT_SKIP_FORWARD,
@@ -201,6 +202,13 @@ export const useSkipBackSeconds = (): [SkipSeconds, (value: SkipSeconds) => void
 
 export const useSkipForwardSeconds = (): [SkipSeconds, (value: SkipSeconds) => void] =>
     useChoicePref("ps:skipForwardSeconds", DEFAULT_SKIP_FORWARD, snapSkipForward);
+
+/**
+ * The speed the speed button's tap switches to from 1× (§14b). One for the viewer and the tasting
+ * alike, on the device like the jump lengths.
+ */
+export const useAlternateSpeed = (): [Speed, (value: Speed) => void] =>
+    useChoicePref("ps:alternateSpeed", DEFAULT_ALTERNATE_SPEED, snapAlternateSpeed);
 
 /**
  * How big the library's and a playlist's tiles are drawn (§14b, "Tile size"). On the device: a

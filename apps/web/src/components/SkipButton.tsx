@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { ActionIcon, Button, Group, Popover, Text, type ActionIconProps } from "@mantine/core";
+
+import { useHoldToChoose } from "@/lib/useHoldToChoose";
 
 import { Glyph } from "./media/Glyph";
 
@@ -15,9 +16,6 @@ import classes from "./SkipButton.module.scss";
  * a menu of its own because the bar is full on a phone, and because the thing being changed is
  * right there under the thumb; the cost is that it has to be known about, which the title says.
  */
-
-/** Long enough that a deliberate press never trips it; short enough not to feel like waiting. */
-const HOLD_MS = 500;
 
 /**
  * An arrow turning around the number of seconds it jumps by.
@@ -92,29 +90,7 @@ export const SkipButton = <T extends number>({
     glyphSize,
     disabled = false,
 }: SkipButtonProps<T>): React.ReactElement => {
-    const [choosing, setChoosing] = useState(false);
-    const holdRef = useRef<number | null>(null);
-    /**
-     * The press that opened the chooser, so letting go of it is not also a jump. Cleared on the
-     * next press rather than by the click that follows, because a long-press on Android fires
-     * `contextmenu` and then no click at all -- and a flag left standing would eat the next tap.
-     */
-    const heldRef = useRef(false);
-
-    const cancelHold = () => {
-        if (holdRef.current !== null) {
-            window.clearTimeout(holdRef.current);
-            holdRef.current = null;
-        }
-    };
-
-    useEffect(() => cancelHold, []);
-
-    const choose = () => {
-        cancelHold();
-        heldRef.current = true;
-        setChoosing(true);
-    };
+    const { choosing, setChoosing, handlers } = useHoldToChoose(onSkip);
 
     const word = direction === "back" ? "Back" : "Forward";
     const label = `${word} ${seconds} seconds (${hotkey}). Hold to change`;
@@ -135,28 +111,7 @@ export const SkipButton = <T extends number>({
                     size={size}
                     disabled={disabled}
                     className={className ? `${classes.skip} ${className}` : classes.skip}
-                    onPointerDown={(event) => {
-                        heldRef.current = false;
-                        if (event.button !== 0) return;
-                        cancelHold();
-                        holdRef.current = window.setTimeout(choose, HOLD_MS);
-                    }}
-                    onPointerUp={cancelHold}
-                    onPointerLeave={cancelHold}
-                    onPointerCancel={cancelHold}
-                    onContextMenu={(event) => {
-                        event.preventDefault();
-                        choose();
-                    }}
-                    onClick={() => {
-                        if (heldRef.current) {
-                            heldRef.current = false;
-
-                            return;
-                        }
-
-                        onSkip();
-                    }}
+                    {...handlers}
                     aria-label={label}
                     title={label}
                 >

@@ -10414,8 +10414,13 @@ On a phone (`max-width: 48em`) the bar keeps the transport with the set, fullscr
 44px targets, what fits across 400px — and speed, mute, capture and clip marking go into `⋯`,
 with the time at the two ends of the scrubber. Speed is a second page of that menu rather than a
 submenu, one rate per line. On a wider screen everything stays in the bar and speed is a "1×"
-that opens a menu: the `Select` it replaced was too narrow on a phone to show its own value, and
-its list wrapped. Every target is 44px under `pointer: coarse`, whatever the width. `⋯` also
+button: the `Select` it replaced was too narrow on a phone to show its own value, and its list
+wrapped. It works as the jump buttons do (below): a press switches between 1× and the speed last
+chosen, and holding it or right-clicking it raises a strip of speeds, the one picked playing now
+and becoming what the press switches to (`ps:alternateSpeed`, half until chosen). Away from 1× it
+is lit. The tasting's bar has the same button. It was a menu until 2026-12-18, which a tap never
+opened -- the key tooltip around the button swallowed the menu's click. Every target is 44px
+under `pointer: coarse`, whatever the width. `⋯` also
 carries the rating and the bin, everywhere, because fullscreen otherwise leaves them to the keys.
 
 **The contact sheet: every frame of the film, to jump to one** (2026-11-22, `g`). The grid built

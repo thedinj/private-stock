@@ -1,11 +1,10 @@
 "use client";
 
-import { Button, Group, Menu, Popover, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Button, Group, Popover, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
 import {
     CastGlyph,
-    CheckGlyph,
     CloseGlyph,
     DieGlyph,
     FullscreenGlyph,
@@ -24,6 +23,7 @@ import type { StageFlashMessage } from "@/components/media/StageFlash";
 import { TagKindGlyph } from "@/components/tags/TagKindGlyph";
 import { RatingControl } from "@/components/RatingControl";
 import { SkipButton } from "@/components/SkipButton";
+import { SpeedButton } from "@/components/SpeedButton";
 import { StageBar } from "@/components/stage/StageBar";
 import { StageButton } from "@/components/stage/StageButton";
 import { StageCaption, type StageCaptionContent } from "@/components/stage/StageCaption";
@@ -312,43 +312,16 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
                             >
                                 <TagKindGlyph kind="tag" size={20} />
                             </StageButton>
-                            <Menu
-                                opened={menu === "speed"}
-                                onChange={(open) => onMenu(open ? "speed" : null)}
-                                position="top-end"
-                                withinPortal
-                            >
-                                <Menu.Target>
-                                    <Button
-                                        variant="subtle"
-                                        color="brass"
-                                        size="compact-sm"
-                                        h={TOUCH_TARGET}
-                                        miw={TOUCH_TARGET}
-                                        className={stage.button}
-                                        disabled={!speed}
-                                        title="Playback speed (− +)"
-                                        aria-label="Playback speed"
-                                    >
-                                        {speed?.rate ?? 1}×
-                                    </Button>
-                                </Menu.Target>
-                                <Menu.Dropdown>
-                                    {SPEEDS.map((choice) => (
-                                        <Menu.Item
-                                            key={choice}
-                                            onClick={() => speed?.onRate(Number(choice))}
-                                            rightSection={
-                                                Number(choice) === speed?.rate ? (
-                                                    <CheckGlyph size={16} />
-                                                ) : null
-                                            }
-                                        >
-                                            {choice}×
-                                        </Menu.Item>
-                                    ))}
-                                </Menu.Dropdown>
-                            </Menu>
+                            <SpeedButton
+                                rate={speed?.rate ?? 1}
+                                onRate={(rate) => speed?.onRate(rate)}
+                                coarse={coarse}
+                                h={TOUCH_TARGET}
+                                miw={TOUCH_TARGET}
+                                className={stage.button}
+                                disabled={!speed}
+                                onChoosingChange={(open) => onMenu(open ? "speed" : null)}
+                            />
                             <StageButton action="mute" label={muteLabel} onClick={onToggleMute}>
                                 {muteGlyph}
                             </StageButton>
@@ -418,7 +391,7 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
                                                         <Button
                                                             key={choice}
                                                             variant={
-                                                                Number(choice) === speed.rate
+                                                                choice === speed.rate
                                                                     ? "filled"
                                                                     : "subtle"
                                                             }
@@ -426,9 +399,7 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
                                                             size="compact-sm"
                                                             h={TOUCH_TARGET}
                                                             miw={56}
-                                                            onClick={() =>
-                                                                speed.onRate(Number(choice))
-                                                            }
+                                                            onClick={() => speed.onRate(choice)}
                                                         >
                                                             {choice}×
                                                         </Button>
