@@ -11360,7 +11360,10 @@ hovered or focused tile, the viewer's key for it. While it is open, `n` and `p` 
 and previous) and the arrows in its header move it to the page's next or previous video, so a page
 of videos reads as one sheet after another; `g` again or Esc closes it. A tap on a frame opens the
 video there (`?at=`), as a skimmed click does; "Open the video", held at the pane's foot while
-the frames scroll under it, opens it from the start. Videos
+the frames scroll under it, opens it from the start, and so does **Enter** -- the tasting's and the
+showcase's key for opening an item. Not over a control, which answers Enter itself: a focused frame
+opens there, and a step or the close button does what it says. The panel opens with the focus on
+that foot rather than on its first control, which is Previous and would take the Enter. Videos
 only, on every library tab that has them: on All, the photos are skipped. Nothing is playing, so the
 grid has no "now" frame, no played line, and no legend unless clips or captures are marked.
 

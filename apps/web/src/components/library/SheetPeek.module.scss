@@ -51,3 +51,8 @@
     background-color: var(--ps-surface);
     border-top: 1px solid var(--ps-hairline);
 }
+
+/** Focused only to hold the keys when the panel opens (Enter, n, p), not to be pressed. */
+.footer:focus {
+    outline: none;
+}

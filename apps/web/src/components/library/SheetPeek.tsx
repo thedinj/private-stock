@@ -21,8 +21,8 @@ import classes from "./SheetPeek.module.scss";
  * The viewer's own panel and grid (`FrameGrid`), opened on a tile without leaving the page --
  * by the tile's button or `g` over it, the viewer's key -- and walked through the page's videos
  * with `n` and `p`, the viewer's keys for the next and previous item, so a page of videos can be
- * read as sheets one after another. Not ← and →: inside the sheet they move between frames,
- * and in the viewer they seek.
+ * read as sheets one after another. Not ← and →: inside the sheet they move between frames, and
+ * in the viewer they seek. Enter opens the video, as it opens an item in the tasting.
  *
  * One sheet at a time: opening it fetches that video's track and sheets and nothing else, so a
  * page costs nothing until a sheet is asked for. A tap on a frame opens the video there.
@@ -42,6 +42,11 @@ const ownKey = (event: KeyboardEvent): boolean => {
         (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
     );
 };
+
+/** A press made on a control, which answers Enter itself. */
+const onControl = (target: EventTarget | null): boolean =>
+    target instanceof HTMLElement &&
+    target.closest("button, a[href], input, textarea, select, [role='button']") !== null;
 
 /**
  * The tile the pointer is over, or else the one with the focus -- what `g` means "this one" by.
@@ -84,15 +89,22 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
         if (next) onOpenId(next.id);
     };
 
+    const open = (atMs: number | null) => {
+        if (!video) return;
+
+        rememberReturn();
+        router.push(atMs === null ? `/media/${video.id}` : `/media/${video.id}?at=${atMs}`);
+    };
+
     // Read by the listener, which is added once.
-    const latest = useRef({ videos, openId, step, onOpenId });
-    latest.current = { videos, openId, step, onOpenId };
+    const latest = useRef({ videos, openId, step, onOpenId, open });
+    latest.current = { videos, openId, step, onOpenId, open };
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
             if (!ownKey(event)) return;
 
-            const { videos, openId, step, onOpenId } = latest.current;
+            const { videos, openId, step, onOpenId, open } = latest.current;
 
             if (event.key === "g") {
                 if (openId !== null) {
@@ -117,6 +129,18 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
             if (event.key === "n" || event.key === "p") {
                 event.preventDefault();
                 step(event.key === "n" ? 1 : -1);
+
+                return;
+            }
+
+            /*
+             * Enter opens the video, as it opens the item in the tasting and the showcase. Not
+             * over a control, which has its own Enter: a focused frame opens there (the grid keeps
+             * that press to itself), and a step or the close button does what it says.
+             */
+            if (event.key === "Enter" && !onControl(event.target)) {
+                event.preventDefault();
+                open(null);
             }
         };
 
@@ -124,13 +148,6 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
 
         return () => window.removeEventListener("keydown", onKeyDown);
     }, []);
-
-    const open = (atMs: number | null) => {
-        if (!video) return;
-
-        rememberReturn();
-        router.push(atMs === null ? `/media/${video.id}` : `/media/${video.id}?at=${atMs}`);
-    };
 
     return (
         <Drawer
@@ -147,7 +164,6 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
                         <ActionIcon
                             variant="subtle"
                             color="gray"
-
                             disabled={index <= 0}
                             onClick={() => step(-1)}
                             aria-label="Previous video"
@@ -164,7 +180,6 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
                         <ActionIcon
                             variant="subtle"
                             color="gray"
-
                             disabled={index >= videos.length - 1}
                             onClick={() => step(1)}
                             aria-label="Next video"
@@ -181,12 +196,14 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
                     {/* Keyed, so each video's grid starts at its own top. */}
                     <Sheet key={video.id} mediaId={video.id} portrait={portrait} onPick={open} />
                     {/* Held at the foot of the pane, so it is there however far down the frames
-                        have been scrolled. */}
-                    <Group justify="center" className={classes.footer}>
+                        have been scrolled. It takes the focus when the panel opens -- the first
+                        control would otherwise, and that is Previous, which Enter would press. */}
+                    <Group justify="center" className={classes.footer} tabIndex={-1} data-autofocus>
                         <Button
                             variant="default"
                             leftSection={<OpenGlyph size={16} />}
                             onClick={() => open(null)}
+                            title="Open the video (Enter)"
                         >
                             Open the video
                         </Button>
