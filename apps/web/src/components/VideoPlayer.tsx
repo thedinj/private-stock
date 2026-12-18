@@ -45,6 +45,7 @@ import {
     CastGlyph,
     CheckGlyph,
     CloseGlyph,
+    ContactSheetGlyph,
     FullscreenGlyph,
     Glyph,
     MoreGlyph,
@@ -361,16 +362,6 @@ const CaptureGlyph = () => (
     <Glyph>
         <path d="M3 8h3l2-2h8l2 2h3v11H3z" />
         <circle cx="12" cy="13" r="3.5" />
-    </Glyph>
-);
-
-/** The contact sheet: four frames in a square -- every frame of the film at once. */
-const ContactSheetGlyph: React.FC<{ size?: number }> = ({ size }) => (
-    <Glyph size={size}>
-        <rect x="3.5" y="5" width="7.5" height="6" rx="1" />
-        <rect x="13" y="5" width="7.5" height="6" rx="1" />
-        <rect x="3.5" y="13" width="7.5" height="6" rx="1" />
-        <rect x="13" y="13" width="7.5" height="6" rx="1" />
     </Glyph>
 );
 

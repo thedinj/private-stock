@@ -1,0 +1,21 @@
+// A video's contact sheet, from the library (§14b "A tile's contact sheet").
+
+/** The frames scroll in the panel, under its title -- as the viewer's sheet does. */
+.body {
+    padding-top: 0;
+}
+
+/** The title slot takes the header's width, so the name between the steps can clip. */
+.titleSlot {
+    flex: 1;
+    min-width: 0;
+}
+
+.header {
+    min-width: 0;
+}
+
+.name {
+    flex: 1;
+    min-width: 0;
+}

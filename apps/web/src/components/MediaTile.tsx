@@ -7,6 +7,7 @@ import { AspectRatio, Badge, Box, Card, Checkbox, Group, Text } from "@mantine/c
 import type { LookMoment, MediaListItem } from "@private-stock/core";
 
 import gridClasses from "@/components/library/TileGrid.module.scss";
+import { ContactSheetGlyph } from "@/components/media/Glyph";
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
 import { SkimFrame } from "@/components/media/SkimFrame";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
@@ -87,6 +88,8 @@ interface MediaTileProps {
     shape?: TileShape;
     /** On the wall: the title and byline are over the picture, not under it. */
     wall?: boolean;
+    /** Opens this video's contact sheet over the page (§14b). Its button is drawn on videos only. */
+    onSheet?: (mediaId: string) => void;
 }
 
 export const MediaTile: React.FC<MediaTileProps> = ({
@@ -99,6 +102,7 @@ export const MediaTile: React.FC<MediaTileProps> = ({
     moment,
     shape,
     wall = false,
+    onSheet,
 }) => {
     // Videos only. A photograph is probed as a single frame of a few milliseconds, which is
     // not zero, so it was stamped "0:00" -- a length it does not have.
@@ -378,6 +382,30 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                 >
                     ♥
                 </Badge>
+            )}
+
+            {/* The contact sheet (§14b "A tile's contact sheet"): top right, under the heart
+                        when there is one. Like the checkbox it stops the click reaching the
+                        link, and shows on hover and focus -- always on a touch screen, which has
+                        no hover to find it by. Out of the tab order: `g` on the focused tile is
+                        the keyboard's way, as it is in the viewer. */}
+            {onSheet && item.kind === "video" && item.probed && (
+                <Box
+                    component="span"
+                    role="button"
+                    tabIndex={-1}
+                    className={classes.sheet}
+                    data-below={item.favorite ? "true" : undefined}
+                    aria-label="Contact sheet"
+                    title="Contact sheet (g)"
+                    onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onSheet(item.id);
+                    }}
+                >
+                    <ContactSheetGlyph size={16} />
+                </Box>
             )}
 
             {/* The tile is a link, so the checkbox has to stop the click reaching

@@ -25,7 +25,11 @@ import classes from "./FrameGrid.module.scss";
 
 export interface FrameGridProps {
     vttUrl: string;
-    positionMs: number;
+    /**
+     * Where the film is playing. Null where nothing plays -- the library's sheet (§14b) -- and
+     * then no frame is "now", nothing is underlined as played, and the legend says neither.
+     */
+    positionMs: number | null;
     clips: { id: string; startMs: number; endMs: number }[];
     /** Where somebody captured a still. */
     captures: number[];
@@ -135,6 +139,8 @@ const Grid: React.FC<Omit<FrameGridProps, "vttUrl"> & { cues: SpriteCue[] }> = (
     const tileHeight = (tileWidth * cues[0].height) / cues[0].width;
 
     const nowIndex = useMemo(() => {
+        if (positionMs === null) return -1;
+
         let found = 0;
 
         for (let index = 0; index < tiles.length; index++) {
@@ -178,7 +184,7 @@ const Grid: React.FC<Omit<FrameGridProps, "vttUrl"> & { cues: SpriteCue[] }> = (
 
     /* ── keys: one tab stop, arrows move through the grid ── */
     const [focusIndex, setFocusIndex] = useState<number | null>(null);
-    const tabIndexAt = focusIndex ?? nowIndex;
+    const tabIndexAt = focusIndex ?? Math.max(nowIndex, 0);
 
     const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
         // The player's own keys -- space plays, arrows seek -- are not for a press made here.
@@ -234,7 +240,7 @@ const Grid: React.FC<Omit<FrameGridProps, "vttUrl"> & { cues: SpriteCue[] }> = (
                         aria-current={index === nowIndex ? "time" : undefined}
                     >
                         <Frame cue={cue} width={tileWidth} />
-                        {(endMs <= positionMs || index === nowIndex) && (
+                        {positionMs !== null && (endMs <= positionMs || index === nowIndex) && (
                             <span
                                 className={classes.played}
                                 style={
@@ -252,28 +258,34 @@ const Grid: React.FC<Omit<FrameGridProps, "vttUrl"> & { cues: SpriteCue[] }> = (
                 ))}
             </div>
 
-            <Group gap="md" justify="center" className={classes.legend} aria-hidden>
-                <span>
-                    <i className={classes.legendNow} />
-                    {nowLegend}
-                </span>
-                {clips.length > 0 && (
-                    <span>
-                        <i className={classes.legendClip} />
-                        clip
-                    </span>
-                )}
-                {captures.length > 0 && (
-                    <span>
-                        <i className={classes.legendCapture} />
-                        capture
-                    </span>
-                )}
-                <span>
-                    <i className={classes.legendPlayed} />
-                    played
-                </span>
-            </Group>
+            {(positionMs !== null || clips.length > 0 || captures.length > 0) && (
+                <Group gap="md" justify="center" className={classes.legend} aria-hidden>
+                    {positionMs !== null && (
+                        <span>
+                            <i className={classes.legendNow} />
+                            {nowLegend}
+                        </span>
+                    )}
+                    {clips.length > 0 && (
+                        <span>
+                            <i className={classes.legendClip} />
+                            clip
+                        </span>
+                    )}
+                    {captures.length > 0 && (
+                        <span>
+                            <i className={classes.legendCapture} />
+                            capture
+                        </span>
+                    )}
+                    {positionMs !== null && (
+                        <span>
+                            <i className={classes.legendPlayed} />
+                            played
+                        </span>
+                    )}
+                </Group>
+            )}
         </Box>
     );
 };

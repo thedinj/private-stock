@@ -372,6 +372,57 @@
 }
 
 /**
+ * The contact sheet's button (§14b "A tile's contact sheet").
+ *
+ * Top right, the corner opposite the checkbox, and revealed the way it is. Under the heart when
+ * the item has one, so neither covers the other. A 28px mark with a 44px reach: the pseudo-element
+ * takes the press a finger's width around it without the mark itself crowding a small tile.
+ */
+.sheet {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--mantine-radius-sm);
+    background-color: rgba(0, 0, 0, 0.55);
+    color: var(--ps-text-warm);
+    cursor: pointer;
+    opacity: 0;
+    transition:
+        opacity 120ms,
+        color 120ms;
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset: -8px;
+    }
+
+    &:hover {
+        color: var(--mantine-color-brass-4);
+    }
+
+    &[data-below="true"] {
+        top: 38px;
+    }
+}
+
+.tile:hover .sheet,
+.tile:focus-within .sheet {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .sheet {
+        opacity: 1;
+    }
+}
+
+/**
  * Just arrived (§14, "Motion"): a thin gilt edge on a tile that came in while you watched.
  *
  * `useFlipGrid` sets `data-arrived` on the tile's slot for a few seconds when a scan lands; the

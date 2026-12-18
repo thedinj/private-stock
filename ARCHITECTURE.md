@@ -11350,6 +11350,33 @@ phone's rotation. A larger pop-out card was considered and declined for those re
 
 `useTileScrub` in `apps/web/src/lib`, `SkimFrame` in `components/media`.
 
+### A tile's contact sheet
+
+**A video's contact sheet opens over the library, and the page's videos can be walked as sheets**
+(2026-12-18). The viewer's panel and grid (`FrameGrid`, §14 "The contact sheet"), opened from a
+tile without leaving the page: by a button in the tile's top right -- under the heart when there
+is one, shown on hover and focus as the checkbox is, always on a touch screen -- or by `g` over a
+hovered or focused tile, the viewer's key for it. While it is open, `n` and `p` (the viewer's next
+and previous) and the arrows in its header move it to the page's next or previous video, so a page
+of videos reads as one sheet after another; `g` again or Esc closes it. A tap on a frame opens the
+video there (`?at=`), as a skimmed click does; "Open the video" opens it from the start. Videos
+only, on every library tab that has them: on All, the photos are skipped. Nothing is playing, so the
+grid has no "now" frame, no played line, and no legend unless clips or captures are marked.
+
+Not ← and →: inside the sheet they move between frames, and in the viewer they seek, so a third
+meaning would break the rule that a key means one thing (§14 "Hotkeys").
+
+What it costs is one video's track and sheets, fetched when that sheet is opened -- the track by
+name, as skimming asks (above), so the list query stays as it is. The list does not know which
+videos have a sprite yet, so every probed video has the button and the panel says when there is no
+sheet yet, rather than the hottest query in the app paying a join to hide it.
+
+_Rejected:_ a third layout drawing every video on the page as its sheet. It is the fastest to scan,
+and sixty sprite sheets a page on a NAS whose disks are the bottleneck; a second browsing mode would
+also have to keep up with selection, paging and sort.
+
+`SheetPeek` in `components/library`; the button is `MediaTile`'s `onSheet`.
+
 ### What "watched" means
 
 **Thirty seconds of playback in total, or a rating** (2026-11-30). The thirty seconds become

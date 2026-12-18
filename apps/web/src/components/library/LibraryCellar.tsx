@@ -60,6 +60,7 @@ import { PRIORITY_TILES } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
 import { useSavedFilters } from "@/lib/api/savedFilters";
 import { SavedViewControl } from "@/components/library/SavedViewControl";
+import { SheetPeek } from "@/components/library/SheetPeek";
 import {
     isLibraryTab,
     clearFilters,
@@ -546,6 +547,9 @@ export const LibraryCellar: React.FC = () => {
     /** Play from the top (`usePlayFromTop`), from this view. */
     const playFromTop = usePlayFromTop();
     const [playingSmall, setPlayingSmall] = useState(false);
+    /** The video whose contact sheet is open over the grid (§14b), and what `n` and `p` walk. */
+    const [sheetId, setSheetId] = useState<string | null>(null);
+    const pageVideos = items.filter((item) => item.kind === "video");
     const playClips = usePlayClipsFromTop();
 
     /**
@@ -1152,10 +1156,15 @@ export const LibraryCellar: React.FC = () => {
                                             priority={index < PRIORITY_TILES}
                                             shape={shape}
                                             wall={wall}
+                                            onSheet={setSheetId}
                                         />
                                     ),
                                 }))}
                             />
+                        )}
+
+                        {!libraryTab && (
+                            <SheetPeek videos={pageVideos} openId={sheetId} onOpenId={setSheetId} />
                         )}
 
                         {showPager && (

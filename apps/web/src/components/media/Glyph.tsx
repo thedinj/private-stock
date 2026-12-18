@@ -197,6 +197,19 @@ export const GalleryGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/**
+ * The contact sheet: four frames in a square -- every frame of the film at once. The viewer's
+ * button for it and the library tile's (§14b "A tile's contact sheet").
+ */
+export const ContactSheetGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3.5" y="5" width="7.5" height="6" rx="1" />
+        <rect x="13" y="5" width="7.5" height="6" rx="1" />
+        <rect x="3.5" y="13" width="7.5" height="6" rx="1" />
+        <rect x="13" y="13" width="7.5" height="6" rx="1" />
+    </Glyph>
+);
+
 /** Tile size: a small tile and a large one, corner to corner. */
 export const TileSizeGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

@@ -39,6 +39,7 @@ import { CloseGlyph } from "@/components/media/Glyph";
 import { BulkTagDialog } from "@/components/library/BulkTagDialog";
 import { SelectionBar } from "@/components/library/SelectionBar";
 import { PageTurner, PastTheEnd } from "@/components/library/PageTurner";
+import { SheetPeek } from "@/components/library/SheetPeek";
 import { TileGrid } from "@/components/library/TileGrid";
 import { UntagDialog } from "@/components/library/UntagDialog";
 import { pictureAspect, type Arrangement } from "@/lib/arrangement";
@@ -124,6 +125,11 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     const [selected, setSelected] = useState<Map<Key, LibraryEntry>>(new Map());
     const [outcome, setOutcome] = useState<string | null>(null);
     const [stillOpen, setStillOpen] = useState<string | null>(null);
+    /** The video whose contact sheet is open (§14b): All mixes kinds, so only its videos walk. */
+    const [sheetId, setSheetId] = useState<string | null>(null);
+    const pageVideos = entries.flatMap((entry) =>
+        entry.type === "media" && entry.item.kind === "video" ? [entry.item] : []
+    );
 
     const stills = entries.flatMap((entry) => (entry.type === "capture" ? [entry.capture] : []));
 
@@ -197,6 +203,8 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
 
     return (
         <Box style={{ flex: 1, minWidth: 0 }}>
+            <SheetPeek videos={pageVideos} openId={sheetId} onOpenId={setSheetId} />
+
             {entries.length > 0 && (
                 <Checkbox
                     mb="sm"
@@ -266,6 +274,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                                         priority={index < PRIORITY_TILES}
                                         shape={shape}
                                         wall={wall}
+                                        onSheet={setSheetId}
                                     />
                                 ),
                             };
