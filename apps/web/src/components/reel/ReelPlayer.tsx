@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { locateInReel, type ReelEntry } from "@private-stock/core";
 
 import { captionNames } from "@/components/stage/StageCaption";
+import { TranscodeNotice } from "@/components/TranscodeNotice";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ClipThumb } from "@/components/media/ClipThumb";
 import { mediaDetailQuery } from "@/lib/api/media";
@@ -31,9 +32,11 @@ import { isTypingTarget } from "@/lib/typingTarget";
  *  - **Nothing is recorded.** Watching twelve seconds of a film inside somebody's highlight reel is
  *    not a statement about that film.
  *
- * A span whose item cannot be played as it stands is **skipped with a notice** rather than left on
- * a black rectangle. On-demand HLS is the one outstanding phase-3 item, so until it lands a reel
- * assembled from unconverted files has nothing to play.
+ * **Every span is tried**, as the item page tries every file (§8): a verdict of "needs a rendition"
+ * is measured on other devices, and Chrome plays most of the HEVC and MKV it is given. One this
+ * browser refuses is remembered for the visit. A reel running on skips it; a page stopping at
+ * each span stays on it and says why, as the item page does, rather than playing a different
+ * clip in its place (2026-12-18).
  */
 
 const formatRun = (ms: number): string => {
@@ -59,8 +62,7 @@ interface Cue {
 
 interface ReelPlayerProps {
     entries: ReelEntry[];
-    runningMs: number;
-    /** The entry to start on, by `ReelEntry.id`; the first when absent or not playable. */
+    /** The entry to start on, by `ReelEntry.id`; the first when absent. */
     startId?: string;
     /** Told when the entry on screen changes, so a page can follow it -- its address, its panel. */
     onCurrent?: (entry: ReelEntry) => void;
@@ -83,11 +85,25 @@ interface ReelPlayerProps {
     measure?: "run" | "clip";
     /** Round again from the in point at the out point. Wins over `rollOn`. */
     repeat?: boolean;
+    /** Start playing on arrival: the viewer's "Play videos on open" on the clip page. */
+    autoPlay?: boolean;
+    /**
+     * The page's own controls for the span on screen, handed through to the player's full
+     * screen (`VideoPlayer`): the heart and the stars, the "more" menu's actions, the way back,
+     * and a capture of the frame.
+     */
+    judge?: React.ReactNode;
+    menuItems?: React.ReactNode;
+    onClose?: () => void;
+    onCapture?: (atMs: number) => void;
+    capturing?: boolean;
+    captureFailed?: boolean;
+    /** False while something open over the player has the keys. */
+    hotkeys?: boolean;
 }
 
 export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     entries,
-    runningMs,
     startId,
     onCurrent,
     rollOn = true,
@@ -95,30 +111,35 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     positionRef,
     measure = "run",
     repeat = false,
+    autoPlay = true,
+    judge,
+    menuItems,
+    onClose,
+    onCapture,
+    capturing,
+    captureFailed,
+    hotkeys,
 }) => {
     const [cue, setCue] = useState<Cue>(() => ({
         index: Math.max(
             0,
-            entries
-                .filter((entry) => entry.media.directPlay)
-                .findIndex((entry) => entry.id === startId)
+            entries.findIndex((entry) => entry.id === startId)
         ),
         atMs: null,
         nonce: 0,
     }));
+    /** Items this browser refused this visit, by media id: the file is what failed. */
+    const [refused, setRefused] = useState<ReadonlySet<string>>(() => new Set());
     const [ended, setEnded] = useState(false);
     const [loop, setLoop] = useState(false);
     const freezeRef = useRef<(() => void) | null>(null);
 
-    /**
-     * Only the spans that can actually be played.
-     *
-     * Filtered once rather than skipped at each join, so "3 of 12" counts what the viewer will see
-     * rather than what the reel nominally holds — a counter that jumps by two is worse than a total
-     * that is honest about being short.
-     */
-    const playable = useMemo(() => entries.filter((entry) => entry.media.directPlay), [entries]);
-    const skipped = entries.length - playable.length;
+    /** Every span, in order: what failed here is skipped or explained at the time, not before. */
+    const playable = entries;
+    const skipped = useMemo(
+        () => entries.filter((entry) => refused.has(entry.media.id)).length,
+        [entries, refused]
+    );
 
     // A reel that shrinks under the cue — an entry removed while it was playing — must not be left
     // pointing past its own end.
@@ -130,7 +151,13 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     }, [cue.index, playable.length]);
 
     const current = playable[cue.index];
-    const next = playable[cue.index + 1] ?? (loop ? playable[0] : undefined);
+    const following = playable[cue.index + 1] ?? (loop ? playable[0] : undefined);
+    /** Warmed only when it is expected to play: warming a file that will be refused is a read. */
+    const next =
+        following && following.media.directPlay && !refused.has(following.media.id)
+            ? following
+            : undefined;
+    const currentRefused = current !== undefined && refused.has(current.media.id);
     const previousIndex = cue.index > 0 ? cue.index - 1 : loop ? playable.length - 1 : null;
     const nextIndex =
         cue.index + 1 < playable.length ? cue.index + 1 : loop && playable.length > 1 ? 0 : null;
@@ -233,12 +260,23 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
         }
     };
 
+    /**
+     * Arriving on a span whose file was refused: a run moves on, as at its out point, unless
+     * every file has been refused -- then it would only go round. Not with Repeat, which would
+     * be the same span again.
+     */
+    const advanceRef = useRef<() => void>(() => undefined);
+
+    useEffect(() => {
+        if (currentRefused && rollOn && !repeat && skipped < playable.length) {
+            advanceRef.current();
+        }
+    }, [currentRefused, cue.nonce, rollOn, repeat, skipped, playable.length]);
+
     if (!current) {
         return (
             <Alert color="gray" variant="light">
-                {entries.length === 0
-                    ? "There are no clips here yet."
-                    : "None of these clips can be played yet — their files are waiting on a web-safe rendition (§8)."}
+                There are no clips here yet.
             </Alert>
         );
     }
@@ -265,15 +303,53 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
         }
     };
 
+    advanceRef.current = advance;
+
+    /**
+     * This browser refused the span's file. Running on, the reel moves past it; stopping at each
+     * span, the page stays on it and says why (the notice above the picture).
+     */
+    const refuse = () => {
+        if (!current) return;
+
+        const mediaId = current.media.id;
+
+        setRefused((previous) => new Set(previous).add(mediaId));
+    };
+
+    const detail = source.data?.id === current.media.id ? source.data : null;
+
     return (
         <Stack gap="sm">
+            {currentRefused && detail && (
+                <TranscodeNotice
+                    mediaId={detail.id}
+                    source={detail.playbackSource}
+                    blockers={detail.playbackBlockers}
+                />
+            )}
+
             <VideoPlayer
                 warmSource="reel"
                 mediaId={current.media.id}
                 durationMs={current.media.durationMs}
-                spriteVttUrl={null}
+                /* The film's frames, on a bar that is the span alone; a run crosses files. */
+                spriteVttUrl={measure === "clip" ? (detail?.spriteVttUrl ?? null) : null}
+                spanFrames={measure === "clip"}
                 poster={current.media.coverUrl}
-                autoPlay
+                autoPlay={autoPlay}
+                onUnplayable={refuse}
+                steps={{
+                    previous: previousIndex === null ? null : () => goTo(previousIndex),
+                    next: nextIndex === null ? null : () => goTo(nextIndex),
+                }}
+                judge={judge}
+                menuItems={menuItems}
+                onClose={onClose}
+                onCapture={onCapture}
+                capturing={capturing}
+                captureFailed={captureFailed}
+                hotkeys={hotkeys}
                 span={{
                     startMs: current.clip.startMs,
                     endMs: current.clip.endMs,
@@ -304,7 +380,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                     title: current.clip.label ?? current.media.title,
                     // Only once the details are this span's: a join keeps the last item's
                     // until its own arrive, and naming the wrong people is worse than none.
-                    ...captionNames(source.data?.id === current.media.id ? source.data.tags : null),
+                    ...captionNames(detail ? detail.tags : null),
                 }}
             />
 
@@ -314,8 +390,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                         {ended && nextIndex === null
                             ? `Finished · ${playable.length} clip${playable.length === 1 ? "" : "s"} · ${formatRun(playableMs)}`
                             : `${cue.index + 1} of ${playable.length} · ${formatRun(playableMs)}`}
-                        {skipped > 0 &&
-                            ` · ${skipped} cannot be played yet (${formatRun(runningMs)} in full)`}
+                        {skipped > 0 && ` · ${skipped} could not be played here`}
                     </Text>
 
                     {/* Also on the transport, where the play button is; here as well because this

@@ -56,9 +56,11 @@ const list = (names: string[]): string =>
 interface ClipEditorProps {
     clip: Clip;
     onClose: () => void;
+    /** Told when the clip is discarded, before `onClose`: a page showing it has to move on. */
+    onDiscarded?: () => void;
 }
 
-export const ClipEditor: React.FC<ClipEditorProps> = ({ clip, onClose }) => {
+export const ClipEditor: React.FC<ClipEditorProps> = ({ clip, onClose, onDiscarded }) => {
     const [label, setLabel] = useState(clip.label ?? "");
     const [speed, setSpeed] = useState<string | null>(
         clip.speed === null ? "" : String(clip.speed)
@@ -66,7 +68,10 @@ export const ClipEditor: React.FC<ClipEditorProps> = ({ clip, onClose }) => {
 
     const detail = useClipDetail(clip.id);
     const update = useUpdateClip();
-    const remove = useDeleteClip(() => onClose());
+    const remove = useDeleteClip(() => {
+        onDiscarded?.();
+        onClose();
+    });
 
     const reels = detail.data?.reels ?? [];
     const names = reels.map((reel) => reel.name);

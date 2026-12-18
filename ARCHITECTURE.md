@@ -11926,7 +11926,12 @@ to keep or delete one, a wall of covers, a few seconds of each file).
 - **Clips** play as an **unsaved reel**: `/api/library/play` answers the tab's first
   `REEL_ITEM_LIMIT` clips as reel entries (`playableEntries`, shared with a reel's own list, so each
   carries `directPlay`), and the reel player takes them — next span warmed at its in point,
-  unplayable ones skipped and counted, nothing recorded as watched. More than a reel's worth says
+  nothing recorded as watched. **Every span is tried** (2026-12-18), as the item page tries every
+  file: they were filtered out on `directPlay` beforehand, which dropped the HEVC and MKV Chrome
+  plays, and a clip opened that could not play started a different one in its place. A file this
+  browser refuses is remembered for the visit; a run rolling on skips it and counts it ("could not
+  be played here"), a page stopping at each span stays on it with the item page's
+  `TranscodeNotice`. Only `directPlay` ones are warmed. More than a reel's worth says
   "the first 200" rather than paging, for a reel's reason: a player must not stop to ask.
 - **Stills** play in the still lightbox, stepping on by itself at the viewer's dwell
   (`ps:dwellSeconds`), counted from when each picture has loaded and with the next one fetched
@@ -11956,6 +11961,23 @@ the clip's stars, heart and tag boxes under it and **Whole video** over it (belo
   filter, refetches it; the order is the one the page opened with, fields are taken fresh.
 - **A clip not in its run** — past the first 200, or opened with no query — plays alone
   (`/api/clips/:id/play`) rather than carrying on through a set it is not in.
+
+- **A short video that goes into reels** (2026-12-18). The owner's rule: a clip is treated as a
+  short video everywhere it can be, and differs only where a clip has a real reason to. So the
+  page answers the viewer's keys as they mean on the item page (§14 "Hotkeys"): the numpad rates
+  and `h` hearts it, `w` / `t` / Shift+T and `e` go into its tag boxes, `s` captures the frame
+  (onto its video, which is where a still lives), Delete opens its editor (whose Discard is the
+  confirmation), `?` the map, Escape back to the set, and `g` its contact sheet. The player's own
+  keys -- the arrows, `j` / `l`, the number row, a double-tap -- move in **the clip's** time, as the
+  bar's skip buttons did: in the file's, `5` jumped to half the whole film (`VideoPlayer`'s
+  `barSeekRef`). A full screen has the item page's bar: stars and heart (`judge`), Previous / Next
+  (`steps`), Edit and Discard in "more", and the close corner. The bar's thumbnails and the sheet
+  are the clip's stretch of its video's sprites (`spanFrames`; `FrameGrid`'s `range`). It follows
+  "Play videos on open", except from the top. **+ Reel** and **Edit** sit beside Whole video, and
+  the video's title under the picture is a link to it at the in point.
+  Not given: progress and watched (a span says nothing about the film), the item page's review,
+  casting, and a clip's own tag box over the picture in a full screen (the tag keys do nothing
+  there). Casting a clip would want a server cut, as casting the tasting does.
 
 - **Into the whole video, at the moment on screen** (2026-12-18): **Whole video** at the top,
   beside Playback, where it is seen without scrolling, and
@@ -11993,6 +12015,15 @@ now behaves as a video tile does (`ClipCard`, on the video tile's own stylesheet
   page and the selection already do.
 
 A tag page's "Your clips" shelf uses the same tile, without the checkbox and still until pointed at.
+
+The tabs that mix kinds (Clips, Stills, All; `LibraryEntries`) select as the videos' grid does
+(2026-12-18): **Shift-click ticks the run** from the last tile ticked, in the order on screen, and
+the selection is **kept for the view it was made on** (`lib/librarySelection.ts`, by type and id),
+so opening a clip and coming Back finds it ticked. A selection of clips can be **discarded**, all of
+them or none (`POST /api/clips/bulk/delete`, every clip the viewer's own), each reel that loses one
+renumbered once; the confirmation says how many are in a reel. Search finds a clip by its video's
+title as well as its own name, as it finds a still: an unnamed clip shows that title and nothing
+else. Enter on the tab opens the first tile, clip or item (`useEnterOpensFirst`).
 
 ### Telling a filter from a sort
 

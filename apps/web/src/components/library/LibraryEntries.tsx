@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     ActionIcon,
     Box,
@@ -50,14 +50,22 @@ import { queryKeys } from "@/lib/api/queryKeys";
 import {
     useAddReelItems,
     useCreateReel,
+    useDeleteClips,
     useMarkClips,
     useOwnReels,
     useUntagClips,
 } from "@/lib/api/reels";
 import { describeBulkResult } from "@/components/library/describeBulkResult";
 import { PRIORITY_TILES } from "@/lib/gridGeometry";
-import { effectiveSort, libraryRequestParams, type LibraryView } from "@/lib/libraryQuery";
+import {
+    effectiveSort,
+    libraryRequestParams,
+    viewToParams,
+    type LibraryView,
+} from "@/lib/libraryQuery";
 import { clipHref } from "@/lib/clipPage";
+import { useAuth } from "@/lib/api/AuthProvider";
+import { readSelection, selectionOwner, writeSelection } from "@/lib/librarySelection";
 import { useDwellSeconds } from "@/lib/playbackPrefs";
 import type { TileStep } from "@/lib/tileSize";
 
@@ -83,6 +91,9 @@ import selectionClasses from "./SelectionBar.module.scss";
 type Key = `${LibraryEntryType}:${string}`;
 
 const keyOf = (entry: LibraryEntry): Key => `${entry.type}:${libraryEntryId(entry)}`;
+
+/** The opening selection, told apart from one cleared since: see the store below. */
+const NO_SELECTION: Map<Key, LibraryEntry> = new Map();
 
 const plural = (count: number, one: string, many = `${one}s`): string =>
     `${count.toLocaleString()} ${count === 1 ? one : many}`;
@@ -122,7 +133,52 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
 
     const turnPage = (next: number) => onPage(next, entries.length > 0);
 
-    const [selected, setSelected] = useState<Map<Key, LibraryEntry>>(new Map());
+    const [selected, setSelected] = useState<Map<Key, LibraryEntry>>(NO_SELECTION);
+    /** Where a shift-click's run starts: the last tile ticked. */
+    const anchorRef = useRef<Key | null>(null);
+
+    /**
+     * Kept for the view it was made on, as the videos' grid keeps its own
+     * (`lib/librarySelection.ts`), so opening a clip and coming Back finds the ticks still there.
+     * Restored against the page once it is here, and only what is on it.
+     */
+    const { user } = useAuth();
+    const owner = user ? selectionOwner(user.id, viewToParams(view).toString()) : null;
+    const restoring = useRef<string[] | null>(null);
+
+    useEffect(() => {
+        restoring.current = owner ? readSelection(owner) : [];
+        anchorRef.current = null;
+        setSelected(new Map());
+    }, [owner]);
+
+    useEffect(() => {
+        const keys = restoring.current;
+
+        if (!keys || !page.data || page.isPlaceholderData) return;
+
+        restoring.current = null;
+        if (keys.length === 0) return;
+
+        const wanted = new Set(keys);
+
+        setSelected(
+            new Map(
+                entries
+                    .filter((entry) => wanted.has(keyOf(entry)))
+                    .map((entry) => [keyOf(entry), entry])
+            )
+        );
+    }, [owner, page.data, page.isPlaceholderData, entries]);
+
+    useEffect(() => {
+        // Not the opening empty map, nor while one is still to be read back.
+        if (owner && selected !== NO_SELECTION && restoring.current === null) {
+            writeSelection(owner, [...selected.keys()]);
+        }
+        // Keyed on the selection alone, as the videos' grid is: see `LibraryCellar`.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selected]);
     const [outcome, setOutcome] = useState<string | null>(null);
     const [stillOpen, setStillOpen] = useState<string | null>(null);
     /** The video whose contact sheet is open (§14b): All mixes kinds, so only its videos walk. */
@@ -154,16 +210,45 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     const discard = useDiscardCaptures();
     const rename = useRenameCapture();
 
-    const toggle = (entry: LibraryEntry) =>
+    /**
+     * Ticking one tile, or with Shift the run from the last one ticked, in the order on screen
+     * -- as the videos' grid does (`LibraryCellar`).
+     */
+    const toggle = (entry: LibraryEntry, shiftKey = false) => {
+        const key = keyOf(entry);
+        const anchor = anchorRef.current;
+
+        anchorRef.current = key;
+
+        if (shiftKey && anchor && anchor !== key) {
+            const order = entries.map(keyOf);
+            const from = order.indexOf(anchor);
+            const to = order.indexOf(key);
+
+            if (from >= 0 && to >= 0) {
+                const run = entries.slice(Math.min(from, to), Math.max(from, to) + 1);
+
+                setSelected((current) => {
+                    const next = new Map(current);
+
+                    for (const each of run) next.set(keyOf(each), each);
+
+                    return next;
+                });
+
+                return;
+            }
+        }
+
         setSelected((current) => {
             const next = new Map(current);
-            const key = keyOf(entry);
 
             if (next.has(key)) next.delete(key);
             else next.set(key, entry);
 
             return next;
         });
+    };
 
     const pageKeys = entries.map(keyOf);
     const allSelected = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key));
@@ -269,7 +354,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                                         item={entry.item}
                                         gallery={gallery}
                                         selected={isSelected}
-                                        onToggleSelected={() => toggle(entry)}
+                                        onToggleSelected={(_, shiftKey) => toggle(entry, shiftKey)}
                                         priority={index < PRIORITY_TILES}
                                         shape={shape}
                                         wall={wall}
@@ -289,7 +374,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                                         href={clipHref(entry.clip.id, view)}
                                         gallery={gallery}
                                         selected={isSelected}
-                                        onToggle={() => toggle(entry)}
+                                        onToggle={(shiftKey) => toggle(entry, shiftKey)}
                                         shape={shape}
                                         wall={wall}
                                     />
@@ -304,7 +389,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                                 <CaptureCard
                                     capture={entry.capture}
                                     selected={isSelected}
-                                    onToggle={() => toggle(entry)}
+                                    onToggle={(shiftKey) => toggle(entry, shiftKey)}
                                     onOpen={() => setStillOpen(entry.capture.artifactId)}
                                     shape={shape}
                                     wall={wall}
@@ -456,6 +541,13 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
     const [tagging, setTagging] = useState(false);
     const [untagging, setUntagging] = useState<"items" | "clips" | null>(null);
     const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+    const [confirmingClips, setConfirmingClips] = useState(false);
+    const discardClips = useDeleteClips((result) => {
+        setConfirmingClips(false);
+        onApplied(`Discarded ${plural(result.deleted, "clip")}`);
+    });
+    const editableClips = clips.filter((clip) => clip.editable);
+    const inReels = editableClips.filter((clip) => clip.reelCount > 0).length;
     const [naming, setNaming] = useState(false);
     const [reelName, setReelName] = useState("");
     const [busy, setBusy] = useState(false);
@@ -647,6 +739,18 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
                     </Button>
                 )}
 
+                {/* Every ticked clip, or none: a clip someone else marked is not yours to drop. */}
+                {editableClips.length > 0 && editableClips.length === clips.length && (
+                    <Button
+                        size="compact-sm"
+                        variant="default"
+                        color="oxblood"
+                        onClick={() => setConfirmingClips(true)}
+                    >
+                        Discard {plural(clips.length, "clip")}…
+                    </Button>
+                )}
+
                 {selectAll && (
                     <Button
                         size="compact-sm"
@@ -725,6 +829,40 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
                                     stills.map((still) => still.artifactId),
                                     () => setConfirmingDiscard(false)
                                 )
+                            }
+                        >
+                            Discard
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
+                opened={confirmingClips}
+                onClose={() => setConfirmingClips(false)}
+                title={`Discard ${plural(clips.length, "clip")}?`}
+                centered
+            >
+                <Stack gap="md">
+                    <Text size="sm">
+                        They cannot be restored. The videos they were cut from are not touched.
+                        {inReels > 0 &&
+                            (inReels === clips.length
+                                ? " Each is in a reel, and will leave it."
+                                : ` ${inReels} of them ${inReels === 1 ? "is" : "are"} in a reel, and will leave it.`)}
+                    </Text>
+                    <Group justify="flex-end" gap="sm">
+                        <Button variant="default" onClick={() => setConfirmingClips(false)}>
+                            Keep them
+                        </Button>
+                        <Button
+                            color="oxblood"
+                            loading={discardClips.isPending}
+                            onClick={() =>
+                                discardClips.mutate({
+                                    clipIds,
+                                    mediaIds: clips.map((clip) => clip.mediaId),
+                                })
                             }
                         >
                             Discard

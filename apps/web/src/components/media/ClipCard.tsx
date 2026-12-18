@@ -59,7 +59,8 @@ interface ClipCardProps {
     gallery: boolean;
     /** Absent where nothing is ticked, as on a tag page's shelf. */
     selected?: boolean;
-    onToggle?: () => void;
+    /** Ticking it; with Shift, the run from the last one ticked. */
+    onToggle?: (shiftKey: boolean) => void;
     /** The box its picture fills, in a grid that is not Even (§14b, "Arrangements"). */
     shape?: TileShape;
     /** On the wall: the picture alone, its name over it. */
@@ -227,7 +228,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                             onClick={(event) => {
                                 event.preventDefault();
                                 event.stopPropagation();
-                                onToggle();
+                                onToggle(event.shiftKey);
                             }}
                         >
                             <Checkbox

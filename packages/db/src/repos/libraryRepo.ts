@@ -106,7 +106,9 @@ const CLIP: KindSql = {
     runMs: RUN_MS,
     added: `c."createdAt"`,
     name: `COALESCE(c."label", m."title")`,
-    search: (param) => `c."label" LIKE :${param} ESCAPE '\\'`,
+    // By the video's title too, as a still is: an unnamed clip shows that title and nothing else.
+    search: (param) =>
+        `(c."label" LIKE :${param} ESCAPE '\\' OR m."title" LIKE :${param} ESCAPE '\\')`,
     width: `m."width"`,
     height: `m."height"`,
     unused: `NOT EXISTS (SELECT 1 FROM "ReelItem" ri WHERE ri."clipId" = c."id")`,

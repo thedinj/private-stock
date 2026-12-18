@@ -52,6 +52,11 @@ interface SpriteScrubberProps {
      * is doing this, so the highlight has to be able to draw an in point with no out point yet.
      */
     selection?: { startMs: number; endMs: number | null } | null;
+    /**
+     * Where a point on the bar is in the film, when the bar measures something else: a clip's
+     * bar runs from 0:00 at its in point, and its thumbnails are the film's.
+     */
+    toSourceMs?: (positionMs: number) => number;
 }
 
 const formatTime = (ms: number): string => {
@@ -74,6 +79,7 @@ export const SpriteScrubber: React.FC<SpriteScrubberProps> = ({
     onScrubbingChange,
     clips = [],
     selection = null,
+    toSourceMs,
 }) => {
     const trackRef = useRef<HTMLDivElement>(null);
     const [cues, setCues] = useState<SpriteCue[]>([]);
@@ -201,8 +207,8 @@ export const SpriteScrubber: React.FC<SpriteScrubberProps> = ({
     };
 
     const previewCue = useMemo(
-        () => (hoverMs === null ? null : cueAt(cues, hoverMs)),
-        [cues, hoverMs]
+        () => (hoverMs === null ? null : cueAt(cues, toSourceMs ? toSourceMs(hoverMs) : hoverMs)),
+        [cues, hoverMs, toSourceMs]
     );
 
     const percent = (ms: number): number =>

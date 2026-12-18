@@ -274,6 +274,32 @@ export const useDeleteClip = (onDeleted?: (reelsChanged: number) => void) =>
     );
 
 /**
+ * Discards ticked clips, all of them or none (§14e "A clip's tile"). The item pages their strips
+ * sit on are named by the caller, which has the clips in hand.
+ */
+export const useDeleteClips = (onDone?: (result: { deleted: number }) => void) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: ({ clipIds }: { clipIds: string[]; mediaIds: string[] }) =>
+            api<{ deleted: number; reelsChanged: number }>("/api/clips/bulk/delete", {
+                method: "POST",
+                body: JSON.stringify({ clipIds }),
+            }),
+        onSuccess: (result, { mediaIds }) => {
+            for (const mediaId of new Set(mediaIds)) {
+                void queryClient.invalidateQueries({ queryKey: queryKeys.media.detail(mediaId) });
+            }
+
+            void queryClient.invalidateQueries({ queryKey: queryKeys.clips.all() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.media.libraryAll() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.reels.all() });
+            onDone?.(result);
+        },
+    });
+};
+
+/**
  * Takes tags off ticked clips (§14d "Tagging clips").
  *
  * `invalidateVocabulary`, as tagging a selection of clips does: a removal can retire the tag

@@ -88,6 +88,7 @@ import { castBlocked } from "@/lib/cast/castBlocked";
 import { useCast } from "@/lib/cast/CastProvider";
 import { useCastItem } from "@/lib/cast/useCastItem";
 import { parseAtParam, resumeTarget, visitPosition } from "@/lib/resumePoint";
+import { popupShowing } from "@/lib/popupShowing";
 import { isTypingTarget } from "@/lib/typingTarget";
 import {
     actionKeys,
@@ -140,16 +141,6 @@ const InfoIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
         <path d="M12 11v5M12 7.6v.1" />
     </svg>
 );
-
-/**
- * Whether a menu, a list of suggestions or a dialog is on screen, so that Escape is closing it
- * rather than leaving the viewer. Shown ones only: Mantine keeps every tag box's list of
- * suggestions in the page, hidden, so merely finding one says nothing.
- */
-const popupShowing = (): boolean =>
-    Array.from(document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"]')).some(
-        (element) => element.getClientRects().length > 0
-    );
 
 const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => {
     const { id } = use(params);

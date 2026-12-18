@@ -1,30 +1,38 @@
 "use client";
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ActionIcon, Box, Button, Group, Rating, Stack, Text } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { Anchor, Box, Button, Group, Menu, Stack, Text } from "@mantine/core";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 
 import type { LibraryClipRun, ReelEntry } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
-import { OpenGlyph } from "@/components/media/Glyph";
+import { RatingControl } from "@/components/RatingControl";
+import { ClipEditor } from "@/components/media/ClipEditor";
+import { OpenGlyph, TrashGlyph } from "@/components/media/Glyph";
 import { PlaybackMenu } from "@/components/media/PlaybackMenu";
+import { ViewerKeysHelp } from "@/components/media/ViewerKeysHelp";
 import { CLIP_TAG_FIELDS, ClipTagFields } from "@/components/media/ClipTagFields";
+import { AddToReel } from "@/components/reel/AddToReel";
 import { ReelPlayer } from "@/components/reel/ReelPlayer";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { api } from "@/lib/api/client";
+import { useCaptureFrame } from "@/lib/api/frames";
 import { useLibraryClipRun } from "@/lib/api/libraryTabs";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useMarkClips } from "@/lib/api/reels";
+import { ratingFromNumpad } from "@/lib/api/userMedia";
 import { parseView } from "@/lib/libraryQuery";
-import { useAtEnd, type AtEnd } from "@/lib/playbackPrefs";
+import { useAtEnd, usePlaybackPref, type AtEnd } from "@/lib/playbackPrefs";
+import { popupShowing } from "@/lib/popupShowing";
 import { readReturn, rememberReturn, returnLabel } from "@/lib/returnTo";
 import { formatTimecode } from "@/lib/timecode";
 import { isTypingTarget } from "@/lib/typingTarget";
-import { fieldForPress, keyPress } from "@/lib/viewerKeys";
+import { fieldForPress, keyPress, stageAction } from "@/lib/viewerKeys";
 
 /**
  * A clip, on a page of its own (§14e "Playing the small kinds").
@@ -141,33 +149,24 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
         );
     };
 
-    /** w, t and Shift+T into the tag boxes, as on the item page. */
-    const mine = current?.clip.mine ?? false;
-
-    useEffect(() => {
-        if (!mine) return;
-
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (isTypingTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
-                return;
-            }
-
-            const field = fieldForPress(keyPress(event));
-
-            if (!field || !CLIP_TAG_FIELDS.includes(field)) return;
-
-            event.preventDefault();
-            if (!event.repeat) {
-                document.querySelector<HTMLElement>(`[data-clip-field="${field}"]`)?.focus();
-            }
-        };
-
-        document.addEventListener("keydown", onKeyDown);
-
-        return () => document.removeEventListener("keydown", onKeyDown);
-    }, [mine]);
-
     const marks = useMarkClips();
+    const [autoplayOnOpen] = usePlaybackPref("autoplayOnOpen");
+    const capture = useCaptureFrame(current?.clip.mediaId ?? "");
+    const [editing, setEditing] = useState(false);
+    const [helpOpen, help] = useDisclosure(false);
+
+    /** Off the run, and on to whatever took its place; out of the page with nothing left. */
+    const discard = (clipId: string) => {
+        const ids = frozen?.ids.filter((entryId) => known.current.get(entryId)?.clip.id !== clipId);
+
+        if (!frozen || !ids || ids.length === 0) {
+            router.push(back.href);
+
+            return;
+        }
+
+        setFrozen({ ...frozen, ids });
+    };
 
     /**
      * Into the whole video, at the moment on screen (§14e "Playing the small kinds"): the
@@ -189,31 +188,129 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
         router.push(`/media/${encodeURIComponent(mediaId)}?at=${atMs}`);
     };
 
-    /** Enter, as in the tasting and the showcase: open the item. Not over a control or a box. */
+    /**
+     * The viewer's keys, as they mean on the item page (§14 "Hotkeys"), for the clip: w, t and
+     * Shift+T into its tag boxes and e into the tag box; the numpad rates and h hearts it;
+     * Delete opens its editor, whose Discard is the confirmation; ? the map; Escape back to the
+     * set; Enter, as in the tasting and the showcase, the whole video. The player has the rest.
+     */
+    const keysRef = useRef({
+        clip: current?.clip,
+        blocked: false,
+        backHref: back.href,
+    });
+
+    keysRef.current = {
+        clip: current?.clip,
+        blocked: editing || helpOpen,
+        backHref: back.href,
+    };
+
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
+            const { clip, blocked } = keysRef.current;
+
             if (
-                event.key !== "Enter" ||
-                event.repeat ||
-                event.defaultPrevented ||
+                !clip ||
+                blocked ||
+                isTypingTarget(event.target) ||
                 event.metaKey ||
                 event.ctrlKey ||
-                event.altKey ||
-                event.shiftKey ||
-                isTypingTarget(event.target) ||
-                (event.target instanceof Element &&
-                    event.target.closest("button, a[href], [role='button'], [role='slider']"))
+                event.altKey
             ) {
                 return;
             }
 
-            event.preventDefault();
-            openWhole.current();
+            const press = keyPress(event);
+            const field = fieldForPress(press);
+            const anyTag = stageAction("viewer", press) === "anyTag";
+            const overControl =
+                event.target instanceof Element &&
+                event.target.closest("button, a[href], [role='button'], [role='slider']");
+
+            if (event.key === "?") {
+                event.preventDefault();
+                help.open();
+            } else if ((field && CLIP_TAG_FIELDS.includes(field)) || anyTag) {
+                // Into the boxes under the player, which a full screen covers.
+                if (!clip.mine || document.fullscreenElement) return;
+
+                event.preventDefault();
+                if (!event.repeat) {
+                    document
+                        .querySelector<HTMLElement>(`[data-clip-field="${anyTag ? "tag" : field}"]`)
+                        ?.focus();
+                }
+            } else if (/^Numpad[0-5]$/.test(event.code)) {
+                if (!clip.mine) return;
+
+                event.preventDefault();
+                marks.mutate({
+                    clipIds: [clip.id],
+                    rating: ratingFromNumpad(Number(event.code.slice(-1))),
+                });
+            } else if (event.key === "h") {
+                if (!clip.mine) return;
+
+                event.preventDefault();
+                marks.mutate({ clipIds: [clip.id], favorite: !clip.favorite });
+            } else if (event.key === "Delete" || event.key === "Backspace") {
+                if (!clip.editable) return;
+
+                event.preventDefault();
+                if (!event.repeat) setEditing(true);
+            } else if (
+                event.key === "Enter" &&
+                !event.repeat &&
+                !event.defaultPrevented &&
+                !event.shiftKey &&
+                !overControl
+            ) {
+                event.preventDefault();
+                openWhole.current();
+            }
         };
 
         document.addEventListener("keydown", onKeyDown);
 
         return () => document.removeEventListener("keydown", onKeyDown);
+        // `marks`, `help` and `router` are stable; the rest is read through the ref.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    /**
+     * Escape, back to the set: heard first, on the window on the way down, before a dialog's
+     * own Escape closes it. Mantine's listens on the window too, and the state its close sets is
+     * rendered between listeners -- so heard any later, the editor had already gone, and one press
+     * both shut it and left the page. Bound when the page mounts, so ahead of any dialog's.
+     */
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            const { blocked, backHref } = keysRef.current;
+
+            if (
+                event.key !== "Escape" ||
+                event.repeat ||
+                blocked ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                isTypingTarget(event.target) ||
+                document.fullscreenElement ||
+                popupShowing()
+            ) {
+                return;
+            }
+
+            event.preventDefault();
+            router.push(backHref);
+        };
+
+        window.addEventListener("keydown", onKeyDown, true);
+
+        return () => window.removeEventListener("keydown", onKeyDown, true);
+        // `router` is stable; the rest is read through the ref.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const failed = run.isError ? run.error : alone.isError ? alone.error : null;
@@ -244,6 +341,34 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
     }
 
     const clip = current.clip;
+    const setOpinion = (patch: { rating?: number | null; favorite?: boolean }) =>
+        marks.mutate({ clipIds: [clip.id], ...patch });
+
+    /** The stars and the heart in a full screen's bar, where the row under the player is gone. */
+    const judge = clip.mine ? (
+        <RatingControl
+            rating={clip.rating}
+            favorite={clip.favorite}
+            onChange={setOpinion}
+            celebration={null}
+            large
+        />
+    ) : undefined;
+
+    /** The bar's "more" menu: editing the clip, from a full screen without a keyboard. */
+    const menuItems = clip.editable ? (
+        <>
+            <Menu.Label>This clip</Menu.Label>
+            <Menu.Item onClick={() => setEditing(true)}>Edit…</Menu.Item>
+            <Menu.Item
+                color="oxblood"
+                leftSection={<TrashGlyph size={16} />}
+                onClick={() => setEditing(true)}
+            >
+                Discard…
+            </Menu.Item>
+        </>
+    ) : undefined;
 
     return (
         <Stack gap="md">
@@ -257,6 +382,18 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                 back={back}
                 actions={
                     <Group gap="xs" wrap="nowrap">
+                        {/* What a clip is for, on its own page (§14e "A clip's tile"). */}
+                        <AddToReel clip={clip} label="+ Reel" />
+                        {clip.editable && (
+                            <Button
+                                variant="default"
+                                size={narrow ? "sm" : "compact-sm"}
+                                onClick={() => setEditing(true)}
+                                title="Name, speed, tags, or discard (Delete)"
+                            >
+                                Edit
+                            </Button>
+                        )}
                         {/* The way to the whole video, at the top where it is seen: the bar
                             below measures only this clip. */}
                         <Button
@@ -291,8 +428,20 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
 
             <ReelPlayer
                 entries={entries}
-                runningMs={entries.reduce((sum, entry) => sum + entry.clip.runMs, 0)}
                 startId={id}
+                autoPlay={fromTop || autoplayOnOpen}
+                judge={judge}
+                menuItems={menuItems}
+                onClose={() => {
+                    if (document.fullscreenElement) {
+                        void document.exitFullscreen().catch(() => undefined);
+                    }
+                    router.push(back.href);
+                }}
+                onCapture={(atMs) => capture.mutate(atMs)}
+                capturing={capture.isPending}
+                captureFailed={capture.isError}
+                hotkeys={!editing && !helpOpen}
                 onCurrent={follow}
                 rollOn={atEnd === "next" && !typing}
                 repeat={atEnd === "repeat"}
@@ -302,38 +451,26 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
 
             <Group justify="space-between" wrap="wrap" gap="xs">
                 <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
-                    {formatTimecode(clip.startMs)}–{formatTimecode(clip.endMs)} of {clip.mediaTitle}
+                    {formatTimecode(clip.startMs)}–{formatTimecode(clip.endMs)} of{" "}
+                    <Anchor
+                        component={Link}
+                        href={`/media/${encodeURIComponent(clip.mediaId)}?at=${clip.startMs}`}
+                        onClick={() => rememberReturn()}
+                        inherit
+                    >
+                        {clip.mediaTitle}
+                    </Anchor>
                 </Text>
 
-                {/* Your judgement of the span (§14d "Clips in the library"). The same number
-                    again clears it. */}
+                {/* Your judgement of the span (§14d "Clips in the library"), with the item
+                    page's glasses and heart -- and its keys, the numpad and h. */}
                 {clip.mine && (
-                    <Group gap="xs" wrap="nowrap">
-                        <Rating
-                            color="brass"
-                            value={clip.rating ?? 0}
-                            onChange={(value) =>
-                                marks.mutate({
-                                    clipIds: [clip.id],
-                                    rating: value === clip.rating ? null : value,
-                                })
-                            }
-                            aria-label="Rate this clip"
-                        />
-                        <ActionIcon
-                            variant="subtle"
-                            color={clip.favorite ? "oxblood" : "gray"}
-                            onClick={() =>
-                                marks.mutate({ clipIds: [clip.id], favorite: !clip.favorite })
-                            }
-                            aria-label={
-                                clip.favorite ? "Remove from favourites" : "Add to favourites"
-                            }
-                            size="lg"
-                        >
-                            {clip.favorite ? "♥" : "♡"}
-                        </ActionIcon>
-                    </Group>
+                    <RatingControl
+                        rating={clip.rating}
+                        favorite={clip.favorite}
+                        onChange={setOpinion}
+                        celebration={null}
+                    />
                 )}
             </Group>
 
@@ -343,6 +480,15 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                     <ClipTagFields key={clip.id} clip={clip} />
                 </Box>
             )}
+
+            {editing && (
+                <ClipEditor
+                    clip={clip}
+                    onClose={() => setEditing(false)}
+                    onDiscarded={() => discard(clip.id)}
+                />
+            )}
+            <ViewerKeysHelp opened={helpOpen} onClose={help.close} />
         </Stack>
     );
 };

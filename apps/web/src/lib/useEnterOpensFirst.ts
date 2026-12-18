@@ -21,7 +21,9 @@ export const useEnterOpensFirst = (): void => {
                 return;
             }
 
-            const first = document.querySelector<HTMLAnchorElement>("main a[data-media-id]");
+            const first = document.querySelector<HTMLAnchorElement>(
+                "main a[data-media-id], main a[data-clip-id]"
+            );
 
             if (!first) return;
 

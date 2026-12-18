@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActionIcon, Box, Drawer, Group, Menu, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
@@ -248,6 +248,12 @@ interface VideoPlayerProps {
         totalMs: number;
         onSeek: (reelMs: number) => void;
     } | null;
+    /**
+     * The bar is the span alone (a clip's page): its thumbnails and the contact sheet are then
+     * the span's frames of the film, rather than none -- a reel's bar crosses files, and has no
+     * one film's frames to show.
+     */
+    spanFrames?: boolean;
     /** Spans already marked on this item, drawn in a lane under the scrubber. */
     clipMarks?: { id: string; startMs: number; endMs: number; label: string | null }[];
     /** The span being marked right now, highlighted on the scrubber. */
@@ -447,6 +453,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     clipMarks = [],
     selection = null,
     timeline = null,
+    spanFrames: spanFramesProp = false,
     atEnd = false,
     onReplay,
     freezeRef,
@@ -1773,6 +1780,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     // A bare player's keys are its stage's (§14g).
     hotkeysRef.current = hotkeys && !bare;
 
+    /**
+     * The bar's own measure, when it is not this file's (`timeline`): what the keys and a
+     * double-tap move through, as the bar's skip buttons already did. Moving the element in file
+     * time instead let `5` on a clip land at half the whole film -- before the in point with the
+     * bar at 0:00, or past the out point and on to the next clip (2026-12-18).
+     */
+    const barSeekRef = useRef<{ at: number; total: number; seek: (ms: number) => void } | null>(
+        null
+    );
+
+    barSeekRef.current = timeline
+        ? { at: reelPositionMs, total: timeline.totalMs, seek: timeline.onSeek }
+        : null;
+
     // Same reason: the key handler is bound once, and this changes identity every render.
     const fullscreenRef = useRef(toggleFullscreen);
     fullscreenRef.current = toggleFullscreen;
@@ -1817,7 +1838,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
      * row is the point. Not for a reel, whose time is not one file's.
      */
     const [sheetOpen, setSheetOpen] = useState(false);
-    const sheetAvailable = Boolean(spriteVttUrl) && !bare && !timeline && !remote;
+    const spanFrames = spanFramesProp && timeline !== null && span != null;
+    const sheetAvailable = Boolean(spriteVttUrl) && !bare && (!timeline || spanFrames) && !remote;
+    /** The span's frames, for the sheet: stable, so the grid does not re-filter every tick. */
+    const spanStart = span?.startMs ?? 0;
+    const spanEnd = span?.endMs ?? 0;
+    const sheetRange = useMemo(
+        () => (spanFrames ? { startMs: spanStart, endMs: spanEnd } : null),
+        [spanFrames, spanStart, spanEnd]
+    );
+    /** A point on a span's bar, in the film; and a frame of the film, on the bar. */
+    const barToFilm = useCallback(
+        (barMs: number) => spanStart + (barMs - (timeline?.offsetMs ?? 0)) * (spanSpeed ?? 1),
+        [spanStart, spanSpeed, timeline?.offsetMs]
+    );
+    const pickSpanFrame = (filmMs: number) =>
+        timeline?.onSeek(
+            (timeline.offsetMs ?? 0) +
+                spanRunMs({
+                    startMs: spanStart,
+                    endMs: Math.min(Math.max(filmMs, spanStart), spanEnd),
+                    speed: spanSpeed,
+                })
+        );
     const sheetAvailableRef = useRef(sheetAvailable);
     sheetAvailableRef.current = sheetAvailable;
     const sheetPortrait =
@@ -1940,6 +1983,32 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 return;
             }
 
+            const bar = barSeekRef.current;
+
+            if (bar) {
+                const by = (ms: number) => bar.seek(Math.min(Math.max(0, bar.at + ms), bar.total));
+                const digit = /^Digit([0-9])$/.exec(event.code);
+
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    by((event.key === "ArrowLeft" ? -step : step) * 1000);
+
+                    return;
+                }
+
+                if (event.key === "j" || event.key === "l") {
+                    by(event.key === "j" ? -backSeconds * 1000 : forwardSeconds * 1000);
+
+                    return;
+                }
+
+                if (digit) {
+                    bar.seek((bar.total * Number(digit[1])) / 10);
+
+                    return;
+                }
+            }
+
             switch (event.key) {
                 case " ":
                 case "k":
@@ -2058,6 +2127,18 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         // Casting: the cover takes taps as play and pause, and the bar does the rest.
         if (!video || casting) return;
 
+        const bar = barSeekRef.current;
+
+        if (bar) {
+            bar.seek(
+                direction === -1
+                    ? Math.max(0, bar.at - backSeconds * 1000)
+                    : Math.min(bar.total, bar.at + forwardSeconds * 1000)
+            );
+
+            return;
+        }
+
         video.currentTime =
             direction === -1
                 ? Math.max(0, video.currentTime - backSeconds)
@@ -2086,6 +2167,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             selection={timeline ? null : selection}
             onSeek={timeline ? timeline.onSeek : remote ? remote.seekTo : seekTo}
             onScrubbingChange={timeline || remote ? undefined : setScrubbing}
+            toSourceMs={spanFrames ? barToFilm : undefined}
         />
     );
 
@@ -2847,7 +2929,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                         positionMs={positionMs}
                         clips={clipMarks ?? []}
                         captures={captureMarks ?? []}
-                        onPick={seekTo}
+                        onPick={spanFrames ? pickSpanFrame : seekTo}
+                        range={sheetRange}
                         revealOnMount
                         minTilePx={sheetPortrait ? undefined : 112}
                     />

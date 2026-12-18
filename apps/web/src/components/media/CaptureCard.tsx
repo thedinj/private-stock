@@ -35,7 +35,8 @@ import { formatTimecode } from "@/lib/timecode";
 interface CaptureCardProps {
     capture: Capture;
     selected: boolean;
-    onToggle: () => void;
+    /** Ticking it; with Shift, the run from the last one ticked. */
+    onToggle: (shiftKey: boolean) => void;
     onOpen: () => void;
     /** Hidden when the wall is already grouped by item, where it would be on every card. */
     showSource?: boolean;
@@ -91,7 +92,7 @@ export const CaptureCard: React.FC<CaptureCardProps> = ({
                      * colour and an unticked outline vanishes against half of them.
                      */}
                     <Box
-                        onClick={onToggle}
+                        onClick={(event) => onToggle(event.shiftKey)}
                         style={{
                             position: "absolute",
                             top: 0,
@@ -113,8 +114,15 @@ export const CaptureCard: React.FC<CaptureCardProps> = ({
                         >
                             <Checkbox
                                 checked={selected}
-                                onChange={onToggle}
-                                onClick={(event) => event.stopPropagation()}
+                                onChange={() => onToggle(false)}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    // A run: the change the click would make is not the one meant.
+                                    if (event.shiftKey) {
+                                        event.preventDefault();
+                                        onToggle(true);
+                                    }
+                                }}
                                 aria-label={`Select ${capture.label ?? "still"}`}
                                 size="xs"
                             />

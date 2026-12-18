@@ -43,6 +43,8 @@ export interface FrameGridProps {
     nowLegend?: string;
     /** The narrowest a frame is drawn, which sets how many go across. */
     minTilePx?: number;
+    /** Only the frames of this stretch of the film, in its milliseconds: a clip's sheet. */
+    range?: { startMs: number; endMs: number } | null;
 }
 
 const GAP = 4;
@@ -295,8 +297,15 @@ const playedFraction = (startMs: number, endMs: number, positionMs: number): num
     endMs > startMs ? Math.min(Math.max((positionMs - startMs) / (endMs - startMs), 0), 1) : 1;
 
 /** Null until the film has a sprite track. */
-export const FrameGrid: React.FC<FrameGridProps> = ({ vttUrl, ...rest }) => {
-    const { data: cues } = useSpriteCues(vttUrl);
+export const FrameGrid: React.FC<FrameGridProps> = ({ vttUrl, range, ...rest }) => {
+    const { data } = useSpriteCues(vttUrl);
+    const cues = useMemo(
+        () =>
+            range && data
+                ? data.filter((cue) => cue.endMs > range.startMs && cue.startMs < range.endMs)
+                : data,
+        [data, range]
+    );
 
     return cues && cues.length > 0 ? <Grid cues={cues} {...rest} /> : null;
 };

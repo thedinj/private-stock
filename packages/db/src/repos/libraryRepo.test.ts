@@ -218,7 +218,7 @@ describe("the library's query, read by clips and stills", () => {
         ).toHaveLength(1);
     });
 
-    it("finds clips by name and stills by caption or title", () => {
+    it("finds clips and stills by their own name or their video's title", () => {
         addMedia("Holiday");
         const named = clipRepo.create({
             mediaId: "Holiday",
@@ -228,11 +228,12 @@ describe("the library's query, read by clips and stills", () => {
             label: "Cannonball",
             speed: null,
         });
-        newClip("Holiday");
+        // An unnamed clip shows its video's title and nothing else, so that is what finds it.
+        const unnamed = newClip("Holiday");
         const still = newStill("Holiday");
 
         expect(listed({ search: "cannon" })).toEqual([named]);
-        expect(listed({ search: "holi" })).toEqual([still]);
+        expect([...listed({ search: "holi" })].sort()).toEqual([named, unnamed, still].sort());
     });
 
     it("keeps a clip that is in no reel for 'not in a reel', and no still", () => {

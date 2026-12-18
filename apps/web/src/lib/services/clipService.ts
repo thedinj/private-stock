@@ -496,6 +496,30 @@ export const deleteClip = (clipId: string, auth: AuthContext): { reelsChanged: n
     })();
 };
 
+/**
+ * Discarding a selection of your clips, as one write (§14e "A clip's tile"): every clip yours,
+ * or none is touched, and each reel that loses one is renumbered once.
+ */
+export const deleteClips = (
+    input: ClipSelectionInput,
+    auth: AuthContext
+): { deleted: number; reelsChanged: number } => {
+    const clipIds = ownSelection(input.clipIds, auth);
+
+    return db.transaction((): { deleted: number; reelsChanged: number } => {
+        const affected = new Map<string, { id: string }>();
+
+        for (const clipId of clipIds) {
+            for (const reel of clipRepo.reelsUsing(clipId)) affected.set(reel.id, reel);
+            clipRepo.remove(clipId);
+        }
+
+        affected.forEach((reel) => reelRepo.renumber(reel.id));
+
+        return { deleted: clipIds.length, reelsChanged: affected.size };
+    })();
+};
+
 /** Thrown where a name is reused, matching how the other collections report it. */
 export const assertReelNameFree = (name: string, ownerId: string, exceptId?: string): void => {
     const clash = reelRepo.findByName(ownerId, name);

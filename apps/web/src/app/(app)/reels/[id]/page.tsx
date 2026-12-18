@@ -202,7 +202,7 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                     : tick the ones you want and choose Add to reel.
                 </EmptyState>
             ) : (
-                !arranging && <ReelPlayer entries={entries} runningMs={items.data.runningMs} />
+                !arranging && <ReelPlayer entries={entries} />
             )}
 
             {arranging && (
