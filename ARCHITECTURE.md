@@ -11051,7 +11051,10 @@ follow, written down so the next page starts from them.
    whether previews play. Its icon is Grid's nine tiles with a play mark in the middle one,
    lighting the other eight in turn while hovered (still under reduced motion). _Rejected:_ the
    old big-picture-over-two-small icon (now false), a film strip, a reel, and pause/play for the
-   pair. The value stays `gallery` in code and URLs.
+   pair. The value stays `gallery` in code and URLs. Since 2026-12-18 the library's Photos and
+   Stills tabs have no switch and are always Grid: nothing on them moves, so Previews only moved
+   the tags under the title. The view's mode is left as it was, so Videos, Clips and All return
+   to Previews on their own. A playlist keeps its switch, since one can mix both.
 9. **On a coarse pointer every control is 44px** — buttons, segmented controls, switches, stars
    and text inputs, by one rule in `globals.scss` rather than per component. Icon buttons
    keep Mantine's size: a 36px square stretched to 44 tall stands off the line of its row.

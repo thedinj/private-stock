@@ -248,7 +248,13 @@ export const LibraryCellar: React.FC = () => {
      * when the match lands.
      */
     const matching = useMentionsMatching(view.mentions).data?.matching ?? false;
-    const gallery = view.mode === "gallery";
+    /*
+     * Previews is about motion -- a clip on hover, skimming -- so Photos and Stills have nothing
+     * for it to do and are always Grid, with no switch. The choice itself stays in the view
+     * untouched, so Videos, Clips and All come back to Previews on their own.
+     */
+    const stillTab = view.kind === "image" || view.kind === "capture";
+    const gallery = view.mode === "gallery" && !stillTab;
     const [tileStep, setTileStep] = useTileStep();
     const [arrangement, setArrangement] = useArrangement();
 
@@ -927,11 +933,13 @@ export const LibraryCellar: React.FC = () => {
                             touch={touch}
                         />
 
-                        <LayoutSwitch
-                            value={gallery ? "gallery" : "grid"}
-                            onChange={(mode) => applyView({ ...view, mode })}
-                            touch={touch}
-                        />
+                        {!stillTab && (
+                            <LayoutSwitch
+                                value={gallery ? "gallery" : "grid"}
+                                onChange={(mode) => applyView({ ...view, mode })}
+                                touch={touch}
+                            />
+                        )}
                     </Group>
                 }
             />
