@@ -34,8 +34,6 @@ import { DEFAULT_TILE_STEP, snapTileStep, type TileStep } from "./tileSize";
 
 const KEYS = {
     autoplayOnOpen: "ps:autoplayOnOpen",
-    autoplayNext: "ps:autoplayNext",
-    repeat: "ps:repeat",
     muted: "ps:muted",
     showcaseSound: "ps:showcaseSound",
 } as const;
@@ -52,12 +50,6 @@ export type PlaybackPref = keyof typeof KEYS;
  */
 const DEFAULTS: Record<PlaybackPref, boolean> = {
     autoplayOnOpen: true,
-    autoplayNext: false,
-    /**
-     * Play it again from the start when it ends -- a video from 0:00, a clip from its in point.
-     * Off by default, for the reason "Autoplay next" is; when on, it wins over "Autoplay next".
-     */
-    repeat: false,
     /**
      * Sound, until somebody says otherwise.
      *
@@ -226,3 +218,28 @@ export const useTileStep = (): [TileStep, (value: TileStep) => void] =>
 /** How those tiles are shaped (§14b, "Arrangements"). On the device, as their size is. */
 export const useArrangement = (): [Arrangement, (value: Arrangement) => void] =>
     useChoicePref("ps:arrangement", DEFAULT_ARRANGEMENT, snapArrangement);
+
+const AT_END = ["stop", "next", "repeat"] as const;
+export type AtEnd = (typeof AT_END)[number];
+
+/**
+ * What happens when the thing playing ends (§14b): **stop**, **play the next**, or **repeat** --
+ * a film from 0:00, a clip from its in point. One choice of three rather than two switches:
+ * "Autoplay next" and "Repeat" could both be on, and then one of them did nothing.
+ *
+ * Stop by default, for the reason rolling on was off by default: finishing one thing is not
+ * consent to start another. Read once from the two switches it replaced (`ps:autoplayNext`,
+ * `ps:repeat`) when nothing is stored under its own key, so a device keeps what it had.
+ */
+const snapAtEnd = (value: string | null): AtEnd => {
+    if ((AT_END as readonly string[]).includes(value ?? "")) return value as AtEnd;
+
+    // Inside the hook's own try: storage that throws falls back to the default there.
+    if (localStorage.getItem("ps:repeat") === "1") return "repeat";
+    if (localStorage.getItem("ps:autoplayNext") === "1") return "next";
+
+    return "stop";
+};
+
+export const useAtEnd = (): [AtEnd, (value: AtEnd) => void] =>
+    useChoicePref("ps:atEnd", "stop" as AtEnd, snapAtEnd);

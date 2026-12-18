@@ -10485,11 +10485,16 @@ only for a film, so "Autoplay next" slid sideways every time a mixed set changed
 and a picture. In the menu every one is always present except the hold, and nothing moves. They
 are still device settings, one tap away, and still not a settings page.
 
-**Repeat** (2026-12-18, `ps:repeat`, off by default): a film starts again from 0:00 when it ends,
-a clip from its in point. It wins over Autoplay next -- both on is "this one again". On `ended`
-rather than the element's `loop`, which never fires `ended`, so the view at the end is still
-recorded. The menu is one component (`PlaybackMenu`) on the item page and the clip page, so the
-two say the same things in the same words; the clip page offers Autoplay next and Repeat.
+**When it ends: Stop · Play next · Repeat** (2026-12-18, `useAtEnd`, `ps:atEnd`, Stop by
+default). One choice of three where there had been a switch, Autoplay next, and briefly a second,
+Repeat -- both could be on, and then one did nothing. Play next is what Autoplay next was: a film
+rolls on, a picture moves on after its hold (Hold each picture is greyed out otherwise). Repeat
+starts a film again from 0:00 and a clip from its in point; a picture has nothing to repeat and
+stays, as on Stop. On `ended` rather than the element's `loop`, which never fires `ended`, so the
+view at the end is still recorded. A device with nothing under the new key reads the old ones
+once: Repeat if `ps:repeat` was on (it used to win), else Play next if `ps:autoplayNext` was.
+The menu is one component (`PlaybackMenu`) on the item page and the clip page, so the two say the
+same things in the same words.
 
 **Hold each picture is offered only where it can apply**: a still on the stage, a next item
 that will be shown as a still (its details are already fetched), or a photograph anywhere in the
@@ -11805,7 +11810,7 @@ only when there is no picture inset, whose own menu is otherwise the one place t
 
 **From the top** is listed first, being the plainest reading of "Play": it opens the first item
 of the set — whichever page is on screen — in the viewer, with the set recorded at page one so
-next and previous walk it from there, and "Autoplay next" carries it on unattended. The first
+next and previous walk it from there, and "When it ends: Play next" carries it on unattended. The first
 item, photo or not: the viewer's set is mixed, and a photo is a still that advances after its
 dwell (§14b), so skipping to the first video would start somewhere other than the top.
 
@@ -11944,9 +11949,9 @@ the clip's stars, heart and tag boxes under it and **Whole video** over it (belo
   some other clip and played that one to its out point -- a page about one clip that read as
   stuck. The run is still walked by n / p, Previous / Next and the strip, and counted beside them;
   Loop, which is about the run, is not offered here. A reel keeps the run's bar and Loop.
-- **Rolls on by the viewer's "Autoplay next"**, as items do, or **repeats** by its Repeat; with
-  neither, it stops at its out point. Play from the top (`run=1`) always rolls on until the switch
-  is touched. Held while a tag box has focus, so a name is never filed under the clip after.
+- **Ends as the viewer's "When it ends" says**, as items do: stops at its out point, plays the
+  next clip, or repeats from the in point. Play from the top (`run=1`) plays the next until the
+  choice is made on the page. Held while a tag box has focus, so a name is never filed under the clip after.
 - **The run is frozen on arrival.** Rating while sorted by rating, or tagging a clip out of the
   filter, refetches it; the order is the one the page opened with, fields are taken fresh.
 - **A clip not in its run** — past the first 200, or opened with no query — plays alone

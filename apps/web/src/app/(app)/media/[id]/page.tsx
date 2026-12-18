@@ -102,7 +102,7 @@ import { useStageFlash } from "@/lib/stage/useStageFlash";
 import { useStageOpinion } from "@/lib/stage/useStageOpinion";
 import { useStudyRoom } from "@/lib/useStudyRoom";
 import { getActiveDomain, roomRuns } from "@/lib/activeDomain";
-import { usePlaybackPref, useDwellSeconds } from "@/lib/playbackPrefs";
+import { useAtEnd, usePlaybackPref, useDwellSeconds } from "@/lib/playbackPrefs";
 import { useFitsFollowsScreen } from "@/lib/privateScreening";
 import { DWELL_CHOICES, dwellMs, snapDwellSeconds, stageMode, stillSource } from "@/lib/stageDwell";
 import { ratingFromNumpad, ratingWhilePending } from "@/lib/api/userMedia";
@@ -468,8 +468,9 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     const capture = useCaptureFrame(id);
 
     const [autoplayOnOpen, setAutoplayOnOpen] = usePlaybackPref("autoplayOnOpen");
-    const [autoplayNext, setAutoplayNext] = usePlaybackPref("autoplayNext");
-    const [repeat, setRepeat] = usePlaybackPref("repeat");
+    const [atEnd, setAtEnd] = useAtEnd();
+    const autoplayNext = atEnd === "next";
+    const repeat = atEnd === "repeat";
     /** Rolling on to the next item: the switch, except in review mode, where `d` moves on. */
     const rollOn = autoplayNext && !reviewing;
     const [dwellSeconds, setDwellSeconds] = useDwellSeconds();
@@ -1358,15 +1359,15 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                     <PlaybackMenu
                         narrow={narrow}
                         playOnOpen={{ checked: autoplayOnOpen, onChange: setAutoplayOnOpen }}
-                        autoplayNext={{
-                            checked: autoplayNext,
-                            onChange: setAutoplayNext,
-                            description: "Films roll on when they end; pictures after their hold",
-                        }}
-                        repeat={{
-                            checked: repeat,
-                            onChange: setRepeat,
-                            description: "A film starts again when it ends",
+                        atEnd={{
+                            value: atEnd,
+                            onChange: setAtEnd,
+                            description:
+                                atEnd === "next"
+                                    ? "The next film plays when this one ends; a picture moves on after its hold"
+                                    : atEnd === "repeat"
+                                      ? "A film starts again from the beginning"
+                                      : "Playing stops at the end",
                         }}
                     >
                         {/* Only where it can apply -- see `dwellApplies`. Four values

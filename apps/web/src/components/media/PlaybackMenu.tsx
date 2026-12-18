@@ -1,16 +1,17 @@
 "use client";
 
-import { Button, Popover, Stack, Switch } from "@mantine/core";
+import { Button, Popover, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 
 import { SlidersGlyph } from "@/components/media/Glyph";
+import type { AtEnd } from "@/lib/playbackPrefs";
 
 /**
  * How a page behaves when you arrive and when the thing playing ends (§14b): the item page's and
  * the clip page's one menu, so the two say the same things in the same words.
  *
- * Each switch is a device preference (`usePlaybackPref`), passed in rather than read here: the
- * clip page lets Play from the top roll on whatever the stored switch says, so the value shown is
- * the page's, and the setter writes both.
+ * Each is a device preference (`usePlaybackPref`, `useAtEnd`), passed in rather than read here:
+ * the clip page lets Play from the top roll on whatever is stored, so the value shown is the
+ * page's, and the setter writes both.
  *
  * Not a settings page, for the reason these never were: each belongs to this device rather than
  * the account, and burying them would make them harder to turn off than they were to turn on.
@@ -21,8 +22,8 @@ interface PlaybackMenuProps {
     narrow: boolean;
     /** "Play videos on open", where arriving can mean anything but playing. */
     playOnOpen?: { checked: boolean; onChange: (on: boolean) => void };
-    autoplayNext: { checked: boolean; onChange: (on: boolean) => void; description: string };
-    repeat: { checked: boolean; onChange: (on: boolean) => void; description: string };
+    /** Stop, play the next, or repeat (`useAtEnd`); `description` says what each means here. */
+    atEnd: { value: AtEnd; onChange: (value: AtEnd) => void; description: string };
     /** Anything only this page has, under the switches. */
     children?: React.ReactNode;
 }
@@ -30,8 +31,7 @@ interface PlaybackMenuProps {
 export const PlaybackMenu: React.FC<PlaybackMenuProps> = ({
     narrow,
     playOnOpen,
-    autoplayNext,
-    repeat,
+    atEnd,
     children,
 }) => (
     <Popover position="bottom-end" withinPortal shadow="md" width={280}>
@@ -57,22 +57,25 @@ export const PlaybackMenu: React.FC<PlaybackMenuProps> = ({
                         onChange={(event) => playOnOpen.onChange(event.currentTarget.checked)}
                     />
                 )}
-                <Switch
-                    color="brass"
-                    label="Autoplay next"
-                    description={autoplayNext.description}
-                    checked={autoplayNext.checked}
-                    onChange={(event) => autoplayNext.onChange(event.currentTarget.checked)}
-                />
-                {/* Wins over Autoplay next: both on is "this one again", which is what someone
-                    turning Repeat on is asking for. */}
-                <Switch
-                    color="brass"
-                    label="Repeat"
-                    description={repeat.description}
-                    checked={repeat.checked}
-                    onChange={(event) => repeat.onChange(event.currentTarget.checked)}
-                />
+                {/* One choice of three: two switches could both be on, and then one of them
+                    did nothing. */}
+                <Stack gap={4}>
+                    <Text size="sm">When it ends</Text>
+                    <SegmentedControl
+                        color="brass"
+                        fullWidth
+                        value={atEnd.value}
+                        onChange={(value) => atEnd.onChange(value as AtEnd)}
+                        data={[
+                            { value: "stop", label: "Stop" },
+                            { value: "next", label: "Play next" },
+                            { value: "repeat", label: "Repeat" },
+                        ]}
+                    />
+                    <Text size="xs" c="dimmed">
+                        {atEnd.description}
+                    </Text>
+                </Stack>
                 {children}
             </Stack>
         </Popover.Dropdown>

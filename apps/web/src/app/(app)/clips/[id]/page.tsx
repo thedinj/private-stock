@@ -20,7 +20,7 @@ import { useLibraryClipRun } from "@/lib/api/libraryTabs";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { useMarkClips } from "@/lib/api/reels";
 import { parseView } from "@/lib/libraryQuery";
-import { usePlaybackPref } from "@/lib/playbackPrefs";
+import { useAtEnd, type AtEnd } from "@/lib/playbackPrefs";
 import { readReturn, rememberReturn, returnLabel } from "@/lib/returnTo";
 import { formatTimecode } from "@/lib/timecode";
 import { isTypingTarget } from "@/lib/typingTarget";
@@ -112,15 +112,14 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
     const [currentId, setCurrentId] = useState(id);
     const current = entries.find((entry) => entry.id === currentId) ?? entries[0];
 
-    const [autoplayNext, setAutoplayNext] = usePlaybackPref("autoplayNext");
-    const [repeat, setRepeat] = usePlaybackPref("repeat");
+    const [storedAtEnd, setStoredAtEnd] = useAtEnd();
     /**
-     * Play from the top is asking for the run, whatever the switch says for one clip opened --
-     * until the switch is touched here. Derived rather than copied into state on mount, which
-     * is before the stored preference has been read (`usePlaybackPref`).
+     * Play from the top is asking for the run, whatever is stored for one clip opened -- until
+     * the choice is made here. Derived rather than copied into state on mount, which is before
+     * the stored preference has been read (`useAtEnd`).
      */
-    const [rollOnSet, setRollOnSet] = useState<boolean | null>(null);
-    const rollOn = rollOnSet ?? (fromTop || autoplayNext);
+    const [atEndSet, setAtEndSet] = useState<AtEnd | null>(null);
+    const atEnd = atEndSet ?? (fromTop ? "next" : storedAtEnd);
     const narrow = useMediaQuery("(max-width: 48em)") ?? false;
     /**
      * Held while a tag box has the keys: rolling on mid-word would remount the boxes for the
@@ -272,18 +271,18 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                         </Button>
                         <PlaybackMenu
                             narrow={narrow}
-                            autoplayNext={{
-                                checked: rollOn,
-                                onChange: (on) => {
-                                    setRollOnSet(on);
-                                    if (on !== autoplayNext) setAutoplayNext(on);
+                            atEnd={{
+                                value: atEnd,
+                                onChange: (value) => {
+                                    setAtEndSet(value);
+                                    setStoredAtEnd(value);
                                 },
-                                description: "The next clip plays when this one ends",
-                            }}
-                            repeat={{
-                                checked: repeat,
-                                onChange: setRepeat,
-                                description: "A clip starts again from its in point when it ends",
+                                description:
+                                    atEnd === "next"
+                                        ? "The next clip plays when this one ends"
+                                        : atEnd === "repeat"
+                                          ? "A clip starts again from its in point"
+                                          : "Playing stops at the clip's out point",
                             }}
                         />
                     </Group>
@@ -295,8 +294,8 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                 runningMs={entries.reduce((sum, entry) => sum + entry.clip.runMs, 0)}
                 startId={id}
                 onCurrent={follow}
-                rollOn={rollOn && !typing}
-                repeat={repeat}
+                rollOn={atEnd === "next" && !typing}
+                repeat={atEnd === "repeat"}
                 measure="clip"
                 positionRef={positionRef}
             />
