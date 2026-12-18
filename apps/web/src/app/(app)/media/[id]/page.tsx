@@ -14,11 +14,9 @@ import {
     Loader,
     Kbd,
     Menu,
-    Popover,
     SegmentedControl,
     SimpleGrid,
     Stack,
-    Switch,
     Text,
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
@@ -32,14 +30,10 @@ import { MediaDetailsDrawer } from "@/components/media/MediaDetailsDrawer";
 import { ItemPerformers } from "@/components/faces/ItemPerformers";
 import { WhoIsThis } from "@/components/faces/WhoIsThis";
 import { MediaNote } from "@/components/media/MediaNote";
+import { PlaybackMenu } from "@/components/media/PlaybackMenu";
 import { FrameStrip } from "@/components/media/FrameStrip";
 import { ViewerKeyTip } from "@/components/KeyTip";
-import {
-    LookAlikeGlyph,
-    NeighbourhoodGlyph,
-    SlidersGlyph,
-    TrashGlyph,
-} from "@/components/media/Glyph";
+import { LookAlikeGlyph, NeighbourhoodGlyph, TrashGlyph } from "@/components/media/Glyph";
 import { SectionLabel } from "@/components/media/SectionLabel";
 import { isGrand, StageFlash } from "@/components/media/StageFlash";
 import { ClipBar } from "@/components/media/ClipBar";
@@ -475,6 +469,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
 
     const [autoplayOnOpen, setAutoplayOnOpen] = usePlaybackPref("autoplayOnOpen");
     const [autoplayNext, setAutoplayNext] = usePlaybackPref("autoplayNext");
+    const [repeat, setRepeat] = usePlaybackPref("repeat");
     /** Rolling on to the next item: the switch, except in review mode, where `d` moves on. */
     const rollOn = autoplayNext && !reviewing;
     const [dwellSeconds, setDwellSeconds] = useDwellSeconds();
@@ -1360,66 +1355,43 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         Still not a settings page, for the reason they never were: each belongs
                         to this device rather than the account, and burying them would make them
                         harder to turn off than they were to turn on. */}
-                    <Popover position="bottom-end" withinPortal shadow="md" width={280}>
-                        <Popover.Target>
-                            <Button
-                                size={narrow ? "sm" : "compact-sm"}
-                                variant="subtle"
-                                color="gray"
-                                leftSection={<SlidersGlyph />}
-                                aria-label="Playback settings"
-                                title="Playback settings"
-                            >
-                                {narrow ? null : "Playback"}
-                            </Button>
-                        </Popover.Target>
-                        <Popover.Dropdown>
-                            <Stack gap="md">
-                                <Switch
-                                    color="brass"
-                                    label="Play videos on open"
-                                    checked={autoplayOnOpen}
-                                    onChange={(event) =>
-                                        setAutoplayOnOpen(event.currentTarget.checked)
-                                    }
-                                />
-                                <Switch
-                                    color="brass"
-                                    label="Autoplay next"
-                                    description="Films roll on when they end; pictures after their hold"
-                                    checked={autoplayNext}
-                                    onChange={(event) =>
-                                        setAutoplayNext(event.currentTarget.checked)
-                                    }
-                                />
+                    <PlaybackMenu
+                        narrow={narrow}
+                        playOnOpen={{ checked: autoplayOnOpen, onChange: setAutoplayOnOpen }}
+                        autoplayNext={{
+                            checked: autoplayNext,
+                            onChange: setAutoplayNext,
+                            description: "Films roll on when they end; pictures after their hold",
+                        }}
+                        repeat={{
+                            checked: repeat,
+                            onChange: setRepeat,
+                            description: "A film starts again when it ends",
+                        }}
+                    >
+                        {/* Only where it can apply -- see `dwellApplies`. Four values
+                        rather than a number field: one tap, and no representable
+                        value that could turn the show into a stroboscope. Present
+                        and disabled while the show is off, so the number is
+                        discoverable before it is needed. */}
 
-                                {/* Only where it can apply -- see `dwellApplies`. Four values
-                                    rather than a number field: one tap, and no representable
-                                    value that could turn the show into a stroboscope. Present
-                                    and disabled while the show is off, so the number is
-                                    discoverable before it is needed. */}
-
-                                {dwellApplies && (
-                                    <Stack gap={4}>
-                                        <Text size="sm">Hold each picture</Text>
-                                        <SegmentedControl
-                                            color="brass"
-                                            fullWidth
-                                            disabled={!autoplayNext}
-                                            value={String(dwellSeconds)}
-                                            onChange={(value) =>
-                                                setDwellSeconds(snapDwellSeconds(value))
-                                            }
-                                            data={DWELL_CHOICES.map((seconds) => ({
-                                                value: String(seconds),
-                                                label: `${seconds}s`,
-                                            }))}
-                                        />
-                                    </Stack>
-                                )}
+                        {dwellApplies && (
+                            <Stack gap={4}>
+                                <Text size="sm">Hold each picture</Text>
+                                <SegmentedControl
+                                    color="brass"
+                                    fullWidth
+                                    disabled={!autoplayNext}
+                                    value={String(dwellSeconds)}
+                                    onChange={(value) => setDwellSeconds(snapDwellSeconds(value))}
+                                    data={DWELL_CHOICES.map((seconds) => ({
+                                        value: String(seconds),
+                                        label: `${seconds}s`,
+                                    }))}
+                                />
                             </Stack>
-                        </Popover.Dropdown>
-                    </Popover>
+                        )}
+                    </PlaybackMenu>
                 </Group>
             </Group>
 
@@ -1526,8 +1498,11 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             // Rolling onward is a separate consent from playing what you
                             // opened, so it is a separate switch and is off by default.
                             onEnded={
-                                rollOn && sequence.nextId ? () => go(sequence.nextId) : undefined
+                                rollOn && !repeat && sequence.nextId
+                                    ? () => go(sequence.nextId)
+                                    : undefined
                             }
+                            repeat={repeat}
                             // A file that claimed it could play and then could not. The stage
                             // shows its cover instead of nothing, and the show moves on (§8b).
                             onUnplayable={() => setPlayerFailed(true)}

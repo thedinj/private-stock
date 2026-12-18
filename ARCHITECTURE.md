@@ -10485,6 +10485,12 @@ only for a film, so "Autoplay next" slid sideways every time a mixed set changed
 and a picture. In the menu every one is always present except the hold, and nothing moves. They
 are still device settings, one tap away, and still not a settings page.
 
+**Repeat** (2026-12-18, `ps:repeat`, off by default): a film starts again from 0:00 when it ends,
+a clip from its in point. It wins over Autoplay next -- both on is "this one again". On `ended`
+rather than the element's `loop`, which never fires `ended`, so the view at the end is still
+recorded. The menu is one component (`PlaybackMenu`) on the item page and the clip page, so the
+two say the same things in the same words; the clip page offers Autoplay next and Repeat.
+
 **Hold each picture is offered only where it can apply**: a still on the stage, a next item
 that will be shown as a still (its details are already fetched), or a photograph anywhere in the
 loaded stretch ahead. A film further on that cannot play is not predictable from a list row, but
@@ -11926,21 +11932,28 @@ was a modal over the grid, and a modal could not go fullscreen: fullscreen lays 
 the page (§14b "Fullscreen is given to the document"), and inside a transformed, clipped dialog
 "the page" was the dialog. Opening a clip, Play from the top and a tag page's "Your clips" shelf
 all arrive there; the page runs the reel player over that query's run, starting at the clip, with
-the clip's stars, heart and tag boxes under it and **Watch the whole video from here** (below).
+the clip's stars, heart and tag boxes under it and **Whole video** over it (below).
 
 - **Not the item page.** `/media/:id` is about a file — progress, review, casting, captures, the
   set walk by ids — and nearly all of it would need a "but not for a clip". The reel player
   (`ReelPlayer`) is what was generalised: a starting entry, a callback as the entry changes (the
   address follows by `replaceState`, so Back leaves the page), n / p and Previous / Next, and
   whether it rolls on.
-- **Rolls on by the viewer's "Autoplay next"**, as items do; Play from the top (`run=1`) always
-  rolls on. Held while a tag box has focus, so a name is never filed under the clip after.
+- **The bar is the clip** (2026-12-18, `ReelPlayer`'s `measure="clip"`): 0:00 to its run time,
+  and dragging moves within it. It measured the whole run, as a reel's does, so a drag landed in
+  some other clip and played that one to its out point -- a page about one clip that read as
+  stuck. The run is still walked by n / p, Previous / Next and the strip, and counted beside them;
+  Loop, which is about the run, is not offered here. A reel keeps the run's bar and Loop.
+- **Rolls on by the viewer's "Autoplay next"**, as items do, or **repeats** by its Repeat; with
+  neither, it stops at its out point. Play from the top (`run=1`) always rolls on until the switch
+  is touched. Held while a tag box has focus, so a name is never filed under the clip after.
 - **The run is frozen on arrival.** Rating while sorted by rating, or tagging a clip out of the
   filter, refetches it; the order is the one the page opened with, fields are taken fresh.
 - **A clip not in its run** — past the first 200, or opened with no query — plays alone
   (`/api/clips/:id/play`) rather than carrying on through a set it is not in.
 
-- **Into the whole video, at the moment on screen** (2026-12-18): a button under the player, and
+- **Into the whole video, at the moment on screen** (2026-12-18): **Whole video** at the top,
+  beside Playback, where it is seen without scrolling, and
   **Enter** -- the tasting's and the showcase's "open the item", not over a control or a box. The
   playhead while it is inside the clip (read from the player's `positionRef`, threaded through
   `ReelPlayer`); the clip's in point when it is not, which is before the first frame and after the

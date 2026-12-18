@@ -74,6 +74,15 @@ interface ReelPlayerProps {
     controls?: React.ReactNode;
     /** Kept at the playhead, in the source file's milliseconds (`VideoPlayer`'s). */
     positionRef?: { current: number };
+    /**
+     * What the bar measures. `"run"`, a reel's: every span end to end, and dragging moves about
+     * the reel. `"clip"`, the clip page's: the span on screen alone, and dragging moves within it
+     * -- a page about one clip whose bar jumped to other clips read as stuck (2026-12-18). Loop,
+     * which is about the run, is not offered with `"clip"`; Repeat is.
+     */
+    measure?: "run" | "clip";
+    /** Round again from the in point at the out point. Wins over `rollOn`. */
+    repeat?: boolean;
 }
 
 export const ReelPlayer: React.FC<ReelPlayerProps> = ({
@@ -84,6 +93,8 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     rollOn = true,
     controls,
     positionRef,
+    measure = "run",
+    repeat = false,
 }) => {
     const [cue, setCue] = useState<Cue>(() => ({
         index: Math.max(
@@ -211,6 +222,17 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
         }
     };
 
+    /** Within the span on screen: the same arithmetic, over a run of one. */
+    const seekClip = (clipMs: number) => {
+        if (!current) return;
+
+        const found = locateInReel([current.clip], clipMs);
+
+        if (found) {
+            goTo(cue.index, found.atMs);
+        }
+    };
+
     if (!current) {
         return (
             <Alert color="gray" variant="light">
@@ -230,7 +252,9 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
      * the last clip was cut from.
      */
     const advance = () => {
-        if (!rollOn) {
+        if (repeat) {
+            goTo(cue.index);
+        } else if (!rollOn) {
             setEnded(true);
         } else if (cue.index + 1 < playable.length) {
             goTo(cue.index + 1);
@@ -266,7 +290,11 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                 /* See the note above: a reel writes no history. */
                 reportProgress={false}
                 positionRef={positionRef}
-                timeline={{ offsetMs, totalMs: playableMs, onSeek: seekReel }}
+                timeline={
+                    measure === "clip"
+                        ? { offsetMs: 0, totalMs: current.clip.runMs, onSeek: seekClip }
+                        : { offsetMs, totalMs: playableMs, onSeek: seekReel }
+                }
                 atEnd={ended}
                 // A run that stops at each span replays that span; one that rolls on has stopped
                 // only at its end, and starts again.
@@ -324,12 +352,14 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                      * different artefact; what people want from a highlight reel is for it to run
                      * again. Device-local, writing nothing.
                      */}
-                    <Switch
-                        size="xs"
-                        label="Loop"
-                        checked={loop}
-                        onChange={(event) => setLoop(event.currentTarget.checked)}
-                    />
+                    {measure === "run" && (
+                        <Switch
+                            size="xs"
+                            label="Loop"
+                            checked={loop}
+                            onChange={(event) => setLoop(event.currentTarget.checked)}
+                        />
+                    )}
                 </Group>
             </Group>
 

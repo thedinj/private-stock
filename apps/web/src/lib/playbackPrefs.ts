@@ -35,6 +35,7 @@ import { DEFAULT_TILE_STEP, snapTileStep, type TileStep } from "./tileSize";
 const KEYS = {
     autoplayOnOpen: "ps:autoplayOnOpen",
     autoplayNext: "ps:autoplayNext",
+    repeat: "ps:repeat",
     muted: "ps:muted",
     showcaseSound: "ps:showcaseSound",
 } as const;
@@ -52,6 +53,11 @@ export type PlaybackPref = keyof typeof KEYS;
 const DEFAULTS: Record<PlaybackPref, boolean> = {
     autoplayOnOpen: true,
     autoplayNext: false,
+    /**
+     * Play it again from the start when it ends -- a video from 0:00, a clip from its in point.
+     * Off by default, for the reason "Autoplay next" is; when on, it wins over "Autoplay next".
+     */
+    repeat: false,
     /**
      * Sound, until somebody says otherwise.
      *

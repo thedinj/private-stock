@@ -110,6 +110,11 @@ interface VideoPlayerProps {
     /** Called when playback reaches the end, for rolling on to the next item. */
     onEnded?: () => void;
     /**
+     * Start again from the beginning at the end (the "Repeat" playback setting). Not the
+     * element's `loop`, which never fires `ended`, so the view at the end would go unrecorded.
+     */
+    repeat?: boolean;
+    /**
      * Kept pointing at the playhead, in milliseconds, for whatever needs to read it (§13).
      *
      * A ref rather than a callback because the only reader is a button that fires on a
@@ -424,6 +429,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     poster,
     autoPlay,
     onEnded,
+    repeat = false,
     positionRef,
     onCapture,
     capturing = false,
@@ -1674,6 +1680,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         // `videoEl` because the element is replaced by a warmed one on a swap, and a listener
         // left on the old element would never hear this item end.
     }, [onEnded, videoEl]);
+
+    /** Repeat: round again from the start. A span repeats through its owner (`onSpanEnded`). */
+    useEffect(() => {
+        const video = videoRef.current;
+
+        if (!video || !repeat) return;
+
+        const again = () => {
+            video.currentTime = 0;
+            void video.play().catch(() => undefined);
+        };
+
+        video.addEventListener("ended", again);
+
+        return () => video.removeEventListener("ended", again);
+    }, [repeat, videoEl]);
 
     /** A view, at the end (§14b). */
     useEffect(() => {

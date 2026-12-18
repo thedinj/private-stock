@@ -2,13 +2,15 @@
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ActionIcon, Box, Button, Group, Rating, Stack, Switch, Text } from "@mantine/core";
+import { ActionIcon, Box, Button, Group, Rating, Stack, Text } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 
 import type { LibraryClipRun, ReelEntry } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
 import { OpenGlyph } from "@/components/media/Glyph";
+import { PlaybackMenu } from "@/components/media/PlaybackMenu";
 import { CLIP_TAG_FIELDS, ClipTagFields } from "@/components/media/ClipTagFields";
 import { ReelPlayer } from "@/components/reel/ReelPlayer";
 import { PageLoader } from "@/components/shell/PageLoader";
@@ -111,8 +113,15 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
     const current = entries.find((entry) => entry.id === currentId) ?? entries[0];
 
     const [autoplayNext, setAutoplayNext] = usePlaybackPref("autoplayNext");
-    // Play from the top is asking for the run, whatever the switch says for one clip opened.
-    const [rollOn, setRollOn] = useState(fromTop || autoplayNext);
+    const [repeat, setRepeat] = usePlaybackPref("repeat");
+    /**
+     * Play from the top is asking for the run, whatever the switch says for one clip opened --
+     * until the switch is touched here. Derived rather than copied into state on mount, which
+     * is before the stored preference has been read (`usePlaybackPref`).
+     */
+    const [rollOnSet, setRollOnSet] = useState<boolean | null>(null);
+    const rollOn = rollOnSet ?? (fromTop || autoplayNext);
+    const narrow = useMediaQuery("(max-width: 48em)") ?? false;
     /**
      * Held while a tag box has the keys: rolling on mid-word would remount the boxes for the
      * next clip, losing the half-typed name or filing it under a clip you were no longer
@@ -247,6 +256,38 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                 }
                 title={clip.label ?? clip.mediaTitle}
                 back={back}
+                actions={
+                    <Group gap="xs" wrap="nowrap">
+                        {/* The way to the whole video, at the top where it is seen: the bar
+                            below measures only this clip. */}
+                        <Button
+                            variant="light"
+                            color="brass"
+                            size={narrow ? "sm" : "compact-sm"}
+                            leftSection={<OpenGlyph size={14} />}
+                            onClick={() => openWhole.current()}
+                            title="Open the whole video at this moment (Enter)"
+                        >
+                            Whole video
+                        </Button>
+                        <PlaybackMenu
+                            narrow={narrow}
+                            autoplayNext={{
+                                checked: rollOn,
+                                onChange: (on) => {
+                                    setRollOnSet(on);
+                                    if (on !== autoplayNext) setAutoplayNext(on);
+                                },
+                                description: "The next clip plays when this one ends",
+                            }}
+                            repeat={{
+                                checked: repeat,
+                                onChange: setRepeat,
+                                description: "A clip starts again from its in point when it ends",
+                            }}
+                        />
+                    </Group>
+                }
             />
 
             <ReelPlayer
@@ -255,39 +296,15 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                 startId={id}
                 onCurrent={follow}
                 rollOn={rollOn && !typing}
+                repeat={repeat}
+                measure="clip"
                 positionRef={positionRef}
-                controls={
-                    <Switch
-                        size="xs"
-                        label="Autoplay next"
-                        checked={rollOn}
-                        onChange={(event) => {
-                            const on = event.currentTarget.checked;
-
-                            setRollOn(on);
-                            if (on !== autoplayNext) setAutoplayNext(on);
-                        }}
-                    />
-                }
             />
 
             <Group justify="space-between" wrap="wrap" gap="xs">
-                <Group gap="sm" wrap="wrap" style={{ minWidth: 0 }}>
-                    <Button
-                        variant="light"
-                        color="brass"
-                        size="compact-sm"
-                        leftSection={<OpenGlyph size={14} />}
-                        onClick={() => openWhole.current()}
-                        title="Open the whole video at this moment (Enter)"
-                    >
-                        Watch the whole video from here
-                    </Button>
-                    <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
-                        {formatTimecode(clip.startMs)}–{formatTimecode(clip.endMs)} of{" "}
-                        {clip.mediaTitle}
-                    </Text>
-                </Group>
+                <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
+                    {formatTimecode(clip.startMs)}–{formatTimecode(clip.endMs)} of {clip.mediaTitle}
+                </Text>
 
                 {/* Your judgement of the span (§14d "Clips in the library"). The same number
                     again clears it. */}
