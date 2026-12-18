@@ -114,11 +114,13 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
                     return;
                 }
 
+                // The video under the pointer or with the focus; with neither, the page's first.
                 const id = tileInQuestion();
+                const target = videos.find((candidate) => candidate.id === id) ?? videos[0] ?? null;
 
-                if (id && videos.some((candidate) => candidate.id === id)) {
+                if (target) {
                     event.preventDefault();
-                    onOpenId(id);
+                    onOpenId(target.id);
                 }
 
                 return;

@@ -11356,7 +11356,8 @@ phone's rotation. A larger pop-out card was considered and declined for those re
 (2026-12-18). The viewer's panel and grid (`FrameGrid`, §14 "The contact sheet"), opened from a
 tile without leaving the page: by a button in the tile's top right -- under the heart when there
 is one, shown on hover and focus as the checkbox is, always on a touch screen -- or by `g` over a
-hovered or focused tile, the viewer's key for it. While it is open, `n` and `p` (the viewer's next
+hovered or focused tile, the viewer's key for it -- or, with no video hovered or focused, the
+page's first. While it is open, `n` and `p` (the viewer's next
 and previous) and the arrows in its header move it to the page's next or previous video, so a page
 of videos reads as one sheet after another; `g` again or Esc closes it. A tap on a frame opens the
 video there (`?at=`), as a skimmed click does; "Open the video", held at the pane's foot while
