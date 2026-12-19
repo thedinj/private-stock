@@ -3954,8 +3954,9 @@ shelf asks; the server asks them and the page builds each heading's link from th
   rate are half-width and sit two abreast when the day draws two (`HALF_SHELVES`, arranged after
   the whole-width ones).
 - **"With …" comes from "Found with"**: the profile only names its place; the page fills it from
-  the companions request when it nears the viewport, choosing among the companions with a strip
-  by the seed and skipping items already on a shelf. That companion is then left out of "Found
+  the companions request when it nears the viewport, choosing among the people with a strip
+  by the seed and skipping items already on a shelf. Always a person since 2026-12-19 — "With" a
+  studio or a keyword is not what the shelf asks. That person is then left out of "Appears
   with" below.
 - **Thin shelves stay.** A shelf with one item still shows; leaving out shelves under four was
   offered and not chosen.
@@ -3972,11 +3973,35 @@ item of Recently added, so it costs nothing.
 ### Found with
 
 **Every library tag's page lists what else is on its items**, people, sources and keywords
-together (2026-12-18, replacing a performer-only "Appears with"). `tagRepo.companions` keeps the
-six most shared of each facet, and the service orders them each facet's best first, then each
-one's second (`byFacetInTurn`), so the rows with strips are not all keywords on a performer's
-page. Each row says its facet. Asking for every facet costs what one did: the walk reads every
-tag on every item either way. A private tag still has none, for the reason it never had.
+(2026-12-18, replacing a performer-only "Appears with"). Asking for every facet costs what one
+did: the walk reads every tag on every item either way. A private tag still has none, for the
+reason it never had.
+
+**Laid out by the kind of tag, not as one list** (2026-12-19). One list put a performer's
+studio among the people they appear with, and the relationship is not the same in each
+direction. `companionPlan` (core) says what a page asks of each facet; the response is per
+facet, each with its most shared and, where asked, those this tag is the most of:
+
+- **A performer's page**: "Appears with" — people only, as strips. "From" — their sources, one
+  quiet line below it, each opening the grid of both (a long press gives the source's card).
+  "Often tagged" — their keywords as a row of choices over one shelf of the items carrying both,
+  the first chosen, rather than a strip each.
+- **A source's page**: "Regulars" — the people most often there, as portraits. "Mostly here" —
+  people at least half of whose items are from it, Regulars left out. "Known for" — its
+  keywords, as a performer's. No other sources: an item rarely has two.
+- **A keyword's page** (and any other facet's): "Most known for it" — people by the share of
+  their own items it is ("10 of 12"), so a keen few outrank a prolific many. "Where it comes
+  from" — sources by the same share. "Goes with" — keywords on the same items, each a grid of
+  both. "Maybe the same thing?" (flagging near-identical keywords for a merge) was offered and
+  turned down.
+- Any facet a page has no place for gets a line of names under its own heading.
+
+A share needs each candidate's own count — a second walk, of their items. It is bounded: the
+forty most shared of a facet are weighed (`COMPANION_SHARE_POOL`), and only those with at least
+three in common (`COMPANION_SHARE_MIN`), since one of one says nothing. One statement counts
+them all (`tagRepo.visibleItemCounts`), over the grid's population as the shared count is.
+Strips are sampled for people on every page (the "With …" shelf draws on them) and keywords on a
+performer's or a source's, still in one statement.
 
 ### The tag page's header
 

@@ -6,7 +6,6 @@ import { Anchor, Text } from "@mantine/core";
 import type { TagCompanion } from "@private-stock/core";
 
 import { pictureAspect } from "@/lib/arrangement";
-import { facetLabel } from "@/lib/facetLabels";
 import { rememberShelf } from "@/lib/returnTo";
 import { FilmstripRow } from "@/components/browse/FilmstripRow";
 
@@ -15,8 +14,8 @@ import { FilmstripRow } from "@/components/browse/FilmstripRow";
  *
  * The browse row's look -- name, strip, a control at the end -- because it is the same object:
  * a tag and a glimpse of what carries it. Here the glimpse is narrowed to the items carrying
- * both, since that is the question "Found with" answers. Its facet is said, because a person
- * and a place sit in the same list.
+ * both, since that is the question "Appears with" answers. Only people have these rows now, so
+ * the facet is no longer said.
  *
  * Three ways in, as on the browse row. The name goes to their own page; a thumbnail opens that
  * item with the strip as the set; "together" opens the grid of every item carrying both.
@@ -80,7 +79,7 @@ export const CompanionRow: React.FC<CompanionRowProps> = ({
             }
         >
             <Text size="sm" c="oak.3">
-                {facetLabel(companion.kind)} · {companion.shared.toLocaleString()} together
+                {companion.shared.toLocaleString()} together
             </Text>
         </FilmstripRow>
     );

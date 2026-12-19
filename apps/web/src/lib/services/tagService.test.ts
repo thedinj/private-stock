@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     AuthorizationError,
-    COMPANION_STRIPS,
+    COMPANIONS_PER_KIND,
     ConflictError,
     NotFoundError,
     SELECTION_TAG_LIMIT,
@@ -60,6 +60,8 @@ let visibleMedia: Set<string> = new Set();
 /** What `tagRepo.companions` answers, and how often it was asked. */
 let companionRows: { tagId: string; name: string; kind: string; shared: number }[] = [];
 let companionCalls = 0;
+/** Each companion's own visible items, as `visibleItemCounts` would count them. */
+let companionTotals: Map<string, number> = new Map();
 /** What each of a tag page's library-query shelves asked for, in order. */
 let shelfQueries: Partial<MediaQuery>[] = [];
 /** The ids a shelf's library query answers with, given what it asked. */
@@ -386,6 +388,12 @@ vi.mock("@private-stock/db", async () => {
 
                 return companionRows;
             },
+            visibleItemCounts: (tagIds: string[]) =>
+                new Map(
+                    tagIds
+                        .filter((id) => companionTotals.has(id))
+                        .map((id) => [id, companionTotals.get(id) as number])
+                ),
             sampleSharedMediaIds: (_tagId: string, companionIds: string[]) =>
                 new Map(companionIds.map((id) => [id, sharedSamples.get(id) ?? []])),
             listVocabulary: (
@@ -524,6 +532,7 @@ beforeEach(() => {
     shelfQueries = [];
     shelfAnswers = () => [];
     sharedSamples = new Map();
+    companionTotals = new Map();
 });
 
 describe("the OCR rules after a tag save", () => {
@@ -1183,7 +1192,7 @@ describe("browsing and a tag's page", () => {
     it("answers a performer's companions, strips only for the first few and only what is visible", () => {
         applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
         visibleMedia = new Set(["m1"]);
-        companionRows = Array.from({ length: COMPANION_STRIPS + 2 }, (_, index) => ({
+        companionRows = Array.from({ length: COMPANIONS_PER_KIND + 2 }, (_, index) => ({
             tagId: `c${index}`,
             name: `Companion ${index}`,
             kind: "performer",
@@ -1191,39 +1200,81 @@ describe("browsing and a tag's page", () => {
         }));
         sharedSamples = new Map(companionRows.map((row) => [row.tagId, ["m1", "m2"]]));
 
-        const { companions } = getTagCompanions(tags[0].id, 1, BEN);
+        const { facets } = getTagCompanions(tags[0].id, 1, BEN);
+        const [people] = facets;
 
-        expect(companions.map((row) => row.tagId)).toEqual(companionRows.map((row) => row.tagId));
+        expect(people.kind).toBe("performer");
+        expect(people.mostShared.map((row) => row.tagId)).toEqual(
+            companionRows.slice(0, COMPANIONS_PER_KIND).map((row) => row.tagId)
+        );
         // m2 is in a library this viewer cannot open, so it never reaches a strip.
-        expect(companions[0].strip.map((item) => item.id)).toEqual(["m1"]);
-        expect(companions[COMPANION_STRIPS].strip).toEqual([]);
+        expect(people.mostShared[0].strip.map((item) => item.id)).toEqual(["m1"]);
+        expect(people.mostShared[0].total).toBeNull();
+        // Nobody is "mostly" anything on a performer's own page.
+        expect(people.mostOf).toEqual([]);
     });
 
-    it("answers a keyword's companions as a performer's, and asks nothing for a private tag", () => {
+    it("answers a keyword's companions too, and asks nothing for a private tag", () => {
         applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
         applyTags("m1", { kind: "performer", names: ["Me"], scope: "private", mode: "add" }, ANNA);
         companionRows = [{ tagId: "x", name: "Mum", kind: "performer", shared: 1 }];
 
-        expect(getTagCompanions(tags[1].id, 1, ANNA)).toEqual({ companions: [] });
+        expect(getTagCompanions(tags[1].id, 1, ANNA)).toEqual({ facets: [] });
         expect(companionCalls).toBe(0);
-        expect(getTagCompanions(tags[0].id, 1, BEN).companions.map((row) => row.tagId)).toEqual([
-            "x",
-        ]);
+        expect(
+            getTagCompanions(tags[0].id, 1, BEN).facets[0].mostShared.map((row) => row.tagId)
+        ).toEqual(["x"]);
     });
 
-    it("gives each facet's best a strip before any facet gets its second", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+    it("strips a performer's keywords but never their sources", () => {
+        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        visibleMedia = new Set(["m1"]);
         companionRows = [
-            { tagId: "p1", name: "Mum", kind: "performer", shared: 10 },
-            { tagId: "p2", name: "Dad", kind: "performer", shared: 9 },
-            { tagId: "s1", name: "Studio", kind: "source", shared: 3 },
+            { tagId: "s1", name: "Studio", kind: "source", shared: 9 },
+            { tagId: "k1", name: "outdoor", kind: "tag", shared: 5 },
         ];
+        sharedSamples = new Map(companionRows.map((row) => [row.tagId, ["m1"]]));
 
-        expect(getTagCompanions(tags[0].id, 1, BEN).companions.map((row) => row.tagId)).toEqual([
-            "p1",
-            "s1",
-            "p2",
+        const facets = new Map(
+            getTagCompanions(tags[0].id, 1, BEN).facets.map((facet) => [facet.kind, facet])
+        );
+
+        expect(facets.get("source")?.mostShared[0].strip).toEqual([]);
+        expect(facets.get("tag")?.mostShared[0].strip.map((item) => item.id)).toEqual(["m1"]);
+    });
+
+    it("ranks a keyword's people and sources by how much of theirs it is", () => {
+        applyTags("m1", { kind: "tag", names: ["outdoor"], scope: "public", mode: "add" }, ANNA);
+        companionRows = [
+            // Most shared, but a small part of a large body of work.
+            { tagId: "p1", name: "Busy", kind: "performer", shared: 40 },
+            { tagId: "p2", name: "Keen", kind: "performer", shared: 10 },
+            // All of theirs, but too few to say anything.
+            { tagId: "p3", name: "Once", kind: "performer", shared: 1 },
+            { tagId: "s1", name: "Studio", kind: "source", shared: 5 },
+            // Keywords are never ranked by share.
+            { tagId: "k1", name: "sunny", kind: "tag", shared: 8 },
+        ];
+        companionTotals = new Map([
+            ["p1", 900],
+            ["p2", 12],
+            ["p3", 1],
+            ["s1", 6],
+            ["k1", 8],
         ]);
+
+        const facets = new Map(
+            getTagCompanions(tags[0].id, 1, BEN).facets.map((facet) => [facet.kind, facet])
+        );
+
+        expect(facets.get("performer")?.mostOf.map((row) => [row.tagId, row.total])).toEqual([
+            ["p2", 12],
+            ["p1", 900],
+        ]);
+        expect(facets.get("source")?.mostOf.map((row) => row.tagId)).toEqual(["s1"]);
+        expect(facets.get("tag")?.mostOf).toEqual([]);
+        // Keywords on a keyword's page are names, not strips.
+        expect(facets.get("tag")?.mostShared[0].strip).toEqual([]);
     });
 
     /** The second request must not confirm what the first one denies. */

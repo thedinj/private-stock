@@ -195,42 +195,101 @@ export const tagProfileQuerySchema = z.object({
 });
 
 /**
- * How many of a tag's companions get a strip of the items they share.
+ * How many of a facet's companions get a strip of the items they share.
  *
- * The rest stay as names. Sixteen strips would put a hundred thumbnails between the picture and
- * the shelves, and the tags found most with this one are the ones worth seeing.
+ * Only the facets a page shows as strips have one (`companionPlan`). Sixteen strips would put a
+ * hundred thumbnails between the picture and the shelves, and the tags found most with this one
+ * are the ones worth seeing.
  */
 export const COMPANION_STRIPS = 6;
 
-/** The most shared of each facet that "Found with" names: people, sources and keywords alike. */
+/** The most shared of each facet that a tag's page names: people, sources and keywords alike. */
 export const COMPANIONS_PER_KIND = 6;
+
+/**
+ * How many of each facet, most shared first, are weighed for "most of theirs" (`mostOf`).
+ *
+ * A share needs each candidate's own count, which is a second walk of their items; forty keeps
+ * that walk bounded while reaching well past anybody the shared count alone would have named.
+ */
+export const COMPANION_SHARE_POOL = 40;
+
+/** Fewer items in common than this and a share says nothing: one of one is not "known for it". */
+export const COMPANION_SHARE_MIN = 3;
+
+/**
+ * What a tag's page asks of each facet found on its items (§6 "Found with").
+ *
+ * The relationship is not the same in every direction. On a performer's page the people they
+ * appear with are companions, a source is where they work and a keyword is what their items are
+ * like. On a source's page the question is who is there; on a keyword's, who is most known for it
+ * and where it comes from. So:
+ *
+ * - `strips`: its most shared get a strip of the items in common. People always (the day's
+ *   "With …" shelf is always a person), and keywords on a performer's or a source's page, where
+ *   one is shown at a time as a shelf.
+ * - `mostOf`: also rank it by how much of the companion's own items this tag is ("9 of 11"):
+ *   people on any page but a performer's, and sources on a keyword's (or any other facet's).
+ */
+export const companionPlan = (
+    pageKind: string,
+    companionKind: string
+): { strips: boolean; mostOf: boolean } => {
+    const keywordLike = pageKind !== "performer" && pageKind !== "source";
+
+    return {
+        strips:
+            companionKind === "performer" ||
+            (companionKind === "tag" && (pageKind === "performer" || pageKind === "source")),
+        mostOf:
+            (companionKind === "performer" && pageKind !== "performer") ||
+            (companionKind === "source" && keywordLike),
+    };
+};
 
 export const tagCompanionSchema = z.object({
     tagId: z.string(),
     name: z.string(),
-    /** Its facet, said on its row: on a keyword's page a person and a place sit side by side. */
     kind: facetKindSchema,
     /** Items carrying both. */
     shared: z.number(),
-    /** Their picture, which leads their strip. */
+    /**
+     * The companion's own items the viewer can see, where it is ranked by how much of them this
+     * tag is ("9 of 11"); null where it is ranked by `shared` alone.
+     */
+    total: z.number().nullable(),
+    /** Their picture: a person's portrait, anything else's frame. */
     picture: tagPictureSchema.nullable(),
     /**
-     * A few of the items carrying both, in the seed's order. Only the first `COMPANION_STRIPS`
-     * companions have one; empty for the rest.
+     * A few of the items carrying both, in the seed's order. Only the first `COMPANION_STRIPS` of
+     * a facet whose plan has strips have one; empty for the rest.
      */
     strip: z.array(mediaListItemSchema),
 });
 export type TagCompanion = z.infer<typeof tagCompanionSchema>;
 
+/** One facet found on a tag's items, both ways round. */
+export const companionFacetSchema = z.object({
+    kind: facetKindSchema,
+    /** The most shared, most first. */
+    mostShared: z.array(tagCompanionSchema),
+    /**
+     * Those this tag is most of, by share of their own items, with `total` set; only at least
+     * `COMPANION_SHARE_MIN` in common. Empty unless the page's plan asks it of this facet.
+     */
+    mostOf: z.array(tagCompanionSchema),
+});
+export type CompanionFacet = z.infer<typeof companionFacetSchema>;
+
 /**
- * "Found with" on a tag's page, asked for on its own (§6 "Found with", §20).
+ * What else is on a tag's items, asked for on its own (§6 "Found with", §20).
  *
  * Not part of the profile: the page draws without it, and it is fetched only once the tag's
- * own content is on screen and the section -- or the day's "With …" shelf -- is near the
+ * own content is on screen and the sections -- or the day's "With …" shelf -- are near the
  * viewport. Empty for a private tag.
  */
 export const tagCompanionsResponseSchema = z.object({
-    companions: z.array(tagCompanionSchema),
+    facets: z.array(companionFacetSchema),
 });
 export type TagCompanionsResponse = z.infer<typeof tagCompanionsResponseSchema>;
 

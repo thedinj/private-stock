@@ -3,8 +3,11 @@ import {
     PRIVATE_FACET_MESSAGE,
     allowsPrivate,
     arrangeTagShelves,
+    COMPANION_SHARE_MIN,
+    COMPANION_SHARE_POOL,
     COMPANION_STRIPS,
     COMPANIONS_PER_KIND,
+    companionPlan,
     ConflictError,
     NotFoundError,
     ValidationError,
@@ -41,6 +44,7 @@ import {
     type TagMapQuery,
     type TagMapResponse,
     type TagChangeResult,
+    type CompanionFacet,
     type TagCompanion,
     type TagCompanionsResponse,
     type TagNamesResponse,
@@ -1000,47 +1004,63 @@ const visibleStrips = (
 ): Map<string, MediaListItem[]> => runNow(visibleStripsReads(...args));
 
 /**
- * Companions in the order "Found with" lists them: each facet's most shared first, then each
- * one's second, and so on, every round most shared first.
+ * What else is on this tag's items, facet by facet, as its page shows them (§6 "Found with").
  *
- * So the rows with strips are not all keywords on a performer's page, nor all people on a
- * keyword's: the best of each facet gets a strip before any facet gets a second.
- */
-const byFacetInTurn = (rows: tagRepo.CompanionRow[]): tagRepo.CompanionRow[] => {
-    const byKind = new Map<string, tagRepo.CompanionRow[]>();
-
-    for (const row of rows) {
-        byKind.set(row.kind, [...(byKind.get(row.kind) ?? []), row]);
-    }
-
-    const ordered: tagRepo.CompanionRow[] = [];
-
-    for (let rank = 0; ordered.length < rows.length; rank++) {
-        ordered.push(
-            ...[...byKind.values()]
-                .map((list) => list[rank])
-                .filter((row): row is tagRepo.CompanionRow => row !== undefined)
-                .sort((a, b) => b.shared - a.shared)
-        );
-    }
-
-    return ordered;
-};
-
-/**
- * What else turns up on this tag's items, the first few with a strip of what they share
- * (§6 "Found with").
+ * Each facet's most shared, and -- where the page's plan asks it (`companionPlan`) -- those this
+ * tag is the most of, by share of their own items. Strips only for the facets the page draws as
+ * strips, sampled in one statement for all of them.
  *
  * Library tags only, and only for a library tag: a private tag's companions would be drawn from
  * everybody's assignments and say something about them.
  */
-const companionsFor = (tagId: string, seed: number, auth: AuthContext): TagCompanion[] => {
+const companionsFor = (
+    tagId: string,
+    pageKind: string,
+    seed: number,
+    auth: AuthContext
+): CompanionFacet[] => {
     const viewer = viewerOf(auth);
-    const rows = byFacetInTurn(tagRepo.companions(tagId, COMPANIONS_PER_KIND, viewer));
+    const byKind = new Map<string, tagRepo.CompanionRow[]>();
+
+    // Most shared first, as the repo orders them.
+    for (const row of tagRepo.companions(tagId, COMPANION_SHARE_POOL, viewer)) {
+        byKind.set(row.kind, [...(byKind.get(row.kind) ?? []), row]);
+    }
+
+    const facets = [...byKind].map(([kind, rows]) => ({
+        kind,
+        rows,
+        plan: companionPlan(pageKind, kind),
+    }));
+
+    // The shares: each candidate's own count, in one statement for every facet that asks.
+    const candidates = facets
+        .filter((facet) => facet.plan.mostOf)
+        .flatMap((facet) => facet.rows.filter((row) => row.shared >= COMPANION_SHARE_MIN));
+    const totals = tagRepo.visibleItemCounts(
+        candidates.map((row) => row.tagId),
+        viewer
+    );
+    const share = (row: tagRepo.CompanionRow): number => row.shared / (totals.get(row.tagId) ?? 1);
+
+    const chosen = facets.map((facet) => ({
+        ...facet,
+        mostShared: facet.rows.slice(0, COMPANIONS_PER_KIND),
+        mostOf: facet.plan.mostOf
+            ? facet.rows
+                  .filter((row) => row.shared >= COMPANION_SHARE_MIN && totals.has(row.tagId))
+                  .sort((a, b) => share(b) - share(a) || b.shared - a.shared)
+                  .slice(0, COMPANIONS_PER_KIND)
+            : [],
+    }));
+
+    const stripIds = chosen
+        .filter((facet) => facet.plan.strips)
+        .flatMap((facet) => facet.mostShared.slice(0, COMPANION_STRIPS).map((row) => row.tagId));
     const strips = visibleStrips(
         tagRepo.sampleSharedMediaIds(
             tagId,
-            rows.slice(0, COMPANION_STRIPS).map((row) => row.tagId),
+            stripIds,
             rowidShuffleParams(seed),
             TAG_STRIP_LENGTH,
             viewer
@@ -1048,16 +1068,27 @@ const companionsFor = (tagId: string, seed: number, auth: AuthContext): TagCompa
         TAG_STRIP_LENGTH,
         auth
     );
-
     const pictures = picturesFor(
-        rows.map((row) => row.tagId),
+        [
+            ...new Set(
+                chosen.flatMap((facet) =>
+                    [...facet.mostShared, ...facet.mostOf].map((row) => row.tagId)
+                )
+            ),
+        ],
         auth
     );
-
-    return rows.map((row) => ({
+    const companion = (row: tagRepo.CompanionRow, withTotal: boolean): TagCompanion => ({
         ...row,
+        total: withTotal ? (totals.get(row.tagId) ?? null) : null,
         picture: pictures.get(row.tagId) ?? null,
         strip: strips.get(row.tagId) ?? [],
+    });
+
+    return chosen.map((facet) => ({
+        kind: facet.kind,
+        mostShared: facet.mostShared.map((row) => companion(row, false)),
+        mostOf: facet.mostOf.map((row) => companion(row, true)),
     }));
 };
 
@@ -1456,9 +1487,9 @@ export const getTagProfileOffThread = (
  * the strips stay put for the visit. Only a library tag has companions; a private one is an
  * empty answer rather than an error, and costs one lookup.
  *
- * One snapshot for the three statements -- who, which of their shared items, and those items
- * as tiles (one `listByIds` for every strip, `visibleStrips`) -- since they walk the same
- * assignments one after the other.
+ * One snapshot for the four statements -- who, how many items of their own (for the shares),
+ * which of their shared items, and those items as tiles (one `listByIds` for every strip,
+ * `visibleStrips`) -- since they walk the same assignments one after the other.
  */
 export const getTagCompanions = (
     tagId: string,
@@ -1468,10 +1499,10 @@ export const getTagCompanions = (
     const row = visibleTag(tagId, auth);
 
     if (row.ownerId !== null) {
-        return { companions: [] };
+        return { facets: [] };
     }
 
-    return { companions: inOneSnapshot(() => companionsFor(tagId, seed, auth)) };
+    return { facets: inOneSnapshot(() => companionsFor(tagId, row.kind, seed, auth)) };
 };
 
 /**

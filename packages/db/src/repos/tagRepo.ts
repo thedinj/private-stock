@@ -1950,6 +1950,36 @@ export const companions = (tagId: string, perKind: number, viewer: TagViewer): C
 };
 
 /**
+ * Each tag's own library items that the viewer's grid would show, for a page's "9 of 11"
+ * (§6 "Found with"): the denominator of how much of a companion's items one tag is.
+ *
+ * The grid's population, as `companions` counts the numerator, so the share is of the same
+ * things. One statement for every candidate, through `idx_MediaTag_tagId` and the covering
+ * `MEDIA_VISIBLE`; it costs the candidates' assignments, which `COMPANION_SHARE_POOL` bounds.
+ */
+export const visibleItemCounts = (tagIds: string[], viewer: TagViewer): Map<string, number> => {
+    if (tagIds.length === 0 || viewer.rootIds.length === 0) {
+        return new Map();
+    }
+
+    const rows = db
+        .prepare(
+            `SELECT mt."tagId", count(*) AS "total"
+               FROM "MediaTag" mt
+              CROSS JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
+              WHERE mt."tagId" IN (SELECT value FROM json_each(:tagIds))
+                AND mt."userId" IS NULL
+              GROUP BY mt."tagId"`
+        )
+        .all({ tagIds: JSON.stringify(tagIds), ...viewerParams(viewer) }) as {
+        tagId: string;
+        total: number;
+    }[];
+
+    return new Map(rows.map((row) => [row.tagId, row.total]));
+};
+
+/**
  * A few items carrying both `tagId` and each companion, in an order fixed by `seed`.
  *
  * `sampleMediaIdsByTag` for pairs: one statement for every companion on the page and the same

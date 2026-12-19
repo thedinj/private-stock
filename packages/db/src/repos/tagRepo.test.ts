@@ -960,6 +960,7 @@ describe("browsing a facet", () => {
             tagRepo.countByKind(dad, VIEWER);
             tagRepo.companions(dad, 6, VIEWER);
             tagRepo.sampleSharedMediaIds(dad, [dad], rowidShuffleParams(1), 6, VIEWER);
+            tagRepo.visibleItemCounts([dad], VIEWER);
         } finally {
             // Restoring clears the recorded calls, so they are taken first.
             prepared = prepare.mock.calls.map(([sql]) => sql);
@@ -969,8 +970,8 @@ describe("browsing a facet", () => {
         const statements = prepared.filter((sql) => sql.includes(`JOIN "Media" m`));
 
         // Three sorts, favourites and a search -- a page and a total each -- countByKind, and
-        // the two "Appears with" statements.
-        expect(statements).toHaveLength(13);
+        // the two "Found with" statements and its shares' totals.
+        expect(statements).toHaveLength(14);
 
         for (const sql of statements) {
             // The plan does not depend on the values, only on every parameter being bound.
@@ -1180,6 +1181,26 @@ describe("companions", () => {
         expect(tagRepo.sampleSharedMediaIds(dad, [], rowidShuffleParams(1), 6, viewer).size).toBe(
             0
         );
+    });
+
+    it("counts each tag's own items the viewer can see, for a share", () => {
+        const { dad, kid, place } = family();
+
+        expect(tagRepo.visibleItemCounts([dad, kid, place], viewer)).toEqual(
+            new Map([
+                [dad, 2],
+                [kid, 1],
+                [place, 1],
+            ])
+        );
+
+        sharedDb
+            .prepare(`UPDATE "Media" SET "listRootId" = 'elsewhere' WHERE "id" = ?`)
+            .run(MEDIA_B);
+
+        expect(tagRepo.visibleItemCounts([dad], viewer)).toEqual(new Map([[dad, 1]]));
+        expect(tagRepo.visibleItemCounts([], viewer).size).toBe(0);
+        expect(tagRepo.visibleItemCounts([dad], { userId: USER, rootIds: [] }).size).toBe(0);
     });
 });
 

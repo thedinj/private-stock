@@ -1,0 +1,64 @@
+// What else is on a tag's items: its sections, and the portraits of who is there.
+
+.sections {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+}
+
+// A row of people, each a portrait over their name and the figure it was ranked by.
+.portraits {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 12px;
+
+    @media (max-width: 48em) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.portrait {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover .portraitName,
+    &:focus-visible .portraitName {
+        color: var(--mantine-color-brass-3);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--mantine-color-brass-4);
+        outline-offset: 2px;
+    }
+}
+
+.face {
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: var(--mantine-radius-xs);
+    border: 1px solid var(--ps-hairline);
+    background-color: var(--ps-well);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: var(--ps-cover-focus);
+        display: block;
+    }
+}
+
+.portraitName {
+    font-size: var(--mantine-font-size-sm);
+    color: var(--ps-title);
+    overflow-wrap: anywhere;
+    transition: color 140ms ease;
+}

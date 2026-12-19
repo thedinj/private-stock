@@ -366,7 +366,12 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                     are what the page is for, and the page no longer waits on this (§20).
                     Library tags only -- a private tag's would speak for everybody's. */}
                 {!tag.private && total > 0 && (
-                    <CompanionsSection tagId={tag.id} seed={seed} shelved={shelved} />
+                    <CompanionsSection
+                        tagId={tag.id}
+                        kind={tag.kind}
+                        seed={seed}
+                        shelved={shelved}
+                    />
                 )}
 
                 {total === 0 && data.clipCount === 0 && (

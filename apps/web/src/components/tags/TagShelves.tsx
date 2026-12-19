@@ -151,7 +151,7 @@ const WithShelf: React.FC<{ tagId: string; seed: number; taken: ReadonlySet<stri
         );
     }
 
-    const day = dayCompanion(data.companions, seed, taken);
+    const day = dayCompanion(data, seed, taken);
 
     if (!day) {
         return null;
