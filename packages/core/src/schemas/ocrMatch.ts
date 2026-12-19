@@ -288,8 +288,20 @@ export type OcrReadOnRow = z.infer<typeof ocrReadOnRowSchema>;
 
 export const ocrReadOnSchema = z.object({
     rows: z.array(ocrReadOnRowSchema),
+    /**
+     * A source only: whether its name on screen is trusted, misreadings too (§5d "A trusted
+     * source"), and whether tagging from names is on -- the switch the trust works under.
+     * Null for a performer.
+     */
+    trust: z.object({ trusted: z.boolean(), namesSwitchOn: z.boolean() }).nullable(),
 });
 export type OcrReadOn = z.infer<typeof ocrReadOnSchema>;
+
+/** Trust a source's name on screen, misreadings too, or stop (§5d "A trusted source"). */
+export const ocrTrustReadingsSchema = z.object({
+    trusted: z.boolean(),
+});
+export type OcrTrustReadingsInput = z.infer<typeof ocrTrustReadingsSchema>;
 
 /**
  * Correct every finding of one string at once. `expectedCount` is the item count the row showed:

@@ -75,7 +75,7 @@ const acceptScreenNames = async (byUserId: string): Promise<number> => {
             const { batchId, assigned } = tagBatchRepo.applyAssignments({
                 userId: byUserId,
                 scope: null,
-                summary: `${pair.tagName} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from their name on screen`,
+                summary: `${pair.tagName} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from ${pair.kind === "near" ? `"${pair.matchedText}", a misreading of ` : ""}their name on screen`,
                 assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: pair.tagId })),
                 source: "ocr",
             });

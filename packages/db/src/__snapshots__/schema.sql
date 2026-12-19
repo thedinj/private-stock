@@ -1099,6 +1099,7 @@ CREATE TABLE "Tag" (
             "createdById" TEXT,
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             "updatedAt" DATETIME NOT NULL,
+            "trustReadings" INTEGER CHECK("trustReadings" IS NULL OR "trustReadings" = 1),
             -- Their tags go with their account, exactly as their assignments do.
             FOREIGN KEY ("ownerId") REFERENCES "User" ("id") ON DELETE CASCADE,
             FOREIGN KEY ("createdById") REFERENCES "User" ("id") ON DELETE SET NULL

@@ -1123,31 +1123,50 @@ export interface UntouchedPair {
     tagKind: string;
     kind: string;
     matchedText: string;
+    /** A source trusted on screen, misreadings too (§5d "A trusted source"). */
+    trusted: boolean;
+}
+
+/** SQLite hands the flag back as a number. */
+interface UntouchedRow extends Omit<UntouchedPair, "trusted"> {
+    trusted: number;
 }
 
 /**
  * Performers' and sources' pairs whose string reads as their name, alone or inside other text, with items
  * waiting, that nobody has decided or taken a decision back on -- where what named them is no
  * other tag's name in their room, and nobody filed the string under another tag by hand.
+ *
+ * A trusted source's misreadings too, and for it only another source filed by hand stands in its
+ * way: a watermark's handle filed under a performer says who is on screen, not that the address
+ * is not the source's.
  */
 export const untouchedNames = (): UntouchedPair[] =>
     db
         .prepare(
             `SELECT o."id", o."tagId", g."name" AS "tagName", g."kind" AS "tagKind", o."kind",
-                    o."matchedText"
+                    o."matchedText", g."trustReadings" IS NOT NULL AS "trusted"
                FROM "OcrTagMatch" o
                JOIN "Tag" g ON g."id" = o."tagId" AND g."kind" IN ('performer', 'source')
                 AND g."ownerId" IS NULL
               WHERE o."state" IS NOT 'rejected' AND o."pendingCount" > 0 AND o."state" IS NULL
-                AND o."decidedAt" IS NULL AND o."kind" IN ('exact', 'contains')
+                AND o."decidedAt" IS NULL
+                AND (o."kind" IN ('exact', 'contains')
+                     OR (o."kind" = 'near' AND g."kind" = 'source' AND g."trustReadings" = 1))
                 AND NOT EXISTS (SELECT 1 FROM "OcrTagMatch" x
                                   JOIN "Tag" y ON y."id" = x."tagId" AND y."domain" = g."domain"
                                  WHERE x."textNorm" = o."textNorm" AND x."tagId" <> o."tagId"
-                                   AND (x."kind" = 'manual'
+                                   AND ((x."kind" = 'manual'
+                                         AND (g."trustReadings" IS NULL OR y."kind" = g."kind"))
                                         OR lower(x."matchedText") = lower(o."matchedText")))
               ORDER BY o."id"`
         )
-        .all() as UntouchedPair[];
+        .all()
+        .map((row) => {
+            const pair = row as UntouchedRow;
+
+            return { ...pair, trusted: pair.trusted === 1 };
+        });
 
 /** Of these items, the ones refused for a performer: somebody said it is not them. */
 export const refusedOf = (tagId: string, mediaIds: string[]): string[] =>

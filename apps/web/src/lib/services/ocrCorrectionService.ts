@@ -1,6 +1,7 @@
 import {
     ConflictError,
     NotFoundError,
+    ValidationError,
     matchTagNames,
     normalizeText,
     type OcrChangeResult,
@@ -12,13 +13,18 @@ import {
     type OcrStringDismissInput,
     type OcrStringEditInput,
     type OcrStringUntagInput,
+    type OcrTrustReadingsInput,
+    nameAutoTagSettingSchema,
+    SETTING_KEYS,
 } from "@private-stock/core";
 import {
     changeLogRepo,
     db,
+    jobRepo,
     mediaTextRepo,
     ocrTagMatchRepo,
     searchRepo,
+    settingRepo,
     tagRepo,
 } from "@private-stock/db";
 
@@ -80,8 +86,8 @@ const reindex = (mediaIds: string[]): string[] => {
  */
 export const readOn = (tagId: string, auth: AuthContext): OcrReadOn => {
     requireAdmin(auth);
-    tagInRoom(tagId, auth);
 
+    const tag = tagInRoom(tagId, auth);
     const strings = ocrTagMatchRepo.readOnTag(tagId, READ_ON_LIMIT);
     const corrections = ocrTagMatchRepo.correctionsOf(strings.map((row) => row.textNorm));
 
@@ -110,7 +116,44 @@ export const readOn = (tagId: string, auth: AuthContext): OcrReadOn => {
             ...rows.filter((row) => row.corrections.length > 0),
             ...rows.filter((row) => row.corrections.length === 0),
         ],
+        trust:
+            tag.kind === "source"
+                ? { trusted: tagRepo.trustsReadings(tagId), namesSwitchOn: namesSwitchOn() }
+                : null,
     };
+};
+
+/** Tagging from names, the switch a trusted source's pairs are accepted under (§5d). */
+const namesSwitchOn = (): boolean =>
+    nameAutoTagSettingSchema.safeParse(settingRepo.get(SETTING_KEYS.nameAutoTag, {})).data
+        ?.enabled === true;
+
+/** Ahead of the background work: the person who flipped it is waiting to see To tag empty. */
+const TRUSTED_PRIORITY = 50;
+
+/**
+ * Trust a source's name on screen, misreadings too, or stop (§5d "A trusted source"). Trusting
+ * runs the on-screen names pass at once, which accepts its waiting pairs as rules; stopping
+ * leaves the rules already made, each withdrawn from Rules as before.
+ */
+export const setTrustReadings = (
+    tagId: string,
+    input: OcrTrustReadingsInput,
+    auth: AuthContext
+): void => {
+    requireAdmin(auth);
+
+    const tag = tagInRoom(tagId, auth);
+
+    if (tag.kind !== "source") {
+        throw new ValidationError("Only a source's name on screen can be trusted.");
+    }
+
+    tagRepo.setTrustReadings(tagId, input.trusted);
+
+    if (input.trusted) {
+        jobRepo.requestKind("screenNames", auth.userId, TRUSTED_PRIORITY);
+    }
 };
 
 /**

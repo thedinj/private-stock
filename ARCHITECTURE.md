@@ -692,9 +692,29 @@ run got to them. With 850 pairs decided and none ever rejected, and only 10 item
   is accepted before it reaches To tag. The hourly whole pass still runs.
 
 What still asks: misreadings (`near`), names under six letters, and a string two tags in the
-room were read from. The desktop reader's strings (§5d "A second reading on the desktop") go
+room were read from -- bar a trusted source's (below). The desktop reader's strings (§5d "A second reading on the desktop") go
 through the same rule. No brake was added: its bake-off strings were judged right or close on all
 but 7 of 427, and a wrong tag is taken off under Tagged for you as before.
+
+**A trusted source** (2026-12-19, agreed with the owner). To tag filled with misreadings of
+watermarks: 223 pairs waiting, all `near`, 189 of them Onlyfans (`OnlyFanis`, `Onlvfans`,
+`DnlyFans`) and 32 Fansly (`ansly`, `fans.ly/r`). A rule covers only the string it was made for,
+and the whole watermark is the string, so every handle multiplied the misspellings. No source pair
+of any kind had ever been rejected (1,069 read inside other text, 3 misreadings), while performers'
+misreadings had been (8 of 50). So a **source** can be trusted, one at a time, with "Tag misreadings
+automatically" on its Organise page's Read on screen (`Tag.trustReadings`):
+
+- **Every pair for it is accepted by itself** -- read right, misread, or short -- by the same pass
+  as above (`untouchedNames`, `screenNameTags`), under the same switch, as soon as it is read.
+  Per source rather than for all of them, since a short or common source name could misfire.
+- **Tagged, not corrected.** A person's accept of a misreading rewrites the text; this does not.
+  Nobody looked at it, and a misread address matters little to search.
+- **Only another source filed by hand stands in its way.** The pair query skips a string somebody
+  filed under another tag by hand, which held back 20 `OnlyFans.com/<handle>` strings whose handle
+  had been filed under a performer: that says who is on screen, not that the address is not the
+  source's. For an untrusted tag any such filing still counts.
+- **Turning it off** stops new accepts and keeps the rules already made; Rules withdraws them.
+  Performers have no such switch; their misreadings are still asked about.
 
 **Why under Names, not Faces** (2026-11-30, first built on Faces › Would tag beside the face
 auto-tagger): a name in a file's name is the same kind of evidence as a name read on screen, and

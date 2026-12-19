@@ -50,6 +50,23 @@ describe("screenNameTags", () => {
         expect(screenNameTags(source("exact", "exsi"), undefined)).toBe(false);
     });
 
+    it("takes every reading of a trusted source, misreadings and short names too", () => {
+        const trusted = (kind: string, matchedText: string) => ({
+            kind,
+            matchedText,
+            tagKind: "source",
+            trusted: true,
+        });
+
+        expect(screenNameTags(trusted("near", "OnlyFanis"), undefined)).toBe(true);
+        expect(screenNameTags(trusted("near", "ansly"), undefined)).toBe(true);
+        expect(screenNameTags(trusted("exact", "exsi"), undefined)).toBe(true);
+        expect(screenNameTags(trusted("manual", "examplesite"), undefined)).toBe(false);
+        expect(screenNameTags({ ...performer("near", "SOLAZOLA"), trusted: true }, earned)).toBe(
+            false
+        );
+    });
+
     it("never takes a misreading or a short name, however trusted", () => {
         expect(screenNameTags(performer("near", "SOLAZOLA"), earned)).toBe(false);
         expect(screenNameTags(performer("exact", "CHRIS"), { ...earned, earned: 99 })).toBe(false);

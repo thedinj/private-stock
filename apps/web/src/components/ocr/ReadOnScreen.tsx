@@ -1,9 +1,20 @@
 import { useState } from "react";
-import { Alert, Badge, Button, Center, Group, Loader, Stack, Text, TextInput } from "@mantine/core";
+import {
+    Alert,
+    Badge,
+    Button,
+    Center,
+    Group,
+    Loader,
+    Stack,
+    Switch,
+    Text,
+    TextInput,
+} from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 
-import type { OcrCorrectionGroup, OcrReadOnRow } from "@private-stock/core";
+import type { OcrCorrectionGroup, OcrReadOn, OcrReadOnRow } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
 import {
@@ -12,6 +23,7 @@ import {
     useEditOcrString,
     useOcrReadOn,
     useRestoreOcrCorrection,
+    useTrustReadings,
     useUndoOcrMatch,
     useUntagOcrString,
 } from "@/lib/api/ocr";
@@ -334,6 +346,46 @@ const ReadOnRowView: React.FC<{ row: OcrReadOnRow; tagId: string; tagName: strin
     );
 };
 
+/**
+ * A source's "Tag misreadings automatically" (§5d "A trusted source"): every reading of it on
+ * screen, misspelt or short, tags by itself rather than waiting in To tag. The text is left as read.
+ */
+const TrustSwitch: React.FC<{
+    tagId: string;
+    tagName: string;
+    trust: NonNullable<OcrReadOn["trust"]>;
+}> = ({ tagId, tagName, trust }) => {
+    const change = useTrustReadings(tagId);
+
+    return (
+        <Stack gap={4}>
+            <Switch
+                color="brass"
+                checked={trust.trusted}
+                disabled={change.isPending}
+                onChange={(event) => change.mutate({ trusted: event.currentTarget.checked })}
+                label="Tag misreadings automatically"
+                description={
+                    `Every reading of ${tagName} on screen tags by itself, misspelt or not, instead ` +
+                    "of waiting in To tag. The text stays as it was read. What it tags is under " +
+                    "Tagged for you, and Rules withdraws any of it."
+                }
+            />
+            {trust.trusted && !trust.namesSwitchOn && (
+                <Text size="sm" c="oxblood">
+                    Waiting: this works while Tag by name automatically is on, under Review › Names
+                    › By name.
+                </Text>
+            )}
+            {change.error && (
+                <Alert color="oxblood" variant="light" py={6}>
+                    {errorText(change.error)}
+                </Alert>
+            )}
+        </Stack>
+    );
+};
+
 export const ReadOnScreen: React.FC<{ tagId: string; tagName: string }> = ({ tagId, tagName }) => {
     const { data, error, isLoading, refetch } = useOcrReadOn(tagId);
 
@@ -349,16 +401,22 @@ export const ReadOnScreen: React.FC<{ tagId: string; tagName: string }> = ({ tag
         );
     }
 
+    const trust = data.trust && <TrustSwitch tagId={tagId} tagName={tagName} trust={data.trust} />;
+
     if (data.rows.length === 0) {
         return (
-            <Text c="dimmed" size="sm">
-                Nothing read on screen names {tagName} yet.
-            </Text>
+            <Stack gap="md">
+                {trust}
+                <Text c="dimmed" size="sm">
+                    Nothing read on screen names {tagName} yet.
+                </Text>
+            </Stack>
         );
     }
 
     return (
         <Stack gap="md">
+            {trust}
             <Text size="sm" c="dimmed">
                 Text read on screen that names {tagName}, corrections first. A rule tags every item
                 its text is read on; anything here can be put back.

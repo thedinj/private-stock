@@ -2682,3 +2682,14 @@ export const copyAssignments = (fromMediaId: string, toMediaId: string): number 
         return copied;
     })();
 };
+
+/** Whether a source's name on screen is trusted, misreadings too (§5d "A trusted source"). */
+export const trustsReadings = (tagId: string): boolean =>
+    db.prepare(`SELECT 1 FROM "Tag" WHERE "id" = ? AND "trustReadings" = 1`).get(tagId) !==
+    undefined;
+
+export const setTrustReadings = (tagId: string, trust: boolean): void => {
+    db.prepare(
+        `UPDATE "Tag" SET "trustReadings" = ?, "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = ?`
+    ).run(trust ? 1 : null, tagId);
+};

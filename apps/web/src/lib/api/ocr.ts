@@ -30,6 +30,7 @@ import type {
     OcrQueuePage,
     OcrQueueSkipInput,
     OcrReadOn,
+    OcrTrustReadingsInput,
     OcrRechecks,
     OcrReviewInput,
     OcrRuleTagPage,
@@ -258,6 +259,29 @@ export const useOcrReadOn = (tagId: string) =>
         queryKey: queryKeys.ocr.readOn(tagId),
         queryFn: () => api<OcrReadOn>(`/api/tags/${encodeURIComponent(tagId)}/screen`),
     });
+
+/**
+ * Trust a source's name on screen, misreadings too, or stop (§5d "A trusted source"). The worker
+ * accepts its waiting pairs a moment later, so To tag, its counts and Tagged for you are marked
+ * stale as well as this tag's switch. See docs/CACHE_KEYS.md.
+ */
+export const useTrustReadings = (tagId: string) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: (input: OcrTrustReadingsInput) =>
+            api<{ ok: true }>(`/api/tags/${encodeURIComponent(tagId)}/screen/trust`, {
+                method: "PUT",
+                body: JSON.stringify(input),
+            }),
+        onSuccess: () => {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.readOn(tagId) });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.queue() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.counts() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.ruleTags() });
+        },
+    });
+};
 
 /** Accept corrections whose reading as it was names somebody now: "Read right after all?". */
 export const useOcrRechecks = (enabled = true) =>

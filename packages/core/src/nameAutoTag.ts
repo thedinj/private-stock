@@ -105,12 +105,19 @@ export const NAME_SCREEN_TRUST_FIELDS = ["filename", "title", "metadata", "scree
  * (2026-12-13): 91 such pairs had been accepted by hand in the four days the rule held them back,
  * and none of any kind ever rejected. A source has no refusals and no facts: the pair query
  * already leaves out a string another tag in the room was read from. A misreading or a short name
- * is always asked about.
+ * is asked about -- unless the source is **trusted** (§5d "A trusted source", 2026-12-19): an
+ * administrator said its name on screen is right however it is read, so every pair for it tags,
+ * misreadings and short names included. 223 misreadings of two watermarks were waiting when it
+ * was decided, and no source pair of any kind had ever been rejected.
  */
 export const screenNameTags = (
-    pair: { kind: string; matchedText: string; tagKind: string },
+    pair: { kind: string; matchedText: string; tagKind: string; trusted?: boolean },
     performer: Pick<NameAutoTagFacts, "refused" | "clash"> | undefined
 ): boolean => {
+    if (pair.tagKind === "source" && pair.trusted) {
+        return pair.kind === "exact" || pair.kind === "contains" || pair.kind === "near";
+    }
+
     if (pair.kind !== "exact" && pair.kind !== "contains") return false;
 
     const tier = nameTier(pair.matchedText);

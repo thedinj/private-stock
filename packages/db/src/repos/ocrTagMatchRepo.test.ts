@@ -500,6 +500,34 @@ describe("decisions", () => {
         ).toEqual(["performer:exact", "source:contains"]);
     });
 
+    it("include a trusted source's misreadings, past a performer filed by hand", () => {
+        addTag("vale", "source", "brightvale");
+        mediaTextRepo.replaceMachineFindings("m2", [finding("brlghtvale.tv/janedoe")]);
+        const textNorm = db
+            .prepare(`SELECT "textNorm" FROM "MediaText" WHERE "mediaId" = 'm2'`)
+            .pluck()
+            .get() as string;
+
+        repo.rematchStrings([textNorm]);
+        repo.ensureManual(textNorm, "jane", "janedoe");
+
+        const sources = () =>
+            repo
+                .untouchedNames()
+                .filter((row) => row.tagKind === "source")
+                .map((row) => `${row.kind}:${row.trusted}`);
+
+        expect(sources()).toEqual([]);
+
+        tagRepo.setTrustReadings("vale", true);
+        expect(sources()).toEqual(["near:true"]);
+
+        // Another source filed by hand still stands in its way.
+        addTag("other", "source", "elsewhere");
+        repo.ensureManual(textNorm, "other", "elsewhere");
+        expect(sources()).toEqual([]);
+    });
+
     it("go with the tag when it is deleted", () => {
         db.prepare(`DELETE FROM "Tag" WHERE "id" = 'jane'`).run();
 
