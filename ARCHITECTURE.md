@@ -5805,9 +5805,17 @@ least able to explain why.
     had collected towards the sheet in progress. A file spliced from clips with different
     colour metadata — full-range yuvj420p beside yuv420p bt709, found in production — changes
     format at every join: sheets silently lost their start, and on the keyframe path a
-    five-minute video produced no sheet at all. `scale` adapts to a new input size by itself,
-    so nothing downstream needs the rebuild. An empty keyframe render still falls back to the
-    full decode rather than failing, for whichever cause is not known yet.
+    five-minute video produced no sheet at all. An empty keyframe render still falls back to
+    the full decode rather than failing, for whichever cause is not known yet.
+
+    **So the tile height is fixed, from the first frame** (2026-12-19). `scale` does adapt to a
+    new input size, but with `-2` its output height follows the frame's shape, and `tile` sizes
+    its sheet once: a later, taller tile was copied past the sheet's end and ffmpeg died of
+    heap corruption ("double free or corruption", SIGSEGV). Two production files, first
+    keyframe 1920x1080 and the rest 1906x1080. Every render now scales one frame first and
+    gives that height to every tile, on both paths; a frame of another shape is squashed by a
+    row or two. Measured from the file, not taken from `Media`, whose size can predate reading
+    the rotation.
 
     **stderr is kept as a tail, not buffered.** `-max_error_rate 1` tells ffmpeg to decode
     past damage, and it logs several lines per bad packet doing so; one file wrote 7 MB of

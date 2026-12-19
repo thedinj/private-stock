@@ -347,6 +347,63 @@ describe("keyframe-only decoding", () => {
         expect(red).toBeGreaterThan(180);
         expect(blue).toBeLessThan(80);
     });
+
+    /**
+     * Two production files died in ffmpeg itself -- "double free or corruption", SIGSEGV -- on a
+     * first keyframe of 1920x1080 and the rest 1906x1080. With one filter graph for the whole
+     * file, `scale=200:-2` made later tiles taller than the sheet `tile` had sized, and the copy
+     * ran past its end. The shapes here differ more, so the overflow is not a row or two.
+     */
+    it("keeps one tile height when the frame size changes part-way", async () => {
+        const ffmpeg = await resolveFfmpeg();
+        const parts: Buffer[] = [];
+
+        for (const [name, size] of [
+            ["wide", "320x180"],
+            ["narrow", "240x180"],
+        ]) {
+            const part = path.join(workDir, `resize-${name}.ts`);
+
+            await execFileAsync(ffmpeg, [
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                `testsrc=s=${size}:r=10:d=30`,
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-g",
+                "10",
+                "-keyint_min",
+                "10",
+                "-sc_threshold",
+                "0",
+                part,
+            ]);
+            parts.push(await readFile(part));
+        }
+
+        const resized = path.join(workDir, "resized.ts");
+        await writeFile(resized, Buffer.concat(parts));
+
+        for (const seek of [false, true]) {
+            const rendered = await renderSpriteSheets(
+                resized,
+                path.join(workDir, seek ? "resized-seek" : "resized"),
+                spriteLayout(60_000),
+                { seek }
+            );
+
+            // The first frame's shape, 320x180 at 200 wide, for every tile.
+            expect(rendered.tileWidth).toBe(200);
+            expect(rendered.tileHeight).toBe(112);
+            expect(rendered.sheetPaths).toHaveLength(1);
+        }
+    });
 });
 
 describe("renderPreview", () => {

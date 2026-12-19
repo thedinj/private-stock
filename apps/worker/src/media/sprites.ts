@@ -105,11 +105,12 @@ export const renderSpriteSheets = async (
 
     const seek = options.seek ?? SEEK_CODECS.has((await videoCodec(inputPath)) ?? "");
     const keyframesOnly = !seek && keyframesSuffice(await largestKeyframeGapMs(inputPath), layout);
+    const scale = tileScale(await firstTileHeight(ffmpeg, inputPath, outputDir));
 
     if (seek) {
-        await renderBySeeking(ffmpeg, inputPath, outputDir, layout);
+        await renderBySeeking(ffmpeg, inputPath, outputDir, layout, scale);
     } else {
-        await runFfmpeg(ffmpeg, inputPath, outputDir, layout, keyframesOnly);
+        await runFfmpeg(ffmpeg, inputPath, outputDir, layout, keyframesOnly, scale);
     }
 
     let sheetPaths = await listSheetPaths(outputDir);
@@ -123,7 +124,7 @@ export const renderSpriteSheets = async (
      * for whichever one is not known yet.
      */
     if (sheetPaths.length === 0 && keyframesOnly) {
-        await runFfmpeg(ffmpeg, inputPath, outputDir, layout, false);
+        await runFfmpeg(ffmpeg, inputPath, outputDir, layout, false, scale);
         sheetPaths = await listSheetPaths(outputDir);
         decode = "full";
     }
@@ -147,6 +148,65 @@ export const renderSpriteSheets = async (
         decode,
     };
 };
+
+/**
+ * The tile's height, fixed for the whole file: the first frame's, scaled as `-2` would.
+ *
+ * **A tile height that changes part-way crashes ffmpeg.** `-reinit_filter 0` (below) keeps one
+ * graph for the whole file, so `tile` sizes its sheet from the first frame and is never told
+ * otherwise; with `scale=200:-2`, a later frame of another shape comes out taller and is copied
+ * past the end of the sheet. Measured in production, 2026-12-19: two H.264 files whose first
+ * keyframe is 1920x1080 and every other 1906x1080 -- 112 rows against 114 -- died with
+ * "double free or corruption" and SIGSEGV, three attempts each. A fixed height squashes such a
+ * frame by a row or two, which nobody sees at 200 px, and the sheet stays the size it was made.
+ *
+ * Measured from the file rather than from `Media`'s width and height: those are the upright
+ * size, but an item probed before rotation was read still holds the coded one, and a portrait
+ * filmstrip squashed into landscape tiles would be far worse than the crash. One frame, through
+ * the same scale, is exactly what the `-2` used to settle on. Null when it cannot be read, which
+ * leaves the old `-2` and its old risk rather than failing a file it might still render.
+ */
+const firstTileHeight = async (
+    ffmpeg: string,
+    inputPath: string,
+    outputDir: string
+): Promise<number | null> => {
+    const workDir = await mkdtemp(path.join(outputDir, ".sprite-tiles-measure-"));
+    const frame = path.join(workDir, "first.png");
+
+    try {
+        await runPolitely(
+            ffmpeg,
+            capThreads([
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                inputPath,
+                "-an",
+                "-sn",
+                "-frames:v",
+                "1",
+                "-vf",
+                `scale=${SPRITE_TILE_WIDTH}:-2:flags=lanczos`,
+                frame,
+            ]),
+            { timeoutMs: SEEK_TILE_TIMEOUT_MS }
+        );
+
+        const { height } = await imageDimensions(frame);
+
+        return height || null;
+    } catch {
+        return null;
+    } finally {
+        await rm(workDir, { recursive: true, force: true });
+    }
+};
+
+/** The scale every tile goes through: to the measured height when there is one. */
+const tileScale = (height: number | null): string =>
+    `scale=${SPRITE_TILE_WIDTH}:${height ?? -2}:flags=lanczos`;
 
 const listSheetPaths = async (outputDir: string): Promise<string[]> =>
     (await listSheets(outputDir)).map((name) => path.join(outputDir, name));
@@ -200,7 +260,8 @@ const renderBySeeking = async (
     ffmpeg: string,
     inputPath: string,
     outputDir: string,
-    layout: SpriteLayout
+    layout: SpriteLayout,
+    scale: string
 ): Promise<void> => {
     const workDir = await mkdtemp(path.join(outputDir, ".sprite-tiles-"));
     const tile = (index: number): string =>
@@ -228,7 +289,7 @@ const renderBySeeking = async (
                         "-frames:v",
                         "1",
                         "-vf",
-                        `scale=${SPRITE_TILE_WIDTH}:-2:flags=lanczos`,
+                        scale,
                         tile(index),
                     ]),
                     { timeoutMs: SEEK_TILE_TIMEOUT_MS }
@@ -284,16 +345,13 @@ const runFfmpeg = (
     inputPath: string,
     outputDir: string,
     layout: SpriteLayout,
-    keyframesOnly: boolean
+    keyframesOnly: boolean,
+    scale: string
 ): Promise<void> => {
     // `fps=1/N` resamples the timeline rather than selecting frames, so the output is exactly
     // one frame per interval regardless of the source frame rate or of dropped frames.
     const interval = (layout.intervalMs / 1000).toFixed(3);
-    const filters = [
-        `fps=1/${interval}`,
-        `scale=${SPRITE_TILE_WIDTH}:-2:flags=lanczos`,
-        `tile=${SPRITE_COLUMNS}x${SPRITE_ROWS}`,
-    ].join(",");
+    const filters = [`fps=1/${interval}`, scale, `tile=${SPRITE_COLUMNS}x${SPRITE_ROWS}`].join(",");
 
     return runPolitely(
         ffmpeg,
