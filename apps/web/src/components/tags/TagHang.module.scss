@@ -55,10 +55,56 @@
         grid-row: span 4;
     }
 
-    &:hover,
-    &:focus-within {
+    // A long press lifts the ledger on a phone: not the browser's link menu, nor a selection.
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+/*
+ * What opens a frame: a hover where there is one (a phone keeps :hover stuck on whatever it last
+ * touched, with no way to move off it), keyboard focus (a tapped heart also takes focus), or a
+ * long press (`data-lifted`).
+ */
+@media (hover: hover) {
+    .frame:hover {
         border-color: rgba(var(--ps-accent-rgb), 0.5);
         transform: translateY(-2px);
+    }
+
+    .frame:hover .picture img {
+        transform: scale(1.03);
+    }
+
+    .frame:hover .scrim {
+        background: var(--hang-scrim-open);
+    }
+
+    .frame:hover .menu,
+    .frame:hover .reveal {
+        opacity: 1;
+    }
+
+    .frame:hover .reveal {
+        grid-template-rows: 1fr;
+    }
+}
+
+.frame:has(:focus-visible),
+.frame[data-lifted] {
+    border-color: rgba(var(--ps-accent-rgb), 0.5);
+    transform: translateY(-2px);
+
+    .scrim {
+        background: var(--hang-scrim-open);
+    }
+
+    .menu,
+    .reveal {
+        opacity: 1;
+    }
+
+    .reveal {
+        grid-template-rows: 1fr;
     }
 }
 
@@ -80,10 +126,12 @@
 
 .frame {
     isolation: isolate;
-}
-
-.frame:hover .picture img {
-    transform: scale(1.03);
+    --hang-scrim-open: linear-gradient(
+        180deg,
+        rgba(20, 16, 13, 0) 25%,
+        rgba(20, 16, 13, 0.75) 55%,
+        rgba(11, 8, 6, 0.96) 100%
+    );
 }
 
 .blank {
@@ -112,16 +160,6 @@
     transition: opacity var(--ps-dur-brisk) var(--ps-ease-out);
 }
 
-.frame:hover .scrim,
-.frame:focus-within .scrim {
-    background: linear-gradient(
-        180deg,
-        rgba(20, 16, 13, 0) 25%,
-        rgba(20, 16, 13, 0.75) 55%,
-        rgba(11, 8, 6, 0.96) 100%
-    );
-}
-
 // The ⋯ menu: shown with the ledger, always on a screen without hover.
 .menu {
     position: absolute;
@@ -131,11 +169,6 @@
     transition: opacity var(--ps-dur-brisk) var(--ps-ease-out);
     border-radius: var(--mantine-radius-sm);
     background-color: rgba(20, 16, 13, 0.72);
-}
-
-.frame:hover .menu,
-.frame:focus-within .menu {
-    opacity: 1;
 }
 
 @media (hover: none) {
@@ -200,7 +233,7 @@
     }
 }
 
-// Closed at rest; hover or focus opens it, its height by the grid-rows trick.
+// Closed at rest; hover, keyboard focus or a long press opens it, its height by the grid-rows trick.
 .reveal {
     display: grid;
     grid-template-rows: 0fr;
@@ -208,12 +241,6 @@
     transition:
         grid-template-rows var(--ps-dur-brisk) var(--ps-ease-out),
         opacity var(--ps-dur-brisk) var(--ps-ease-out);
-}
-
-.frame:hover .reveal,
-.frame:focus-within .reveal {
-    grid-template-rows: 1fr;
-    opacity: 1;
 }
 
 .ledger {
@@ -284,7 +311,8 @@
     }
 
     .frame:hover,
-    .frame:focus-within,
+    .frame:has(:focus-visible),
+    .frame[data-lifted],
     .frame:hover .picture img {
         transform: none;
     }

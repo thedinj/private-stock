@@ -3817,7 +3817,9 @@ the first one a table of names with a count column.
       The viewer's hearts and the biggest two of each page hang larger, at most five a page, and
       per page so a page arriving below never re-hangs the frames above it. At rest a frame says
       only its name; hovering lifts the ledger — videos, photos, clips, average, last tagged —
-      over the picture. Touch screens have no hover and open the tag's page for them.
+      over the picture. Touch screens have no hover: a long press lifts it (and not the
+      browser's link menu), one frame at a time, and a tap anywhere — the lifted picture
+      included, which then does not open the page — or a second long press lowers it.
     - **Tiles**: the earlier one-card-per-tag wall, kept as it was (performers' default until
       today, and liked).
     - **Rows**: a mosaic of what the tag is on — one large frame and seven small, then "+N · See
