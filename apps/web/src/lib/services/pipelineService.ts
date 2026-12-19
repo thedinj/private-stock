@@ -7,7 +7,9 @@ import {
     hourIn,
     isThrottled,
     processingIsActive,
-    resumesAt,
+    holdsUntil,
+    processingPauseSchema,
+    runningAnyway,
     scanDenominator,
     stageProgress,
     throttleChangesAt,
@@ -81,11 +83,17 @@ const workStarted = (): boolean => scanRepo.isAnyRunning() || jobRepo.anyLive();
 
 /** Whether background work is standing aside for somebody, and until when (§7c). */
 const yieldingNow = (now: number): ProcessingStatus["yielding"] => {
-    const until = resumesAt(lastActiveAt(loadConfig()), now);
+    // One small row, read per request like the activity file: the hour ends with the clock.
+    // Read directly rather than through settingsService, which imports this module.
+    const pause = processingPauseSchema.safeParse(settingRepo.get(SETTING_KEYS.pause, {}));
+    const runAnywayUntil = pause.success ? pause.data.runAnywayUntil : null;
+    const running = runningAnyway(runAnywayUntil, now);
+    const until = holdsUntil(lastActiveAt(loadConfig()), runAnywayUntil, now);
 
     return {
         active: until !== null,
         resumesAt: until === null ? null : new Date(until).toISOString(),
+        runAnywayUntil: running ? runAnywayUntil : null,
     };
 };
 

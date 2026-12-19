@@ -1,9 +1,9 @@
 import type { ChildProcess } from "node:child_process";
 
-import { resumesAt } from "@private-stock/core";
+import { holdsUntil } from "@private-stock/core";
 import { lastActiveAt, loadConfig } from "@private-stock/core/server";
 
-import { isBackground } from "./throttle.js";
+import { isBackground, runAnywayUntil } from "./throttle.js";
 
 /**
  * Out of the way while somebody is using the site (§7c).
@@ -40,8 +40,13 @@ const lastActive = (now: number): number | null => {
     return lastSeen;
 };
 
-/** Whether background work should stand aside right now. */
-export const somebodyHere = (now = Date.now()): boolean => resumesAt(lastActive(now), now) !== null;
+/**
+ * Whether background work should stand aside right now: somebody is here, and no admin has said
+ * to run anyway (§7c "Run while I'm here"). Quiet hours are the throttle's business and still
+ * apply either way, so the heavy model work keeps waiting for the night.
+ */
+export const somebodyHere = (now = Date.now()): boolean =>
+    holdsUntil(lastActive(now), runAnywayUntil(), now) !== null;
 
 // --- Freezing --------------------------------------------------------------------------------
 

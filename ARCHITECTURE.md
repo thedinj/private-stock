@@ -5025,6 +5025,29 @@ hours stay for Plex, which shares the disks and is invisible to this.
 - **POSIX only.** Windows has no such signals; on the dev box children run on and the claim gate
   alone applies.
 
+### Run while I'm here (2026-12-19)
+
+**An admin can lift the hold for an hour.** Somebody who opens Processing only to see how it is
+going is themselves the activity that stops it, so the page could only ever say "paused while
+you're here". The header's control has three positions -- **Paused**, **Normal**, **Run for an
+hour** -- replacing the pause button, and the Activity card's "paused while you're here" badge
+carries the same "Run for an hour".
+
+- **What it lifts: the activity hold, and only that.** The claim loop takes automatic work again,
+  frozen children are resumed (a half-done encode carries on), breathing loops go on, timed tasks
+  run. **Quiet hours still apply**: they stay for Plex, which this cannot see, so in the daytime
+  the hour is the light work -- scans, hashes, probes, covers one at a time -- while the model
+  work, held to zero outside the window, keeps waiting for the night.
+- **An hour, on the server's clock, then Normal by itself.** Stored as `runAnywayUntil` in the
+  pause's own row (`processing.pause`), which the worker already reads every two seconds; the
+  client asks (`runAnyway: true`) and the server writes now + `RUN_ANYWAY_MS`, as it does `since`.
+  Asking again restarts the hour. "Until I leave" was rejected: the admin _is_ the activity, so
+  the app cannot tell checking in from staying.
+- **For everyone.** Activity is recorded as one file's time, not per person, so the hour lifts the
+  hold whoever else is here. It is short, and asked for rarely, so that is accepted.
+- **Pausing ends it**, and so does choosing Normal. The desktop OCR helper honours it too
+  (`standingAside`), though its own schedule keeps it to the night regardless.
+
 ## 7d. The queue runs in the order the library reads
 
 §7b decides **what** work is owed, §7c decides **when** it may run. This decides **which of

@@ -2,6 +2,7 @@
 
 import {
     Badge,
+    Button,
     Card,
     CheckIcon,
     Group,
@@ -20,6 +21,7 @@ import type { ProcessingStatus, StageProgressView } from "@private-stock/core";
 import { Odometer } from "@/components/Odometer";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { api } from "@/lib/api/client";
+import { useSetProcessingPause } from "@/lib/api/processing";
 import { queryKeys } from "@/lib/api/queryKeys";
 
 /**
@@ -92,14 +94,49 @@ const timeOfDay = (iso: string): string =>
  * here"). Held, the queue does not move and jobs in flight are frozen: without saying so it is
  * a dead worker, which is the confusion the throttle's note exists for too.
  */
-const YieldNote: React.FC<{ resumesAt: string | null }> = ({ resumesAt }) => (
+const YieldNote: React.FC<{ resumesAt: string | null }> = ({ resumesAt }) => {
+    const setPause = useSetProcessingPause();
+
+    return (
+        <>
+            <Tooltip
+                multiline
+                w={280}
+                label={`Background work waits while anyone is using the site, and picks up ten minutes after the last of them leaves${resumesAt ? ` — about ${timeOfDay(resumesAt)} if nobody comes back` : ""}. Anything you ask for by hand still runs.`}
+            >
+                <Badge size="xs" color="oak.6" variant="light">
+                    paused while you&apos;re here
+                </Badge>
+            </Tooltip>
+            {/* The way out for somebody who only came to check on it (§7c "Run while I'm here"). */}
+            <Tooltip
+                multiline
+                w={280}
+                label="Lets background work go on for an hour although the site is in use. Quiet hours still apply."
+            >
+                <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    color="brass"
+                    loading={setPause.isPending}
+                    onClick={() => setPause.mutate("runAnyway")}
+                >
+                    Run for an hour
+                </Button>
+            </Tooltip>
+        </>
+    );
+};
+
+/** An admin's hour of work while the site is in use (§7c "Run while I'm here"), and when it ends. */
+const RunAnywayNote: React.FC<{ until: string }> = ({ until }) => (
     <Tooltip
         multiline
         w={280}
-        label={`Background work waits while anyone is using the site, and picks up ten minutes after the last of them leaves${resumesAt ? ` — about ${timeOfDay(resumesAt)} if nobody comes back` : ""}. Anything you ask for by hand still runs.`}
+        label="Background work goes on while the site is in use. Quiet hours still apply. Change it from the control at the top of the page."
     >
-        <Badge size="xs" color="oak.6" variant="light">
-            paused while you&apos;re here
+        <Badge size="xs" color="brass" variant="light">
+            running while you&apos;re here until {timeOfDay(until)}
         </Badge>
     </Tooltip>
 );
@@ -372,6 +409,9 @@ export const ProcessingProgress: React.FC = () => {
             <Stack gap="sm">
                 <Group gap="xs">
                     {data.yielding.active && <YieldNote resumesAt={data.yielding.resumesAt} />}
+                    {data.yielding.runAnywayUntil && (
+                        <RunAnywayNote until={data.yielding.runAnywayUntil} />
+                    )}
                     {data.throttle && <ThrottleNote throttle={data.throttle} />}
                     <ServerClock clock={data.serverClock} />
                 </Group>

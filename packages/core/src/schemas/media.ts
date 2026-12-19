@@ -1230,6 +1230,11 @@ export const processingStatusSchema = z.object({
         active: z.boolean(),
         /** ISO instant, or null when work is not held. */
         resumesAt: z.string().nullable(),
+        /**
+         * Until when an admin has said to run while people are here (§7c "Run while I'm here"),
+         * or null. While it is set, `active` is false.
+         */
+        runAnywayUntil: z.string().nullable(),
     }),
     /**
      * What time the server thinks it is, on the clock the schedule is read against (§7c).

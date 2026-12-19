@@ -13,6 +13,7 @@ import {
     isUnreadableSource,
     prerequisiteOf,
     prerequisiteSettled,
+    runningAnyway,
     type StageOutcome,
     type StageState,
 } from "@private-stock/core";
@@ -92,6 +93,7 @@ import { promotedToRequested, requestedJob, setYielding, somebodyHere } from "./
 import {
     claimableKinds,
     processingPaused,
+    runAnywayUntil,
     type BackgroundMode,
     runAsBackground,
     runWithPoliteness,
@@ -1139,7 +1141,9 @@ const main = async (): Promise<void> => {
             console.log(
                 here
                     ? "Somebody is using the site: background work stands aside"
-                    : "Nobody has used the site for a while: background work resumes"
+                    : runningAnyway(runAnywayUntil(), Date.now())
+                      ? "Run while I'm here: background work resumes while the site is in use"
+                      : "Nobody has used the site for a while: background work resumes"
             );
             wasYielding = here;
         }

@@ -99,16 +99,24 @@ export const useProcessingPause = (enabled = true) =>
         queryKey: queryKeys.admin.pause(),
         queryFn: () => api<ProcessingPause>("/api/admin/settings/pause"),
         enabled,
+        // "Run while I'm here" ends by the clock, not by a save: look again now and then while it
+        // is on, so the control does not go on claiming an hour that has run out.
+        refetchInterval: (query) => (query.state.data?.runAnywayUntil ? 60_000 : false),
     });
+
+/** What the processing control can be set to (§7c): stopped, standing aside, or an hour of work. */
+export type ProcessingMode = "paused" | "normal" | "runAnyway";
 
 export const useSetProcessingPause = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (paused: boolean) =>
+        mutationFn: (mode: ProcessingMode) =>
             api<AdminSettingsResponse>("/api/admin/settings", {
                 method: "PUT",
-                body: JSON.stringify({ pause: { paused, since: null } }),
+                body: JSON.stringify({
+                    pause: { paused: mode === "paused", runAnyway: mode === "runAnyway" },
+                }),
             }),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: queryKeys.admin.settings() });

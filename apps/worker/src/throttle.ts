@@ -11,6 +11,7 @@ import {
     processingPauseSchema,
     throttleSettingsSchema,
     throttledThreads,
+    type ProcessingPause,
     type ThrottleSettings,
 } from "@private-stock/core";
 import { settingRepo } from "@private-stock/db";
@@ -445,7 +446,23 @@ export const throttleSettings = (): ThrottleSettings => {
 /** How long the pause flag is trusted before it is read again: a kill switch has to be quick. */
 const PAUSE_CACHE_MS = 2000;
 
-let pauseCached: { at: number; paused: boolean } | null = null;
+let pauseCached: { at: number; pause: ProcessingPause } | null = null;
+
+/** The pause row, read again every couple of seconds. Malformed reads as the defaults. */
+const pauseSetting = (): ProcessingPause => {
+    const now = Date.now();
+
+    if (pauseCached && now - pauseCached.at < PAUSE_CACHE_MS) {
+        return pauseCached.pause;
+    }
+
+    const parsed = processingPauseSchema.safeParse(settingRepo.get(SETTING_KEYS.pause, {}));
+    const pause = parsed.success ? parsed.data : processingPauseSchema.parse({});
+
+    pauseCached = { at: now, pause };
+
+    return pause;
+};
 
 /**
  * Whether background processing is paused (§7c "Pausing").
@@ -454,20 +471,13 @@ let pauseCached: { at: number; paused: boolean } | null = null;
  * is the setting somebody changes expecting the box to stop. A malformed row reads as not
  * paused: a library that silently stops processing over a parse error is the worse failure.
  */
-export const processingPaused = (): boolean => {
-    const now = Date.now();
+export const processingPaused = (): boolean => pauseSetting().paused;
 
-    if (pauseCached && now - pauseCached.at < PAUSE_CACHE_MS) {
-        return pauseCached.paused;
-    }
-
-    const parsed = processingPauseSchema.safeParse(settingRepo.get(SETTING_KEYS.pause, {}));
-    const paused = parsed.success && parsed.data.paused;
-
-    pauseCached = { at: now, paused };
-
-    return paused;
-};
+/**
+ * Until when an admin has said to run while somebody is here (§7c "Run while I'm here"), or null.
+ * Read on the pause's two seconds for the pause's reason: it is pressed expecting things to move.
+ */
+export const runAnywayUntil = (): string | null => pauseSetting().runAnywayUntil;
 
 /** Forget the cached settings. For tests, and for a write that must be seen immediately. */
 export const forgetThrottleSettings = (): void => {

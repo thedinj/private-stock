@@ -12,7 +12,7 @@ import {
     ocrSettingsOf,
     ocrSettingsRecordSchema,
     processingPauseSchema,
-    resumesAt,
+    holdsUntil,
     stagePolicySchema,
     stillFindings,
     sweepIncludes,
@@ -77,7 +77,9 @@ const standingAside = (): boolean => {
         return true;
     }
 
-    return resumesAt(lastActiveAt(loadConfig()), Date.now()) !== null;
+    const runAnywayUntil = pause.success ? pause.data.runAnywayUntil : null;
+
+    return holdsUntil(lastActiveAt(loadConfig()), runAnywayUntil, Date.now()) !== null;
 };
 
 export const claimDesktopWork = (input: DesktopClaimInput): DesktopClaimResult => {

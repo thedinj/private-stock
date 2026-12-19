@@ -6,6 +6,7 @@ import {
     DEFAULT_HOME_LAYOUT,
     DEFAULT_TRASH_SETTINGS,
     DEFAULT_WEB_SEARCHES,
+    RUN_ANYWAY_MS,
     SETTING_KEYS,
     adminSettingsPatchSchema,
     findStage,
@@ -211,15 +212,23 @@ export const saveAdminSettings = (patch: AdminSettingsPatch, scopes: string[]): 
             processingPauseSchema.parse({})
         );
         const paused = validated.pause.paused;
+        const now = Date.now();
 
         /**
-         * The time is the server's, taken on the transition, so saving "paused" again does not
-         * reset how long the queue has been held, and no client clock is trusted with it.
+         * The times are the server's, taken on the transition, so saving "paused" again does not
+         * reset how long the queue has been held, and no client clock is trusted with either.
+         *
+         * "Run while I'm here" (§7c) is an hour from now each time it is asked for, and anything
+         * else said about the pause ends it: pausing outranks it, and "Normal" means normal.
          */
         settingRepo.set(SETTING_KEYS.pause, {
             paused,
-            since: paused ? (was.paused ? was.since : new Date().toISOString()) : null,
-        });
+            since: paused ? (was.paused ? was.since : new Date(now).toISOString()) : null,
+            runAnywayUntil:
+                !paused && validated.pause.runAnyway
+                    ? new Date(now + RUN_ANYWAY_MS).toISOString()
+                    : null,
+        } satisfies ProcessingPause);
 
         if (paused && !was.paused) {
             // Now, not when the slowest job in flight gets round to finishing (§7c "Pausing").

@@ -166,8 +166,25 @@ export const processingPauseSchema = z.object({
     paused: z.boolean().default(false),
     /** When it was paused, so the page can say how long the queue has been held. */
     since: z.string().nullable().default(null),
+    /**
+     * Until when background work runs although somebody is here (§7c "Run while I'm here"), as an
+     * ISO instant, or null. An hour from the moment an admin asked, on the server's clock; it
+     * lapses by itself. Quiet hours still apply, and pausing clears it.
+     */
+    runAnywayUntil: z.string().nullable().default(null),
 });
 export type ProcessingPause = z.infer<typeof processingPauseSchema>;
+
+/**
+ * What a save may say about the pause: the state wanted, never the times. The server takes
+ * `since` and `runAnywayUntil` from its own clock on the transition, so no client clock is
+ * trusted with either, and asking for the hour again starts it again from now.
+ */
+export const processingPauseInputSchema = z.object({
+    paused: z.boolean(),
+    /** Start (or restart) an hour of background work while somebody is here. */
+    runAnyway: z.boolean().default(false),
+});
 
 export const adminSettingsSchema = z.object({
     scan: scanSettingsSchema,
@@ -216,7 +233,9 @@ export type AdminSettings = z.infer<typeof adminSettingsSchema>;
  * values neither of them touched — the kind of loss nobody attributes to the settings page
  * because the form still said the right thing when they left it.
  */
-export const adminSettingsPatchSchema = adminSettingsSchema.partial();
+export const adminSettingsPatchSchema = adminSettingsSchema
+    .partial()
+    .extend({ pause: processingPauseInputSchema.optional() });
 export type AdminSettingsPatch = z.infer<typeof adminSettingsPatchSchema>;
 
 /** What the admin screen shows beside each stage toggle, from the registry rather than a list. */

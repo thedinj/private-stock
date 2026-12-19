@@ -34,3 +34,27 @@ export const resumesAt = (lastActiveMs: number | null, nowMs: number): number | 
 
     return until > nowMs ? until : null;
 };
+
+/** How long "Run while I'm here" lasts (§7c): long enough to watch things move, short enough to forget. */
+export const RUN_ANYWAY_MS = 60 * 60_000;
+
+/** Whether an admin's "Run while I'm here" is still in force. */
+export const runningAnyway = (runAnywayUntil: string | null, nowMs: number): boolean => {
+    if (!runAnywayUntil) {
+        return false;
+    }
+
+    const until = Date.parse(runAnywayUntil);
+
+    return Number.isFinite(until) && until > nowMs;
+};
+
+/**
+ * When background work may resume, all told: `resumesAt`, unless an admin has said to run while
+ * they are here, in which case it already may.
+ */
+export const holdsUntil = (
+    lastActiveMs: number | null,
+    runAnywayUntil: string | null,
+    nowMs: number
+): number | null => (runningAnyway(runAnywayUntil, nowMs) ? null : resumesAt(lastActiveMs, nowMs));
