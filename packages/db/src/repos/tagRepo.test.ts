@@ -607,6 +607,34 @@ describe("browsing a facet", () => {
             .run(TRASHED);
     });
 
+    it("maps every tag the filters leave, with the figures and counts a page has", () => {
+        const dad = tagRepo.ensureTag("cellar", "performer", "Dad", null);
+        const mum = tagRepo.ensureTag("cellar", "performer", "Mum", null);
+
+        tag(dad, MEDIA_A);
+        tag(dad, PHOTO);
+        tag(mum, PHOTO);
+
+        const filters = { kind: "performer", viewerId: USER, rootIds: [ROOT] };
+        const map = tagRepo.mapTags("cellar", null, { ...filters, limit: 10 });
+        const page = browse(null);
+
+        // The most videos first, so a cap keeps the tags with the most to show.
+        expect(map.points.map((point) => point.name)).toEqual(["Dad", "Mum"]);
+        expect(map.points[0]).toEqual(
+            expect.objectContaining({ videoCount: 1, imageCount: 1, averageRating: null })
+        );
+        expect(map.total).toBe(page.total);
+        expect(map.counts).toEqual(page.counts);
+        expect(tagRepo.mapTags("cellar", null, { ...filters, limit: 1 }).points).toHaveLength(1);
+        expect(tagRepo.mapTags("cellar", null, { ...filters, videos: "no", limit: 10 })).toEqual(
+            expect.objectContaining({
+                total: 1,
+                points: [expect.objectContaining({ name: "Mum" })],
+            })
+        );
+    });
+
     it("counts videos and photos apart, and only listable ones", () => {
         const dad = tagRepo.ensureTag("cellar", "performer", "Dad", null);
 
@@ -930,7 +958,7 @@ describe("browsing a facet", () => {
             browse(USER, { kind: "tag", favorite: true });
             browse(null, { search: "da" });
             tagRepo.countByKind(dad, VIEWER);
-            tagRepo.companions(dad, "performer", 16, VIEWER);
+            tagRepo.companions(dad, 6, VIEWER);
             tagRepo.sampleSharedMediaIds(dad, [dad], rowidShuffleParams(1), 6, VIEWER);
         } finally {
             // Restoring clears the recorded calls, so they are taken first.
@@ -1083,15 +1111,25 @@ describe("companions", () => {
             tagRepo.assign({ mediaId: media, tagId, userId: null, createdById: USER });
         }
 
-        return { dad, mum, kid };
+        return { dad, mum, kid, place };
     };
 
-    it("names the library's performers sharing items, most shared first", () => {
-        const { dad, mum, kid } = family();
+    it("names the library's tags of every facet sharing items, most shared first", () => {
+        const { dad, mum, kid, place } = family();
 
-        expect(tagRepo.companions(dad, "performer", 10, viewer)).toEqual([
-            { tagId: mum, name: "Mum", shared: 2 },
-            { tagId: kid, name: "Kid", shared: 1 },
+        expect(tagRepo.companions(dad, 10, viewer)).toEqual([
+            { tagId: mum, name: "Mum", kind: "performer", shared: 2 },
+            { tagId: place, name: "beach", kind: "tag", shared: 1 },
+            { tagId: kid, name: "Kid", kind: "performer", shared: 1 },
+        ]);
+    });
+
+    it("keeps the most shared few of each facet", () => {
+        const { dad, mum, place } = family();
+
+        expect(tagRepo.companions(dad, 1, viewer)).toEqual([
+            { tagId: mum, name: "Mum", kind: "performer", shared: 2 },
+            { tagId: place, name: "beach", kind: "tag", shared: 1 },
         ]);
     });
 
@@ -1106,20 +1144,20 @@ describe("companions", () => {
             )
             .run(USER, MEDIA_A);
 
-        expect(tagRepo.companions(dad, "performer", 10, viewer)).toEqual([
-            { tagId: mum, name: "Mum", shared: 1 },
+        expect(tagRepo.companions(dad, 10, viewer)).toEqual([
+            { tagId: mum, name: "Mum", kind: "performer", shared: 1 },
         ]);
 
         sharedDb
             .prepare(`UPDATE "Media" SET "listRootId" = 'elsewhere' WHERE "id" = ?`)
             .run(MEDIA_B);
 
-        expect(tagRepo.companions(dad, "performer", 10, viewer)).toEqual([]);
+        expect(tagRepo.companions(dad, 10, viewer)).toEqual([]);
         // Somebody else's hiding is theirs.
-        expect(
-            tagRepo.companions(dad, "performer", 10, { userId: OTHER_USER, rootIds: [ROOT] })
-        ).toHaveLength(2);
-        expect(tagRepo.companions(dad, "performer", 10, { userId: USER, rootIds: [] })).toEqual([]);
+        expect(tagRepo.companions(dad, 10, { userId: OTHER_USER, rootIds: [ROOT] })).toHaveLength(
+            3
+        );
+        expect(tagRepo.companions(dad, 10, { userId: USER, rootIds: [] })).toEqual([]);
     });
 
     it("samples only the items both carry that the viewer can see", () => {

@@ -1,0 +1,105 @@
+// A facet as a map: videos across, the viewer's average up, the unrated in a tray beneath.
+
+.map {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mantine-spacing-xs);
+    padding-block: var(--mantine-spacing-sm);
+}
+
+.plot {
+    position: relative;
+    width: 100%;
+    border: 1px solid var(--ps-hairline);
+    border-radius: var(--mantine-radius-sm);
+    background-color: rgba(var(--ps-edge-rgb), 0.02);
+
+    svg {
+        display: block;
+    }
+}
+
+.rule {
+    stroke: var(--ps-hairline);
+    stroke-width: 1;
+}
+
+.tick {
+    font-size: 11px;
+    fill: var(--mantine-color-oak-3);
+    font-variant-numeric: tabular-nums;
+}
+
+.axis {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    fill: var(--mantine-color-dimmed);
+}
+
+.corner {
+    fill: rgba(var(--ps-accent-rgb), 0.05);
+}
+
+.dot {
+    fill: rgba(var(--ps-accent-rgb), 0.5);
+    stroke: rgba(var(--ps-accent-rgb), 0.9);
+    stroke-width: 1;
+    cursor: pointer;
+    transition:
+        r var(--ps-dur-brisk) var(--ps-ease-out),
+        fill var(--ps-dur-brisk) var(--ps-ease-out);
+
+    &[data-favorite] {
+        fill: rgba(201, 26, 37, 0.75);
+        stroke: var(--mantine-color-oxblood-3);
+    }
+
+    &[data-hovered] {
+        r: 8;
+        fill: var(--mantine-color-brass-3);
+    }
+}
+
+.label {
+    position: absolute;
+    transform: translate(-50%, calc(-100% - 12px));
+    padding: 6px 10px;
+    border-radius: var(--mantine-radius-sm);
+    border: 1px solid rgba(var(--ps-accent-rgb), 0.4);
+    background-color: rgba(20, 16, 13, 0.96);
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 1;
+}
+
+.labelName {
+    font-family: var(--mantine-font-family-headings);
+    color: var(--ps-title);
+}
+
+// The two questions, set in the corners they ask about.
+.cornerButton {
+    position: absolute;
+    padding: 6px 10px;
+    min-height: 32px;
+    border-radius: var(--mantine-radius-sm);
+    border: 1px solid rgba(var(--ps-accent-rgb), 0.35);
+    background-color: rgba(20, 16, 13, 0.8);
+    font-family: var(--mantine-font-family-headings);
+    font-size: 13px;
+    color: var(--mantine-color-brass-4);
+    transition: border-color var(--ps-dur-brisk) var(--ps-ease-out);
+
+    &:hover,
+    &:focus-visible {
+        border-color: rgba(var(--ps-accent-rgb), 0.8);
+        color: var(--mantine-color-brass-3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dot,
+    .cornerButton {
+        transition: none;
+    }
+}

@@ -6,7 +6,7 @@ import {
     ConflictError,
     NotFoundError,
     SELECTION_TAG_LIMIT,
-    SHARP_OR_SMOOTH,
+    TAG_SHELF_MIX,
     ValidationError,
     type MediaQuery,
 } from "@private-stock/core";
@@ -58,10 +58,12 @@ let favorites: Set<string> = new Set();
 /** Items the viewer's libraries actually hold. */
 let visibleMedia: Set<string> = new Set();
 /** What `tagRepo.companions` answers, and how often it was asked. */
-let companionRows: { tagId: string; name: string; shared: number }[] = [];
+let companionRows: { tagId: string; name: string; kind: string; shared: number }[] = [];
 let companionCalls = 0;
 /** What each of a tag page's library-query shelves asked for, in order. */
 let shelfQueries: Partial<MediaQuery>[] = [];
+/** The ids a shelf's library query answers with, given what it asked. */
+let shelfAnswers: (query: Partial<MediaQuery>) => string[] = () => [];
 /** Shared items per companion, as `sampleSharedMediaIds` would sample them. */
 let sharedSamples: Map<string, string[]> = new Map();
 /** Rows `listForSelection` should answer with, in the order the repo would. */
@@ -459,7 +461,7 @@ vi.mock("./mediaService", () => ({
     },
     listMediaReads: function* (query: Partial<MediaQuery>) {
         shelfQueries.push(query);
-        return { items: [] };
+        return { items: shelfAnswers(query).map((id) => ({ id })) };
     },
 }));
 
@@ -520,6 +522,7 @@ beforeEach(() => {
     companionRows = [];
     companionCalls = 0;
     shelfQueries = [];
+    shelfAnswers = () => [];
     sharedSamples = new Map();
 });
 
@@ -1116,39 +1119,60 @@ describe("browsing and a tag's page", () => {
         expect(getTagProfile(id, 1, ANNA).favorite).toBe(false);
     });
 
-    it("draws the picture as the first of the shuffled shelf, from one sample", () => {
+    it("draws the window's picture from the tag's own sample, of what the viewer can see", () => {
         applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
         applyTags("m2", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
         visibleMedia = new Set(["m2"]);
 
-        const profile = getTagProfile(tags[0].id, 1, BEN);
-
-        expect(profile.shelves.shuffled.map((item) => item.id)).toEqual(["m2"]);
-        expect(profile.hero?.id).toBe("m2");
+        expect(getTagProfile(tags[0].id, 1, BEN).hero?.id).toBe("m2");
     });
 
-    it("asks its sharp-or-smooth shelf as one any-of group, sharpest first", () => {
+    it("asks every shelf of the tag's items of the page's kind, Recently added first", () => {
         applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
 
         getTagProfile(tags[0].id, 1, BEN);
 
-        expect(shelfQueries).toContainEqual(
-            expect.objectContaining({
-                kind: "video",
-                tags: [tags[0].id],
-                sort: "resolution",
-                groups: [SHARP_OR_SMOOTH],
-            })
-        );
+        expect(shelfQueries[0]).toEqual(expect.objectContaining({ sort: "addedAt" }));
+        expect(shelfQueries[0]).not.toHaveProperty("watched");
+        for (const query of shelfQueries) {
+            expect(query).toEqual(expect.objectContaining({ kind: "video", tags: [tags[0].id] }));
+        }
+    });
+
+    it("shows Recently added and three more, none of them with an item another shelf has", () => {
+        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        let next = 0;
+        // Every question answers with one item every shelf shares, and one of its own.
+        shelfAnswers = () => ["shared", `own${next++}`];
+
+        const { shelves } = getTagProfile(tags[0].id, 1, BEN);
+        const ids = shelves.flatMap((shelf) => shelf.items.map((item) => item.id));
+
+        expect(shelves[0].id).toBe("recent");
+        expect(shelves[0].items.map((item) => item.id)).toEqual(["shared", "own0"]);
+        expect(shelves).toHaveLength(1 + TAG_SHELF_MIX);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it("passes over a drawn shelf with nothing left on it", () => {
+        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        // The same single item for every question: Recently added takes it.
+        shelfAnswers = () => ["only"];
+
+        const { shelves } = getTagProfile(tags[0].id, 1, BEN);
+
+        expect(shelves.filter((shelf) => shelf.id !== "with").map((shelf) => shelf.id)).toEqual([
+            "recent",
+        ]);
     });
 
     /**
      * "Appears with" is its own request (§20): the page must not wait on it, so the profile
      * must not so much as ask.
      */
-    it("leaves who appears with a performer out of the profile", () => {
+    it("leaves what a tag is found with out of the profile", () => {
         applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
-        companionRows = [{ tagId: "x", name: "Mum", shared: 1 }];
+        companionRows = [{ tagId: "x", name: "Mum", kind: "performer", shared: 1 }];
 
         const profile = getTagProfile(tags[0].id, 1, BEN);
 
@@ -1162,6 +1186,7 @@ describe("browsing and a tag's page", () => {
         companionRows = Array.from({ length: COMPANION_STRIPS + 2 }, (_, index) => ({
             tagId: `c${index}`,
             name: `Companion ${index}`,
+            kind: "performer",
             shared: 10 - index,
         }));
         sharedSamples = new Map(companionRows.map((row) => [row.tagId, ["m1", "m2"]]));
@@ -1174,14 +1199,31 @@ describe("browsing and a tag's page", () => {
         expect(companions[COMPANION_STRIPS].strip).toEqual([]);
     });
 
-    it("asks nothing for a tag that cannot have companions", () => {
+    it("answers a keyword's companions as a performer's, and asks nothing for a private tag", () => {
         applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
         applyTags("m1", { kind: "performer", names: ["Me"], scope: "private", mode: "add" }, ANNA);
-        companionRows = [{ tagId: "x", name: "Mum", shared: 1 }];
+        companionRows = [{ tagId: "x", name: "Mum", kind: "performer", shared: 1 }];
 
-        expect(getTagCompanions(tags[0].id, 1, BEN)).toEqual({ companions: [] });
         expect(getTagCompanions(tags[1].id, 1, ANNA)).toEqual({ companions: [] });
         expect(companionCalls).toBe(0);
+        expect(getTagCompanions(tags[0].id, 1, BEN).companions.map((row) => row.tagId)).toEqual([
+            "x",
+        ]);
+    });
+
+    it("gives each facet's best a strip before any facet gets its second", () => {
+        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        companionRows = [
+            { tagId: "p1", name: "Mum", kind: "performer", shared: 10 },
+            { tagId: "p2", name: "Dad", kind: "performer", shared: 9 },
+            { tagId: "s1", name: "Studio", kind: "source", shared: 3 },
+        ];
+
+        expect(getTagCompanions(tags[0].id, 1, BEN).companions.map((row) => row.tagId)).toEqual([
+            "p1",
+            "s1",
+            "p2",
+        ]);
     });
 
     /** The second request must not confirm what the first one denies. */

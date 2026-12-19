@@ -621,7 +621,9 @@ export const anchorOf = (tagId: string): AnchorRow | undefined =>
  * Every face confirmed as the performer, or settled as them by a tag (§5f), on items this viewer
  * can see — every moment, not one an item — a page at a time, with how many there are: what their picture is chosen from (§6 "A
  * tag's picture"). Photographs' faces first, because a photograph is nearly always sharper than
- * a frame of a video; within each, largest and surest first.
+ * a frame of a video; within each, sharpest and surest first -- the face's height in its
+ * source's pixels, so a large face in a small video no longer leads a smaller one in a 4K
+ * video (§6 "How sharp a picture is").
  */
 export const everyFaceOf = (
     tagId: string,
@@ -645,7 +647,8 @@ export const everyFaceOf = (
             .prepare(
                 `SELECT f."id", f."mediaId", m."kind", f."atMs", f."x", f."y", f."w", f."h"
                    ${from}
-                  ORDER BY m."kind" = 'image' DESC, f."h" * f."score" DESC, f."id"
+                  ORDER BY m."kind" = 'image' DESC,
+                           f."h" * coalesce(m."height", 0) * f."score" DESC, f."id"
                   LIMIT :limit OFFSET :offset`
             )
             .all(params) as ShownFace[],

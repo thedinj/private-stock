@@ -100,3 +100,30 @@ describe("standInFor", () => {
         expect(tagPictureRepo.standInFor("beach")).toBeUndefined();
     });
 });
+
+describe("upsert", () => {
+    const save = (mediaId: string | null, w: number) =>
+        tagPictureRepo.upsert({
+            tagId: "beach",
+            source: "user",
+            relPath: "tags/a.webp",
+            smallRelPath: "tags/a-small.webp",
+            mediaId,
+            atMs: null,
+            crop: { x: 0, y: 0, w, h: 0.5 },
+            setByUserId: null,
+        });
+
+    it("measures the source pixels the crop spans, from the item's upright width", () => {
+        item("a", "image");
+        db.prepare(`UPDATE "Media" SET "width" = 1920 WHERE "id" = 'a'`).run();
+
+        expect(save("a", 0.25).sourcePx).toBe(480);
+        // A new crop is measured again, not kept from the last.
+        expect(save("a", 0.5).sourcePx).toBe(960);
+    });
+
+    it("leaves it unmeasured with no item to measure it by", () => {
+        expect(save(null, 0.5).sourcePx).toBeNull();
+    });
+});

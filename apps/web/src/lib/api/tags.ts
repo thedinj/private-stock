@@ -16,6 +16,8 @@ import type {
     SetTagPictureInput,
     TagBrowseQuery,
     TagBrowseResponse,
+    TagMapQuery,
+    TagMapResponse,
     TagChangeResult,
     TagCompanionsResponse,
     TagPeek,
@@ -212,23 +214,29 @@ export type TagBrowseFilters = Omit<TagBrowseQuery, "page">;
  * Infinite rather than paged: this is a wall of people to scroll past, not a table to jump
  * around in, and page numbers under a list of faces are a question nobody is asking.
  */
-export const useTagBrowse = (filters: TagBrowseFilters, enabled = true) => {
-    const params = new URLSearchParams({
-        kind: filters.kind,
-        scope: filters.scope,
-        sort: filters.sort,
-        seed: String(filters.seed),
-    });
+/** A browse's filters as the address carries them, the page's and the map's alike. */
+const filterParams = (filters: TagMapQuery): URLSearchParams => {
+    const params = new URLSearchParams({ kind: filters.kind, scope: filters.scope });
 
     if (filters.search) params.set("search", filters.search);
-    if (filters.direction) params.set("direction", filters.direction);
     if (filters.favorite) params.set("favorite", "1");
     if (filters.picture) params.set("picture", filters.picture);
+    if (filters.sharpness?.length) params.set("sharpness", filters.sharpness.join(","));
     if (filters.videos) params.set("videos", filters.videos);
     if (filters.photos) params.set("photos", filters.photos);
     if (filters.clips) params.set("clips", filters.clips);
     if (filters.size?.length) params.set("size", filters.size.join(","));
     if (filters.rating?.length) params.set("rating", filters.rating.join(","));
+
+    return params;
+};
+
+export const useTagBrowse = (filters: TagBrowseFilters, enabled = true) => {
+    const params = filterParams(filters);
+
+    params.set("sort", filters.sort);
+    params.set("seed", String(filters.seed));
+    if (filters.direction) params.set("direction", filters.direction);
 
     return useInfiniteQuery({
         enabled,
@@ -238,6 +246,21 @@ export const useTagBrowse = (filters: TagBrowseFilters, enabled = true) => {
         initialPageParam: 0,
         getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
         // A new search should not blank the list while it loads, the vocabulary table's reason.
+        placeholderData: (previous) => previous,
+    });
+};
+
+/**
+ * Every tag the filters leave, as dots (§6 "The map"). One request, not pages: the map is the
+ * whole facet at once, capped at `TAG_MAP_LIMIT`.
+ */
+export const useTagMap = (filters: TagMapQuery, enabled = true) => {
+    const params = filterParams(filters).toString();
+
+    return useQuery({
+        enabled,
+        queryKey: queryKeys.tags.browseMap(filters.kind, filters.scope, params),
+        queryFn: () => api<TagMapResponse>(`/api/tags/browse/map?${params}`),
         placeholderData: (previous) => previous,
     });
 };

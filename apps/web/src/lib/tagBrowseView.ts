@@ -2,17 +2,17 @@ import {
     FILTER_RULE_LIMIT,
     tagBrowsePictureSchema,
     tagBrowseRatingSchema,
+    tagBrowseSharpnessSchema,
     tagBrowseSizeSchema,
     tagBrowseSortSchema,
     tagBrowseYesNoSchema,
     type TagBrowsePicture,
     type TagBrowseRating,
+    type TagBrowseSharpness,
     type TagBrowseSize,
     type TagBrowseSort,
     type TagBrowseYesNo,
 } from "@private-stock/core";
-
-import { BROWSE_LAYOUTS } from "@/components/browse/RowsTilesSwitch";
 
 import { DEFAULT_VIEW, favoriteTagsHref, viewToParams } from "./libraryQuery";
 import {
@@ -66,10 +66,10 @@ export const tagBrowseFields = {
     /** Which pictures somebody chose, and which still need choosing. */
     picture: enumField("picture", ["any", ...tagBrowsePictureSchema.options], "any"),
     /**
-     * Rows show a tag's range, tiles its face. Rows by default: a facet of hundreds scans
-     * down a list faster than across a wall of cards (§6 "Tags").
+     * How sharp that picture is. Last in the panel and closed, as every row is: a question for
+     * an evening of tidying, not for every visit (§6 "How sharp a picture is").
      */
-    layout: enumField("layout", BROWSE_LAYOUTS, "rows"),
+    sharpness: choicesField("sharpness", tagBrowseSharpnessSchema.options),
 };
 
 export type TagBrowseView = ViewOf<typeof tagBrowseFields>;
@@ -82,6 +82,7 @@ export const TAG_SORTS: Record<TagBrowseSort, { label: string; directions?: [str
     recent: { label: "Last tagged", directions: ["Oldest", "Newest"] },
     created: { label: "Date created", directions: ["Oldest", "Newest"] },
     rating: { label: "Your average rating", directions: ["Lowest", "Highest"] },
+    clips: { label: "Your clips", directions: ["Fewest", "Most"] },
     random: { label: "Shuffle" },
 };
 
@@ -107,9 +108,16 @@ export const RATING_LABELS: Record<TagBrowseRating, string> = {
 };
 
 export const PICTURE_LABELS: Record<TagBrowsePicture, string> = {
-    video: "Chosen: video",
-    photo: "Chosen: photo",
+    video: "Chosen, from a video",
+    photo: "Chosen, from a photo",
     auto: "Automatic",
+    none: "Stand-in",
+};
+
+export const SHARPNESS_LABELS: Record<TagBrowseSharpness, string> = {
+    sharp: "Sharp",
+    soft: "Soft",
+    grainy: "Grainy",
 };
 
 /** A yes/no answer as the request carries it: absent for "any". */
@@ -146,10 +154,15 @@ export const activeTagFilters = (view: TagBrowseView): TagFilterChip[] => [
         : [
               {
                   id: "picture",
-                  label: `Picture ${PICTURE_LABELS[view.picture].toLowerCase()}`,
+                  label: `Picture: ${PICTURE_LABELS[view.picture].toLowerCase()}`,
                   clear: { picture: "any" as const },
               },
           ]),
+    ...view.sharpness.map((sharpness) => ({
+        id: `sharpness:${sharpness}`,
+        label: `Picture ${SHARPNESS_LABELS[sharpness].toLowerCase()}`,
+        clear: { sharpness: view.sharpness.filter((other) => other !== sharpness) },
+    })),
 ];
 
 /** No filters: the search, the order and the layout are not filters, and stay. */
@@ -161,6 +174,7 @@ export const NO_TAG_FILTERS = {
     size: tagBrowseFields.size.fallback,
     rating: tagBrowseFields.rating.fallback,
     picture: "any",
+    sharpness: tagBrowseFields.sharpness.fallback,
 } satisfies Partial<TagBrowseView>;
 
 /** The most tags "Open as a grid" can hold: what one filter group can. */

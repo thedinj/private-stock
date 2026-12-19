@@ -12,7 +12,6 @@ const PerformersPage: React.FC = () => (
             kind="performer"
             eyebrow="Tags"
             title={facetLabelPlural("performer")}
-            layout="tiles"
             sections={[
                 {
                     scope: "public",

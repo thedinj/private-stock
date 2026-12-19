@@ -3805,26 +3805,55 @@ the bulk applies that can be withdrawn. Browsing is for "show me everything with
 managing is for "where is the one I misspelled". One screen served the second question and made
 the first one a table of names with a count column.
 
-- **Rows with a filmstrip, not cards.** A performer facet runs to hundreds, so a browse page is
-  a list that scans downward, loaded thirty rows at a time as it scrolls. Each row is the name,
-  its videos and photos counted apart — each count a link straight into the grid of just those —
-  and as many whole thumbnails as the width allows. Cards were rejected for density: a wall of
-  portraits holds a dozen people per screen where rows hold twenty, and a single cover shows one
-  frame of somebody where a strip shows their range. A name's aliases sit under it ("also …"),
-  since a performer is often known by the other one.
-- **Tiles as the alternative, never the default.** A Rows/Tiles switch, kept in the address
-  like the sort, shows each tag as one large card instead: the strip's first picture, wider
-  than a library grid thumbnail and portrait-shaped for a performer, with the name over it.
-  That is for somebody who knows the library by sight rather than by name. The density
-  argument above still holds, so rows are what Sources and Keywords open to.
-- **Performers is tiles only** (changed 2026-10-14). In use, people are found by face: once
-  most performers had a portrait, the card was what got looked at and the rows were a detour
-  through the switch. The page offers no switch; the other two keep it.
+- **Tags: five views** (2026-12-18, from three rounds of mockups; replaces rows-or-tiles and
+  "Performers is tiles only"). Every facet offers the same five, from one switch: **Hang**,
+  **Tiles**, **Rows**, **Table** and **Map**. Only the picture's shape differs between a performer
+  and anything else. Each facet remembers its own view on this device (`useTagView`, `localStorage`
+  per room), not in the address: the view is a habit of where somebody sits, while the search, the
+  order and the filters — which are in the address — carry across all five unchanged. A facet
+  opens in its most attractive view until somebody picks: performers in the Hang, sources and
+  keywords in Rows.
+    - **Hang**: a salon wall of framed pictures packed edge to edge (`grid-auto-flow: dense`).
+      The viewer's hearts and the biggest two of each page hang larger, at most five a page, and
+      per page so a page arriving below never re-hangs the frames above it. At rest a frame says
+      only its name; hovering lifts the ledger — videos, photos, clips, average, last tagged —
+      over the picture. Touch screens have no hover and open the tag's page for them.
+    - **Tiles**: the earlier one-card-per-tag wall, kept as it was (performers' default until
+      today, and liked).
+    - **Rows**: a mosaic of what the tag is on — one large frame and seven small, then "+N · See
+      all" into the grid. The large one is a source's or keyword's own picture, its item left out
+      beside it; a performer's portrait has its own column before the name. It replaced the
+      one-size filmstrip (chosen over a ledger row, a marquee row and a compact line).
+    - **Table**: one line a tag — picture, name and aliases, videos, photos, clips, average, last
+      tagged, heart. Rejected on 2026-12-08 when performers were found by face; offered now as one
+      view of five because facets run to thousands and comparing figures is a job of its own. A
+      sortable heading is a second handle on the page's one order: it sets the same sort the menu
+      shows, and pressing it again reverses it. No ticking rows or opening a row into its strip.
+    - **Map**: see "The map".
+    - **Rejected**: a contact sheet with a loupe, and a card catalogue by letter.
+- **Tags: one filter column** (2026-12-18). Built from the library panel's parts
+  (`SectionHeading`, `FilterRow`): sections that count what is on, rows that are closed and state
+  their value in brass, one open at a time, the chips beside the count. The same column for every
+  view. Sections: **Your marks** (Favourites only, Your average), **What it is on** (Videos,
+  Photos, Your clips, How many videos), **The picture** (Whose choice, Sharpness). A round of
+  "lens" tabs above the list — grainy picture, no picture, videos but no photos, the map's
+  corners — was rejected: a second way to filter beside the column, most of them filters it
+  already had.
+- **The map**: every tag the filters leave as a dot, videos across on a log scale (at least a
+  hundred wide, so the corners mean the same on a small facet) and the viewer's average up; tags
+  with no average yet wait in a tray beneath, favourites in oxblood. Two corners ask its
+  questions — "Loved, too little of" (4★ and up, 1–9 videos) and "Plenty, seldom loved" (50 and
+  up, under 3★ or no average) — and pressing one sets those two filters in the column, where they
+  are read and undone like any other: a corner is not a filter of its own. One request rather
+  than pages (`/api/tags/browse/map`), the same pass the panel's counts already make and no
+  strips, capped at `TAG_MAP_LIMIT` (3,000) with the most videos kept. While the map is the view,
+  the panel's counts come from it and the page's rows are not asked for. Not yet measured on the
+  NAS; it costs what a page of rows does, less the strips.
 - **"Most videos", not "most items".** The count order ranks by videos, with photos only
   breaking a tie: a performer with forty photos and two videos is not who somebody browsing
   for something to watch is looking for. The counts shown stay split by kind.
 - **The browse pages share their controls with Views & playlists (§14c).** One toolbar
-  (`BrowseToolbar`) in one order — which shelf if there is a choice, search, order, Rows/Tiles,
+  (`BrowseToolbar`) in one order — which shelf if there is a choice, search, order, the view,
   filters — pinned under the header on a wide screen as the library's working row is, and one
   row (`FilmstripRow`) for a tag, a companion, a view and a playlist.
 - **The library's frame** (2026-12-08, replacing filters folded behind a button). The order is in
@@ -3832,11 +3861,13 @@ the first one a table of names with a count column.
   order on a phone; each one on is a chip that removes itself; and the list says "30 of 412".
   Chosen over a sortable table (people are found by face), a full-width wall with an "add filter"
   menu, and shelves grouped by rating.
-    - **Sorts**: videos, photos, name, last tagged, date created, the viewer's average rating, and
-      a shuffle by the pictures' seed. The row says what it was sorted by where its counts do not.
+    - **Sorts**: videos, photos, name, last tagged, date created, the viewer's average rating, the
+      viewer's clips (2026-12-18, so every number column of the table sorts), and a shuffle by the
+      pictures' seed. The row says what it was sorted by where its counts do not.
     - **Filters**: favourites; videos, photos and clips, each its own any/yes/no; how many videos;
-      the viewer's average rating; and whose choice the picture is. "Automatic" includes a tag with
-      only a stand-in, and one whose chosen picture's item the viewer cannot see. Questions narrow
+      the viewer's average rating; whose choice the picture is; and how sharp it is (see "How sharp
+      a picture is"). "Automatic" includes a tag whose chosen picture's item the viewer cannot
+      see; "Stand-in" (2026-12-18) is a tag with no picture of its own at all. Questions narrow
       together; two answers to one question widen. Every answer shows how many tags it would leave,
       counted with every filter but its own question's.
     - **An average needs three rated videos** (`TAG_RATING_MINIMUM`), or one five-star video tops
@@ -3852,10 +3883,12 @@ the first one a table of names with a count column.
   other two pages have one list.
 - **Each row's ⋯ menu opens Manage's own dialogues** — edit, merge, delete, publish — so a
   one-off fix does not mean leaving the page, and there is one set of dialogues rather than two.
-- **A tag has its own page** (`/tags/<id>`): a picture window like the room's, the counts, a
-  tasting and a showcase of the set, three shelves (recent, top rated, shuffled) that are ordinary
-  library queries, and for a performer the people they appear with. "See all" is the library
-  filtered to the tag; the page is a way in, not a second grid.
+- **A tag has its own page** (`/tags/<id>`): a picture window like the room's, a ledger of its
+  facts, a tasting and a showcase of the set, shelves that are ordinary library queries (see "A
+  tag's shelves"), and what else is found on its items. "See all" is the library filtered to the
+  tag; the page is a way in, not a second grid. **One page for every kind** (2026-12-18, from two
+  rounds of mockups, "Window and ledger" chosen over a dossier, a workbench, a wine label and a
+  timeline): only the picture's shape differs.
 - **A tag with videos has a Photos shelf too** (2026-12-05). The three shelves keep to the
   videos (§14e), so a performer's photographs were only a count away. The shelf is the tag's
   photos shuffled by the page's seed — a sample of its own assignments, as a strip is
@@ -3894,6 +3927,55 @@ private state.
   favourite with nothing listable under it leaves the browse page (only tags that carry something
   are listed) but its own page still answers.
 
+### A tag's shelves
+
+**Recently added, then three drawn for the day, then the photos** (decided 2026-12-18, replacing
+recent, top rated and shuffled every time). `tagShelves.ts` holds the pool and the question each
+shelf asks; the server asks them and the page builds each heading's link from the same answer.
+
+- **The pool**: Not yet watched, Worth another look (4★ and up, not opened in six months, led by
+  one large picture), With … (the day's companion), Held upright (portraits), Quick ones (under
+  five minutes), Top rated, Sharp & smooth, Your hearts, Still to rate (watched, never rated).
+  Photos lose the ones a photo cannot answer: length, frame rate, watched. Turned down in the same
+  round: Carry on, An evening's worth, Where it started, and Shuffled as a shelf (the window still
+  shows the day's shuffle).
+- **Drawn by the seed, per tag**: the pool's order is `shuffleKey(tagId:shelf, seed)`, so two tags
+  opened on one day ask different questions, and reshuffle draws again. A drawn shelf with
+  nothing on it gives way to the next. Showing every shelf every visit was rejected for cost: four
+  or five library queries a visit, about what the old three and photos cost, on a NAS whose disk
+  is the bottleneck.
+- **No item on two shelves.** Each shelf skips what an earlier one took, asking for that many more
+  to make up. A shelf takes about what its two rows show on a wide screen (`tagShelfLength`, 12;
+  24 for portraits), so an item no row draws is not kept from the shelves below. A small tag
+  therefore shows few shelves: Recently added takes most of it.
+- **Shapes**: Worth another look leads with one large tile; Quick ones, Your hearts and Still to
+  rate are half-width and sit two abreast when the day draws two (`HALF_SHELVES`, arranged after
+  the whole-width ones).
+- **"With …" comes from "Found with"**: the profile only names its place; the page fills it from
+  the companions request when it nears the viewport, choosing among the companions with a strip
+  by the seed and skipping items already on a shelf. That companion is then left out of "Found
+  with" below.
+- **Thin shelves stay.** A shelf with one item still shows; leaving out shelves under four was
+  offered and not chosen.
+
+### The tag page's ledger
+
+**The counts became a ruled strip under the bar** (2026-12-18): videos, photos, your clips, never
+watched and latest added, each a link to that set in the grid, and the ratings line that opens
+the histogram, moved from the bar. A fact with nothing to say is left out. Running time was in
+the mockup and left out: summing durations reads every item's row (~1,600 cold pages for a large
+keyword), where everything else rides reads the page already makes. Latest added is the first
+item of Recently added, so it costs nothing.
+
+### Found with
+
+**Every library tag's page lists what else is on its items**, people, sources and keywords
+together (2026-12-18, replacing a performer-only "Appears with"). `tagRepo.companions` keeps the
+six most shared of each facet, and the service orders them each facet's best first, then each
+one's second (`byFacetInTurn`), so the rows with strips are not all keywords on a performer's
+page. Each row says its facet. Asking for every facet costs what one did: the walk reads every
+tag on every item either way. A private tag still has none, for the reason it never had.
+
 ### The tag page's header
 
 **A poster, then a bar of actions, then the shelves** (decided 2026-12-11, from a round of mockups).
@@ -3913,7 +3995,7 @@ foot. Everything that can be done is in the bar under it.
   buttons, a glyph over a word, and scrolls away: a phone's screen is too short to give it up.
 - **Where there is nothing to organise, the place is Find untagged's** ("Untagged" on a phone).
 - **The ratings are one line**: the shape, the average and how many. Pressing it opens the
-  histogram. In the bar on a wide screen, under the name on a phone.
+  histogram. In the ledger since 2026-12-18 ("The tag page's ledger").
 
 ### A tag's ratings
 
@@ -4259,6 +4341,28 @@ filter, in which case everything the filter matches right now is added, capped a
 `BULK_SELECTION_LIMIT` and evaluated as the person doing the freezing. This is the reason the
 two remain separate features rather than one — nothing can freeze a set that has no separate
 identity to freeze into.
+
+### How sharp a picture is
+
+**A picture's sharpness is the source pixels its crop spans across** (2026-12-18). Not the video's
+resolution: a performer's face cut from a 1080p video may be 250 pixels wide, and the tile then
+stretches it past twice its size. `TagPicture.sourcePx` is `cropW` × the item's upright width,
+measured as the picture is cut (`tagPictureRepo.upsert`) and filled for existing pictures by the
+migration. Bands (`pictureSharpness`): **sharp** at 600 or more, the tile's own width; **soft**
+from 300; **grainy** under 300, where the stretching shows. NULL — a picture whose item was purged
+before it was measured — is none of them, and nor is a stand-in. Stored rather than read from the
+item each time because the item can be purged while the picture stays, and because the filter is
+then a lookup in the picture's own row rather than a join into each tag's item across the facet.
+The ~600 pixel picture files themselves cannot stand in for it: they are always about 600 wide,
+however blurry the source was. Bitrate was left out; what counts as low depends on the codec.
+
+**Low-key on purpose.** Nothing marks sharpness on a hang, a tile or a row at rest. It shows in
+three places, each where it is the question being asked: the **Sharpness** row, last and closed
+in "The picture"; the table's **Picture** column, which appears only while that filter is on;
+and the framing dialog, where a meter marked at 300 and 600 and a word under the previews change
+as the box is sized or another source is picked. The dialog says it and never enforces it: a
+grainy picture of the right face beats a sharp one of the wrong moment. The faces list is ordered
+by the face's height in its source's pixels (× its score), so the sharpest come first.
 
 ## 7. Scanning and change detection
 
@@ -13904,7 +14008,7 @@ step for someone tagging through "untagged performer". `GET /api/media/ids` runs
 every arrival, because tagging moves offsets and a held window would skip items; tiles are
 fetched by id only for the up-next strip, and only those not already cached.
 
-**"Appears with" is a second request.** A tag's page is one request for what it is and what
+**"Found with" (once "Appears with") is a second request.** A tag's page is one request for what it is and what
 carries it; the companions and their strips come from `GET /api/tags/:id/companions`, asked only
 once the profile has drawn and the section — now below the shelves — is near the viewport. The
 profile reads under one snapshot, and its hero and shuffled shelf are one sample of the tag's

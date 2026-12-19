@@ -2,18 +2,32 @@
 
 import { useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Alert, Box, Button, Drawer, Group, SegmentedControl, Select, Stack } from "@mantine/core";
+import {
+    Alert,
+    Box,
+    Button,
+    Center,
+    Drawer,
+    Group,
+    Loader,
+    SegmentedControl,
+    Select,
+    Stack,
+} from "@mantine/core";
 import { useDisclosure, useElementSize } from "@mantine/hooks";
 
 import {
     sortDirectionSchema,
     tagBrowseNaturalDirection,
     tagBrowseSortSchema,
+    type SortDirection,
+    type TagBrowseSort,
+    type TagMapQuery,
     type TagScope,
 } from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
-import { useTagBrowse, type TagBrowseFilters } from "@/lib/api/tags";
+import { useTagBrowse, useTagMap, type TagBrowseFilters } from "@/lib/api/tags";
 import {
     activeTagFilters,
     answered,
@@ -22,6 +36,7 @@ import {
     tagBrowseFields,
     tagGridHref,
 } from "@/lib/tagBrowseView";
+import { TAG_VIEW_LABELS, TAG_VIEWS, useTagView, type TagView } from "@/lib/tagView";
 import { useTagSeed } from "@/lib/useTagSeed";
 import { defineView, useUrlSearch, useUrlView } from "@/lib/urlView";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
@@ -30,7 +45,6 @@ import {
     BrowseToolbar,
     useBrowseWide,
 } from "@/components/browse/BrowseToolbar";
-import { RowsTilesSwitch, type BrowseLayout } from "@/components/browse/RowsTilesSwitch";
 import { FilterChips } from "@/components/library/FilterChips";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { SearchInput } from "@/components/SearchInput";
@@ -38,12 +52,15 @@ import { SearchInput } from "@/components/SearchInput";
 import { TagBrowseList } from "./TagBrowseList";
 import classes from "./TagBrowsePage.module.scss";
 import { TagFilterPanel } from "./TagFilterPanel";
+import { TagMapSection } from "./TagMapSection";
 
 /**
  * A facet to look through: Performers, Sources or Keywords (§6 "Tags").
  *
  * One component for the three pages because they differ only in the facet and in how many
- * systems they show. Keywords is the one facet that can be private, so it lists yours first --
+ * systems they show. The same five views for each -- hang, tiles, rows, table, map -- and each
+ * facet remembers its own on this device (`useTagView`); the filters and the order carry across
+ * all five. Keywords is the one facet that can be private, so it lists yours first --
  * the ones you made for yourself are the ones you came for -- and then the library's.
  *
  * The library's frame: the order in a pinned row, the filters in a column beside the list -- a
@@ -67,11 +84,6 @@ interface TagBrowsePageProps {
     eyebrow: string;
     lede?: string;
     sections: TagBrowseSection[];
-    /**
-     * One layout and no switch. Performers are always tiles: people are known by face, and a
-     * portrait at tile size says more than a name beside a strip.
-     */
-    layout?: BrowseLayout;
 }
 
 /** The private list's counts added to the shared one's: the panel is over both. */
@@ -97,7 +109,6 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     eyebrow,
     lede,
     sections,
-    layout: fixedLayout,
 }) => {
     const { hasScope } = useAuth();
     const { seed, reshuffle } = useTagSeed();
@@ -114,45 +125,62 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     );
     const [done, setDone] = useState<string | null>(null);
     const wide = useBrowseWide();
-    const layout = fixedLayout ?? view.layout;
+    const [tagView, chooseView] = useTagView(kind);
     const [filtersOpen, filterDrawer] = useDisclosure(false);
     const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
     const chips = activeTagFilters(view);
     const searchTerm = view.search.trim();
     const onlyFavorites = view.favorite && chips.length === 1 && !searchTerm;
 
-    const filtersFor = (scope: TagScope): TagBrowseFilters => ({
+    const mapFiltersFor = (scope: TagScope): TagMapQuery => ({
         kind,
         scope,
         search: searchTerm || undefined,
-        sort,
-        direction: sort === "random" ? undefined : (view.direction ?? undefined),
-        seed,
         favorite: view.favorite,
         picture: view.picture === "any" ? undefined : view.picture,
+        sharpness: view.sharpness,
         videos: answered(view.videos),
         photos: answered(view.photos),
         clips: answered(view.clips),
         size: view.size,
         rating: view.rating,
     });
+    const filtersFor = (scope: TagScope): TagBrowseFilters => ({
+        ...mapFiltersFor(scope),
+        sort,
+        direction: sort === "random" ? undefined : (view.direction ?? undefined),
+        seed,
+    });
     // The lists' own queries, read again for the panel's counts: same keys, so no more requests.
+    // The map's, while it is the view: it makes the same pass, and the rows are not asked for.
     const has = (scope: TagScope) => sections.some((section) => section.scope === scope);
-    const shared = useTagBrowse(filtersFor("public"), has("public"));
-    const own = useTagBrowse(filtersFor("private"), has("private"));
-    const counts = addCounts([shared.data?.pages[0]?.counts, own.data?.pages[0]?.counts]);
+    const mapping = tagView === "map";
+    const listing = tagView !== null && !mapping;
+    const shared = useTagBrowse(filtersFor("public"), listing && has("public"));
+    const own = useTagBrowse(filtersFor("private"), listing && has("private"));
+    const sharedMap = useTagMap(mapFiltersFor("public"), mapping && has("public"));
+    const ownMap = useTagMap(mapFiltersFor("private"), mapping && has("private"));
+    const counts = mapping
+        ? addCounts([sharedMap.data?.counts, ownMap.data?.counts])
+        : addCounts([shared.data?.pages[0]?.counts, own.data?.pages[0]?.counts]);
+    const sortBy = (next: TagBrowseSort, direction: SortDirection | null) =>
+        apply({ sort: next, direction });
 
     const { directions } = TAG_SORTS[sort];
     // New pictures. Under the shuffle the same seed is the order too, so there it reshuffles that;
     // otherwise the rows stay where they are, which is the difference between refreshing a view
-    // and losing your place in it. Not offered for performers' tiles in any other order: a tile
-    // shows the tag's own picture, and most performers have one.
+    // and losing your place in it. Offered where the seed shows: a row's mosaic, and a stand-in
+    // on a hang or a tile -- not on performers' frames, which nearly all have a picture of their
+    // own, and not on the table or the map, which draw no strips.
     const reshuffleLabel =
-        sort === "random"
-            ? "Reshuffle"
-            : kind === "performer" && layout === "tiles"
-              ? null
-              : "Reshuffle pictures";
+        tagView === "map"
+            ? null
+            : sort === "random"
+              ? "Reshuffle"
+              : tagView === "rows" ||
+                  ((tagView === "hang" || tagView === "tiles") && kind !== "performer")
+                ? "Reshuffle pictures"
+                : null;
 
     const orderControls = (
         <>
@@ -211,11 +239,18 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                     aria-label={`Find ${title.toLowerCase()}`}
                 />
                 {wide && orderControls}
-                {!fixedLayout && (
-                    <RowsTilesSwitch
-                        value={view.layout}
-                        onChange={(next) => apply({ layout: next })}
-                        touch={!wide}
+                {tagView && (
+                    <SegmentedControl
+                        aria-label="View"
+                        value={tagView}
+                        onChange={(next) =>
+                            chooseView(TAG_VIEWS.find((v) => v === next) ?? tagView)
+                        }
+                        data={TAG_VIEWS.map((value) => ({ value, label: TAG_VIEW_LABELS[value] }))}
+                        color="brass"
+                        size="sm"
+                        fullWidth={!wide}
+                        styles={wide ? undefined : TOUCH_SEGMENTS}
                     />
                 )}
                 {!wide && (
@@ -262,22 +297,41 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         onClearAll={() => apply(NO_TAG_FILTERS)}
                     />
 
-                    {sections.map((section) => (
-                        <TagBrowseList
-                            key={section.scope}
-                            filters={filtersFor(section.scope)}
-                            layout={layout}
-                            // Your own vocabulary is always yours to curate; the library's is the
-                            // administrator's (§6).
-                            curator={section.scope === "private" || hasScope("admin")}
-                            onDone={setDone}
-                            filtered={chips.length > 0}
-                            onlyFavorites={onlyFavorites}
-                            gridHref={(tagIds) => tagGridHref(kind, view, tagIds)}
-                            heading={section.heading}
-                            empty={section.empty}
-                        />
-                    ))}
+                    {tagView === null ? (
+                        <Center h={160}>
+                            <Loader size="sm" color="brass" />
+                        </Center>
+                    ) : tagView === "map" ? (
+                        sections.map((section) => (
+                            <TagMapSection
+                                key={section.scope}
+                                filters={mapFiltersFor(section.scope)}
+                                seed={seed}
+                                onChange={apply}
+                                filtered={chips.length > 0}
+                                heading={section.heading}
+                                empty={section.empty}
+                            />
+                        ))
+                    ) : (
+                        sections.map((section) => (
+                            <TagBrowseList
+                                key={section.scope}
+                                filters={filtersFor(section.scope)}
+                                view={tagView satisfies Exclude<TagView, "map">}
+                                onSort={sortBy}
+                                // Your own vocabulary is always yours to curate; the library's is the
+                                // administrator's (§6).
+                                curator={section.scope === "private" || hasScope("admin")}
+                                onDone={setDone}
+                                filtered={chips.length > 0}
+                                onlyFavorites={onlyFavorites}
+                                gridHref={(tagIds) => tagGridHref(kind, view, tagIds)}
+                                heading={section.heading}
+                                empty={section.empty}
+                            />
+                        ))
+                    )}
                 </Stack>
             </Group>
 

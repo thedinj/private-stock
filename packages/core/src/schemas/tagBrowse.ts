@@ -23,6 +23,8 @@ export const tagBrowseSortSchema = z.enum([
     /** When the tag was coined. */
     "created",
     "rating",
+    /** The viewer's own clips carrying it. */
+    "clips",
     "random",
 ]);
 export type TagBrowseSort = z.infer<typeof tagBrowseSortSchema>;
@@ -33,10 +35,17 @@ export const tagBrowseNaturalDirection = (sort: TagBrowseSort): SortDirection =>
 
 /**
  * Whose choice the picture on a tag is (§6 "A tag's picture"): somebody's, from a video or from a
- * photo, or the app's own -- an automatic picture, or a stand-in where there is not even that.
+ * photo; the app's own, an automatic picture; or none at all, the strip's first item standing in.
  */
-export const tagBrowsePictureSchema = z.enum(["video", "photo", "auto"]);
+export const tagBrowsePictureSchema = z.enum(["video", "photo", "auto", "none"]);
 export type TagBrowsePicture = z.infer<typeof tagBrowsePictureSchema>;
+
+/**
+ * How sharp the picture a tag shows is, by the source pixels its crop spans (`pictureSharpness`).
+ * A stand-in, and a picture whose source was purged before it was measured, are none of these.
+ */
+export const tagBrowseSharpnessSchema = z.enum(["sharp", "soft", "grainy"]);
+export type TagBrowseSharpness = z.infer<typeof tagBrowseSharpnessSchema>;
 
 /** A question about a tag with two answers; leaving it out is the third, "either". */
 export const tagBrowseYesNoSchema = z.enum(["yes", "no"]);
@@ -71,8 +80,11 @@ const listOf = <T extends z.ZodType>(item: T) =>
  */
 export const TAG_BROWSE_PAGE_SIZE = 30;
 
-/** Thumbnails per row. The row shows as many as fit; this is the most it can ask for. */
-export const TAG_STRIP_LENGTH = 6;
+/**
+ * Thumbnails per row: the mosaic's one large and seven small. The row shows as many as fit; this
+ * is the most it can ask for.
+ */
+export const TAG_STRIP_LENGTH = 8;
 
 export const tagBrowseQuerySchema = z.object({
     kind: facetKindSchema,
@@ -86,6 +98,8 @@ export const tagBrowseQuerySchema = z.object({
     favorite: z.coerce.boolean().optional(),
     /** Only tags whose picture came this way. */
     picture: tagBrowsePictureSchema.optional(),
+    /** By how sharp that picture is: any of those named. */
+    sharpness: listOf(tagBrowseSharpnessSchema),
     /** Whether it is on any videos, photos, or clips of the viewer's: three separate questions. */
     videos: tagBrowseYesNoSchema.optional(),
     photos: tagBrowseYesNoSchema.optional(),
@@ -125,6 +139,41 @@ export const tagBrowseRowSchema = z.object({
 });
 export type TagBrowseRow = z.infer<typeof tagBrowseRowSchema>;
 
+/**
+ * The most tags a map draws (§6 "The map"). Past this the dots are a smear and the pass that
+ * reads them is the whole facet; a search or a filter brings a bigger facet under it.
+ */
+export const TAG_MAP_LIMIT = 3_000;
+
+/** A browse without the page, the order or the strips: every tag the filters leave, as a dot. */
+export const tagMapQuerySchema = tagBrowseQuerySchema.omit({
+    sort: true,
+    direction: true,
+    page: true,
+    seed: true,
+});
+export type TagMapQuery = z.infer<typeof tagMapQuerySchema>;
+
+export const tagMapPointSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    videoCount: z.number(),
+    imageCount: z.number(),
+    averageRating: z.number().nullable(),
+    favorite: z.boolean(),
+});
+export type TagMapPoint = z.infer<typeof tagMapPointSchema>;
+
+export const tagMapResponseSchema = z.object({
+    /** The most videos first, so a cap drops the smallest. */
+    points: z.array(tagMapPointSchema),
+    total: z.number(),
+    unfiltered: z.number(),
+    /** As a browse's: the panel's numbers, read from the map while it is what is on screen. */
+    counts: z.record(z.string(), z.number()),
+});
+export type TagMapResponse = z.infer<typeof tagMapResponseSchema>;
+
 export const tagBrowseResponseSchema = z.object({
     rows: z.array(tagBrowseRowSchema),
     total: z.number(),
@@ -146,16 +195,21 @@ export const tagProfileQuerySchema = z.object({
 });
 
 /**
- * How many of a performer's companions get a strip of the items they share.
+ * How many of a tag's companions get a strip of the items they share.
  *
  * The rest stay as names. Sixteen strips would put a hundred thumbnails between the picture and
- * the shelves, and the people somebody appears with most are the ones worth seeing.
+ * the shelves, and the tags found most with this one are the ones worth seeing.
  */
 export const COMPANION_STRIPS = 6;
+
+/** The most shared of each facet that "Found with" names: people, sources and keywords alike. */
+export const COMPANIONS_PER_KIND = 6;
 
 export const tagCompanionSchema = z.object({
     tagId: z.string(),
     name: z.string(),
+    /** Its facet, said on its row: on a keyword's page a person and a place sit side by side. */
+    kind: facetKindSchema,
     /** Items carrying both. */
     shared: z.number(),
     /** Their picture, which leads their strip. */
@@ -169,11 +223,11 @@ export const tagCompanionSchema = z.object({
 export type TagCompanion = z.infer<typeof tagCompanionSchema>;
 
 /**
- * "Appears with" on a performer's page, asked for on its own (§6 "Tags", §20).
+ * "Found with" on a tag's page, asked for on its own (§6 "Found with", §20).
  *
  * Not part of the profile: the page draws without it, and it is fetched only once the tag's
- * own content is on screen and the section is near the viewport. Empty for anything but a
- * library performer.
+ * own content is on screen and the section -- or the day's "With …" shelf -- is near the
+ * viewport. Empty for a private tag.
  */
 export const tagCompanionsResponseSchema = z.object({
     companions: z.array(tagCompanionSchema),
@@ -223,6 +277,35 @@ export const tagPeekSchema = z.object({
 });
 export type TagPeek = z.infer<typeof tagPeekSchema>;
 
+/**
+ * The shelves a tag's page can show (§6 "A tag's shelves").
+ *
+ * Each is a question the library grid already answers, so its heading opens that grid. "With"
+ * is the day's companion: the profile names its place, and the page fills it from "Found with",
+ * which is asked for on its own (`tagCompanionsResponseSchema`).
+ */
+export const tagShelfIdSchema = z.enum([
+    "recent",
+    "unwatched",
+    "rediscover",
+    "with",
+    "upright",
+    "quick",
+    "topRated",
+    "sharpOrSmooth",
+    "hearts",
+    "toRate",
+    "photos",
+]);
+export type TagShelfId = z.infer<typeof tagShelfIdSchema>;
+
+export const tagShelfSchema = z.object({
+    id: tagShelfIdSchema,
+    /** Never an item a shelf above it already shows. Empty only for "with". */
+    items: z.array(mediaListItemSchema),
+});
+export type TagShelf = z.infer<typeof tagShelfSchema>;
+
 /** One tag's page: who or what it is, and a first look at what carries it. */
 export const tagProfileSchema = z.object({
     tag: tagSchema,
@@ -234,22 +317,10 @@ export const tagProfileSchema = z.object({
     /** The picture at the top, from the seed's shuffle. Null when nothing visible carries it. */
     hero: mediaListItemSchema.nullable(),
     ratings: tagRatingsSchema,
-    shelves: z.object({
-        recent: z.array(mediaListItemSchema),
-        topRated: z.array(mediaListItemSchema),
-        shuffled: z.array(mediaListItemSchema),
-        /**
-         * Its photographs, shuffled by the same seed: for a tag with videos, whose other shelves
-         * keep to those (§14e). Empty when the shelves are the photos already.
-         */
-        photos: z.array(mediaListItemSchema),
-        /**
-         * Its sharpest and smoothest videos, sharpest first (`SHARP_OR_SMOOTH`). Empty on the
-         * page of a tag that shows photos: a frame rate is a video's, and nearly every photo is
-         * over 1080 pixels.
-         */
-        sharpOrSmooth: z.array(mediaListItemSchema),
-    }),
+    /** When the newest of what it shows came into the library, for the ledger. */
+    latestAddedAt: z.string().nullable(),
+    /** In page order: Recently added, the day's mix (`tagShelfMix`), then its photos. */
+    shelves: z.array(tagShelfSchema),
 });
 export type TagProfile = z.infer<typeof tagProfileSchema>;
 

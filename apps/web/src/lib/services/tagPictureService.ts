@@ -114,6 +114,7 @@ const toPicture = (row: tagPictureRepo.TagPictureRow): TagPicture => ({
     source: row.source,
     mediaId: row.mediaId,
     atMs: row.atMs,
+    sourcePx: row.sourcePx,
 });
 
 /**

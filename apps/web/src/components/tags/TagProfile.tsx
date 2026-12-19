@@ -6,13 +6,12 @@ import { useRouter } from "next/navigation";
 import { Alert, Anchor, Box, Button, Center, Group, Loader, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
-import { SHARP_OR_SMOOTH, tagProfileKind, type MediaListItem } from "@private-stock/core";
+import { tagProfileKind } from "@private-stock/core";
 
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { KeyTip } from "@/components/KeyTip";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PlayMenu } from "@/components/PlayMenu";
-import { SectionHead, ShelfTiles } from "@/components/library/LibraryRoom";
 import { GlobeGlyph, ListGlyph, PencilGlyph } from "@/components/media/Glyph";
 import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
@@ -26,24 +25,27 @@ import { useTagSeed } from "@/lib/useTagSeed";
 
 import { CompanionsSection } from "./CompanionsSection";
 import { TagClipsShelf } from "./TagClipsShelf";
-import { KindCounts } from "./KindCounts";
 import { TagEditPanel } from "./TagEditPanel";
+import { TagLedger } from "./TagLedger";
 import { TagPictureInset } from "./TagPictureInset";
 import { TagPicturePicker } from "./TagPicturePicker";
-import { TagRatingLine } from "./TagRatingLine";
+import { TagShelves } from "./TagShelves";
 import { useWebSearchAvailable, WebSearchButton, WebSearchSheet } from "./WebSearch";
 import classes from "./TagProfile.module.scss";
 
 /**
- * One tag's own page: a person, a source, a keyword (§6 "Tags").
+ * One tag's own page: a person, a source, a keyword (§6 "Tags"). One page for every kind: only
+ * the picture's shape differs.
  *
  * What the browse row's name leads to, and the answer to "show me Dad". A picture window like
- * the room's, the counts as ways straight into the grid, the set put on screen as a tasting or
- * a showcase, and short shelves -- three of what it shows, and a tag's photos when it shows its
- * videos. The whole set is always one click away -- this page is a way in, not a second grid.
+ * the room's, a ledger of its facts as ways straight into the grid, the set put on screen as a
+ * tasting or a showcase, and shelves -- Recently added, three more drawn for the day, its photos
+ * (`TagShelves`, §6 "A tag's shelves"). The whole set is always one click away -- this page is a
+ * way in, not a second grid.
  *
- * For a performer, the people they appear with, because that is the next question -- below the
- * shelves, and fetched on its own once it nears the viewport (`CompanionsSection`).
+ * Then what else is on its items -- people, sources, keywords -- because that is the next
+ * question: below the shelves, and fetched on its own once it nears the viewport
+ * (`CompanionsSection`, §6 "Found with").
  *
  * The actions are a bar under the window, which stays at the top of a wide screen as the shelves
  * scroll, and on a phone is equal buttons in one row that scroll away (§6 "The tag page's
@@ -154,11 +156,10 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const kind = tagProfileKind(data);
     const setParams = new URLSearchParams({ view: "grid", tags: tag.id });
     if (kind === "image") setParams.set("kind", "image");
-    const allHref = `/?${setParams.toString()}`;
-    const photosParams = new URLSearchParams({ view: "grid", tags: tag.id, kind: "image" });
-    const sharpParams = new URLSearchParams(setParams);
-    sharpParams.set("groups", JSON.stringify([SHARP_OR_SMOOTH]));
-    sharpParams.set("sort", "resolution");
+    /** The day's "With …" shelf, if it drew one, keeps its companion out of "Found with". */
+    const shelved = shelves.some((shelf) => shelf.id === "with")
+        ? new Set(shelves.flatMap((shelf) => shelf.items.map((item) => item.id)))
+        : null;
     const back = browseHref[tag.kind] ?? manageHref;
     /**
      * Their confirmed faces are offered as pictures to an administrator, for a library performer:
@@ -176,34 +177,6 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
         (tag.kind === "source" && !tag.private && hasScope("admin") && roomRuns("ocr"));
     /** With no picture of its own, the window's item stands in, as it did on the browse tile. */
     const standIn = !tag.picture && hero?.coverUrl ? { ...hero, coverUrl: hero.coverUrl } : null;
-
-    /** Your ratings of their videos: under the name on a phone, otherwise in the bar. */
-    const ratings = data.videoCount > 0 && data.ratings.mine.rated > 0 && (
-        <TagRatingLine
-            counts={data.ratings.mine.counts}
-            rated={data.ratings.mine.rated}
-            average={data.ratings.mine.average}
-            room={data.ratings.room}
-            videoCount={data.videoCount}
-            href={(n) =>
-                `/?${new URLSearchParams({
-                    view: "grid",
-                    kind: "video",
-                    tags: tag.id,
-                    minRating: String(n),
-                    maxRating: String(n),
-                }).toString()}`
-            }
-        />
-    );
-
-    const shelf = (title: string, items: MediaListItem[], href: string) =>
-        items.length > 0 && (
-            <Box>
-                <SectionHead title={title} href={href} />
-                <ShelfTiles items={items} />
-            </Box>
-        );
 
     return (
         <Box>
@@ -269,21 +242,11 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                                     size="xl"
                                 />
                             </Group>
-                            <Group gap="xs" style={{ rowGap: 0 }}>
-                                <KindCounts
-                                    tagId={tag.id}
-                                    videoCount={data.videoCount}
-                                    imageCount={data.imageCount}
-                                    clipCount={data.clipCount}
-                                    size="lg"
-                                />
-                                {(tag.aliases?.length ?? 0) > 0 && (
-                                    <Text size="sm" c="oak.3">
-                                        also {tag.aliases?.join(", ")}
-                                    </Text>
-                                )}
-                            </Group>
-                            {touch && ratings}
+                            {(tag.aliases?.length ?? 0) > 0 && (
+                                <Text size="sm" c="oak.3">
+                                    also {tag.aliases?.join(", ")}
+                                </Text>
+                            )}
                         </Box>
                     </Box>
                 </Box>
@@ -343,7 +306,11 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             />
                         ))}
                 </Box>
-                {!touch && ratings}
+            </Box>
+
+            {/* The counts, your ratings and the rest of its facts, each a way into the grid. */}
+            <Box mt="md">
+                <TagLedger profile={data} />
             </Box>
 
             {touch && searching && (
@@ -389,27 +356,17 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 </Alert>
             )}
 
-            <Stack gap={40} mt={40}>
-                {shelf("Recently added", shelves.recent, allHref)}
-                {shelf("Top rated", shelves.topRated, `${allHref}&sort=rating`)}
-                {shelf("Shuffled", shelves.shuffled, `${allHref}&sort=random&seed=${seed}`)}
-                {/* Above 1080p or above 30 fps, sharpest first; its videos only. */}
-                {shelf("Sharp & smooth", shelves.sharpOrSmooth, `/?${sharpParams.toString()}`)}
-                {/* The photos of a tag with videos, which the shelves above keep to (§14e). */}
-                {shelf(
-                    "Photos",
-                    shelves.photos,
-                    `/?${photosParams.toString()}&sort=random&seed=${seed}`
-                )}
+            <Stack gap={40} mt={32}>
+                <TagShelves tagId={tag.id} seed={seed} kind={kind} shelves={shelves} />
 
                 {/* Your own clips, after the items and in a lane of their own (§14e). */}
                 {data.clipCount > 0 && <TagClipsShelf tagId={tag.id} />}
 
                 {/* Last, and asked for only once it is nearly in view: the tag's own items
                     are what the page is for, and the page no longer waits on this (§20).
-                    Library performers only -- nothing else has companions. */}
-                {tag.kind === "performer" && !tag.private && total > 0 && (
-                    <CompanionsSection tagId={tag.id} seed={seed} />
+                    Library tags only -- a private tag's would speak for everybody's. */}
+                {!tag.private && total > 0 && (
+                    <CompanionsSection tagId={tag.id} seed={seed} shelved={shelved} />
                 )}
 
                 {total === 0 && data.clipCount === 0 && (

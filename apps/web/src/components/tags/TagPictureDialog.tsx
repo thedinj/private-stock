@@ -18,6 +18,9 @@ import { useQuery } from "@tanstack/react-query";
 import {
     centredCrop,
     pictureAroundFace,
+    pictureSharpness,
+    SHARP_PICTURE_PX,
+    SOFT_PICTURE_PX,
     tagPictureAspect,
     type FaceCrop,
     type FaceMoments,
@@ -26,6 +29,7 @@ import {
 
 import { ApiError } from "@/lib/api/client";
 import { faceMomentsQuery, matchedMoment } from "@/lib/api/faces";
+import { mediaDetailQuery } from "@/lib/api/media";
 import { useSetTagPicture } from "@/lib/api/tags";
 import { spriteCropStyle } from "@/lib/spriteCrop";
 import { formatTimecode } from "@/lib/timecode";
@@ -70,6 +74,47 @@ interface TagPictureDialogProps {
     faceTile?: FaceCrop | null;
     onDone?: (message: string) => void;
 }
+
+/** The meter's full length, in source pixels: half again past sharp. */
+const METER_PX = SHARP_PICTURE_PX * 1.5;
+
+const VERDICTS = {
+    sharp: { word: "Sharp", advice: "Sharp on a tile." },
+    soft: { word: "Soft", advice: "A larger box, or a sharper source, would help." },
+    grainy: { word: "Grainy", advice: "It will look blown up on a tile." },
+} as const;
+
+/**
+ * How sharp the framed picture will be on its tile (§6 "How sharp a picture is"): the source
+ * pixels the box spans, on a meter marked at soft and at sharp. Said, never enforced: a grainy
+ * picture of the right face beats a sharp one of the wrong moment.
+ */
+const SharpnessMeter: React.FC<{ sourcePx: number }> = ({ sourcePx }) => {
+    const sharpness = pictureSharpness(sourcePx);
+    const mark = (px: number) => `${(px / METER_PX) * 100}%`;
+
+    return (
+        <Stack gap={4} className={classes.meterBlock}>
+            <Box className={classes.meter} aria-hidden>
+                <Box
+                    className={classes.meterFill}
+                    data-sharpness={sharpness}
+                    style={{ width: mark(Math.min(sourcePx, METER_PX)) }}
+                />
+                <Box className={classes.meterMark} style={{ left: mark(SOFT_PICTURE_PX) }} />
+                <Box className={classes.meterMark} style={{ left: mark(SHARP_PICTURE_PX) }} />
+            </Box>
+            <Text size="xs" className={classes.verdict} data-sharpness={sharpness}>
+                {VERDICTS[sharpness].word} · {sourcePx.toLocaleString()} px across
+            </Text>
+            {sharpness !== "sharp" && (
+                <Text size="xs" c="dimmed">
+                    {VERDICTS[sharpness].advice}
+                </Text>
+            )}
+        </Stack>
+    );
+};
 
 /** The smallest the box may be, as a share of the frame's width: past this it is a smudge. */
 const MIN_WIDTH = 0.06;
@@ -219,6 +264,9 @@ export const TagPictureDialog: React.FC<TagPictureDialogProps> = ({
             : `/api/media/${encodeURIComponent(mediaId)}/still${
                   moment === null ? "" : `?at=${Math.max(0, Math.round(moment))}`
               }`;
+    // The item's own width, upright, which the server cuts from: what the box's pixels are of.
+    const detail = useQuery({ ...mediaDetailQuery(mediaId), enabled: opened });
+    const sourceWidth = detail.data?.width ?? null;
     const imageRef = useRef<HTMLImageElement>(null);
     const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
     const [crop, setCrop] = useState<PictureCrop | null>(null);
@@ -460,6 +508,9 @@ export const TagPictureDialog: React.FC<TagPictureDialogProps> = ({
                                 aspect={aspect}
                                 label="Card"
                             />
+                            {sourceWidth !== null && (
+                                <SharpnessMeter sourcePx={Math.round(crop.w * sourceWidth)} />
+                            )}
                         </Stack>
                     )}
                 </Box>

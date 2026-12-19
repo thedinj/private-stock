@@ -139,7 +139,7 @@ interface FilterPanelProps {
  * anything on down there" without a scroll, which is the question the panel got worse at the
  * moment it grew (§14e).
  */
-const SectionHeading: React.FC<{ label: string; count: number }> = ({ label, count }) => (
+export const SectionHeading: React.FC<{ label: string; count: number }> = ({ label, count }) => (
     <Group gap={6} align="center">
         {/* The house label for a group inside a panel, as the viewer's strips use (§14). */}
         <SectionLabel>{label}</SectionLabel>

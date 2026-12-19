@@ -76,6 +76,66 @@
     padding-top: 4px;
 }
 
+// How sharp the framed picture will be: a meter marked at soft and at sharp, then a word.
+.meterBlock {
+    width: 160px;
+}
+
+.meter {
+    position: relative;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--ps-hairline);
+}
+
+.meterFill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width var(--ps-dur-brisk) var(--ps-ease-out);
+
+    &[data-sharpness="sharp"] {
+        background-color: var(--mantine-color-verdigris-4);
+    }
+
+    &[data-sharpness="soft"] {
+        background-color: var(--mantine-color-brass-5);
+    }
+
+    &[data-sharpness="grainy"] {
+        background-color: var(--mantine-color-oxblood-4);
+    }
+}
+
+.meterMark {
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 10px;
+    background-color: var(--mantine-color-oak-3);
+}
+
+.verdict {
+    font-variant-numeric: tabular-nums;
+
+    &[data-sharpness="sharp"] {
+        color: var(--mantine-color-verdigris-3);
+    }
+
+    &[data-sharpness="soft"] {
+        color: var(--mantine-color-brass-4);
+    }
+
+    &[data-sharpness="grainy"] {
+        color: var(--mantine-color-oxblood-3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .meterFill {
+        transition: none;
+    }
+}
+
 .preview {
     background-color: var(--ps-well);
     background-repeat: no-repeat;

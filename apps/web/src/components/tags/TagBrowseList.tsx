@@ -4,19 +4,27 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Box, Button, Center, Group, Loader, Stack, Text, Title } from "@mantine/core";
 
+import {
+    tagBrowseNaturalDirection,
+    type SortDirection,
+    type TagBrowseSort,
+} from "@private-stock/core";
+
 import { BROWSE_TOUCH_HEIGHT, useBrowseWide } from "@/components/browse/BrowseToolbar";
-import type { BrowseLayout } from "@/components/browse/RowsTilesSwitch";
 import { LoadFailed } from "@/components/LoadFailed";
 import { useTagBrowse, type TagBrowseFilters } from "@/lib/api/tags";
 import { settling } from "@/lib/settling";
 import { TAG_GRID_LIMIT } from "@/lib/tagBrowseView";
+import type { TagView } from "@/lib/tagView";
 
-import { TagFilmstripRow } from "./TagFilmstripRow";
+import { TagHang } from "./TagHang";
+import { TagMosaicRow } from "./TagMosaicRow";
+import { TagTable } from "./TagTable";
 import { TagTile } from "./TagTile";
 import tileClasses from "./TagTile.module.scss";
 
 /**
- * One system's tags of one facet, as filmstrip rows or tiles loaded while scrolling (§6 "Tags").
+ * One system's tags of one facet, in any view but the map, loaded while scrolling (§6 "Tags").
  *
  * Pages of thirty arrive as the end of the list comes into view, so a facet of a thousand
  * performers costs what is looked at rather than what exists. A button stands in for the
@@ -26,7 +34,9 @@ import tileClasses from "./TagTile.module.scss";
 interface TagBrowseListProps {
     /** What the list asks for. The page's filter panel asks the same, for its counts. */
     filters: TagBrowseFilters;
-    layout: BrowseLayout;
+    view: Exclude<TagView, "map">;
+    /** The page's order, set from the table's headings. */
+    onSort: (sort: TagBrowseSort, direction: SortDirection | null) => void;
     curator: boolean;
     onDone: (message: string) => void;
     /** Whether any filter is on, which is what an empty list has to answer for. */
@@ -43,7 +53,8 @@ interface TagBrowseListProps {
 
 export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     filters,
-    layout,
+    view,
+    onSort,
     curator,
     onDone,
     filtered,
@@ -53,6 +64,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     empty,
 }) => {
     const { scope, sort, seed, search } = filters;
+    const direction = filters.direction ?? tagBrowseNaturalDirection(sort);
     const query = useTagBrowse(filters);
     const wide = useBrowseWide();
     const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
@@ -147,7 +159,17 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                             ? "No favourites here yet. Tap ♡ beside a name to add one."
                             : "Nothing here matches these filters."}
                 </Text>
-            ) : layout === "tiles" ? (
+            ) : view === "hang" ? (
+                <Box {...settled}>
+                    <TagHang
+                        rows={rows}
+                        scope={scope}
+                        curator={curator}
+                        seed={seed}
+                        onDone={onDone}
+                    />
+                </Box>
+            ) : view === "tiles" ? (
                 // The names for the last search or sort stay up and settle while the next
                 // answer loads.
                 <Box
@@ -166,10 +188,24 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                         />
                     ))}
                 </Box>
+            ) : view === "table" ? (
+                <Box {...settled}>
+                    <TagTable
+                        rows={rows}
+                        sort={sort}
+                        direction={direction}
+                        onSort={onSort}
+                        showSharpness={(filters.sharpness?.length ?? 0) > 0}
+                        scope={scope}
+                        curator={curator}
+                        seed={seed}
+                        onDone={onDone}
+                    />
+                </Box>
             ) : (
                 <Box {...settled}>
                     {rows.map((row) => (
-                        <TagFilmstripRow
+                        <TagMosaicRow
                             key={row.tag.id}
                             row={row}
                             sort={sort}

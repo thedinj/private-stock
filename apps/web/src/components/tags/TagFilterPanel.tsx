@@ -1,32 +1,40 @@
 "use client";
 
-import { Anchor, Badge, Chip, Group, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
+import { useState } from "react";
+import { Anchor, Chip, Group, Stack, Switch, Text } from "@mantine/core";
 
 import {
     tagBrowsePictureSchema,
     tagBrowseRatingSchema,
+    tagBrowseSharpnessSchema,
     tagBrowseSizeSchema,
 } from "@private-stock/core";
 
-import { SectionLabel } from "@/components/media/SectionLabel";
+import { SectionHeading } from "@/components/FilterPanel";
+import { FilterRow } from "@/components/library/FilterRow";
 import {
     activeTagFilters,
     NO_TAG_FILTERS,
     PICTURE_LABELS,
     RATING_LABELS,
+    SHARPNESS_LABELS,
     SIZE_LABELS,
     YES_NO_FILTERS,
     type TagBrowseView,
 } from "@/lib/tagBrowseView";
-import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 
 /**
- * A Tags page's filters (§6 "Tags"), in the library panel's shapes: a column beside the list on
- * a wide screen, a drawer on a phone.
+ * A Tags page's filters (§6 "Tags: one filter column"), built from the library panel's own
+ * parts: section headings that count what is on, and closed rows that state their value in
+ * brass and open to change it, one at a time.
  *
- * Every answer carries how many tags it would leave, so an empty one is seen before it is
- * pressed. The questions narrow together; two answers to "how many" or "how rated" widen each
- * other, since a tag has one count and one average and asking for both at once would be nobody.
+ * The same column whichever view is showing -- hang, tiles, rows, table or map -- so switching
+ * views never changes what is asked. Every answer carries how many tags it would leave, so an
+ * empty one is seen before it is pressed. The questions narrow together; two answers to one
+ * question widen each other, since a tag has one count and one average.
+ *
+ * How sharp a tag's picture is sits last, in "The picture", closed like everything else: it is
+ * there for an evening of tidying and says nothing on any tile or row the rest of the time.
  */
 
 interface TagFilterPanelProps {
@@ -37,43 +45,29 @@ interface TagFilterPanelProps {
     touch?: boolean;
 }
 
-const Section: React.FC<{ label: string; count: number; children: React.ReactNode }> = ({
-    label,
-    count,
-    children,
-}) => (
-    <Stack gap="xs">
-        <Group gap={6}>
-            <SectionLabel>{label}</SectionLabel>
-            {count > 0 && (
-                <Badge size="xs" circle variant="light" color="brass">
-                    {count}
-                </Badge>
-            )}
-        </Group>
-        {children}
-    </Stack>
-);
+interface Answer<T extends string> {
+    value: T;
+    label: string;
+}
 
-interface ChoicesProps<T extends string> {
-    options: readonly T[];
-    labels: Record<T, string>;
+interface AnswersProps<T extends string> {
+    answers: Answer<T>[];
     chosen: readonly T[];
     onToggle: (value: T) => void;
     count: (value: T) => number | undefined;
     touch: boolean;
 }
 
-const Choices = <T extends string>({
-    options,
-    labels,
+/** The answers inside an open row: the library's chips, each with the tags it would leave. */
+const Answers = <T extends string>({
+    answers,
     chosen,
     onToggle,
     count,
     touch,
-}: ChoicesProps<T>) => (
+}: AnswersProps<T>) => (
     <Group gap={6}>
-        {options.map((value) => (
+        {answers.map(({ value, label }) => (
             <Chip
                 key={value}
                 size={touch ? "md" : "xs"}
@@ -83,7 +77,7 @@ const Choices = <T extends string>({
                 checked={chosen.includes(value)}
                 onChange={() => onToggle(value)}
             >
-                {labels[value]}
+                {label}
                 {count(value) !== undefined && (
                     <Text span inherit c="dimmed" ml={6}>
                         {count(value)?.toLocaleString()}
@@ -98,100 +92,179 @@ const Choices = <T extends string>({
 const toggled = <T extends string>(options: readonly T[], chosen: T[], value: T): T[] =>
     options.filter((option) => (option === value) !== chosen.includes(option));
 
+const labelled = <T extends string>(options: readonly T[], labels: Record<T, string>) =>
+    options.map((value) => ({ value, label: labels[value] }));
+
+/** What a row says while closed: its answers, joined, or nothing when none is chosen. */
+const stated = <T extends string>(chosen: readonly T[], labels: Record<T, string>) =>
+    chosen.length === 0 ? null : chosen.map((value) => labels[value]).join(", ");
+
+const AVERAGE_LABELS = { ...RATING_LABELS, none: "No average yet" };
+
+const SIZE_SHORT: Record<keyof typeof SIZE_LABELS, string> = {
+    one: "1",
+    few: "2–9",
+    some: "10–49",
+    many: "50 and up",
+};
+
 export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
     view,
     onChange,
     counts,
     touch = false,
 }) => {
+    // One row open at a time, as in the library: the column stays a list of what is set.
+    const [openRow, setOpenRow] = useState<string | null>(null);
+    const toggleRow = (row: string) => () => setOpenRow((open) => (open === row ? null : row));
     const count = (question: string) => (answer: string) => counts?.[`${question}:${answer}`];
-    const withCount = (label: string, n: number | undefined) =>
-        n === undefined ? label : `${label} ${n.toLocaleString()}`;
+    const favourites = count("favorite")("yes");
+
+    const onCount = YES_NO_FILTERS.filter(({ key }) => view[key] !== "any").length;
+    const pictureCount = (view.picture === "any" ? 0 : 1) + (view.sharpness.length > 0 ? 1 : 0);
 
     return (
         <Stack gap="lg">
-            <Section label="Your marks" count={view.favorite ? 1 : 0}>
+            <Stack gap="xs">
+                <SectionHeading
+                    label="Your marks"
+                    count={(view.favorite ? 1 : 0) + (view.rating.length > 0 ? 1 : 0)}
+                />
                 {/* Oxblood, the heart's colour, as the library's "Favourites only" is. */}
                 <Switch
-                    label={withCount("Favourites only", count("favorite")("yes"))}
+                    label={
+                        favourites === undefined
+                            ? "Favourites only"
+                            : `Favourites only (${favourites.toLocaleString()})`
+                    }
                     color="oxblood"
                     size={touch ? "md" : "sm"}
                     checked={view.favorite}
                     onChange={(event) => onChange({ favorite: event.currentTarget.checked })}
                 />
-            </Section>
+                <FilterRow
+                    label="Your average"
+                    value={stated(view.rating, AVERAGE_LABELS)}
+                    open={openRow === "rating"}
+                    onToggle={toggleRow("rating")}
+                >
+                    <Answers
+                        answers={labelled(tagBrowseRatingSchema.options, AVERAGE_LABELS)}
+                        chosen={view.rating}
+                        onToggle={(value) =>
+                            onChange({
+                                rating: toggled(tagBrowseRatingSchema.options, view.rating, value),
+                            })
+                        }
+                        count={count("rating")}
+                        touch={touch}
+                    />
+                </FilterRow>
+            </Stack>
 
-            <Section
-                label="Has"
-                count={YES_NO_FILTERS.filter(({ key }) => view[key] !== "any").length}
-            >
-                {YES_NO_FILTERS.map(({ key, label }) => (
-                    <Stack key={key} gap={4}>
-                        <Text size="sm" c="dimmed">
-                            {label}
-                        </Text>
-                        <SegmentedControl
-                            size="xs"
-                            color="brass"
-                            fullWidth
-                            styles={touch ? TOUCH_SEGMENTS : undefined}
-                            aria-label={`Has ${label.toLowerCase()}`}
-                            value={view[key]}
-                            onChange={(value) =>
+            <Stack gap="xs">
+                <SectionHeading
+                    label="What it is on"
+                    count={onCount + (view.size.length > 0 ? 1 : 0)}
+                />
+                <Stack gap={2}>
+                    {YES_NO_FILTERS.map(({ key, label, yes, no }) => {
+                        const answers = [
+                            { value: "yes" as const, label: yes },
+                            { value: "no" as const, label: no },
+                        ];
+
+                        return (
+                            <FilterRow
+                                key={key}
+                                label={key === "clips" ? "Your clips" : label}
+                                value={
+                                    answers.find((answer) => answer.value === view[key])?.label ??
+                                    null
+                                }
+                                open={openRow === key}
+                                onToggle={toggleRow(key)}
+                            >
+                                <Answers
+                                    answers={answers}
+                                    chosen={view[key] === "any" ? [] : [view[key]]}
+                                    onToggle={(value) =>
+                                        onChange({ [key]: view[key] === value ? "any" : value })
+                                    }
+                                    count={count(key)}
+                                    touch={touch}
+                                />
+                            </FilterRow>
+                        );
+                    })}
+                    <FilterRow
+                        label="How many videos"
+                        value={stated(view.size, SIZE_SHORT)}
+                        open={openRow === "size"}
+                        onToggle={toggleRow("size")}
+                    >
+                        <Answers
+                            answers={labelled(tagBrowseSizeSchema.options, SIZE_SHORT)}
+                            chosen={view.size}
+                            onToggle={(value) =>
                                 onChange({
-                                    [key]: value === "yes" || value === "no" ? value : "any",
+                                    size: toggled(tagBrowseSizeSchema.options, view.size, value),
                                 })
                             }
-                            data={[
-                                { value: "any", label: "Any" },
-                                { value: "yes", label: withCount("Yes", count(key)("yes")) },
-                                { value: "no", label: withCount("No", count(key)("no")) },
-                            ]}
+                            count={count("size")}
+                            touch={touch}
                         />
-                    </Stack>
-                ))}
-            </Section>
+                    </FilterRow>
+                </Stack>
+            </Stack>
 
-            <Section label="How many videos" count={view.size.length}>
-                <Choices
-                    options={tagBrowseSizeSchema.options}
-                    labels={SIZE_LABELS}
-                    chosen={view.size}
-                    onToggle={(value) =>
-                        onChange({ size: toggled(tagBrowseSizeSchema.options, view.size, value) })
-                    }
-                    count={count("size")}
-                    touch={touch}
-                />
-            </Section>
-
-            <Section label="Your average rating" count={view.rating.length}>
-                <Choices
-                    options={tagBrowseRatingSchema.options}
-                    labels={RATING_LABELS}
-                    chosen={view.rating}
-                    onToggle={(value) =>
-                        onChange({
-                            rating: toggled(tagBrowseRatingSchema.options, view.rating, value),
-                        })
-                    }
-                    count={count("rating")}
-                    touch={touch}
-                />
-            </Section>
-
-            <Section label="Picture" count={view.picture === "any" ? 0 : 1}>
-                <Choices
-                    options={tagBrowsePictureSchema.options}
-                    labels={PICTURE_LABELS}
-                    chosen={view.picture === "any" ? [] : [view.picture]}
-                    onToggle={(value) =>
-                        onChange({ picture: view.picture === value ? "any" : value })
-                    }
-                    count={count("picture")}
-                    touch={touch}
-                />
-            </Section>
+            <Stack gap="xs">
+                <SectionHeading label="The picture" count={pictureCount} />
+                <Stack gap={2}>
+                    <FilterRow
+                        label="Whose choice"
+                        value={view.picture === "any" ? null : PICTURE_LABELS[view.picture]}
+                        open={openRow === "picture"}
+                        onToggle={toggleRow("picture")}
+                    >
+                        <Answers
+                            answers={labelled(tagBrowsePictureSchema.options, PICTURE_LABELS)}
+                            chosen={view.picture === "any" ? [] : [view.picture]}
+                            onToggle={(value) =>
+                                onChange({ picture: view.picture === value ? "any" : value })
+                            }
+                            count={count("picture")}
+                            touch={touch}
+                        />
+                    </FilterRow>
+                    <FilterRow
+                        label="Sharpness"
+                        value={stated(view.sharpness, SHARPNESS_LABELS)}
+                        open={openRow === "sharpness"}
+                        onToggle={toggleRow("sharpness")}
+                    >
+                        <Answers
+                            answers={labelled(tagBrowseSharpnessSchema.options, SHARPNESS_LABELS)}
+                            chosen={view.sharpness}
+                            onToggle={(value) =>
+                                onChange({
+                                    sharpness: toggled(
+                                        tagBrowseSharpnessSchema.options,
+                                        view.sharpness,
+                                        value
+                                    ),
+                                })
+                            }
+                            count={count("sharpness")}
+                            touch={touch}
+                        />
+                        <Text size="xs" c="dimmed">
+                            Source pixels the picture spans: sharp is 600 or more, a tile&rsquo;s
+                            width; grainy is under 300.
+                        </Text>
+                    </FilterRow>
+                </Stack>
+            </Stack>
 
             {/* Only the drawer's: beside the list, the chips have theirs. */}
             {touch && activeTagFilters(view).length > 0 && (

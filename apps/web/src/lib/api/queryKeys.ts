@@ -278,6 +278,18 @@ export const queryKeys = {
             scope,
             params,
         ],
+        /**
+         * A browse page's map (§6 "The map"): every tag the filters leave, as figures. Under
+         * `browseAll`, so whatever moves a row moves a dot.
+         */
+        browseMap: (kind: string, scope: string, params: string) => [
+            "tags",
+            "browse",
+            "map",
+            kind,
+            scope,
+            params,
+        ],
         /** One tag's page. The seed is part of it: it chose the picture and the shuffled shelf. */
         profile: (tagId: string, seed: number) => ["tags", "profile", tagId, seed],
         /** One tag's page under every seed, for a change that does not depend on the picture. */

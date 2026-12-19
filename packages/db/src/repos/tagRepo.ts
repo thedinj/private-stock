@@ -10,12 +10,15 @@ import {
     tagNamePatterns,
     ValidationError,
     type DomainKind,
+    SHARP_PICTURE_PX,
+    SOFT_PICTURE_PX,
     TAG_RATING_MINIMUM,
     tagBrowseNaturalDirection,
     type ShuffleParams,
     type SortDirection,
     type TagBrowsePicture,
     type TagBrowseRating,
+    type TagBrowseSharpness,
     type TagBrowseSize,
     type TagBrowseSort,
     type TagBrowseYesNo,
@@ -1298,8 +1301,10 @@ export interface BrowseOptions {
     /** The viewer's libraries, so a count matches the grid it opens. */
     rootIds: string[];
     favorite?: boolean;
-    /** Only tags whose picture somebody chose from a video or a photo, or nobody chose. */
+    /** Only tags whose picture somebody chose from a video or a photo, the app chose, or none. */
     picture?: TagBrowsePicture;
+    /** By how sharp the picture shown is: any of those named. */
+    sharpness?: TagBrowseSharpness[];
     /** Whether it is on any videos, photos, or clips of the viewer's. */
     videos?: TagBrowseYesNo;
     photos?: TagBrowseYesNo;
@@ -1327,6 +1332,26 @@ const chosenPicture = (from?: "video" | "image"): string =>
                         ? `AND coalesce(pm."kind", iif(tp."atMs" IS NULL, 'image', 'video')) = '${from}'`
                         : ""
                 })`;
+
+/**
+ * The picture tag `t` shows this viewer has one of its own, chosen or automatic: one taken from
+ * an item they can see, or from one since purged (`tagPictureRepo.effectiveFor`).
+ */
+const VISIBLE_PICTURE = `EXISTS (SELECT 1 FROM "TagPicture" tp LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
+              WHERE tp."tagId" = t."id"
+                AND (tp."mediaId" IS NULL OR (pm."listable" = 1
+                     AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds)))))`;
+
+/**
+ * The source pixels across of the picture tag `t` shows this viewer: the chosen one's where they
+ * can see it, else the automatic one's (§6 "How sharp a picture is"). NULL for a stand-in.
+ */
+const PICTURE_PX = `(SELECT tp."sourcePx" FROM "TagPicture" tp
+                       LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
+                      WHERE tp."tagId" = t."id"
+                        AND (tp."mediaId" IS NULL OR (pm."listable" = 1
+                             AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds))))
+                      ORDER BY tp."source" = 'auto' LIMIT 1)`;
 
 /** The figures a row shows, as SQL: the filters, the order and the row all read these. */
 const VIDEOS = `coalesce(media."v", 0)`;
@@ -1361,14 +1386,21 @@ const BROWSE_CONDITIONS = {
     picture: {
         video: chosenPicture("video"),
         photo: chosenPicture("image"),
-        auto: `NOT ${chosenPicture()}`,
+        auto: `NOT ${chosenPicture()} AND ${VISIBLE_PICTURE}`,
+        none: `NOT ${VISIBLE_PICTURE}`,
     } satisfies Record<TagBrowsePicture, string>,
+    // `ifnull`, so a stand-in -- no pixels to count -- fails every band.
+    sharpness: {
+        sharp: `ifnull(${PICTURE_PX} >= ${SHARP_PICTURE_PX}, 0)`,
+        soft: `ifnull(${PICTURE_PX} >= ${SOFT_PICTURE_PX} AND ${PICTURE_PX} < ${SHARP_PICTURE_PX}, 0)`,
+        grainy: `ifnull(${PICTURE_PX} < ${SOFT_PICTURE_PX}, 0)`,
+    } satisfies Record<TagBrowseSharpness, string>,
 };
 
 type BrowseQuestion = keyof typeof BROWSE_CONDITIONS;
 
 /** The conditions a browse asks for, one per question answered; several answers are any of them. */
-const browseConditions = (options: BrowseOptions): Map<BrowseQuestion, string> => {
+const browseConditions = (options: BrowseFilterOptions): Map<BrowseQuestion, string> => {
     const asked = new Map<BrowseQuestion, string>();
     const answers: Record<BrowseQuestion, readonly string[]> = {
         favorite: options.favorite ? ["yes"] : [],
@@ -1378,6 +1410,7 @@ const browseConditions = (options: BrowseOptions): Map<BrowseQuestion, string> =
         size: options.size ?? [],
         rating: options.rating ?? [],
         picture: options.picture ? [options.picture] : [],
+        sharpness: options.sharpness ?? [],
     };
 
     for (const question of Object.keys(answers) as BrowseQuestion[]) {
@@ -1459,32 +1492,22 @@ const BROWSE_ORDER: Record<TagBrowseSort, (direction: "ASC" | "DESC") => string>
     created: (dir) => `t."createdAt" ${dir}`,
     // Unrated last both ways: having no average is not a low one.
     rating: (dir) => `"averageRating" ${dir} NULLS LAST, "videoCount" DESC`,
+    clips: (dir) => `"clipCount" ${dir}, "videoCount" ${dir}`,
     random: () => `(t.rowid * :a + :b) % :prime`,
 };
 
-/**
- * One facet of one system, as somebody *looking* at it rather than tidying it (§6 "Tags").
- *
- * Not `listVocabulary`, which answers the management question: that one keeps unused tags
- * (they are what a cleanup is looking for) and orders by name only. Here the join is inner --
- * a tag nothing carries has nothing to show, and a row with an empty filmstrip is noise on a
- * page of people -- and the count is split by kind, because "Dad's videos" and "Dad's photos"
- * are two different things somebody opens this page for.
- */
-export const browseTags = (
-    domain: DomainKind,
-    owner: TagOwner,
-    options: BrowseOptions
-): {
-    rows: BrowseTagRow[];
-    total: number;
-    unfiltered: number;
-    counts: Record<string, number>;
-} => {
-    if (options.rootIds.length === 0) {
-        return { rows: [], total: 0, unfiltered: 0, counts: {} };
-    }
+/** A browse's filters with nothing about the page: what the map asks. */
+export type BrowseFilterOptions = Omit<
+    BrowseOptions,
+    "sort" | "direction" | "shuffle" | "limit" | "offset"
+>;
 
+/**
+ * The statement every browse read is built from: the facet's counts, joined to its tags, and the
+ * filters asked as conditions. The page, the panel's counts and the map share it, so a dot, a row
+ * and the number beside an answer are the same figures.
+ */
+const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFilterOptions) => {
     const asked = browseConditions(options);
     let searched = "1";
     const params: Record<string, unknown> = {
@@ -1492,9 +1515,6 @@ export const browseTags = (
         owner,
         kind: options.kind,
         ...viewerParams({ userId: options.viewerId, rootIds: options.rootIds }),
-        ...options.shuffle,
-        limit: options.limit,
-        offset: options.offset,
     };
 
     if (options.search) {
@@ -1560,6 +1580,55 @@ export const browseTags = (
             searched,
             ...[...asked].filter(([question]) => question !== except).map(([, sql]) => sql),
         ].join(" AND ");
+
+    // Every count in one pass over the facet, beside the total that pass was always for.
+    const answers = (Object.keys(BROWSE_CONDITIONS) as BrowseQuestion[]).flatMap((question) =>
+        Object.entries(BROWSE_CONDITIONS[question]).map(
+            ([answer, sql]) =>
+                `count(*) FILTER (WHERE ${matching(question)} AND (${sql}))
+                    AS "${question}:${answer}"`
+        )
+    );
+    const tally = (): { total: number; unfiltered: number; counts: Record<string, number> } => {
+        const { total, unfiltered, ...counts } = db
+            .prepare(
+                `${counted}
+                 SELECT count(*) AS "unfiltered", count(*) FILTER (WHERE ${matching()}) AS "total",
+                        ${answers.join(", ")}
+                   ${from}`
+            )
+            .get(params) as Record<string, number>;
+
+        return { total: total ?? 0, unfiltered: unfiltered ?? 0, counts };
+    };
+
+    return { counted, from, matching, params, tally };
+};
+
+/**
+ * One facet of one system, as somebody *looking* at it rather than tidying it (§6 "Tags").
+ *
+ * Not `listVocabulary`, which answers the management question: that one keeps unused tags
+ * (they are what a cleanup is looking for) and orders by name only. Here the join is inner --
+ * a tag nothing carries has nothing to show, and a row with an empty filmstrip is noise on a
+ * page of people -- and the count is split by kind, because "Dad's videos" and "Dad's photos"
+ * are two different things somebody opens this page for.
+ */
+export const browseTags = (
+    domain: DomainKind,
+    owner: TagOwner,
+    options: BrowseOptions
+): {
+    rows: BrowseTagRow[];
+    total: number;
+    unfiltered: number;
+    counts: Record<string, number>;
+} => {
+    if (options.rootIds.length === 0) {
+        return { rows: [], total: 0, unfiltered: 0, counts: {} };
+    }
+
+    const { counted, from, matching, params, tally } = browseStatement(domain, owner, options);
     const direction =
         (options.direction ?? tagBrowseNaturalDirection(options.sort)) === "asc" ? "ASC" : "DESC";
 
@@ -1580,27 +1649,51 @@ export const browseTags = (
               ORDER BY ${BROWSE_ORDER[options.sort](direction)}, t."name" COLLATE NOCASE, t."id"
               LIMIT :limit OFFSET :offset`
         )
-        .all(params)
+        .all({ ...params, ...options.shuffle, limit: options.limit, offset: options.offset })
         .map((row) => parseAliases(row as WithAliasesJson<BrowseTagRow>));
 
-    // Every count in one pass over the facet, beside the total that pass was always for.
-    const answers = (Object.keys(BROWSE_CONDITIONS) as BrowseQuestion[]).flatMap((question) =>
-        Object.entries(BROWSE_CONDITIONS[question]).map(
-            ([answer, sql]) =>
-                `count(*) FILTER (WHERE ${matching(question)} AND (${sql}))
-                    AS "${question}:${answer}"`
-        )
-    );
-    const { total, unfiltered, ...counts } = db
+    return { rows, ...tally() };
+};
+
+export interface MapTagRow {
+    id: string;
+    name: string;
+    videoCount: number;
+    imageCount: number;
+    averageRating: number | null;
+    favorite: 1 | null;
+}
+
+/**
+ * Every tag a browse's filters leave, as figures only: the map's dots (§6 "The map").
+ *
+ * The same pass the panel's counts already make, so the map costs about what a page of rows
+ * does -- the strips, which are the rest of a page, are not read at all. The most videos first,
+ * so a `limit` keeps the tags with the most to show.
+ */
+export const mapTags = (
+    domain: DomainKind,
+    owner: TagOwner,
+    options: BrowseFilterOptions & { limit: number }
+): { points: MapTagRow[]; total: number; unfiltered: number; counts: Record<string, number> } => {
+    if (options.rootIds.length === 0) {
+        return { points: [], total: 0, unfiltered: 0, counts: {} };
+    }
+
+    const { counted, from, matching, params, tally } = browseStatement(domain, owner, options);
+    const points = db
         .prepare(
             `${counted}
-             SELECT count(*) AS "unfiltered", count(*) FILTER (WHERE ${matching()}) AS "total",
-                    ${answers.join(", ")}
-               ${from}`
+             SELECT t."id", t."name", ut."favorite",
+                    ${VIDEOS} AS "videoCount", ${PHOTOS} AS "imageCount",
+                    ${AVERAGE} AS "averageRating"
+               ${from} AND ${matching()}
+              ORDER BY "videoCount" DESC, "imageCount" DESC, t."name" COLLATE NOCASE
+              LIMIT :limit`
         )
-        .get(params) as Record<string, number>;
+        .all({ ...params, limit: options.limit }) as MapTagRow[];
 
-    return { rows, total, unfiltered, counts };
+    return { points, ...tally() };
 };
 
 /**
@@ -1802,49 +1895,56 @@ export const roomRatingCounts = (viewer: TagViewer): RatingCountsRow => {
 export interface CompanionRow {
     tagId: string;
     name: string;
+    /** Its facet: a performer, a source, a keyword. */
+    kind: string;
     /** Items carrying both that the viewer's grid would show. */
     shared: number;
 }
 
 /**
- * Who else turns up alongside a tag: the library's tags of `kind` sharing items with it.
+ * What else turns up alongside a tag: the library's tags sharing items with it, the most shared
+ * `perKind` of each facet (§6 "Found with").
  *
- * "Appears with" on a person's page. Public only, whatever `tagId` is -- a companion is a link
- * to another person's page, and only the library's performers are people everybody can see.
+ * "Found with" on any tag's page. Public only, whatever `tagId` is -- each is a link to another
+ * tag's page, and only the library's tags are ones everybody can see. Capped per facet rather
+ * than overall, so a performer's few keywords do not crowd out the people they appear with, nor
+ * a keyword's people its places.
  *
  * Counted over what this viewer can see, because the count is a promise about the grid its
  * row leads to. Each item is checked before its other tags are read, so one the viewer cannot
- * see costs a probe rather than a walk of its tags; see `MEDIA_VISIBLE` for how.
+ * see costs a probe rather than a walk of its tags; see `MEDIA_VISIBLE` for how. The facet does
+ * not change the walk -- every tag on every item is read either way -- so asking for all of
+ * them costs what asking for one did.
  */
-export const companions = (
-    tagId: string,
-    kind: string,
-    limit: number,
-    viewer: TagViewer
-): CompanionRow[] => {
+export const companions = (tagId: string, perKind: number, viewer: TagViewer): CompanionRow[] => {
     if (viewer.rootIds.length === 0) {
         return [];
     }
 
     return db
         .prepare(
-            `SELECT other."tagId", t."name", count(*) AS "shared"
-               FROM "MediaTag" mine
-              CROSS JOIN ${MEDIA_VISIBLE} ON m."id" = mine."mediaId" AND ${VISIBLE_TO_VIEWER}
-              CROSS JOIN "MediaTag" other ON other."mediaId" = mine."mediaId"
-                                    AND other."tagId" <> mine."tagId"
-                                    AND other."userId" IS NULL
-               JOIN "Tag" t ON t."id" = other."tagId" AND t."kind" = :kind
-                           AND t."domain" = (SELECT "domain" FROM "Tag" WHERE "id" = :tagId)
-              WHERE mine."tagId" = :tagId
-              GROUP BY other."tagId"
-              ORDER BY "shared" DESC, t."name" COLLATE NOCASE
-              LIMIT :limit`
+            `SELECT "tagId", "name", "kind", "shared" FROM (
+                 SELECT other."tagId", t."name", t."kind", count(*) AS "shared",
+                        row_number() OVER (
+                            PARTITION BY t."kind"
+                            ORDER BY count(*) DESC, t."name" COLLATE NOCASE
+                        ) AS "rank"
+                   FROM "MediaTag" mine
+                  CROSS JOIN ${MEDIA_VISIBLE} ON m."id" = mine."mediaId" AND ${VISIBLE_TO_VIEWER}
+                  CROSS JOIN "MediaTag" other ON other."mediaId" = mine."mediaId"
+                                        AND other."tagId" <> mine."tagId"
+                                        AND other."userId" IS NULL
+                   JOIN "Tag" t ON t."id" = other."tagId"
+                               AND t."domain" = (SELECT "domain" FROM "Tag" WHERE "id" = :tagId)
+                  WHERE mine."tagId" = :tagId
+                  GROUP BY other."tagId"
+             )
+             WHERE "rank" <= :perKind
+             ORDER BY "shared" DESC, "name" COLLATE NOCASE`
         )
         .all({
             tagId,
-            kind,
-            limit,
+            perKind,
             ...viewerParams(viewer),
         }) as CompanionRow[];
 };

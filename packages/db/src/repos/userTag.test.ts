@@ -189,7 +189,10 @@ describe("when the tag changes under the mark", () => {
 });
 
 describe("browsing by picture", () => {
-    const browseBy = (picture?: "video" | "photo" | "auto") => {
+    const browseBy = (
+        picture?: "video" | "photo" | "auto" | "none",
+        sharpness?: ("sharp" | "soft" | "grainy")[]
+    ) => {
         const { rows, total } = tagRepo.browseTags("cellar", null, {
             shuffle: rowidShuffleParams(1),
             kind: "performer",
@@ -197,6 +200,7 @@ describe("browsing by picture", () => {
             viewerId: ADA,
             rootIds: ["root"],
             picture,
+            sharpness,
             limit: 30,
             offset: 0,
         });
@@ -210,15 +214,16 @@ describe("browsing by picture", () => {
         tagId: string,
         source: "user" | "auto",
         mediaId: string | null,
-        atMs: number | null
+        atMs: number | null,
+        sourcePx: number | null = null
     ) =>
         db
             .prepare(
                 `INSERT INTO "TagPicture" ("tagId", "source", "relPath", "smallRelPath", "mediaId",
-                                           "atMs", "cropX", "cropY", "cropW", "cropH")
-                 VALUES (?, ?, 'a', 'b', ?, ?, 0, 0, 1, 1)`
+                                           "atMs", "cropX", "cropY", "cropW", "cropH", "sourcePx")
+                 VALUES (?, ?, 'a', 'b', ?, ?, 0, 0, 1, 1, ?)`
             )
-            .run(tagId, source, mediaId, atMs);
+            .run(tagId, source, mediaId, atMs, sourcePx);
 
     it("tells chosen from a video, chosen from a photo and not chosen apart", () => {
         const video = tagged("performer", "Video", null);
@@ -236,7 +241,28 @@ describe("browsing by picture", () => {
 
         expect(browseBy("video")).toEqual(["Purged video", "Video"]);
         expect(browseBy("photo")).toEqual(["Photo"]);
-        expect(browseBy("auto")).toEqual(["Automatic", "None"]);
+        expect(browseBy("auto")).toEqual(["Automatic"]);
+        expect(browseBy("none")).toEqual(["None"]);
         expect(browseBy()).toHaveLength(5);
+    });
+
+    it("bands the picture shown by the source pixels it spans", () => {
+        const sharp = tagged("performer", "Sharp", null);
+        const soft = tagged("performer", "Soft", null);
+        const grainy = tagged("performer", "Grainy", null);
+        const unmeasured = tagged("performer", "Unmeasured", null);
+
+        tagged("performer", "Stand-in", null);
+        give(sharp, "user", MEDIA, 1_000, 600);
+        // The chosen picture is the one shown, so its pixels are the ones that count.
+        give(sharp, "auto", MEDIA, 1_000, 120);
+        give(soft, "auto", MEDIA, 1_000, 599);
+        give(grainy, "user", MEDIA, 1_000, 299);
+        give(unmeasured, "user", null, 1_000, null);
+
+        expect(browseBy(undefined, ["sharp"])).toEqual(["Sharp"]);
+        expect(browseBy(undefined, ["soft"])).toEqual(["Soft"]);
+        expect(browseBy(undefined, ["grainy"])).toEqual(["Grainy"]);
+        expect(browseBy(undefined, ["soft", "grainy"])).toEqual(["Grainy", "Soft"]);
     });
 });

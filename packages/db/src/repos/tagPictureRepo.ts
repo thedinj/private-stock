@@ -26,10 +26,13 @@ export interface TagPictureRow {
     cropH: number;
     setByUserId: string | null;
     generatedAt: string;
+    /** Source pixels the crop spans across (§6 "How sharp a picture is"); null once unmeasurable. */
+    sourcePx: number | null;
 }
 
 const COLUMNS = `p."tagId", p."source", p."relPath", p."smallRelPath", p."mediaId", p."atMs",
-                 p."tileAtMs", p."cropX", p."cropY", p."cropW", p."cropH", p."setByUserId", p."generatedAt"`;
+                 p."tileAtMs", p."cropX", p."cropY", p."cropW", p."cropH", p."setByUserId", p."generatedAt",
+                 p."sourcePx"`;
 
 export interface TagPictureInput {
     tagId: string;
@@ -48,16 +51,20 @@ export interface TagPictureInput {
 export const upsert = (input: TagPictureInput): TagPictureRow => {
     db.prepare(
         `INSERT INTO "TagPicture" ("tagId", "source", "relPath", "smallRelPath", "mediaId", "atMs",
-                                   "tileAtMs", "cropX", "cropY", "cropW", "cropH", "setByUserId")
+                                   "tileAtMs", "cropX", "cropY", "cropW", "cropH", "setByUserId",
+                                   "sourcePx")
          VALUES (@tagId, @source, @relPath, @smallRelPath, @mediaId, @atMs,
-                 @tileAtMs, @cropX, @cropY, @cropW, @cropH, @setByUserId)
+                 @tileAtMs, @cropX, @cropY, @cropW, @cropH, @setByUserId,
+                 -- Measured from the item it is cut from, whose width is its upright one.
+                 (SELECT CAST(round(@cropW * m."width") AS INTEGER)
+                    FROM "Media" m WHERE m."id" = @mediaId))
          ON CONFLICT ("tagId", "source") DO UPDATE SET
              "relPath" = excluded."relPath", "smallRelPath" = excluded."smallRelPath",
              "mediaId" = excluded."mediaId", "atMs" = excluded."atMs",
              "tileAtMs" = excluded."tileAtMs",
              "cropX" = excluded."cropX", "cropY" = excluded."cropY",
              "cropW" = excluded."cropW", "cropH" = excluded."cropH",
-             "setByUserId" = excluded."setByUserId",
+             "setByUserId" = excluded."setByUserId", "sourcePx" = excluded."sourcePx",
              -- Seconds are the column's grain, and two choices within one second must still
              -- be two URLs: the later one is never older than the one it replaces.
              "generatedAt" = max(CURRENT_TIMESTAMP,

@@ -6,22 +6,24 @@ import { Anchor, Text } from "@mantine/core";
 import type { TagCompanion } from "@private-stock/core";
 
 import { pictureAspect } from "@/lib/arrangement";
+import { facetLabel } from "@/lib/facetLabels";
 import { rememberShelf } from "@/lib/returnTo";
 import { FilmstripRow } from "@/components/browse/FilmstripRow";
 
 /**
- * Somebody a performer appears with, and a strip of the items they share (§6 "Tags").
+ * A tag found with this one, and a strip of the items they share (§6 "Found with").
  *
  * The browse row's look -- name, strip, a control at the end -- because it is the same object:
- * a person and a glimpse of what they are in. Here the glimpse is narrowed to the items with
- * both people in, since that is the question a profile's "Appears with" answers.
+ * a tag and a glimpse of what carries it. Here the glimpse is narrowed to the items carrying
+ * both, since that is the question "Found with" answers. Its facet is said, because a person
+ * and a place sit in the same list.
  *
  * Three ways in, as on the browse row. The name goes to their own page; a thumbnail opens that
  * item with the strip as the set; "together" opens the grid of every item carrying both.
  */
 
 interface CompanionRowProps {
-    /** The performer whose page this is. */
+    /** The tag whose page this is. */
     tagId: string;
     companion: TagCompanion;
     /** Carried to the companion's profile so its picture comes from the same shuffle. */
@@ -45,7 +47,14 @@ export const CompanionRow: React.FC<CompanionRowProps> = ({
         <FilmstripRow
             name={companion.name}
             href={`/tags/${companion.tagId}?seed=${seed}`}
-            picture={companion.picture && { url: companion.picture.smallUrl, shape: "portrait" }}
+            // A person's face beside the name, anything else's frame leading the strip, as on
+            // the browse rows (`TagMosaicRow`).
+            picture={
+                companion.picture &&
+                (companion.kind === "performer"
+                    ? { url: companion.picture.smallUrl, shape: "portrait" }
+                    : { url: companion.picture.url, shape: "frame" })
+            }
             pictureSlot={pictureSlot}
             frames={companion.strip.map((item) => ({
                 key: item.id,
@@ -70,8 +79,8 @@ export const CompanionRow: React.FC<CompanionRowProps> = ({
                 </Anchor>
             }
         >
-            <Text size="sm" c="dimmed">
-                {companion.shared.toLocaleString()} together
+            <Text size="sm" c="oak.3">
+                {facetLabel(companion.kind)} · {companion.shared.toLocaleString()} together
             </Text>
         </FilmstripRow>
     );

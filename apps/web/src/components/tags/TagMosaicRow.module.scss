@@ -1,0 +1,244 @@
+// A tag's row: its label and figures, then a mosaic of what it is on.
+
+.row {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) auto;
+    grid-template-areas: "label mosaic actions";
+    align-items: center;
+    gap: var(--mantine-spacing-lg);
+    padding-block: var(--mantine-spacing-md);
+    border-bottom: 1px solid var(--ps-hairline);
+
+    // A performer's portrait leads in a column of its own, so every name starts in line.
+    &[data-pictured] {
+        grid-template-columns: 96px minmax(160px, 240px) minmax(0, 1fr) auto;
+        grid-template-areas: "picture label mosaic actions";
+    }
+}
+
+.portrait {
+    grid-area: picture;
+    display: block;
+    width: 96px;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: var(--mantine-radius-xs);
+    background-color: var(--ps-well);
+    border: 1px solid var(--ps-hairline);
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 30%;
+    }
+}
+
+.slot {
+    grid-area: picture;
+}
+
+.label {
+    grid-area: label;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.nameLine {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.heart {
+    flex: none;
+    margin-top: -1px;
+}
+
+.name {
+    font-family: var(--mantine-font-family-headings);
+    font-weight: 400;
+    font-size: 21px;
+    line-height: 1.2;
+    color: var(--ps-title);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    transition: color 140ms ease;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--mantine-color-brass-3);
+        outline: none;
+    }
+}
+
+// The figures the counts do not say. The one the list is ordered by is in brass.
+.facts {
+    color: var(--mantine-color-dimmed);
+    font-variant-numeric: tabular-nums;
+
+    [data-lit] {
+        color: var(--mantine-color-brass-4);
+    }
+}
+
+/**
+ * One large frame two rows tall, then four columns of small ones; the last cell is the count of
+ * the rest. Its height follows its width, so it scales with the row rather than clipping. On a
+ * narrow mosaic, two columns of small: the large, three small and the count.
+ */
+.mosaicArea {
+    grid-area: mosaic;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.mosaic {
+    display: grid;
+    grid-template-columns: 2fr repeat(4, 1fr);
+    grid-auto-rows: auto;
+    gap: 5px;
+    max-width: 760px;
+}
+
+.lead,
+.small,
+.more {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: var(--mantine-radius-xs);
+    background-color: var(--ps-well);
+    border: 1px solid var(--ps-hairline);
+    transition:
+        transform var(--ps-dur-brisk) var(--ps-ease-out),
+        border-color var(--ps-dur-brisk) var(--ps-ease-out);
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: var(--ps-cover-focus);
+        display: block;
+    }
+}
+
+a.lead,
+a.small,
+a.more {
+    &:hover,
+    &:focus-visible {
+        border-color: rgba(var(--ps-accent-rgb), 0.5);
+        transform: translateY(-2px);
+        outline: none;
+    }
+}
+
+.lead {
+    grid-row: span 2;
+    // Its own shape, so a tag with nothing beside it still shows a frame and not a sliver.
+    aspect-ratio: 16 / 9;
+
+    // The tag's own picture, not one of its items: a gilt edge says so.
+    &[data-own] {
+        border-color: rgba(var(--ps-accent-rgb), 0.55);
+    }
+}
+
+.small,
+.more {
+    aspect-ratio: 16 / 9;
+}
+
+.more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    border-style: dashed;
+    border-color: rgba(var(--ps-accent-rgb), 0.35);
+    background-color: transparent;
+    color: var(--mantine-color-dimmed);
+    font-size: 11px;
+    text-decoration: none;
+    line-height: 1.2;
+}
+
+.moreCount {
+    font-family: var(--mantine-font-family-headings);
+    font-size: 16px;
+    color: var(--mantine-color-brass-4);
+    font-variant-numeric: tabular-nums;
+}
+
+.actions {
+    grid-area: actions;
+}
+
+@container (max-width: 480px) {
+    .mosaic {
+        grid-template-columns: 2fr repeat(2, 1fr);
+    }
+
+    .small[data-extra] {
+        display: none;
+    }
+}
+
+// A phone: picture, name and menu on one line, the mosaic under them at full width.
+@media (max-width: 48em) {
+    .row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "label actions"
+            "mosaic mosaic";
+        row-gap: var(--mantine-spacing-sm);
+    }
+
+    .row[data-pictured] {
+        grid-template-columns: 72px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "picture label actions"
+            "mosaic mosaic mosaic";
+    }
+
+    .portrait {
+        width: 72px;
+    }
+
+    .name {
+        font-size: 18px;
+    }
+
+    .heart :global(.mantine-ActionIcon-root) {
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        min-height: 44px;
+        margin-block: -10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lead,
+    .small,
+    .more {
+        transition: none;
+
+        &:hover,
+        &:focus-visible {
+            transform: none;
+        }
+    }
+}

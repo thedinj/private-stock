@@ -101,8 +101,26 @@ export const tagPictureSchema = z.object({
     /** The item it was taken from, while that item exists; the inset opens it there. */
     mediaId: z.string().nullable(),
     atMs: z.number().nullable(),
+    /**
+     * How many of its source's pixels the crop spans across, measured when it was cut: what
+     * says whether a tile shows it sharp (`pictureSharpness`). Null when the source was purged
+     * before it was measured.
+     */
+    sourcePx: z.number().nullable(),
 });
 export type TagPicture = z.infer<typeof tagPictureSchema>;
+
+/**
+ * Source pixels across at or above which a picture is sharp: the tile's own width, so the
+ * picture is drawn at least one source pixel to a screen pixel there.
+ */
+export const SHARP_PICTURE_PX = 600;
+/** Under this, a picture is visibly blown up on its tile: grainy. Between the two, soft. */
+export const SOFT_PICTURE_PX = 300;
+
+/** How sharp a picture of this many source pixels across will look on its tile. */
+export const pictureSharpness = (sourcePx: number): "sharp" | "soft" | "grainy" =>
+    sourcePx >= SHARP_PICTURE_PX ? "sharp" : sourcePx >= SOFT_PICTURE_PX ? "soft" : "grainy";
 
 /** A region of a frame, as fractions of its width and height. */
 export const pictureCropSchema = z

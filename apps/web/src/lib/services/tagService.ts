@@ -2,7 +2,9 @@ import {
     AuthorizationError,
     PRIVATE_FACET_MESSAGE,
     allowsPrivate,
+    arrangeTagShelves,
     COMPANION_STRIPS,
+    COMPANIONS_PER_KIND,
     ConflictError,
     NotFoundError,
     ValidationError,
@@ -12,19 +14,22 @@ import {
     type LibraryTab,
     normalizeName,
     SELECTION_TAG_LIMIT,
-    SHARP_OR_SMOOTH,
     SHELF_TILES,
     orderTagMatches,
     rowidShuffleParams,
     TAG_BROWSE_PAGE_SIZE,
+    TAG_MAP_LIMIT,
+    TAG_SHELF_MIX,
     TAG_STRIP_LENGTH,
     tagKinds,
+    tagShelfDraw,
+    tagShelfLength,
+    tagShelfQuery,
     tagProfileKind,
     TAG_PEEK_STRIP,
     type ApplyTagsInput,
     type CreateTagInput,
     type Facet,
-    type MediaKind,
     type MediaListItem,
     type MediaQuery,
     type MediaTag,
@@ -33,6 +38,8 @@ import {
     type Tag,
     type TagBrowseQuery,
     type TagBrowseResponse,
+    type TagMapQuery,
+    type TagMapResponse,
     type TagChangeResult,
     type TagCompanion,
     type TagCompanionsResponse,
@@ -42,6 +49,8 @@ import {
     type TagRatings,
     type TagProfile,
     type TagScope,
+    type TagShelf,
+    type TagShelfId,
     type TagSearchResponse,
     type UpdateTagInput,
     type VocabularyQuery,
@@ -991,14 +1000,43 @@ const visibleStrips = (
 ): Map<string, MediaListItem[]> => runNow(visibleStripsReads(...args));
 
 /**
- * Who else appears on this performer's items, the first few with a strip of what they share.
+ * Companions in the order "Found with" lists them: each facet's most shared first, then each
+ * one's second, and so on, every round most shared first.
  *
- * Library performers only, and only for a library performer: a private tag's companions would
- * be drawn from everybody's assignments and say something about them.
+ * So the rows with strips are not all keywords on a performer's page, nor all people on a
+ * keyword's: the best of each facet gets a strip before any facet gets a second.
+ */
+const byFacetInTurn = (rows: tagRepo.CompanionRow[]): tagRepo.CompanionRow[] => {
+    const byKind = new Map<string, tagRepo.CompanionRow[]>();
+
+    for (const row of rows) {
+        byKind.set(row.kind, [...(byKind.get(row.kind) ?? []), row]);
+    }
+
+    const ordered: tagRepo.CompanionRow[] = [];
+
+    for (let rank = 0; ordered.length < rows.length; rank++) {
+        ordered.push(
+            ...[...byKind.values()]
+                .map((list) => list[rank])
+                .filter((row): row is tagRepo.CompanionRow => row !== undefined)
+                .sort((a, b) => b.shared - a.shared)
+        );
+    }
+
+    return ordered;
+};
+
+/**
+ * What else turns up on this tag's items, the first few with a strip of what they share
+ * (§6 "Found with").
+ *
+ * Library tags only, and only for a library tag: a private tag's companions would be drawn from
+ * everybody's assignments and say something about them.
  */
 const companionsFor = (tagId: string, seed: number, auth: AuthContext): TagCompanion[] => {
     const viewer = viewerOf(auth);
-    const rows = tagRepo.companions(tagId, "performer", 16, viewer);
+    const rows = byFacetInTurn(tagRepo.companions(tagId, COMPANIONS_PER_KIND, viewer));
     const strips = visibleStrips(
         tagRepo.sampleSharedMediaIds(
             tagId,
@@ -1041,6 +1079,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         rootIds: auth.accessibleRootIds,
         favorite: query.favorite,
         picture: query.picture,
+        sharpness: query.sharpness,
         videos: query.videos,
         photos: query.photos,
         clips: query.clips,
@@ -1089,6 +1128,50 @@ export const browseTags = (query: TagBrowseQuery, auth: AuthContext): TagBrowseR
     runNow(browseTagsReads(query, auth));
 
 /**
+ * Every tag a browse's filters leave, as dots (§6 "The map"): the browse's own pass, without
+ * the page's order, its strips or its pictures.
+ */
+function* mapTagsReads(query: TagMapQuery, auth: AuthContext): ReadPlan<TagMapResponse> {
+    const { points, total, unfiltered, counts } = yield* read(
+        "mapTags",
+        roomOf(auth),
+        writesTo(query.scope, auth),
+        {
+            kind: query.kind,
+            search: query.search,
+            viewerId: auth.userId,
+            rootIds: auth.accessibleRootIds,
+            favorite: query.favorite,
+            picture: query.picture,
+            sharpness: query.sharpness,
+            videos: query.videos,
+            photos: query.photos,
+            clips: query.clips,
+            size: query.size,
+            rating: query.rating,
+            limit: TAG_MAP_LIMIT,
+        }
+    );
+
+    return {
+        points: points.map((point) => ({ ...point, favorite: point.favorite === 1 })),
+        total,
+        unfiltered,
+        counts,
+    };
+}
+
+export const mapTags = (query: TagMapQuery, auth: AuthContext): TagMapResponse =>
+    runNow(mapTagsReads(query, auth));
+
+/** `mapTags` on a reader thread, for the route: the same whole-facet pass a browse makes. */
+export const mapTagsOffThread = (
+    query: TagMapQuery,
+    auth: AuthContext,
+    signal?: AbortSignal
+): Promise<TagMapResponse> => runOffThread(mapTagsReads(query, auth), signal);
+
+/**
  * `browseTags` on a reader thread, for the route (§20 "Reads off the thread"): the page's counts
  * and the rows of its filmstrips were 0.5-2.5 s of the web's thread on a cold NAS, every page of
  * the Tags screen (2026-12-02, `[stall]`).
@@ -1125,6 +1208,9 @@ export const setTagFavorite = (
 /** Items per shelf on a tag's page: as many as a home shelf, drawn the same way (`TileGrid`). */
 const PROFILE_SHELF = SHELF_TILES;
 
+/** Candidates for the page's window, the first the viewer can see being the one shown. */
+const HERO_SAMPLE = 4;
+
 /**
  * Several statements read as one snapshot (§20), `mediaService.listMedia`'s helper for its
  * reason: outside a transaction each statement starts from a cache the worker's last commit
@@ -1145,24 +1231,23 @@ const visibleTag = (tagId: string, auth: AuthContext): tagRepo.TagRow => {
 };
 
 /**
- * One tag's page: the picture, the counts and its shelves (§6 "Tags") -- three of the kind the
- * page shows, and the photographs of a tag with videos.
+ * One tag's page: the picture, the counts and its shelves (§6 "A tag's shelves").
  *
  * One request for all of it, for the room's reason (`homeService`): a page assembling itself
- * shelf by shelf over a slow link reads as broken rather than as loading. The recent and
- * top-rated shelves are library queries -- the same `MediaQuery` the grid behind "See all"
- * runs -- so a shelf and the page it leads to cannot disagree about what "top rated" means.
+ * shelf by shelf over a slow link reads as broken rather than as loading. Every shelf is a
+ * library query -- the same `MediaQuery` the grid behind its heading runs (`tagShelfQuery`) -- so
+ * a shelf and the page it leads to cannot disagree about what "top rated" means.
  *
- * **"Appears with" is not here** (`getTagCompanions`). It is the one part below the fold and
- * the one part only a performer has, and the page waited on it every time.
+ * **Recently added, then the day's three, then the photos.** The three are drawn from a pool by
+ * the seed (`tagShelfDraw`), and a drawn shelf with nothing on it gives way to the next, so the
+ * page asks four or five questions rather than eleven. **No item is on two shelves**: each
+ * shelf skips what an earlier one took, asking for a few more to make up for them.
  *
- * **The picture and the shuffled shelf are one sample.** Both are the seed's permutation of
- * this tag's items, which is also the order the shuffled grid behind "See all" sorts by
- * (`rowidShuffleParams`), so the shelf is that grid's first page. Asked of the grid, a shuffle
- * reads its whole matching set to sort it -- ~440 pages on a production replica for a tag on
- * three dozen items -- where the sample walks only this tag's assignments (~200, picture
- * included). The price is the sample's: drawn before access and hiding, so a viewer who can
- * see under half of a tag's items may get a shorter shelf than the grid's page.
+ * **"Found with" is not here** (`getTagCompanions`), nor the "With …" shelf's items, which come
+ * from it: the profile only names that shelf's place.
+ *
+ * **The picture is a sample**, the seed's permutation of this tag's items, which walks only its
+ * assignments rather than reading the whole matching set to sort it.
  *
  * Read under one snapshot, so the shelves' walks and hydrations share one warm cache.
  */
@@ -1173,41 +1258,56 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         throw new NotFoundError("Tag not found");
     }
 
-    function* shelf(query: Partial<MediaQuery>, kind: MediaKind): ReadPlan<MediaListItem[]> {
-        // Sorted by date or rating, never shuffled, so no kept order and no `join` after this
-        // plan's first read (`join`).
-        return (yield* listMediaReads(
-            {
-                page: 0,
-                direction: "desc",
-                ...query,
-                kind,
-                tags: [tagId],
-                limit: PROFILE_SHELF,
-            } as MediaQuery,
-            auth
-        )).items;
-    }
-
-    // The strip already keeps to the videos when there are any (`sampleMediaIdsByTag`).
-    const shuffled =
-        (yield* stripsReads([tagId], row.ownerId, seed, PROFILE_SHELF, auth)).get(tagId) ?? [];
+    // The sample keeps to the videos when there are any (`sampleMediaIdsByTag`). A few, so one
+    // the viewer cannot see does not leave the window empty.
+    const hero =
+        (yield* stripsReads([tagId], row.ownerId, seed, HERO_SAMPLE, auth)).get(tagId)?.[0] ?? null;
     const counts = yield* read("tagCountByKind", tagId, viewerOf(auth));
     const kind = tagProfileKind(counts);
     const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
     const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
     const ratings = yield* ratingsReads(tagId, auth);
-    const recent = yield* shelf({ sort: "addedAt" }, kind);
-    // `minRating` for the reason the room's "Top rated" has it: unrated items would otherwise
-    // fill the row of things somebody judged.
-    const topRated = yield* shelf({ sort: "rating", minRating: 1 }, kind);
-    // Sharpest first, so the 4K leads and the 60 fps 1080p follows. Videos only: a photo has
-    // no frame rate, and nearly every photo is over 1080 pixels.
-    const sharpOrSmooth =
-        kind === "video"
-            ? yield* shelf({ sort: "resolution", groups: [SHARP_OR_SMOOTH] }, kind)
-            : [];
+    const taken = new Set<string>();
+
+    /** A shelf of what no earlier shelf took, or null for one with nothing left on it. */
+    function* shelf(id: TagShelfId): ReadPlan<TagShelf | null> {
+        const query = tagShelfQuery(id, kind);
+
+        if (!query) return null;
+
+        const length = tagShelfLength(id);
+        // Sorted, never shuffled, so no kept order and no `join` after this plan's first read.
+        const { items } = yield* listMediaReads(
+            {
+                page: 0,
+                direction: "desc",
+                ...query,
+                kind,
+                tags: [tagId],
+                limit: length + Math.min(taken.size, length),
+            } as MediaQuery,
+            auth
+        );
+        const fresh = items.filter((item) => !taken.has(item.id)).slice(0, length);
+
+        for (const item of fresh) taken.add(item.id);
+
+        return fresh.length > 0 ? { id, items: fresh } : null;
+    }
+
+    const recent = yield* shelf("recent");
+    const drawn: TagShelf[] = [];
+
+    for (const id of tagShelfDraw(tagId, seed, kind, row.ownerId === null)) {
+        if (drawn.length === TAG_SHELF_MIX) break;
+
+        // Filled by the page from "Found with", which it asks for on its own.
+        const next = id === "with" ? { id, items: [] } : yield* shelf(id);
+
+        if (next) drawn.push(next);
+    }
+
     // The photographs of a tag with videos, which the shelves above keep to (§14e): shuffled
     // by the same seed, so "See all" opens on the same order.
     const photos =
@@ -1234,9 +1334,17 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         tag: { ...toTag(row), aliases, picture },
         favorite,
         ...counts,
-        hero: shuffled[0] ?? null,
+        hero,
         ratings,
-        shelves: { recent, topRated, shuffled, photos, sharpOrSmooth },
+        // The newest of what it shows heads Recently added, which no shelf precedes.
+        latestAddedAt: recent?.items[0]?.addedAt ?? null,
+        shelves: [
+            ...(recent ? [recent] : []),
+            ...arrangeTagShelves(drawn.map((next) => next.id)).map((id) =>
+                drawn.find((next) => next.id === id)!
+            ),
+            ...(photos.length > 0 ? [{ id: "photos" as const, items: photos }] : []),
+        ],
     };
 }
 
@@ -1341,12 +1449,12 @@ export const getTagProfileOffThread = (
 ): Promise<TagProfile> => runOffThread(tagProfileReads(tagId, seed, auth));
 
 /**
- * "Appears with" for one tag's page, asked for after the page has drawn (§6 "Tags", §20).
+ * "Found with" for one tag's page, asked for after the page has drawn (§6 "Found with", §20).
  *
  * The same visibility rule as the page -- a tag this viewer may not open is "not found" here
  * too, so the second request cannot confirm what the first one denies -- and the same seed, so
- * the strips stay put for the visit. Only a library performer has companions; anything else is
- * an empty answer rather than an error, and costs one lookup.
+ * the strips stay put for the visit. Only a library tag has companions; a private one is an
+ * empty answer rather than an error, and costs one lookup.
  *
  * One snapshot for the three statements -- who, which of their shared items, and those items
  * as tiles (one `listByIds` for every strip, `visibleStrips`) -- since they walk the same
@@ -1359,7 +1467,7 @@ export const getTagCompanions = (
 ): TagCompanionsResponse => {
     const row = visibleTag(tagId, auth);
 
-    if (row.kind !== "performer" || row.ownerId !== null) {
+    if (row.ownerId !== null) {
         return { companions: [] };
     }
 

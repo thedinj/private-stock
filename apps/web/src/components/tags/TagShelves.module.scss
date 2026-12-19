@@ -1,0 +1,29 @@
+// A tag's shelves (§6 "A tag's shelves"): their shapes, beyond the room's plain row.
+
+// Two short shelves abreast. Each measures its own half, so its tiles are drawn for it.
+.pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px var(--mantine-spacing-xl);
+
+    @media (max-width: 48em) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+// One large picture and the rest beside it; on a phone, the rest under it.
+.lead {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    @media (max-width: 48em) {
+        flex-direction: column;
+    }
+}
+
+.leadRest {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+}

@@ -83,6 +83,8 @@ export const reads = {
     // The Tags screen's pages (`browseTags`): each tag's counts by kind, 0.4-2.5 s of the web's
     // thread on a cold NAS, every page (2026-12-02, `[stall]`).
     browseTags: tagRepo.browseTags,
+    // The same pass without the page or the strips: every tag the filters leave, for the map.
+    mapTags: tagRepo.mapTags,
     isFavoriteTag: userTagRepo.isFavorite,
     // A face search's matches (`faceSearchService`): 150 items, their shown faces and their
     // people, 5.3 s of the web's thread on a cold NAS (2026-11-28).

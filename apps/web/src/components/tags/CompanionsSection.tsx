@@ -11,11 +11,12 @@ import { useTagCompanions } from "@/lib/api/tags";
 import { useNearViewport } from "@/lib/useNearViewport";
 
 import { CompanionRow } from "./CompanionRow";
+import { dayCompanion } from "./dayCompanion";
 import rowClasses from "@/components/browse/FilmstripRow.module.scss";
 
 /**
- * "Appears with" on a performer's page, fetched on its own and only when it is nearly in view
- * (§6 "Tags", §20).
+ * "Found with" on a tag's page -- the people, sources and keywords on its items -- fetched on its
+ * own and only when it is nearly in view (§6 "Found with", §20).
  *
  * It was part of the profile, so every visit waited on it and the web process -- synchronous,
  * one thread -- was stopped for everyone while it was read. Now the page draws its own content
@@ -31,10 +32,15 @@ import rowClasses from "@/components/browse/FilmstripRow.module.scss";
 const PLACEHOLDER_ROWS = 3;
 
 interface CompanionsSectionProps {
-    /** The performer whose page this is. */
+    /** The tag whose page this is. */
     tagId: string;
     /** The profile's seed, so the strips stay put for the visit. */
     seed: number;
+    /**
+     * The items on the page's shelves, where the day has a "With …" shelf: its companion is left
+     * out here, since the shelf already shows what they share.
+     */
+    shelved: ReadonlySet<string> | null;
 }
 
 /** A row's shape with nothing in it yet: the name, the strip, the link, at their real sizes. */
@@ -58,17 +64,17 @@ const PlaceholderRow: React.FC = () => (
     </Box>
 );
 
-export const CompanionsSection: React.FC<CompanionsSectionProps> = ({ tagId, seed }) => {
+export const CompanionsSection: React.FC<CompanionsSectionProps> = ({ tagId, seed, shelved }) => {
     const { ref, near } = useNearViewport<HTMLDivElement>();
     const { data, error, refetch } = useTagCompanions(tagId, seed, near);
 
     if (error) {
         return (
             <Box>
-                <SectionHead title="Appears with" />
+                <SectionHead title="Found with" />
                 <LoadFailed
                     error={error}
-                    what="who appears with them"
+                    what="what it is found with"
                     onRetry={() => void refetch()}
                 />
             </Box>
@@ -78,7 +84,7 @@ export const CompanionsSection: React.FC<CompanionsSectionProps> = ({ tagId, see
     if (!data) {
         return (
             <Box ref={ref} aria-busy>
-                <SectionHead title="Appears with" />
+                <SectionHead title="Found with" />
                 {Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => (
                     <PlaceholderRow key={index} />
                 ))}
@@ -86,32 +92,37 @@ export const CompanionsSection: React.FC<CompanionsSectionProps> = ({ tagId, see
         );
     }
 
-    const { companions } = data;
+    const onShelf = shelved && dayCompanion(data.companions, seed, shelved)?.companion.tagId;
+    const companions = data.companions.filter((companion) => companion.tagId !== onShelf);
 
     if (companions.length === 0) {
         return null;
     }
 
+    // The server sampled strips for the first few; with the shelf's companion left out, one of
+    // the names after them may move up without one, so the split is by strip, not by place.
+    const rows = companions.filter((companion) => companion.strip.length > 0);
+    const names = companions.filter((companion) => companion.strip.length === 0);
+    const pictureSlot = rows.some((other) => other.picture !== null && other.kind === "performer");
+
     return (
         <Box>
-            {/* The people seen most with this one get a strip of what they share; the rest
+            {/* The tags found most with this one get a strip of what they share; the rest
                 stay names, so the section is not a hundred thumbnails long. */}
-            <SectionHead title="Appears with" />
-            {companions.slice(0, COMPANION_STRIPS).map((companion) => (
+            <SectionHead title="Found with" />
+            {rows.map((companion) => (
                 <CompanionRow
                     key={companion.tagId}
                     tagId={tagId}
                     companion={companion}
                     seed={seed}
                     // Names in line, once any of these has a portrait (§6 "A tag's picture").
-                    pictureSlot={companions
-                        .slice(0, COMPANION_STRIPS)
-                        .some((other) => other.picture !== null)}
+                    pictureSlot={pictureSlot}
                 />
             ))}
-            {companions.length > COMPANION_STRIPS && (
+            {names.length > 0 && (
                 <Group gap="xs" wrap="wrap" mt="md">
-                    {companions.slice(COMPANION_STRIPS).map((companion) => (
+                    {names.map((companion) => (
                         <Button
                             key={companion.tagId}
                             component={Link}

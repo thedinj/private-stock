@@ -10,7 +10,7 @@ import type { TagBrowseRow, TagBrowseSort } from "@private-stock/core";
  */
 
 /** SQLite's UTC timestamp, as a local day. */
-const day = (value: string): string =>
+export const tagDay = (value: string): string =>
     new Date(value.includes("T") ? value : `${value.replace(" ", "T")}Z`).toLocaleDateString(
         undefined,
         { day: "numeric", month: "short", year: "numeric" }
@@ -21,11 +21,12 @@ const factOf = (row: TagBrowseRow, sort: TagBrowseSort): string | null => {
         case "rating":
             return row.averageRating === null ? null : `${row.averageRating.toFixed(1)}★ average`;
         case "recent":
-            return row.lastTaggedAt && `Tagged ${day(row.lastTaggedAt)}`;
+            return row.lastTaggedAt && `Tagged ${tagDay(row.lastTaggedAt)}`;
         case "created":
-            return `Created ${day(row.createdAt)}`;
+            return `Created ${tagDay(row.createdAt)}`;
         case "count":
         case "photos":
+        case "clips":
         case "name":
         case "random":
             return null;

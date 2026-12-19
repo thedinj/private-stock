@@ -120,18 +120,27 @@ const shelfHref = (shelf: Shelf, filters: SavedFilter[]): string | null => {
     }
 };
 
-export const SectionHead: React.FC<{ title: string; href?: string | null; more?: string }> = ({
-    title,
-    href,
-    more,
-}) => (
+export const SectionHead: React.FC<{
+    title: string;
+    href?: string | null;
+    more?: string;
+    /** What the shelf is, where its name alone does not say: "under five minutes". */
+    note?: string;
+}> = ({ title, href, more, note }) => (
     <Box mb="sm">
         <Group justify="space-between" align="baseline" wrap="nowrap" gap="md">
-            {/* One line, clipped. A shelf can be named after a tag, and a tag is whatever
-                somebody typed -- an unclamped heading pushes "See all" off the row. */}
-            <Title order={4} lineClamp={1} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                {title}
-            </Title>
+            <Group gap="sm" align="baseline" wrap="nowrap" style={{ minWidth: 0 }}>
+                {/* One line, clipped. A shelf can be named after a tag, and a tag is whatever
+                    somebody typed -- an unclamped heading pushes "See all" off the row. */}
+                <Title order={4} lineClamp={1} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                    {title}
+                </Title>
+                {note && (
+                    <Text size="sm" c="oak.3" lineClamp={1} visibleFrom="sm">
+                        {note}
+                    </Text>
+                )}
+            </Group>
             {href && (
                 <Anchor
                     component={Link}

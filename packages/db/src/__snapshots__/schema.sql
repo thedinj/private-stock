@@ -1144,6 +1144,7 @@ CREATE TABLE "TagPicture" (
             "setByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
             "generatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             "tileAtMs" INTEGER,
+            "sourcePx" INTEGER,
             PRIMARY KEY ("tagId", "source")
         ) WITHOUT ROWID;
 

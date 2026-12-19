@@ -1,0 +1,75 @@
+// A tag's facts in one ruled strip: a figure in the display face, its word under it.
+
+.ledger {
+    display: flex;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--ps-hairline);
+    border-bottom: 1px solid var(--ps-hairline);
+}
+
+.fact,
+.ratings {
+    flex: 1 1 120px;
+    min-width: 0;
+    padding: 10px 16px;
+    border-right: 1px solid var(--ps-hairline);
+
+    &:last-child {
+        border-right: 0;
+    }
+}
+
+.fact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 44px;
+    text-decoration: none;
+    transition: background-color 140ms ease;
+
+    &:hover,
+    &:focus-visible {
+        background-color: rgba(var(--ps-accent-rgb), 0.06);
+        outline: none;
+
+        .value {
+            color: var(--mantine-color-brass-3);
+        }
+    }
+
+    &:first-child {
+        padding-left: 0;
+    }
+}
+
+.value {
+    font-family: var(--mantine-font-family-headings);
+    font-size: 22px;
+    line-height: 1.2;
+    color: var(--ps-title);
+    transition: color 140ms ease;
+}
+
+.label {
+    font-size: var(--mantine-font-size-sm);
+    color: var(--mantine-color-oak-3);
+}
+
+// The ratings line is its own control: it opens the histogram rather than a grid.
+.ratings {
+    display: flex;
+    align-items: center;
+    flex-grow: 2;
+}
+
+@media (max-width: 48em) {
+    .fact,
+    .ratings {
+        flex-basis: 33%;
+        padding: 8px 12px;
+    }
+
+    .value {
+        font-size: 19px;
+    }
+}

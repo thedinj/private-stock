@@ -905,6 +905,9 @@ export function initializeDatabase(db: Database): void {
         -- picture with it. "mediaId" and "atMs" say where it came from, for as long as that item
         -- exists; the picture is shown only to viewers who can see it there. The crop is
         -- fractions of that frame, kept so the job can tell its own picture is still current.
+        -- "sourcePx" is how many of the source's pixels the crop spans across, measured as it is
+        -- cut: how sharp it can look on a tile (§6 "How sharp a picture is"). NULL when its item
+        -- was purged before it was measured.
         CREATE TABLE IF NOT EXISTS "TagPicture" (
             "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
             "source" TEXT NOT NULL CHECK("source" IN ('user', 'auto')),
@@ -919,6 +922,7 @@ export function initializeDatabase(db: Database): void {
             "setByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
             "generatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             "tileAtMs" INTEGER,
+            "sourcePx" INTEGER,
             PRIMARY KEY ("tagId", "source")
         ) WITHOUT ROWID;
 
