@@ -1,0 +1,83 @@
+// Tags by videos across and the viewer's rating up: the map's and the taste quadrant's frame.
+
+.plot {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--ps-hairline);
+    border-radius: var(--mantine-radius-sm);
+    background-color: rgba(var(--ps-edge-rgb), 0.02);
+
+    svg {
+        display: block;
+    }
+}
+
+.rule {
+    stroke: var(--ps-hairline);
+    stroke-width: 1;
+}
+
+.tick {
+    font-size: 11px;
+    fill: var(--mantine-color-oak-3);
+    font-variant-numeric: tabular-nums;
+}
+
+.axis {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    fill: var(--mantine-color-dimmed);
+}
+
+.dot {
+    cursor: pointer;
+    outline: none;
+    transition: opacity var(--ps-dur-brisk) var(--ps-ease-out);
+
+    &[data-dim] {
+        opacity: 0.18;
+    }
+}
+
+.mark {
+    fill: rgba(var(--ps-accent-rgb), 0.5);
+    stroke: rgba(var(--ps-accent-rgb), 0.9);
+    stroke-width: 1;
+    transition:
+        r var(--ps-dur-brisk) var(--ps-ease-out),
+        fill var(--ps-dur-brisk) var(--ps-ease-out);
+
+    .dot[data-favorite] & {
+        fill: rgba(201, 26, 37, 0.75);
+        stroke: var(--mantine-color-oxblood-3);
+    }
+
+    .dot[data-active] & {
+        r: 8;
+        fill: var(--mantine-color-brass-3);
+    }
+
+    .dot:focus-visible & {
+        stroke: var(--mantine-color-text);
+        stroke-width: 2px;
+    }
+}
+
+.callout {
+    position: absolute;
+    padding: 6px 10px;
+    border-radius: var(--mantine-radius-sm);
+    border: 1px solid rgba(var(--ps-accent-rgb), 0.4);
+    background-color: rgba(20, 16, 13, 0.96);
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dot,
+    .mark {
+        transition: none;
+    }
+}

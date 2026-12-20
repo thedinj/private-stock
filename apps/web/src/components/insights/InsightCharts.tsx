@@ -19,6 +19,7 @@ import {
     tasteBand,
 } from "@private-stock/core";
 
+import { TagScatter } from "@/components/tags/TagScatter";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { NAME_ORIGIN_LABELS } from "@/lib/filterWords";
@@ -650,10 +651,20 @@ const CORNERS: Record<Corner, { label: string; says: string }> = {
     shrug: { label: "Shrug", says: "Few videos, rated less" },
 };
 
+/** Up: the share rated 4-5★, a quarter to a rule. */
+const SHARES = {
+    min: 0,
+    max: 1,
+    ticks: [0, 0.25, 0.5, 0.75, 1].map((share) => ({
+        value: share,
+        label: `${Math.round(share * 100)}%`,
+    })),
+};
+
 const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
-    const { ref, width } = useElementSize();
     const [corner, setCorner] = useState<Corner | null>(null);
     const [picked, setPicked] = useState<string | null>(null);
+    const [hovered, setHovered] = useState<string | null>(null);
     const ratings = view.inventory.ratings;
     const rated = ratings.reduce((sum, n) => sum + n, 0);
     const points = useMemo(
@@ -662,8 +673,16 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
                 .map((figure) => {
                     const count = figure.ratings.reduce((sum, n) => sum + n, 0);
                     const high = (figure.ratings[3] ?? 0) + (figure.ratings[4] ?? 0);
+                    const share = count === 0 ? 0 : high / count;
 
-                    return { ...figure, rated: count, high, share: count === 0 ? 0 : high / count };
+                    return {
+                        ...figure,
+                        id: figure.tagId,
+                        value: share,
+                        rated: count,
+                        high,
+                        share,
+                    };
                 })
                 .filter(
                     (point) =>
@@ -679,15 +698,6 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
         videos: median(points.map((point) => point.videos)),
         share: ((ratings[3] ?? 0) + (ratings[4] ?? 0)) / rated,
     };
-    const height = 300;
-    const pad = { left: 12, right: 12, top: 22, bottom: 22 };
-    const minLog = Math.log10(Math.min(...points.map((point) => point.videos)));
-    const maxLog = Math.log10(Math.max(...points.map((point) => point.videos)));
-    const x = (videos: number): number =>
-        pad.left +
-        (maxLog === minLog ? 0.5 : (Math.log10(videos) - minLog) / (maxLog - minLog)) *
-            (width - pad.left - pad.right);
-    const y = (share: number): number => pad.top + (1 - share) * (height - pad.top - pad.bottom);
     const counts = Object.fromEntries(
         (Object.keys(CORNERS) as Corner[]).map((key) => [
             key,
@@ -702,84 +712,71 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
             title="Taste quadrant"
             rule={`Each dot is one with ${INSIGHT_QUADRANT_MIN_VIDEOS}+ videos, ${INSIGHT_MIN_RATED}+ rated: across, how many videos (log scale); up, the share you rated 4–5★. The lines are the middle count and your own share, ${percent(split.share, 1)}. Favourites in red`}
         >
-            <div ref={ref} className={classes.plot}>
-                {width > 0 && (
-                    <svg width={width} height={height} role="img" aria-label="Taste quadrant">
+            <TagScatter
+                points={points}
+                height={300}
+                values={SHARES}
+                across={{ from: Math.min(...points.map((point) => point.videos)) }}
+                label="Taste quadrant"
+                describe={(point) =>
+                    `${point.name}: ${point.videos} videos, ${point.high} of ${point.rated} rated 4–5★`
+                }
+                active={hovered ?? picked}
+                dim={(point) =>
+                    corner !== null && cornerOf(point.videos, point.share, split) !== corner
+                }
+                onHover={(point) => setHovered(point?.id ?? null)}
+                onPick={(point) => setPicked(point.id)}
+                underlay={({ x, y, left, right, top, bottom }) => (
+                    <>
                         <line
                             x1={x(split.videos)}
                             x2={x(split.videos)}
-                            y1={pad.top}
-                            y2={height - pad.bottom}
+                            y1={top}
+                            y2={bottom}
                             className={classes.axis}
                         />
                         <line
-                            x1={pad.left}
-                            x2={width - pad.right}
+                            x1={left}
+                            x2={right}
                             y1={y(split.share)}
                             y2={y(split.share)}
                             className={classes.axis}
                         />
-                        <text x={pad.left} y={14} className={classes.cornerLabel}>
+                        <text x={left + 6} y={top + 12} className={classes.cornerLabel}>
                             Hidden gems
                         </text>
                         <text
-                            x={width - pad.right}
-                            y={14}
+                            x={right - 6}
+                            y={top + 12}
                             textAnchor="end"
                             className={classes.cornerLabel}
                         >
                             Core
                         </text>
-                        <text x={pad.left} y={height - 6} className={classes.cornerLabel}>
+                        <text x={left + 6} y={bottom - 6} className={classes.cornerLabel}>
                             Shrug
                         </text>
                         <text
-                            x={width - pad.right}
-                            y={height - 6}
+                            x={right - 6}
+                            y={bottom - 6}
                             textAnchor="end"
                             className={classes.cornerLabel}
                         >
                             Overstock
                         </text>
-                        {points.map((point) => {
-                            const lit =
-                                corner === null ||
-                                cornerOf(point.videos, point.share, split) === corner;
-
-                            return (
-                                <g
-                                    key={point.tagId}
-                                    className={classes.dot}
-                                    data-lit={lit}
-                                    data-picked={point.tagId === picked}
-                                    role="button"
-                                    tabIndex={0}
-                                    aria-label={`${point.name}: ${point.videos} videos, ${point.high} of ${point.rated} rated 4–5★`}
-                                    onClick={() => setPicked(point.tagId)}
-                                    onKeyDown={(event) => {
-                                        if (event.key === "Enter" || event.key === " ")
-                                            setPicked(point.tagId);
-                                    }}
-                                >
-                                    <circle
-                                        cx={x(point.videos)}
-                                        cy={y(point.share)}
-                                        r={12}
-                                        fill="transparent"
-                                    />
-                                    <circle
-                                        cx={x(point.videos)}
-                                        cy={y(point.share)}
-                                        r={point.favorite ? 6 : 4.5}
-                                        fill={point.favorite ? HUE.oxblood : HUE.brass}
-                                        className={classes.dotMark}
-                                    />
-                                </g>
-                            );
-                        })}
-                    </svg>
+                    </>
                 )}
-            </div>
+                callout={(point) => (
+                    <>
+                        <Text size="sm">{point.name}</Text>
+                        <Text size="xs" c="dimmed">
+                            {number(point.videos)} videos · {percent(point.high, point.rated)} at
+                            4–5★
+                        </Text>
+                    </>
+                )}
+            />
             <Text size="sm" mih={24} mt={4}>
                 {chosen ? (
                     <>

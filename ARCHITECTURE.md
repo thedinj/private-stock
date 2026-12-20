@@ -3870,7 +3870,9 @@ the first one a table of names with a count column.
   than pages (`/api/tags/browse/map`), the same pass the panel's counts already make and no
   strips, capped at `TAG_MAP_LIMIT` (3,000) with the most videos kept. While the map is the view,
   the panel's counts come from it and the page's rows are not asked for. Not yet measured on the
-  NAS; it costs what a page of rows does, less the strips.
+  NAS; it costs what a page of rows does, less the strips. It is drawn by `TagScatter`, as the
+  Insights taste quadrant is (§14i): one frame, axes and dot for both, each adding only its own
+  corners (2026-12-20).
 - **"Most videos", not "most items".** The count order ranks by videos, with photos only
   breaking a tie: a performer with forty photos and two videos is not who somebody browsing
   for something to watch is looking for. The counts shown stay split by kind.
@@ -12964,6 +12966,8 @@ that counts a set opens it, as on the wall.
   up by share at 4-5★. Split at the middle count and the person's own share, which names the
   corners hidden gems, core, overstock and shrug. A dot is tapped to be named rather than opened
   -- on a phone a tap is the only hover -- and a corner lists its performers, which open.
+  Drawn by `TagScatter`, the tag map's frame (§6 "The map"), so the two read alike: the same
+  log-videos axis with its powers of ten, the same rules and dots, a name over the dot on hover.
 - **Loved against disliked** (was "Rating fingerprints"): each performer with 5+ rated as one
   100% bar around a centre line -- 1-2★ left of it, 4-5★ right, 3★ straddling -- most rated first,
   each part opening those videos. It replaced a row of five histogram bars per performer, each
