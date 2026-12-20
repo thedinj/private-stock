@@ -15,11 +15,13 @@ import {
 import {
     advancedGroups,
     chipState,
+    countRange,
     cycleChip,
     facetMode,
     favoritesOn,
     normalizeTagLogic,
     setChip,
+    setCount,
     setFacetMode,
     cycleFavorites,
     cycleNone,
@@ -445,5 +447,66 @@ describe("the chips above the grid", () => {
                 (filter) => filter.label
             )
         ).toEqual(["With Son", "My favourite performers"]);
+    });
+});
+
+describe("how many of a facet", () => {
+    const names = { tag: () => undefined, root: () => undefined };
+    const labels = (current: LibraryView) =>
+        activeFilters(current, names).map((filter) => filter.label);
+    const COUNT = { match: "all", facet: "performer" } as const;
+
+    it("is a group of its own, requiring rather than offering an alternative", () => {
+        const two = setCount(view({ tags: [SON] }), "performer", 2, 2, kindOf);
+
+        expect(two.groups).toEqual([
+            { ...COUNT, rules: [{ t: "tagCount", kind: "performer", min: 2, max: 2 }] },
+        ]);
+        expect(two.tags).toEqual([SON]);
+        expect(facetMode(two, "performer")).toBe("all");
+        expect(countRange(two, "performer")).toEqual({ min: 2, max: 2 });
+        expect(normalizeTagLogic(two)).toEqual(two);
+        expect(labels(two)).toEqual(["With an unavailable tag", "2 performers"]);
+    });
+
+    it("is replaced in place and cleared by nulls", () => {
+        const both = setFavorites(setCount(view(), "performer", 1, 1, kindOf), "performer", "with");
+        const moved = setCount(both, "performer", 3, null, kindOf);
+
+        // The count keeps its place ahead of the ♥'s group in the address.
+        expect(moved.groups[0]?.rules).toEqual([{ t: "tagCount", kind: "performer", min: 3 }]);
+        expect(countRange(setCount(moved, "performer", null, null, kindOf), "performer")).toBe(
+            null
+        );
+        expect(favoritesState(setCount(moved, "performer", null, null, kindOf), "performer")).toBe(
+            "with"
+        );
+    });
+
+    it("and None are never on together", () => {
+        const nobody = setNone(view(), "performer", "with", kindOf);
+        const counted = setCount(nobody, "performer", 2, null, kindOf);
+
+        expect(noneState(counted, "performer")).toBe("off");
+        expect(countRange(counted, "performer")).toEqual({ min: 2, max: null });
+
+        const some = setNone(counted, "performer", "without", kindOf);
+
+        expect(countRange(some, "performer")).toBe(null);
+        expect(noneState(some, "performer")).toBe("without");
+    });
+
+    it("leaves other facets' counts alone", () => {
+        const both = setCount(setCount(view(), "performer", 1, 1, kindOf), "tag", 4, null, kindOf);
+
+        expect(countRange(both, "performer")).toEqual({ min: 1, max: 1 });
+        expect(countRange(both, "tag")).toEqual({ min: 4, max: null });
+        expect(labels(both)).toEqual(["1 performer", "4+ keywords"]);
+    });
+
+    it("survives the address", () => {
+        const counted = setCount(view(), "performer", 1, 2, kindOf);
+
+        expect(parseView(viewToParams(counted)).groups).toEqual(counted.groups);
     });
 });

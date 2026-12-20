@@ -648,6 +648,43 @@ const ruleSql = (
                                   JOIN "Tag" ut ON ut."id" = umt."tagId" AND ut."kind" = :${name}kind
                                  WHERE umt."mediaId" = m."id"
                                    AND (umt."userId" IS NULL OR umt."userId" = :userId))`;
+        case "tagCount": {
+            params[`${name}kind`] = rule.kind;
+
+            const min = rule.min ?? 0;
+            const count = `COUNT(DISTINCT cmt."tagId")`;
+            const assignments = `FROM "Tag" ct
+                                 JOIN "MediaTag" cmt ON cmt."tagId" = ct."id"
+                                WHERE ct."kind" = :${name}kind
+                                  AND (cmt."userId" IS NULL OR cmt."userId" = :userId)`;
+            params[`${name}min`] = min;
+            if (rule.max !== undefined) params[`${name}max`] = rule.max;
+
+            // BETWEEN so a correlated count is evaluated once, not once per end.
+            const inRange = (expression: string): string =>
+                rule.max === undefined
+                    ? `${expression} >= :${name}min`
+                    : `${expression} BETWEEN :${name}min AND :${name}max`;
+
+            /**
+             * Whole-set: the facet's assignments counted once, grouped, as `untagged` gathers
+             * them (and for the same reason). An item with no assignment has no group, so a range
+             * that admits nought is asked the other way round -- not among the out-of-range.
+             */
+            if (context.whole) {
+                if (min > 0) {
+                    return `m."id" IN (SELECT cmt."mediaId" ${assignments}
+                                        GROUP BY cmt."mediaId"
+                                       HAVING ${inRange(count)})`;
+                }
+
+                return `m."id" NOT IN (SELECT cmt."mediaId" ${assignments}
+                                        GROUP BY cmt."mediaId"
+                                       HAVING NOT (${inRange(count)}))`;
+            }
+
+            return inRange(`(SELECT ${count} ${assignments} AND cmt."mediaId" = m."id")`);
+        }
         case "favorite":
             return `${context.ratingAlias}."favorite" = 1`;
         case "unrated":

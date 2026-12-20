@@ -46,6 +46,23 @@ export const describeRating = (min: number | null, max: number | null): string =
           ? `${min}+ stars`
           : `${max} stars or fewer`;
 
+/**
+ * A facet's count in words (§14e "How many"): "1 performer", "2–3 keywords", "4+ sources",
+ * "2 performers or fewer". Both ends inclusive, as the rule's are.
+ */
+export const describeTagCount = (kind: string, min: number | null, max: number | null): string => {
+    const noun = (n: number): string =>
+        (n === 1 ? facetLabel(kind) : facetLabelPlural(kind)).toLowerCase();
+
+    if (min !== null && max !== null) {
+        return min === max ? `${min} ${noun(min)}` : `${min}–${max} ${noun(max)}`;
+    }
+
+    if (min !== null) return `${min}+ ${noun(2)}`;
+
+    return `${max ?? 0} ${noun(max ?? 0)} or fewer`;
+};
+
 /** What each date filter is called, at the front of its chip and on its row (§14e "Dates"). */
 const DATE_LABELS: Record<DateAxis, string> = {
     added: "Added",
@@ -155,6 +172,8 @@ export const describeRule = (rule: FilterRule, names: FilterNames): string => {
             return `my favourite ${facetLabelPlural(rule.kind).toLowerCase()}`;
         case "untagged":
             return `no ${facetLabel(rule.kind).toLowerCase()} yet`;
+        case "tagCount":
+            return describeTagCount(rule.kind, rule.min ?? null, rule.max ?? null);
         case "favorite":
             return "favourites";
         case "unrated":

@@ -302,6 +302,11 @@ const ruleHolds = (rule: FilterRule, model: Model, rated: Overlay, favUser: stri
             );
         case "untagged":
             return ![...model.tags].some((tagId) => kindOf[tagId] === rule.kind);
+        case "tagCount": {
+            const count = [...model.tags].filter((tagId) => kindOf[tagId] === rule.kind).length;
+
+            return count >= (rule.min ?? 0) && (rule.max === undefined || count <= rule.max);
+        }
         case "favorite":
             return rated.favorite;
         case "unrated":
@@ -549,6 +554,45 @@ const FILTERS: [string, () => Filter][] = [
     [
         "no genre tagged yet",
         () => ({ groups: [{ match: "all", rules: [{ t: "untagged", kind: "genre" }] }] }),
+    ],
+    // How many of a facet (§14e "How many"): a range that leaves nought out is asked of the
+    // facet's grouped assignments, one that admits it the other way round.
+    [
+        "exactly one genre",
+        () => ({
+            groups: [{ match: "all", rules: [{ t: "tagCount", kind: "genre", min: 1, max: 1 }] }],
+        }),
+    ],
+    [
+        "two genres or more",
+        () => ({ groups: [{ match: "all", rules: [{ t: "tagCount", kind: "genre", min: 2 }] }] }),
+    ],
+    [
+        "at most one genre, nought included",
+        () => ({ groups: [{ match: "all", rules: [{ t: "tagCount", kind: "genre", max: 1 }] }] }),
+    ],
+    [
+        "one keyword, somebody else's private one not counted",
+        () => ({
+            groups: [{ match: "all", rules: [{ t: "tagCount", kind: "tag", min: 1, max: 1 }] }],
+        }),
+    ],
+    [
+        "none of: exactly one genre",
+        () => ({
+            groups: [{ match: "none", rules: [{ t: "tagCount", kind: "genre", min: 1, max: 1 }] }],
+        }),
+    ],
+    [
+        "one genre or a favourite",
+        () => ({
+            groups: [
+                {
+                    match: "any",
+                    rules: [{ t: "tagCount", kind: "genre", min: 1, max: 1 }, { t: "favorite" }],
+                },
+            ],
+        }),
     ],
     [
         "a group measure beside a flat bound on the same measure",

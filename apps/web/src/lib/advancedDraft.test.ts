@@ -25,6 +25,34 @@ const KINDS: Record<string, string> = { son: "performer", daughter: "performer",
 const kindOf = (id: string) => KINDS[id];
 
 describe("rows and rules", () => {
+    it("keeps a count apart from its facet's row, and offers one per facet", () => {
+        const draft = groupsToDraft(
+            [
+                {
+                    match: "all",
+                    rules: [
+                        { t: "tag", id: "son" },
+                        { t: "tagCount", kind: "performer", min: 1, max: 1 },
+                    ],
+                },
+            ],
+            kindOf
+        );
+
+        expect(draft[0]?.rows.map((row) => row.subject)).toEqual([
+            { type: "facet", kind: "performer" },
+            { type: "tagCount", kind: "performer" },
+        ]);
+
+        const subject = { type: "tagCount", kind: "source" } as const;
+
+        expect(subjectFromKey(subjectKey(subject))).toEqual(subject);
+        expect(rowFor(subject, 1).rule).toEqual({ t: "tagCount", kind: "source", min: 2 });
+        expect(
+            subjectOptions("video")[0]?.items.some((item) => item.value === "tagCount:performer")
+        ).toBe(true);
+    });
+
     it("round-trips every kind of rule, folding a facet into one row", () => {
         const groups: FilterGroup[] = [
             {
@@ -46,6 +74,7 @@ describe("rows and rules", () => {
                     { t: "kind", value: "image" },
                     { t: "nameOrigin", value: "face" },
                     { t: "saved", from: "2026-03-02", to: "2026-03-02" },
+                    { t: "tagCount", kind: "performer", min: 2, max: 3 },
                 ],
             },
         ];

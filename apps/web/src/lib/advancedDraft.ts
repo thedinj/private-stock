@@ -7,7 +7,7 @@ import {
     type FilterRule,
 } from "@private-stock/core";
 
-import { facetLabel } from "./facetLabels";
+import { facetLabel, facetLabelPlural } from "./facetLabels";
 import { fileFilterGroups, type LibraryView } from "./libraryQuery";
 
 /**
@@ -26,6 +26,11 @@ import { fileFilterGroups, type LibraryView } from "./libraryQuery";
 /** What a row is about: a facet, a mark, a measure, or a library. */
 export type Subject =
     | { type: "facet"; kind: string }
+    /**
+     * How many of a facet (§14e "How many"). A subject of its own rather than a form of the facet
+     * row: that row's tags are alternatives to each other, and a count is not one of them.
+     */
+    | { type: "tagCount"; kind: string }
     | { type: "favorite" }
     | { type: "unrated" }
     | { type: "rating" }
@@ -91,6 +96,8 @@ export const rowFor = (subject: Subject, key: number): DraftRow => {
     switch (subject.type) {
         case "facet":
             return row;
+        case "tagCount":
+            return { ...row, rule: { t: "tagCount", kind: subject.kind, min: 2 } };
         case "favorite":
             return { ...row, rule: { t: "favorite" } };
         case "unrated":
@@ -154,6 +161,8 @@ const subjectOf = (rule: FilterRule, kindOf: (tagId: string) => string | undefin
         case "favTags":
         case "untagged":
             return { type: "facet", kind: rule.kind };
+        case "tagCount":
+            return { type: "tagCount", kind: rule.kind };
         case "measure":
             return { type: "measure", measure: rule.measure };
         default:
@@ -210,6 +219,8 @@ export const subjectLabel = (subject: Subject): string => {
     switch (subject.type) {
         case "facet":
             return facetLabel(subject.kind);
+        case "tagCount":
+            return `How many ${facetLabelPlural(subject.kind).toLowerCase()}`;
         case "favorite":
             return "Favourite";
         case "unrated":
@@ -246,8 +257,8 @@ const MEASURE_NAMES: Record<FilterMeasure, string> = {
 
 /** A subject as the picker's option value, and back. */
 export const subjectKey = (subject: Subject): string =>
-    subject.type === "facet"
-        ? `facet:${subject.kind}`
+    subject.type === "facet" || subject.type === "tagCount"
+        ? `${subject.type}:${subject.kind}`
         : subject.type === "measure"
           ? `measure:${subject.measure}`
           : subject.type;
@@ -256,6 +267,7 @@ export const subjectFromKey = (key: string): Subject => {
     const [type, detail] = key.split(":") as [string, string | undefined];
 
     if (type === "facet") return { type: "facet", kind: detail ?? "tag" };
+    if (type === "tagCount") return { type: "tagCount", kind: detail ?? "tag" };
     if (type === "measure") return { type: "measure", measure: detail as FilterMeasure };
 
     return { type } as Subject;
@@ -283,6 +295,7 @@ export const subjectOptions = (
             group: "People and tags",
             items: [
                 ...tagKinds.map((facet) => option({ type: "facet", kind: facet })),
+                ...tagKinds.map((facet) => option({ type: "tagCount", kind: facet })),
                 option({ type: "nameOrigin" }),
             ],
         },

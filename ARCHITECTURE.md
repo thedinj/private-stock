@@ -12334,6 +12334,25 @@ works for everything else is one level of groups behind a door.
       have no performer" is a scan of the whole filtered set (§20), once per facet per filter
       change. If one is wanted it should be one grouped pass for every facet, cached like
       `/api/media/count`.
+- **How many.** Under the ♥ and None, every facet section has a "How many" row (added
+  2026-12-20): 1 · 2 · 3 · 4+, with exact numbers one click away (`TagCountFilter`). It is a
+  `tagCount` rule — distinct tags of the facet the viewer can see, private assignments counted
+  for their owner alone — both ends inclusive like a rating, so "2" means two.
+    - **It is a third facet group, `match: "all"`.** A count is a requirement, so it cannot join
+      the "any of" group of alternatives, and it is not a "without". `normalizeTagLogic` lets a
+      facet's "all" group through only while it holds nothing but its count.
+    - **It and None are never on together.** "Nobody and two performers" is an empty grid, and
+      "somebody and two" says two twice; setting either clears the other, as Unrated clears a
+      minimum rating. The bands start at one for the same reason — nought is None, which can also
+      be an alternative ("♥ or nobody yet") where a count cannot. A typed "to 3" alone is one to
+      three; the Advanced editor's "How many performers" can still say nought.
+    - **Counted when the query runs, not stored.** A count column would be a second record of
+      the assignments, needing to be kept right by every tagging path. A whole-set statement
+      groups the facet's assignments once by item, from `idx_MediaTag_tagId`, as `untagged` reads
+      them (§20); a range that admits nought is asked the other way round — not among the
+      out-of-range — since an item with no assignment has no group. Pages and checks keep a
+      correlated count. Clips count their own `ClipTag`s, stills their video's tags, and neither
+      widens to the video under "Tags may be on the clip's video", as None does not.
 - **The Advanced editor** writes the groups no section owns: "or" across facets, "none of", and
   your marks and the file mixed into one condition (`AdvancedFilterModal.tsx`,
   `advancedDraft.ts`). Its first version was rebuilt after a review, and what changed is the

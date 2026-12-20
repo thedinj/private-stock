@@ -473,6 +473,10 @@ const RowValue: React.FC<RowValueProps> = ({ row, names, onChange, onPicked }) =
                     onPicked={onPicked}
                 />
             );
+        case "tagCount":
+            return rule?.t === "tagCount" ? (
+                <CountValue rule={rule} onChange={(next) => onChange(withRule(row, next))} />
+            ) : null;
         case "favorite":
             return (
                 <Text size="sm" c="dimmed">
@@ -758,6 +762,97 @@ const RatingValue: React.FC<{ rule: RatingRule; onChange: (rule: FilterRule) => 
             <Text size="sm" c="dimmed">
                 {ratingTier(stars)?.title}
             </Text>
+        </Group>
+    );
+};
+
+type CountRule = Extract<FilterRule, { t: "tagCount" }>;
+
+/**
+ * "At least / at most / exactly N" of a facet (§14e "How many"), as the rating row asks it --
+ * both ends inclusive. Nought is allowed here, unlike the panel: "at most nought" is a hand-made
+ * "none yet" and the editor should be able to show one it was given.
+ */
+const CountValue: React.FC<{ rule: CountRule; onChange: (rule: FilterRule) => void }> = ({
+    rule,
+    onChange,
+}) => {
+    const op =
+        rule.min !== undefined && rule.max !== undefined
+            ? rule.min === rule.max
+                ? "exactly"
+                : "between"
+            : rule.max !== undefined
+              ? "atMost"
+              : "atLeast";
+    const first = rule.min ?? rule.max ?? 1;
+
+    const make = (nextOp: string, low: number, high: number = low): FilterRule => {
+        const kind = rule.kind;
+
+        if (nextOp === "exactly") return { t: "tagCount", kind, min: low, max: low };
+        if (nextOp === "atMost") return { t: "tagCount", kind, max: low };
+        if (nextOp === "between") {
+            return { t: "tagCount", kind, min: low, max: Math.max(low, high) };
+        }
+
+        return { t: "tagCount", kind, min: low };
+    };
+
+    const count = (value: string | number): number | null =>
+        typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+
+    return (
+        <Group gap="xs" wrap="nowrap">
+            <Select
+                size="sm"
+                w={110}
+                data={[
+                    { value: "atLeast", label: "at least" },
+                    { value: "atMost", label: "at most" },
+                    { value: "exactly", label: "exactly" },
+                    { value: "between", label: "between" },
+                ]}
+                value={op}
+                onChange={(next) => next && onChange(make(next, first, rule.max ?? first + 1))}
+                allowDeselect={false}
+                aria-label="Count comparison"
+            />
+            <NumberInput
+                size="sm"
+                w={80}
+                min={0}
+                max={999}
+                allowDecimal={false}
+                value={first}
+                aria-label="How many"
+                onChange={(value) => {
+                    const n = count(value);
+
+                    if (n !== null) onChange(make(op, n, rule.max ?? n));
+                }}
+            />
+            {op === "between" && (
+                <>
+                    <Text size="sm" c="dimmed">
+                        and
+                    </Text>
+                    <NumberInput
+                        size="sm"
+                        w={80}
+                        min={0}
+                        max={999}
+                        allowDecimal={false}
+                        value={rule.max ?? first}
+                        aria-label="At most"
+                        onChange={(value) => {
+                            const n = count(value);
+
+                            if (n !== null) onChange(make(op, first, n));
+                        }}
+                    />
+                </>
+            )}
         </Group>
     );
 };

@@ -173,6 +173,32 @@ describe("the library's query, read by clips and stills", () => {
         );
     });
 
+    it("counts a clip's own tags of a facet and a still's video's", () => {
+        addMedia("a");
+        addMedia("b");
+        const mia = publicTag("Mia", "performer");
+        const zoe = publicTag("Zoe", "performer");
+        const two = newClip("b");
+        const one = newClip("b");
+        const none = newClip("b");
+        const stillOfTwo = newStill("a");
+        const stillOfNone = newStill("b");
+        clipTagRepo.assign({ clipId: two, tagId: mia });
+        clipTagRepo.assign({ clipId: two, tagId: zoe });
+        clipTagRepo.assign({ clipId: one, tagId: mia });
+        tagMedia("a", mia);
+        tagMedia("a", zoe);
+
+        const count = (min?: number, max?: number) =>
+            listed({
+                groups: [{ match: "all", rules: [{ t: "tagCount", kind: "performer", min, max }] }],
+            });
+
+        expect(count(2)).toEqual([two, stillOfTwo].sort());
+        expect(count(1, 1)).toEqual([one]);
+        expect(count(undefined, 0)).toEqual([none, stillOfNone].sort());
+    });
+
     it("rates clips and leaves stills out of a rating filter", () => {
         addMedia("a");
         const five = newClip("a");

@@ -54,6 +54,8 @@ interface KindSql {
     tagPick: (placeholder: string, orVideo: boolean) => string;
     /** No tag of this facet, the same way round. */
     untagged: (kindParam: string) => string;
+    /** How many distinct tags of this facet it carries, as an expression -- `tagCount`. */
+    tagCount: (kindParam: string) => string;
     /** Any of the viewer's favourite tags of a facet. */
     favTags: (kindParam: string) => string;
     rating: string | null;
@@ -87,6 +89,12 @@ const videoTagsAbsent = (mediaId: string, kindParam: string): string =>
                   WHERE umt."mediaId" = ${mediaId}
                     AND (umt."userId" IS NULL OR umt."userId" = :userId))`;
 
+const videoTagCount = (mediaId: string, kindParam: string): string =>
+    `(SELECT COUNT(DISTINCT cmt."tagId") FROM "MediaTag" cmt
+        JOIN "Tag" ct ON ct."id" = cmt."tagId" AND ct."kind" = :${kindParam}
+       WHERE cmt."mediaId" = ${mediaId}
+         AND (cmt."userId" IS NULL OR cmt."userId" = :userId))`;
+
 const CLIP: KindSql = {
     type: "clip",
     from: `"Clip" c JOIN "Media" m ON m."id" = c."mediaId"`,
@@ -100,6 +108,10 @@ const CLIP: KindSql = {
         `NOT EXISTS (SELECT 1 FROM "ClipTag" uct
                        JOIN "Tag" ut ON ut."id" = uct."tagId" AND ut."kind" = :${kindParam}
                       WHERE uct."clipId" = c."id")`,
+    tagCount: (kindParam) =>
+        `(SELECT COUNT(DISTINCT cct."tagId") FROM "ClipTag" cct
+            JOIN "Tag" ct ON ct."id" = cct."tagId" AND ct."kind" = :${kindParam}
+           WHERE cct."clipId" = c."id")`,
     favTags: (kindParam) => favoriteOn(`"ClipTag" fct`, "fct", kindParam, `fct."clipId" = c."id"`),
     rating: `c."rating"`,
     favorite: `c."favorite"`,
@@ -122,6 +134,7 @@ const CAPTURE: KindSql = {
     mediaId: `a."mediaId"`,
     tagPick: (placeholder) => anyTagSql([placeholder], `a."mediaId"`),
     untagged: (kindParam) => videoTagsAbsent(`a."mediaId"`, kindParam),
+    tagCount: (kindParam) => videoTagCount(`a."mediaId"`, kindParam),
     favTags: (kindParam) =>
         favoriteOn(
             `"MediaTag" fmt`,
@@ -226,6 +239,15 @@ class Builder {
                 return this.kind.favTags(this.bind(rule.kind));
             case "untagged":
                 return this.kind.untagged(this.bind(rule.kind));
+            case "tagCount": {
+                // Inclusive both ends, as the rule says; BETWEEN counts once.
+                const count = this.kind.tagCount(this.bind(rule.kind));
+                const min = `:${this.bind(rule.min ?? 0)}`;
+
+                return rule.max === undefined
+                    ? `${count} >= ${min}`
+                    : `${count} BETWEEN ${min} AND :${this.bind(rule.max)}`;
+            }
             case "favorite":
                 return this.kind.favorite === null ? NEVER : `${this.kind.favorite} = 1`;
             case "unrated":

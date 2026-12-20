@@ -25,6 +25,12 @@ import type { LibraryView } from "./libraryQuery";
  * Without, it is "has some performer", and shares the facet's `match: "none"` group with the
  * ♥'s without.
  *
+ * **How many** is the facet's count, a `tagCount` rule in a third group of its own, `match:
+ * "all"`: a requirement rather than an alternative, so it cannot share the "any of" group, and the
+ * opposite of nothing, so not the "none" one. It and None are never on together -- "nobody and two
+ * performers" is an empty grid and "somebody and two" says two twice -- so setting either clears
+ * the other, as Unrated clears a minimum rating.
+ *
  * Groups without a `facet` belong to the Advanced editor and nothing here touches them.
  *
  * Pure, so the transitions are tested directly rather than through a rendered panel.
@@ -47,6 +53,20 @@ export const facetGroup = (view: LibraryView, kind: string): FilterGroup | undef
 /** The facet's "without" group, if its ♥ or its None chip is set to without. */
 const excludedGroup = (view: LibraryView, kind: string): FilterGroup | undefined =>
     view.groups.find((group) => group.facet === kind && group.match === "none");
+
+/** The facet's "how many" group, if its count is set. */
+const countGroup = (view: LibraryView, kind: string): FilterGroup | undefined =>
+    view.groups.find((group) => group.facet === kind && group.match === "all");
+
+/** The facet's count range, both ends inclusive, or null when it is not set. */
+export const countRange = (
+    view: LibraryView,
+    kind: string
+): { min: number | null; max: number | null } | null => {
+    const rule = countGroup(view, kind)?.rules.find((r) => r.t === "tagCount");
+
+    return rule?.t === "tagCount" ? { min: rule.min ?? null, max: rule.max ?? null } : null;
+};
 
 const tagIdsOf = (group: FilterGroup | undefined): string[] =>
     group?.rules.flatMap((rule) => (rule.t === "tag" ? [rule.id] : [])) ?? [];
@@ -151,6 +171,40 @@ const withExcludedRules = (view: LibraryView, kind: string, rules: FilterRule[])
     };
 };
 
+/** The view with the facet's count group replaced -- or removed, given no range. */
+const withCount = (
+    view: LibraryView,
+    kind: string,
+    min: number | null,
+    max: number | null
+): LibraryView => {
+    const existing = countGroup(view, kind);
+
+    if (min === null && max === null) {
+        return { ...view, groups: view.groups.filter((group) => group !== existing) };
+    }
+
+    const next: FilterGroup = {
+        match: "all",
+        facet: kind,
+        rules: [
+            {
+                t: "tagCount",
+                kind,
+                ...(min !== null ? { min } : {}),
+                ...(max !== null ? { max } : {}),
+            },
+        ],
+    };
+
+    return {
+        ...view,
+        groups: existing
+            ? view.groups.map((group) => (group === existing ? next : group))
+            : [...view.groups, next],
+    };
+};
+
 /**
  * Puts the groups back into the shapes the mode is read from.
  *
@@ -158,8 +212,9 @@ const withExcludedRules = (view: LibraryView, kind: string, rules: FilterRule[])
  * - A facet group holding exactly one tag and nothing else becomes that tag in `tags`: one
  *   pick under "any of" is the same filter as under "all of", and leaving it in the group
  *   would keep the facet in a mode its control is no longer even offering.
- * - A facet group is `match: "any"`, or `match: "none"` holding only the ♥ and None rules.
- *   Anything else under a facet's name -- a hand-edited address -- is read as "any".
+ * - A facet group is `match: "any"`, `match: "none"` holding only the ♥ and None rules, or
+ *   `match: "all"` holding only its count. Anything else under a facet's name -- a hand-edited
+ *   address -- is read as "any".
  */
 export const normalizeTagLogic = (view: LibraryView): LibraryView => {
     let tags = view.tags;
@@ -184,8 +239,12 @@ export const normalizeTagLogic = (view: LibraryView): LibraryView => {
             (rule) => rule.t === "favTags" || rule.t === "untagged"
         );
 
+        const counted = group.rules.every((rule) => rule.t === "tagCount");
+
         groups.push(
-            group.match === "any" || (group.match === "none" && excludable)
+            group.match === "any" ||
+                (group.match === "none" && excludable) ||
+                (group.match === "all" && counted)
                 ? group
                 : { ...group, match: "any" }
         );
@@ -337,8 +396,10 @@ export const setNone = (
         (rule) => rule.t !== "untagged"
     );
 
-    // Out of both places first, as for the ♥.
+    // Out of both places first, as for the ♥ -- and a count goes once None is on either way.
     let next = withExcludedRules(withFacetRules(view, kind, rules), kind, excluded);
+
+    if (state !== "off") next = withCount(next, kind, null, null);
 
     if (state === "with") {
         // Not `setFacetMode`, which would fold a lone pick straight back into `tags`.
@@ -367,6 +428,23 @@ export const cycleNone = (
     const next: Record<ChipState, ChipState> = { off: "with", with: "without", without: "off" };
 
     return setNone(view, kind, next[noneState(view, kind)], kindOf);
+};
+
+/**
+ * Sets the facet's "how many", both ends inclusive; nulls for both clear it.
+ *
+ * Clears None, with or without: see the header.
+ */
+export const setCount = (
+    view: LibraryView,
+    kind: string,
+    min: number | null,
+    max: number | null,
+    kindOf: (tagId: string) => string | undefined
+): LibraryView => {
+    const cleared = min === null && max === null ? view : setNone(view, kind, "off", kindOf);
+
+    return { ...normalizeTagLogic(withCount(cleared, kind, min, max)), page: 0 };
 };
 
 /** The Advanced editor's groups: every group no facet section owns. */

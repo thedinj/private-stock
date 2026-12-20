@@ -53,12 +53,14 @@ import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import {
     advancedGroups,
     chipState,
+    countRange,
     cycleChip,
     facetMode,
     cycleFavorites,
     cycleNone,
     favoritesState,
     noneState,
+    setCount,
     setFacetMode,
     withPicks,
     type ChipState,
@@ -71,6 +73,7 @@ import { FacetModal } from "@/components/library/FacetModal";
 import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { ChoiceFilter } from "@/components/library/ChoiceFilter";
 import { RangeFilter } from "@/components/library/RangeFilter";
+import { TagCountFilter } from "@/components/library/TagCountFilter";
 import { DateFilter } from "@/components/library/DateFilter";
 import { TriChip } from "@/components/library/TriChip";
 import { AdvancedFilterModal } from "@/components/library/AdvancedFilterModal";
@@ -372,7 +375,8 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                     picks +
                     view.notTags.filter((tagId) => kindOf(tagId) === kind).length +
                     (favoritesState(view, kind) === "without" ? 1 : 0) +
-                    (noneState(view, kind) === "without" ? 1 : 0),
+                    (noneState(view, kind) === "without" ? 1 : 0) +
+                    (countRange(view, kind) !== null ? 1 : 0),
             };
         })
         // A section with a pick in it stays, chips or not: its heading's count is the only
@@ -858,6 +862,27 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                             or={isAlternative(section.lead, LEAD_NONE)}
                         />
                     </Group>
+
+                    {/* How many (§14e): a count of this facet, from one up -- nought is None,
+                        just above. Shares the one-row-open state with the file's rows. */}
+                    <TagCountFilter
+                        kind={section.kind}
+                        min={countRange(view, section.kind)?.min ?? null}
+                        max={countRange(view, section.kind)?.max ?? null}
+                        // "To 3" alone means one to three here: the row never asks for nought.
+                        onChange={(min, max) =>
+                            onChange(
+                                setCount(
+                                    view,
+                                    section.kind,
+                                    min ?? (max !== null ? 1 : null),
+                                    max,
+                                    kindOf
+                                )
+                            )
+                        }
+                        {...rowProps(`count:${section.kind}`)}
+                    />
 
                     {section.boxes.map(({ scope, facet }) => (
                         <Stack key={scope} gap={4}>

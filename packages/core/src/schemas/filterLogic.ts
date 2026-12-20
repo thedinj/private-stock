@@ -60,6 +60,16 @@ const ruleShapes = z.discriminatedUnion("t", [
     z.object({ t: z.literal("favTags"), kind: facetKind }),
     /** Carries no tag of this facet at all: "no performer tagged yet". */
     z.object({ t: z.literal("untagged"), kind: facetKind }),
+    /**
+     * How many distinct tags of this facet the item carries, both ends inclusive like `rating`:
+     * "1–2 performers". Counted when the query runs -- there is no stored count to drift.
+     */
+    z.object({
+        t: z.literal("tagCount"),
+        kind: facetKind,
+        min: z.number().int().min(0).max(999).optional(),
+        max: z.number().int().min(0).max(999).optional(),
+    }),
     z.object({ t: z.literal("favorite") }),
     z.object({ t: z.literal("unrated") }),
     z.object({
@@ -98,7 +108,7 @@ export const filterRuleSchema = ruleShapes.refine(
     (rule) =>
         rule.t === "saved"
             ? rule.from !== undefined || rule.to !== undefined
-            : (rule.t !== "rating" && rule.t !== "measure") ||
+            : (rule.t !== "rating" && rule.t !== "measure" && rule.t !== "tagCount") ||
               rule.min !== undefined ||
               rule.max !== undefined,
     { message: "A range needs at least one end" }
@@ -188,7 +198,9 @@ export const tagIdsInGroups = (groups: readonly FilterGroup[] | undefined): stri
  * the opposite: "none of: no performer" is "has a performer".
  */
 const groupFindsUntagged = (group: FilterGroup): boolean => {
-    const untagged = (rule: FilterRule): boolean => rule.t === "untagged";
+    // "At most none" is "untagged" said as a count -- a hand-edited address can say it.
+    const untagged = (rule: FilterRule): boolean =>
+        rule.t === "untagged" || (rule.t === "tagCount" && rule.max === 0);
 
     if (group.match === "all") return group.rules.some(untagged);
     if (group.match === "any") return group.rules.every(untagged);
