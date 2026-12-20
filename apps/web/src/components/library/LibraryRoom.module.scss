@@ -251,3 +251,192 @@
     align-items: flex-start;
     gap: 12px;
 }
+
+// The reels (§14, `HeroReels`): three films as strips of their own frames, drifting sideways.
+//
+// Desktop: the strips fill the band at a slight tilt and fade out to the left, where the copy
+// sits on bare ground -- words never sit over moving pictures. A phone: two strips, level, the
+// copy beneath them.
+.reels {
+    // Three strips and their gaps, plus what the tilt lifts the ends by (about 5% of the
+    // width), inside the band's height: at 480px that leaves the top strip whole.
+    --reel-h: clamp(76px, 7vw, 104px);
+
+    position: relative;
+    overflow: hidden;
+    background-color: var(--ps-ground);
+    height: min(480px, max(360px, 40vw));
+}
+
+.lanes {
+    position: absolute;
+    inset: 0 -6% 0 -6%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    transform: rotate(-3deg);
+    mask-image: linear-gradient(90deg, transparent 18%, #000 44%, #000 94%, transparent 100%);
+}
+
+.lane {
+    position: relative;
+    overflow: hidden;
+    padding: 10px 0;
+    background-color: var(--ps-well);
+    opacity: 0;
+    transition: opacity 0.9s ease;
+
+    &[data-ready] {
+        opacity: 1;
+    }
+
+    // The film's sprocket holes: quiet enough to be texture, not chrome.
+    &::before,
+    &::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: repeating-linear-gradient(
+            90deg,
+            rgba(244, 239, 232, 0.09) 0 9px,
+            transparent 9px 21px
+        );
+        pointer-events: none;
+    }
+
+    &::before {
+        top: 3px;
+    }
+
+    &::after {
+        bottom: 3px;
+    }
+}
+
+@keyframes reelLeft {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+
+    to {
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+
+@keyframes reelRight {
+    from {
+        transform: translate3d(-50%, 0, 0);
+    }
+
+    to {
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.strip {
+    display: flex;
+    width: max-content;
+    animation: reelLeft linear infinite;
+    will-change: transform;
+
+    &[data-reverse] {
+        animation-name: reelRight;
+    }
+
+    .lane:hover &,
+    .reels[data-paused] & {
+        animation-play-state: paused;
+    }
+}
+
+.frame {
+    display: block;
+    flex: none;
+    height: var(--reel-h);
+    // A margin, not the flex gap: the two copies must be exactly half the strip each.
+    margin-right: 4px;
+    border-radius: 3px;
+    background-repeat: no-repeat;
+    background-color: rgba(244, 239, 232, 0.04);
+    filter: brightness(0.8) saturate(0.88);
+    transition: filter 0.3s ease;
+
+    &:hover {
+        filter: none;
+    }
+
+    // The frame the viewer's still was taken from.
+    &[data-still] {
+        box-shadow: inset 0 -3px 0 var(--mantine-color-brass-4);
+    }
+}
+
+.reelsCopy {
+    position: absolute;
+    left: calc(var(--app-shell-padding) + var(--ps-safe-left));
+    bottom: clamp(24px, 3vw, 48px);
+    width: min(400px, 34%);
+}
+
+@keyframes reelsCopyIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+.reelsCopyInner {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: reelsCopyIn 0.35s ease both;
+}
+
+@media (max-width: 48em) {
+    .reels {
+        --reel-h: 84px;
+
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding-top: var(--app-shell-padding);
+    }
+
+    .lanes {
+        position: relative;
+        inset: auto;
+        transform: none;
+        mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
+    }
+
+    // Two films on a phone: a third pushes the first shelf off the screen.
+    .lane:nth-child(3) {
+        display: none;
+    }
+
+    .reelsCopy {
+        position: static;
+        width: auto;
+        padding: 0 calc(var(--app-shell-padding) + var(--ps-safe-right)) 8px
+            calc(var(--app-shell-padding) + var(--ps-safe-left));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .strip {
+        animation: none;
+    }
+
+    .lane {
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .reelsCopyInner {
+        animation: none;
+    }
+}

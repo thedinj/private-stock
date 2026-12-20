@@ -55,8 +55,9 @@ export const reads = {
     // The home page's shelves (`homeService`): a shuffled shelf's sample, and the rows behind
     // recently viewed.
     shuffledIds: mediaRepo.shuffledIds,
-    // The jumbotron's still.
+    // The jumbotron's still, and which of the films it might deal have frames to show (§14).
     drawCapture: artifactRepo.drawCapture,
+    spriteTracks: artifactRepo.spriteTracksFor,
     // The pour (§14j), dealt when asked for: its lenses' walks of a kind of tag in the room, of
     // what was tagged lately, and of the strangers among the faces.
     lovedColdTags: pourRepo.lovedColdTags,

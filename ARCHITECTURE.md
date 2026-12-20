@@ -10035,12 +10035,35 @@ nothing else set", which is not a state anything can navigate _to_. `mode` is `r
 gallery`, and its default depends on whether a root is named — so `/` and `/?root=abc` still
 cost no parameter, and every link to either is one spelling.
 
-**The jumbotron is one of your own stills** (owner, 2026-12-11), drawn at random each visit and
-held for it; Play opens its video at the still's moment. It shows the still at full size, since
+**Before the reels, the jumbotron was one of your own stills** (owner, 2026-12-11), drawn at
+random each visit and held for it; Play opens its video at the still's moment. It shows the still at full size, since
 the rendering beside it is a tile's width. Somebody with no still in this room gets a random video.
 It replaced the first item of the first shelf, which a room with a pour had not shown since the
 pour took its place. Drawn with the shelves in `/api/home`, so the page does not change shape to
 fit it: the shuffle reads only the owner's index entries, then tries items until one may be shown.
+
+**The jumbotron runs reels** (owner, 2026-12-20): three films as strips of their own frames,
+drifting sideways in alternate directions, the first the film a still of the viewer's was taken
+from, its frame underlined. Chosen from a round of eight mockups (a drifting wall of stills, a
+glow thrown by one still, a photomosaic, a hand of five, a corridor, a moving still, organising
+panes) for the balance the owner asked for between novelty and quality: it moves, and it costs
+less than any other moving idea there. A strip is the scrubber's sprite sheet (§9) and its track
+-- one image a film, no video decoder, nothing new for the worker to make -- sampled to 48 frames,
+moved by a compositor transform at about 26 px a second.
+
+One thing is still offered. The copy names one film -- the first, or the strip the pointer last
+rested on -- and Play takes it, at the still's moment for the first; a frame opens its film at
+that frame. Nothing changes by time: the strips move, the offer stays until somebody points
+elsewhere, so this is not the rotating hero the room has always refused. The copy sits to the left
+on bare ground and the strips fade out under it, so words never sit over moving pictures. A
+strip pauses under the pointer and when the band is scrolled out of sight; under reduced motion
+it holds still and scrolls by hand. On a phone two strips, level, the copy beneath.
+
+A film needs a scrubber track of twelve frames or more to be dealt: a short clip's three
+frames repeating are a stutter, not a film going past. The others come from the sample "Something
+else" draws on, eight ids held per visit, so asking which have tracks is eight probes of an
+index. **Until two films qualify** -- a library still being processed -- the jumbotron is what it
+was before, above.
 
 **The detail page pours first.** It is the film, its name, a rating and one way in; the facts,
 the provenance and the delete live in a drawer. (The tags and the note lived there too, and

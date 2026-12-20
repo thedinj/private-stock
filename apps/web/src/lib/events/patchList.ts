@@ -146,5 +146,15 @@ export const patchShelves = (
         changed = true;
     }
 
+    if (hero?.type === "reels" && hero.reels.some((reel) => reel.item.id === mediaId)) {
+        hero = {
+            ...hero,
+            reels: hero.reels.map((reel) =>
+                reel.item.id === mediaId ? { ...reel, item: { ...reel.item, ...patch } } : reel
+            ),
+        };
+        changed = true;
+    }
+
     return changed ? { ...home, hero, shelves } : home;
 };

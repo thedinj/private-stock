@@ -36,14 +36,27 @@ let shuffles: [number, number][] = [];
 let hydrated: string[][] = [];
 /** The stills the viewer has, for the jumbotron; a draw takes the kept one or the first. */
 let stills: string[] = [];
+/** The items with a scrubber track, and how many frames each indexes, for the reels. */
+let tracks: Record<string, number> = {};
+/** Frames for any item `tracks` does not name; null for none. */
+let otherTracks: number | null = null;
 
 vi.mock("@private-stock/db", () => {
     const mediaRepo = {
         drawCapture: (_scope: unknown, keptId: string | null) => {
             const id = keptId !== null && stills.includes(keptId) ? keptId : stills[0];
 
-            return id === undefined ? null : { id };
+            return id === undefined ? null : { id, mediaId: `film-${id}`, atMs: 9000, label: null };
         },
+        spriteTracks: (ids: string[]) =>
+            ids
+                .filter((id) => id in tracks || otherTracks !== null)
+                .map((id) => ({
+                    mediaId: id,
+                    relPath: `${id}/sprite.vtt`,
+                    generatedAt: null,
+                    tileCount: tracks[id] ?? otherTracks,
+                })),
         listByIds: (ids: string[]) => {
             hydrated.push(ids);
 
@@ -177,6 +190,8 @@ beforeEach(() => {
     hydrated = [];
     // A still, so the jumbotron shuffles and hydrates nothing the shelves' tests would count.
     stills = ["kept-still"];
+    tracks = {};
+    otherTracks = null;
     adminLayout = DEFAULT_HOME_LAYOUT;
 });
 
@@ -452,6 +467,55 @@ describe("the jumbotron", () => {
 
         expect(first?.type).toBe("item");
         expect(getHome(AUTH, 504).hero).toEqual(first);
+    });
+});
+
+describe("the reels", () => {
+    it("run the still's film first, at its moment, then two more with frames to show", () => {
+        stills = ["one"];
+        tracks = { "film-one": 80 };
+        otherTracks = 100;
+        withLayout([]);
+
+        const hero = getHome(AUTH, 601).hero;
+
+        expect(hero?.type).toBe("reels");
+        if (hero?.type !== "reels") return;
+        expect(hero.reels).toHaveLength(3);
+        expect(hero.reels[0]).toMatchObject({ item: { id: "film-one" }, atMs: 9000 });
+        expect(hero.reels[0].spriteVttUrl).toMatch(/^\/api\/art\/film-one\/spriteVtt\?v=/);
+        expect(hero.reels.slice(1).map((reel) => reel.atMs)).toEqual([null, null]);
+        // The same films for every refetch of the visit.
+        expect(getHome(AUTH, 601).hero).toEqual(hero);
+    });
+
+    it("leave out a film too short to run, and are the still until two can", () => {
+        stills = ["one"];
+        tracks = { "film-one": 4 };
+        otherTracks = 100;
+        withLayout([]);
+
+        const hero = getHome(AUTH, 602).hero;
+
+        expect(hero?.type === "reels" && hero.reels.map((reel) => reel.item.id)).not.toContain(
+            "film-one"
+        );
+
+        otherTracks = null;
+
+        expect(getHome(AUTH, 612).hero).toEqual({ type: "still", still: { artifactId: "one" } });
+    });
+
+    it("run without a still, from the shuffle alone", () => {
+        stills = [];
+        otherTracks = 100;
+        withLayout([]);
+
+        const hero = getHome(AUTH, 603).hero;
+
+        expect(hero?.type).toBe("reels");
+        if (hero?.type !== "reels") return;
+        expect(hero.reels.every((reel) => reel.atMs === null)).toBe(true);
     });
 });
 

@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/api/AuthProvider";
 import { MediaTile } from "@/components/MediaTile";
 import { PlaylistCard } from "@/components/playlist/PlaylistCard";
 import { PourCard, pollWhilePouring } from "@/components/library/PourCard";
+import { HeroReels } from "@/components/library/HeroReels";
 import { pictureAspect, shelfTiles } from "@/lib/arrangement";
 import { GRID_GAP } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
@@ -216,13 +217,13 @@ export const ShelfTiles: React.FC<{ items: MediaListItem[]; live?: boolean }> = 
 };
 
 /**
- * The jumbotron.
+ * The jumbotron while there are no reels to run (`HeroReels`): a library still being processed.
  *
  * One thing, offered: a still the viewer once took, which Play opens at its moment, or a random
  * video for somebody with none. Not a carousel: a rotating hero is a decision nobody asked to be
  * given repeatedly, and it makes the first thing you see depend on how long you took to look.
  */
-const Hero: React.FC<{ hero: HomeHero }> = ({ hero }) => {
+const Hero: React.FC<{ hero: Exclude<HomeHero, { type: "reels" }> }> = ({ hero }) => {
     const { mediaId, title, picture, atMs, eyebrow, line } =
         hero.type === "still"
             ? {
@@ -470,7 +471,11 @@ export const LibraryRoom: React.FC = () => {
 
     return (
         <Box>
-            {hero && <Hero hero={hero} />}
+            {hero?.type === "reels" ? (
+                <HeroReels reels={hero.reels} />
+            ) : (
+                hero && <Hero hero={hero} />
+            )}
 
             <Stack gap={40} mt={hero ? 40 : 0}>
                 {pour && <PourCard room={pour} />}

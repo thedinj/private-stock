@@ -470,3 +470,30 @@ export const capturesByIds = (ids: string[]): CaptureSummaryRow[] =>
                       AND a."kind" = 'capture' AND m."listable" = 1`
               )
               .all(JSON.stringify(ids)) as CaptureSummaryRow[]);
+
+export interface SpriteTrackRow {
+    mediaId: string;
+    relPath: string;
+    generatedAt: string | null;
+    /** Frames across the item's sheets, or null where a sheet did not record its count. */
+    tileCount: number | null;
+}
+
+/**
+ * Which of these items have a scrubber track, where, and how many frames it indexes (§9): the
+ * jumbotron's reels (§14), which draw a film's frames from it and so can only deal one that has
+ * enough of them. Probes of the `("mediaId", "kind", "ordinal")` constraint's index per id.
+ */
+export const spriteTracksFor = (mediaIds: string[]): SpriteTrackRow[] =>
+    mediaIds.length === 0
+        ? []
+        : (db
+              .prepare(
+                  `SELECT v."mediaId", v."relPath", v."generatedAt",
+                          (SELECT SUM(s."tileCount") FROM "Artifact" s
+                            WHERE s."mediaId" = v."mediaId" AND s."kind" = 'sprite') AS "tileCount"
+                     FROM "Artifact" v
+                    WHERE v."mediaId" IN (SELECT value FROM json_each(?))
+                      AND v."kind" = 'spriteVtt' AND v."ordinal" = 0`
+              )
+              .all(JSON.stringify(mediaIds)) as SpriteTrackRow[]);

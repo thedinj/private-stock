@@ -519,3 +519,40 @@ describe("setLabel", () => {
         expect(artifactRepo.findById(cover.id)?.label).toBeNull();
     });
 });
+
+describe("spriteTracksFor", () => {
+    it("names the items with a scrubber track, and counts the frames across their sheets", () => {
+        artifactRepo.upsert({ mediaId: MEDIA_A, kind: "spriteVtt", relPath: "art/a/sprite.vtt" });
+        artifactRepo.upsert({
+            mediaId: MEDIA_A,
+            kind: "sprite",
+            ordinal: 0,
+            relPath: "art/a/sprite-0.webp",
+            tileCount: 100,
+        });
+        artifactRepo.upsert({
+            mediaId: MEDIA_A,
+            kind: "sprite",
+            ordinal: 1,
+            relPath: "art/a/sprite-1.webp",
+            tileCount: 40,
+        });
+        // A sheet with no track is not a reel: there is nothing to cut its frames by.
+        artifactRepo.upsert({
+            mediaId: MEDIA_B,
+            kind: "sprite",
+            relPath: "art/b/sprite-0.webp",
+            tileCount: 100,
+        });
+
+        expect(artifactRepo.spriteTracksFor([MEDIA_A, MEDIA_B])).toEqual([
+            {
+                mediaId: MEDIA_A,
+                relPath: "art/a/sprite.vtt",
+                generatedAt: expect.any(String),
+                tileCount: 140,
+            },
+        ]);
+        expect(artifactRepo.spriteTracksFor([])).toEqual([]);
+    });
+});

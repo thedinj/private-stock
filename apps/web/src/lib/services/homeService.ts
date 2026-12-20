@@ -4,6 +4,7 @@ import {
     LOVED_NOT_LATELY_DAYS,
     SHELF_TILES,
     type BuiltinShelf,
+    type HeroReel,
     type HomeHero,
     type HomeLayout,
     type HomeResponse,
@@ -26,6 +27,7 @@ import {
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
+import { artifactUrl } from "./artService";
 import { toCapture } from "./frameService";
 import { inRoom, roomOf } from "./room";
 import { listMediaReads, listPage } from "./mediaService";
@@ -244,10 +246,95 @@ function* drawItem(auth: AuthContext, seed: number | undefined): ReadPlan<MediaL
     return (yield* listPage(rows.slice(0, 1), auth.userId))[0] ?? null;
 }
 
+/** How many films the reels run, and the fewest that make it reels rather than one picture. */
+const REELS = 3;
+const MIN_REELS = 2;
+
 /**
- * The jumbotron (§14): one of the viewer's own stills, else a random video. Drawn once a visit
- * (`seed`), so a refetch does not change the picture under somebody looking at it; a still
- * discarded meanwhile is drawn again, and a first still taken meanwhile replaces the video.
+ * The fewest frames a film needs to run as a reel. A clip of a few seconds indexes three or four,
+ * and a strip of three repeating is a stutter rather than a film going past.
+ */
+const MIN_REEL_FRAMES = 12;
+
+/** Drawn for the reels from the shuffle, more than needed: some will have no frames yet. */
+const REEL_CANDIDATES = 8;
+
+/**
+ * The films beside the still's, from the sample "Something else" draws on, as steady within a
+ * visit as the shelves are (`dealt`). Only ids: which have frames is asked each time, so a
+ * film whose sprite job finishes during the visit is not held out of it.
+ */
+function* reelCandidates(auth: AuthContext, seed: number | undefined): ReadPlan<string[]> {
+    const query = {
+        sort: "addedAt",
+        direction: "desc",
+        page: 0,
+        ...BUILTIN_QUERIES.random,
+        limit: SHELF_TILES,
+    } as MediaQuery;
+    const key = seed === undefined ? null : `hero:reels:${queryCacheKey(query, auth)}:${seed}`;
+    let ids = key === null ? undefined : dealt.peek(key);
+
+    if (ids === undefined) {
+        ids = draw(yield* sampleFor(query, auth), REEL_CANDIDATES);
+
+        if (key !== null) dealt.set(key, ids);
+    }
+
+    return ids;
+}
+
+/**
+ * The reels (§14): the film the viewer's still came from, then two more, each with enough frames
+ * to run. Null until two can be shown, and the jumbotron is then the still or a video as before.
+ */
+function* reelsReads(
+    auth: AuthContext,
+    seed: number | undefined,
+    still: { mediaId: string; atMs: number | null; label: string | null } | null
+): ReadPlan<HeroReel[] | null> {
+    const others = (yield* reelCandidates(auth, seed)).filter((id) => id !== still?.mediaId);
+    const candidates = still ? [still.mediaId, ...others] : others;
+    const tracks = new Map(
+        (yield* read("spriteTracks", candidates))
+            .filter((track) => (track.tileCount ?? 0) >= MIN_REEL_FRAMES)
+            .map((track) => [track.mediaId, track])
+    );
+    const chosen = candidates.filter((id) => tracks.has(id)).slice(0, REELS);
+
+    if (chosen.length < MIN_REELS) return null;
+
+    // `listByIds` applies the rules every draw does -- listable, accessible, not hidden.
+    const rows = yield* read("listByIds", chosen, auth.userId, auth.accessibleRootIds);
+    const items = new Map((yield* listPage(rows, auth.userId)).map((item) => [item.id, item]));
+    const reels = chosen.flatMap((id): HeroReel[] => {
+        const item = items.get(id);
+        const track = tracks.get(id);
+
+        // Only a video has a scrubber track, so a film here is a video.
+        if (!item || !track) return [];
+
+        const isStill = still?.mediaId === id;
+
+        return [
+            {
+                item,
+                spriteVttUrl: artifactUrl(id, "spriteVtt", track.relPath, track.generatedAt),
+                atMs: isStill ? still.atMs : null,
+                stillLabel: isStill ? still.label : null,
+            },
+        ];
+    });
+
+    return reels.length >= MIN_REELS ? reels : null;
+}
+
+/**
+ * The jumbotron (§14): three films as reels, the first the one a still of the viewer's was taken
+ * from. Until there are two with frames, one of the viewer's own stills, else a random video.
+ * Drawn once a visit (`seed`), so a refetch does not change the picture under somebody looking at
+ * it; a still discarded meanwhile is drawn again, and a first still taken meanwhile replaces the
+ * video.
  */
 function* heroReads(auth: AuthContext, seed: number | undefined): ReadPlan<HomeHero | null> {
     const key = seed === undefined ? null : `hero:still:${auth.userId}:${roomOf(auth)}:${seed}`;
@@ -258,11 +345,13 @@ function* heroReads(auth: AuthContext, seed: number | undefined): ReadPlan<HomeH
         kept?.[0] ?? null
     );
 
-    if (row) {
-        if (key !== null && kept?.[0] !== row.id) dealt.set(key, [row.id]);
+    if (row && key !== null && kept?.[0] !== row.id) dealt.set(key, [row.id]);
 
-        return { type: "still", still: toCapture(row, auth) };
-    }
+    const reels = yield* reelsReads(auth, seed, row);
+
+    if (reels) return { type: "reels", reels };
+
+    if (row) return { type: "still", still: toCapture(row, auth) };
 
     const item = yield* drawItem(auth, seed);
 

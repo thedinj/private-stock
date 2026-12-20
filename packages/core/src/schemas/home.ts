@@ -142,10 +142,27 @@ export const resolvedShelfSchema = z.object({
 export type ResolvedShelf = z.infer<typeof resolvedShelfSchema>;
 
 /**
- * The jumbotron (§14): one of the viewer's own stills, drawn at random each visit, or a random
- * video for somebody who has none in this room.
+ * One film on the jumbotron's reels (§14): its frames, read from its scrubber track, run past as
+ * a strip.
+ */
+export const heroReelSchema = z.object({
+    item: mediaListItemSchema,
+    /** The scrubber track (§9) the strip's frames are cut from, versioned. */
+    spriteVttUrl: z.string(),
+    /** Where the viewer's still was taken, on the reel dealt for it; null on the others. */
+    atMs: z.number().nullable(),
+    /** The still's own label, when it has one. */
+    stillLabel: z.string().nullable(),
+});
+export type HeroReel = z.infer<typeof heroReelSchema>;
+
+/**
+ * The jumbotron (§14): three films as moving reels of their own frames, the first the one the
+ * viewer's still came from. Until two films have frames to show -- a library still being
+ * processed -- one of the viewer's own stills, or a random video for somebody with none.
  */
 export const homeHeroSchema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("reels"), reels: z.array(heroReelSchema) }),
     z.object({ type: z.literal("still"), still: captureSchema }),
     z.object({ type: z.literal("item"), item: mediaListItemSchema }),
 ]);
