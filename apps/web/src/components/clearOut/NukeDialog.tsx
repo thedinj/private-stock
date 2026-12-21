@@ -34,9 +34,9 @@ import { useClearOutRun } from "./useClearOutRun";
 /**
  * Nuke a performer (§10j): a one-time verdict on everything they are alone in.
  *
- * Three columns. **Goes**: their solo items, seen or not. **Stays**: what you rated 3★ or more,
- * your favourites, and what you spared, unless the reach says otherwise. **Shared**: someone else
- * is in it, and it always stays. Clicking a tile moves it between Goes and Stays, for this send
+ * Three columns. **Goes**: their solo items, seen or not. **Stays**: what you rated 3★ or more
+ * and your favourites, unless the reach says otherwise, and what you cut clips from.
+ * **Shared**: someone else is in it, and it always stays. Clicking a tile moves it between Goes and Stays, for this send
  * only. The button is held down, because a nuke reaches items nobody has seen.
  *
  * Afterwards nothing marks the performer. Their tag, faces and whatever stayed are kept, and they
@@ -53,7 +53,6 @@ const HOLD_MS = 1200;
 const badge = (item: NukeItem): string | null => {
     if (item.shared) return "+1";
     if (item.favorite) return "♥";
-    if (item.spared) return "spared";
     if (item.hasClip) return "clips";
     if (item.rating) return `${item.rating}★`;
 
@@ -319,9 +318,9 @@ export const NukeDialog: React.FC<NukeDialogProps> = ({ tagId, onClose }) => {
                                 note={
                                     everythingSolo
                                         ? favouritesToo
-                                            ? "Spared, has clips, or someone else keeps"
-                                            : "Favourites, spared, has clips, or someone else keeps"
-                                        : "Rated 3★+, favourites, spared, has clips, or someone else keeps"
+                                            ? "Has clips, or someone else keeps"
+                                            : "Favourites, has clips, or someone else keeps"
+                                        : "Rated 3★+, favourites, has clips, or someone else keeps"
                                 }
                                 items={columns.stays}
                                 moved={moved}

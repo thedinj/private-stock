@@ -36,7 +36,6 @@ const performerRow = (id: string, over: Record<string, unknown> = {}) => ({
     shared: 0,
     othersKeep: 0,
     hasClip: 0,
-    spared: 0,
     coverPath: null,
     coverGeneratedAt: null,
     ...over,
@@ -51,8 +50,8 @@ vi.mock("@private-stock/db", () => ({
             goesBytes: pile.reduce((sum, item) => sum + item.bytes, 0),
             keptFavPerformer: 0,
             keptClips: 0,
+            keptKeywords: 0,
             keptOthers: 0,
-            spared: 0,
         }),
         pileGoesAfter: (
             _userId: string,
@@ -129,7 +128,7 @@ const auth = (scopes: AuthContext["scopes"] = ["admin", "delete"], userId = "u1"
     tokenEpoch: 1,
 });
 
-const SWITCHES = { favPerformer: true, clips: true };
+const SWITCHES = { favPerformer: true, clips: true, keywords: true };
 
 beforeEach(() => {
     sends = new Map();

@@ -57,13 +57,6 @@ CREATE TABLE "ClearOut" (
             "finishedAt" DATETIME
         );
 
-CREATE TABLE "ClearOutSpare" (
-            "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE,
-            "mediaId" TEXT NOT NULL REFERENCES "Media" ("id") ON DELETE CASCADE,
-            "sparedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY ("userId", "mediaId")
-        ) WITHOUT ROWID;
-
 CREATE TABLE "Clip" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "mediaId" TEXT NOT NULL,
@@ -1342,8 +1335,6 @@ CREATE INDEX "idx_Artifact_stale"
             ON "Artifact" ("kind", "generatorVersion") WHERE "source" = 'auto';
 
 CREATE INDEX "idx_ChangeLog_at" ON "ChangeLog" ("at");
-
-CREATE INDEX "idx_ClearOutSpare_mediaId" ON "ClearOutSpare" ("mediaId");
 
 CREATE INDEX "idx_ClipTag_batchId"
             ON "ClipTag" ("batchId") WHERE "batchId" IS NOT NULL;

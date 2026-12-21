@@ -131,7 +131,7 @@ export const queryKeys = {
          * of those already reaches `media.all()`.
          */
         clearOut: () => ["media", "clearOut"],
-        /** One page of the pile, by its address (sort, switches, spared only, offset). */
+        /** The piles' figures, by the switches the page has on. */
         clearOutPile: (params: string) => ["media", "clearOut", "pile", params],
         /** A performer's items as the nuke dialog lays them out. */
         nukePreview: (tagId: string) => ["media", "clearOut", "performer", tagId],

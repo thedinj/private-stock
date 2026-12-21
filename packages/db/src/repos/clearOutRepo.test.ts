@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initializeDatabase } from "../init.js";
 
 /**
- * Clearing out's reads (§10j): the pile, its switches and spares, and a performer's items for
- * the nuke.
+ * Clearing out's reads (§10j): the pile and its switches, the Library's filter over it, and a
+ * performer's items for the nuke.
  */
 
 let db: Database.Database;
@@ -23,8 +23,8 @@ const mediaRepo = await import("./mediaRepo.js");
 const { clearOutFilterOf, mediaQuerySchema } = await import("@private-stock/core");
 const { db: sharedDb } = await import("../db.js");
 
-const ON = { favPerformer: true, clips: true };
-const OFF = { favPerformer: false, clips: false };
+const ON = { favPerformer: true, clips: true, keywords: true };
+const OFF = { favPerformer: false, clips: false, keywords: false };
 const ROOTS = ["rw", "ro"];
 
 const item = (
@@ -62,13 +62,26 @@ const performer = (tagId: string, ...mediaIds: string[]): void => {
     }
 };
 
+/** A public keyword on the item, or one of `owner`'s private keywords on their own tagging. */
+const keyword = (mediaId: string, owner: string | null = null): void => {
+    const tagId = owner ? `k-${owner}` : "k-public";
+
+    db.prepare(
+        `INSERT OR IGNORE INTO "Tag" ("id", "kind", "name", "nameNorm", "domain", "ownerId", "updatedAt")
+         VALUES (?, 'tag', ?, ?, 'cellar', ?, CURRENT_TIMESTAMP)`
+    ).run(tagId, tagId, tagId, owner);
+    db.prepare(
+        `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "userId") VALUES (?, ?, ?, ?)`
+    ).run(`${tagId}-${mediaId}`, mediaId, tagId, owner);
+};
+
 const ids = (rows: { id: string }[]): string[] => rows.map((row) => row.id).sort();
 
 beforeEach(() => {
     db = sharedDb as unknown as Database.Database;
     initializeDatabase(db);
     db.exec(`
-        DELETE FROM "ClearOutSpare"; DELETE FROM "Clip"; DELETE FROM "UserTag";
+        DELETE FROM "Clip"; DELETE FROM "UserTag";
         DELETE FROM "MediaTag"; DELETE FROM "Tag"; DELETE FROM "UserMedia"; DELETE FROM "Media";
         DELETE FROM "MediaRoot"; DELETE FROM "User";
         INSERT INTO "User" ("id", "email", "displayName", "password", "updatedAt") VALUES
@@ -136,35 +149,20 @@ describe("the pile", () => {
         });
     });
 
-    it("never sends a spared item, and shows it in its place among what goes", () => {
-        rate("u1", item("big", { size: 300 }), 2);
-        rate("u1", item("mid", { size: 200 }), 2);
-        rate("u1", item("small", { size: 100 }), 2);
-        clearOutRepo.setSpared("u1", "mid", true);
+    it("keeps an item with a keyword, public or yours, unless the switch is off", () => {
+        rate("u1", item("public"), 2);
+        keyword("public");
+        rate("u1", item("mine"), 2);
+        keyword("mine", "u1");
+        rate("u1", item("theirs"), 2);
+        keyword("theirs", "u2");
 
-        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, null, 50))).toEqual([
-            "big",
-            "small",
-        ]);
-        const page = clearOutRepo.pilePage("u1", ROOTS, ON, {
-            sort: "size",
-            sparedOnly: false,
-            limit: 10,
-            offset: 0,
+        expect(clearOutRepo.pileSummary("u1", ROOTS, ON)).toMatchObject({
+            goes: 1,
+            keptKeywords: 2,
         });
-        expect(page.map((row) => [row.id, row.spared])).toEqual([
-            ["big", 0],
-            ["mid", 1],
-            ["small", 0],
-        ]);
-        expect(
-            clearOutRepo
-                .pilePage("u1", ROOTS, ON, { sort: "size", sparedOnly: true, limit: 10, offset: 0 })
-                .map((row) => row.id)
-        ).toEqual(["mid"]);
-
-        clearOutRepo.setSpared("u1", "mid", false);
-        expect(clearOutRepo.pileSummary("u1", ROOTS, ON).goes).toBe(3);
+        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, null, 50))).toEqual(["theirs"]);
+        expect(clearOutRepo.pileSummary("u1", ROOTS, { ...ON, keywords: false }).goes).toBe(3);
     });
 
     it("walks a send in id order after the cursor", () => {
@@ -198,14 +196,20 @@ describe("the Library's Clearing out filter (§10j)", () => {
             `INSERT INTO "Clip" ("id", "mediaId", "startMs", "endMs", "updatedAt")
              VALUES ('c1', 'clipped', 0, 1000, CURRENT_TIMESTAMP)`
         ).run();
-        rate("u1", item("spared"), 2);
-        clearOutRepo.setSpared("u1", "spared", true);
+        rate("u1", item("described"), 2);
+        keyword("described");
         rate("u1", item("kept"), 2);
         rate("u2", "kept", 5);
         rate("u1", item("locked", { root: "ro" }), 1);
         rate("u1", item("fine"), 3);
 
-        for (const switches of [ON, OFF, { ...ON, clips: false }, { ...OFF, clips: true }]) {
+        const settings = [true, false].flatMap((favPerformer) =>
+            [true, false].flatMap((clips) =>
+                [true, false].map((keywords) => ({ favPerformer, clips, keywords }))
+            )
+        );
+
+        for (const switches of settings) {
             const query = mediaQuerySchema.parse({
                 clearOut: clearOutFilterOf(switches),
                 limit: 100,
@@ -228,7 +232,7 @@ describe("the Library's Clearing out filter (§10j)", () => {
             );
 
         expect(shownWith(ON)).toEqual(["plain"]);
-        expect(shownWith(OFF)).toEqual(["clipped", "faved", "plain"]);
+        expect(shownWith(OFF)).toEqual(["clipped", "described", "faved", "plain"]);
     });
 });
 

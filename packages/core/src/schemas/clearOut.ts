@@ -20,42 +20,46 @@ export const clearOutSwitchesSchema = z.object({
     favPerformer: z.boolean(),
     /** It has clips, which reels are cut from (§14d). */
     clips: z.boolean(),
+    /** It has a keyword, public or yours: somebody thought it worth describing. */
+    keywords: z.boolean(),
 });
 export type ClearOutSwitches = z.infer<typeof clearOutSwitchesSchema>;
 
-export const DEFAULT_CLEAR_OUT_SWITCHES: ClearOutSwitches = { favPerformer: true, clips: true };
+export const DEFAULT_CLEAR_OUT_SWITCHES: ClearOutSwitches = {
+    favPerformer: true,
+    clips: true,
+    keywords: true,
+};
 
 /**
  * The Library's "Clearing out" filter (§10j): what a send of Thin or worse would take now, so
- * the pile can be looked over in the grid and the viewer first. One value per setting of the
- * switches; `thin` is both keeps on, and each "With" names the items a keep switched off lets
- * back in. Words rather than flags so a hand-edited address cannot half-set it.
+ * the pile can be looked over in the grid and the viewer first. `thin` is every keep on; each
+ * keep switched off follows it, in this order, so one setting has one spelling: `thin-clips`,
+ * `thin-favperformers-keywords`.
  */
-export const clearOutFilters = [
-    "thin",
-    "thinWithFavPerformers",
-    "thinWithClips",
-    "thinWithBoth",
-] as const;
-export const clearOutFilterSchema = z.enum(clearOutFilters);
+const KEEPS = [
+    ["favperformers", "favPerformer"],
+    ["clips", "clips"],
+    ["keywords", "keywords"],
+] as const satisfies readonly (readonly [string, keyof ClearOutSwitches])[];
+
+export const clearOutFilterSchema = z
+    .string()
+    .regex(new RegExp(`^thin${KEEPS.map(([word]) => `(-${word})?`).join("")}$`));
 export type ClearOutFilter = z.infer<typeof clearOutFilterSchema>;
 
 export const clearOutFilterOf = (switches: ClearOutSwitches): ClearOutFilter =>
-    switches.favPerformer
-        ? switches.clips
-            ? "thin"
-            : "thinWithClips"
-        : switches.clips
-          ? "thinWithFavPerformers"
-          : "thinWithBoth";
+    ["thin", ...KEEPS.filter(([, key]) => !switches[key]).map(([word]) => word)].join("-");
 
-export const clearOutSwitchesOf = (filter: ClearOutFilter): ClearOutSwitches => ({
-    favPerformer: filter === "thin" || filter === "thinWithClips",
-    clips: filter === "thin" || filter === "thinWithFavPerformers",
-});
+export const clearOutSwitchesOf = (filter: ClearOutFilter): ClearOutSwitches => {
+    const off = new Set(filter.split("-").slice(1));
 
-export const clearOutPileSorts = ["size", "performer", "resolution"] as const;
-export type ClearOutPileSort = (typeof clearOutPileSorts)[number];
+    return {
+        favPerformer: !off.has("favperformers"),
+        clips: !off.has("clips"),
+        keywords: !off.has("keywords"),
+    };
+};
 
 /** "1" or "0" in an address, a boolean everywhere else. */
 const flag = (fallback: boolean) =>
@@ -64,36 +68,13 @@ const flag = (fallback: boolean) =>
         .optional()
         .transform((value) => (value === undefined ? fallback : value === "1"));
 
-/** The pile's page, as its address spells it. */
+/** The pile's switches, as the page's address spells them. */
 export const clearOutPileQuerySchema = z.object({
-    sort: z.enum(clearOutPileSorts).default("size"),
-    /** Only what you spared, to look over and take back. */
-    spared: flag(false),
     favPerformer: flag(true),
     clips: flag(true),
-    offset: z.coerce.number().int().min(0).default(0),
-    limit: z.coerce.number().int().min(1).max(120).default(60),
+    keywords: flag(true),
 });
 export type ClearOutPileQuery = z.infer<typeof clearOutPileQuerySchema>;
-
-export const clearOutPileItemSchema = z.object({
-    id: z.string(),
-    title: z.string().nullable(),
-    relPath: z.string(),
-    kind: z.enum(["image", "video"]),
-    bytes: z.number(),
-    /** Your rating: 1 or 2, which is what put it here. */
-    rating: z.number(),
-    /** The shorter side, which is what resolution means here (§14e). */
-    shortSide: z.number().nullable(),
-    durationMs: z.number().nullable(),
-    /** The first performer on it, by name, for the caption. */
-    performer: z.string().nullable(),
-    coverUrl: z.string().nullable(),
-    /** You spared it: it stays where it is in the grid, dimmed, and is never sent. */
-    spared: z.boolean(),
-});
-export type ClearOutPileItem = z.infer<typeof clearOutPileItemSchema>;
 
 export const clearOutPileSummarySchema = z.object({
     /** What a send would take now, with these switches. */
@@ -102,27 +83,23 @@ export const clearOutPileSummarySchema = z.object({
     /** Kept back by each switch, whether it is on or not, so turning it off can be weighed. */
     keptFavPerformer: z.number(),
     keptClips: z.number(),
+    keptKeywords: z.number(),
     /** Kept because someone else rated it 3★+ or favourited it. Not a switch. */
     keptOthers: z.number(),
-    spared: z.number(),
 });
 export type ClearOutPileSummary = z.infer<typeof clearOutPileSummarySchema>;
 
+/**
+ * The page's figures (§10j). No items: the pile is looked over in the Library, through its
+ * `clearOut` filter, where the viewer and ratings are.
+ */
 export const clearOutPileResponseSchema = z.object({
-    items: z.array(clearOutPileItemSchema),
-    hasMore: z.boolean(),
     summary: clearOutPileSummarySchema,
     /** Unrated videos under 480: a pile for the tasting, never for the bin. */
     lowRes: z.object({ count: z.number(), bytes: z.number() }),
     retentionDays: z.number(),
 });
 export type ClearOutPileResponse = z.infer<typeof clearOutPileResponseSchema>;
-
-export const clearOutSpareInputSchema = z.object({
-    mediaId: z.string().min(1),
-    spared: z.boolean(),
-});
-export type ClearOutSpareInput = z.infer<typeof clearOutSpareInputSchema>;
 
 /** What a nuke reaches beyond its default. Both off each time the dialog opens. */
 export const nukeReachSchema = z.object({
@@ -150,7 +127,6 @@ export const nukeItemSchema = z.object({
     othersKeep: z.boolean(),
     /** You cut clips from it. Stays, as in the pile, unless moved to Goes by hand. */
     hasClip: z.boolean(),
-    spared: z.boolean(),
 });
 export type NukeItem = z.infer<typeof nukeItemSchema>;
 
@@ -169,7 +145,7 @@ export const clearOutStartInputSchema = z.discriminatedUnion("kind", [
         kind: z.literal("performer"),
         tagId: z.string().min(1),
         reach: nukeReachSchema,
-        /** Tiles moved by hand in the dialog. For this send only, never a spare. */
+        /** Tiles moved by hand in the dialog. For this send only. */
         moveToGoes: idList,
         moveToStays: idList,
     }),

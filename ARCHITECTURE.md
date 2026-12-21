@@ -7301,16 +7301,19 @@ in for a judgement counts:
   and 136 items had ever been opened). Even alive, neither says anything about whether an item
   is any good.
 
-### The page: a ladder of piles
+### The page: three cards
 
-The left column lists the piles, each with its weight in GB. The open pile shows its totals
-(to free, going, kept by a switch, spared), its switches and a grid of what goes, biggest first,
-in pages. The send bar at the bottom names the count and size. Chosen over a treemap by size
-and over a ledger grouped by performer in round one (2026-12-21).
+Each pile is a card with its weight in GB, its figures and its own actions, so a button sits with
+the pile it acts on. The ladder of round one (2026-12-21, chosen over a treemap by size and a
+ledger grouped by performer) first had a grid of what goes, with a send bar pinned to the foot
+of the page. Both went the same day: the grid repeated what the Library already does better
+(below), and the pinned bar sat apart from its pile, with unrelated cards in between. Thin or
+worse spans the top; the other two sit side by side beneath it, and on a phone all three stack.
 
-- **Thin or worse:** rated 2★ or lower by you, kept back by any switch that is on.
+- **Thin or worse:** rated 2★ or lower by you, kept back by any switch that is on. "Look them
+  over in the library" and "Send N to the bin…".
 - **Unrated, low resolution:** a pile that opens the tasting on that set (§14g), where judging
-  drains it. It cannot be sent anywhere. Rating an item Thin there moves it into the pile above.
+  drains it, or the Library with the same button as above. It cannot be sent anywhere. Rating an item Thin there moves it into the pile above.
 - **Nuke a performer…:** picks a performer and opens their dialog (below).
 
 **The switches**, each showing how many items it keeps. All are on by default, and a pile
@@ -7320,6 +7323,10 @@ remembers nothing between visits:
   weak item is still theirs. The owner turns it off when they mean it.
 - **It has clips.** A clip is raw material for reels (§14d), and deleting its item breaks
   every reel that uses its span.
+- **It has keywords** (added 2026-12-21): a public keyword, or one of your own private ones.
+  Somebody thought it worth describing, which is work a send would throw away. Another
+  person's private keyword does not count: you cannot see it, and the switch's count must
+  match what you can check. 80 of the 1,270 Thin items had one when it was added.
 - **Someone else rated it 3★ or more, or favourited it.** "Nobody would miss it" covers every
   account. This one cannot be turned off.
 
@@ -7328,20 +7335,21 @@ considered and dropped. A **tag picture's source**: the picture is a file of its
 the item's purge (§6 "A tag's picture"), so only the bin window hides it. A **chosen cover**:
 it belongs to the item and goes with it, so nothing outlives it to miss it.
 
-**Sparing.** Clicking a tile spares it. It stays where it is, dimmed and marked, and is never
-sent. Clicking again takes the spare back. "Spared by you" in the totals filters the grid to
-the spared items. A spare is per person and lasts (`ClearOutSpare`), so a Thin item somebody
-decided to keep is not offered again on the next visit. It does not bind the nuke, which shows
-spared items in Stays with their mark.
+**No sparing.** The first build let a tile be spared: dimmed in the grid, never sent, remembered
+per person in `ClearOutSpare`. It went with the grid (migration `20261221_200000`), because the
+Library pass already has the one way to keep an item that means something outside this page:
+rate it 3★, or favourite it. A spare was a second, private verdict that said less.
 
 **A quick pass in the Library.** "Look them over in the library" opens the Library on exactly
-what the send would take: a `clearOut` filter (`thin`, or `thinWith…` naming a keep switched
-off), shown as the chip "Clearing out · Thin or worse". The filter is the pile's own SQL
+what the send would take: a `clearOut` filter, shown as the chip "Clearing out · Thin or
+worse". It is spelled `thin` with every keep on, and each keep switched off is added in a fixed
+order (`thin-clips`, `thin-favperformers-keywords`), so one setting has one address and a
+fourth keep is one more word rather than twice the names. The filter is the pile's own SQL
 (`PILE_GOES_IDS` in `clearOutRepo`), reused by the Library's query rather than restated, so the
 pass and the send cannot disagree, and the viewer's next and previous walk the same set. It is
 the viewer's own pile, as a pour is theirs. Rating something 3★ during the pass takes it
-out. The pass opens on the All tab, because a photo rated Thin is in the pile too, in the
-pile's own order: biggest first, or lowest resolution. Clips and stills are never in the pile, so
+out. The pass opens on the All tab, because a photo rated Thin is in the pile too, biggest
+first. Clips and stills are never in the pile, so
 on their tabs the filter matches nothing.
 
 ### Nuke a performer
@@ -7364,8 +7372,7 @@ The dialog has three columns:
 - **Shared · stays:** someone else is in it. Shared items always stay, whoever the co-performer
   is. That is rare anyway: 11,424 of 13,207 items had exactly one performer.
 
-Clicking a tile moves it between Goes and Stays. That is a move for this dialog only, not a
-spare. The dialog is confirmed by holding the button, because a nuke reaches items nobody has
+Clicking a tile moves it between Goes and Stays, for this dialog only. The dialog is confirmed by holding the button, because a nuke reaches items nobody has
 seen. The switch "someone else rated it 3★+ or favourited it" applies here too and cannot be
 turned off.
 
@@ -7374,8 +7381,8 @@ turned off.
 §14 "Bulk selection" limits select-all to the page, because "the power is pointed at a Trash
 button". That rule is about a tile selection in the Library, where a filter can cover far more
 than anyone has looked at. A pile here is not a filter you happened to be on. It is a named rule
-built from your own verdicts, the page shows every item in it before it goes, and a send is
-recorded and restorable as one thing. So Clearing out sends the whole pile, and the Library
+built from your own verdicts, every item in it can be looked over in the Library first, and a
+send is recorded and restorable as one thing. So Clearing out sends the whole pile, and the Library
 keeps its rule.
 
 ### What a send is
@@ -7394,8 +7401,8 @@ hundreds of items, each with its merge and its own entry, which is far more than
 should hold open on the NAS. `POST /api/clear-out/runs` records the send and plans nothing.
 The page then asks `…/runs/<id>/batch` with a cursor until the server says it has reached the
 end, and "Stop after this batch" is honoured between requests. Each batch plans afresh from the
-send's stored parameters: the pile's switches, or the nuke's reach and the tiles moved by hand.
-So an item rated up, spared or favourited since the page loaded is judged as it is when its turn
+send's stored parameters: the pile's switches (a keep added since a send was stored reads as on), or the nuke's reach and the tiles moved by hand.
+So an item rated up or favourited since the page loaded is judged as it is when its turn
 comes. Items are taken in id order after the cursor, so one that refuses (a read-only library, an
 item already gone) is reported once and passed, never retried by every batch after it. Only the
 person who started a send can continue it. The dialog and the send decide a nuke with the same

@@ -81,7 +81,7 @@ describe("parseView", () => {
                 "search=rain&kind=video&sort=title&tags=a,b&favorite=1&unrated=1" +
                     "&watched=no&reviewedFor=p1&notReviewedFor=p2&playback=blocked&minRating=3&view=gallery&notTags=c&mentions=e&handle=lunacorvid&lookText=neon" +
                     "&addedFrom=2026-10-03&capturedFrom=2025-10-01&capturedTo=2025-10-15" +
-                    "&clearOut=thinWithClips" +
+                    "&clearOut=thin-clips" +
                     `&groups=${encodeURIComponent(
                         JSON.stringify([
                             { match: "any", rules: [{ t: "unrated" }, { t: "tag", id: "d" }] },
@@ -115,7 +115,7 @@ describe("parseView", () => {
             watched: "no",
             notSeenFor: null,
             pour: null,
-            clearOut: "thinWithClips",
+            clearOut: "thin-clips",
             reviewedFor: ["p1"],
             notReviewedFor: ["p2"],
             playback: "blocked",

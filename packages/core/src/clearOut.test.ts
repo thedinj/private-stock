@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { nukeDefault, nukeMovable, nukeVerdict, type NukeFacts } from "./clearOut.js";
-import { clearOutPileQuerySchema } from "./schemas/clearOut.js";
+import {
+    DEFAULT_CLEAR_OUT_SWITCHES,
+    clearOutFilterOf,
+    clearOutFilterSchema,
+    clearOutPileQuerySchema,
+    clearOutSwitchesOf,
+} from "./schemas/clearOut.js";
 
 const item = (over: Partial<NukeFacts> = {}): NukeFacts & { id: string } => ({
     id: "m1",
@@ -10,7 +16,6 @@ const item = (over: Partial<NukeFacts> = {}): NukeFacts & { id: string } => ({
     hasClip: false,
     rating: null,
     favorite: false,
-    spared: false,
     ...over,
 });
 
@@ -55,10 +60,6 @@ describe("a nuke's default (§10j)", () => {
     it("always keeps what someone else rated 3★+ or favourited", () => {
         expect(nukeDefault(item({ othersKeep: true }), ALL)).toBe("stays");
     });
-
-    it("keeps a spared item by default", () => {
-        expect(nukeDefault(item({ spared: true }), ALL)).toBe("stays");
-    });
 });
 
 describe("a tile moved by hand", () => {
@@ -68,7 +69,7 @@ describe("a tile moved by hand", () => {
         ).toBe("goes");
         expect(nukeVerdict(item(), DEFAULT, { ...none, toStays: new Set(["m1"]) })).toBe("stays");
         expect(
-            nukeVerdict(item({ spared: true }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })
+            nukeVerdict(item({ favorite: true }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })
         ).toBe("goes");
     });
 
@@ -84,15 +85,40 @@ describe("a tile moved by hand", () => {
     });
 });
 
+describe("the Library's Clearing out filter", () => {
+    it("spells each setting of the switches one way, and reads it back", () => {
+        const all = [true, false].flatMap((favPerformer) =>
+            [true, false].flatMap((clips) =>
+                [true, false].map((keywords) => ({ favPerformer, clips, keywords }))
+            )
+        );
+        const spelled = all.map(clearOutFilterOf);
+
+        expect(new Set(spelled).size).toBe(8);
+        expect(clearOutFilterOf(DEFAULT_CLEAR_OUT_SWITCHES)).toBe("thin");
+        expect(clearOutFilterOf({ favPerformer: false, clips: true, keywords: false })).toBe(
+            "thin-favperformers-keywords"
+        );
+
+        for (const [index, value] of spelled.entries()) {
+            expect(clearOutFilterSchema.safeParse(value).success).toBe(true);
+            expect(clearOutSwitchesOf(value)).toEqual(all[index]);
+        }
+    });
+
+    it("refuses a spelling out of order or unknown", () => {
+        expect(clearOutFilterSchema.safeParse("thin-clips-favperformers").success).toBe(false);
+        expect(clearOutFilterSchema.safeParse("thin-spares").success).toBe(false);
+        expect(clearOutFilterSchema.safeParse("thinWithClips").success).toBe(false);
+    });
+});
+
 describe("the pile's address", () => {
-    it("starts with both switches on, biggest first, and nothing spared shown alone", () => {
+    it("starts with both switches on", () => {
         expect(clearOutPileQuerySchema.parse({})).toEqual({
-            sort: "size",
-            spared: false,
             favPerformer: true,
             clips: true,
-            offset: 0,
-            limit: 60,
+            keywords: true,
         });
     });
 

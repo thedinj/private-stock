@@ -1,5 +1,6 @@
 import {
     AuthorizationError,
+    DEFAULT_CLEAR_OUT_SWITCHES,
     NotFoundError,
     nukeVerdict,
     type BulkActionFailure,
@@ -7,7 +8,6 @@ import {
     type ClearOutPileQuery,
     type ClearOutPileResponse,
     type ClearOutRestoreResponse,
-    type ClearOutSpareInput,
     type ClearOutStartInput,
     type ClearOutStartResponse,
     type ClearOutSwitches,
@@ -15,7 +15,7 @@ import {
     type NukePreviewResponse,
     type NukeReach,
 } from "@private-stock/core";
-import { clearOutRepo, mediaRepo, tagRepo, trashRepo } from "@private-stock/db";
+import { clearOutRepo, tagRepo, trashRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { coverUrl } from "./artService";
@@ -29,8 +29,8 @@ import { loadTrashSettings, trashMedia } from "./trashService";
  * Batches, as "Delete every identical copy" does (§10e): a pile runs to hundreds of items, each
  * going through `trashMedia` with its merge and its own entry, which is far more than one
  * request should hold open on the NAS. Every batch plans its items afresh from what the send was
- * asked to do, so an item rated up, spared or favourited since the page loaded is judged as it
- * is when its turn comes.
+ * asked to do, so an item rated up or favourited since the page loaded is judged as it is when
+ * its turn comes.
  */
 
 const BATCH = 50;
@@ -50,48 +50,15 @@ const requireClearer = (auth: AuthContext): void => {
     }
 };
 
+/** The page's figures (§10j): what a send would take now, and what each keep holds back. */
 export const getPile = (query: ClearOutPileQuery, auth: AuthContext): ClearOutPileResponse => {
     requireAdmin(auth);
 
-    const switches = { favPerformer: query.favPerformer, clips: query.clips };
-    const rows = clearOutRepo.pilePage(auth.userId, auth.accessibleRootIds, switches, {
-        sort: query.sort,
-        sparedOnly: query.spared,
-        // One more than the page, to say whether there is another.
-        limit: query.limit + 1,
-        offset: query.offset,
-    });
-
     return {
-        items: rows.slice(0, query.limit).map((row) => ({
-            id: row.id,
-            title: row.title,
-            relPath: row.relPath,
-            kind: row.kind,
-            bytes: row.bytes,
-            rating: row.rating,
-            shortSide: row.shortSide,
-            durationMs: row.durationMs,
-            performer: row.performer,
-            coverUrl: coverUrl(row.id, row.coverPath, row.coverGeneratedAt),
-            spared: row.spared === 1,
-        })),
-        hasMore: rows.length > query.limit,
-        summary: clearOutRepo.pileSummary(auth.userId, auth.accessibleRootIds, switches),
+        summary: clearOutRepo.pileSummary(auth.userId, auth.accessibleRootIds, query),
         lowRes: clearOutRepo.lowResUnrated(auth.userId, auth.accessibleRootIds),
         retentionDays: loadTrashSettings().retentionDays,
     };
-};
-
-export const setSpare = (input: ClearOutSpareInput, auth: AuthContext): void => {
-    requireAdmin(auth);
-
-    // What you cannot see, you cannot spare: the same answer as for a missing item.
-    if (!mediaRepo.findDetail(input.mediaId, auth.userId, auth.accessibleRootIds)) {
-        throw new NotFoundError("Media not found");
-    }
-
-    clearOutRepo.setSpared(auth.userId, input.mediaId, input.spared);
 };
 
 /** A public performer of this room, or not found: a nuke is about the shared vocabulary. */
@@ -119,7 +86,6 @@ const performerItems = (tagId: string, auth: AuthContext): NukeItem[] =>
         shared: row.shared === 1,
         othersKeep: row.othersKeep === 1,
         hasClip: row.hasClip === 1,
-        spared: row.spared === 1,
     }));
 
 export const getNukePreview = (tagId: string, auth: AuthContext): NukePreviewResponse => {
@@ -226,7 +192,12 @@ export const runBatch = async (
     let planned: { id: string; bytes: number }[];
 
     if (send.kind === "pile") {
-        const switches = JSON.parse(send.paramsJson) as ClearOutSwitches;
+        // A keep added since the send was stored (keywords, 2026-12-21) reads as on: the safe
+        // side, which only ever keeps more.
+        const switches: ClearOutSwitches = {
+            ...DEFAULT_CLEAR_OUT_SWITCHES,
+            ...(JSON.parse(send.paramsJson) as Partial<ClearOutSwitches>),
+        };
 
         planned = clearOutRepo.pileGoesAfter(
             auth.userId,

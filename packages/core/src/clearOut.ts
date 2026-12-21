@@ -5,8 +5,8 @@ import type { NukeItem, NukeReach } from "./schemas/clearOut.js";
  * that shows it and the send that does it cannot disagree.
  *
  * - **Shared:** someone else is in it. Always stays, whoever they are.
- * - **Stays:** someone else rated it 3★+ or favourited it (fixed); you spared it or cut clips
- *   from it, whatever the reach, as the pile keeps clips by default; it is your
+ * - **Stays:** someone else rated it 3★+ or favourited it (fixed); you cut clips from it,
+ *   whatever the reach, as the pile keeps clips by default; it is your
  *   favourite, unless "everything solo" and "favourites too" are both on; you rated it 3★+,
  *   unless "everything solo" is on.
  * - **Goes:** everything else that is theirs alone, seen or not.
@@ -16,10 +16,7 @@ import type { NukeItem, NukeReach } from "./schemas/clearOut.js";
  */
 export type NukeVerdict = "goes" | "stays" | "shared";
 
-export type NukeFacts = Pick<
-    NukeItem,
-    "shared" | "othersKeep" | "hasClip" | "rating" | "favorite" | "spared"
->;
+export type NukeFacts = Pick<NukeItem, "shared" | "othersKeep" | "hasClip" | "rating" | "favorite">;
 
 export interface NukeMoves {
     toGoes: ReadonlySet<string>;
@@ -31,7 +28,7 @@ export const nukeMovable = (item: NukeFacts): boolean => !item.shared && !item.o
 
 export const nukeDefault = (item: NukeFacts, reach: NukeReach): NukeVerdict => {
     if (item.shared) return "shared";
-    if (item.othersKeep || item.spared || item.hasClip) return "stays";
+    if (item.othersKeep || item.hasClip) return "stays";
     if (item.favorite && !(reach.everythingSolo && reach.favouritesToo)) return "stays";
     if ((item.rating ?? 0) >= 3 && !reach.everythingSolo) return "stays";
 

@@ -2701,19 +2701,6 @@ export function initializeDatabase(db: Database): void {
             "finishedAt" DATETIME
         );
 
-        -- An item somebody chose to keep out of Clearing out's piles (§10j). Per person, and
-        -- lasting, so a Thin item kept once is not offered again on the next visit. Present or
-        -- absent, like "ReviewMark".
-        CREATE TABLE IF NOT EXISTS "ClearOutSpare" (
-            "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE,
-            "mediaId" TEXT NOT NULL REFERENCES "Media" ("id") ON DELETE CASCADE,
-            "sparedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY ("userId", "mediaId")
-        ) WITHOUT ROWID;
-
-        -- The cascade from a purged item looks up by item.
-        CREATE INDEX IF NOT EXISTS "idx_ClearOutSpare_mediaId" ON "ClearOutSpare" ("mediaId");
-
         -- ─────────────────────────────────────────────────────────────────────────────
         -- Live updates (§13b)
         -- ─────────────────────────────────────────────────────────────────────────────

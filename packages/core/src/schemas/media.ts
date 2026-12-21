@@ -297,7 +297,7 @@ export const mediaQuerySchema = z.object({
     /**
      * Only what Clearing out would send now (§10j), by the pile's own definition, so a quick
      * pass over it in the grid and the viewer shows exactly what the send takes. The viewer's
-     * own pile, as a pour is theirs: it reads their ratings, spares and favourite performers.
+     * own pile, as a pour is theirs: it reads their ratings and favourite performers.
      */
     clearOut: clearOutFilterSchema.optional(),
     minRating: z.coerce.number().int().min(1).max(5).optional(),
