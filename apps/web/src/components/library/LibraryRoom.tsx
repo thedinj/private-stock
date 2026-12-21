@@ -358,6 +358,7 @@ export const LibraryRoom: React.FC = () => {
     useLiveUpdates({ autoApply: true });
 
     const queryClient = useQueryClient();
+    const domain = getActiveDomain();
     const [seed] = useState(() => {
         if (queryClient.getQueryData(queryKeys.home()) === undefined) {
             roomSeed = newRoomSeed();
@@ -436,7 +437,7 @@ export const LibraryRoom: React.FC = () => {
     return (
         <Box>
             {hero?.type === "wall" ? (
-                <HeroWall tiles={hero.tiles} />
+                <HeroWall key={domain} tiles={hero.tiles} domain={domain} />
             ) : hero?.type === "reels" ? (
                 <HeroReels reels={hero.reels} />
             ) : (

@@ -10085,6 +10085,14 @@ sight and stand still under reduced motion. On a phone, three columns in a 300px
 hidden columns' images are lazy and never fetched. **Until twelve pictures** can be drawn, the
 jumbotron is one still or video with its title and Play, as before.
 
+**One line of greeting on the wall** (owner, 2026-12-20): a remark in the corner, low on the foot
+scrim, a beat after the pictures, and quiet enough not to compete with them. It knows what is going
+on and plays dumb: never a film, a person or a tag, so a glance over a shoulder learns nothing. A
+voice a room -- the Parlour warm and daft, the Game Room ribbing the player, the Cellar coy, bolder
+but always deniable. All it knows is the clock and the day: no name, no memory of the last visit
+(both offered, both turned down). Lines for the moment are likelier than lines for any time.
+Drawn once a mount, in the browser; the lines are `greetings.ts`, edited by hand.
+
 **The detail page pours first.** It is the film, its name, a rating and one way in; the facts,
 the provenance and the delete live in a drawer. (The tags and the note lived there too, and
 moved to the page — see the viewer's tiers below.) Provenance is `MediaStage` read per

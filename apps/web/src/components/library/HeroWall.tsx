@@ -4,19 +4,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Box, VisuallyHidden } from "@mantine/core";
 
-import type { HeroTile } from "@private-stock/core";
+import type { DomainKind, HeroTile } from "@private-stock/core";
 
 import { pictureAspect } from "@/lib/arrangement";
 import { rememberReturn } from "@/lib/returnTo";
 
+import { pickGreeting } from "./greetings";
 import classes from "./LibraryRoom.module.scss";
 
 /**
  * The jumbotron's wall (§14).
  *
  * The viewer's stills, topped up with covers, drifting down in tilted columns at their own
- * speeds across the whole band, each picture at its own shape. No words over it: the wall is
- * the welcome. Pointing at a column stops it and names the film under the pointer; a picture
+ * speeds across the whole band, each picture at its own shape. The only words are a quiet
+ * greeting in the corner (`greetings.ts`), drawn once when the wall appears. Pointing at a column stops it and names the film under the pointer; a picture
  * opens its film at that still. Nothing swaps: the pictures are dealt once a visit, and only
  * move.
  */
@@ -79,7 +80,12 @@ const reveal = (image: HTMLImageElement | null) => {
     if (image?.complete && image.naturalWidth > 0) image.dataset.loaded = "";
 };
 
-export const HeroWall: React.FC<{ tiles: HeroTile[] }> = ({ tiles }) => {
+export const HeroWall: React.FC<{ tiles: HeroTile[]; domain: DomainKind }> = ({
+    tiles,
+    domain,
+}) => {
+    // Once a mount, which the room keys by its domain: it does not change while being read.
+    const [greeting] = useState(() => pickGreeting(domain, new Date()));
     const [onScreen, setOnScreen] = useState(true);
     const box = useRef<HTMLDivElement>(null);
     const columns = useMemo(() => buildColumns(tiles), [tiles]);
@@ -150,6 +156,8 @@ export const HeroWall: React.FC<{ tiles: HeroTile[] }> = ({ tiles }) => {
 
                 <div className={classes.wallScrim} />
             </div>
+
+            <p className={classes.wallGreeting}>{greeting}</p>
         </Box>
     );
 };
