@@ -188,12 +188,16 @@ describe("a performer's items for the nuke", () => {
         performer("p2", "duo");
         rate("u1", "solo", 2);
         rate("u2", "kept", 5);
+        db.prepare(
+            `INSERT INTO "Clip" ("id", "mediaId", "startMs", "endMs", "updatedAt")
+             VALUES ('c1', 'kept', 0, 1000, CURRENT_TIMESTAMP)`
+        ).run();
 
         const rows = Object.fromEntries(
             clearOutRepo.performerItems("p1", "u1", ROOTS).map((row) => [row.id, row])
         );
-        expect(rows.solo).toMatchObject({ shared: 0, seen: 1, othersKeep: 0 });
+        expect(rows.solo).toMatchObject({ shared: 0, seen: 1, othersKeep: 0, hasClip: 0 });
         expect(rows.duo).toMatchObject({ shared: 1, seen: 0 });
-        expect(rows.kept).toMatchObject({ othersKeep: 1 });
+        expect(rows.kept).toMatchObject({ othersKeep: 1, hasClip: 1 });
     });
 });

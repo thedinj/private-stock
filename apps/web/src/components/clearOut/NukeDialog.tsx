@@ -54,6 +54,7 @@ const badge = (item: NukeItem): string | null => {
     if (item.shared) return "+1";
     if (item.favorite) return "♥";
     if (item.spared) return "spared";
+    if (item.hasClip) return "clips";
     if (item.rating) return `${item.rating}★`;
 
     return null;
@@ -318,9 +319,9 @@ export const NukeDialog: React.FC<NukeDialogProps> = ({ tagId, onClose }) => {
                                 note={
                                     everythingSolo
                                         ? favouritesToo
-                                            ? "What you spared, or someone else keeps"
-                                            : "Favourites, what you spared, or someone else keeps"
-                                        : "Rated 3★+, favourites, spared, or someone else keeps"
+                                            ? "Spared, has clips, or someone else keeps"
+                                            : "Favourites, spared, has clips, or someone else keeps"
+                                        : "Rated 3★+, favourites, spared, has clips, or someone else keeps"
                                 }
                                 items={columns.stays}
                                 moved={moved}

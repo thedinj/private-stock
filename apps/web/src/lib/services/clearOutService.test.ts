@@ -35,6 +35,7 @@ const performerRow = (id: string, over: Record<string, unknown> = {}) => ({
     seen: 0,
     shared: 0,
     othersKeep: 0,
+    hasClip: 0,
     spared: 0,
     coverPath: null,
     coverGeneratedAt: null,

@@ -7347,7 +7347,10 @@ The dialog has three columns:
   low-average performer had 69 items, 6 of them rated.
 - **Stays:** what you rated 3★ or more, and favourite items. **"Everything solo"** moves the 3★+
   items to Goes. **"Favourites too"**, offered only under it, moves favourites as well. Both are
-  off each time the dialog opens.
+  off each time the dialog opens. Items you cut clips from stay whatever the reach, as the pile
+  keeps them by default: clips are the one thing in the library you made yourself, and a nuke
+  that ignored them was the one place the two workflows disagreed. One can still be moved to
+  Goes by hand.
 - **Shared · stays:** someone else is in it. Shared items always stay, whoever the co-performer
   is. That is rare anyway: 11,424 of 13,207 items had exactly one performer.
 

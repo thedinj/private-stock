@@ -7,6 +7,7 @@ const item = (over: Partial<NukeFacts> = {}): NukeFacts & { id: string } => ({
     id: "m1",
     shared: false,
     othersKeep: false,
+    hasClip: false,
     rating: null,
     favorite: false,
     spared: false,
@@ -30,6 +31,15 @@ describe("a nuke's default (§10j)", () => {
     it("keeps what you rated 3★ or more unless everything solo is chosen", () => {
         expect(nukeDefault(item({ rating: 3 }), DEFAULT)).toBe("stays");
         expect(nukeDefault(item({ rating: 5 }), SOLO)).toBe("goes");
+    });
+
+    it("keeps what you cut clips from, whatever the reach, as the pile does", () => {
+        expect(nukeDefault(item({ hasClip: true }), DEFAULT)).toBe("stays");
+        expect(nukeDefault(item({ hasClip: true, rating: 1 }), ALL)).toBe("stays");
+        expect(nukeMovable(item({ hasClip: true }))).toBe(true);
+        expect(
+            nukeVerdict(item({ hasClip: true }), ALL, { ...none, toGoes: new Set(["m1"]) })
+        ).toBe("goes");
     });
 
     it("keeps favourites unless both reaches are chosen", () => {

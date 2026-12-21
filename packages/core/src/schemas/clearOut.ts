@@ -119,6 +119,8 @@ export const nukeItemSchema = z.object({
     shared: z.boolean(),
     /** Someone else rated it 3★+ or favourited it. Always stays. */
     othersKeep: z.boolean(),
+    /** You cut clips from it. Stays, as in the pile, unless moved to Goes by hand. */
+    hasClip: z.boolean(),
     spared: z.boolean(),
 });
 export type NukeItem = z.infer<typeof nukeItemSchema>;

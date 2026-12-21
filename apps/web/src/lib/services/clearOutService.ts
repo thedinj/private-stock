@@ -118,6 +118,7 @@ const performerItems = (tagId: string, auth: AuthContext): NukeItem[] =>
         seen: row.seen === 1,
         shared: row.shared === 1,
         othersKeep: row.othersKeep === 1,
+        hasClip: row.hasClip === 1,
         spared: row.spared === 1,
     }));
 

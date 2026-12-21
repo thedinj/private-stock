@@ -31,6 +31,9 @@ const OTHERS_KEEP = `EXISTS (SELECT 1 FROM "UserMedia" o
                     WHERE o."mediaId" = m."id" AND o."userId" <> @userId
                       AND (o."rating" >= 3 OR o."favorite" = 1))`;
 
+/** You cut clips from it: the one thing in the library you made yourself. */
+const HAS_CLIP = `EXISTS (SELECT 1 FROM "Clip" c WHERE c."mediaId" = m."id")`;
+
 const SPARED = `EXISTS (SELECT 1 FROM "ClearOutSpare" s
                  WHERE s."userId" = @userId AND s."mediaId" = m."id")`;
 
@@ -50,7 +53,7 @@ const PILE_BASE = `
                          JOIN "UserTag" ut ON ut."tagId" = mt."tagId" AND ut."userId" = @userId
                                           AND ut."favorite" = 1
                         WHERE mt."mediaId" = m."id" AND mt."userId" IS NULL) AS "favPerf",
-               EXISTS (SELECT 1 FROM "Clip" c WHERE c."mediaId" = m."id") AS "hasClip",
+               ${HAS_CLIP} AS "hasClip",
                ${OTHERS_KEEP} AS "others",
                ${SPARED} AS "spared"
           FROM "UserMedia" um
@@ -210,6 +213,7 @@ export interface NukeItemRow {
     seen: number;
     shared: number;
     othersKeep: number;
+    hasClip: number;
     spared: number;
     coverPath: string | null;
     coverGeneratedAt: string | null;
@@ -231,6 +235,7 @@ export const performerItems = (tagId: string, userId: string, rootIds: string[])
                              WHERE other."mediaId" = m."id" AND other."userId" IS NULL
                                AND other."tagId" <> mt."tagId") AS "shared",
                     ${OTHERS_KEEP} AS "othersKeep",
+                    ${HAS_CLIP} AS "hasClip",
                     ${SPARED} AS "spared",
                     ${COVER_COLUMNS}
                FROM "MediaTag" mt
