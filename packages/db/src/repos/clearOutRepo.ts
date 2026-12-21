@@ -183,7 +183,10 @@ export const pileGoesAfter = (
  * Unrated videos under 480 on the short side: the pile for the tasting (§10j). Every library of
  * the room, writable or not, because judging changes nothing on disk.
  */
-export const lowResUnrated = (userId: string, rootIds: string[]): { count: number; bytes: number } =>
+export const lowResUnrated = (
+    userId: string,
+    rootIds: string[]
+): { count: number; bytes: number } =>
     db
         .prepare(
             `SELECT count(*) AS "count", coalesce(sum(m."listSize"), 0) AS "bytes"

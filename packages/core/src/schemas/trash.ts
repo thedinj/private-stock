@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { clearOutLineSchema } from "./clearOut.js";
+
 /**
  * The recycle bin contract (§10).
  *
@@ -40,6 +42,8 @@ export const trashListResponseSchema = z.object({
      * still in the libraries, at their own paths, until purged.
      */
     heldBytes: z.number(),
+    /** Clearing out sends with items still in the bin, each restorable whole (§10j). */
+    clearOuts: z.array(clearOutLineSchema),
 });
 export type TrashListResponse = z.infer<typeof trashListResponseSchema>;
 

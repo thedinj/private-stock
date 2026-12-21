@@ -11,7 +11,14 @@ import {
     type TrashListResponse,
     type TrashSettings,
 } from "@private-stock/core";
-import { changeLogRepo, db, mediaRepo, settingRepo, trashRepo } from "@private-stock/db";
+import {
+    changeLogRepo,
+    clearOutRepo,
+    db,
+    mediaRepo,
+    settingRepo,
+    trashRepo,
+} from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { whenNotBusy } from "../whenNotBusy";
@@ -91,7 +98,11 @@ export interface TrashResult {
  * is copied, so there is no space to check and no job to wait for -- except for an identical
  * copy, whose outright delete is a job (§10e).
  */
-export const trashMedia = async (mediaId: string, auth: AuthContext): Promise<TrashResult> => {
+export const trashMedia = async (
+    mediaId: string,
+    auth: AuthContext,
+    options: { clearOutId?: string } = {}
+): Promise<TrashResult> => {
     if (!auth.scopes.includes("delete")) {
         throw new AuthorizationError("You do not have permission to delete files");
     }
@@ -154,6 +165,7 @@ export const trashMedia = async (mediaId: string, auth: AuthContext): Promise<Tr
                     deletedById: auth.userId,
                     retentionDays,
                     twinFileId,
+                    clearOutId: options.clearOutId ?? null,
                 });
 
                 if (twinFileId) {
@@ -282,5 +294,7 @@ export const listTrash = (auth: AuthContext, limit: number, offset: number): Tra
         entries,
         total: trashRepo.countPending(auth.accessibleRootIds),
         heldBytes: trashRepo.heldBytes(auth.accessibleRootIds),
+        // Each Clearing out send with items still here, as one line to restore whole (§10j).
+        clearOuts: clearOutRepo.listOpen(auth.accessibleRootIds),
     };
 };

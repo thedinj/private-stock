@@ -53,13 +53,13 @@ describe("a nuke's default (§10j)", () => {
 
 describe("a tile moved by hand", () => {
     it("overrides the default either way", () => {
-        expect(nukeVerdict(item({ rating: 4 }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })).toBe(
-            "goes"
-        );
+        expect(
+            nukeVerdict(item({ rating: 4 }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })
+        ).toBe("goes");
         expect(nukeVerdict(item(), DEFAULT, { ...none, toStays: new Set(["m1"]) })).toBe("stays");
-        expect(nukeVerdict(item({ spared: true }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })).toBe(
-            "goes"
-        );
+        expect(
+            nukeVerdict(item({ spared: true }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })
+        ).toBe("goes");
     });
 
     it("cannot move what is fixed", () => {

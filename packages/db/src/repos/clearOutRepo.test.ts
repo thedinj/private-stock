@@ -52,9 +52,11 @@ const performer = (tagId: string, ...mediaIds: string[]): void => {
     ).run(tagId, tagId, tagId);
 
     for (const mediaId of mediaIds) {
-        db.prepare(
-            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId") VALUES (?, ?, ?)`
-        ).run(`${tagId}-${mediaId}`, mediaId, tagId);
+        db.prepare(`INSERT INTO "MediaTag" ("id", "mediaId", "tagId") VALUES (?, ?, ?)`).run(
+            `${tagId}-${mediaId}`,
+            mediaId,
+            tagId
+        );
     }
 };
 
