@@ -695,12 +695,14 @@ export const removeTag = (tagId: string): void => {
  * A favourite of a misspelt performer is a favourite of the performer, so it follows the merge
  * rather than vanishing with the source's cascade. Somebody with a row on both keeps a mark
  * either one carried -- a favourite on one side and an unfavourited row on the other is still a
- * favourite, dated by the earlier heart. The source's rows go with its delete.
+ * favourite, dated by the earlier heart; a recent pick of either is one of the survivor, dated by
+ * the later. The source's rows go with its delete.
  */
 const carryUserMarks = (fromTagId: string, toTagId: string): void => {
     db.prepare(
-        `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "favoritedAt", "updatedAt")
-         SELECT "userId", ?, "favorite", "favoritedAt", "updatedAt"
+        `INSERT INTO "UserTag"
+             ("userId", "tagId", "favorite", "favoritedAt", "pickedAt", "updatedAt")
+         SELECT "userId", ?, "favorite", "favoritedAt", "pickedAt", "updatedAt"
            FROM "UserTag" WHERE "tagId" = ?
          ON CONFLICT("userId", "tagId")
          DO UPDATE SET "favorite" = coalesce("UserTag"."favorite", excluded."favorite"),
@@ -708,6 +710,12 @@ const carryUserMarks = (fromTagId: string, toTagId: string): void => {
                            WHEN "UserTag"."favoritedAt" IS NULL THEN excluded."favoritedAt"
                            WHEN excluded."favoritedAt" IS NULL THEN "UserTag"."favoritedAt"
                            ELSE min("UserTag"."favoritedAt", excluded."favoritedAt")
+                       END,
+                       -- The later pick: either was a pick of this performer.
+                       "pickedAt" = CASE
+                           WHEN "UserTag"."pickedAt" IS NULL THEN excluded."pickedAt"
+                           WHEN excluded."pickedAt" IS NULL THEN "UserTag"."pickedAt"
+                           ELSE max("UserTag"."pickedAt", excluded."pickedAt")
                        END`
     ).run(toTagId, fromTagId);
 };

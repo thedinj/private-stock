@@ -407,22 +407,20 @@ filter being broken. "Any of" exists, but as an explicit, labelled mode a facet 
 values are picked, and "without" as a third state of each chip — both in §14e "Any, all and
 without". The objection was always to OR nobody chose, and it stands.
 
-**The panel shows the twenty most-used per facet, and says how many it is not showing.** The
-cap is what keeps the panel usable — a facet on a real library runs to hundreds — and it is
-also what hides the value somebody came for. So the count of hidden values is a control
-rather than a note: "show all 340" opens that one facet in a modal, at a higher ceiling, with
-a box to narrow it by name.
+**The panel shows twenty chips per facet, and a box to find any of the rest by name.** The cap
+is what keeps the panel usable — a facet on a real library runs to hundreds — and it is also
+what hides the value somebody came for. Which twenty, and the box, are §14e "Which chips a
+facet shows": the viewer's selections, then their recent picks and favourites, then the most
+used; past them, "Find among 340 performers…" at the top of the section.
 
 The twenty are a cap on the _display_, not on the query that found them: the values come from
 the vocabulary rather than from a scan of the filtered library, so the list is complete before
-it is trimmed and every value is reachable through the modal (§20). Ordering is by
-library-wide use, which is exact and does not move when an unrelated filter does — the count
-each chip displays is the filtered one, and ordering by that would make chips swap places on
-every change.
+it is trimmed and every value is reachable through the box (§20). The most-used fill is ordered
+by library-wide use, which is exact and does not move when an unrelated filter does.
 
-**The box in the modal searches the server, not the list already on screen.** The expanded
-view is a ceiling of 500, so filtering what had already been sent could never reach a
-performer sitting past it — which is the one thing somebody opens that box to do.
+**The box searches the server, not the chips already on screen.** Filtering what had already
+been sent could never reach a performer sitting past the twenty — which is the one thing
+somebody types into it to do. It searches names and aliases, both systems at once.
 
 A modal rather than the panel growing a scroll box, because the panel is a narrow column
 beside the grid and a few hundred chips in it is a column of single words. The modal has the
@@ -11031,7 +11029,8 @@ editor has — Shared, then Private, for Keywords alone (§6) — under the same
 component (`ScopeLabel`) used by both so the words cannot drift. Every known
 facet and box is drawn even when empty ("No performers yet"), as the editor draws them, so the
 panel does not rearrange itself the first time somebody tags a source. The filter's only
-additions are the count badge on each heading and "show all" on the line.
+additions are the count badge on each heading and, where the chips cannot show every value, the
+find box at the top (§14e "Which chips a facet shows").
 
 **Watched is said one way.** The filter control was labelled "Watched" with options "Seen" and
 "Unseen", and the chip it produced said "Seen" — one filter wearing two vocabularies, which
@@ -12354,6 +12353,28 @@ works for everything else is one level of groups behind a door.
       is a real question (somebody new, not the usual faces), and a ♥ that stopped at two states
       would be the one chip in the section whose third click did something else. "Without" is the
       facet's second group, `match: "none"`, so the ♥ is only ever in one of the two.
+- **Which chips a facet shows (2026-12-20).** Twenty, in this order: the filter's own
+  selections (each is a control that undoes part of it), then the viewer's **recent picks** —
+  the last eight tags of the facet they set a chip on, either way round — then their
+  **favourites**, then the library's most used to fill. Past the twenty, a **find box** at the top
+  of the section ("Find among 340 performers…") searches every value of the facet by name or
+  alias; choosing one sets it "with", and the chip takes over from there (`FacetFind`).
+    - **Most used alone did not scale.** On performers it filled the twenty with the names
+      everybody already knew, and the one somebody wanted was nearly always behind "show all 340"
+      — a modal, a box inside it, then a click. The box replaced the modal outright: finding a
+      name was the only thing the modal was opened for. Browsing all 340 as chips was not a job
+      worth a control.
+    - **A pick is remembered on the server** (`UserTag.pickedAt`, §6's per-person row), so it
+      follows somebody from the phone to the desk. The panel says so when a chip is set
+      (`POST /api/tags/[id]/pick`); it is not read off the facets request, which is a read, and
+      is also asked by saved views and shared links that nobody picked. A pick does not keep an
+      emptied tag alive the way a favourite does, and a recent tag nothing carries any more is
+      left out rather than drawn as a dead chip.
+    - **The chips do not reshuffle under the pointer.** Recording a pick marks the panel's answer
+      stale without refetching it; the new order arrives with the next selection change.
+    - **Turned down:** a face beside each match (a read per match, for a list that is usually one
+      line long — can come later), recents kept in the browser (one list per device), and a
+      `@name` syntax in the main search (nobody finds it, and awkward on a phone).
 - **None.** Beside the ♥, every facet section has a None chip — on Performers a face, drawn
   whole while the chip is off (its first click is "any performer") and in dashes once it means
   nobody, and "—" everywhere else, the tooltip saying "No performer
@@ -14515,7 +14536,7 @@ A chip may now read `(0)`: the value exists, the current filter reaches none of 
 information the old panel could not express — it dropped the row instead, which looks exactly
 like the value not existing.
 
-**What this still approximates:** the ordering key and the "show all 340" total are
+**What this still approximates:** the ordering key and the find box's "among 340" total are
 library-wide rather than restricted to the viewer's accessible roots, because they are read
 from the vocabulary and not through the media filter. That is exact today, when every user
 can reach every root, and has to be revisited with per-library access (§6) — at which point

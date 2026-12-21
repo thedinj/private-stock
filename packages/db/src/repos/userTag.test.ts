@@ -266,3 +266,83 @@ describe("browsing by picture", () => {
         expect(browseBy(undefined, ["soft", "grainy"])).toEqual(["Grainy", "Soft"]);
     });
 });
+
+describe("recent picks", () => {
+    /** Dates a pick, so the order does not depend on two statements landing in one millisecond. */
+    const pickedAt = (userId: string, tagId: string, at: string): void => {
+        userTagRepo.recordPick(userId, tagId);
+        db.prepare(`UPDATE "UserTag" SET "pickedAt" = ? WHERE "userId" = ? AND "tagId" = ?`).run(
+            at,
+            userId,
+            tagId
+        );
+    };
+
+    it("are one person's, most recent first, a few per facet", () => {
+        const dad = tagged("performer", "Dad", null);
+        const mum = tagged("performer", "Mum", null);
+        const gran = tagged("performer", "Gran", null);
+        const beach = tagged("tag", "beach", null);
+
+        pickedAt(ADA, dad, "2026-12-01 10:00:00.000");
+        pickedAt(ADA, mum, "2026-12-03 10:00:00.000");
+        pickedAt(ADA, gran, "2026-12-02 10:00:00.000");
+        pickedAt(ADA, beach, "2026-12-04 10:00:00.000");
+        pickedAt(BEN, dad, "2026-12-05 10:00:00.000");
+
+        expect(userTagRepo.recentPicks("cellar", ADA, 2)).toEqual([
+            { tagId: beach, kind: "tag" },
+            { tagId: mum, kind: "performer" },
+            { tagId: gran, kind: "performer" },
+        ]);
+        expect(userTagRepo.recentPicks("cellar", BEN, 8)).toEqual([
+            { tagId: dad, kind: "performer" },
+        ]);
+        expect(userTagRepo.recentPicks("family", ADA, 8)).toEqual([]);
+    });
+
+    it("sit beside a favourite without changing it", () => {
+        const dad = tagged("performer", "Dad", null);
+        const mum = tagged("performer", "Mum", null);
+
+        userTagRepo.setFavorite(ADA, dad, true);
+        userTagRepo.recordPick(ADA, dad);
+        userTagRepo.recordPick(ADA, mum);
+
+        expect(userTagRepo.isFavorite(ADA, dad)).toBe(true);
+        expect(userTagRepo.isFavorite(ADA, mum)).toBe(false);
+        expect(userTagRepo.favoriteTags("cellar", ADA)).toEqual([
+            { tagId: dad, kind: "performer" },
+        ]);
+    });
+
+    it("follow a merge, keeping the later of the two", () => {
+        const misspelt = tagged("performer", "Dadd", null);
+        const dad = tagged("performer", "Dad", null);
+
+        pickedAt(ADA, misspelt, "2026-12-09 10:00:00.000");
+        pickedAt(ADA, dad, "2026-12-01 10:00:00.000");
+        pickedAt(BEN, misspelt, "2026-12-02 10:00:00.000");
+
+        tagRepo.mergeTags(misspelt, dad);
+
+        const at = (userId: string) =>
+            db
+                .prepare(`SELECT "pickedAt" FROM "UserTag" WHERE "userId" = ? AND "tagId" = ?`)
+                .pluck()
+                .get(userId, dad);
+
+        expect(at(ADA)).toBe("2026-12-09 10:00:00.000");
+        expect(at(BEN)).toBe("2026-12-02 10:00:00.000");
+    });
+
+    it("do not keep a tag whose last item was taken from it", () => {
+        // A favourite does; a pick is only a guess at what to offer, not a reason for the tag.
+        const dad = tagged("performer", "Dad", null);
+
+        userTagRepo.recordPick(ADA, dad);
+        tagRepo.unassign(MEDIA, dad, null);
+
+        expect(tagRepo.findById(dad)).toBeUndefined();
+    });
+});

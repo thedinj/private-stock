@@ -1,3 +1,5 @@
+import type { DomainKind } from "@private-stock/core";
+
 import { db } from "../db.js";
 
 /**
@@ -45,3 +47,62 @@ export const favoritesAmong = (userId: string, tagIds: string[]): Set<string> =>
             .pluck()
             .all(userId, JSON.stringify(tagIds)) as string[]
     );
+
+/**
+ * Notes that somebody has just filtered by a tag (§14e "Which chips a facet shows"). Kept to the
+ * millisecond, so two picks in one second still come back in the order they were made.
+ */
+export const recordPick = (userId: string, tagId: string): void => {
+    db.prepare(
+        `INSERT INTO "UserTag" ("userId", "tagId", "pickedAt", "updatedAt")
+         VALUES (:userId, :tagId, strftime('%Y-%m-%d %H:%M:%f', 'now'), CURRENT_TIMESTAMP)
+         ON CONFLICT("userId", "tagId")
+         DO UPDATE SET "pickedAt" = excluded."pickedAt", "updatedAt" = CURRENT_TIMESTAMP`
+    ).run({ userId, tagId });
+};
+
+/** A tag somebody prefers to see as a chip, and its facet. */
+export interface PreferredTagRow {
+    tagId: string;
+    kind: string;
+}
+
+/**
+ * Somebody's last few picks in each facet of one room, most recent first (§14e). The tags they
+ * can see only: the library's, and their own private ones.
+ */
+export const recentPicks = (
+    domain: DomainKind,
+    userId: string,
+    perKind: number
+): PreferredTagRow[] =>
+    db
+        .prepare(
+            `SELECT "tagId", "kind" FROM (
+                 SELECT ut."tagId", t."kind",
+                        ut."pickedAt",
+                        row_number() OVER (
+                            PARTITION BY t."kind" ORDER BY ut."pickedAt" DESC
+                        ) AS "rank"
+                   FROM "UserTag" ut INDEXED BY "idx_UserTag_picked"
+                   JOIN "Tag" t ON t."id" = ut."tagId" AND t."domain" = :domain
+                        AND (t."ownerId" IS NULL OR t."ownerId" = :userId)
+                  WHERE ut."userId" = :userId AND ut."pickedAt" IS NOT NULL
+             )
+              WHERE "rank" <= :perKind
+              ORDER BY "pickedAt" DESC`
+        )
+        .all({ domain, userId, perKind }) as PreferredTagRow[];
+
+/** Somebody's favourite tags in one room, earliest heart first (§6 "Favourite tags"). */
+export const favoriteTags = (domain: DomainKind, userId: string): PreferredTagRow[] =>
+    db
+        .prepare(
+            `SELECT ut."tagId", t."kind"
+               FROM "UserTag" ut INDEXED BY "idx_UserTag_favorite"
+               JOIN "Tag" t ON t."id" = ut."tagId" AND t."domain" = :domain
+                    AND (t."ownerId" IS NULL OR t."ownerId" = :userId)
+              WHERE ut."userId" = :userId AND ut."favorite" IS NOT NULL
+              ORDER BY ut."favoritedAt", ut."tagId"`
+        )
+        .all({ domain, userId }) as PreferredTagRow[];

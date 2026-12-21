@@ -182,7 +182,7 @@ export const queryKeys = {
         /**
          * The filter panel's tags. Not keyed by the filter: the numbers are library-wide (§20
          * "Facets without counts"), so the key is only the filter's tag ids, plus an expanded
-         * facet and its search in the "show all" list.
+         * facet and its search in a section's find box (`FacetFind`).
          */
         facetsFor: (params: string) => ["media", "facets", params],
     },

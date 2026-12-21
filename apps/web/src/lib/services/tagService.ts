@@ -1236,6 +1236,16 @@ export const setTagFavorite = (
     return { favorite };
 };
 
+/**
+ * Notes that this viewer has just filtered by a tag, so the panel offers it first next time
+ * (§14e "Which chips a facet shows"). One person's private state, like a favourite: no curator,
+ * no ChangeLog row.
+ */
+export const recordTagPick = (tagId: string, auth: AuthContext): void => {
+    visibleTag(tagId, auth);
+    userTagRepo.recordPick(auth.userId, tagId);
+};
+
 /** Items per shelf on a tag's page: as many as a home shelf, drawn the same way (`TileGrid`). */
 const PROFILE_SHELF = SHELF_TILES;
 
@@ -1516,6 +1526,13 @@ export const getTagCompanions = (
  */
 const FACET_VALUES_TTL_MS = 60_000;
 
+/**
+ * How many of somebody's recent picks a facet offers before its most used (§14e "Which chips a
+ * facet shows"). Enough for the handful of people somebody keeps coming back to, and well short
+ * of the twenty chips, so the library's own most used still have room.
+ */
+const RECENT_PICKS_PER_FACET = 8;
+
 /** Keyed by vocabulary, depth and search; a handful of entries in practice. */
 const facetValuesCache = createTtlCache<FacetValueRow[]>(FACET_VALUES_TTL_MS, 64);
 
@@ -1531,8 +1548,8 @@ export interface FacetTab {
  * The items' facet values with the viewer's clip tags folded in, for the Clips and All tabs.
  *
  * A tag on both counts both -- on All that is what picking it finds. One only clips carry joins
- * its facet and its facet's total, so "show all" still says what all is. `totals` is updated in
- * place; the item rows' own totals are already in it.
+ * its facet and its facet's total, so the find box still says how many it searches. `totals` is
+ * updated in place; the item rows' own totals are already in it.
  */
 const mergeClipValues = (
     values: FacetValueRow[],
@@ -1604,6 +1621,30 @@ function* facetsReads(
     const limitFor = (kind: string): number =>
         expanded.includes(kind) ? FACET_EXPANDED_LIMIT : perFacetLimit;
 
+    /**
+     * The tags this viewer would rather see as chips: recent picks, then favourites (§14e
+     * "Which chips a facet shows"). Not while a name is being searched for -- the find box
+     * wants what matches, not what was picked -- and not for a facet asked for in full.
+     */
+    const preferred: string[] = [];
+
+    if (!search && expanded.length === 0) {
+        const room = roomOf(auth);
+        const recent = yield* read("recentTagPicks", room, auth.userId, RECENT_PICKS_PER_FACET);
+        const favorites = yield* read("favoriteTags", room, auth.userId);
+        /** Per facet, no more than the chips could show: the rest would be counted for nothing. */
+        const taken = new Map<string, number>();
+
+        for (const row of [...recent, ...favorites]) {
+            const count = taken.get(row.kind) ?? 0;
+
+            if (count >= perFacetLimit || preferred.includes(row.tagId)) continue;
+
+            taken.set(row.kind, count + 1);
+            preferred.push(row.tagId);
+        }
+    }
+
     function* facetsFor(scope: FacetScope): ReadPlan<Facet[]> {
         const owner = writesTo(scope, auth);
         const options = {
@@ -1646,14 +1687,16 @@ function* facetsReads(
         }
 
         /**
-         * Selections the vocabulary page did not reach, counted on their own.
+         * Selections, and preferred tags, the vocabulary page did not reach, counted on their own.
          *
          * Library-wide like the rest, so with no filter: per tag, the cost is that tag's
          * assignments. Scoped to the tag rather than to its assignments, so a private selection
          * cannot arrive in the public pass (§6).
          */
         const listed = new Set(values.map((row) => row.tagId));
-        const unlisted = selectedTagIds.filter((tagId) => !listed.has(tagId));
+        const unlisted = [...new Set([...selectedTagIds, ...preferred])].filter(
+            (tagId) => !listed.has(tagId)
+        );
         const selected =
             unlisted.length === 0
                 ? []
@@ -1677,6 +1720,7 @@ function* facetsReads(
             selected: selected.map((row) => ({ ...row, uses: row.count })),
             totals,
             selectedTagIds,
+            preferred,
             order: listFacetKinds(auth),
         });
     }

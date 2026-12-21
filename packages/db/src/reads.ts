@@ -89,6 +89,8 @@ export const reads = {
     // The same pass without the page or the strips: every tag the filters leave, for the map.
     mapTags: tagRepo.mapTags,
     isFavoriteTag: userTagRepo.isFavorite,
+    favoriteTags: userTagRepo.favoriteTags,
+    recentTagPicks: userTagRepo.recentPicks,
     // A face search's matches (`faceSearchService`): 150 items, their shown faces and their
     // people, 5.3 s of the web's thread on a cold NAS (2026-11-28).
     findFaceSearch: faceSearchRepo.find,

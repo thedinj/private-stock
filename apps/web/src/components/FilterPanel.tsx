@@ -1,17 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-    Anchor,
-    Badge,
-    Button,
-    Group,
-    Rating,
-    SegmentedControl,
-    Stack,
-    Switch,
-    Text,
-} from "@mantine/core";
+import { Badge, Button, Group, Rating, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 
 import {
     BITRATE_BANDS,
@@ -25,7 +15,13 @@ import {
     type TagScope,
 } from "@private-stock/core";
 
-import { facetParams, useFilterNames, useLibraryFacets, useTagNames } from "@/lib/api/facets";
+import {
+    facetParams,
+    useFilterNames,
+    useLibraryFacets,
+    useRecordTagPick,
+    useTagNames,
+} from "@/lib/api/facets";
 import { useLibraryStats } from "@/lib/api/libraries";
 import { useReviewPasses } from "@/lib/api/reviewPasses";
 import { describeGroup } from "@/lib/filterWords";
@@ -69,7 +65,7 @@ import {
 import { NobodyGlyph, SomebodyGlyph } from "@/components/media/Glyph";
 import { SectionLabel } from "@/components/media/SectionLabel";
 import { LookSection } from "@/components/library/LookSection";
-import { FacetModal } from "@/components/library/FacetModal";
+import { FacetFind } from "@/components/library/FacetFind";
 import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { ChoiceFilter } from "@/components/library/ChoiceFilter";
 import { RangeFilter } from "@/components/library/RangeFilter";
@@ -366,6 +362,10 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                 kind,
                 boxes,
                 picks,
+                // Offered once the chips cannot show every value: then a name is a search away.
+                findAmong: allBoxes.some(({ facet }) => facet?.truncated)
+                    ? allBoxes.reduce((sum, { facet }) => sum + (facet?.total ?? 0), 0)
+                    : null,
                 lead: leadPick(view, kind, boxes),
                 // The ♥ chip lives on whichever box the server attached it to: one per facet.
                 favorites: allBoxes.find((box) => box.facet?.favorites)?.facet?.favorites ?? null,
@@ -386,13 +386,23 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                 section.boxes.length > 0 || section.favorites !== null || section.selected > 0
         );
 
+    const recordPick = useRecordTagPick();
+
     /**
-     * The facet opened in full, or null. One at a time: it is a modal.
-     *
-     * The system as well as the facet, because both have a `tag` facet and the kind alone no
-     * longer identifies one (§6).
+     * A tag chip moved along its cycle. Setting one -- with or without -- is remembered as a
+     * pick, so the facet offers it first next time (§14e "Which chips a facet shows").
      */
-    const [expanded, setExpanded] = useState<{ kind: string; scope: TagScope } | null>(null);
+    const cycleTag = (tagId: string, kind: string) => {
+        const next = cycleChip(view, tagId, kind);
+
+        if (chipState(next, tagId) !== "off") recordPick(tagId);
+        onChange(next);
+    };
+
+    /** A name chosen in a facet's find box: set "with", unless it is already set either way. */
+    const pickFound = (tagId: string, kind: string) => {
+        if (chipState(view, tagId) === "off") cycleTag(tagId, kind);
+    };
 
     /**
      * Which row in "The file" is open, or null for all closed.
@@ -884,41 +894,28 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                         {...rowProps(`count:${section.kind}`)}
                     />
 
+                    {/* Past what the chips can show, a name is found by typing it (§14e
+                        "Which chips a facet shows"): every value of the facet, both systems. */}
+                    {section.findAmong !== null && (
+                        <FacetFind
+                            kind={section.kind}
+                            label={facetLabelPlural(section.kind)}
+                            total={section.findAmong}
+                            filterParams={facetParams(view)}
+                            view={view}
+                            onPick={(tagId) => pickFound(tagId, section.kind)}
+                        />
+                    )}
+
                     {section.boxes.map(({ scope, facet }) => (
                         <Stack key={scope} gap={4}>
                             {/* The item page's line, where it has anything to say: Shared
                                 or Private on Keywords, the only facet that can be either
-                                (§6), and "show all" when the facet has more than it shows. A
-                                performer or a source is never called shared. */}
-                            {/* Shared needs no saying when it is the only box drawn; Private
-                                always does, being yours alone. */}
-                            {(scope === "private" ||
-                                section.boxes.length > 1 ||
-                                facet?.truncated) && (
-                                <Group gap={6} align="center" wrap="nowrap">
-                                    {(scope === "private" || section.boxes.length > 1) && (
-                                        <ScopeLabel scope={scope} />
-                                    )}
-                                    {/* The badge was a label saying values were hidden, with no
-                                        way to see them -- which is a fact somebody can do
-                                        nothing with. It is the control now, and it says how
-                                        many there are, so agreeing to open it is not agreeing
-                                        to an unknown amount of scrolling. */}
-                                    {facet?.truncated && (
-                                        <Anchor
-                                            component="button"
-                                            type="button"
-                                            size="xs"
-                                            c="brass.4"
-                                            underline="never"
-                                            onClick={() =>
-                                                setExpanded({ kind: section.kind, scope })
-                                            }
-                                        >
-                                            show all {facet.total.toLocaleString()}
-                                        </Anchor>
-                                    )}
-                                </Group>
+                                (§6). A performer or a source is never called shared. Shared
+                                needs no saying when it is the only box drawn; Private always
+                                does, being yours alone. */}
+                            {(scope === "private" || section.boxes.length > 1) && (
+                                <ScopeLabel scope={scope} />
                             )}
 
                             <Group gap={6}>
@@ -928,9 +925,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                                         name={value.name}
                                         count={value.uses}
                                         state={chipState(view, value.tagId)}
-                                        onCycle={() =>
-                                            onChange(cycleChip(view, value.tagId, section.kind))
-                                        }
+                                        onCycle={() => cycleTag(value.tagId, section.kind)}
                                         or={isAlternative(section.lead, value.tagId)}
                                     />
                                 ))}
@@ -967,16 +962,6 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                     )}
                 </Stack>
             ))}
-
-            <FacetModal
-                kind={expanded?.kind ?? null}
-                scope={expanded?.scope ?? "public"}
-                label={facetLabelPlural(expanded?.kind ?? "")}
-                filterParams={facetParams(view)}
-                view={view}
-                onChange={onChange}
-                onClose={() => setExpanded(null)}
-            />
 
             {/* Once, on the first visit only: every later filter change keeps the last answer
                 on screen while the next is asked for (`useLibraryFacets`). */}

@@ -39,6 +39,17 @@ export interface BuildFacetsInput {
      * unfilter it.
      */
     selected: FacetValue[];
+    /**
+     * Tags this viewer would rather see as chips, best first: their recent picks, then their
+     * favourites (§14e "Which chips a facet shows").
+     *
+     * They go after the selections and before everything else, inside the same cap. "Most used"
+     * alone filled the performers' twenty with the names everybody already knows, and the one
+     * somebody was after was a search away; the people they filter by again and again should not
+     * be. A tag here that nothing carries any more is left out rather than drawn as a dead chip.
+     * Their rows arrive in `values` or `selected`, whichever reached them.
+     */
+    preferred: string[];
     /** Distinct values each facet's vocabulary holds, before the cap. */
     totals: Map<string, number>;
     selectedTagIds: string[];
@@ -94,15 +105,25 @@ export const buildFacets = (input: BuildFacetsInput): Facet[] => {
 
     const isSelected = (tagId: string): boolean => input.selectedTagIds.includes(tagId);
     const usesOf = new Map(merged.map((row) => [row.tagId, row.uses]));
+    /** Where a tag stands among the preferred; past the end for one that is not. */
+    const preference = new Map(input.preferred.map((tagId, i) => [tagId, i]));
+    const rankOf = (tagId: string): number => preference.get(tagId) ?? input.preferred.length;
 
     for (const facet of byKind.values()) {
+        // A preferred tag nothing carries is a chip that can only empty the grid.
+        facet.values = facet.values.filter(
+            (value) => value.uses > 0 || isSelected(value.tagId) || !preference.has(value.tagId)
+        );
+
         // Selected first, so the controls that *undo* the current filter are never buried
         // under values that merely refine it -- and so the trim below can never drop one.
+        // Then this viewer's preferred, then the most used.
         facet.values.sort((a, b) => {
             const bySelection = Number(isSelected(b.tagId)) - Number(isSelected(a.tagId));
 
             return (
                 bySelection ||
+                rankOf(a.tagId) - rankOf(b.tagId) ||
                 (usesOf.get(b.tagId) ?? 0) - (usesOf.get(a.tagId) ?? 0) ||
                 a.name.localeCompare(b.name)
             );

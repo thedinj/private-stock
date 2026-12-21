@@ -17,6 +17,7 @@ const build = (
         selected?: FacetValue[];
         totals?: Record<string, number>;
         selectedTagIds?: string[];
+        preferred?: string[];
         order?: string[];
         /** The per-facet cap. Effectively off unless a test is about the cap. */
         limitFor?: (kind: string) => number;
@@ -28,6 +29,7 @@ const build = (
         selected: options.selected ?? [],
         totals: new Map(Object.entries(options.totals ?? {})),
         selectedTagIds: options.selectedTagIds ?? [],
+        preferred: options.preferred ?? [],
         order: options.order ?? ["tag", "performer", "source"],
         limitFor: options.limitFor ?? (() => Number.MAX_SAFE_INTEGER),
         // Public unless a test says otherwise: `buildFacets` carries the scope through rather
@@ -206,8 +208,7 @@ describe("expanding one facet", () => {
 
         expect(facet.values).toHaveLength(20);
         expect(facet.truncated).toBe(true);
-        // What "show all" is offering. Without it the control asks somebody to agree to an
-        // unknown amount of scrolling.
+        // What the find box says it searches among.
         expect(facet.total).toBe(340);
     });
 
@@ -234,5 +235,56 @@ describe("expanding one facet", () => {
         });
 
         expect(facet.values.map((value) => value.tagId)).toContain("rare");
+    });
+
+    describe("preferred", () => {
+        const performers = [
+            count("p1", "performer", "Most used", 90),
+            count("p2", "performer", "Second", 50),
+            count("p3", "performer", "Third", 10),
+        ];
+
+        it("puts the viewer's preferred after the selections and before the most used", () => {
+            const [facet] = build(performers, {
+                selectedTagIds: ["p2"],
+                preferred: ["p3", "p1"],
+            });
+
+            expect(facet.values.map((value) => value.tagId)).toEqual(["p2", "p3", "p1"]);
+        });
+
+        it("keeps a preferred tag the vocabulary page did not reach, inside the cap", () => {
+            // Picked last week, carried by two items: past the twenty most used, and the
+            // reason recent picks exist.
+            const [facet] = build(performers, {
+                selected: [count("p9", "performer", "Rare", 2)],
+                preferred: ["p9"],
+                totals: { performer: 400 },
+                limitFor: () => 2,
+            });
+
+            expect(facet.values.map((value) => value.tagId)).toEqual(["p9", "p1"]);
+            expect(facet.truncated).toBe(true);
+        });
+
+        it("leaves out a preferred tag nothing carries any more", () => {
+            const [facet] = build(performers, {
+                selected: [count("p9", "performer", "Gone", 0)],
+                preferred: ["p9"],
+            });
+
+            expect(facet.values.map((value) => value.tagId)).not.toContain("p9");
+        });
+
+        it("still draws a selected tag nothing carries, preferred or not", () => {
+            // It is the control that undoes the filter (see "Noir (0)" in mediaRepo).
+            const [facet] = build(performers, {
+                selected: [count("p9", "performer", "Gone", 0)],
+                selectedTagIds: ["p9"],
+                preferred: ["p9"],
+            });
+
+            expect(facet.values[0].tagId).toBe("p9");
+        });
     });
 });

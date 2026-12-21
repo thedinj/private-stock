@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { tagIdsInGroups, type FacetsResponse, type TagNamesResponse } from "@private-stock/core";
 
@@ -22,8 +22,7 @@ const selectedTagIds = (view: LibraryView): string[] =>
 /**
  * The query string the panel's tags are asked with: the filter's tag ids, and which tab -- the
  * numbers are library-wide (§20 "Facets without counts"), but what a clip carries is not what
- * its video does. `FacetModal` adds its own facet and
- * search to it.
+ * its video does. `FacetFind` adds its own facet and search to it.
  */
 export const facetParams = (view: LibraryView): string => {
     const ids = selectedTagIds(view);
@@ -57,6 +56,30 @@ export const useLibraryFacets = (view: LibraryView) => {
         // column and refilled it a moment later.
         placeholderData: keepPreviousData,
     });
+};
+
+/**
+ * Tells the server a chip was just set, so the panel offers that tag first next time (§14e
+ * "Which chips a facet shows").
+ *
+ * Fire and forget: a pick that fails to be remembered costs a chip's position, not the filter.
+ * The panel's answers are marked stale without refetching -- refetched there and then, the
+ * recents would reshuffle the chips under the pointer that has just clicked one. They are asked
+ * again when the selection next changes, which it is about to.
+ */
+export const useRecordTagPick = () => {
+    const queryClient = useQueryClient();
+    const mutation = useMutation({
+        mutationFn: (tagId: string) =>
+            api<void>(`/api/tags/${encodeURIComponent(tagId)}/pick`, { method: "POST" }),
+        onSuccess: () =>
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.media.facets(),
+                refetchType: "none",
+            }),
+    });
+
+    return mutation.mutate;
 };
 
 /**
