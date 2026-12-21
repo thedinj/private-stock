@@ -43,6 +43,27 @@ CREATE TABLE "ChangeLog" (
             "at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
 
+CREATE TABLE "ClearOut" (
+            "id" TEXT NOT NULL PRIMARY KEY,
+            "userId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "kind" TEXT NOT NULL CHECK("kind" IN ('pile', 'performer')),
+            "tagId" TEXT REFERENCES "Tag" ("id") ON DELETE SET NULL,
+            "summary" TEXT NOT NULL CHECK(length("summary") BETWEEN 1 AND 300),
+            "paramsJson" TEXT NOT NULL CHECK(length("paramsJson") <= 100000),
+            "itemCount" INTEGER NOT NULL DEFAULT 0,
+            "bytes" INTEGER NOT NULL DEFAULT 0,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "finishedAt" DATETIME
+        );
+
+CREATE TABLE "ClearOutSpare" (
+            "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE,
+            "mediaId" TEXT NOT NULL REFERENCES "Media" ("id") ON DELETE CASCADE,
+            "sparedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("userId", "mediaId")
+        ) WITHOUT ROWID;
+
 CREATE TABLE "Clip" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "mediaId" TEXT NOT NULL,
@@ -1191,6 +1212,7 @@ CREATE TABLE "TrashEntry" (
             "purgedAt" DATETIME,
             "purgeAfter" DATETIME NOT NULL,
             "twinFileId" TEXT REFERENCES "MediaFile" ("id") ON DELETE SET NULL,
+            "clearOutId" TEXT REFERENCES "ClearOut" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("fileId") REFERENCES "MediaFile" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("rootId") REFERENCES "MediaRoot" ("id") ON DELETE CASCADE,
@@ -1320,6 +1342,8 @@ CREATE INDEX "idx_Artifact_stale"
             ON "Artifact" ("kind", "generatorVersion") WHERE "source" = 'auto';
 
 CREATE INDEX "idx_ChangeLog_at" ON "ChangeLog" ("at");
+
+CREATE INDEX "idx_ClearOutSpare_mediaId" ON "ClearOutSpare" ("mediaId");
 
 CREATE INDEX "idx_ClipTag_batchId"
             ON "ClipTag" ("batchId") WHERE "batchId" IS NOT NULL;
@@ -1605,6 +1629,9 @@ CREATE UNIQUE INDEX "idx_Tag_unique_library"
 
 CREATE UNIQUE INDEX "idx_Tag_unique_owner"
             ON "Tag" ("domain", "kind", "nameNorm", "ownerId") WHERE "ownerId" IS NOT NULL;
+
+CREATE INDEX "idx_TrashEntry_clearOutId" ON "TrashEntry" ("clearOutId")
+            WHERE "clearOutId" IS NOT NULL;
 
 CREATE INDEX "idx_TrashEntry_deletedById" ON "TrashEntry" ("deletedById");
 

@@ -11,6 +11,7 @@ export * as changeLogRepo from "./changeLogRepo.js";
 export * as settingRepo from "./settingRepo.js";
 export * as scanRepo from "./scanRepo.js";
 export * as userMediaRepo from "./userMediaRepo.js";
+export * as clearOutRepo from "./clearOutRepo.js";
 export * as userTagRepo from "./userTagRepo.js";
 export * as reviewPassRepo from "./reviewPassRepo.js";
 export * as insightRepo from "./insightRepo.js";

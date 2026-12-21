@@ -2638,6 +2638,7 @@ export function initializeDatabase(db: Database): void {
             "purgedAt" DATETIME,
             "purgeAfter" DATETIME NOT NULL,
             "twinFileId" TEXT REFERENCES "MediaFile" ("id") ON DELETE SET NULL,
+            "clearOutId" TEXT REFERENCES "ClearOut" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("fileId") REFERENCES "MediaFile" ("id") ON DELETE SET NULL,
             FOREIGN KEY ("rootId") REFERENCES "MediaRoot" ("id") ON DELETE CASCADE,
@@ -2674,6 +2675,44 @@ export function initializeDatabase(db: Database): void {
             WHERE "fileId" IS NOT NULL;
         CREATE INDEX IF NOT EXISTS "idx_TrashEntry_twinFileId" ON "TrashEntry" ("twinFileId")
             WHERE "twinFileId" IS NOT NULL;
+
+        -- Clearing out (§10j). "clearOutId" on an entry is the send it came from, so the bin can
+        -- restore a clear-out whole. Partial: most entries came from somewhere else.
+        CREATE INDEX IF NOT EXISTS "idx_TrashEntry_clearOutId" ON "TrashEntry" ("clearOutId")
+            WHERE "clearOutId" IS NOT NULL;
+
+        -- One send to the bin from Clearing out: a pile, or one performer's nuke. Written when
+        -- the send starts and counted up batch by batch, so a send stopped half way still says
+        -- what it did. "summary" is in words, as it was true at the time, as on "TagBatch": the
+        -- bin shows it after a restore has left nothing else to describe. "paramsJson" is what
+        -- the send was asked to do -- the pile's switches, or the nuke's reach and the tiles moved
+        -- by hand -- because every batch plans its items afresh from it.
+        CREATE TABLE IF NOT EXISTS "ClearOut" (
+            "id" TEXT NOT NULL PRIMARY KEY,
+            "userId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
+            "kind" TEXT NOT NULL CHECK("kind" IN ('pile', 'performer')),
+            "tagId" TEXT REFERENCES "Tag" ("id") ON DELETE SET NULL,
+            "summary" TEXT NOT NULL CHECK(length("summary") BETWEEN 1 AND 300),
+            "paramsJson" TEXT NOT NULL CHECK(length("paramsJson") <= 100000),
+            "itemCount" INTEGER NOT NULL DEFAULT 0,
+            "bytes" INTEGER NOT NULL DEFAULT 0,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "finishedAt" DATETIME
+        );
+
+        -- An item somebody chose to keep out of Clearing out's piles (§10j). Per person, and
+        -- lasting, so a Thin item kept once is not offered again on the next visit. Present or
+        -- absent, like "ReviewMark".
+        CREATE TABLE IF NOT EXISTS "ClearOutSpare" (
+            "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE,
+            "mediaId" TEXT NOT NULL REFERENCES "Media" ("id") ON DELETE CASCADE,
+            "sparedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("userId", "mediaId")
+        ) WITHOUT ROWID;
+
+        -- The cascade from a purged item looks up by item.
+        CREATE INDEX IF NOT EXISTS "idx_ClearOutSpare_mediaId" ON "ClearOutSpare" ("mediaId");
 
         -- ─────────────────────────────────────────────────────────────────────────────
         -- Live updates (§13b)

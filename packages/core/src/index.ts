@@ -1,5 +1,6 @@
 export * from "./backoff.js";
 export * from "./classify.js";
+export * from "./clearOut.js";
 export * from "./clips.js";
 export * from "./collections.js";
 export * from "./config.js";
@@ -78,6 +79,7 @@ export * from "./schemas/tagBrowse.js";
 export * from "./tagShelves.js";
 export * from "./schemas/settings.js";
 export * from "./schemas/trash.js";
+export * from "./schemas/clearOut.js";
 export * from "./schemas/unreadable.js";
 export * from "./schemas/faces.js";
 export * from "./libraryDomains.js";

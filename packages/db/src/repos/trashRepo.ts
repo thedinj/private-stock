@@ -50,6 +50,8 @@ export interface CreateTrashEntryInput {
     retentionDays: number;
     /** See `TrashEntryRow.twinFileId`. */
     twinFileId: string | null;
+    /** The Clearing out send this deletion is part of (§10j), or null. */
+    clearOutId?: string | null;
 }
 
 export const findById = (id: string): TrashEntryRow | undefined =>
@@ -83,8 +85,8 @@ export const create = (input: CreateTrashEntryInput): TrashEntryRow =>
             db.prepare(
                 `INSERT INTO "TrashEntry"
                 ("id", "mediaId", "fileId", "rootId", "relPath", "bytes",
-                 "deletedById", "purgeAfter", "twinFileId")
-             VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', ?), ?)`
+                 "deletedById", "purgeAfter", "twinFileId", "clearOutId")
+             VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', ?), ?, ?)`
             ).run(
                 id,
                 input.mediaId,
@@ -94,7 +96,8 @@ export const create = (input: CreateTrashEntryInput): TrashEntryRow =>
                 input.bytes,
                 input.deletedById,
                 `+${input.retentionDays} days`,
-                input.twinFileId
+                input.twinFileId,
+                input.clearOutId ?? null
             );
 
             db.prepare(

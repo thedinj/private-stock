@@ -1,0 +1,197 @@
+import Database from "better-sqlite3";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { initializeDatabase } from "../init.js";
+
+/**
+ * Clearing out's reads (§10j): the pile, its switches and spares, and a performer's items for
+ * the nuke.
+ */
+
+let db: Database.Database;
+
+vi.mock("../db", async () => {
+    const BetterSqlite3 = (await import("better-sqlite3")).default;
+    const instance = new BetterSqlite3(":memory:");
+    instance.pragma("foreign_keys = ON");
+
+    return { db: instance, getDb: () => instance };
+});
+
+const clearOutRepo = await import("./clearOutRepo.js");
+const { db: sharedDb } = await import("../db.js");
+
+const ON = { favPerformer: true, clips: true };
+const OFF = { favPerformer: false, clips: false };
+const ROOTS = ["rw", "ro"];
+
+const item = (
+    id: string,
+    { root = "rw", size = 100, width = 1920, height = 1080 } = {}
+): string => {
+    db.prepare(
+        `INSERT INTO "Media" ("id", "kind", "listRootId", "listable", "listSize", "listRelPath",
+                              "width", "height", "updatedAt")
+         VALUES (?, 'video', ?, 1, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
+    ).run(id, root, size, `${id}.mp4`, width, height);
+
+    return id;
+};
+
+const rate = (userId: string, mediaId: string, rating: number | null, favorite = false): void => {
+    db.prepare(
+        `INSERT INTO "UserMedia" ("userId", "mediaId", "rating", "favorite", "updatedAt")
+         VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)`
+    ).run(userId, mediaId, rating, favorite ? 1 : null);
+};
+
+const performer = (tagId: string, ...mediaIds: string[]): void => {
+    db.prepare(
+        `INSERT OR IGNORE INTO "Tag" ("id", "kind", "name", "nameNorm", "domain", "updatedAt")
+         VALUES (?, 'performer', ?, ?, 'cellar', CURRENT_TIMESTAMP)`
+    ).run(tagId, tagId, tagId);
+
+    for (const mediaId of mediaIds) {
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId") VALUES (?, ?, ?)`
+        ).run(`${tagId}-${mediaId}`, mediaId, tagId);
+    }
+};
+
+const ids = (rows: { id: string }[]): string[] => rows.map((row) => row.id).sort();
+
+beforeEach(() => {
+    db = sharedDb as unknown as Database.Database;
+    initializeDatabase(db);
+    db.exec(`
+        DELETE FROM "ClearOutSpare"; DELETE FROM "Clip"; DELETE FROM "UserTag";
+        DELETE FROM "MediaTag"; DELETE FROM "Tag"; DELETE FROM "UserMedia"; DELETE FROM "Media";
+        DELETE FROM "MediaRoot"; DELETE FROM "User";
+        INSERT INTO "User" ("id", "email", "displayName", "password", "updatedAt") VALUES
+            ('u1', 'u1@example.test', 'U1', 'x', CURRENT_TIMESTAMP),
+            ('u2', 'u2@example.test', 'U2', 'x', CURRENT_TIMESTAMP);
+        INSERT INTO "MediaRoot" ("id", "path", "label", "enabled", "writable", "domain", "updatedAt")
+        VALUES ('rw', '/media/w', 'W', 1, 1, 'cellar', CURRENT_TIMESTAMP),
+               ('ro', '/media/r', 'R', 1, NULL, 'cellar', CURRENT_TIMESTAMP);
+    `);
+});
+
+describe("the pile", () => {
+    it("holds only what you rated 2★ or lower, never what is unrated or rated higher", () => {
+        rate("u1", item("thin"), 2);
+        rate("u1", item("corked"), 1);
+        rate("u1", item("fine"), 3);
+        item("unrated");
+        rate("u2", item("theirs"), 1);
+
+        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, null, 50))).toEqual([
+            "corked",
+            "thin",
+        ]);
+    });
+
+    it("leaves out a read-only library and your favourites", () => {
+        rate("u1", item("locked", { root: "ro" }), 1);
+        rate("u1", item("loved"), 2, true);
+
+        expect(clearOutRepo.pileSummary("u1", ROOTS, ON).goes).toBe(0);
+    });
+
+    it("keeps an item someone else rated 3★+ or favourited, whatever the switches", () => {
+        rate("u1", item("a"), 2);
+        rate("u2", "a", 4);
+        rate("u1", item("b"), 2);
+        rate("u2", "b", null, true);
+
+        const summary = clearOutRepo.pileSummary("u1", ROOTS, OFF);
+        expect(summary.goes).toBe(0);
+        expect(summary.keptOthers).toBe(2);
+    });
+
+    it("counts what each switch keeps, and lets it go when the switch is off", () => {
+        rate("u1", item("faved", { size: 10 }), 2);
+        performer("p1", "faved");
+        db.prepare(
+            `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "updatedAt")
+             VALUES ('u1', 'p1', 1, CURRENT_TIMESTAMP)`
+        ).run();
+        rate("u1", item("clipped", { size: 20 }), 2);
+        db.prepare(
+            `INSERT INTO "Clip" ("id", "mediaId", "startMs", "endMs", "updatedAt")
+             VALUES ('c1', 'clipped', 0, 1000, CURRENT_TIMESTAMP)`
+        ).run();
+
+        expect(clearOutRepo.pileSummary("u1", ROOTS, ON)).toMatchObject({
+            goes: 0,
+            keptFavPerformer: 1,
+            keptClips: 1,
+        });
+        expect(clearOutRepo.pileSummary("u1", ROOTS, OFF)).toMatchObject({
+            goes: 2,
+            goesBytes: 30,
+        });
+    });
+
+    it("never sends a spared item, and shows it in its place among what goes", () => {
+        rate("u1", item("big", { size: 300 }), 2);
+        rate("u1", item("mid", { size: 200 }), 2);
+        rate("u1", item("small", { size: 100 }), 2);
+        clearOutRepo.setSpared("u1", "mid", true);
+
+        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, null, 50))).toEqual([
+            "big",
+            "small",
+        ]);
+        const page = clearOutRepo.pilePage("u1", ROOTS, ON, {
+            sort: "size",
+            sparedOnly: false,
+            limit: 10,
+            offset: 0,
+        });
+        expect(page.map((row) => [row.id, row.spared])).toEqual([
+            ["big", 0],
+            ["mid", 1],
+            ["small", 0],
+        ]);
+        expect(
+            clearOutRepo
+                .pilePage("u1", ROOTS, ON, { sort: "size", sparedOnly: true, limit: 10, offset: 0 })
+                .map((row) => row.id)
+        ).toEqual(["mid"]);
+
+        clearOutRepo.setSpared("u1", "mid", false);
+        expect(clearOutRepo.pileSummary("u1", ROOTS, ON).goes).toBe(3);
+    });
+
+    it("walks a send in id order after the cursor", () => {
+        for (const id of ["a", "b", "c"]) rate("u1", item(id), 2);
+
+        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, "a", 50))).toEqual(["b", "c"]);
+    });
+});
+
+describe("the low-resolution pile", () => {
+    it("counts unrated videos under 480, rated ones having left it", () => {
+        item("tiny", { width: 640, height: 360 });
+        rate("u1", item("judged", { width: 640, height: 360 }), 2);
+        item("fine", { width: 854, height: 480 });
+
+        expect(clearOutRepo.lowResUnrated("u1", ROOTS).count).toBe(1);
+    });
+});
+
+describe("a performer's items for the nuke", () => {
+    it("marks what is shared, seen and someone else's to keep", () => {
+        performer("p1", item("solo"), item("duo"), item("kept"));
+        performer("p2", "duo");
+        rate("u1", "solo", 2);
+        rate("u2", "kept", 5);
+
+        const rows = Object.fromEntries(
+            clearOutRepo.performerItems("p1", "u1", ROOTS).map((row) => [row.id, row])
+        );
+        expect(rows.solo).toMatchObject({ shared: 0, seen: 1, othersKeep: 0 });
+        expect(rows.duo).toMatchObject({ shared: 1, seen: 0 });
+        expect(rows.kept).toMatchObject({ othersKeep: 1 });
+    });
+});
