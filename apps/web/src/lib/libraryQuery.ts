@@ -616,7 +616,7 @@ export const viewToRequestParams = (view: LibraryView): URLSearchParams => {
         params.set("kind", view.kind);
     }
 
-    // A merged tab runs an order it cannot answer -- size, resolution -- by date added
+    // A merged tab runs an order it cannot answer -- bit rate, frame rate -- by date added
     // (`librarySort`), and says so here as well as on the server: the viewer asks
     // `/api/media/ids`, which knows nothing of tabs, and otherwise walked the set in an order
     // the grid it came from was not showing.

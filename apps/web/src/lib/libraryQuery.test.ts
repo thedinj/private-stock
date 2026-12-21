@@ -282,7 +282,7 @@ describe("the room, the cellar, and which library", () => {
 describe("viewToRequestParams", () => {
     it("asks a merged tab for the order it can answer, so the viewer walks the grid's order", () => {
         const all = viewToRequestParams(
-            parseView(new URLSearchParams("kind=all&sort=size&direction=desc&view=grid"))
+            parseView(new URLSearchParams("kind=all&sort=bitrate&direction=desc&view=grid"))
         );
 
         expect(all.get("sort")).toBe("addedAt");

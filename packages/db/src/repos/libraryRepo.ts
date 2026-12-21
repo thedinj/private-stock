@@ -67,6 +67,13 @@ interface KindSql {
     /** The picture's own sides, for orientation; the video's for a clip. */
     width: string;
     height: string;
+    /**
+     * Bytes, for the size filter and order (§14e "What a kind is"). A still is its own file. A
+     * clip has none: it is the share of its video's file its run covers -- the video's size
+     * times the fraction of its length -- which is the run times the video's average bitrate,
+     * and holds when no bitrate was read.
+     */
+    bytes: string;
     unused: string | null;
 }
 
@@ -123,6 +130,7 @@ const CLIP: KindSql = {
         `(c."label" LIKE :${param} ESCAPE '\\' OR m."title" LIKE :${param} ESCAPE '\\')`,
     width: `m."width"`,
     height: `m."height"`,
+    bytes: `(m."listSize" * (c."endMs" - c."startMs") / NULLIF(m."durationMs", 0))`,
     unused: `NOT EXISTS (SELECT 1 FROM "ReelItem" ri WHERE ri."clipId" = c."id")`,
 };
 
@@ -151,19 +159,24 @@ const CAPTURE: KindSql = {
         `(a."label" LIKE :${param} ESCAPE '\\' OR m."title" LIKE :${param} ESCAPE '\\')`,
     width: `a."width"`,
     height: `a."height"`,
+    bytes: `a."bytes"`,
     unused: null,
 };
 
-/** A file's measures, read from the video for both kinds; run time is the clip's own. */
+/**
+ * A file's measures, read from the video for both kinds; run time is the clip's own, and size
+ * each kind's own (`KindSql.bytes`).
+ */
 const VIDEO_MEASURE: Record<
-    Exclude<FilterMeasure, "durationSec">,
+    Exclude<FilterMeasure, "durationSec" | "sizeMb">,
     { column: string; scale: number }
 > = {
     bitrateKbps: { column: `m."bitrate"`, scale: 1_000 },
     fps: { column: `m."fps"`, scale: 1 },
     resolution: { column: `MIN(m."width", m."height")`, scale: 1 },
-    sizeMb: { column: `m."listSize"`, scale: 1_024 * 1_024 },
 };
+
+const MB = 1_024 * 1_024;
 
 const ORIENTATION = (kind: KindSql, value: "landscape" | "portrait" | "square"): string => {
     const { width, height } = kind;
@@ -214,6 +227,8 @@ class Builder {
                 ? [NEVER]
                 : this.range(this.kind.runMs, min, max, 1_000);
         }
+
+        if (measure === "sizeMb") return this.range(this.kind.bytes, min, max, MB);
 
         const { column, scale } = VIDEO_MEASURE[measure];
 
@@ -393,6 +408,11 @@ const keyFor = (kind: KindSql, sort: MediaSort): string => {
             return kind.runMs ?? "NULL";
         case "rating":
             return kind.rating ?? "NULL";
+        // The measures the filter reads, so "biggest first" and "over 1 GB" agree (§14e).
+        case "size":
+            return kind.bytes;
+        case "resolution":
+            return VIDEO_MEASURE.resolution.column;
         default:
             // Date added, and the stand-in for the orders the caller keys itself (shuffle,
             // relevance) or does not offer here.

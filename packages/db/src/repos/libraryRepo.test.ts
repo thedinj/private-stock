@@ -290,6 +290,35 @@ describe("the library's query, read by clips and stills", () => {
         expect(keys).toContainEqual(["clip", 5_000]);
         expect(keys).toContainEqual(["capture", null]);
     });
+
+    it("sizes a clip by its share of its video's file and a still by its own (§14e)", () => {
+        addMedia("a");
+        // Ten minutes, 600 MB: a five-second clip covers 5 MB of it.
+        db.prepare(
+            `UPDATE "Media" SET "listSize" = 600000000, "width" = 1920, "height" = 1080
+              WHERE "id" = 'a'`
+        ).run();
+        const clip = newClip("a");
+        const still = newStill("a");
+        db.prepare(`UPDATE "Artifact" SET "bytes" = 250000 WHERE "id" = ?`).run(still);
+
+        const keysBy = (sort: "size" | "resolution") =>
+            Object.fromEntries(
+                libraryRepo
+                    .smallKeys(
+                        { kind: "all", sort, limit: 60, page: 0 } as LibraryQuery,
+                        scope,
+                        sort,
+                        ["clip", "capture"]
+                    )
+                    .map((row) => [row.id, row.k])
+            );
+
+        expect(keysBy("size")).toEqual({ [clip]: 5_000_000, [still]: 250_000 });
+        expect(keysBy("resolution")).toEqual({ [clip]: 1080, [still]: 1080 });
+        // The size filter reads the same values: the clip is over 4 MB, the still is not.
+        expect(listed({ minSizeMb: 4 })).toEqual([clip]);
+    });
 });
 
 describe("the tag lists, with your clips counted", () => {

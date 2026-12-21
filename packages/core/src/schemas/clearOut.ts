@@ -99,11 +99,6 @@ export const clearOutPileSummarySchema = z.object({
     /** What a send would take now, with these switches. */
     goes: z.number(),
     goesBytes: z.number(),
-    /**
-     * Photos among what goes. The pass over the pile opens on the Videos tab, which can order
-     * it biggest first; a photo moves it to the All tab, which cannot (§10j).
-     */
-    goesPhotos: z.number(),
     /** Kept back by each switch, whether it is on or not, so turning it off can be weighed. */
     keptFavPerformer: z.number(),
     keptClips: z.number(),

@@ -97,7 +97,6 @@ export const PILE_GOES_IDS = `(${PILE_BASE} SELECT "id" FROM base WHERE ${GOES})
 export interface PileSummaryRow {
     goes: number;
     goesBytes: number;
-    goesPhotos: number;
     keptFavPerformer: number;
     keptClips: number;
     keptOthers: number;
@@ -114,7 +113,6 @@ export const pileSummary = (
             `${PILE_BASE}
              SELECT coalesce(sum(${GOES}), 0) AS "goes",
                     coalesce(sum(CASE WHEN ${GOES} THEN "bytes" END), 0) AS "goesBytes",
-                    coalesce(sum(${GOES} AND "kind" = 'image'), 0) AS "goesPhotos",
                     coalesce(sum(NOT "others" AND NOT "spared" AND "favPerf"), 0)
                         AS "keptFavPerformer",
                     coalesce(sum(NOT "others" AND NOT "spared" AND "hasClip"), 0) AS "keptClips",

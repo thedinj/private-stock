@@ -81,27 +81,17 @@ const lowResParams = (): URLSearchParams =>
 
 /**
  * The Library's address for what the send would take now (§10j): the grid and the viewer walk
- * exactly the pile, switches and spares included, for a quick pass before it goes.
- *
- * The Videos tab, in the pile's own order, when the pile is all videos, as it usually is. A
- * photo you rated Thin is in the pile too, and only the All tab shows both; it cannot order by
- * size (`LIBRARY_SORTS`), so then the pass is by date added.
+ * exactly the pile, switches and spares included, for a quick pass before it goes. The All tab,
+ * because a photo you rated Thin is in the pile too, in the pile's own order.
  */
-const pileLibraryHref = (
-    switches: ClearOutSwitches,
-    sort: ClearOutPileSort,
-    withPhotos: boolean
-): string =>
+const pileLibraryHref = (switches: ClearOutSwitches, sort: ClearOutPileSort): string =>
     `/?${viewToParams({
         ...DEFAULT_VIEW,
         mode: "grid",
-        kind: withPhotos ? "all" : "video",
+        kind: "all",
         clearOut: clearOutFilterOf(switches),
-        ...(withPhotos
-            ? {}
-            : sort === "resolution"
-              ? { sort: "resolution", direction: "asc" }
-              : { sort: "size", direction: "desc" }),
+        sort: sort === "resolution" ? "resolution" : "size",
+        direction: sort === "resolution" ? "asc" : "desc",
     }).toString()}`;
 
 const minutes = (ms: number | null): string =>
@@ -389,7 +379,7 @@ export const ClearingOutPage: React.FC = () => {
                         {summary.goes > 0 && (
                             <Button
                                 component={Link}
-                                href={pileLibraryHref(switches, view.sort, summary.goesPhotos > 0)}
+                                href={pileLibraryHref(switches, view.sort)}
                                 variant="light"
                             >
                                 Look them over in the library

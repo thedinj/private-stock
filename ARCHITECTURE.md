@@ -7340,9 +7340,9 @@ off), shown as the chip "Clearing out · Thin or worse". The filter is the pile'
 (`PILE_GOES_IDS` in `clearOutRepo`), reused by the Library's query rather than restated, so the
 pass and the send cannot disagree, and the viewer's next and previous walk the same set. It is
 the viewer's own pile, as a pour is theirs. Rating something 3★ during the pass takes it
-out. The pass opens on the Videos tab, in the pile's order; a photo in the pile moves it
-to the All tab, ordered by date added, the only orders a merged tab answers. Clips and stills are
-never in the pile, so on their tabs the filter matches nothing.
+out. The pass opens on the All tab, because a photo rated Thin is in the pile too, in the
+pile's own order: biggest first, or lowest resolution. Clips and stills are never in the pile, so
+on their tabs the filter matches nothing.
 
 ### Nuke a performer
 
@@ -12328,8 +12328,13 @@ clip has one owner). Stills gained nothing: they are found by their video's tags
 looking.
 
 **The sorts every kind can answer, and no others**: date added (a clip's or still's own creation),
-name (its label, else its video's title), run time, rating, shuffle and relevance (`LIBRARY_SORTS`).
-A merged list sorted by bit rate would have nowhere honest to put a clip.
+name (its label, else its video's title), run time, size, resolution, rating, shuffle and relevance
+(`LIBRARY_SORTS`). Size and resolution joined on 2026-12-21. A still's size is its own file. A clip
+has no file, so its size is the share of its video's file its run covers: the video's size times
+the fraction of its length, which is the run times the video's average bitrate. Either's
+resolution is its video's frame. The size filter reads the same values, so "biggest first" and
+"over 1 GB" agree; until then it gave a clip its whole video's size. A merged list sorted by bit
+rate or frame rate would still have nowhere honest to put a clip, so those run by date added.
 
 **All, merged, without a second walk** (§20 "All, merged"): the viewer's clips and stills are read
 whole with their sort keys — hundreds — and merged into one window of the library's own page walk

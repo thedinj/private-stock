@@ -21,14 +21,18 @@ export type LibraryTab = z.infer<typeof libraryTabSchema>;
 /**
  * The orders every kind can answer, and so the only ones these tabs offer.
  *
- * A clip has a name, a date, a run time and stars; a capture has a name and a date. Size,
- * resolution, bitrate and the rest describe a file, and a merged list sorted by one of them would
- * have nowhere honest to put a clip. A query asking for another is run by date added.
+ * A clip has a name, a date, a run time and stars; a capture has a name and a date. Size and
+ * resolution are answered for both (2026-12-21): a still's size is its own file, a clip's is the
+ * share of its video's file its run covers, and either's resolution is its video's frame -- the
+ * same values the filter reads. Bit rate and frame rate still describe only the video's file, and
+ * a query asking for one of those, or another, is run by date added.
  */
 export const LIBRARY_SORTS: readonly MediaSort[] = [
     "addedAt",
     "title",
     "duration",
+    "size",
+    "resolution",
     "rating",
     "random",
     "relevance",
