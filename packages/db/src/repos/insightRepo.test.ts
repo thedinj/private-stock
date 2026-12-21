@@ -309,11 +309,12 @@ describe("pairStats", () => {
         }
 
         mark("p1", { rating: 5 });
+        mark("p2", { rating: 2 });
 
         const [a, b] = [jane, joan].sort();
 
         expect(insightRepo.pairStats(VIEWER, "cellar")).toEqual([
-            { a, b, videos: 2, rated: 1, ratingSum: 5, high: 1 },
+            { a, b, videos: 2, rated: 2, ratingSum: 7, kept: 1, high: 1 },
         ]);
     });
 });
@@ -477,6 +478,7 @@ describe("how videos came by their names", () => {
 
         tag("tagged", jane);
         tag("plain", keyword);
+        mark("plain", { rating: 2 });
         db.prepare(
             `INSERT INTO "ItemRefusal" ("mediaId", "tagId", "decidedByUserId")
              VALUES ('refused', ?, 'u1')`
@@ -489,6 +491,10 @@ describe("how videos came by their names", () => {
         expect([total("namedOnly"), total("withPerformer"), total("withKeyword")]).toEqual([
             1, 1, 1,
         ]);
+        // Only the keyworded video's rating is the keywords' to be measured against.
+        expect(
+            [1, 2, 3, 4, 5].map((stars) => total(`keywordRating${stars}` as "keywordRating1"))
+        ).toEqual([0, 1, 0, 0, 0]);
     });
 });
 

@@ -142,7 +142,9 @@ export const getInsights = (auth: AuthContext): InsightsResponse => {
         insights: {
             inventory: {
                 ...snapshot.inventory,
-                diskByRating: mayDelete ? disk : { ...disk, low: null, mid: disk.mid + disk.low },
+                diskByRating: mayDelete
+                    ? disk
+                    : { ...disk, low: null, lowInPile: null, mid: disk.mid + disk.low },
             },
             performerFigures: {
                 ...snapshot.performerFigures,

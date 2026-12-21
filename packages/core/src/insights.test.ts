@@ -22,6 +22,8 @@ import {
     keywordInsightLists,
     pairInsights,
     performerFigures,
+    keptMean,
+    keptShare,
     smoothedRating,
     starPerformers,
     tagInsightLists,
@@ -90,13 +92,13 @@ describe("tagInsightLists", () => {
                 stat("enough", { rated: top * 2, rated5: top }),
                 stat("hearted", { rated: 20, rated5: 10, favorite: true }),
                 stat("too-few", { rated: top, rated4: top - 1 }),
-                // Enough good ones, but lost among the rest.
+                // Enough good ones, but lost among the 3★ ones.
                 stat("diluted", {
                     rated: Math.ceil(top / INSIGHT_MAYBE_FAVORITE_SHARE) + 1,
+                    rated3: Math.ceil(top / INSIGHT_MAYBE_FAVORITE_SHARE) + 1 - top,
                     rated4: top,
                 }),
             ],
-            3,
             NOW
         );
 
@@ -120,28 +122,23 @@ describe("tagInsightLists", () => {
                 stat("graded", { rated: n, rated4: n / 2, ratedLow: camp - 1 }),
                 stat("short", { rated: n - 1, rated5: 4, ratedLow: 4 }),
             ],
-            3,
             NOW
         );
 
         expect(ids(lists.hitAndMiss)).toEqual(["split", "edge"]);
     });
 
-    it("has no rating lists for somebody who rated nothing", () => {
-        const lists = tagInsightLists([rated("a", 20, 5), rated("b", 20, 1)], null, NOW);
-
-        expect(lists.ratedNotFavorite).toEqual([]);
-        expect(lists.lowRated).toEqual([]);
-    });
-
-    it("finds consistently low-rated tags, worst first", () => {
-        const lists = tagInsightLists(
-            [rated("bad", 10, 1), rated("poor", 10, 2), rated("fine", 10, 4)],
-            3,
+    it("offers the same performers whether or not their Thin has been cleared out", () => {
+        const top = INSIGHT_MAYBE_FAVORITE_MIN;
+        const kept = { rated3: top, rated4: top };
+        const before = tagInsightLists(
+            [stat("judged", { ...kept, rated: top * 2 + 12, rated1: 6, rated2: 6, ratedLow: 12 })],
             NOW
         );
+        const after = tagInsightLists([stat("judged", { ...kept, rated: top * 2 })], NOW);
 
-        expect(ids(lists.lowRated)).toEqual(["bad"]);
+        expect(ids(before.ratedNotFavorite)).toEqual(["judged"]);
+        expect(ids(after.ratedNotFavorite)).toEqual(["judged"]);
     });
 
     it("finds favourites in short supply, fewest first", () => {
@@ -152,7 +149,6 @@ describe("tagInsightLists", () => {
                 stat("plenty", { favorite: true, videos: INSIGHT_FEW_ITEMS + 1 }),
                 stat("not-fav", { videos: 1 }),
             ],
-            null,
             NOW
         );
 
@@ -169,7 +165,6 @@ describe("tagInsightLists", () => {
                 stat("warm", { favorite: true }),
                 stat("cold-not-fav", { lastViewedAt: null }),
             ],
-            null,
             NOW
         );
 
@@ -183,7 +178,6 @@ describe("tagInsightLists", () => {
                 stat("lots", { favorite: true, unwatched: 9 }),
                 stat("none", { favorite: true, unwatched: 0 }),
             ],
-            null,
             NOW
         );
 
@@ -196,7 +190,6 @@ describe("tagInsightLists", () => {
                 stat("sparse", { videos: INSIGHT_BARELY_MIN_ITEMS + 10, rated: 1 }),
                 stat("rated", { videos: INSIGHT_BARELY_MIN_ITEMS, rated: 9 }),
             ],
-            null,
             NOW
         );
 
@@ -212,7 +205,6 @@ describe("tagInsightLists", () => {
                 stat("liked", { rated4: 2, hearted: 2 }),
                 stat("stray", { clips: 1 }),
             ],
-            null,
             NOW
         );
 
@@ -222,7 +214,7 @@ describe("tagInsightLists", () => {
     });
 
     it("does not score a heart on the performer", () => {
-        const lists = tagInsightLists([stat("hearted", { favorite: true })], null, NOW);
+        const lists = tagInsightLists([stat("hearted", { favorite: true })], NOW);
 
         expect(lists.beloved).toEqual([]);
     });
@@ -238,7 +230,6 @@ describe("tagInsightLists", () => {
                 stat("quiet", { rated5: 10 }),
                 stat("glance", { recentWatched: INSIGHT_HOT_MIN - 1 }),
             ],
-            null,
             NOW
         );
 
@@ -252,7 +243,6 @@ describe("tagInsightLists", () => {
     it("does not call a favourite with no items cold", () => {
         const lists = tagInsightLists(
             [stat("empty", { favorite: true, videos: 0, lastViewedAt: null })],
-            null,
             NOW
         );
 
@@ -265,7 +255,7 @@ describe("tagInsightLists", () => {
             stat(`t${index}`, { favorite: true, unwatched: 1 })
         );
 
-        expect(tagInsightLists(many, null, NOW).favoritesUnwatched).toHaveLength(INSIGHT_LIST_KEEP);
+        expect(tagInsightLists(many, NOW).favoritesUnwatched).toHaveLength(INSIGHT_LIST_KEEP);
     });
 });
 
@@ -276,12 +266,20 @@ describe("pairInsights", () => {
         ["c", "C"],
         ["d", "D"],
     ]);
-    const pair = (a: string, b: string, videos: number, rated: number, high: number) => ({
+    const pair = (
+        a: string,
+        b: string,
+        videos: number,
+        rated: number,
+        high: number,
+        kept = rated
+    ) => ({
         a,
         b,
         videos,
         rated,
         ratingSum: high * 5 + (rated - high) * 2,
+        kept,
         high,
     });
 
@@ -305,6 +303,16 @@ describe("pairInsights", () => {
             ["C", "D", INSIGHT_PAIR_HIGH_MIN],
             ["A", "B", 0],
         ]);
+    });
+
+    it("measures a pair's share by its 3★+ videos, so Thin around them does not count", () => {
+        const pairs = pairInsights(
+            [pair("c", "d", 12, 10, INSIGHT_PAIR_HIGH_MIN, INSIGHT_PAIR_HIGH_MIN + 1)],
+            names,
+            new Set()
+        );
+
+        expect(pairs.map((p) => [p.a.name, p.b.name])).toEqual([["C", "D"]]);
     });
 
     it("leaves out a pair whose name has gone", () => {
@@ -334,16 +342,17 @@ describe("frequentPairs", () => {
     it("ranks pairs by videos together, however they are rated, rated ones first on a tie", () => {
         const pairs = frequentPairs(
             [
-                { a: "a", b: "b", videos: 5, rated: 0, ratingSum: 0, high: 0 },
-                { a: "a", b: "c", videos: 9, rated: 2, ratingSum: 2, high: 0 },
-                { a: "b", b: "c", videos: 5, rated: 1, ratingSum: 5, high: 1 },
-                { a: "a", b: "x", videos: 50, rated: 0, ratingSum: 0, high: 0 },
+                { a: "a", b: "b", videos: 5, rated: 0, ratingSum: 0, kept: 0, high: 0 },
+                { a: "a", b: "c", videos: 9, rated: 2, ratingSum: 2, kept: 0, high: 0 },
+                { a: "b", b: "c", videos: 5, rated: 1, ratingSum: 5, kept: 1, high: 1 },
+                { a: "a", b: "x", videos: 50, rated: 0, ratingSum: 0, kept: 0, high: 0 },
                 {
                     a: "b",
                     b: "a",
                     videos: INSIGHT_PAIR_MIN_ITEMS - 1,
                     rated: 0,
                     ratingSum: 0,
+                    kept: 0,
                     high: 0,
                 },
             ],
@@ -386,6 +395,7 @@ describe("keywordInsightLists", () => {
 
     it("has none for somebody who rated nothing", () => {
         expect(keywordInsightLists([keyword("loved", 10, 50)], null)).toEqual({
+            mean: null,
             above: [],
             below: [],
         });
@@ -408,13 +418,27 @@ describe("performerFigures", () => {
     });
 });
 
+describe("keptMean and keptShare", () => {
+    it("read the 3★+ ratings alone", () => {
+        expect(keptMean([9, 9, 2, 1, 1])).toBe(3.75);
+        expect(keptShare([9, 9, 2, 1, 1])).toBe(0.5);
+        expect(keptMean([3, 3, 0, 0, 0])).toBeNull();
+        expect(keptShare([0, 0, 0, 0, 0])).toBeNull();
+    });
+});
+
 describe("tasteBand", () => {
     it("places a performer above, near or below the person's average, or not at all", () => {
-        expect(tasteBand([0, 0, 0, 0, 10], 3)).toBe("above");
-        expect(tasteBand([0, 0, 10, 0, 0], 3)).toBe("near");
-        expect(tasteBand([10, 0, 0, 0, 0], 3)).toBe("below");
-        expect(tasteBand([0, 0, 0, 0, 1], 3)).toBeNull();
+        expect(tasteBand([0, 0, 0, 0, 10], 3.5)).toBe("above");
+        expect(tasteBand([0, 0, 5, 5, 0], 3.5)).toBe("near");
+        expect(tasteBand([0, 0, 10, 0, 0], 3.5)).toBe("below");
+        expect(tasteBand([0, 0, 0, 0, 1], 3.5)).toBeNull();
         expect(tasteBand([0, 0, 0, 0, 10], null)).toBeNull();
+    });
+
+    it("reads only what is kept, so clearing out Thin recolours nobody", () => {
+        expect(tasteBand([10, 10, 0, 0, 0], 3.5)).toBeNull();
+        expect(tasteBand([20, 20, 4, 6, 0], 3.5)).toBe(tasteBand([0, 0, 4, 6, 0], 3.5));
     });
 });
 
@@ -425,6 +449,7 @@ describe("coStarNetwork", () => {
         videos,
         rated: 0,
         ratingSum: 0,
+        kept: 0,
         high: 0,
     });
 

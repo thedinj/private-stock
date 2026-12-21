@@ -28,6 +28,11 @@ const group = (patch: Partial<InventoryGroupRow>): InventoryGroupRow => ({
     watched: 0,
     withPerformer: 0,
     withKeyword: 0,
+    keywordRating1: 0,
+    keywordRating2: 0,
+    keywordRating3: 0,
+    keywordRating4: 0,
+    keywordRating5: 0,
     namedOnly: 0,
     hearted: 0,
     clipped: 0,
@@ -56,6 +61,7 @@ describe("inventoryOf", () => {
                     watched: 1,
                     withPerformer: 2,
                     withKeyword: 1,
+                    keywordRating5: 1,
                     hearted: 1,
                     clipped: 1,
                     highBytes: 20,
@@ -107,7 +113,8 @@ describe("inventoryOf", () => {
                     { key: "filenameConfirmed", count: 4 },
                 ],
             },
-            { clips: 5, captures: 6 }
+            { clips: 5, captures: 6 },
+            12
         );
 
         expect(inventory).toMatchObject({
@@ -118,6 +125,7 @@ describe("inventoryOf", () => {
             videoDurationMs: 500,
             bytes: 70,
             ratings: [1, 0, 0, 0, 2],
+            keywordRatings: [0, 0, 0, 0, 1],
             // A photo's performer is not counted: organising figures are the videos'.
             coverage: {
                 rated: 3,
@@ -138,7 +146,7 @@ describe("inventoryOf", () => {
                 onScreenConfirmed: 1,
                 filenameConfirmed: 4,
             },
-            diskByRating: { low: 0, mid: 0, high: 20, unrated: 10, photos: 40 },
+            diskByRating: { low: 0, lowInPile: 12, mid: 0, high: 20, unrated: 10, photos: 40 },
         });
         expect(inventory.libraries).toEqual([
             {

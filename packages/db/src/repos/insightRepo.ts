@@ -150,6 +150,12 @@ const SAVED_BEFORE_NEVER_OPENED = `${SAVED_AT_MS}
 const LOVED_UNSEEN = `(um."rating" >= 4
     AND coalesce(um."lastViewedAt", '') < datetime('now', '-' || :lovedUnseenDays || ' days'))`;
 
+/** A keyword on the item, the library's or the viewer's own. */
+const HAS_KEYWORD = `EXISTS (SELECT 1 FROM "MediaTag" kmt
+                      JOIN "Tag" kt ON kt."id" = kmt."tagId" AND kt."kind" = 'tag'
+                     WHERE kmt."mediaId" = m."id"
+                       AND (kmt."userId" IS NULL OR kmt."userId" = :viewer))`;
+
 /** One group of the inventory pass: items alike in kind, library, codec, shape and size. */
 export interface InventoryGroupRow {
     kind: string;
@@ -168,6 +174,12 @@ export interface InventoryGroupRow {
     watched: number;
     withPerformer: number;
     withKeyword: number;
+    /** Of the videos with a keyword, rated 1★ to 5★: what keywords are measured against. */
+    keywordRating1: number;
+    keywordRating2: number;
+    keywordRating3: number;
+    keywordRating4: number;
+    keywordRating5: number;
     namedOnly: number;
     hearted: number;
     clipped: number;
@@ -218,11 +230,12 @@ export const inventoryGroups = (
                                  WHERE pmt."mediaId" = m."id"
                                    AND (pmt."userId" IS NULL OR pmt."userId" = :viewer)))
                         AS "withPerformer",
-                    sum(EXISTS (SELECT 1 FROM "MediaTag" kmt
-                                  JOIN "Tag" kt ON kt."id" = kmt."tagId" AND kt."kind" = 'tag'
-                                 WHERE kmt."mediaId" = m."id"
-                                   AND (kmt."userId" IS NULL OR kmt."userId" = :viewer)))
-                        AS "withKeyword",
+                    sum(${HAS_KEYWORD}) AS "withKeyword",
+                    coalesce(sum(um."rating" = 1 AND ${HAS_KEYWORD}), 0) AS "keywordRating1",
+                    coalesce(sum(um."rating" = 2 AND ${HAS_KEYWORD}), 0) AS "keywordRating2",
+                    coalesce(sum(um."rating" = 3 AND ${HAS_KEYWORD}), 0) AS "keywordRating3",
+                    coalesce(sum(um."rating" = 4 AND ${HAS_KEYWORD}), 0) AS "keywordRating4",
+                    coalesce(sum(um."rating" = 5 AND ${HAS_KEYWORD}), 0) AS "keywordRating5",
                     sum(${namedOnlySql("viewer")}) AS "namedOnly",
                     coalesce(sum(um."favorite" IS NOT NULL), 0) AS "hearted",
                     sum(EXISTS (SELECT 1 FROM "Clip" c
@@ -305,6 +318,7 @@ export const pairStats = (viewer: InsightViewer, domain: string): InsightPairSta
         .prepare(
             `SELECT ta."tagId" AS "a", tb."tagId" AS "b", count(*) AS "videos",
                     count(um."rating") AS "rated", coalesce(sum(um."rating"), 0) AS "ratingSum",
+                    coalesce(sum(um."rating" >= 3), 0) AS "kept",
                     coalesce(sum(um."rating" >= 4), 0) AS "high"
                FROM ${MEDIA_VISIBLE}
                JOIN "MediaTag" ta ON ta."mediaId" = m."id" AND ta."userId" IS NULL

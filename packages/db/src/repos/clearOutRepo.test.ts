@@ -29,13 +29,19 @@ const ROOTS = ["rw", "ro"];
 
 const item = (
     id: string,
-    { root = "rw", size = 100, width = 1920, height = 1080 } = {}
+    {
+        root = "rw",
+        size = 100,
+        width = 1920,
+        height = 1080,
+        kind = "video",
+    }: { root?: string; size?: number; width?: number; height?: number; kind?: string } = {}
 ): string => {
     db.prepare(
         `INSERT INTO "Media" ("id", "kind", "listRootId", "listable", "listSize", "listRelPath",
                               "width", "height", "updatedAt")
-         VALUES (?, 'video', ?, 1, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
-    ).run(id, root, size, `${id}.mp4`, width, height);
+         VALUES (?, ?, ?, 1, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
+    ).run(id, kind, root, size, `${id}.mp4`, width, height);
 
     return id;
 };
@@ -187,6 +193,18 @@ describe("the pile", () => {
         for (const id of ["a", "b", "c"]) rate("u1", item(id), 2);
 
         expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, "a", 50))).toEqual(["b", "c"]);
+    });
+});
+
+describe("the pile's video bytes (§14i)", () => {
+    it("sums the videos a send would take, not the photos or what is kept", () => {
+        rate("u1", item("goes", { size: 100 }), 2);
+        rate("u1", item("photo", { size: 7, kind: "image" }), 1);
+        rate("u1", item("described", { size: 50 }), 2);
+        keyword("described");
+
+        expect(clearOutRepo.pileVideoBytes("u1", ROOTS, ON)).toBe(100);
+        expect(clearOutRepo.pileVideoBytes("u1", ROOTS, OFF)).toBe(150);
     });
 });
 

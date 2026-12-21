@@ -6,6 +6,7 @@ import { Anchor, Box, Button, Group, Select, SimpleGrid, Stack, Text, Title } fr
 import { useElementSize } from "@mantine/hooks";
 
 import {
+    DEFAULT_CLEAR_OUT_SWITCHES,
     INSIGHT_FINGERPRINT_MIN_RATED,
     INSIGHT_KEYWORD_MIN_RATED,
     INSIGHT_MIN_RATED,
@@ -13,8 +14,12 @@ import {
     INSIGHT_QUADRANT_MIN_VIDEOS,
     INSIGHT_TREEMAP_TILES,
     type InsightKeywordEntry,
+    type InsightPerformerFigure,
     type InsightsView,
     type NameOrigin,
+    clearOutFilterOf,
+    keptMean,
+    keptShare,
     nameOrigins,
     tasteBand,
 } from "@private-stock/core";
@@ -38,7 +43,6 @@ import {
     Card,
     MoreButton,
     Unfolding,
-    averageRating,
     number,
     percent,
     stars,
@@ -488,19 +492,40 @@ const TasteFunnel: React.FC<{ view: InsightsView }> = ({ view }) => {
 
 // --- Where the disk goes -----------------------------------------------------------------------
 
+/** 1-2★ that stays: oxblood faded, so it reads as the same verdict, not the same errand. */
+const KEPT_LOW = "color-mix(in oklab, var(--mantine-color-oxblood-5) 45%, var(--ps-surface))";
+
 const DiskWaffle: React.FC<{ view: InsightsView }> = ({ view }) => {
     const disk = view.inventory.diskByRating;
     const total = disk.mid + disk.high + disk.unrated + disk.photos + (disk.low ?? 0);
-    const parts = [
+    const inPile = Math.min(disk.lowInPile ?? 0, disk.low ?? 0);
+    // The 1-2★ squares in two (§14i): what a send of Thin or worse would free, which opens the
+    // pile itself, and what a keep holds back -- a favourite performer, clips, keywords or
+    // somebody else's verdict -- which the Library cannot address on its own.
+    const parts: {
+        key: string;
+        label: string;
+        value: number;
+        color: string;
+        href?: string;
+        note?: string;
+    }[] = [
         ...(disk.low === null
             ? []
             : [
                   {
                       key: "low",
-                      label: "1–2★ videos",
-                      value: disk.low,
+                      label: "1–2★ videos, ready to clear out",
+                      value: inPile,
                       color: HUE.oxblood,
-                      href: videos({ maxRating: "2" }),
+                      href: videos({ clearOut: clearOutFilterOf(DEFAULT_CLEAR_OUT_SWITCHES) }),
+                  },
+                  {
+                      key: "lowKept",
+                      label: "1–2★ videos, kept",
+                      value: disk.low - inPile,
+                      color: KEPT_LOW,
+                      note: "By a favourite performer, clips, keywords or somebody else",
                   },
               ]),
         {
@@ -560,6 +585,7 @@ const DiskWaffle: React.FC<{ view: InsightsView }> = ({ view }) => {
                         label={part.label}
                         figure={`${formatBytes(part.value)} · ${percent(part.value, total)}`}
                         href={part.value > 0 ? part.href : undefined}
+                        note={part.note}
                     />
                 ))}
             </Stack>
@@ -570,9 +596,8 @@ const DiskWaffle: React.FC<{ view: InsightsView }> = ({ view }) => {
 // --- Keywords against your average -------------------------------------------------------------
 
 const KeywordLollipops: React.FC<{ view: InsightsView }> = ({ view }) => {
-    const mean = averageRating(view.inventory.ratings);
     const [all, setAll] = useUnfolded("keywords-chart");
-    const { above, below } = view.keywords;
+    const { above, below, mean } = view.keywords;
 
     if (mean === null || above.length + below.length === 0) return null;
 
@@ -626,7 +651,7 @@ const KeywordLollipops: React.FC<{ view: InsightsView }> = ({ view }) => {
         <Card
             eyebrow={facetLabelPlural("tag")}
             title="Keywords against your average"
-            rule={`At least ${INSIGHT_KEYWORD_MIN_RATED} rated; the line is your average of ${stars(mean)}. Above opens their 4–5★ videos, below their 1–2★`}
+            rule={`At least ${INSIGHT_KEYWORD_MIN_RATED} rated; the line is your average of ${stars(mean)} across videos with any keyword, which Clearing out keeps alike. Above opens their 4–5★ videos, below their 1–2★`}
         >
             <Stack gap={0}>
                 {rows.map(row)}
@@ -651,7 +676,7 @@ const CORNERS: Record<Corner, { label: string; says: string }> = {
     shrug: { label: "Shrug", says: "Few videos, rated less" },
 };
 
-/** Up: the share rated 4-5★, a quarter to a rule. */
+/** Up: the share of the 3★+ ratings at 4-5★, a quarter to a rule. */
 const SHARES = {
     min: 0,
     max: 1,
@@ -665,13 +690,17 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
     const [corner, setCorner] = useState<Corner | null>(null);
     const [picked, setPicked] = useState<string | null>(null);
     const [hovered, setHovered] = useState<string | null>(null);
-    const ratings = view.inventory.ratings;
-    const rated = ratings.reduce((sum, n) => sum + n, 0);
+    const yourShare = keptShare(view.inventory.ratings);
+    // Read from the 3★+ ratings alone (§14i): Clearing out takes a non-favourite's 1-2★ away
+    // and keeps a favourite's, so a share of everything rated moved everyone else up the chart.
     const points = useMemo(
         () =>
             view.performerFigures.top
                 .map((figure) => {
-                    const count = figure.ratings.reduce((sum, n) => sum + n, 0);
+                    const count =
+                        (figure.ratings[2] ?? 0) +
+                        (figure.ratings[3] ?? 0) +
+                        (figure.ratings[4] ?? 0);
                     const high = (figure.ratings[3] ?? 0) + (figure.ratings[4] ?? 0);
                     const share = count === 0 ? 0 : high / count;
 
@@ -692,11 +721,11 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
         [view.performerFigures.top]
     );
 
-    if (points.length < 4 || rated === 0) return null;
+    if (points.length < 4 || yourShare === null) return null;
 
     const split = {
         videos: median(points.map((point) => point.videos)),
-        share: ((ratings[3] ?? 0) + (ratings[4] ?? 0)) / rated,
+        share: yourShare,
     };
     const counts = Object.fromEntries(
         (Object.keys(CORNERS) as Corner[]).map((key) => [
@@ -710,7 +739,7 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
         <Card
             eyebrow={facetLabelPlural("performer")}
             title="Taste quadrant"
-            rule={`Each dot is one with ${INSIGHT_QUADRANT_MIN_VIDEOS}+ videos, ${INSIGHT_MIN_RATED}+ rated: across, how many videos (log scale); up, the share you rated 4–5★. The lines are the middle count and your own share, ${percent(split.share, 1)}. Favourites in red`}
+            rule={`Each dot is one with ${INSIGHT_QUADRANT_MIN_VIDEOS}+ videos, ${INSIGHT_MIN_RATED}+ rated 3★ or more: across, how many videos (log scale); up, how many of those 3★+ you rated 4–5★. The lines are the middle count and your own share, ${percent(split.share, 1)}. 1–2★ count for nobody, so clearing them out moves no one. Favourites in red`}
         >
             <TagScatter
                 points={points}
@@ -719,7 +748,7 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
                 across={{ from: Math.min(...points.map((point) => point.videos)) }}
                 label="Taste quadrant"
                 describe={(point) =>
-                    `${point.name}: ${point.videos} videos, ${point.high} of ${point.rated} rated 4–5★`
+                    `${point.name}: ${point.videos} videos, ${point.high} of ${point.rated} rated 3★+ at 4–5★`
                 }
                 active={hovered ?? picked}
                 dim={(point) =>
@@ -784,7 +813,7 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
                             {chosen.name}
                         </Anchor>{" "}
                         <Text span c="dimmed" size="sm">
-                            {number(chosen.videos)} videos · {chosen.high} of {chosen.rated} rated
+                            {number(chosen.videos)} videos · {chosen.high} of {chosen.rated} 3★+ at
                             4–5★
                         </Text>
                     </>
@@ -859,41 +888,24 @@ const STAR_HUES = [
     HUE.verdigris,
 ];
 
-/**
- * Each performer's ratings as one 100% bar around a centre line: 1-2★ to its left, 4-5★ to its
- * right, 3★ straddling it (§14i "Loved against disliked"). Every row is shares, so rows compare;
- * the centre sits where the furthest-reaching rows on either side leave it, so no width is spent
- * on a side nobody reaches.
- */
-const LovedAgainstDisliked: React.FC<{ view: InsightsView }> = ({ view }) => {
-    const rows = view.performerFigures.top
-        .map((figure) => {
-            const rated = figure.ratings.reduce((sum, n) => sum + n, 0);
-            const shares = figure.ratings.map((n) => (rated === 0 ? 0 : n / rated));
+type LikertRow = InsightPerformerFigure & {
+    rated: number;
+    shares: number[];
+    left: number;
+    right: number;
+};
 
-            return {
-                ...figure,
-                rated,
-                shares,
-                left: shares[0]! + shares[1]! + shares[2]! / 2,
-                right: shares[3]! + shares[4]! + shares[2]! / 2,
-            };
-        })
-        .filter((figure) => figure.rated >= INSIGHT_FINGERPRINT_MIN_RATED)
-        .sort((a, b) => b.rated - a.rated || a.name.localeCompare(b.name));
-
-    if (rows.length === 0) return null;
-
-    const reachLeft = Math.max(...rows.map((row) => row.left));
-    const span = reachLeft + Math.max(...rows.map((row) => row.right));
+/** One group's bars, on the scale both groups share so a bar compares across them. */
+const LikertRows: React.FC<{ id: string; rows: LikertRow[]; reachLeft: number; span: number }> = ({
+    id,
+    rows,
+    reachLeft,
+    span,
+}) => {
     const at = (share: number): string => `${(share / span) * 100}%`;
 
     return (
-        <Card
-            eyebrow={facetLabelPlural("performer")}
-            title="Loved against disliked"
-            rule={`Each with ${INSIGHT_FINGERPRINT_MIN_RATED}+ rated, most rated first: 1–2★ left of the line, 4–5★ right of it. Each part opens those videos`}
-        >
+        <>
             <div className={classes.likertHead} aria-hidden>
                 <span />
                 <span className={classes.likertAxis}>
@@ -903,8 +915,8 @@ const LovedAgainstDisliked: React.FC<{ view: InsightsView }> = ({ view }) => {
                 <span>Rated</span>
             </div>
             <Unfolding
-                id="fingerprints"
-                shown={10}
+                id={id}
+                shown={id === "fingerprints-favourites" ? 6 : 10}
                 rows={rows}
                 render={(row) => {
                     let start = reachLeft - row.left;
@@ -960,6 +972,78 @@ const LovedAgainstDisliked: React.FC<{ view: InsightsView }> = ({ view }) => {
                     );
                 }}
             />
+        </>
+    );
+};
+
+/**
+ * Each performer's ratings as one 100% bar around a centre line: 1-2★ to its left, 4-5★ to its
+ * right, 3★ straddling it (§14i "Loved against disliked"). Every row is shares, so rows compare;
+ * the centre sits where the furthest-reaching rows on either side leave it, so no width is spent
+ * on a side nobody reaches.
+ *
+ * **Favourites and everyone else apart** (2026-12-21): the left half does not mean the same
+ * thing for both. A favourite's 1-2★ are kept -- everything of theirs is, and the duds are rated
+ * down -- while anyone else's are what Clearing out sends, so theirs drains as the pile goes.
+ * Mixed, a favourite read as worse than people whose duds were already gone.
+ */
+const LovedAgainstDisliked: React.FC<{ view: InsightsView }> = ({ view }) => {
+    const rows = view.performerFigures.top
+        .map((figure): LikertRow => {
+            const rated = figure.ratings.reduce((sum, n) => sum + n, 0);
+            const shares = figure.ratings.map((n) => (rated === 0 ? 0 : n / rated));
+
+            return {
+                ...figure,
+                rated,
+                shares,
+                left: shares[0]! + shares[1]! + shares[2]! / 2,
+                right: shares[3]! + shares[4]! + shares[2]! / 2,
+            };
+        })
+        .filter((figure) => figure.rated >= INSIGHT_FINGERPRINT_MIN_RATED)
+        .sort((a, b) => b.rated - a.rated || a.name.localeCompare(b.name));
+
+    if (rows.length === 0) return null;
+
+    const reachLeft = Math.max(...rows.map((row) => row.left));
+    const span = reachLeft + Math.max(...rows.map((row) => row.right));
+    const favourites = rows.filter((row) => row.favorite);
+    const others = rows.filter((row) => !row.favorite);
+
+    return (
+        <Card
+            eyebrow={facetLabelPlural("performer")}
+            title="Loved against disliked"
+            rule={`Each with ${INSIGHT_FINGERPRINT_MIN_RATED}+ rated, most rated first: 1–2★ left of the line, 4–5★ right of it. Each part opens those videos`}
+        >
+            {favourites.length > 0 && (
+                <Box mb="md">
+                    <Text size="sm" fw={600}>
+                        Favourites
+                    </Text>
+                    <Text size="xs" c="dimmed" mb={4}>
+                        Their 1–2★ are kept: the duds of someone you love.
+                    </Text>
+                    <LikertRows
+                        id="fingerprints-favourites"
+                        rows={favourites}
+                        reachLeft={reachLeft}
+                        span={span}
+                    />
+                </Box>
+            )}
+            {others.length > 0 && (
+                <Box>
+                    <Text size="sm" fw={600}>
+                        Everyone else
+                    </Text>
+                    <Text size="xs" c="dimmed" mb={4}>
+                        Their 1–2★ are what Clearing out sends, so this side empties as you clear.
+                    </Text>
+                    <LikertRows id="fingerprints" rows={others} reachLeft={reachLeft} span={span} />
+                </Box>
+            )}
             <Group gap="sm" mt="xs" className={classes.dim}>
                 {STAR_HUES.map((hue, index) => (
                     <Group key={index} gap={4} wrap="nowrap">
@@ -983,13 +1067,14 @@ const BAND_HUES = {
 
 const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
     const { ref, width } = useElementSize();
-    const mean = averageRating(view.inventory.ratings);
+    // Taste from what is kept (§14i): a clear-out recolours nobody.
+    const mean = keptMean(view.inventory.ratings);
     const top = view.performerFigures.top.slice(0, INSIGHT_TREEMAP_TILES);
     const shownVideos = top.reduce((sum, figure) => sum + figure.videos, 0);
     const tiles = [
         ...top.map((figure) => ({
             key: figure.tagId,
-            label: figure.name,
+            label: `${figure.favorite ? "♥ " : ""}${figure.name}`,
             value: figure.videos,
             color: BAND_HUES[tasteBand(figure.ratings, mean) ?? "none"],
             href: `/tags/${figure.tagId}` as string | null,
@@ -1030,7 +1115,7 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
         <Card
             eyebrow={facetLabelPlural("performer")}
             title="Your library as a treemap"
-            rule={`Area is videos; colour is your ratings against your average${mean === null ? "" : ` of ${stars(mean)}`}. A video with two counts for both`}
+            rule={`Area is videos. Colour is their 3★+ ratings against yours${mean === null ? "" : ` (${stars(mean)})`}: only what you keep counts, so clearing out recolours nobody. ♥ is a favourite. A video with two counts for both`}
         >
             <div ref={ref} className={classes.treemap} style={{ height }}>
                 {rects.map((rect, index) => {
@@ -1081,7 +1166,7 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
                         ["above", "Above your average"],
                         ["near", "Near it"],
                         ["below", "Below it"],
-                        ["none", "Too few rated"],
+                        ["none", "Too few rated 3★+"],
                     ] as const
                 ).map(([band, label]) => (
                     <Group key={band} gap={6} wrap="nowrap">

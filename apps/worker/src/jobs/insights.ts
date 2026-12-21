@@ -1,4 +1,5 @@
 import {
+    DEFAULT_CLEAR_OUT_SWITCHES,
     type DomainKind,
     INSIGHT_COLD_DAYS,
     INSIGHT_NEVER_OPENED_DAYS,
@@ -25,6 +26,7 @@ import {
 } from "@private-stock/core";
 import {
     type InventoryGroupRow,
+    clearOutRepo,
     dupeRepo,
     insightRepo,
     mediaRootRepo,
@@ -140,6 +142,7 @@ const sumPairs = (parts: InsightPairStat[][]): InsightPairStat[] => {
             seen.videos += pair.videos;
             seen.rated += pair.rated;
             seen.ratingSum += pair.ratingSum;
+            seen.kept += pair.kept;
             seen.high += pair.high;
         } else {
             byPair.set(key, { ...pair });
@@ -213,7 +216,9 @@ export const inventoryOf = (
     groups: InventoryGroupRow[],
     labels: Map<string, string>,
     counts: InventoryCounts,
-    own: { clips: number; captures: number }
+    own: { clips: number; captures: number },
+    /** The videos a send of Thin or worse would take now (`clearOutRepo.pileVideoBytes`). */
+    pileBytes = 0
 ): InsightInventory => {
     const videos = groups.filter((group) => group.kind === "video");
     const libraries = new Map<
@@ -273,6 +278,13 @@ export const inventoryOf = (
             sum(videos, "rating4"),
             sum(videos, "rating5"),
         ],
+        keywordRatings: [
+            sum(videos, "keywordRating1"),
+            sum(videos, "keywordRating2"),
+            sum(videos, "keywordRating3"),
+            sum(videos, "keywordRating4"),
+            sum(videos, "keywordRating5"),
+        ],
         coverage: {
             rated: ["rating1", "rating2", "rating3", "rating4", "rating5"].reduce(
                 (total, field) => total + sum(videos, field as keyof InventoryGroupRow),
@@ -296,6 +308,7 @@ export const inventoryOf = (
         },
         diskByRating: {
             low: sum(videos, "cullBytes"),
+            lowInPile: pileBytes,
             mid: sum(videos, "midBytes"),
             high: sum(videos, "highBytes"),
             unrated: sum(videos, "unratedBytes"),
@@ -336,7 +349,7 @@ export const mergeTop = (
         .slice(0, INSIGHT_STRIP_KEEP)
         .map((row) => row.mediaId);
 
-/** The person's average rating in the room, or null when they have rated nothing there. */
+/** The person's average of `ratings` (1★ to 5★ counts), or null when there are none. */
 const meanRating = (ratings: number[]): number | null => {
     const count = ratings.reduce((total, n) => total + n, 0);
 
@@ -404,8 +417,14 @@ const snapshotFor = async (
         }
     }
 
-    const inventory = inventoryOf(groups, labels, counts, { clips, captures });
-    const mean = meanRating(inventory.ratings);
+    // With every keep on, as the Clearing out page opens (§10j). Writable libraries only, as a
+    // send's are; a read of the room's own ratings, so its cost is the pile's size.
+    const pileBytes = clearOutRepo.pileVideoBytes(
+        viewer.userId,
+        viewer.rootIds,
+        DEFAULT_CLEAR_OUT_SWITCHES
+    );
+    const inventory = inventoryOf(groups, labels, counts, { clips, captures }, pileBytes);
     const now = new Date();
     const performers = sumTagStats(tagParts, insightRepo.untaggedMentions(viewer, domain));
 
@@ -442,9 +461,12 @@ const snapshotFor = async (
             version: INSIGHT_SNAPSHOT_VERSION,
             inventory,
             tags: {
-                performer: tagInsightLists(performers, mean, now),
+                performer: tagInsightLists(performers, now),
             },
-            keywords: keywordInsightLists(sumKeywords(keywordParts), mean),
+            keywords: keywordInsightLists(
+                sumKeywords(keywordParts),
+                meanRating(inventory.keywordRatings)
+            ),
             pairs: pairInsights(pairs, names, stars),
             frequentPairs: frequentPairs(pairs, names),
             performerFigures: performerFigures(performers),

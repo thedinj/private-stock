@@ -30,9 +30,8 @@ import {
     INSIGHT_HIT_MISS_MIN_RATED,
     INSIGHT_HIT_MISS_SHARE,
     INSIGHT_HOT_POINTS,
-    INSIGHT_LOW_SCORE,
     INSIGHT_MAYBE_FAVORITE_MIN,
-    INSIGHT_MIN_RATED,
+    INSIGHT_MAYBE_FAVORITE_SHARE,
     INSIGHT_NEVER_OPENED_DAYS,
     INSIGHT_PAIR_HIGH_MIN,
     INSIGHT_PAIR_MIN_ITEMS,
@@ -75,6 +74,7 @@ import { useTagFavorite } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { untaggedMentionsHref } from "@/lib/libraryQuery";
+import { TASTING_PATH } from "@/lib/showcase/set";
 import { since } from "@/lib/since";
 
 import classes from "./InsightsPage.module.scss";
@@ -172,8 +172,9 @@ const LISTS: Record<
 > = {
     ratedNotFavorite: {
         title: "Maybe a favourite?",
-        rule: `Not a favourite, with ${INSIGHT_MAYBE_FAVORITE_MIN} or more videos you rated 4–5★, a quarter or more of those you rated`,
-        figure: (row) => `${row.rated4 + row.rated5} at 4–5★ of ${row.rated}`,
+        rule: `Not a favourite, with ${INSIGHT_MAYBE_FAVORITE_MIN} or more videos you rated 4–5★, ${Math.round(INSIGHT_MAYBE_FAVORITE_SHARE * 100)}% or more of those you rated 3★ or more. Their 1–2★ count for nothing, so clearing them out changes nobody`,
+        figure: (row) =>
+            `${row.rated4 + row.rated5} at 4–5★ of ${row.rated - row.ratedLow} rated 3★+`,
         open: (row) => ({
             href: videos({ tags: row.tagId, minRating: "4" }),
             label: "Their 4–5★ videos",
@@ -183,9 +184,10 @@ const LISTS: Record<
         title: "Hit and miss",
         rule: `At least ${INSIGHT_HIT_MISS_MIN_RATED} rated, ${Math.round(INSIGHT_HIT_MISS_SHARE * 100)}% or more of them at 4–5★ and at 1–2★. Favourites are left out: you keep all of theirs`,
         figure: (row) => `${row.rated4 + row.rated5} hits · ${row.ratedLow} misses of ${row.rated}`,
+        // The misses are the errand: Clearing out takes them and keeps the hits (§10j).
         open: (row) => ({
-            href: videos({ tags: row.tagId, minRating: "4" }),
-            label: "Their 4–5★ videos",
+            href: videos({ tags: row.tagId, maxRating: "2" }),
+            label: "Their misses",
         }),
     },
     favoritesFew: {
@@ -215,22 +217,14 @@ const LISTS: Record<
             label: "Open unwatched",
         }),
     },
-    lowRated: {
-        title: "Consistently low-rated",
-        rule: `Your ratings of their videos average ${INSIGHT_LOW_SCORE}★ or less over at least ${INSIGHT_MIN_RATED}`,
-        figure: (row) => `${stars(row.average)} · ${row.rated}`,
-        open: (row) => ({
-            href: videos({ tags: row.tagId, maxRating: String(INSIGHT_LOW_SCORE) }),
-            label: "Open the low-rated",
-        }),
-    },
     barelyRated: {
         title: "Barely rated",
         rule: `${INSIGHT_BARELY_MIN_ITEMS}+ videos, under a quarter of them rated`,
         figure: (row) => `${row.rated} of ${number(row.videos)}`,
+        // Tasted rather than opened: the unrated are judged a screenful at a time (§14g).
         open: (row) => ({
-            href: videos({ tags: row.tagId, unrated: "yes" }),
-            label: "Open the unrated",
+            href: `${TASTING_PATH}?${new URLSearchParams({ kind: "video", tags: row.tagId, unrated: "yes" }).toString()}`,
+            label: "Taste the unrated",
         }),
     },
     beloved: {
@@ -313,7 +307,6 @@ const LIST_ORDER: InsightListKind[] = [
     "favoritesCold",
     "favoritesUnwatched",
     "barelyRated",
-    "lowRated",
 ];
 
 const ITEM_LISTS: Record<

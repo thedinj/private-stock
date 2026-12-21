@@ -153,6 +153,7 @@ const snapshot = (): InsightSnapshot => ({
         orientations: [],
         codecs: [],
         ratings: [0, 0, 0, 0, 1],
+        keywordRatings: [0, 0, 0, 0, 0],
         coverage: {
             rated: 1,
             watched: 1,
@@ -171,13 +172,13 @@ const snapshot = (): InsightSnapshot => ({
             onScreenConfirmed: 0,
             filenameConfirmed: 0,
         },
-        diskByRating: { low: 30, mid: 20, high: 40, unrated: 10, photos: 0 },
+        diskByRating: { low: 30, lowInPile: 25, mid: 20, high: 40, unrated: 10, photos: 0 },
         savedByMonth: [],
         savedByDay: [],
         recordedByYear: [],
     },
     tags: { performer: lists([entry("jane"), entry("joan")]) },
-    keywords: { above: [], below: [] },
+    keywords: { mean: null, above: [], below: [] },
     pairs: [
         {
             a: { tagId: "jane", name: "jane" },
@@ -259,8 +260,9 @@ describe("getInsights", () => {
 
     it("lists what was put away in this room, with pictures, for bringing back", () => {
         dismissed.add("ratedNotFavorite:jane");
+        // Lists that no longer exist are not offered back ("Consistently low-rated" went
+        // 2026-12-21).
         dismissed.add("lowRated:gamer");
-        // A list that no longer exists is not offered back.
         dismissed.add("mostWatched:jane");
 
         expect(getInsights(auth()).insights?.dismissed).toEqual([
@@ -333,8 +335,8 @@ describe("getInsights", () => {
         const plain = getInsights(auth()).insights?.inventory.diskByRating;
         const deleter = getInsights(auth(["delete"])).insights?.inventory.diskByRating;
 
-        expect([plain?.low, plain?.mid]).toEqual([null, 50]);
-        expect([deleter?.low, deleter?.mid]).toEqual([30, 20]);
+        expect([plain?.low, plain?.lowInPile, plain?.mid]).toEqual([null, null, 50]);
+        expect([deleter?.low, deleter?.lowInPile, deleter?.mid]).toEqual([30, 25, 20]);
     });
 });
 

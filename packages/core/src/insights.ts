@@ -31,19 +31,45 @@ export const INSIGHT_MIN_RATED = 3;
  */
 export const INSIGHT_PRIOR_WEIGHT = 3;
 
-/** A smoothed average at or below this is "rated low". */
-export const INSIGHT_LOW_SCORE = 2;
+/**
+ * **Taste is read from what you keep: the 3★+ ratings** (2026-12-21). Clearing out (§10j) takes
+ * a non-favourite's 1-2★ videos away and keeps a favourite's, so any figure that counted the low
+ * end drifted with every send: non-favourites rose past favourites whose averages had not moved.
+ * A send never touches a 3★+ rating, so a figure built on those says the same before and after
+ * it. The low end is still read where it is a to-do -- "Hit and miss", the disk's 1-2★ squares,
+ * "Loved against disliked" -- and drains as it is acted on.
+ */
+export const keptRated = (stat: Pick<InsightTagStat, "rated3" | "rated4" | "rated5">): number =>
+    stat.rated3 + stat.rated4 + stat.rated5;
+
+/** The mean of the 3★+ ratings among `ratings` (1★ to 5★ counts), or null with none. */
+export const keptMean = (ratings: readonly number[]): number | null => {
+    const kept = (ratings[2] ?? 0) + (ratings[3] ?? 0) + (ratings[4] ?? 0);
+
+    return kept === 0
+        ? null
+        : ((ratings[2] ?? 0) * 3 + (ratings[3] ?? 0) * 4 + (ratings[4] ?? 0) * 5) / kept;
+};
+
+/** The share of the 3★+ ratings among `ratings` that are 4-5★, or null with none. */
+export const keptShare = (ratings: readonly number[]): number | null => {
+    const kept = (ratings[2] ?? 0) + (ratings[3] ?? 0) + (ratings[4] ?? 0);
+
+    return kept === 0 ? null : ((ratings[3] ?? 0) + (ratings[4] ?? 0)) / kept;
+};
 
 /**
  * "Maybe a favourite?": at least this many videos rated 4-5★, and at least this share of the
- * ones rated. Counts rather than an average, set from the production library (2026-12-01): its
- * owner gives 4-5★ to about a fifth of what they rate, so no performer's smoothed average
- * reached 4★ and the card it replaced was always empty. Half of their favourites have three
- * 4-5★ videos or fewer, so four is more than most favourites show; the share keeps out someone
- * with four good videos among forty.
+ * ones rated 3★ or more. Counts rather than an average, set from the production library
+ * (2026-12-01): its owner gives 4-5★ to about a fifth of what they rate, so no performer's
+ * smoothed average reached 4★ and the card it replaced was always empty. Half of their
+ * favourites have three 4-5★ videos or fewer, so four is more than most favourites show; the
+ * share keeps out someone with four good videos among forty. The share was a quarter of
+ * everything rated until 2026-12-21, which a Thin clear-out inflated (7 performers to 12); 40%
+ * of the 3★+ ratings named the same 7 and does not move.
  */
 export const INSIGHT_MAYBE_FAVORITE_MIN = 4;
-export const INSIGHT_MAYBE_FAVORITE_SHARE = 0.25;
+export const INSIGHT_MAYBE_FAVORITE_SHARE = 0.4;
 
 /**
  * "Hit and miss": at least this many rated, and at least this share at each end -- 4-5★ and
@@ -75,7 +101,8 @@ export const INSIGHT_PAIR_MIN_ITEMS = 3;
 
 /**
  * "Stars collide" also takes a pair of anybody rated well together: at least this many shared
- * videos at 4-5★, and at least this share of the shared ones rated. Counts, as "Maybe a
+ * videos at 4-5★, and at least this share of the shared ones rated 3★ or more (of every shared
+ * one rated until 2026-12-21; the same six pairs qualified either way). Counts, as "Maybe a
  * favourite?" counts, because a pair's rated videos are few -- three to seven on the production
  * library (2026-12-01) -- and a smoothed average pulled every one of them to the owner's mean of
  * 2.85: seven shared videos all rated 4-5★ scored 3.95 and missed the 4★ the card asked.
@@ -206,7 +233,7 @@ const high = (stat: Pick<InsightTagStat, "rated4" | "rated5">): number => stat.r
 /** Whether a performer's ratings would put them on "Maybe a favourite?", hearted or not. */
 const maybeFavorite = (stat: InsightTagStat): boolean =>
     high(stat) >= INSIGHT_MAYBE_FAVORITE_MIN &&
-    high(stat) >= stat.rated * INSIGHT_MAYBE_FAVORITE_SHARE;
+    high(stat) >= keptRated(stat) * INSIGHT_MAYBE_FAVORITE_SHARE;
 
 /**
  * The performers "Stars collide" calls stars: the person's favourites, and anyone whose ratings
@@ -219,26 +246,9 @@ export const starPerformers = (stats: InsightTagStat[]): Set<string> =>
 /**
  * Every list for one facet.
  *
- * `mean` is the person's average rating across the room, or null when they have rated nothing
- * there -- in which case there is no taste to describe and the rating lists are empty.
  * SQLite datetimes (`YYYY-MM-DD HH:MM:SS`, UTC) compare as text, and are read as UTC here.
  */
-export const tagInsightLists = (
-    stats: InsightTagStat[],
-    mean: number | null,
-    now: Date
-): InsightTagLists => {
-    const scores = new Map<string, number>();
-
-    if (mean !== null) {
-        for (const stat of stats) {
-            const score = smoothedRating(stat, mean);
-
-            if (score !== null) scores.set(stat.tagId, score);
-        }
-    }
-
-    const score = (stat: InsightTagStat): number => scores.get(stat.tagId) ?? Number.NaN;
+export const tagInsightLists = (stats: InsightTagStat[], now: Date): InsightTagLists => {
     const smallerCamp = (stat: InsightTagStat): number =>
         Math.min(high(stat), stat.ratedLow) / stat.rated;
     const coldBefore = now.getTime() - INSIGHT_COLD_DAYS * DAY_MS;
@@ -273,11 +283,6 @@ export const tagInsightLists = (
             stats,
             (stat) => stat.favorite && stat.unwatched > 0,
             (a, b) => b.unwatched - a.unwatched
-        ),
-        lowRated: top(
-            stats,
-            (stat) => score(stat) <= INSIGHT_LOW_SCORE,
-            (a, b) => score(a) - score(b)
         ),
         barelyRated: top(
             stats,
@@ -324,7 +329,7 @@ export const pairInsights = (
             (pair) =>
                 (stars.has(pair.a) && stars.has(pair.b)) ||
                 (pair.high >= INSIGHT_PAIR_HIGH_MIN &&
-                    pair.high >= pair.rated * INSIGHT_PAIR_HIGH_SHARE)
+                    pair.high >= pair.kept * INSIGHT_PAIR_HIGH_SHARE)
         )
         .flatMap((pair) => {
             const a = names.get(pair.a);
@@ -375,17 +380,23 @@ export const frequentPairs = (
         .slice(0, INSIGHT_LIST_KEEP);
 
 /**
- * Keywords by the person's ratings of the videos that carry them, against their own average.
+ * Keywords by the person's ratings of the videos that carry them, against their average of
+ * **videos that carry any keyword**.
  *
  * The same smoothed average as a performer's, ranked rather than cut at a fixed number of stars:
  * a keyword is broad, so few reach 4★ or fall to 2★, and "above or below what you usually give"
  * is the question that still has an answer. Needs `INSIGHT_KEYWORD_MIN_RATED` ratings.
+ *
+ * Measured against the keyworded videos rather than the whole room since 2026-12-21: Clearing
+ * out keeps an item with a keyword (§10j), so a keyword's 1-2★ videos stay while the room's
+ * are sent away, and against the room's rising mean every keyword sank. Within the keyworded
+ * videos both sides keep the same things.
  */
 export const keywordInsightLists = (
     stats: InsightKeywordStat[],
     mean: number | null
 ): InsightKeywordLists => {
-    if (mean === null) return { above: [], below: [] };
+    if (mean === null) return { above: [], below: [], mean: null };
 
     const scored = stats.flatMap((stat): InsightKeywordEntry[] =>
         stat.rated < INSIGHT_KEYWORD_MIN_RATED
@@ -407,6 +418,7 @@ export const keywordInsightLists = (
         a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
     return {
+        mean,
         above: scored
             .filter((entry) => entry.score > mean)
             .sort((a, b) => b.score - a.score || byName(a, b))
@@ -457,24 +469,37 @@ export const performerFigures = (stats: InsightTagStat[]): InsightPerformerFigur
 });
 
 /**
- * Where a performer sits against the person's own ratings, for the treemap's colour: their
- * smoothed average (`smoothedRating`) above or below the person's mean by more than a quarter of
- * a star, near it, or null with too few rated to say.
+ * How far a performer's kept average must sit from the person's to be above or below it. A
+ * tenth of a star, on a scale of 3★ to 5★: the treemap's 30 performers on the production
+ * library came out 6 above, 18 near and 6 below (2026-12-21), the spread a quarter of a star
+ * gave on the full scale.
+ */
+export const INSIGHT_TASTE_BAND = 0.1;
+
+/**
+ * Where a performer sits against the person's own taste, for the treemap's colour: the smoothed
+ * average of their **3★+ ratings** against the mean of the person's (`keptMean`), above or below
+ * it by more than `INSIGHT_TASTE_BAND`, near it, or null with too few kept to say. Read from what
+ * is kept so a clear-out does not recolour anybody (`keptRated`).
  */
 export const tasteBand = (
     ratings: readonly number[],
     mean: number | null
 ): "above" | "near" | "below" | null => {
-    const rated = ratings.reduce((total, n) => total + n, 0);
-    const ratingSum = ratings.reduce((total, n, index) => total + n * (index + 1), 0);
-
     if (mean === null) return null;
 
-    const score = smoothedRating({ rated, ratingSum }, mean);
+    const kept = [0, 0, ratings[2] ?? 0, ratings[3] ?? 0, ratings[4] ?? 0];
+    const score = smoothedRating(
+        {
+            rated: kept.reduce((total, n) => total + n, 0),
+            ratingSum: kept.reduce((total, n, index) => total + n * (index + 1), 0),
+        },
+        mean
+    );
 
     if (score === null) return null;
-    if (score > mean + 0.25) return "above";
-    if (score < mean - 0.25) return "below";
+    if (score > mean + INSIGHT_TASTE_BAND) return "above";
+    if (score < mean - INSIGHT_TASTE_BAND) return "below";
 
     return "near";
 };

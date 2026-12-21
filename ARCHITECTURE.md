@@ -13146,6 +13146,46 @@ page does. They now count videos and open the Videos tab, the same address Organ
 (`untaggedMentionsHref`). Photos are one tab away there. The headline and the sizes by library
 still count everything: they open nothing.
 
+### Favourites and everyone else: taste is read from what you keep (2026-12-21)
+
+Clearing out (§10j) changed what a rating means across the two groups. Everything of a favourite
+is kept and their duds rated down, and the favourite switch keeps those 1-2★ videos. Anyone
+else's 1-2★ are sent away. Measured on the production library, sending the default pile (744
+videos) left favourites' average at 2.97 and lifted everyone else's from 2.81 to 3.29. The
+person's mean went from 2.86 to 3.10, and the treemap turned favourites against themselves (5
+below the mean became 15). Keeping a ledger of what was cleared was offered and turned down: a
+deleted item is gone.
+
+So **every taste figure reads the 3★+ ratings alone**. A send never touches them, so a figure
+built on them says the same before and after it. On the production library the favourites'
+3★+ average stayed at 3.48 and everyone else's at 3.35, the right way round. The low end is
+still read where it is a to-do, and drains as you act:
+
+- **Rebased on 3★+** (`keptRated`, `keptMean`, `keptShare`): _Maybe a favourite?_'s share (40% of
+  the 3★+ ratings, which named the same 7 performers as the old quarter of everything rated,
+  where a clear-out had raised it to 12); _Stars collide_'s pair share (half of the shared 3★+
+  ratings, the same 6 pairs); the treemap's colour (`tasteBand`, ±0.1★ on the 3★-5★ scale: 6
+  above, 18 near, 6 below of its 30); the taste quadrant's vertical axis and its line.
+- **Measured within their own kind**: keywords against the mean of videos with any keyword. Items
+  with a keyword keep their 1-2★ too (the keywords switch), so against the room's rising mean
+  every keyword sank.
+- **Split**: _Loved against disliked_ draws favourites and everyone else as two groups on one
+  scale. A favourite's left half is the duds of someone you love, kept on purpose. Anyone
+  else's is what Clearing out sends, and empties as you clear.
+- **The low end as a to-do**: the disk waffle splits its 1-2★ squares into _ready to clear out_
+  (the pile with every keep on, opening the Library's Clearing out filter) and _kept_. _Hit and
+  miss_ opens the misses.
+- **Retired**: _Consistently low-rated_. Its smoothed bar of 2★ was never reached on the
+  production library, and with the nuke kept for the rare performer who is no longer tolerable
+  (§10j), a list pointing at it had nothing to do. Its put-away entries are ignored.
+- **Unchanged**: everything that counts effort or what is there. _Most beloved_ and _hot_ score
+  4-5★ and work, which a Thin send never removes. The favourites' lists are not about ratings.
+  _Barely rated_ now opens the tasting on the unrated. Coverage, the funnel, the histogram and
+  the inventory describe what is left, and saying so is true.
+
+No toggle anywhere. Favourites are marked (♥, red dots), not filtered: if the page needed a
+filter to make sense, it would not be telling anyone anything.
+
 ### What it shows (v1)
 
 - **Performers** (`tagInsightLists`, `packages/core/src/insights.ts`), library tags only -- a
@@ -13153,7 +13193,8 @@ still count everything: they open nothing.
   (2026-11-30); they are not computed at all now.
     - _Maybe a favourite?_ (2026-12-01; it replaced _rated highly, not a favourite_ under the same
       list key, so what was put away stays put away) -- not a favourite, with at least 4 videos
-      rated 4-5★ and those a quarter or more of the ones rated. A heart on the entry. The card it
+      rated 4-5★ and those 40% or more of the ones rated 3★+ (a quarter of all rated until
+      2026-12-21, above). A heart on the entry. The card it
       replaced ranked a smoothed average, `(sum + k·mean) / (rated + k)`, at 4★ or more, and was
       **always empty on the production library**: its owner rates harshly (mean 2.85; 2★ and 3★
       are four-fifths of their ratings, 4-5★ a fifth), so the best smoothed average there was
@@ -13166,10 +13207,11 @@ still count everything: they open nothing.
       card says so**: everything of a favourite is kept and the duds rated down (1-2★ is the cull
       here), so on the production library half the favourites with 8 or more ratings had 29% or
       more at 1-2★ and would have filled the card with the people loved most. Six qualified.
-      Opens their 4-5★ videos.
+      Opens their 1-2★ videos, the misses to clear (their 4-5★ until 2026-12-21).
     - _Favourites in short supply_, beside how many items name them without carrying them
       (`MediaMention` less `MediaTag` and refusals -- what Find untagged opens).
-    - _Favourites gone cold_, _favourites with unwatched items_, _consistently low-rated_.
+    - _Favourites gone cold_, _favourites with unwatched items_. _Consistently low-rated_ was
+      here until 2026-12-21 (above).
     - _Most named, least tagged_ was here until names began tagging by themselves (2026-11-30,
       §5d): approving it a performer at a time was the slog that rule replaced.
     - _Barely rated_ (many items, under a quarter rated).
@@ -13308,7 +13350,8 @@ that counts a set opens it, as on the wall.
   with spread, verdict words, a dot per rating, a reliability scatter, repaired small multiples,
   and a single net score.
 - **Treemap**: the 30 performers with the most videos, "everyone else" and "no performer", coloured
-  by `tasteBand` -- the smoothed average a quarter star above or below the person's mean.
+  by `tasteBand` -- the smoothed average of the 3★+ ratings a tenth of a star above or below the
+  person's own (a quarter star on every rating until 2026-12-21, above); a favourite's tile has ♥.
 - **Co-star network**: up to 40 performers joined by pairs sharing 2+ videos, stars' pairs first.
   **Laid out by the worker** (`coStarNetwork`, a deterministic force layout stored as x/y), so the
   page draws and the picture does not move between passes. Hidden on phones: the two pair cards

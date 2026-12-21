@@ -108,6 +108,21 @@ const params = (userId: string, rootIds: string[], switches: PileSwitches) => ({
  */
 export const PILE_GOES_IDS = `(${PILE_BASE} SELECT "id" FROM base WHERE ${GOES})`;
 
+/**
+ * The bytes of the videos a send would take now: the disk chart's share of its 1-2★ squares that
+ * Clearing out would free, with the rest kept by a switch or somebody else (§14i).
+ */
+export const pileVideoBytes = (userId: string, rootIds: string[], switches: PileSwitches): number =>
+    (
+        db
+            .prepare(
+                `SELECT coalesce(sum(m."listSize"), 0) AS "bytes"
+                   FROM "Media" m
+                  WHERE m."kind" = 'video' AND m."id" IN ${PILE_GOES_IDS}`
+            )
+            .get(params(userId, rootIds, switches)) as { bytes: number }
+    ).bytes;
+
 export interface PileSummaryRow {
     goes: number;
     goesBytes: number;

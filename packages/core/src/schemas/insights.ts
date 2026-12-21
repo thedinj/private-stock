@@ -26,7 +26,6 @@ import { mediaListItemSchema } from "./media.js";
  * - `favoritesFew`: a favourite with very few items.
  * - `favoritesCold`: a favourite you have not watched in a long time.
  * - `favoritesUnwatched`: a favourite with items you have never watched.
- * - `lowRated`: rated low by you, consistently.
  * - `barelyRated`: many items, few of them rated.
  * - `beloved`: the most of what you did to show you love them, all time -- 4-5★ ratings, hearts,
  *   clips, captures, playlist and reel entries (`belovedScore`).
@@ -39,7 +38,6 @@ export const insightListKinds = [
     "favoritesFew",
     "favoritesCold",
     "favoritesUnwatched",
-    "lowRated",
     "barelyRated",
     "beloved",
     "hot",
@@ -136,6 +134,8 @@ export const insightPairStatSchema = z.object({
     videos: z.number(),
     rated: z.number(),
     ratingSum: z.number(),
+    /** Of the shared videos, rated 3★ or more: what "Stars collide" measures its share by. */
+    kept: z.number(),
     /** Of the shared videos, rated 4-5★. */
     high: z.number(),
 });
@@ -181,10 +181,12 @@ export const insightKeywordEntrySchema = z.object({
 export type InsightKeywordEntry = z.infer<typeof insightKeywordEntrySchema>;
 
 /**
- * Keywords by the person's ratings of their videos: `above` their own average, best first, and
- * `below` it, worst first.
+ * Keywords by the person's ratings of their videos: `above` their average, best first, and
+ * `below` it, worst first. `mean` is that average: of the rated videos that carry any keyword
+ * (`keywordInsightLists`), or null with none.
  */
 export const insightKeywordListsSchema = z.object({
+    mean: z.number().nullable(),
     above: z.array(insightKeywordEntrySchema),
     below: z.array(insightKeywordEntrySchema),
 });
@@ -248,6 +250,8 @@ export const insightInventorySchema = z.object({
     codecs: z.array(labelledCountSchema),
     /** Videos rated 1 to 5, in that order. */
     ratings: z.array(z.number()).length(5),
+    /** The same, of the videos that carry a keyword: what keywords are measured against. */
+    keywordRatings: z.array(z.number()).length(5),
     /** Of the videos: the coverage rings, and the steps of the taste funnel. */
     coverage: z.object({
         rated: z.number(),
@@ -281,6 +285,11 @@ export const insightInventorySchema = z.object({
      */
     diskByRating: z.object({
         low: z.number(),
+        /**
+         * Of `low`, what a send of Thin or worse would take now, with every keep on (§10j): the
+         * rest is kept by a favourite performer, clips, keywords or somebody else.
+         */
+        lowInPile: z.number(),
         mid: z.number(),
         high: z.number(),
         unrated: z.number(),
@@ -367,7 +376,7 @@ export const insightNetworkSchema = z.object({
 export type InsightNetwork = z.infer<typeof insightNetworkSchema>;
 
 /** What the worker stores. Bumping the version makes every stored snapshot stale. */
-export const INSIGHT_SNAPSHOT_VERSION = 11;
+export const INSIGHT_SNAPSHOT_VERSION = 12;
 
 export const insightSnapshotSchema = z.object({
     version: z.literal(INSIGHT_SNAPSHOT_VERSION),
@@ -443,6 +452,7 @@ export const insightsViewSchema = z.object({
     inventory: insightInventorySchema.extend({
         diskByRating: insightInventorySchema.shape.diskByRating.extend({
             low: z.number().nullable(),
+            lowInPile: z.number().nullable(),
         }),
     }),
     /** With the hearts read again, as every list's are. */
