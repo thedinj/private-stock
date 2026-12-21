@@ -19,6 +19,8 @@ vi.mock("../db", async () => {
 });
 
 const clearOutRepo = await import("./clearOutRepo.js");
+const mediaRepo = await import("./mediaRepo.js");
+const { clearOutFilterOf, mediaQuerySchema } = await import("@private-stock/core");
 const { db: sharedDb } = await import("../db.js");
 
 const ON = { favPerformer: true, clips: true };
@@ -179,6 +181,54 @@ describe("the low-resolution pile", () => {
         item("fine", { width: 854, height: 480 });
 
         expect(clearOutRepo.lowResUnrated("u1", ROOTS).count).toBe(1);
+    });
+});
+
+describe("the Library's Clearing out filter (§10j)", () => {
+    it("holds exactly what a send would take, for every setting of the switches", () => {
+        rate("u1", item("plain"), 2);
+        rate("u1", item("faved"), 1);
+        performer("p1", "faved");
+        db.prepare(
+            `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "updatedAt")
+             VALUES ('u1', 'p1', 1, CURRENT_TIMESTAMP)`
+        ).run();
+        rate("u1", item("clipped"), 2);
+        db.prepare(
+            `INSERT INTO "Clip" ("id", "mediaId", "startMs", "endMs", "updatedAt")
+             VALUES ('c1', 'clipped', 0, 1000, CURRENT_TIMESTAMP)`
+        ).run();
+        rate("u1", item("spared"), 2);
+        clearOutRepo.setSpared("u1", "spared", true);
+        rate("u1", item("kept"), 2);
+        rate("u2", "kept", 5);
+        rate("u1", item("locked", { root: "ro" }), 1);
+        rate("u1", item("fine"), 3);
+
+        for (const switches of [ON, OFF, { ...ON, clips: false }, { ...OFF, clips: true }]) {
+            const query = mediaQuerySchema.parse({
+                clearOut: clearOutFilterOf(switches),
+                limit: 100,
+            });
+            const shown = mediaRepo.listMedia(query, "u1", ROOTS).rows;
+
+            expect(ids(shown)).toEqual(
+                ids(clearOutRepo.pileGoesAfter("u1", ROOTS, switches, null, 100))
+            );
+            expect(mediaRepo.countMedia(query, "u1", ROOTS)).toBe(shown.length);
+        }
+
+        const shownWith = (switches: typeof ON): string[] =>
+            ids(
+                mediaRepo.listMedia(
+                    mediaQuerySchema.parse({ clearOut: clearOutFilterOf(switches), limit: 100 }),
+                    "u1",
+                    ROOTS
+                ).rows
+            );
+
+        expect(shownWith(ON)).toEqual(["plain"]);
+        expect(shownWith(OFF)).toEqual(["clipped", "faved", "plain"]);
     });
 });
 

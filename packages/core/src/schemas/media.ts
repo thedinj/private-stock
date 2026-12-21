@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { clearOutFilterSchema } from "./clearOut.js";
 import { calendarDaySchema, clipSchema } from "./clips.js";
 
 import { mediaKindSchema, sortDirectionSchema, type SortDirection } from "../domain.js";
@@ -293,6 +294,12 @@ export const mediaQuerySchema = z.object({
      * rendition still matches.
      */
     playback: z.enum(["blocked"]).optional(),
+    /**
+     * Only what Clearing out would send now (§10j), by the pile's own definition, so a quick
+     * pass over it in the grid and the viewer shows exactly what the send takes. The viewer's
+     * own pile, as a pour is theirs: it reads their ratings, spares and favourite performers.
+     */
+    clearOut: clearOutFilterSchema.optional(),
     minRating: z.coerce.number().int().min(1).max(5).optional(),
     /**
      * The top of a rating band, so "three stars or less" is askable (§14e).

@@ -63,6 +63,14 @@ describe("parseView", () => {
         expect(parseView(new URLSearchParams("notSeenFor=soon")).notSeenFor).toBeNull();
     });
 
+    it("reads Clearing out's pile filter, and nothing it does not name (§10j)", () => {
+        const parsed = parseView(new URLSearchParams("clearOut=thin"));
+
+        expect(parsed.clearOut).toBe("thin");
+        expect(viewToParams(parsed).get("clearOut")).toBe("thin");
+        expect(parseView(new URLSearchParams("clearOut=everything")).clearOut).toBeNull();
+    });
+
     it("returns the defaults for an empty URL", () => {
         expect(parseView(new URLSearchParams())).toEqual(DEFAULT_VIEW);
     });
@@ -73,6 +81,7 @@ describe("parseView", () => {
                 "search=rain&kind=video&sort=title&tags=a,b&favorite=1&unrated=1" +
                     "&watched=no&reviewedFor=p1&notReviewedFor=p2&playback=blocked&minRating=3&view=gallery&notTags=c&mentions=e&handle=lunacorvid&lookText=neon" +
                     "&addedFrom=2026-10-03&capturedFrom=2025-10-01&capturedTo=2025-10-15" +
+                    "&clearOut=thinWithClips" +
                     `&groups=${encodeURIComponent(
                         JSON.stringify([
                             { match: "any", rules: [{ t: "unrated" }, { t: "tag", id: "d" }] },
@@ -106,6 +115,7 @@ describe("parseView", () => {
             watched: "no",
             notSeenFor: null,
             pour: null,
+            clearOut: "thinWithClips",
             reviewedFor: ["p1"],
             notReviewedFor: ["p2"],
             playback: "blocked",
@@ -270,6 +280,21 @@ describe("the room, the cellar, and which library", () => {
 });
 
 describe("viewToRequestParams", () => {
+    it("asks a merged tab for the order it can answer, so the viewer walks the grid's order", () => {
+        const all = viewToRequestParams(
+            parseView(new URLSearchParams("kind=all&sort=size&direction=desc&view=grid"))
+        );
+
+        expect(all.get("sort")).toBe("addedAt");
+        expect(all.get("direction")).toBeNull();
+
+        const videos = viewToRequestParams(
+            parseView(new URLSearchParams("sort=size&direction=desc&view=grid"))
+        );
+
+        expect(videos.get("sort")).toBe("size");
+    });
+
     it("drops the layout, which the server knows nothing about", () => {
         // Leaving it in would put gallery mode in the query key and refetch the whole
         // library every time someone toggles the layout.

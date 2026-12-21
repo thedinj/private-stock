@@ -72,6 +72,7 @@ const searchTerms = (view: LibraryView, names: SummaryNames): string[] => {
     if (view.watched) terms.push(WATCHED_LABELS[view.watched]);
     if (view.notSeenFor !== null) terms.push(notSeenForLabel(view.notSeenFor));
     if (view.pour !== null) terms.push("A pour");
+    if (view.clearOut !== null) terms.push("Clearing out · Thin or worse");
     terms.push(...view.reviewedFor.map((id) => describeReviewFilter(id, true, names)));
     terms.push(...view.notReviewedFor.map((id) => describeReviewFilter(id, false, names)));
     if (view.minRating !== null || view.maxRating !== null) {

@@ -167,6 +167,14 @@ export const activeFilters = (
         });
     }
 
+    if (view.clearOut !== null) {
+        filters.push({
+            id: "clearOut",
+            label: "Clearing out · Thin or worse",
+            clear: (current) => ({ ...current, clearOut: null, page: 0 }),
+        });
+    }
+
     if (view.notSeenFor !== null) {
         filters.push({
             id: "notSeenFor",

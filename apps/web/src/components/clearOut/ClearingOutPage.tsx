@@ -21,10 +21,12 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
+    clearOutFilterOf,
     ratingTier,
     type ClearOutPileItem,
     type ClearOutPileResponse,
     type ClearOutPileSort,
+    type ClearOutSwitches,
 } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
@@ -76,6 +78,31 @@ const lowResParams = (): URLSearchParams =>
         unrated: "yes",
         measures: { ...NO_MEASURES, resolution: { min: null, max: 480 } },
     });
+
+/**
+ * The Library's address for what the send would take now (§10j): the grid and the viewer walk
+ * exactly the pile, switches and spares included, for a quick pass before it goes.
+ *
+ * The Videos tab, in the pile's own order, when the pile is all videos, as it usually is. A
+ * photo you rated Thin is in the pile too, and only the All tab shows both; it cannot order by
+ * size (`LIBRARY_SORTS`), so then the pass is by date added.
+ */
+const pileLibraryHref = (
+    switches: ClearOutSwitches,
+    sort: ClearOutPileSort,
+    withPhotos: boolean
+): string =>
+    `/?${viewToParams({
+        ...DEFAULT_VIEW,
+        mode: "grid",
+        kind: withPhotos ? "all" : "video",
+        clearOut: clearOutFilterOf(switches),
+        ...(withPhotos
+            ? {}
+            : sort === "resolution"
+              ? { sort: "resolution", direction: "asc" }
+              : { sort: "size", direction: "desc" }),
+    }).toString()}`;
 
 const minutes = (ms: number | null): string =>
     ms ? `${Math.max(1, Math.round(ms / 60_000))} min` : "";
@@ -359,6 +386,15 @@ export const ClearingOutPage: React.FC = () => {
                     </div>
 
                     <Group justify="space-between" gap="sm">
+                        {summary.goes > 0 && (
+                            <Button
+                                component={Link}
+                                href={pileLibraryHref(switches, view.sort, summary.goesPhotos > 0)}
+                                variant="light"
+                            >
+                                Look them over in the library
+                            </Button>
+                        )}
                         <Text size="sm" c="dimmed">
                             Click a tile to spare it. It stays where it is, dimmed, and is never
                             sent.

@@ -293,6 +293,8 @@ const whereFor = (kind: KindSql, query: LibraryQuery, scope: Scope): Builder | n
         query.watched ||
         query.notSeenFor !== undefined ||
         query.pour !== undefined ||
+        // Clearing out's pile is library items only (§10j); a clip or a still is never sent.
+        query.clearOut !== undefined ||
         query.reviewedFor?.length ||
         query.notReviewedFor?.length ||
         query.playback ||

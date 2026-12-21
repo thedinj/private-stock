@@ -17,10 +17,12 @@ import {
     type FilterRule,
     type MediaKind,
     type MediaQuery,
+    clearOutSwitchesOf,
 } from "@private-stock/core";
 
 import { db } from "../db.js";
 import type { ArtifactKind, ArtifactRow } from "./artifactRepo.js";
+import { PILE_GOES_IDS, pileParams } from "./clearOutRepo.js";
 import * as mentionRepo from "./mentionRepo.js";
 import * as nameProposalRepo from "./nameProposalRepo.js";
 import * as searchRepo from "./searchRepo.js";
@@ -1125,6 +1127,13 @@ const buildFilters = (
     } else if (query.sort === "pour") {
         // Ordered by a pour without one: every row ties, and the order is the tiebreak's.
         params.pourId = null;
+    }
+
+    // What Clearing out would send now (§10j), by the pile's own definition. The viewer's own
+    // pile, as a pour is: `userId` here is always the viewer, never a shared filter's owner.
+    if (query.clearOut !== undefined) {
+        where.push(`m."id" IN ${PILE_GOES_IDS}`);
+        Object.assign(params, pileParams(rootIds, clearOutSwitchesOf(query.clearOut)));
     }
 
     // The viewer's history too (§14j). Never viewed counts as not seen.

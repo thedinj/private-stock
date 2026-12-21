@@ -7334,6 +7334,16 @@ the spared items. A spare is per person and lasts (`ClearOutSpare`), so a Thin i
 decided to keep is not offered again on the next visit. It does not bind the nuke, which shows
 spared items in Stays with their mark.
 
+**A quick pass in the Library.** "Look them over in the library" opens the Library on exactly
+what the send would take: a `clearOut` filter (`thin`, or `thinWith…` naming a keep switched
+off), shown as the chip "Clearing out · Thin or worse". The filter is the pile's own SQL
+(`PILE_GOES_IDS` in `clearOutRepo`), reused by the Library's query rather than restated, so the
+pass and the send cannot disagree, and the viewer's next and previous walk the same set. It is
+the viewer's own pile, as a pour is theirs. Rating something 3★ during the pass takes it
+out. The pass opens on the Videos tab, in the pile's order; a photo in the pile moves it
+to the All tab, ordered by date added, the only orders a merged tab answers. Clips and stills are
+never in the pile, so on their tabs the filter matches nothing.
+
 ### Nuke a performer
 
 From the performer's page, or from the ladder. A one-time act: nothing marks the performer

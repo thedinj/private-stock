@@ -25,6 +25,35 @@ export type ClearOutSwitches = z.infer<typeof clearOutSwitchesSchema>;
 
 export const DEFAULT_CLEAR_OUT_SWITCHES: ClearOutSwitches = { favPerformer: true, clips: true };
 
+/**
+ * The Library's "Clearing out" filter (§10j): what a send of Thin or worse would take now, so
+ * the pile can be looked over in the grid and the viewer first. One value per setting of the
+ * switches; `thin` is both keeps on, and each "With" names the items a keep switched off lets
+ * back in. Words rather than flags so a hand-edited address cannot half-set it.
+ */
+export const clearOutFilters = [
+    "thin",
+    "thinWithFavPerformers",
+    "thinWithClips",
+    "thinWithBoth",
+] as const;
+export const clearOutFilterSchema = z.enum(clearOutFilters);
+export type ClearOutFilter = z.infer<typeof clearOutFilterSchema>;
+
+export const clearOutFilterOf = (switches: ClearOutSwitches): ClearOutFilter =>
+    switches.favPerformer
+        ? switches.clips
+            ? "thin"
+            : "thinWithClips"
+        : switches.clips
+          ? "thinWithFavPerformers"
+          : "thinWithBoth";
+
+export const clearOutSwitchesOf = (filter: ClearOutFilter): ClearOutSwitches => ({
+    favPerformer: filter === "thin" || filter === "thinWithClips",
+    clips: filter === "thin" || filter === "thinWithFavPerformers",
+});
+
 export const clearOutPileSorts = ["size", "performer", "resolution"] as const;
 export type ClearOutPileSort = (typeof clearOutPileSorts)[number];
 
@@ -70,6 +99,11 @@ export const clearOutPileSummarySchema = z.object({
     /** What a send would take now, with these switches. */
     goes: z.number(),
     goesBytes: z.number(),
+    /**
+     * Photos among what goes. The pass over the pile opens on the Videos tab, which can order
+     * it biggest first; a photo moves it to the All tab, which cannot (§10j).
+     */
+    goesPhotos: z.number(),
     /** Kept back by each switch, whether it is on or not, so turning it off can be weighed. */
     keptFavPerformer: z.number(),
     keptClips: z.number(),

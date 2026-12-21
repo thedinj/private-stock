@@ -78,6 +78,8 @@ export const isViewerRelative = (query: SavedQuery): boolean =>
     query.unrated !== undefined ||
     query.minRating !== undefined ||
     query.maxRating !== undefined ||
+    // The viewer's Clearing out pile, which is made of their ratings (§10j).
+    query.clearOut !== undefined ||
     // A rating or a favourite inside a group, or "any of my favourite performers" (§14e).
     groupsArePersonal(query.groups);
 

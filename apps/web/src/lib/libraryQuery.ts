@@ -2,7 +2,9 @@ import {
     LEGACY_REVIEW_PASS_NAME,
     calendarDaySchema,
     filterGroupsSchema,
+    clearOutFilterSchema,
     isShuffle,
+    librarySort,
     markFilterSchema,
     mediaQuerySchema,
     mediaSortSchema,
@@ -10,6 +12,7 @@ import {
     savedQuerySchema,
     sortHasDirection,
     watchedFilterSchema,
+    type ClearOutFilter,
     type FilterGroup,
     type MarkFilter,
     type MediaSort,
@@ -134,6 +137,8 @@ export interface LibraryView {
     notSeenFor: number | null;
     /** One of the viewer's pours (§14j), by id, or null. */
     pour: string | null;
+    /** What Clearing out would send now (§10j), or null. The viewer's own pile. */
+    clearOut: ClearOutFilter | null;
     /**
      * The viewer's review passes an item must have been through, and must not have been through
      * yet (§14d "Reviewing recordings for a reel"): "Reviewed for Players", "Not yet reviewed for
@@ -366,6 +371,7 @@ export const DEFAULT_VIEW: LibraryView = {
     watched: null,
     notSeenFor: null,
     pour: null,
+    clearOut: null,
     reviewedFor: [],
     notReviewedFor: [],
     playback: null,
@@ -455,6 +461,7 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         watched: watchedFilterSchema.safeParse(params.get("watched")).data ?? null,
         notSeenFor: NOT_SEEN_FOR.safeParse(params.get("notSeenFor")).data ?? null,
         pour: POUR_ID.safeParse(params.get("pour")).data ?? null,
+        clearOut: clearOutFilterSchema.safeParse(params.get("clearOut")).data ?? null,
         // A pass on both lists is a contradiction a hand edit can make; "not yet" wins, since
         // it is the backlog's side and the one that shows more.
         reviewedFor: idList(params.get("reviewedFor")).filter(
@@ -543,6 +550,7 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     if (view.watched) params.set("watched", view.watched);
     if (view.notSeenFor !== null) params.set("notSeenFor", String(view.notSeenFor));
     if (view.pour !== null) params.set("pour", view.pour);
+    if (view.clearOut !== null) params.set("clearOut", view.clearOut);
     if (view.reviewedFor.length > 0) params.set("reviewedFor", view.reviewedFor.join(","));
     if (view.notReviewedFor.length > 0) {
         params.set("notReviewedFor", view.notReviewedFor.join(","));
@@ -606,6 +614,15 @@ export const viewToRequestParams = (view: LibraryView): URLSearchParams => {
         params.delete("kind");
     } else {
         params.set("kind", view.kind);
+    }
+
+    // A merged tab runs an order it cannot answer -- size, resolution -- by date added
+    // (`librarySort`), and says so here as well as on the server: the viewer asks
+    // `/api/media/ids`, which knows nothing of tabs, and otherwise walked the set in an order
+    // the grid it came from was not showing.
+    if (isLibraryTab(view.kind) && librarySort(view.sort) !== view.sort) {
+        params.set("sort", librarySort(view.sort));
+        params.delete("direction");
     }
 
     // `root` in an address, `rootId` in a query. Translated here rather than by naming the
@@ -714,6 +731,7 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.watched !== null ||
     view.notSeenFor !== null ||
     view.pour !== null ||
+    view.clearOut !== null ||
     view.reviewedFor.length > 0 ||
     view.notReviewedFor.length > 0 ||
     view.playback !== null ||
@@ -865,6 +883,7 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     watched: null,
     notSeenFor: null,
     pour: null,
+    clearOut: null,
     reviewedFor: [],
     notReviewedFor: [],
     playback: null,
@@ -1047,6 +1066,7 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     if (query.watched) params.set("watched", query.watched);
     if (query.notSeenFor !== undefined) params.set("notSeenFor", String(query.notSeenFor));
     if (query.pour !== undefined) params.set("pour", query.pour);
+    if (query.clearOut !== undefined) params.set("clearOut", query.clearOut);
     if (query.reviewedFor && query.reviewedFor.length > 0) {
         params.set("reviewedFor", query.reviewedFor.join(","));
     }
@@ -1131,6 +1151,7 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         watched: parsed.watched ?? undefined,
         notSeenFor: parsed.notSeenFor,
         pour: parsed.pour,
+        clearOut: parsed.clearOut,
         reviewedFor: parsed.reviewedFor,
         notReviewedFor: parsed.notReviewedFor,
         playback: parsed.playback ?? undefined,

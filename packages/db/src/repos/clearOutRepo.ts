@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { db } from "../db.js";
+import { NEVER_OPENED } from "./userMediaRepo.js";
 
 /**
  * Clearing out (§10j): the piles your verdicts make, a performer's items for the nuke, what you
@@ -60,25 +61,43 @@ const PILE_BASE = `
           JOIN "Media" m ON m."id" = um."mediaId" AND m."listable" = 1
           JOIN "MediaRoot" r ON r."id" = m."listRootId" AND r."writable" = 1
          WHERE um."userId" = @userId AND um."rating" <= 2 AND um."favorite" IS NULL
-           AND m."listRootId" IN (SELECT value FROM json_each(@roots))
+           AND (@pileRoots IS NULL
+                OR m."listRootId" IN (SELECT value FROM json_each(@pileRoots)))
     )`;
 
 /** What a send would take, as an expression over `base` (aliased by `p`, as `b.`, or not). */
 const goes = (p = ""): string =>
     `(NOT ${p}"others" AND NOT ${p}"spared"
-      AND NOT (@favPerformer AND ${p}"favPerf") AND NOT (@clips AND ${p}"hasClip"))`;
+      AND NOT (@pileFavPerformer AND ${p}"favPerf") AND NOT (@pileClips AND ${p}"hasClip"))`;
 const GOES = goes();
+
+/**
+ * The pile's own parameters, named so they cannot meet a caller's. `userId` is the viewer's,
+ * which the Library's queries bind under the same name and meaning. Null roots is every
+ * library, for a caller that limits the rooms itself.
+ */
+export const pileParams = (rootIds: string[] | null, switches: PileSwitches) => ({
+    pileRoots: rootIds === null ? null : JSON.stringify(rootIds),
+    pileFavPerformer: switches.favPerformer ? 1 : 0,
+    pileClips: switches.clips ? 1 : 0,
+});
 
 const params = (userId: string, rootIds: string[], switches: PileSwitches) => ({
     userId,
-    roots: JSON.stringify(rootIds),
-    favPerformer: switches.favPerformer ? 1 : 0,
-    clips: switches.clips ? 1 : 0,
+    ...pileParams(rootIds, switches),
 });
+
+/**
+ * The media ids a send would take now, as a subquery: the Library's "Clearing out" filter
+ * (§10j), so the quick pass over the pile and the send that follows it cannot disagree. Binds
+ * `userId` and `pileParams`.
+ */
+export const PILE_GOES_IDS = `(${PILE_BASE} SELECT "id" FROM base WHERE ${GOES})`;
 
 export interface PileSummaryRow {
     goes: number;
     goesBytes: number;
+    goesPhotos: number;
     keptFavPerformer: number;
     keptClips: number;
     keptOthers: number;
@@ -95,6 +114,7 @@ export const pileSummary = (
             `${PILE_BASE}
              SELECT coalesce(sum(${GOES}), 0) AS "goes",
                     coalesce(sum(CASE WHEN ${GOES} THEN "bytes" END), 0) AS "goesBytes",
+                    coalesce(sum(${GOES} AND "kind" = 'image'), 0) AS "goesPhotos",
                     coalesce(sum(NOT "others" AND NOT "spared" AND "favPerf"), 0)
                         AS "keptFavPerformer",
                     coalesce(sum(NOT "others" AND NOT "spared" AND "hasClip"), 0) AS "keptClips",
@@ -228,8 +248,7 @@ export const performerItems = (tagId: string, userId: string, rootIds: string[])
         .prepare(
             `SELECT m."id", m."title", m."listRelPath" AS "relPath", m."kind",
                     m."listSize" AS "bytes", um."rating", um."favorite",
-                    (um."rating" IS NOT NULL OR um."watchedAt" IS NOT NULL
-                        OR coalesce(um."viewCount", 0) > 0) AS "seen",
+                    NOT ${NEVER_OPENED} AS "seen",
                     EXISTS (SELECT 1 FROM "MediaTag" other
                               JOIN "Tag" t ON t."id" = other."tagId" AND t."kind" = 'performer'
                              WHERE other."mediaId" = m."id" AND other."userId" IS NULL
