@@ -77,11 +77,16 @@ describe("where an awkward value lands", () => {
      * — the label now says where instead of leaving it to be worked out from the chip beside
      * it.
      */
-    it("files a 719-pixel file as SD, and says so on the chip", () => {
+    it("files a 719-pixel file as 480p, and says so on the chip", () => {
         const band = bandOf(RESOLUTION_BANDS, 719);
 
         expect(band?.id).toBe("sd");
-        expect(band?.label).toBe("SD (under 720)");
+        expect(band?.label).toBe("480p (480–719)");
+    });
+
+    it("files a 479-pixel file under 480, the band Clearing out opens (§10j)", () => {
+        expect(bandOf(RESOLUTION_BANDS, 479)?.id).toBe("low");
+        expect(bandOf(RESOLUTION_BANDS, 480)?.id).toBe("sd");
     });
 
     it("files an 800-pixel file as 720p, which is the class it belongs to", () => {

@@ -7386,9 +7386,9 @@ The low-resolution pile is unrated videos **under 480** on the short side: 197 v
 40.6 GB in December 2026. The filter's "SD (under 720)" band would have made it 544. Decided
 2026-12-21: the line belongs to the filter, not to the pile. `RESOLUTION_BANDS` splits "SD" into
 **"Under 480"** and **"480p (480–719)"**, so the Library can reach the same set the pile opens,
-and the tasting opens on an ordinary filter. `ranges.test.ts` keeps the bands gapless. The old
-`sd` id may be stored in saved filters and addresses (§14b), so it has to keep working: it reads
-as both new bands, never as nothing.
+and the tasting opens on an ordinary filter. `ranges.test.ts` keeps the bands gapless. Saved
+filters and addresses are unaffected: a band writes its bounds, never its id (`ranges.ts`), so
+a view saved on "under 720" still means under 720.
 
 ## 11. Casting to TVs
 
@@ -11973,7 +11973,7 @@ first called "48–60", after the rates that actually occur in it — which tell
 45 fps file to look elsewhere, and there is nowhere else. That is how a set of filters that
 genuinely covers everything still manages to lose a file.
 
-The resolution tiers carry their pixel range on the chip — "SD (under 720)", "720p (720–1079)"
+The resolution tiers carry their pixel range on the chip — "480p (480–719)", "720p (720–1079)"
 — because they are classes rather than measurements, and the class boundary is exactly what
 somebody with an 800-pixel file cannot guess. Minutes and megabytes are self-describing and are
 left in plain words.

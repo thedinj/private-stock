@@ -87,11 +87,14 @@ export const DURATION_BANDS: RangeBand[] = [
  * they say the numbers.
  *
  * Read as a class, an 800-tall file is 720p — it is above the HD floor and below the Full HD
- * one — and a 719-tall file is SD. Both are the standard readings, and both are now on the
+ * one — and a 719-tall file is 480p. Both are the standard readings, and both are now on the
  * chip instead of in somebody's head.
  */
 export const RESOLUTION_BANDS: RangeBand[] = [
-    { id: "sd", label: "SD (under 720)", max: 720 },
+    // Split at 480 for Clearing out's low-resolution pile (§10j): the line it draws had to be
+    // one the Library can reach too, so the pile opens on an ordinary filter.
+    { id: "low", label: "Under 480", max: 480 },
+    { id: "sd", label: "480p (480–719)", min: 480, max: 720 },
     { id: "hd", label: "720p (720–1079)", min: 720, max: 1_080 },
     { id: "fhd", label: "1080p (1080–1439)", min: 1_080, max: 1_440 },
     { id: "qhd", label: "1440p (1440–2159)", min: 1_440, max: 2_160 },
