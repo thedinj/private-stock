@@ -1,6 +1,8 @@
 "use client";
 
-import { Anchor, Button, Group, Text } from "@mantine/core";
+import { useState } from "react";
+
+import { Anchor, Button, Group, Modal, Stack, Text } from "@mantine/core";
 
 import type { CollectionBookmark } from "@private-stock/core";
 
@@ -24,7 +26,8 @@ const setOn = (setAt: string): string =>
 
 /**
  * Where you left the list's bookmark, on its plate (§14c "A bookmark"): the place, Continue to the
- * page that holds it, and Start over to take it out.
+ * page that holds it, and Start over to take it out — asked first, since a removed bookmark cannot
+ * be got back.
  *
  * Opening the list still starts at the top; continuing is a click. Nothing is shown when the
  * list's order is no longer the one the bookmark was set under (`page` null): the bookmark is
@@ -37,6 +40,8 @@ export const BookmarkLine: React.FC<BookmarkLineProps> = ({
     onStartOver,
     touch,
 }) => {
+    const [confirming, setConfirming] = useState(false);
+
     if (bookmark.page === null || bookmark.at === null) {
         return null;
     }
@@ -75,7 +80,7 @@ export const BookmarkLine: React.FC<BookmarkLineProps> = ({
                 h={height}
                 variant="subtle"
                 color="gray"
-                onClick={onStartOver}
+                onClick={() => setConfirming(true)}
             >
                 Start over
             </Button>
@@ -97,6 +102,33 @@ export const BookmarkLine: React.FC<BookmarkLineProps> = ({
                     )}
                 </Text>
             )}
+            <Modal
+                opened={confirming}
+                onClose={() => setConfirming(false)}
+                title="Remove your bookmark?"
+                centered
+            >
+                <Stack gap="md">
+                    <Text size="sm">
+                        Your place at item {(bookmark.at + 1).toLocaleString()} is forgotten. The
+                        list itself is unchanged.
+                    </Text>
+                    <Group justify="flex-end" gap="sm">
+                        <Button variant="default" onClick={() => setConfirming(false)}>
+                            Keep it
+                        </Button>
+                        <Button
+                            color="oxblood"
+                            onClick={() => {
+                                setConfirming(false);
+                                onStartOver();
+                            }}
+                        >
+                            Start over
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
         </Group>
     );
 };
