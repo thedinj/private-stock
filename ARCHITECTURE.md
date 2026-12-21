@@ -7274,6 +7274,122 @@ Nothing warns that a copy about to be trashed had a cover chosen for it. Losing 
 costs a few seconds to pick again; a warning on every such row would cost the screen's
 quickness.
 
+## 10j. Clearing out (designed 2026-12-21, not built)
+
+Duplicates were the first thing worth deleting. Once they were dealt with, the next thing was
+what the owner had already judged and found wanting. On 2026-12-21 the Cellar held 1,267 videos
+rated 2★ or lower: 682 GB, 15% of its 4.5 TB. 2★ is "Thin", and its tier text already says
+_not worth cellar space long-term_ (`ratingTiers.ts`). Clearing out is a page under Review that
+turns those verdicts into a deletion, plus a performer's dialog that makes one verdict cover
+everything with them. Two use cases, with different rules, because they are different
+sentences: "get rid of what I've judged" and "I've seen enough of them".
+
+### The ground rule: nothing unseen, nothing unrated
+
+The general clean-up deletes only what the person doing it has **rated**. A rating is the one
+judgement that says the item was looked at (it marks the item watched, §14b). Nothing standing
+in for a judgement counts:
+
+- **Low resolution or a short length.** Rating does not follow technical quality: MB per
+  minute and the share below 720p were flat from 2★ to 5★. A low-res video rated 3★ stays.
+  An unrated low-res video is queued for a look (below), never deleted.
+- **A performer's average.** Fifty performers averaged 2.5★ or less, and the 370 unrated
+  videos they were alone in were the obvious next pile. That is inference, which §5e
+  turned down for watching, and it is turned down here too. Giving up on a performer is
+  the nuke's job, as a choice made on purpose.
+- **Age and view counts.** Both were dead when this was designed (everything came in one import,
+  and 136 items had ever been opened). Even alive, neither says anything about whether an item
+  is any good.
+
+### The page: a ladder of piles
+
+The left column lists the piles, each with its weight in GB. The open pile shows its totals
+(to free, going, kept by a switch, spared), its switches and a grid of what goes, biggest first,
+in pages. The send bar at the bottom names the count and size. Chosen over a treemap by size
+and over a ledger grouped by performer in round one (2026-12-21).
+
+- **Thin or worse:** rated 2★ or lower by you, kept back by any switch that is on.
+- **Unrated, low resolution:** a pile that opens the tasting on that set (§14g), where judging
+  drains it. It cannot be sent anywhere. Rating an item Thin there moves it into the pile above.
+- **Nuke a performer…:** picks a performer and opens their dialog (below).
+
+**The switches**, each showing how many items it keeps. All are on by default, and a pile
+remembers nothing between visits:
+
+- **A favourite performer is in it** (467 of the 1,267). On by default because a favourite's
+  weak item is still theirs. The owner turns it off when they mean it.
+- **It has clips.** A clip is raw material for reels (§14d), and deleting its item breaks
+  every reel that uses its span.
+- **Someone else rated it 3★ or more, or favourited it.** "Nobody would miss it" covers every
+  account. This one cannot be turned off.
+
+A favourite item never reaches a pile at all: no favourite has a low rating. Two keep-signals were
+considered and dropped. A **tag picture's source**: the picture is a file of its own and outlives
+the item's purge (§6 "A tag's picture"), so only the bin window hides it. A **chosen cover**:
+it belongs to the item and goes with it, so nothing outlives it to miss it.
+
+**Sparing.** Clicking a tile spares it. It stays where it is, dimmed and marked, and is never
+sent. Clicking again takes the spare back. "Spared by you" in the totals filters the grid to
+the spared items. A spare is per person and lasts (`ClearOutSpare`), so a Thin item somebody
+decided to keep is not offered again on the next visit. It does not bind the nuke, which shows
+spared items in Stays with their mark.
+
+### Nuke a performer
+
+From the performer's page, or from the ladder. A one-time act: nothing marks the performer
+afterwards, new arrivals are not watched for them, and whatever stays keeps its tags, faces and
+ratings. The performer is then like any other. If every item goes, the tag stays too, because a
+purge never prunes a tag (§14b).
+
+The dialog has three columns:
+
+- **Goes:** items where they are the only performer, seen or not. Unseen is the point: a typical
+  low-average performer had 69 items, 6 of them rated.
+- **Stays:** what you rated 3★ or more, and favourite items. **"Everything solo"** moves the 3★+
+  items to Goes. **"Favourites too"**, offered only under it, moves favourites as well. Both are
+  off each time the dialog opens.
+- **Shared · stays:** someone else is in it. Shared items always stay, whoever the co-performer
+  is. That is rare anyway: 11,424 of 13,207 items had exactly one performer.
+
+Clicking a tile moves it between Goes and Stays. That is a move for this dialog only, not a
+spare. The dialog is confirmed by holding the button, because a nuke reaches items nobody has
+seen. The switch "someone else rated it 3★+ or favourited it" applies here too and cannot be
+turned off.
+
+### Why this may send a whole pile at once
+
+§14 "Bulk selection" limits select-all to the page, because "the power is pointed at a Trash
+button". That rule is about a tile selection in the Library, where a filter can cover far more
+than anyone has looked at. A pile here is not a filter you happened to be on. It is a named rule
+built from your own verdicts, the page shows every item in it before it goes, and a send is
+recorded and restorable as one thing. So Clearing out sends the whole pile, and the Library
+keeps its rule.
+
+### What a send is
+
+Every item goes through `trashMedia`, as one bulk operation in the shape of
+`bulkActionService`'s loop, with per-item failures reported. Nothing is copied and nothing is
+unlinked early: the file stays at its path until the purge (§10). A **`ClearOut`** row records
+the send: who did it, which room, what kind (pile or performer, with the tag), the summary as it
+was true at the time, and the count and bytes. Each `TrashEntry` carries its `clearOutId`. The bin
+lists a clear-out as one line that can be restored whole, and its items can still be restored
+one by one. This follows the `TagBatch` reasoning (§5d): after a restore there may be nothing
+left to describe, and "you sent 800 items to the bin on Tuesday" is what a person needs to see.
+
+The action needs the `delete` scope and a writable library, as any deletion does. The Game Room's
+library is read-only, so the page has nothing to offer there. It is an admin page in the Review
+group, per room (§21).
+
+### The low-resolution cut-off is a filter band
+
+The low-resolution pile is unrated videos **under 480** on the short side: 197 videos and
+40.6 GB in December 2026. The filter's "SD (under 720)" band would have made it 544. Decided
+2026-12-21: the line belongs to the filter, not to the pile. `RESOLUTION_BANDS` splits "SD" into
+**"Under 480"** and **"480p (480–719)"**, so the Library can reach the same set the pile opens,
+and the tasting opens on an ordinary filter. `ranges.test.ts` keeps the bands gapless. The old
+`sd` id may be stored in saved filters and addresses (§14b), so it has to keep working: it reads
+as both new bands, never as nothing.
+
 ## 11. Casting to TVs
 
 Two different protocols; there is no single mechanism that hits both.
@@ -11597,7 +11713,8 @@ and favourite, add to playlist, move to trash. Tagging is the one with a server 
 **Select-all takes the page, and only the page.** The Gmail pattern — select the page, then
 offer to extend to all 312 matching — was considered and rejected. It is genuinely more
 powerful, and the power is pointed at a Trash button. A selection you can see is a selection
-you can check.
+you can check. Clearing out (§10j) sends a whole pile at once, and says there why that is not
+this.
 
 ### What a tile says
 
