@@ -40,6 +40,10 @@ let stills: string[] = [];
 let tracks: Record<string, number> = {};
 /** Frames for any item `tracks` does not name; null for none. */
 let otherTracks: number | null = null;
+/** The wall's stills beyond the lead, as `drawCaptures` would deal them. */
+let wallStills: string[] = [];
+/** Every set of kept ids the wall's draw was handed. */
+let wallKept: (string[] | null)[] = [];
 
 vi.mock("@private-stock/db", () => {
     const mediaRepo = {
@@ -47,6 +51,13 @@ vi.mock("@private-stock/db", () => {
             const id = keptId !== null && stills.includes(keptId) ? keptId : stills[0];
 
             return id === undefined ? null : { id, mediaId: `film-${id}`, atMs: 9000, label: null };
+        },
+        drawCaptures: (_scope: unknown, count: number, keptIds: string[] | null) => {
+            wallKept.push(keptIds);
+
+            return (keptIds ?? wallStills.slice(0, count))
+                .filter((id) => wallStills.includes(id))
+                .map((id) => ({ id, mediaId: `wall-${id}` }));
         },
         spriteTracks: (ids: string[]) =>
             ids
@@ -60,7 +71,7 @@ vi.mock("@private-stock/db", () => {
         listByIds: (ids: string[]) => {
             hydrated.push(ids);
 
-            return ids.map((id) => ({ id }));
+            return ids.map((id) => ({ id, coverUrl: `/cover/${id}` }));
         },
         shuffledIds: (
             _query: MediaQuery,
@@ -148,7 +159,23 @@ vi.mock("@private-stock/db", () => {
     };
 });
 
-vi.mock("./frameService", () => ({ toCapture: (row: { id: string }) => ({ artifactId: row.id }) }));
+vi.mock("./frameService", () => ({
+    toCapture: (row: { id: string; mediaId?: string }) => ({
+        artifactId: row.id,
+        ...(row.mediaId?.startsWith("wall-")
+            ? { mediaId: row.mediaId, url: `/still/${row.id}` }
+            : {}),
+    }),
+}));
+
+/** Which jumbotron runs: the reels unless a test asks for the wall, so the older tests stand. */
+let heroStyle: "wall" | "reels" = "reels";
+
+vi.mock("./heroStyle", () => ({
+    get HERO_STYLE() {
+        return heroStyle;
+    },
+}));
 
 vi.mock("./mediaService", () => ({
     listPage: function* (rows: { id: string }[]) {
@@ -192,6 +219,9 @@ beforeEach(() => {
     stills = ["kept-still"];
     tracks = {};
     otherTracks = null;
+    wallStills = [];
+    wallKept = [];
+    heroStyle = "reels";
     adminLayout = DEFAULT_HOME_LAYOUT;
 });
 
@@ -310,7 +340,7 @@ describe("a reference that no longer resolves", () => {
 
         expect(shelf.title).toBe("Theirs");
         expect(shelf.unavailable).toBeNull();
-        expect(shelf.items).toEqual([{ id: "m1" }]);
+        expect(shelf.items).toEqual([{ id: "m1", coverUrl: "/cover/m1" }]);
     });
 
     it("renders the rest of the page around a broken row", () => {
@@ -516,6 +546,52 @@ describe("the reels", () => {
         expect(hero?.type).toBe("reels");
         if (hero?.type !== "reels") return;
         expect(hero.reels.every((reel) => reel.atMs === null)).toBe(true);
+    });
+});
+
+describe("the wall", () => {
+    beforeEach(() => {
+        heroStyle = "wall";
+        withLayout([]);
+    });
+
+    it("leads with the still, then the viewer's other stills, then covers", () => {
+        stills = ["one"];
+        wallStills = Array.from({ length: 20 }, (_, i) => `w${i}`);
+
+        const hero = getHome(AUTH, 701).hero;
+
+        expect(hero?.type).toBe("wall");
+        if (hero?.type !== "wall") return;
+        expect(hero.lead).toEqual({ type: "still", still: { artifactId: "one" } });
+        expect(hero.tiles).toHaveLength(40);
+        expect(hero.tiles[0].key).toBe("one");
+        expect(hero.tiles.slice(1, 21).every((tile) => tile.source === "still")).toBe(true);
+        expect(hero.tiles.slice(21).every((tile) => tile.source === "cover")).toBe(true);
+        // Recently viewed covers first: their pictures are the likeliest to be cached.
+        expect(hero.tiles[21].mediaId).toBe("resumable");
+    });
+
+    it("deals the same pictures to every refetch of a visit", () => {
+        wallStills = ["a", "b", "c"];
+
+        const first = getHome(AUTH, 702).hero;
+
+        wallStills = ["a", "b", "c", "d"];
+
+        expect(getHome(AUTH, 702).hero).toEqual(first);
+        expect(wallKept.at(-1)).toEqual(["a", "b", "c"]);
+    });
+
+    it("is covers around a random video for somebody with no stills", () => {
+        stills = [];
+
+        const hero = getHome(AUTH, 703).hero;
+
+        expect(hero?.type).toBe("wall");
+        if (hero?.type !== "wall") return;
+        expect(hero.lead.type).toBe("item");
+        expect(hero.tiles.every((tile) => tile.source === "cover")).toBe(true);
     });
 });
 

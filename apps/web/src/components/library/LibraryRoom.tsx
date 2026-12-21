@@ -6,7 +6,7 @@ import { Anchor, Box, Button, Center, Group, Loader, Stack, Text, Title } from "
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
-    HomeHero,
+    HeroLead,
     HomeResponse,
     LibrarySummary,
     PourResponse,
@@ -24,6 +24,8 @@ import { MediaTile } from "@/components/MediaTile";
 import { PlaylistCard } from "@/components/playlist/PlaylistCard";
 import { PourCard, pollWhilePouring } from "@/components/library/PourCard";
 import { HeroReels } from "@/components/library/HeroReels";
+import { HeroWall } from "@/components/library/HeroWall";
+import { leadCopy } from "@/components/library/heroLead";
 import { pictureAspect, shelfTiles } from "@/lib/arrangement";
 import { GRID_GAP } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
@@ -33,7 +35,6 @@ import { useSavedFilters } from "@/lib/api/savedFilters";
 import { savedFilterHref } from "@/lib/libraryQuery";
 import { useLiveUpdates } from "@/lib/events/useLiveUpdates";
 import { useLibraries } from "@/lib/api/libraries";
-import { formatTimecode } from "@/lib/timecode";
 import { useFlipGrid } from "@/lib/useFlipGrid";
 import { useGridWidth } from "@/lib/useGridWidth";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -52,19 +53,6 @@ import classes from "./LibraryRoom.module.scss";
  * shelves, their limits and the per-account layout already exist; all that was missing was
  * somewhere to show them.
  */
-
-const formatDuration = (ms: number | null): string | null => {
-    if (!ms || ms <= 0) return null;
-
-    const totalSeconds = Math.round(ms / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-
-    return hours > 0
-        ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
-        : `${minutes}:${String(seconds).padStart(2, "0")}`;
-};
 
 /**
  * Where a shelf's "see all" goes.
@@ -217,39 +205,16 @@ export const ShelfTiles: React.FC<{ items: MediaListItem[]; live?: boolean }> = 
 };
 
 /**
- * The jumbotron while there are no reels to run (`HeroReels`): a library still being processed.
+ * The jumbotron while there is not enough for its wall or reels (`HeroWall`, `HeroReels`): a
+ * library still being processed, or somebody with almost nothing in the room.
  *
  * One thing, offered: a still the viewer once took, which Play opens at its moment, or a random
  * video for somebody with none. Not a carousel: a rotating hero is a decision nobody asked to be
  * given repeatedly, and it makes the first thing you see depend on how long you took to look.
  */
-const Hero: React.FC<{ hero: Exclude<HomeHero, { type: "reels" }> }> = ({ hero }) => {
-    const { mediaId, title, picture, atMs, eyebrow, line } =
-        hero.type === "still"
-            ? {
-                  mediaId: hero.still.mediaId,
-                  title: hero.still.mediaTitle,
-                  // The still itself: its rendering is a tile's width, and this is the screen's.
-                  picture: hero.still.fullUrl,
-                  atMs: hero.still.atMs,
-                  eyebrow: "Your still",
-                  line: [
-                      hero.still.label,
-                      hero.still.atMs === null ? null : `at ${formatTimecode(hero.still.atMs)}`,
-                  ],
-              }
-            : {
-                  mediaId: hero.item.id,
-                  title: hero.item.title,
-                  picture: hero.item.coverUrl,
-                  atMs: null,
-                  eyebrow: "Something else",
-                  line: [
-                      formatDuration(hero.item.durationMs),
-                      hero.item.height ? `${hero.item.height}p` : null,
-                  ],
-              };
-    const facts = line.filter(Boolean);
+const Hero: React.FC<{ lead: HeroLead }> = ({ lead }) => {
+    const { title, picture, href, eyebrow, facts } = leadCopy(lead);
+    const line = facts.filter(Boolean);
 
     return (
         <Box className={`${classes.bleed} ${classes.hero}`}>
@@ -266,11 +231,11 @@ const Hero: React.FC<{ hero: Exclude<HomeHero, { type: "reels" }> }> = ({ hero }
             <Box className={classes.heroCopy}>
                 <Text className={classes.eyebrow}>{eyebrow}</Text>
                 <h1 className={classes.heroTitle}>{title}</h1>
-                {facts.length > 0 && <Text className={classes.heroLine}>{facts.join(" · ")}</Text>}
+                {line.length > 0 && <Text className={classes.heroLine}>{line.join(" · ")}</Text>}
                 <Group gap="sm" wrap="wrap">
                     <Button
                         component={Link}
-                        href={`/media/${mediaId}${atMs === null ? "" : `?at=${Math.round(atMs)}`}`}
+                        href={href}
                         color="brass"
                         size="md"
                         // On its own: there is no row it heads to play on into.
@@ -471,10 +436,12 @@ export const LibraryRoom: React.FC = () => {
 
     return (
         <Box>
-            {hero?.type === "reels" ? (
+            {hero?.type === "wall" ? (
+                <HeroWall tiles={hero.tiles} lead={hero.lead} />
+            ) : hero?.type === "reels" ? (
                 <HeroReels reels={hero.reels} />
             ) : (
-                hero && <Hero hero={hero} />
+                hero && <Hero lead={hero} />
             )}
 
             <Stack gap={40} mt={hero ? 40 : 0}>

@@ -156,15 +156,42 @@ export const heroReelSchema = z.object({
 });
 export type HeroReel = z.infer<typeof heroReelSchema>;
 
+/** One picture on the jumbotron's wall (§14): one of the viewer's stills, or an item's cover. */
+export const heroTileSchema = z.object({
+    /** The still's artifact id, or the item's id for a cover: unique on one wall. */
+    key: z.string(),
+    source: z.enum(["still", "cover"]),
+    mediaId: z.string(),
+    title: z.string(),
+    /** Grid-sized: a capture's rendering, or the item's cover. */
+    url: z.string(),
+    width: z.number().nullable(),
+    height: z.number().nullable(),
+    /** Where a still was taken, which a click on it opens at; null for a cover. */
+    atMs: z.number().nullable(),
+});
+export type HeroTile = z.infer<typeof heroTileSchema>;
+
+const stillHeroSchema = z.object({ type: z.literal("still"), still: captureSchema });
+const itemHeroSchema = z.object({ type: z.literal("item"), item: mediaListItemSchema });
+
 /**
- * The jumbotron (§14): three films as moving reels of their own frames, the first the one the
- * viewer's still came from. Until two films have frames to show -- a library still being
- * processed -- one of the viewer's own stills, or a random video for somebody with none.
+ * The one thing the jumbotron offers, whatever it draws around it: one of the viewer's stills,
+ * which Play opens at its moment, or a random video for somebody with none.
+ */
+export const heroLeadSchema = z.discriminatedUnion("type", [stillHeroSchema, itemHeroSchema]);
+export type HeroLead = z.infer<typeof heroLeadSchema>;
+
+/**
+ * The jumbotron (§14). Which of the two built kinds a room runs -- a wall of stills drifting
+ * down, or three films as reels of their own frames -- is the web app's `HERO_STYLE`. Until
+ * there is enough to draw either, the lead alone: one of the viewer's stills, or a random video.
  */
 export const homeHeroSchema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("wall"), tiles: z.array(heroTileSchema), lead: heroLeadSchema }),
     z.object({ type: z.literal("reels"), reels: z.array(heroReelSchema) }),
-    z.object({ type: z.literal("still"), still: captureSchema }),
-    z.object({ type: z.literal("item"), item: mediaListItemSchema }),
+    stillHeroSchema,
+    itemHeroSchema,
 ]);
 export type HomeHero = z.infer<typeof homeHeroSchema>;
 

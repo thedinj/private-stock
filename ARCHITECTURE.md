@@ -10065,6 +10065,26 @@ else" draws on, eight ids held per visit, so asking which have tracks is eight p
 index. **Until two films qualify** -- a library still being processed -- the jumbotron is what it
 was before, above.
 
+**The reels are switched off for the drifting wall** (owner, 2026-12-20, the same day): in
+production the strips did not hold up. Both are kept built; `HERO_STYLE` in
+`apps/web/src/lib/services/heroStyle.ts` picks which one the room runs. A constant, not a setting:
+it is a design choice still being made, not a preference anybody is meant to set.
+
+The wall is forty pictures in seven columns at a slight tilt, each column falling at its own
+speed, behind the copy. The viewer's stills come first, the lead's on top, then covers: recently
+viewed first, whose pictures the NAS has most likely still cached, then the sample "Something
+else" draws on. Every picture is held for the visit (`dealt`), so a refetch never reshuffles the
+columns under somebody looking at them. Pictures keep their shape, held between 0.62 and 1.6 tall
+for wide, so a panorama is not a sliver nor a phone frame a pillar.
+
+One thing is offered here too: the lead (the still, else a random video), named in the copy and
+taken by Play, its picture ringed in brass wherever it has drifted to. A picture opens its film
+at its still; under the pointer it lifts, brightens and shows its film's name, and its column
+stops. Columns stop when the band is out of sight and stand still under reduced motion. On a phone
+there are three columns in a 300px window, with the copy beneath; the hidden columns' images are
+lazy and never fetched. **Until twelve pictures** can be drawn, the jumbotron is the lead alone,
+as before.
+
 **The detail page pours first.** It is the film, its name, a rating and one way in; the facts,
 the provenance and the delete live in a drawer. (The tags and the note lived there too, and
 moved to the page — see the viewer's tiers below.) Provenance is `MediaStage` read per

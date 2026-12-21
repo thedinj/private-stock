@@ -4,7 +4,10 @@ import {
     LOVED_NOT_LATELY_DAYS,
     SHELF_TILES,
     type BuiltinShelf,
+    type Capture,
+    type HeroLead,
     type HeroReel,
+    type HeroTile,
     type HomeHero,
     type HomeLayout,
     type HomeResponse,
@@ -29,6 +32,7 @@ import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
 import { artifactUrl } from "./artService";
 import { toCapture } from "./frameService";
+import { HERO_STYLE } from "./heroStyle";
 import { inRoom, roomOf } from "./room";
 import { listMediaReads, listPage } from "./mediaService";
 import { queryCacheKey } from "./queryCacheKey";
@@ -329,12 +333,118 @@ function* reelsReads(
     return reels.length >= MIN_REELS ? reels : null;
 }
 
+/** How many pictures the wall draws, and the fewest that make it a wall rather than one. */
+const WALL_TILES = 40;
+const MIN_WALL_TILES = 12;
+
 /**
- * The jumbotron (§14): three films as reels, the first the one a still of the viewer's was taken
- * from. Until there are two with frames, one of the viewer's own stills, else a random video.
- * Drawn once a visit (`seed`), so a refetch does not change the picture under somebody looking at
- * it; a still discarded meanwhile is drawn again, and a first still taken meanwhile replaces the
- * video.
+ * The wall (§14): the viewer's stills, the lead's first, topped up with covers -- recently viewed
+ * first, whose pictures a NAS has most likely still cached, then the shuffle "Something else"
+ * draws on. Every picture is held for the visit (`dealt`), so a refetch never reshuffles the
+ * columns under somebody looking at them. Null until there are enough to fill one.
+ */
+function* wallReads(
+    auth: AuthContext,
+    seed: number | undefined,
+    still: Capture | null
+): ReadPlan<HomeHero | null> {
+    let lead: HeroLead | null = still ? { type: "still", still } : null;
+
+    if (!lead) {
+        const item = yield* drawItem(auth, seed);
+
+        if (!item) return null;
+        lead = { type: "item", item };
+    }
+
+    const base = seed === undefined ? null : `hero:wall:${auth.userId}:${roomOf(auth)}:${seed}`;
+    const keptStills = base === null ? undefined : dealt.peek(`${base}:stills`);
+    const rows = yield* read(
+        "drawCaptures",
+        { userId: auth.userId, accessibleRootIds: auth.accessibleRootIds },
+        WALL_TILES,
+        keptStills ?? null
+    );
+
+    if (base !== null && keptStills === undefined) {
+        dealt.set(
+            `${base}:stills`,
+            rows.map((row) => row.id)
+        );
+    }
+
+    const stills = [
+        ...(still ? [still] : []),
+        ...rows
+            .map((row) => toCapture(row, auth))
+            .filter((each) => each.artifactId !== still?.artifactId),
+    ].slice(0, WALL_TILES);
+    const need = WALL_TILES - stills.length;
+    let covers: MediaListItem[] = [];
+
+    if (need > 0) {
+        const keptCovers = base === null ? undefined : dealt.peek(`${base}:covers`);
+        let ids = keptCovers;
+
+        if (ids === undefined) {
+            const viewed = yield* read(
+                "listRecentlyViewed",
+                auth.userId,
+                auth.accessibleRootIds,
+                need
+            );
+            const query = {
+                sort: "addedAt",
+                direction: "desc",
+                page: 0,
+                ...BUILTIN_QUERIES.random,
+                limit: SHELF_TILES,
+            } as MediaQuery;
+            const shuffled = draw(yield* sampleFor(query, auth), need);
+
+            ids = [...new Set([...viewed.map((row) => row.id), ...shuffled])].slice(0, need);
+
+            if (base !== null) dealt.set(`${base}:covers`, ids);
+        }
+
+        // `listByIds` applies the rules every draw does -- listable, accessible, not hidden.
+        const hydrated = yield* read("listByIds", ids, auth.userId, auth.accessibleRootIds);
+
+        covers = (yield* listPage(hydrated, auth.userId)).filter((item) => item.coverUrl);
+    }
+
+    const tiles: HeroTile[] = [
+        ...stills.map((each): HeroTile => ({
+            key: each.artifactId,
+            source: "still",
+            mediaId: each.mediaId,
+            title: each.mediaTitle,
+            url: each.url,
+            width: each.width,
+            height: each.height,
+            atMs: each.atMs,
+        })),
+        ...covers.map((item): HeroTile => ({
+            key: item.id,
+            source: "cover",
+            mediaId: item.id,
+            title: item.title,
+            url: item.coverUrl!,
+            width: item.width,
+            height: item.height,
+            atMs: null,
+        })),
+    ];
+
+    return tiles.length >= MIN_WALL_TILES ? { type: "wall", tiles, lead } : null;
+}
+
+/**
+ * The jumbotron (§14): the kind `HERO_STYLE` picks -- the wall or the reels -- around one of the
+ * viewer's own stills, else a random video. Until there is enough for that kind, the still or the
+ * video alone. Drawn once a visit (`seed`), so a refetch does not change the picture under
+ * somebody looking at it; a still discarded meanwhile is drawn again, and a first still taken
+ * meanwhile replaces the video.
  */
 function* heroReads(auth: AuthContext, seed: number | undefined): ReadPlan<HomeHero | null> {
     const key = seed === undefined ? null : `hero:still:${auth.userId}:${roomOf(auth)}:${seed}`;
@@ -347,11 +457,24 @@ function* heroReads(auth: AuthContext, seed: number | undefined): ReadPlan<HomeH
 
     if (row && key !== null && kept?.[0] !== row.id) dealt.set(key, [row.id]);
 
-    const reels = yield* reelsReads(auth, seed, row);
+    const still = row ? toCapture(row, auth) : null;
 
-    if (reels) return { type: "reels", reels };
+    switch (HERO_STYLE) {
+        case "wall": {
+            const wall = yield* wallReads(auth, seed, still);
 
-    if (row) return { type: "still", still: toCapture(row, auth) };
+            if (wall) return wall;
+            break;
+        }
+        case "reels": {
+            const reels = yield* reelsReads(auth, seed, row);
+
+            if (reels) return { type: "reels", reels };
+            break;
+        }
+    }
+
+    if (still) return { type: "still", still };
 
     const item = yield* drawItem(auth, seed);
 

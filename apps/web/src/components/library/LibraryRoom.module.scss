@@ -252,6 +252,220 @@
     gap: 12px;
 }
 
+// The wall (§14, `HeroWall`): stills drifting down in tilted columns behind the copy.
+//
+// Desktop: the columns fill the band's right two thirds and give out to the left, where the copy
+// sits on near-bare ground -- words never sit over a busy picture. A phone: three columns in a
+// shorter window, the copy beneath it.
+.wall {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--ps-ground);
+    height: min(500px, max(380px, 40vw));
+}
+
+.wallStage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.wallColumns {
+    position: absolute;
+    // Past the band on every side but the left, so the tilt never shows a column's end.
+    inset: -14% -3% -14% 24%;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0 clamp(8px, 0.9vw, 14px);
+    align-items: start;
+    transform: rotate(-4deg);
+}
+
+@keyframes wallFall {
+    from {
+        transform: translate3d(0, -50%, 0);
+    }
+
+    to {
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.wallColumn {
+    display: flex;
+    flex-direction: column;
+    animation: wallFall linear infinite;
+    will-change: transform;
+
+    &:hover,
+    .wall[data-paused] & {
+        animation-play-state: paused;
+    }
+}
+
+.wallTile {
+    position: relative;
+    display: block;
+    // A margin, not the flex gap: the two copies must be exactly half the column each. 8% of the
+    // width is `GAP_SPAN`.
+    margin-bottom: 8%;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: var(--ps-well);
+    transition:
+        transform 0.35s ease,
+        box-shadow 0.35s ease;
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: var(--ps-cover-focus);
+        opacity: 0;
+        filter: brightness(0.72) saturate(0.82);
+        transition:
+            opacity 0.9s ease,
+            filter 0.35s ease;
+
+        &[data-loaded] {
+            opacity: 1;
+        }
+    }
+
+    &:hover {
+        z-index: 1;
+        transform: scale(1.06);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+
+        img {
+            filter: none;
+        }
+    }
+
+    // The lead's picture: what Play opens, wherever it has drifted to.
+    &[data-lead]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: inset 0 0 0 2px var(--mantine-color-brass-4);
+        pointer-events: none;
+    }
+}
+
+// The film's name on the picture pointed at: there is no other way to tell from a still.
+.wallCaption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 18px 8px 6px;
+    font-size: 11px;
+    line-height: 1.3;
+    color: var(--ps-title);
+    background: linear-gradient(180deg, rgba(20, 16, 13, 0), rgba(20, 16, 13, 0.85));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+
+    .wallTile:hover & {
+        opacity: 1;
+    }
+}
+
+// Seats the copy on the left and the wall in the page: the top darkens under the header, the
+// foot gives out into the ground so the first shelf does not sit under a hard edge.
+.wallScrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(
+            90deg,
+            var(--ps-ground) 0%,
+            rgba(20, 16, 13, 0.92) 24%,
+            rgba(20, 16, 13, 0.4) 46%,
+            rgba(20, 16, 13, 0) 64%
+        ),
+        linear-gradient(
+            180deg,
+            rgba(20, 16, 13, 0.65) 0%,
+            rgba(20, 16, 13, 0) 18%,
+            rgba(20, 16, 13, 0) 64%,
+            var(--ps-ground) 100%
+        );
+}
+
+.wallCopy {
+    position: absolute;
+    left: calc(var(--app-shell-padding) + var(--ps-safe-left));
+    bottom: clamp(24px, 3vw, 48px);
+    width: min(440px, 36%);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (max-width: 48em) {
+    .wall {
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .wallStage {
+        position: relative;
+        height: 300px;
+    }
+
+    .wallColumns {
+        inset: -18% -4% -18% -4%;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        transform: rotate(-3deg);
+    }
+
+    // Three columns on a phone: seven would be stamps.
+    .wallColumn:nth-child(n + 4) {
+        display: none;
+    }
+
+    .wallScrim {
+        background: linear-gradient(
+            180deg,
+            rgba(20, 16, 13, 0.55) 0%,
+            rgba(20, 16, 13, 0) 22%,
+            rgba(20, 16, 13, 0) 70%,
+            var(--ps-ground) 100%
+        );
+    }
+
+    .wallCopy {
+        position: static;
+        width: auto;
+        padding: 0 calc(var(--app-shell-padding) + var(--ps-safe-right)) 8px
+            calc(var(--app-shell-padding) + var(--ps-safe-left));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wallColumn {
+        animation: none;
+    }
+
+    .wallTile,
+    .wallTile img {
+        transition: none;
+    }
+
+    .wallTile:hover {
+        transform: none;
+    }
+}
+
 // The reels (§14, `HeroReels`): three films as strips of their own frames, drifting sideways.
 //
 // Desktop: the strips fill the band at a slight tilt and fade out to the left, where the copy

@@ -337,6 +337,27 @@ describe("searchCaptures", () => {
         expect(artifactRepo.drawCapture(scope([]), null)).toBeNull();
     });
 
+    /** The wall: several at once, held for a visit, and never one that may no longer be shown. */
+    it("draws several of this person's own visible stills, and keeps a visit's", () => {
+        const one = capture(MEDIA_A, 1).still;
+        const two = capture(MEDIA_A, 2).still;
+        capture(MEDIA_A, 3, { by: THEM });
+        const elsewhere = capture(MEDIA_B, 1).still;
+
+        const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+
+        expect(ids(artifactRepo.drawCaptures(scope([ROOT_A]), 10, null)).sort()).toEqual(
+            [one, two].sort()
+        );
+        expect(artifactRepo.drawCaptures(scope(), 2, null)).toHaveLength(2);
+        // Kept ones come back in the order kept, less one out of reach.
+        expect(ids(artifactRepo.drawCaptures(scope([ROOT_A]), 10, [two, elsewhere, one]))).toEqual([
+            two,
+            one,
+        ]);
+        expect(artifactRepo.drawCaptures(scope([]), 10, null)).toEqual([]);
+    });
+
     it("draws nothing for somebody with no stills", () => {
         capture(MEDIA_A, 1, { by: THEM });
 

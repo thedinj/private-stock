@@ -434,6 +434,46 @@ export const drawCapture = (
 };
 
 /**
+ * Up to `count` of this person's stills at random, for the jumbotron's wall (§14), or the ones
+ * already drawn (`keptIds`) for the rest of a visit, less any discarded or hidden since. In the
+ * order drawn.
+ *
+ * The shuffle is `drawCapture`'s: the owner's index entries alone, the items behind them read
+ * only until `count` pass.
+ */
+export const drawCaptures = (
+    scope: CaptureScope,
+    count: number,
+    keptIds: string[] | null
+): CaptureSummaryRow[] => {
+    const { where, params } = buildCaptureSearch({}, scope);
+    const ids =
+        keptIds ??
+        (db
+            .prepare(
+                `SELECT a."id"
+                   FROM (SELECT "rowid" AS "r" FROM "Artifact"
+                          WHERE "kind" = 'capture' AND "createdByUserId" = :userId
+                          ORDER BY random() LIMIT -1) pick
+                  CROSS JOIN "Artifact" a ON a."rowid" = pick."r"
+                  CROSS JOIN "Media" m ON m."id" = a."mediaId"
+                  ${where}
+                  LIMIT :count`
+            )
+            .pluck()
+            .all({ ...params, count }) as string[]);
+
+    if (ids.length === 0) return [];
+
+    const order = new Map(ids.map((id, index) => [id, index]));
+    const rows = db
+        .prepare(`${CAPTURE_SUMMARY} ${where} AND a."id" IN (SELECT value FROM json_each(:ids))`)
+        .all({ ...params, ids: JSON.stringify(ids) }) as CaptureSummaryRow[];
+
+    return rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+};
+
+/**
  * Record that a media item's imagery changed, for the live feed.
  *
  * Kept next to the writes rather than in the job, so an artifact cannot be committed without
