@@ -573,6 +573,27 @@ describe("identical copies (§10e)", () => {
     });
 });
 
+describe("the bin's list", () => {
+    it("lists an item once however many covers it has, with the library's cover", () => {
+        const { fileId } = addMedia("a");
+        const cover = db.prepare(
+            `INSERT INTO "Artifact" ("id", "mediaId", "kind", "ordinal", "relPath", "source")
+             VALUES (?, 'a', 'cover', ?, ?, ?)`
+        );
+
+        cover.run("art-0", 0, "art/a/cover.webp", "auto");
+        cover.run("art-1", 1, "art/a/cover-1.webp", "user");
+        const entry = trash("a", fileId);
+
+        expect(trashRepo.listPending([ROOT], 50, 0).map((row) => row.id)).toEqual([entry.id]);
+        expect(trashRepo.listPending([ROOT], 50, 0)[0]?.coverPath).toBe("art/a/cover.webp");
+
+        db.prepare(`UPDATE "Media" SET "coverArtifactId" = 'art-1' WHERE "id" = 'a'`).run();
+
+        expect(trashRepo.listPending([ROOT], 50, 0)[0]?.coverPath).toBe("art/a/cover-1.webp");
+    });
+});
+
 describe("emptying the bin", () => {
     it("lists every open entry, old bin or in place", () => {
         const { fileId: a } = addMedia("a");

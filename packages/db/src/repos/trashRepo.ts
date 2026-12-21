@@ -206,14 +206,19 @@ export const listPending = (rootIds: string[], limit: number, offset: number): T
         .prepare(
             `SELECT t.*, m."title", m."kind", r."label" AS "rootLabel",
                     u."displayName" AS "deletedBy", f."state" AS "fileState",
-                    a."relPath" AS "coverPath", a."generatedAt" AS "coverGeneratedAt"
+                    COALESCE(chosen."relPath", generated."relPath") AS "coverPath",
+                    COALESCE(chosen."generatedAt", generated."generatedAt") AS "coverGeneratedAt"
                FROM "TrashEntry" t
                JOIN "MediaRoot" r ON r."id" = t."rootId"
                JOIN "User" u ON u."id" = t."deletedById"
                LEFT JOIN "Media" m ON m."id" = t."mediaId"
                LEFT JOIN "MediaFile" f ON f."id" = t."fileId"
-               LEFT JOIN "Artifact" a
-                      ON a."mediaId" = t."mediaId" AND a."kind" = 'cover'
+               -- The library's cover: a chosen one, else the generated ordinal 0. Joining every
+               -- cover listed an item once per cover it had.
+               LEFT JOIN "Artifact" chosen ON chosen."id" = m."coverArtifactId"
+               LEFT JOIN "Artifact" generated
+                      ON generated."mediaId" = t."mediaId" AND generated."kind" = 'cover'
+                     AND generated."ordinal" = 0
               WHERE t."restoredAt" IS NULL AND t."purgedAt" IS NULL AND t."twinFileId" IS NULL
                 AND t."rootId" IN (SELECT value FROM json_each(?))
               ORDER BY t."deletedAt" DESC, t."id"
