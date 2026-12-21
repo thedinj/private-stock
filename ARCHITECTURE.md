@@ -3854,7 +3854,7 @@ the first one a table of names with a count column.
 - **Tags: one filter column** (2026-12-18). Built from the library panel's parts
   (`SectionHeading`, `FilterRow`): sections that count what is on, rows that are closed and state
   their value in brass, one open at a time, the chips beside the count. The same column for every
-  view. Sections: **Your marks** (Favourites only, Your average), **What it is on** (Videos,
+  view. Sections: **Your marks** (♥ Favourites, Your average), **What it is on** (Videos,
   Photos, Your clips, How many videos), **The picture** (Whose choice, Sharpness). A round of
   "lens" tabs above the list — grainy picture, no picture, videos but no photos, the map's
   corners — was rejected: a second way to filter beside the column, most of them filters it
@@ -3935,7 +3935,8 @@ in oxblood, one `FavoriteToggle` for both — on each browse row and on the tag'
 on it, for `UserMedia`'s reason: nothing subjective lives on `Tag`. No ChangeLog row; it is
 private state.
 
-- **A filter, not pinning.** Browse pages get a "Favourites only" switch (`?favorite=1`). Pinning
+- **A filter, not pinning.** Browse pages get a three-state ♥ Favourites chip (`?favorite=yes|no`,
+  §14e; a "Favourites only" switch until 2026-12-21, whose `=1` still reads as yes). Pinning
   favourites to the top, or a Favourites section above the list, was rejected for scale: somebody
   with three hundred favourite performers would scroll past all of them to reach anybody else,
   and a section would show each of them twice.
@@ -12413,6 +12414,22 @@ works for everything else is one level of groups behind a door.
       is a real question (somebody new, not the usual faces), and a ♥ that stopped at two states
       would be the one chip in the section whose third click did something else. "Without" is the
       facet's second group, `match: "none"`, so the ♥ is only ever in one of the two.
+- **The item's own marks go both ways too (2026-12-21).** "Favourites only" and "Unrated only"
+  were switches, and the panel's one-way controls beside a facet ♥ that already went three ways.
+  They are `TriChip`s now: **♥ Favourites** — favourites, then everything but them, then off —
+  and **Unrated**, whose third state is the positive **Rated** (`opposite`, as None's "any
+  performer" is). The Tags page's ♥ is the same chip. Unrated still clears a rating band, which
+  it contradicts; Rated sits beside one.
+    - **`favorite` and `unrated` are `yes | no`** in the query and the address
+      (`markFilterSchema`), as `watched` is. They were coerced booleans, so `1` and a saved
+      filter's `true` still read as yes; `0` reads as nothing, because `z.coerce.boolean` made it
+      true and so nobody can have meant "no" by it.
+    - **"No" is the absent row.** `UserMedia` and `UserTag` are LEFT JOINed: no row is not a
+      favourite and not rated, so the condition is `IS NULL` on the joined column. Neither has an
+      index to start from -- most of a library is not a favourite -- and walks the library as
+      "Unrated" always has.
+    - **A captured still answers neither way.** It cannot be rated or hearted, so it is out of
+      "not favourites" and "rated" alike, as it was already out of every rating filter.
 - **Which chips a facet shows (2026-12-20).** Twenty, in this order: the filter's own
   selections (each is a control that undoes part of it), then the viewer's **recent picks** —
   the last eight tags of the facet they set a chip on, either way round — then their

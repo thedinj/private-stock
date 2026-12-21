@@ -334,12 +334,18 @@ const whereFor = (kind: KindSql, query: LibraryQuery, scope: Scope): Builder | n
         clauses.push(`NOT ${kind.tagPick(`:${b.bind(id)}`, orVideo.has(id))}`);
     }
 
-    if (query.favorite) {
+    // Asked both ways (§14e). A kind that cannot carry the mark -- a still -- cannot answer
+    // either way and is left out of both, as it is out of every rating filter.
+    if (query.favorite === "yes") {
         clauses.push(kind.favorite === null ? NEVER : `${kind.favorite} = 1`);
+    } else if (query.favorite === "no") {
+        clauses.push(kind.favorite === null ? NEVER : `${kind.favorite} IS NULL`);
     }
 
-    if (query.unrated) {
+    if (query.unrated === "yes") {
         clauses.push(kind.rating === null ? NEVER : `${kind.rating} IS NULL`);
+    } else if (query.unrated === "no") {
+        clauses.push(kind.rating === null ? NEVER : `${kind.rating} IS NOT NULL`);
     }
 
     if (query.minRating !== undefined || query.maxRating !== undefined) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Anchor, Chip, Group, Stack, Switch, Text } from "@mantine/core";
+import { Anchor, Chip, Group, Stack, Text } from "@mantine/core";
 
 import {
     tagBrowsePictureSchema,
@@ -12,6 +12,8 @@ import {
 
 import { SectionHeading } from "@/components/FilterPanel";
 import { FilterRow } from "@/components/library/FilterRow";
+import { TriChip } from "@/components/library/TriChip";
+import { markChipState, nextMark } from "@/lib/markChip";
 import {
     activeTagFilters,
     NO_TAG_FILTERS,
@@ -118,7 +120,8 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
     const [openRow, setOpenRow] = useState<string | null>(null);
     const toggleRow = (row: string) => () => setOpenRow((open) => (open === row ? null : row));
     const count = (question: string) => (answer: string) => counts?.[`${question}:${answer}`];
-    const favourites = count("favorite")("yes");
+    // The count of what the chip is showing, or -- off -- of what one click would show.
+    const favourites = count("favorite")(view.favorite === "no" ? "no" : "yes");
 
     const onCount = YES_NO_FILTERS.filter(({ key }) => view[key] !== "any").length;
     const pictureCount = (view.picture === "any" ? 0 : 1) + (view.sharpness.length > 0 ? 1 : 0);
@@ -128,20 +131,27 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
             <Stack gap="xs">
                 <SectionHeading
                     label="Your marks"
-                    count={(view.favorite ? 1 : 0) + (view.rating.length > 0 ? 1 : 0)}
+                    count={(view.favorite !== "any" ? 1 : 0) + (view.rating.length > 0 ? 1 : 0)}
                 />
-                {/* Oxblood, the heart's colour, as the library's "Favourites only" is. */}
-                <Switch
-                    label={
-                        favourites === undefined
-                            ? "Favourites only"
-                            : `Favourites only (${favourites.toLocaleString()})`
-                    }
-                    color="oxblood"
-                    size={touch ? "md" : "sm"}
-                    checked={view.favorite}
-                    onChange={(event) => onChange({ favorite: event.currentTarget.checked })}
-                />
+                {/* The library's three-state ♥ (§14e): favourites, then everything but them,
+                    then off. Oxblood, the heart's colour, as it is there. */}
+                <Group gap={6}>
+                    <TriChip
+                        accent="oxblood"
+                        name="Favourites"
+                        display="♥ Favourites"
+                        count={favourites}
+                        touch={touch}
+                        state={markChipState(view.favorite === "any" ? null : view.favorite)}
+                        onCycle={() =>
+                            onChange({
+                                favorite:
+                                    nextMark(view.favorite === "any" ? null : view.favorite) ??
+                                    "any",
+                            })
+                        }
+                    />
+                </Group>
                 <FilterRow
                     label="Your average"
                     value={stated(view.rating, AVERAGE_LABELS)}

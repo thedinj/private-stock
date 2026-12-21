@@ -527,8 +527,8 @@ interface QueryBuild {
  */
 const readsRatingRow = (query: MediaQuery): boolean =>
     query.sort === "rating" ||
-    query.favorite === true ||
-    query.unrated === true ||
+    query.favorite !== undefined ||
+    query.unrated !== undefined ||
     query.minRating !== undefined ||
     // Both ends of a rating band, and this list is the reason `maxRating` could not simply be
     // added to the schema: a predicate that reads the overlay without being named here builds
@@ -1342,12 +1342,18 @@ const buildFilters = (
         where.push(`m."kind" IN ('image', 'video')`);
     });
 
-    if (query.favorite) {
+    // Both ways (§14e). The overlay is LEFT JOINed, so no row at all is "not favourite" and
+    // "unrated" -- the same absence the NULL columns mean.
+    if (query.favorite === "yes") {
         where.push(`${ratingAlias}."favorite" = 1`);
+    } else if (query.favorite === "no") {
+        where.push(`${ratingAlias}."favorite" IS NULL`);
     }
 
-    if (query.unrated) {
+    if (query.unrated === "yes") {
         where.push(`${ratingAlias}."rating" IS NULL`);
+    } else if (query.unrated === "no") {
+        where.push(`${ratingAlias}."rating" IS NOT NULL`);
     }
 
     if (query.minRating !== undefined) {

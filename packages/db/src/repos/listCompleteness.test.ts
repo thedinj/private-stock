@@ -366,8 +366,10 @@ const expected = (filter: Filter, overlayUserId?: string): string[] =>
                 )
             )
                 return false;
-            if (filter.favorite && !rated.favorite) return false;
-            if (filter.unrated && rated.rating !== null) return false;
+            if (filter.favorite === "yes" && !rated.favorite) return false;
+            if (filter.favorite === "no" && rated.favorite) return false;
+            if (filter.unrated === "yes" && rated.rating !== null) return false;
+            if (filter.unrated === "no" && rated.rating === null) return false;
             if (filter.watched === "yes" && !watchedBy(mine)) return false;
             if (filter.watched === "no" && watchedBy(mine)) return false;
             if (
@@ -398,8 +400,11 @@ const expected = (filter: Filter, overlayUserId?: string): string[] =>
 
 const FILTERS: [string, () => Filter][] = [
     ["nothing", () => ({})],
-    ["favourites", () => ({ favorite: true })],
-    ["unrated", () => ({ unrated: true })],
+    ["favourites", () => ({ favorite: "yes" })],
+    ["not favourites", () => ({ favorite: "no" })],
+    ["unrated", () => ({ unrated: "yes" })],
+    ["rated", () => ({ unrated: "no" })],
+    ["rated, not favourite", () => ({ unrated: "no", favorite: "no" })],
     ["watched", () => ({ watched: "yes" })],
     ["unwatched", () => ({ watched: "no" })],
     ["three stars and up", () => ({ minRating: 3 })],
@@ -421,10 +426,10 @@ const FILTERS: [string, () => Filter][] = [
     ["square", () => ({ orientation: "square" })],
     ["animated", () => ({ animated: "yes" })],
     ["stills", () => ({ animated: "no" })],
-    ["favourite videos rated two up", () => ({ favorite: true, kind: "video", minRating: 2 })],
+    ["favourite videos rated two up", () => ({ favorite: "yes", kind: "video", minRating: 2 })],
     [
         "favourite and unwatched, tagged",
-        () => ({ favorite: true, watched: "no", tags: [tags.drama as string] }),
+        () => ({ favorite: "yes", watched: "no", tags: [tags.drama as string] }),
     ],
 
     // The boolean half (§14e).
@@ -780,8 +785,8 @@ describe.each([
 describe("the fixture", () => {
     it("is not trivially empty", () => {
         // A model that matched nothing would make every assertion above vacuous.
-        expect(expected({ favorite: true }).length).toBeGreaterThan(PAGE * 2);
-        expect(expected({ favorite: true }, OWNER).length).toBeGreaterThan(PAGE * 2);
+        expect(expected({ favorite: "yes" }).length).toBeGreaterThan(PAGE * 2);
+        expect(expected({ favorite: "yes" }, OWNER).length).toBeGreaterThan(PAGE * 2);
         expect(models.length).toBeLessThan(ITEMS);
     });
 

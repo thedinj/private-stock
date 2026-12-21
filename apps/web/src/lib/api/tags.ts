@@ -219,7 +219,7 @@ const filterParams = (filters: TagMapQuery): URLSearchParams => {
     const params = new URLSearchParams({ kind: filters.kind, scope: filters.scope });
 
     if (filters.search) params.set("search", filters.search);
-    if (filters.favorite) params.set("favorite", "1");
+    if (filters.favorite) params.set("favorite", filters.favorite);
     if (filters.picture) params.set("picture", filters.picture);
     if (filters.sharpness?.length) params.set("sharpness", filters.sharpness.join(","));
     if (filters.videos) params.set("videos", filters.videos);

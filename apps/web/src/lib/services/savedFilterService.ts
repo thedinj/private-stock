@@ -157,8 +157,8 @@ export const overlayForRequest = (
     }
 
     const ratingHalf = (value: SavedQuery) => [
-        value.favorite ?? false,
-        value.unrated ?? false,
+        value.favorite ?? null,
+        value.unrated ?? null,
         value.minRating ?? null,
         value.maxRating ?? null,
         value.sort === "rating",

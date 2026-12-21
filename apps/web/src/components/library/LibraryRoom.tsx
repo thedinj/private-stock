@@ -86,7 +86,7 @@ const shelfHref = (shelf: Shelf, filters: SavedFilter[]): string | null => {
         case "recentlyAdded":
             return "/?view=grid";
         case "favorites":
-            return "/?favorite=1&view=grid";
+            return "/?favorite=yes&view=grid";
         case "topRated":
             return "/?sort=rating&view=grid";
         case "random":

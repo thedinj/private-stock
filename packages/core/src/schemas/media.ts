@@ -162,6 +162,25 @@ export const parseLookFrame = (like: string): LookFrame => {
 export const watchedFilterSchema = z.enum(["yes", "no", "never", "started"]);
 export type WatchedFilter = z.infer<typeof watchedFilterSchema>;
 
+/**
+ * A mark asked about both ways -- favourite or not, unrated or rated (§14e): the panel's
+ * three-state chips, off being the field left out.
+ *
+ * These were flags until 2026-12-21, sent as `1` and stored as `true` in saved filters and
+ * links, so both still read as "yes". Anything else unrecognised -- `false`, `0` -- reads as
+ * not asked: `z.coerce.boolean` used to turn the string "0" into `true`, so nothing can have
+ * meant "no" by it.
+ */
+export const markFilterSchema = z.preprocess(
+    (value) => {
+        if (value === true || value === "1" || value === "true") return "yes";
+        if (value === "yes" || value === "no") return value;
+        return undefined;
+    },
+    z.enum(["yes", "no"]).optional()
+);
+export type MarkFilter = NonNullable<z.infer<typeof markFilterSchema>>;
+
 export const mediaQuerySchema = z.object({
     kind: mediaKindSchema.optional(),
     rootId: z.string().optional(),
@@ -222,14 +241,16 @@ export const mediaQuerySchema = z.object({
      * write here; see `filterLogic.ts`.
      */
     groups: filterGroupsSchema.optional(),
-    favorite: z.coerce.boolean().optional(),
-    unrated: z.coerce.boolean().optional(),
+    /** The viewer's favourites, or everything but them (`markFilterSchema`). */
+    favorite: markFilterSchema,
+    /** Nothing rated yet, or -- "no" -- rated (`markFilterSchema`). */
+    unrated: markFilterSchema,
     /**
      * Watched, unwatched, or don't care (§14b).
      *
-     * Three states, so an enum rather than the boolean the flags above use: `z.coerce.boolean`
-     * reads the string "false" as `true`, which is harmless for a flag only ever sent when
-     * set and silently wrong for one that has to say "no".
+     * An enum rather than a coerced boolean, as `favorite` and `unrated` now are too:
+     * `z.coerce.boolean` reads the string "false" as `true`, which is harmless for a flag only
+     * ever sent when set and silently wrong for one that has to say "no".
      *
      * **Always the viewer's own**, never an overlay's — the same rule `hidden` follows. What
      * somebody has watched is their history rather than a judgement about the item, and a

@@ -1394,15 +1394,29 @@ describe("resolving ratings against somebody other than the viewer", () => {
 
         expect(
             mediaRepo
-                .listMedia({ ...baseQuery, favorite: true }, USER, [ROOT], OWNER)
+                .listMedia({ ...baseQuery, favorite: "yes" }, USER, [ROOT], OWNER)
                 .rows.map((row) => row.title)
         ).toEqual(["Theirs"]);
 
         expect(
             mediaRepo
-                .listMedia({ ...baseQuery, unrated: true }, USER, [ROOT], OWNER)
+                .listMedia({ ...baseQuery, unrated: "yes" }, USER, [ROOT], OWNER)
                 .rows.map((row) => row.title)
         ).toEqual(["Theirs"]);
+
+        // And the other way round, still by the owner's marks: what they have not hearted,
+        // and what they have rated.
+        expect(
+            mediaRepo
+                .listMedia({ ...baseQuery, favorite: "no" }, USER, [ROOT], OWNER)
+                .rows.map((row) => row.title)
+        ).not.toContain("Theirs");
+
+        expect(
+            mediaRepo
+                .listMedia({ ...baseQuery, unrated: "no" }, USER, [ROOT], OWNER)
+                .rows.map((row) => row.title)
+        ).not.toContain("Theirs");
     });
 
     it("sorts by the other person's ratings too, so the order matches the filter", () => {

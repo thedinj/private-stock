@@ -110,21 +110,21 @@ for (const page of [0, 100, 1_000, 3_000]) {
     );
 }
 time(`shuffle page     0  favorite`, 1_000, () =>
-    mediaRepo.listMedia(q({ sort: "random", seed: 42, favorite: true }), userId, [rootId])
+    mediaRepo.listMedia(q({ sort: "random", seed: 42, favorite: "yes" }), userId, [rootId])
 );
 
 console.log();
 console.log("=== per-user filters, every sort ===");
 for (const sort of SORTS) {
     time(`page 1     favorite sort=${sort}`, 1_000, () =>
-        mediaRepo.listMedia(q({ sort, favorite: true }), userId, [rootId])
+        mediaRepo.listMedia(q({ sort, favorite: "yes" }), userId, [rootId])
     );
 }
 time(`page 1     minRating=5 kind=video`, 1_000, () =>
     mediaRepo.listMedia(q({ minRating: 5, kind: "video" }), userId, [rootId])
 );
 time(`page 1     favorite minRating=5`, 1_000, () =>
-    mediaRepo.listMedia(q({ favorite: true, minRating: 5 }), userId, [rootId])
+    mediaRepo.listMedia(q({ favorite: "yes", minRating: 5 }), userId, [rootId])
 );
 time(`page 1     watched=yes`, 1_000, () =>
     mediaRepo.listMedia(q({ watched: "yes" }), userId, [rootId])
@@ -137,7 +137,7 @@ time(`countMedia kind=video`, 1_000, () =>
     mediaRepo.countMedia(q({ kind: "video" }), userId, [rootId])
 );
 time(`countMedia favorite`, 1_000, () =>
-    mediaRepo.countMedia(q({ favorite: true }), userId, [rootId])
+    mediaRepo.countMedia(q({ favorite: "yes" }), userId, [rootId])
 );
 
 console.log();

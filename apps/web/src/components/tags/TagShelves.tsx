@@ -73,10 +73,7 @@ const shelfHref = (tagId: string, seed: number, kind: MediaKind, id: TagShelfId)
 
     for (const [key, value] of Object.entries(query)) {
         if (value === undefined || value === null) continue;
-        params.set(
-            key,
-            value === true ? "1" : typeof value === "object" ? JSON.stringify(value) : String(value)
-        );
+        params.set(key, typeof value === "object" ? JSON.stringify(value) : String(value));
     }
 
     return `/?${params.toString()}`;

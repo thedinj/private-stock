@@ -136,16 +136,16 @@ export const activeFilters = (
     if (view.favorite) {
         filters.push({
             id: "favorite",
-            label: "Favourites",
-            clear: (current) => ({ ...current, favorite: false, page: 0 }),
+            label: view.favorite === "yes" ? "Favourites" : "Not favourites",
+            clear: (current) => ({ ...current, favorite: null, page: 0 }),
         });
     }
 
     if (view.unrated) {
         filters.push({
             id: "unrated",
-            label: "Unrated",
-            clear: (current) => ({ ...current, unrated: false, page: 0 }),
+            label: view.unrated === "yes" ? "Unrated" : "Rated",
+            clear: (current) => ({ ...current, unrated: null, page: 0 }),
         });
     }
 

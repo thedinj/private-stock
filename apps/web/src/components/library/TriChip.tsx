@@ -46,7 +46,12 @@ interface TriChipProps {
     or?: boolean;
     /** A third state that is a positive in its own right, drawn as one rather than as "not". */
     opposite?: { name: string; display: React.ReactNode };
+    /** Thumb-sized, as the Tags panel's answers are on a touch screen. */
+    touch?: boolean;
 }
+
+/** The Tags panel's answer chips' touch size, so a TriChip beside them matches. */
+const TOUCH_STYLES = { label: { height: "2.75rem" } };
 
 const NEXT: Record<ChipState, string> = {
     off: "click to show only items with it",
@@ -69,11 +74,16 @@ export const TriChip: React.FC<TriChipProps> = ({
     accent = "brass",
     or = false,
     opposite,
+    touch = false,
 }) => {
+    const size = touch ? "md" : "xs";
+    const styles = touch ? TOUCH_STYLES : undefined;
+
     if (state === "without" && opposite) {
         return (
             <Chip
-                size="xs"
+                size={size}
+                styles={styles}
                 checked
                 onChange={onCycle}
                 color={accent}
@@ -101,7 +111,8 @@ export const TriChip: React.FC<TriChipProps> = ({
 
     return (
         <Chip
-            size="xs"
+            size={size}
+            styles={styles}
             checked={state !== "off"}
             onChange={onCycle}
             // A deeper shade for "without": the outline variant draws the base shade, which on this

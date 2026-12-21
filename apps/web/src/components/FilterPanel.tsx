@@ -46,6 +46,7 @@ import {
 } from "@/lib/libraryQuery";
 import { roomRuns } from "@/lib/activeDomain";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { markChipState, nextMark } from "@/lib/markChip";
 import {
     advancedGroups,
     chipState,
@@ -273,8 +274,8 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         onChange(withMeasure(view, measure, min, max));
 
     const markFilterCount =
-        (view.favorite ? 1 : 0) +
-        (view.unrated ? 1 : 0) +
+        (view.favorite !== null ? 1 : 0) +
+        (view.unrated !== null ? 1 : 0) +
         (view.watched ? 1 : 0) +
         (view.notSeenFor !== null ? 1 : 0) +
         view.reviewedFor.length +
@@ -586,30 +587,35 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
 
             {view.kind !== "capture" && (
                 <Stack gap="xs">
-                    <Switch
-                        label="Favourites only"
-                        color="oxblood"
-                        checked={view.favorite}
-                        onChange={(event) =>
-                            onChange({ ...view, favorite: event.currentTarget.checked })
-                        }
-                    />
+                    {/* Both ways, as the tag sections' chips are (§14e): favourites, then
+                        everything but them; unrated, then rated. One click moves each along. */}
+                    <Group gap={6}>
+                        <TriChip
+                            accent="oxblood"
+                            name="Favourites"
+                            display="♥ Favourites"
+                            state={markChipState(view.favorite)}
+                            onCycle={() => onChange({ ...view, favorite: nextMark(view.favorite) })}
+                        />
+                        <TriChip
+                            name="Unrated"
+                            opposite={{ name: "Rated", display: "Rated" }}
+                            state={markChipState(view.unrated)}
+                            onCycle={() => {
+                                const unrated = nextMark(view.unrated);
 
-                    <Switch
-                        label="Unrated only"
-                        color="brass"
-                        checked={view.unrated}
-                        onChange={(event) =>
-                            // Mutually exclusive with a minimum rating: an item cannot be both
-                            // unrated and rated at least three, so allowing both would guarantee
-                            // an empty grid with no obvious cause.
-                            onChange({
-                                ...view,
-                                unrated: event.currentTarget.checked,
-                                minRating: event.currentTarget.checked ? null : view.minRating,
-                            })
-                        }
-                    />
+                                // Unrated rules out a rating band: an item cannot be both unrated
+                                // and rated at least three, so allowing both would guarantee an
+                                // empty grid with no obvious cause. Rated sits fine beside one.
+                                onChange({
+                                    ...view,
+                                    unrated,
+                                    minRating: unrated === "yes" ? null : view.minRating,
+                                    maxRating: unrated === "yes" ? null : view.maxRating,
+                                });
+                            }}
+                        />
+                    </Group>
 
                     {/* Three states, so a segmented control rather than the switches above.
                     A switch can only offer "watched only", and the companion people
@@ -747,7 +753,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                                     // Clicking the current minimum clears it — the only way back
                                     // to "any rating" without a separate control.
                                     minRating: value === view.minRating ? null : value,
-                                    unrated: false,
+                                    unrated: view.unrated === "yes" ? null : view.unrated,
                                 })
                             }
                         />
@@ -769,7 +775,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                                 onChange({
                                     ...view,
                                     maxRating: value === view.maxRating ? null : value,
-                                    unrated: false,
+                                    unrated: view.unrated === "yes" ? null : view.unrated,
                                 })
                             }
                         />

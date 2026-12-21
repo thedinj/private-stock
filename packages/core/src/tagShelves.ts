@@ -66,10 +66,10 @@ export const tagShelfQuery = (id: TagShelfId, kind: MediaKind): Partial<MediaQue
         case "sharpOrSmooth":
             return video ? { sort: "resolution", groups: [SHARP_OR_SMOOTH] } : null;
         case "hearts":
-            return { sort: "addedAt", favorite: true };
+            return { sort: "addedAt", favorite: "yes" };
         // Seen to the end and never judged: the tidying shelf.
         case "toRate":
-            return video ? { sort: "lastViewed", watched: "yes", unrated: true } : null;
+            return video ? { sort: "lastViewed", watched: "yes", unrated: "yes" } : null;
         case "with":
         case "photos":
             return null;

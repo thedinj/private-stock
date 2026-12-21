@@ -130,13 +130,13 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
     const chips = activeTagFilters(view);
     const searchTerm = view.search.trim();
-    const onlyFavorites = view.favorite && chips.length === 1 && !searchTerm;
+    const onlyFavorites = view.favorite === "yes" && chips.length === 1 && !searchTerm;
 
     const mapFiltersFor = (scope: TagScope): TagMapQuery => ({
         kind,
         scope,
         search: searchTerm || undefined,
-        favorite: view.favorite,
+        favorite: answered(view.favorite),
         picture: view.picture === "any" ? undefined : view.picture,
         sharpness: view.sharpness,
         videos: answered(view.videos),

@@ -139,7 +139,7 @@ const CoverageRings: React.FC<{ view: InsightsView }> = ({ view }) => {
             done: coverage.rated,
             color: HUE.verdigris,
             gap: "unrated",
-            href: videos({ unrated: "1" }),
+            href: videos({ unrated: "yes" }),
         },
         {
             label: "Watched",
@@ -446,7 +446,7 @@ const TasteFunnel: React.FC<{ view: InsightsView }> = ({ view }) => {
             count: (inventory.ratings[3] ?? 0) + (inventory.ratings[4] ?? 0),
             href: videos({ minRating: "4" }),
         },
-        { label: "Hearted", count: inventory.coverage.hearted, href: videos({ favorite: "1" }) },
+        { label: "Hearted", count: inventory.coverage.hearted, href: videos({ favorite: "yes" }) },
         { label: "Clipped", count: inventory.coverage.clipped, href: "/clips" },
     ];
 
@@ -525,7 +525,7 @@ const DiskWaffle: React.FC<{ view: InsightsView }> = ({ view }) => {
             label: "Unrated videos",
             value: disk.unrated,
             color: HUE.slate,
-            href: videos({ unrated: "1" }),
+            href: videos({ unrated: "yes" }),
         },
         {
             key: "photos",

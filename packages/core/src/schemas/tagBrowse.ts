@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { sortDirectionSchema, type SortDirection } from "../domain.js";
 import type { FilterGroup } from "./filterLogic.js";
-import { mediaListItemSchema } from "./media.js";
+import { markFilterSchema, mediaListItemSchema } from "./media.js";
 import { facetKindSchema, tagPictureSchema, tagScopeSchema, tagSchema } from "./tags.js";
 
 /**
@@ -94,8 +94,11 @@ export const tagBrowseQuerySchema = z.object({
     /** Left out for the sort's own (`tagBrowseNaturalDirection`). */
     direction: sortDirectionSchema.optional(),
     page: z.coerce.number().int().min(0).default(0),
-    /** Only the viewer's favourites (§6 "Favourite tags"). Sent as `favorite=1` or left out. */
-    favorite: z.coerce.boolean().optional(),
+    /**
+     * The viewer's favourites, or everything but them (§6 "Favourite tags"): `yes`, `no`, or
+     * left out. `1`, the flag it was until 2026-12-21, still reads as `yes`.
+     */
+    favorite: markFilterSchema,
     /** Only tags whose picture came this way. */
     picture: tagBrowsePictureSchema.optional(),
     /** By how sharp that picture is: any of those named. */

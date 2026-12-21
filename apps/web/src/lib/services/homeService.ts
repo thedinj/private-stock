@@ -87,7 +87,7 @@ const BUILTIN_QUERIES: Record<Exclude<BuiltinShelf, "recentlyViewed">, Partial<M
     // `minRating` excludes the unrated, which would otherwise fill a "top rated" row with
     // items nobody has judged.
     topRated: { kind: "video", sort: "rating", direction: "desc", minRating: 1 },
-    favorites: { kind: "video", favorite: true, sort: "addedAt", direction: "desc" },
+    favorites: { kind: "video", favorite: "yes", sort: "addedAt", direction: "desc" },
     random: { kind: "video", sort: "random" },
     // §14j. Never opened is shuffled like "Something else", from a sample, so each visit is a
     // new handful of a backlog thousands long.

@@ -207,8 +207,11 @@ describe("the library's query, read by clips and stills", () => {
         clipRepo.setMarks([five], USER, { rating: 5, favorite: true });
 
         expect(listed({ minRating: 4 })).toEqual([five]);
-        expect(listed({ favorite: true })).toEqual([five]);
-        expect(listed({ unrated: true })).toEqual([none]);
+        expect(listed({ favorite: "yes" })).toEqual([five]);
+        expect(listed({ unrated: "yes" })).toEqual([none]);
+        // The other way round leaves the still out too: it cannot carry either mark.
+        expect(listed({ favorite: "no" })).toEqual([none]);
+        expect(listed({ unrated: "no" })).toEqual([five]);
     });
 
     it("leaves both out of a filter only an item can answer", () => {

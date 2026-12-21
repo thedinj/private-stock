@@ -3,6 +3,7 @@ import {
     calendarDaySchema,
     filterGroupsSchema,
     isShuffle,
+    markFilterSchema,
     mediaQuerySchema,
     mediaSortSchema,
     naturalDirection,
@@ -10,6 +11,7 @@ import {
     sortHasDirection,
     watchedFilterSchema,
     type FilterGroup,
+    type MarkFilter,
     type MediaSort,
     type SavedQuery,
     type SortDirection,
@@ -114,13 +116,17 @@ export interface LibraryView {
      * written through `tagLogic.ts`, which keeps the two from treading on each other.
      */
     groups: FilterGroup[];
-    favorite: boolean;
-    unrated: boolean;
+    /**
+     * Favourites, everything but them, or null for either (§14e): the panel's three-state ♥.
+     * `favorite=yes|no` in the address; `1`, the flag it was until 2026-12-21, reads as yes.
+     */
+    favorite: MarkFilter | null;
+    /** Unrated, rated ("no"), or null for either -- spelled as `favorite` is. */
+    unrated: MarkFilter | null;
     /**
      * Watched, unwatched, or don't care (§14b).
      *
-     * Three states, so not the boolean the flags either side of it use. It is also the only
-     * filter here that is always the viewer's own even inside somebody else's shared filter
+     * It is also the only filter here that is always the viewer's own even inside somebody else's shared filter
      * — what you have watched is your history, not a property of the item.
      */
     watched: WatchedFilter | null;
@@ -355,8 +361,8 @@ export const DEFAULT_VIEW: LibraryView = {
     mentions: null,
     handle: null,
     groups: [],
-    favorite: false,
-    unrated: false,
+    favorite: null,
+    unrated: null,
     watched: null,
     notSeenFor: null,
     pour: null,
@@ -444,8 +450,8 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         mentions: params.get("mentions") || null,
         handle: params.get("handle") || null,
         groups: parseGroups(params.get("groups")),
-        favorite: params.get("favorite") === "1",
-        unrated: params.get("unrated") === "1",
+        favorite: markFilterSchema.parse(params.get("favorite")) ?? null,
+        unrated: markFilterSchema.parse(params.get("unrated")) ?? null,
         watched: watchedFilterSchema.safeParse(params.get("watched")).data ?? null,
         notSeenFor: NOT_SEEN_FOR.safeParse(params.get("notSeenFor")).data ?? null,
         pour: POUR_ID.safeParse(params.get("pour")).data ?? null,
@@ -532,8 +538,8 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     if (view.mentions) params.set("mentions", view.mentions);
     if (view.handle) params.set("handle", view.handle);
     if (view.groups.length > 0) params.set("groups", JSON.stringify(view.groups));
-    if (view.favorite) params.set("favorite", "1");
-    if (view.unrated) params.set("unrated", "1");
+    if (view.favorite) params.set("favorite", view.favorite);
+    if (view.unrated) params.set("unrated", view.unrated);
     if (view.watched) params.set("watched", view.watched);
     if (view.notSeenFor !== null) params.set("notSeenFor", String(view.notSeenFor));
     if (view.pour !== null) params.set("pour", view.pour);
@@ -703,8 +709,8 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.mentions !== null ||
     view.handle !== null ||
     view.groups.length > 0 ||
-    view.favorite ||
-    view.unrated ||
+    view.favorite !== null ||
+    view.unrated !== null ||
     view.watched !== null ||
     view.notSeenFor !== null ||
     view.pour !== null ||
@@ -854,8 +860,8 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     mentions: null,
     handle: null,
     groups: [],
-    favorite: false,
-    unrated: false,
+    favorite: null,
+    unrated: null,
     watched: null,
     notSeenFor: null,
     pour: null,
@@ -1036,8 +1042,8 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     if (query.groups && query.groups.length > 0) {
         params.set("groups", JSON.stringify(query.groups));
     }
-    if (query.favorite) params.set("favorite", "1");
-    if (query.unrated) params.set("unrated", "1");
+    if (query.favorite) params.set("favorite", query.favorite);
+    if (query.unrated) params.set("unrated", query.unrated);
     if (query.watched) params.set("watched", query.watched);
     if (query.notSeenFor !== undefined) params.set("notSeenFor", String(query.notSeenFor));
     if (query.pour !== undefined) params.set("pour", query.pour);
@@ -1120,8 +1126,8 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         mentions: parsed.mentions,
         handle: parsed.handle,
         groups: parsed.groups,
-        favorite: parsed.favorite,
-        unrated: parsed.unrated,
+        favorite: parsed.favorite ?? undefined,
+        unrated: parsed.unrated ?? undefined,
         watched: parsed.watched ?? undefined,
         notSeenFor: parsed.notSeenFor,
         pour: parsed.pour,

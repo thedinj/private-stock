@@ -1,11 +1,13 @@
 import {
     FILTER_RULE_LIMIT,
+    markFilterSchema,
     tagBrowsePictureSchema,
     tagBrowseRatingSchema,
     tagBrowseSharpnessSchema,
     tagBrowseSizeSchema,
     tagBrowseSortSchema,
     tagBrowseYesNoSchema,
+    type MarkFilter,
     type TagBrowsePicture,
     type TagBrowseRating,
     type TagBrowseSharpness,
@@ -15,14 +17,7 @@ import {
 } from "@private-stock/core";
 
 import { DEFAULT_VIEW, favoriteTagsHref, viewToParams } from "./libraryQuery";
-import {
-    directionField,
-    enumField,
-    flagField,
-    textField,
-    type Field,
-    type ViewOf,
-} from "./urlView";
+import { directionField, enumField, textField, type Field, type ViewOf } from "./urlView";
 
 /**
  * What a Tags page is showing (§6 "Tags"): its search, order and filters, in the address, and
@@ -48,6 +43,17 @@ const choicesField = <T extends string>(param: string, values: readonly T[]): Fi
 
 const YES_NO = ["any", ...tagBrowseYesNoSchema.options] as const;
 
+/**
+ * Favourites, everything but them, or any (§6 "Favourite tags"): `favorite=yes|no`. `1`, the
+ * flag it was until 2026-12-21, still reads as yes, so old links and bookmarks keep working.
+ */
+const markField = (param: string): Field<"any" | MarkFilter> => ({
+    param,
+    fallback: "any",
+    parse: (raw) => markFilterSchema.parse(raw) ?? "any",
+    format: (value) => value,
+});
+
 export const tagBrowseFields = {
     search: textField("q"),
     sort: enumField("sort", tagBrowseSortSchema.options, "count"),
@@ -57,7 +63,7 @@ export const tagBrowseFields = {
      * the top: somebody with three hundred favourite performers would otherwise scroll past
      * all of them to reach anybody else.
      */
-    favorite: flagField("favorite"),
+    favorite: markField("favorite"),
     videos: enumField("videos", YES_NO, "any"),
     photos: enumField("photos", YES_NO, "any"),
     clips: enumField("clips", YES_NO, "any"),
@@ -133,7 +139,15 @@ export interface TagFilterChip {
 
 /** Every filter in force, in the panel's order. The search is in its own box. */
 export const activeTagFilters = (view: TagBrowseView): TagFilterChip[] => [
-    ...(view.favorite ? [{ id: "favorite", label: "Favourites", clear: { favorite: false } }] : []),
+    ...(view.favorite === "any"
+        ? []
+        : [
+              {
+                  id: "favorite",
+                  label: view.favorite === "yes" ? "Favourites" : "Not favourites",
+                  clear: { favorite: "any" as const },
+              },
+          ]),
     ...YES_NO_FILTERS.flatMap(({ key, yes, no }) =>
         view[key] === "any"
             ? []
@@ -167,7 +181,7 @@ export const activeTagFilters = (view: TagBrowseView): TagFilterChip[] => [
 
 /** No filters: the search, the order and the layout are not filters, and stay. */
 export const NO_TAG_FILTERS = {
-    favorite: false,
+    favorite: "any",
     videos: "any",
     photos: "any",
     clips: "any",
@@ -192,7 +206,7 @@ export const TAG_GRID_LIMIT = FILTER_RULE_LIMIT;
 export const tagGridHref = (kind: string, view: TagBrowseView, tagIds: string[]): string => {
     const filters = activeTagFilters(view);
 
-    if (view.favorite && filters.length === 1 && !view.search.trim()) {
+    if (view.favorite === "yes" && filters.length === 1 && !view.search.trim()) {
         return favoriteTagsHref(kind);
     }
 

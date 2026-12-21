@@ -229,7 +229,7 @@ const LISTS: Record<
         rule: `${INSIGHT_BARELY_MIN_ITEMS}+ videos, under a quarter of them rated`,
         figure: (row) => `${row.rated} of ${number(row.videos)}`,
         open: (row) => ({
-            href: videos({ tags: row.tagId, unrated: "1" }),
+            href: videos({ tags: row.tagId, unrated: "yes" }),
             label: "Open the unrated",
         }),
     },

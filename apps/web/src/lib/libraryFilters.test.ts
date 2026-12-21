@@ -167,10 +167,10 @@ describe("knowing that something is filtered", () => {
 
     /** Videos or Photos is which shelf you are on; leaving it takes its own click. */
     it("keeps the kind, and offers no clear when the kind is all that is set", () => {
-        const cleared = clearFilters(withFilters({ kind: "image", favorite: true }));
+        const cleared = clearFilters(withFilters({ kind: "image", favorite: "yes" }));
 
         expect(cleared.kind).toBe("image");
-        expect(cleared.favorite).toBe(false);
+        expect(cleared.favorite).toBeNull();
         expect(hasClearableFilters(cleared)).toBe(false);
         expect(isFiltered(cleared)).toBe(true);
     });

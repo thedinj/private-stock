@@ -4,6 +4,7 @@ import {
     allowsPrivate,
     ConflictError,
     isTypoOf,
+    type MarkFilter,
     mediaKinds,
     normalizeName,
     squashName,
@@ -1308,7 +1309,8 @@ export interface BrowseOptions {
     viewerId: string;
     /** The viewer's libraries, so a count matches the grid it opens. */
     rootIds: string[];
-    favorite?: boolean;
+    /** The viewer's favourites, or everything but them. */
+    favorite?: MarkFilter;
     /** Only tags whose picture somebody chose from a video or a photo, the app chose, or none. */
     picture?: TagBrowsePicture;
     /** By how sharp the picture shown is: any of those named. */
@@ -1374,7 +1376,7 @@ const AVERAGE = `iif(media."rated" >= ${TAG_RATING_MINIMUM}, media."stars" * 1.0
  * disagree.
  */
 const BROWSE_CONDITIONS = {
-    favorite: { yes: `ut."favorite" IS NOT NULL` },
+    favorite: { yes: `ut."favorite" IS NOT NULL`, no: `ut."favorite" IS NULL` },
     videos: { yes: `${VIDEOS} > 0`, no: `${VIDEOS} = 0` },
     photos: { yes: `${PHOTOS} > 0`, no: `${PHOTOS} = 0` },
     clips: { yes: `${CLIPS} > 0`, no: `${CLIPS} = 0` },
@@ -1411,7 +1413,7 @@ type BrowseQuestion = keyof typeof BROWSE_CONDITIONS;
 const browseConditions = (options: BrowseFilterOptions): Map<BrowseQuestion, string> => {
     const asked = new Map<BrowseQuestion, string>();
     const answers: Record<BrowseQuestion, readonly string[]> = {
-        favorite: options.favorite ? ["yes"] : [],
+        favorite: options.favorite ? [options.favorite] : [],
         videos: options.videos ? [options.videos] : [],
         photos: options.photos ? [options.photos] : [],
         clips: options.clips ? [options.clips] : [],

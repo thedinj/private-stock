@@ -955,7 +955,7 @@ describe("browsing a facet", () => {
             for (const sort of ["count", "name", "recent"] as const) {
                 browse(null, { sort });
             }
-            browse(USER, { kind: "tag", favorite: true });
+            browse(USER, { kind: "tag", favorite: "yes" });
             browse(null, { search: "da" });
             tagRepo.countByKind(dad, VIEWER);
             tagRepo.companions(dad, 6, VIEWER);

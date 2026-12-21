@@ -101,8 +101,8 @@ describe("parseView", () => {
                     rules: [{ t: "unrated" }, { t: "tag", id: "d" }],
                 },
             ],
-            favorite: true,
-            unrated: true,
+            favorite: "yes",
+            unrated: "yes",
             watched: "no",
             notSeenFor: null,
             pour: null,
@@ -149,7 +149,13 @@ describe("parseView", () => {
             ["minRating=0", { minRating: null }],
             ["minRating=abc", { minRating: null }],
             ["minRating=2.5", { minRating: null }],
-            ["favorite=yes", { favorite: false }],
+            // `1` was the flag's spelling until 2026-12-21; `0` never meant "no" (it coerced to
+            // true), so it is no filter rather than a guess.
+            ["favorite=1", { favorite: "yes" }],
+            ["favorite=0", { favorite: null }],
+            ["favorite=maybe", { favorite: null }],
+            ["unrated=1", { unrated: "yes" }],
+            ["favorite=no&unrated=no", { favorite: "no", unrated: "no" }],
             ["tags=", { tags: [] }],
             ["tags=,,a,,", { tags: ["a"] }],
             // A day the server would refuse is no filter, and ends written backwards are one
@@ -173,14 +179,23 @@ describe("viewToParams", () => {
         expect(viewToParams(DEFAULT_VIEW).toString()).toBe("");
     });
 
+    it("writes both ways of a mark as yes or no", () => {
+        const notFavouriteRated = view({ favorite: "no", unrated: "no" });
+        const params = viewToParams(notFavouriteRated);
+
+        expect(params.get("favorite")).toBe("no");
+        expect(params.get("unrated")).toBe("no");
+        expect(parseView(params)).toEqual(notFavouriteRated);
+    });
+
     it("round-trips every filter", () => {
         const original = view({
             search: "summer rain",
             kind: "image",
             sort: "duration",
             tags: ["a", "b"],
-            favorite: true,
-            unrated: true,
+            favorite: "yes",
+            unrated: "yes",
             reviewedFor: ["p1", "p3"],
             notReviewedFor: ["p2"],
             minRating: 4,
@@ -317,15 +332,15 @@ describe("the kind's two spellings", () => {
     });
 
     it("opens a stored query with no kind on everything, as it was saved", () => {
-        const saved = viewToSavedQuery(view({ kind: "all", favorite: true }));
+        const saved = viewToSavedQuery(view({ kind: "all", favorite: "yes" }));
 
         expect(saved.kind).toBeUndefined();
         expect(openSavedFilter(view(), "f1", saved).kind).toBe("all");
-        expect(openSavedFilter(view(), "f1", { favorite: true } as never).kind).toBe("all");
+        expect(openSavedFilter(view(), "f1", { favorite: "yes" } as never).kind).toBe("all");
     });
 
     it("keeps a stored query's kind when it has one", () => {
-        const saved = viewToSavedQuery(view({ kind: "video", favorite: true }));
+        const saved = viewToSavedQuery(view({ kind: "video", favorite: "yes" }));
 
         expect(saved.kind).toBe("video");
         expect(openSavedFilter(view(), "f1", saved).kind).toBe("video");
@@ -343,8 +358,8 @@ describe("isFiltered", () => {
         ["search", view({ search: "x" })],
         ["kind", view({ kind: "image" })],
         ["tags", view({ tags: ["a"] })],
-        ["favorite", view({ favorite: true })],
-        ["unrated", view({ unrated: true })],
+        ["favorite", view({ favorite: "yes" })],
+        ["unrated", view({ unrated: "yes" })],
         ["minRating", view({ minRating: 3 })],
         ["a date added", withDateRange(view(), "added", { from: "2026-10-03", to: null })],
         ["a date captured", withDateRange(view(), "captured", { from: null, to: "2025-10-15" })],
@@ -497,11 +512,11 @@ describe("saved filters", () => {
 
     it("stores what the grid would ask for, and nothing about where you are in it", () => {
         const query = viewToSavedQuery(
-            view({ search: "rain", unrated: true, tags: ["a", "b"], page: 6, mode: "gallery" })
+            view({ search: "rain", unrated: "yes", tags: ["a", "b"], page: 6, mode: "gallery" })
         );
 
         expect(query.search).toBe("rain");
-        expect(query.unrated).toBe(true);
+        expect(query.unrated).toBe("yes");
         expect(query.tags).toEqual(["a", "b"]);
         // A filter is a way of looking at the library, not a position in it, and gallery is a
         // rendering choice the query has nowhere to put.
@@ -526,7 +541,7 @@ describe("saved filters", () => {
             sort: "title",
             direction: "desc",
             tags: ["a", "b"],
-            unrated: true,
+            unrated: "yes",
             reviewedFor: ["p1"],
             notReviewedFor: ["p2", "p3"],
             minRating: 3,
@@ -576,7 +591,7 @@ describe("saved filters", () => {
     });
 
     it("does not count paging or the layout as editing the filter", () => {
-        const saved = view({ unrated: true });
+        const saved = view({ unrated: "yes" });
         const query = viewToSavedQuery(saved);
 
         expect(matchesSavedQuery(saved, query)).toBe(true);
@@ -604,10 +619,10 @@ describe("saved filters", () => {
     });
 
     it("does count a changed predicate or sort as editing the filter", () => {
-        const saved = view({ unrated: true });
+        const saved = view({ unrated: "yes" });
         const query = viewToSavedQuery(saved);
 
-        expect(matchesSavedQuery({ ...saved, unrated: false }, query)).toBe(false);
+        expect(matchesSavedQuery({ ...saved, unrated: null }, query)).toBe(false);
         expect(matchesSavedQuery({ ...saved, search: "rain" }, query)).toBe(false);
         expect(matchesSavedQuery(withSort(saved, "title"), query)).toBe(false);
     });
@@ -631,7 +646,7 @@ describe("leaving a saved view", () => {
         mode: "grid",
         filterId: "f1",
         tags: ["beach"],
-        favorite: true,
+        favorite: "yes",
     });
 
     it("clearing the filters leaves the view", () => {
@@ -642,7 +657,7 @@ describe("leaving a saved view", () => {
     });
 
     it("removing the last filter one at a time leaves it too", () => {
-        const stillFiltered = leaveViewIfEmpty({ ...onFilter(), favorite: false });
+        const stillFiltered = leaveViewIfEmpty({ ...onFilter(), favorite: null });
 
         // One chip left, so the view is genuinely still being looked at -- and edited.
         expect(stillFiltered.filterId).toBe("f1");
@@ -662,7 +677,7 @@ describe("leaving a saved view", () => {
 
         expect(closed.filterId).toBeNull();
         expect(closed.tags).toEqual([]);
-        expect(closed.favorite).toBe(false);
+        expect(closed.favorite).toBeNull();
         expect(isFiltered(closed)).toBe(false);
     });
 

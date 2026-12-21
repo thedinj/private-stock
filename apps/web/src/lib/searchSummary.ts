@@ -67,8 +67,8 @@ const searchTerms = (view: LibraryView, names: SummaryNames): string[] => {
     if (view.mentions) terms.push(`mentions ${tag(view.mentions)}`);
     terms.push(...view.notTags.map((id) => `not ${tag(id)}`));
     terms.push(...view.groups.map((group) => describeGroup(group, { ...names, tag })));
-    if (view.favorite) terms.push("Favourites");
-    if (view.unrated) terms.push("Unrated");
+    if (view.favorite) terms.push(view.favorite === "yes" ? "Favourites" : "Not favourites");
+    if (view.unrated) terms.push(view.unrated === "yes" ? "Unrated" : "Rated");
     if (view.watched) terms.push(WATCHED_LABELS[view.watched]);
     if (view.notSeenFor !== null) terms.push(notSeenForLabel(view.notSeenFor));
     if (view.pour !== null) terms.push("A pour");

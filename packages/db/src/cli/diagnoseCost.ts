@@ -534,7 +534,7 @@ const shelfQuery = (query: Partial<MediaQuery>, limit: number): MediaQuery =>
 const BUILTIN_SHELF_QUERIES: Record<string, Partial<MediaQuery>> = {
     recentlyAdded: { sort: "addedAt", direction: "desc" },
     topRated: { sort: "rating", direction: "desc", minRating: 1 },
-    favorites: { favorite: true, sort: "addedAt", direction: "desc" },
+    favorites: { favorite: "yes", sort: "addedAt", direction: "desc" },
     random: { sort: "random" },
 };
 

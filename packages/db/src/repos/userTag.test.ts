@@ -60,7 +60,7 @@ const tagged = (kind: string, name: string, owner: string | null): string => {
     return tagId;
 };
 
-const browse = (viewerId: string, favorite?: boolean) =>
+const browse = (viewerId: string, favorite?: "yes" | "no") =>
     tagRepo
         .browseTags("cellar", null, {
             shuffle: rowidShuffleParams(1),
@@ -110,8 +110,11 @@ describe("browsing", () => {
             ["Dad", null],
             ["Mum", 1],
         ]);
-        expect(browse(ADA, true)).toEqual([["Dad", 1]]);
-        expect(browse(BEN, true)).toEqual([["Mum", 1]]);
+        expect(browse(ADA, "yes")).toEqual([["Dad", 1]]);
+        expect(browse(BEN, "yes")).toEqual([["Mum", 1]]);
+        // And everything but them, each viewer's own.
+        expect(browse(ADA, "no")).toEqual([["Mum", null]]);
+        expect(browse(BEN, "no")).toEqual([["Dad", null]]);
         expect(
             tagRepo.browseTags("cellar", null, {
                 shuffle: rowidShuffleParams(1),
@@ -119,7 +122,7 @@ describe("browsing", () => {
                 sort: "name",
                 viewerId: ADA,
                 rootIds: ["root"],
-                favorite: true,
+                favorite: "yes",
                 limit: 30,
                 offset: 0,
             }).total
