@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
     Alert,
@@ -64,10 +65,14 @@ const pileView = defineView("/review/clearing-out", {
     clipsOff: flagField("clipsOff"),
 });
 
-/** The tasting's address for the low-resolution pile: unrated videos under 480. */
+/**
+ * The low-resolution pile's address: unrated videos under 480. As the Library's grid, because a
+ * bare `/` is the room (the home page) whatever filters ride on it.
+ */
 const lowResParams = (): URLSearchParams =>
     viewToParams({
         ...DEFAULT_VIEW,
+        mode: "grid",
         unrated: "yes",
         measures: { ...NO_MEASURES, resolution: { min: null, max: 480 } },
     });
@@ -278,7 +283,11 @@ export const ClearingOutPage: React.FC = () => {
                                 >
                                     Taste them
                                 </Button>
-                                <Anchor size="sm" href={`/?${lowResParams().toString()}`}>
+                                <Anchor
+                                    size="sm"
+                                    component={Link}
+                                    href={`/?${lowResParams().toString()}`}
+                                >
                                     In the library
                                 </Anchor>
                             </Group>
