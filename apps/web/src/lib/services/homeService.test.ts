@@ -563,7 +563,6 @@ describe("the wall", () => {
 
         expect(hero?.type).toBe("wall");
         if (hero?.type !== "wall") return;
-        expect(hero.lead).toEqual({ type: "still", still: { artifactId: "one" } });
         expect(hero.tiles).toHaveLength(40);
         expect(hero.tiles[0].key).toBe("one");
         expect(hero.tiles.slice(1, 21).every((tile) => tile.source === "still")).toBe(true);
@@ -583,14 +582,13 @@ describe("the wall", () => {
         expect(wallKept.at(-1)).toEqual(["a", "b", "c"]);
     });
 
-    it("is covers around a random video for somebody with no stills", () => {
+    it("is covers alone for somebody with no stills", () => {
         stills = [];
 
         const hero = getHome(AUTH, 703).hero;
 
         expect(hero?.type).toBe("wall");
         if (hero?.type !== "wall") return;
-        expect(hero.lead.type).toBe("item");
         expect(hero.tiles.every((tile) => tile.source === "cover")).toBe(true);
     });
 });

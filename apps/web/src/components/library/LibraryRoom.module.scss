@@ -252,11 +252,8 @@
     gap: 12px;
 }
 
-// The wall (§14, `HeroWall`): stills drifting down in tilted columns behind the copy.
-//
-// Desktop: the columns fill the band's right two thirds and give out to the left, where the copy
-// sits on near-bare ground -- words never sit over a busy picture. A phone: three columns in a
-// shorter window, the copy beneath it.
+// The wall (§14, `HeroWall`): stills drifting down in tilted columns across the whole band, with
+// no words over them. A phone: three columns in a shorter window.
 .wall {
     position: relative;
     overflow: hidden;
@@ -272,10 +269,10 @@
 
 .wallColumns {
     position: absolute;
-    // Past the band on every side but the left, so the tilt never shows a column's end.
-    inset: -14% -3% -14% 24%;
+    // Past the band on every side, so the tilt never shows a column's end.
+    inset: -14% -3% -14% -3%;
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 0 clamp(8px, 0.9vw, 14px);
     align-items: start;
     transform: rotate(-4deg);
@@ -342,16 +339,6 @@
             filter: none;
         }
     }
-
-    // The lead's picture: what Play opens, wherever it has drifted to.
-    &[data-lead]::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        box-shadow: inset 0 0 0 2px var(--mantine-color-brass-4);
-        pointer-events: none;
-    }
 }
 
 // The film's name on the picture pointed at: there is no other way to tell from a still.
@@ -376,8 +363,9 @@
     }
 }
 
-// Seats the copy on the left and the wall in the page: the top darkens under the header, the
-// foot gives out into the ground so the first shelf does not sit under a hard edge.
+// Seats the wall in the page: the top darkens under the header, the sides soften so the tilted
+// columns do not end on the window's edge, and the foot gives out into the ground so the first
+// shelf does not sit under a hard line.
 .wallScrim {
     position: absolute;
     inset: 0;
@@ -385,40 +373,22 @@
     background:
         linear-gradient(
             90deg,
-            var(--ps-ground) 0%,
-            rgba(20, 16, 13, 0.92) 24%,
-            rgba(20, 16, 13, 0.4) 46%,
-            rgba(20, 16, 13, 0) 64%
+            rgba(20, 16, 13, 0.55) 0%,
+            rgba(20, 16, 13, 0) 10%,
+            rgba(20, 16, 13, 0) 90%,
+            rgba(20, 16, 13, 0.55) 100%
         ),
         linear-gradient(
             180deg,
-            rgba(20, 16, 13, 0.65) 0%,
+            rgba(20, 16, 13, 0.6) 0%,
             rgba(20, 16, 13, 0) 18%,
-            rgba(20, 16, 13, 0) 64%,
+            rgba(20, 16, 13, 0) 70%,
             var(--ps-ground) 100%
         );
 }
 
-.wallCopy {
-    position: absolute;
-    left: calc(var(--app-shell-padding) + var(--ps-safe-left));
-    bottom: clamp(24px, 3vw, 48px);
-    width: min(440px, 36%);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
 @media (max-width: 48em) {
     .wall {
-        height: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-    }
-
-    .wallStage {
-        position: relative;
         height: 300px;
     }
 
@@ -428,26 +398,9 @@
         transform: rotate(-3deg);
     }
 
-    // Three columns on a phone: seven would be stamps.
+    // Three columns on a phone: nine would be stamps.
     .wallColumn:nth-child(n + 4) {
         display: none;
-    }
-
-    .wallScrim {
-        background: linear-gradient(
-            180deg,
-            rgba(20, 16, 13, 0.55) 0%,
-            rgba(20, 16, 13, 0) 22%,
-            rgba(20, 16, 13, 0) 70%,
-            var(--ps-ground) 100%
-        );
-    }
-
-    .wallCopy {
-        position: static;
-        width: auto;
-        padding: 0 calc(var(--app-shell-padding) + var(--ps-safe-right)) 8px
-            calc(var(--app-shell-padding) + var(--ps-safe-left));
     }
 }
 

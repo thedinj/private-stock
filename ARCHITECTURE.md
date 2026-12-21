@@ -10070,20 +10070,22 @@ production the strips did not hold up. Both are kept built; `HERO_STYLE` in
 `apps/web/src/lib/services/heroStyle.ts` picks which one the room runs. A constant, not a setting:
 it is a design choice still being made, not a preference anybody is meant to set.
 
-The wall is forty pictures in seven columns at a slight tilt, each column falling at its own
-speed, behind the copy. The viewer's stills come first, the lead's on top, then covers: recently
-viewed first, whose pictures the NAS has most likely still cached, then the sample "Something
-else" draws on. Every picture is held for the visit (`dealt`), so a refetch never reshuffles the
-columns under somebody looking at them. Pictures keep their shape, held between 0.62 and 1.6 tall
-for wide, so a panorama is not a sliver nor a phone frame a pillar.
+The wall is forty pictures in nine columns at a slight tilt across the whole band, each column
+falling at its own speed. The viewer's stills come first, the one the visit drew in the middle
+column, then covers: recently viewed first, whose pictures the NAS has most likely still cached,
+then the sample "Something else" draws on. Every picture is held for the visit (`dealt`), so a
+refetch never reshuffles the columns under somebody looking at them. Pictures keep their shape,
+held between 0.62 and 1.6 tall for wide, so a panorama is not a sliver nor a phone frame a pillar.
 
-One thing is offered here too: the lead (the still, else a random video), named in the copy and
-taken by Play, its picture ringed in brass wherever it has drifted to. A picture opens its film
-at its still; under the pointer it lifts, brightens and shows its film's name, and its column
-stops. Columns stop when the band is out of sight and stand still under reduced motion. On a phone
-there are three columns in a 300px window, with the copy beneath; the hidden columns' images are
-lazy and never fetched. **Until twelve pictures** can be drawn, the jumbotron is the lead alone,
-as before.
+**The wall carries no words and offers nothing** (owner, 2026-12-20): no title, no Play, no
+"All stills" -- the first version had all three over a scrim on the left, and the owner wanted the
+wall to show off instead. This lets go of "one thing, offered", which the jumbotron had kept since
+§14 began; the wall is a welcome, and the shelves below it are the offers. A picture opens its
+film at its still; under the pointer it lifts, brightens and shows its film's name, and its column
+stops. The page's heading is there for screen readers only. Columns stop when the band is out of
+sight and stand still under reduced motion. On a phone, three columns in a 300px window; the
+hidden columns' images are lazy and never fetched. **Until twelve pictures** can be drawn, the
+jumbotron is one still or video with its title and Play, as before.
 
 **The detail page pours first.** It is the film, its name, a rating and one way in; the facts,
 the provenance and the delete live in a drawer. (The tags and the note lived there too, and

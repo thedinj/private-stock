@@ -172,26 +172,16 @@ export const heroTileSchema = z.object({
 });
 export type HeroTile = z.infer<typeof heroTileSchema>;
 
-const stillHeroSchema = z.object({ type: z.literal("still"), still: captureSchema });
-const itemHeroSchema = z.object({ type: z.literal("item"), item: mediaListItemSchema });
-
-/**
- * The one thing the jumbotron offers, whatever it draws around it: one of the viewer's stills,
- * which Play opens at its moment, or a random video for somebody with none.
- */
-export const heroLeadSchema = z.discriminatedUnion("type", [stillHeroSchema, itemHeroSchema]);
-export type HeroLead = z.infer<typeof heroLeadSchema>;
-
 /**
  * The jumbotron (§14). Which of the two built kinds a room runs -- a wall of stills drifting
  * down, or three films as reels of their own frames -- is the web app's `HERO_STYLE`. Until
- * there is enough to draw either, the lead alone: one of the viewer's stills, or a random video.
+ * there is enough to draw either, one picture: one of the viewer's stills, or a random video.
  */
 export const homeHeroSchema = z.discriminatedUnion("type", [
-    z.object({ type: z.literal("wall"), tiles: z.array(heroTileSchema), lead: heroLeadSchema }),
+    z.object({ type: z.literal("wall"), tiles: z.array(heroTileSchema) }),
     z.object({ type: z.literal("reels"), reels: z.array(heroReelSchema) }),
-    stillHeroSchema,
-    itemHeroSchema,
+    z.object({ type: z.literal("still"), still: captureSchema }),
+    z.object({ type: z.literal("item"), item: mediaListItemSchema }),
 ]);
 export type HomeHero = z.infer<typeof homeHeroSchema>;
 

@@ -6,7 +6,6 @@ import { Anchor, Box, Button, Center, Group, Loader, Stack, Text, Title } from "
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
-    HeroLead,
     HomeResponse,
     LibrarySummary,
     PourResponse,
@@ -25,7 +24,7 @@ import { PlaylistCard } from "@/components/playlist/PlaylistCard";
 import { PourCard, pollWhilePouring } from "@/components/library/PourCard";
 import { HeroReels } from "@/components/library/HeroReels";
 import { HeroWall } from "@/components/library/HeroWall";
-import { leadCopy } from "@/components/library/heroLead";
+import { leadCopy, type HeroLead } from "@/components/library/heroLead";
 import { pictureAspect, shelfTiles } from "@/lib/arrangement";
 import { GRID_GAP } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
@@ -437,7 +436,7 @@ export const LibraryRoom: React.FC = () => {
     return (
         <Box>
             {hero?.type === "wall" ? (
-                <HeroWall tiles={hero.tiles} lead={hero.lead} />
+                <HeroWall tiles={hero.tiles} />
             ) : hero?.type === "reels" ? (
                 <HeroReels reels={hero.reels} />
             ) : (

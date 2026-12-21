@@ -156,32 +156,24 @@ export const patchShelves = (
         changed = true;
     }
 
-    if (hero?.type === "wall") {
-        const lead =
-            hero.lead.type === "item" && hero.lead.item.id === mediaId
-                ? { ...hero.lead, item: { ...hero.lead.item, ...patch } }
-                : hero.lead;
-        // A cover on the wall follows its item's; a still is the viewer's own picture. A cover
-        // taken away leaves the old picture until the next visit rather than a hole.
-        const coverUrl = patch.coverUrl;
-        const touches =
-            typeof coverUrl === "string" &&
-            hero.tiles.some((tile) => tile.source === "cover" && tile.mediaId === mediaId);
+    // A cover on the wall follows its item's; a still is the viewer's own picture. A cover taken
+    // away leaves the old picture until the next visit rather than a hole.
+    const coverUrl = patch.coverUrl;
 
-        if (lead !== hero.lead || touches) {
-            hero = {
-                ...hero,
-                lead,
-                tiles: touches
-                    ? hero.tiles.map((tile) =>
-                          tile.source === "cover" && tile.mediaId === mediaId
-                              ? { ...tile, url: coverUrl }
-                              : tile
-                      )
-                    : hero.tiles,
-            };
-            changed = true;
-        }
+    if (
+        hero?.type === "wall" &&
+        typeof coverUrl === "string" &&
+        hero.tiles.some((tile) => tile.source === "cover" && tile.mediaId === mediaId)
+    ) {
+        hero = {
+            ...hero,
+            tiles: hero.tiles.map((tile) =>
+                tile.source === "cover" && tile.mediaId === mediaId
+                    ? { ...tile, url: coverUrl }
+                    : tile
+            ),
+        };
+        changed = true;
     }
 
     return changed ? { ...home, hero, shelves } : home;

@@ -5,7 +5,6 @@ import {
     SHELF_TILES,
     type BuiltinShelf,
     type Capture,
-    type HeroLead,
     type HeroReel,
     type HeroTile,
     type HomeHero,
@@ -338,7 +337,7 @@ const WALL_TILES = 40;
 const MIN_WALL_TILES = 12;
 
 /**
- * The wall (§14): the viewer's stills, the lead's first, topped up with covers -- recently viewed
+ * The wall (§14): the viewer's stills, the drawn one first, topped up with covers -- recently viewed
  * first, whose pictures a NAS has most likely still cached, then the shuffle "Something else"
  * draws on. Every picture is held for the visit (`dealt`), so a refetch never reshuffles the
  * columns under somebody looking at them. Null until there are enough to fill one.
@@ -348,15 +347,6 @@ function* wallReads(
     seed: number | undefined,
     still: Capture | null
 ): ReadPlan<HomeHero | null> {
-    let lead: HeroLead | null = still ? { type: "still", still } : null;
-
-    if (!lead) {
-        const item = yield* drawItem(auth, seed);
-
-        if (!item) return null;
-        lead = { type: "item", item };
-    }
-
     const base = seed === undefined ? null : `hero:wall:${auth.userId}:${roomOf(auth)}:${seed}`;
     const keptStills = base === null ? undefined : dealt.peek(`${base}:stills`);
     const rows = yield* read(
@@ -436,7 +426,7 @@ function* wallReads(
         })),
     ];
 
-    return tiles.length >= MIN_WALL_TILES ? { type: "wall", tiles, lead } : null;
+    return tiles.length >= MIN_WALL_TILES ? { type: "wall", tiles } : null;
 }
 
 /**

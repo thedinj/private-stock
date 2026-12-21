@@ -1,6 +1,9 @@
-import type { HeroLead } from "@private-stock/core";
+import type { HomeHero } from "@private-stock/core";
 
 import { formatTimecode } from "@/lib/timecode";
+
+/** The jumbotron when it is one picture: a still of the viewer's, or a random video. */
+export type HeroLead = Extract<HomeHero, { type: "still" | "item" }>;
 
 const formatDuration = (ms: number | null): string | null => {
     if (!ms || ms <= 0) return null;
@@ -16,8 +19,8 @@ const formatDuration = (ms: number | null): string | null => {
 };
 
 /**
- * What the jumbotron says about the one thing it offers (§14), whichever kind draws around it:
- * a still of the viewer's, which Play opens at its moment, or a random video.
+ * What the single-picture jumbotron says about the one thing it offers (§14): a still of the
+ * viewer's, which Play opens at its moment, or a random video.
  */
 export const leadCopy = (lead: HeroLead) => {
     if (lead.type === "still") {
