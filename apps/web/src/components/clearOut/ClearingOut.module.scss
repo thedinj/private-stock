@@ -1,0 +1,254 @@
+// Clearing out (§10j): the ladder of piles beside the open pile.
+
+.ladder {
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    gap: var(--mantine-spacing-lg);
+    align-items: start;
+
+    @media (max-width: 62em) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.pile {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: var(--mantine-color-body);
+
+    &[data-selected] {
+        border-color: var(--mantine-color-brass-5);
+        background: rgba(var(--ps-accent-rgb), 0.06);
+    }
+}
+
+button.pile {
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--mantine-color-brass-7);
+    }
+}
+
+.rule {
+    font-size: var(--mantine-font-size-xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+}
+
+.weight {
+    font-family: var(--font-display), Georgia, serif;
+    font-size: 1.4rem;
+    color: var(--mantine-color-brass-4);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mantine-spacing-xl);
+    align-items: baseline;
+}
+
+.figure {
+    font-family: var(--font-display), Georgia, serif;
+    font-size: 2rem;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--mantine-spacing-xs);
+
+    @media (max-width: 36em) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: left;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-sm);
+    overflow: hidden;
+    background: var(--mantine-color-body);
+    cursor: pointer;
+    transition: opacity var(--ps-dur-brisk, 120ms) var(--ps-ease-out, ease-out);
+
+    &:hover {
+        border-color: var(--mantine-color-brass-7);
+    }
+
+    // Spared: it stays in its place, dimmed, and is never sent.
+    &[data-spared] {
+        opacity: 0.5;
+        border-color: var(--mantine-color-verdigris-6);
+
+        &:hover {
+            opacity: 0.8;
+        }
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--mantine-color-brass-5);
+        outline-offset: 2px;
+    }
+}
+
+.picture {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    background: var(--ps-well, rgba(0, 0, 0, 0.4));
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: var(--ps-cover-focus, center);
+    }
+}
+
+.corner {
+    position: absolute;
+    padding: 0 6px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.size {
+    right: 6px;
+    bottom: 6px;
+}
+
+.tier {
+    left: 6px;
+    top: 6px;
+    font-weight: 500;
+}
+
+.sparedMark {
+    left: 6px;
+    bottom: 6px;
+    background: var(--mantine-color-verdigris-8);
+}
+
+.caption {
+    padding: 6px 8px 8px;
+    font-size: var(--mantine-font-size-xs);
+    min-width: 0;
+
+    div {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.sendBar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-top: var(--mantine-spacing-lg);
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    padding-bottom: calc(var(--mantine-spacing-sm) + var(--ps-safe-bottom, 0px));
+    border-top: 1px solid var(--mantine-color-default-border);
+    background: var(--mantine-color-body);
+}
+
+// The nuke dialog's three columns.
+.columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--mantine-spacing-sm);
+
+    @media (max-width: 48em) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.column {
+    min-height: 180px;
+    padding: var(--mantine-spacing-sm);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+
+    &[data-goes] {
+        border-color: var(--mantine-color-oxblood-8);
+    }
+}
+
+.mini {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 4px;
+    margin-top: var(--mantine-spacing-xs);
+}
+
+.miniTile {
+    position: relative;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--ps-well, rgba(0, 0, 0, 0.4));
+    cursor: pointer;
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:not(:disabled):hover,
+    &:focus-visible {
+        border-color: var(--mantine-color-brass-5);
+        outline: none;
+    }
+
+    &[data-moved] {
+        border-color: var(--mantine-color-brass-6);
+    }
+
+    .corner {
+        left: 2px;
+        top: 2px;
+        padding: 0 3px;
+        font-size: 10px;
+    }
+}
+
+.hold {
+    position: relative;
+    overflow: hidden;
+}
+
+.holdFill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    background: rgba(255, 255, 255, 0.25);
+    pointer-events: none;
+}

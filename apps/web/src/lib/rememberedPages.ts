@@ -83,6 +83,7 @@ export const REMEMBERED_PAGES: RememberedPage[] = [
     // Was OCR's review: the key it remembered under stays, and so do its parameters.
     page("/review/names", "ps:page:/ocr"),
     page("/review/faces"),
+    page("/review/clearing-out"),
     page("/review/unreadable", "ps:page:/unreadable"),
     page("/review/trash"),
     page("/tags/performers"),

@@ -125,6 +125,16 @@ export const queryKeys = {
          * this costs one refetch rather than one per cached page.
          */
         all: () => ["media"],
+        /**
+         * Clearing out (§10j): every pile page and performer preview. Under `media`, because a
+         * rating, a favourite, a tag or a trash anywhere changes what a pile holds, and every one
+         * of those already reaches `media.all()`.
+         */
+        clearOut: () => ["media", "clearOut"],
+        /** One page of the pile, by its address (sort, switches, spared only, offset). */
+        clearOutPile: (params: string) => ["media", "clearOut", "pile", params],
+        /** A performer's items as the nuke dialog lays them out. */
+        nukePreview: (tagId: string) => ["media", "clearOut", "performer", tagId],
         detail: (mediaId: string) => ["media", mediaId],
         /**
          * People in this item (§5f): under the item's detail, so whatever refreshes the item —

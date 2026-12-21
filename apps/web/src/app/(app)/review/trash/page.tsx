@@ -18,6 +18,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
+    ClearOutLine,
+    ClearOutRestoreResponse,
     EmptyTrashResponse,
     TrashEntry,
     TrashListResponse,
@@ -183,6 +185,31 @@ const TrashRow: React.FC<{
     );
 };
 
+/** A Clearing out send with items still in the bin (§10j). */
+const ClearOutCard: React.FC<{ line: ClearOutLine; busy: boolean; onRestore: () => void }> = ({
+    line,
+    busy,
+    onRestore,
+}) => (
+    <Card withBorder p="sm">
+        <Group justify="space-between" wrap="wrap" gap="sm">
+            <Stack gap={2} style={{ minWidth: 0 }}>
+                <Text fw={600} truncate>
+                    {line.summary}
+                </Text>
+                <Text size="xs" c="dimmed">
+                    A clear-out · {line.openCount.toLocaleString()} still here ·{" "}
+                    {formatBytes(line.openBytes)}
+                    {line.deletedBy ? ` · by ${line.deletedBy}` : ""}
+                </Text>
+            </Stack>
+            <Button size="sm" variant="light" color="brass" onClick={onRestore} disabled={busy}>
+                Restore all {line.openCount.toLocaleString()}
+            </Button>
+        </Group>
+    </Card>
+);
+
 const TrashQueue: React.FC = () => {
     const queryClient = useQueryClient();
     const [view, apply] = useUrlView(trashView);
@@ -202,6 +229,13 @@ const TrashQueue: React.FC = () => {
 
     const restore = useMutation({
         mutationFn: (id: string) => api(`/api/trash/${id}/restore`, { method: "POST" }),
+        onSuccess: invalidate,
+    });
+
+    // A whole clear-out back at once (§10j): a restore job for each of its entries.
+    const restoreClearOut = useMutation({
+        mutationFn: (id: string) =>
+            api<ClearOutRestoreResponse>(`/api/clear-out/runs/${id}/restore`, { method: "POST" }),
         onSuccess: invalidate,
     });
 
@@ -344,6 +378,21 @@ const TrashQueue: React.FC = () => {
                     {empty.data.freedBytes > 0 &&
                         `${formatBytes(empty.data.freedBytes)} comes back as the purges run.`}
                 </Alert>
+            )}
+
+            {/* Each Clearing out send still here, as one line that puts it all back (§10j). Its
+                items are also in the list below, one by one. */}
+            {view.filter === "all" && (data?.clearOuts.length ?? 0) > 0 && (
+                <Stack gap="xs">
+                    {data?.clearOuts.map((line) => (
+                        <ClearOutCard
+                            key={line.id}
+                            line={line}
+                            busy={restoreClearOut.isPending}
+                            onRestore={() => restoreClearOut.mutate(line.id)}
+                        />
+                    ))}
+                </Stack>
             )}
 
             {/* The retention window, said once.

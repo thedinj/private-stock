@@ -6,6 +6,8 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import type { MediaListItem, Tag, TagScope } from "@private-stock/core";
 
+import { NukeDialog } from "@/components/clearOut/NukeDialog";
+import { useAuth } from "@/lib/api/AuthProvider";
 import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
 import { useCloseOnBack, useStepOnBack } from "@/lib/useCloseOnBack";
 
@@ -42,7 +44,7 @@ interface TagEditPanelProps {
     onGone: () => void;
 }
 
-type Child = "picture" | "merge" | "delete" | "publish";
+type Child = "picture" | "merge" | "delete" | "publish" | "nuke";
 
 const PictureSection: React.FC<{
     tag: Tag;
@@ -122,7 +124,12 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
     onGone,
 }) => {
     const phone = useMediaQuery("(max-width: 48em)") ?? false;
+    const { hasScope } = useAuth();
     const [child, setChild] = useState<Child | null>(null);
+    // Clearing out a performer (§10j): a public one, by somebody who may both administer and
+    // delete. It reaches their items, not the tag, which stays whatever happens.
+    const nukes =
+        tag.kind === "performer" && scope === "public" && hasScope("admin") && hasScope("delete");
     const closeChild = () => setChild(null);
     const close = () => {
         closeChild();
@@ -177,10 +184,20 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                                         Publish…
                                     </Button>
                                 )}
+                                {nukes && (
+                                    <Button
+                                        variant="subtle"
+                                        color="oxblood"
+                                        ml="auto"
+                                        onClick={() => setChild("nuke")}
+                                    >
+                                        Nuke…
+                                    </Button>
+                                )}
                                 <Button
                                     variant="subtle"
                                     color="oxblood"
-                                    ml="auto"
+                                    ml={nukes ? undefined : "auto"}
                                     onClick={() => setChild("delete")}
                                 >
                                     Delete…
@@ -211,6 +228,7 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                 onGone={onGone}
             />
             <PublishTagDialog {...shared} opened={child === "publish"} />
+            {nukes && <NukeDialog tagId={child === "nuke" ? tag.id : null} onClose={closeChild} />}
         </>
     );
 };

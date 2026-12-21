@@ -7274,7 +7274,7 @@ Nothing warns that a copy about to be trashed had a cover chosen for it. Losing 
 costs a few seconds to pick again; a warning on every such row would cost the screen's
 quickness.
 
-## 10j. Clearing out (designed 2026-12-21, not built)
+## 10j. Clearing out (designed and built 2026-12-21)
 
 Duplicates were the first thing worth deleting. Once they were dealt with, the next thing was
 what the owner had already judged and found wanting. On 2026-12-21 the Cellar held 1,267 videos
@@ -7375,6 +7375,18 @@ was true at the time, and the count and bytes. Each `TrashEntry` carries its `cl
 lists a clear-out as one line that can be restored whole, and its items can still be restored
 one by one. This follows the `TagBatch` reasoning (§5d): after a restore there may be nothing
 left to describe, and "you sent 800 items to the bin on Tuesday" is what a person needs to see.
+
+**A send runs in batches of fifty**, as "Delete every identical copy" does (§10e). A pile runs to
+hundreds of items, each with its merge and its own entry, which is far more than one request
+should hold open on the NAS. `POST /api/clear-out/runs` records the send and plans nothing.
+The page then asks `…/runs/<id>/batch` with a cursor until the server says it has reached the
+end, and "Stop after this batch" is honoured between requests. Each batch plans afresh from the
+send's stored parameters: the pile's switches, or the nuke's reach and the tiles moved by hand.
+So an item rated up, spared or favourited since the page loaded is judged as it is when its turn
+comes. Items are taken in id order after the cursor, so one that refuses (a read-only library, an
+item already gone) is reported once and passed, never retried by every batch after it. Only the
+person who started a send can continue it. The dialog and the send decide a nuke with the same
+function (`nukeVerdict` in `@private-stock/core`), so they cannot disagree.
 
 The action needs the `delete` scope and a writable library, as any deletion does. The Game Room's
 library is read-only, so the page has nothing to offer there. It is an admin page in the Review

@@ -89,7 +89,13 @@ vi.mock("@private-stock/db", () => ({
     tagRepo: {
         findById: (id: string) =>
             id === "p1"
-                ? { id: "p1", kind: "performer", name: "Performer One", ownerId: null, domain: "cellar" }
+                ? {
+                      id: "p1",
+                      kind: "performer",
+                      name: "Performer One",
+                      ownerId: null,
+                      domain: "cellar",
+                  }
                 : undefined,
     },
     trashRepo: {
@@ -178,7 +184,9 @@ describe("sending a pile", () => {
         const batch = await runBatch(id, null, auth());
 
         expect(batch.trashed).toBe(1);
-        expect(batch.failed).toEqual([{ mediaId: "a", reason: "This item is in a read-only root" }]);
+        expect(batch.failed).toEqual([
+            { mediaId: "a", reason: "This item is in a read-only root" },
+        ]);
         expect(batch.cursor).toBe("b");
     });
 });

@@ -10,7 +10,7 @@ import { useRememberedHref } from "@/lib/rememberedPages";
 /**
  * The review queues, one row above whichever is open (§12c).
  *
- * Six queues behind one sidebar entry: each is a list of decisions, and none of them is visited
+ * Seven queues behind one sidebar entry: each is a list of decisions, and none of them is visited
  * every day. **No counts beside them** (§20 "Counts nobody acts on"): the
  * duplicates' and OCR's were grouped counts on every Review page and after every decision, for
  * numbers each queue states on its own page anyway.
@@ -43,6 +43,8 @@ export const ReviewQueues: React.FC = () => (
         {roomRuns("faces") && <QueueLink path="/review/faces" label="Faces" />}
         {/* Found from faces, so only where faces are read (§5f "One person, two tags"). */}
         {roomRuns("faces") && <QueueLink path="/review/same-person" label="Same person?" />}
+        {/* Your verdicts, sent to the bin a pile at a time (§10j). */}
+        <QueueLink path="/review/clearing-out" label="Clearing out" />
         <QueueLink path="/review/unreadable" label="Unreadable" />
         <QueueLink path="/review/trash" label="Trash" />
     </Group>
