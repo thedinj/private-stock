@@ -278,7 +278,8 @@ export const ClearingOutPage: React.FC = () => {
                         Nuke a performer…
                     </h2>
                     <Text size="sm" c="dimmed" mb="sm">
-                        Everything they are alone in, seen or not, except what you rated 3★+.
+                        Everything they are alone in, seen or not. What you rated 3★+ or favourited
+                        stays, and so does anything with clips, keywords or in a playlist.
                     </Text>
                     <PerformerPicker onPick={setNuking} />
                 </section>

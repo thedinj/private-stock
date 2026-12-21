@@ -285,7 +285,7 @@ export const NukeDialog: React.FC<NukeDialogProps> = ({ tagId, onClose }) => {
                                 value={everythingSolo ? "all" : "default"}
                                 onChange={(value) => setEverythingSolo(value === "all")}
                                 data={[
-                                    { value: "default", label: "Keep what I rated 3★+" },
+                                    { value: "default", label: "Keep 3★+ and favourites" },
                                     { value: "all", label: "Everything solo" },
                                 ]}
                             />
@@ -307,8 +307,8 @@ export const NukeDialog: React.FC<NukeDialogProps> = ({ tagId, onClose }) => {
                                 goes
                                 note={
                                     everythingSolo
-                                        ? "Every item they are alone in"
-                                        : "Their solo items: unseen, or rated 2★ or less"
+                                        ? "Their solo items at any rating, unless kept below"
+                                        : "Their solo items: unrated, or rated 2★ or less"
                                 }
                                 items={columns.goes}
                                 moved={moved}
