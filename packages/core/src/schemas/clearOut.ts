@@ -85,7 +85,7 @@ export const clearOutPileSummarySchema = z.object({
     keptClips: z.number(),
     keptKeywords: z.number(),
     /** Kept because someone else rated it 3★+ or favourited it. Not a switch. */
-    keptOthers: z.number(),
+    keptAlways: z.number(),
 });
 export type ClearOutPileSummary = z.infer<typeof clearOutPileSummarySchema>;
 
@@ -123,10 +123,15 @@ export const nukeItemSchema = z.object({
     seen: z.boolean(),
     /** Someone else is in it too. Always stays. */
     shared: z.boolean(),
-    /** Someone else rated it 3★+ or favourited it. Always stays. */
-    othersKeep: z.boolean(),
+    /**
+     * Someone else rated it 3★+, favourited it or gave it a keyword, or it is in a playlist.
+     * Always stays.
+     */
+    alwaysKeep: z.boolean(),
     /** You cut clips from it. Stays, as in the pile, unless moved to Goes by hand. */
     hasClip: z.boolean(),
+    /** It has a keyword you can see. Stays, as in the pile, unless moved to Goes by hand. */
+    hasKeyword: z.boolean(),
 });
 export type NukeItem = z.infer<typeof nukeItemSchema>;
 

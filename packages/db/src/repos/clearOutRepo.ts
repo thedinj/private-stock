@@ -28,10 +28,20 @@ const COVER_COLUMNS = `
     COALESCE(chosen."generatedAt", generated."generatedAt") AS "coverGeneratedAt"
 `;
 
-/** Someone other than the viewer rated it 3★+ or favourited it. Not a switch (§10j). */
-const OTHERS_KEEP = `EXISTS (SELECT 1 FROM "UserMedia" o
-                    WHERE o."mediaId" = m."id" AND o."userId" <> @userId
-                      AND (o."rating" >= 3 OR o."favorite" = 1))`;
+/**
+ * Kept whatever the switches or the reach (§10j): somebody else's care, or anyone's playlist.
+ * Someone else rated it 3★+ or favourited it; someone else gave it a keyword, one the viewer may
+ * not even see; or it is in a playlist, whoever's. Care, as against bookkeeping (a named face, a
+ * corrected reading, a chosen cover), which keeps nothing.
+ */
+const ALWAYS_KEEP = `(EXISTS (SELECT 1 FROM "UserMedia" o
+                      WHERE o."mediaId" = m."id" AND o."userId" <> @userId
+                        AND (o."rating" >= 3 OR o."favorite" = 1))
+                   OR EXISTS (SELECT 1 FROM "MediaTag" ot
+                                JOIN "Tag" k ON k."id" = ot."tagId" AND k."kind" = 'tag'
+                               WHERE ot."mediaId" = m."id"
+                                 AND (ot."userId" <> @userId OR k."ownerId" <> @userId))
+                   OR EXISTS (SELECT 1 FROM "PlaylistItem" pi WHERE pi."mediaId" = m."id"))`;
 
 /** You cut clips from it: the one thing in the library you made yourself. */
 const HAS_CLIP = `EXISTS (SELECT 1 FROM "Clip" c WHERE c."mediaId" = m."id")`;
@@ -61,7 +71,7 @@ const PILE_BASE = `
                         WHERE mt."mediaId" = m."id" AND mt."userId" IS NULL) AS "favPerf",
                ${HAS_CLIP} AS "hasClip",
                ${HAS_KEYWORD} AS "hasKeyword",
-               ${OTHERS_KEEP} AS "others"
+               ${ALWAYS_KEEP} AS "always"
           FROM "UserMedia" um
           JOIN "Media" m ON m."id" = um."mediaId" AND m."listable" = 1
           JOIN "MediaRoot" r ON r."id" = m."listRootId" AND r."writable" = 1
@@ -71,7 +81,7 @@ const PILE_BASE = `
     )`;
 
 /** What a send would take, as an expression over `base`. */
-const GOES = `(NOT "others" AND NOT (@pileFavPerformer AND "favPerf")
+const GOES = `(NOT "always" AND NOT (@pileFavPerformer AND "favPerf")
                AND NOT (@pileClips AND "hasClip") AND NOT (@pileKeywords AND "hasKeyword"))`;
 
 /**
@@ -104,7 +114,7 @@ export interface PileSummaryRow {
     keptFavPerformer: number;
     keptClips: number;
     keptKeywords: number;
-    keptOthers: number;
+    keptAlways: number;
 }
 
 export const pileSummary = (
@@ -117,10 +127,10 @@ export const pileSummary = (
             `${PILE_BASE}
              SELECT coalesce(sum(${GOES}), 0) AS "goes",
                     coalesce(sum(CASE WHEN ${GOES} THEN "bytes" END), 0) AS "goesBytes",
-                    coalesce(sum(NOT "others" AND "favPerf"), 0) AS "keptFavPerformer",
-                    coalesce(sum(NOT "others" AND "hasClip"), 0) AS "keptClips",
-                    coalesce(sum(NOT "others" AND "hasKeyword"), 0) AS "keptKeywords",
-                    coalesce(sum("others"), 0) AS "keptOthers"
+                    coalesce(sum(NOT "always" AND "favPerf"), 0) AS "keptFavPerformer",
+                    coalesce(sum(NOT "always" AND "hasClip"), 0) AS "keptClips",
+                    coalesce(sum(NOT "always" AND "hasKeyword"), 0) AS "keptKeywords",
+                    coalesce(sum("always"), 0) AS "keptAlways"
                FROM base`
         )
         .get(params(userId, rootIds, switches)) as PileSummaryRow;
@@ -176,8 +186,9 @@ export interface NukeItemRow {
     favorite: number | null;
     seen: number;
     shared: number;
-    othersKeep: number;
+    alwaysKeep: number;
     hasClip: number;
+    hasKeyword: number;
     coverPath: string | null;
     coverGeneratedAt: string | null;
 }
@@ -196,8 +207,9 @@ export const performerItems = (tagId: string, userId: string, rootIds: string[])
                               JOIN "Tag" t ON t."id" = other."tagId" AND t."kind" = 'performer'
                              WHERE other."mediaId" = m."id" AND other."userId" IS NULL
                                AND other."tagId" <> mt."tagId") AS "shared",
-                    ${OTHERS_KEEP} AS "othersKeep",
+                    ${ALWAYS_KEEP} AS "alwaysKeep",
                     ${HAS_CLIP} AS "hasClip",
+                    ${HAS_KEYWORD} AS "hasKeyword",
                     ${COVER_COLUMNS}
                FROM "MediaTag" mt
                JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1

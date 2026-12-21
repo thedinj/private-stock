@@ -54,6 +54,7 @@ const badge = (item: NukeItem): string | null => {
     if (item.shared) return "+1";
     if (item.favorite) return "♥";
     if (item.hasClip) return "clips";
+    if (item.hasKeyword) return "keyword";
     if (item.rating) return `${item.rating}★`;
 
     return null;
@@ -71,8 +72,8 @@ const MiniTile: React.FC<{ item: NukeItem; moved: boolean; onMove: () => void }>
     const label = `${item.title ?? item.relPath}${
         item.shared
             ? ", someone else is in it"
-            : item.othersKeep
-              ? ", someone else keeps it"
+            : item.alwaysKeep
+              ? ", kept: someone else's, or in a playlist"
               : ", click to move"
     }`;
 
@@ -318,9 +319,9 @@ export const NukeDialog: React.FC<NukeDialogProps> = ({ tagId, onClose }) => {
                                 note={
                                     everythingSolo
                                         ? favouritesToo
-                                            ? "Has clips, or someone else keeps"
-                                            : "Favourites, has clips, or someone else keeps"
-                                        : "Rated 3★+, favourites, has clips, or someone else keeps"
+                                            ? "Clips, keywords, playlists, or someone else keeps"
+                                            : "Favourites, clips, keywords, playlists, or someone else keeps"
+                                        : "Rated 3★+, favourites, clips, keywords, playlists, or someone else keeps"
                                 }
                                 items={columns.stays}
                                 moved={moved}

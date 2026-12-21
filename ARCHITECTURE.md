@@ -7327,13 +7327,28 @@ remembers nothing between visits:
   Somebody thought it worth describing, which is work a send would throw away. Another
   person's private keyword does not count: you cannot see it, and the switch's count must
   match what you can check. 80 of the 1,270 Thin items had one when it was added.
-- **Someone else rated it 3★ or more, or favourited it.** "Nobody would miss it" covers every
-  account. This one cannot be turned off.
+- **Always kept: someone else rated it 3★ or more, favourited it or gave it a keyword, or it is
+  in a playlist, whoever's.** "Nobody would miss it" covers every account. This one cannot be
+  turned off. Another person's private keyword keeps the item even though you cannot see it, and
+  the page says only how many stay for these reasons.
 
-A favourite item never reaches a pile at all: no favourite has a low rating. Two keep-signals were
-considered and dropped. A **tag picture's source**: the picture is a file of its own and outlives
-the item's purge (§6 "A tag's picture"), so only the bin window hides it. A **chosen cover**:
-it belongs to the item and goes with it, so nothing outlives it to miss it.
+**The principle: you lose nothing anyone cares about** (the owner's words, 2026-12-21).
+Everything else gets a closer look first. A keep is evidence that somebody valued *the item
+itself*: a rating, a favourite, clips, a keyword, a playlist. Many rows point at an item without
+saying that. They are **bookkeeping**, and they keep nothing:
+
+- **A face someone named** (299 of the 744 items in the pile). The work was on the performer, and
+  the performer keeps their other faces.
+- **A corrected OCR reading** (15). It fixed a reading so the item would get the right tags.
+- **A chosen cover** (14). It decides how the item looks in a list, and goes with the item.
+- **A tag picture's source** (87). The picture is a file of its own and outlives the item's purge
+  (§6 "A tag's picture").
+- **Stills captured from it** (13). These are made by hand like clips, but the owner was happy to
+  lose them.
+
+A favourite item never reaches a pile at all: no favourite has a low rating. A new kind of
+deletion starts from this list: name the signs that point at an item, and sort care from
+bookkeeping before the first send.
 
 **No sparing.** The first build let a tile be spared: dimmed in the grid, never sent, remembered
 per person in `ClearOutSpare`. It went with the grid (migration `20261221_200000`), because the
@@ -7365,16 +7380,16 @@ The dialog has three columns:
   low-average performer had 69 items, 6 of them rated.
 - **Stays:** what you rated 3★ or more, and favourite items. **"Everything solo"** moves the 3★+
   items to Goes. **"Favourites too"**, offered only under it, moves favourites as well. Both are
-  off each time the dialog opens. Items you cut clips from stay whatever the reach, as the pile
-  keeps them by default: clips are the one thing in the library you made yourself, and a nuke
-  that ignored them was the one place the two workflows disagreed. One can still be moved to
-  Goes by hand.
+  off each time the dialog opens. Items with clips or a keyword stay whatever the reach, as the
+  pile keeps them by default: both are work somebody put into the item, and a nuke that ignored
+  them would be the one place the two workflows disagreed. One can still be moved to Goes by
+  hand.
 - **Shared · stays:** someone else is in it. Shared items always stay, whoever the co-performer
   is. That is rare anyway: 11,424 of 13,207 items had exactly one performer.
 
 Clicking a tile moves it between Goes and Stays, for this dialog only. The dialog is confirmed by holding the button, because a nuke reaches items nobody has
-seen. The switch "someone else rated it 3★+ or favourited it" applies here too and cannot be
-turned off.
+seen. The always-kept rule (someone else's rating, favourite or keyword, or any playlist) applies
+here too and cannot be turned off.
 
 ### Why this may send a whole pile at once
 

@@ -12,7 +12,8 @@ import {
 const item = (over: Partial<NukeFacts> = {}): NukeFacts & { id: string } => ({
     id: "m1",
     shared: false,
-    othersKeep: false,
+    alwaysKeep: false,
+    hasKeyword: false,
     hasClip: false,
     rating: null,
     favorite: false,
@@ -47,6 +48,14 @@ describe("a nuke's default (§10j)", () => {
         ).toBe("goes");
     });
 
+    it("keeps what has a keyword, whatever the reach, as the pile does", () => {
+        expect(nukeDefault(item({ hasKeyword: true }), ALL)).toBe("stays");
+        expect(nukeMovable(item({ hasKeyword: true }))).toBe(true);
+        expect(
+            nukeVerdict(item({ hasKeyword: true }), ALL, { ...none, toGoes: new Set(["m1"]) })
+        ).toBe("goes");
+    });
+
     it("keeps favourites unless both reaches are chosen", () => {
         expect(nukeDefault(item({ favorite: true }), DEFAULT)).toBe("stays");
         expect(nukeDefault(item({ favorite: true }), SOLO)).toBe("stays");
@@ -58,7 +67,7 @@ describe("a nuke's default (§10j)", () => {
     });
 
     it("always keeps what someone else rated 3★+ or favourited", () => {
-        expect(nukeDefault(item({ othersKeep: true }), ALL)).toBe("stays");
+        expect(nukeDefault(item({ alwaysKeep: true }), ALL)).toBe("stays");
     });
 });
 
@@ -75,12 +84,12 @@ describe("a tile moved by hand", () => {
 
     it("cannot move what is fixed", () => {
         expect(nukeMovable(item({ shared: true }))).toBe(false);
-        expect(nukeMovable(item({ othersKeep: true }))).toBe(false);
+        expect(nukeMovable(item({ alwaysKeep: true }))).toBe(false);
         expect(
             nukeVerdict(item({ shared: true }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })
         ).toBe("shared");
         expect(
-            nukeVerdict(item({ othersKeep: true }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })
+            nukeVerdict(item({ alwaysKeep: true }), DEFAULT, { ...none, toGoes: new Set(["m1"]) })
         ).toBe("stays");
     });
 });

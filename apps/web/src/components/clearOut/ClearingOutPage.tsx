@@ -219,10 +219,11 @@ export const ClearingOutPage: React.FC = () => {
                             }
                             label={`It has keywords · ${keep(switches.keywords, summary.keptKeywords)}`}
                         />
-                        {summary.keptOthers > 0 && (
+                        {summary.keptAlways > 0 && (
                             <Text size="xs" c="dimmed">
-                                {summary.keptOthers.toLocaleString()} more stay because someone else
-                                rated them 3★+ or favourited them.
+                                {summary.keptAlways.toLocaleString()} more always stay: they are in
+                                a playlist, or someone else rated them 3★+, favourited them or gave
+                                them a keyword.
                             </Text>
                         )}
                     </Stack>

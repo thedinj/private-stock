@@ -81,7 +81,7 @@ beforeEach(() => {
     db = sharedDb as unknown as Database.Database;
     initializeDatabase(db);
     db.exec(`
-        DELETE FROM "Clip"; DELETE FROM "UserTag";
+        DELETE FROM "PlaylistItem"; DELETE FROM "Playlist"; DELETE FROM "Clip"; DELETE FROM "UserTag";
         DELETE FROM "MediaTag"; DELETE FROM "Tag"; DELETE FROM "UserMedia"; DELETE FROM "Media";
         DELETE FROM "MediaRoot"; DELETE FROM "User";
         INSERT INTO "User" ("id", "email", "displayName", "password", "updatedAt") VALUES
@@ -122,7 +122,26 @@ describe("the pile", () => {
 
         const summary = clearOutRepo.pileSummary("u1", ROOTS, OFF);
         expect(summary.goes).toBe(0);
-        expect(summary.keptOthers).toBe(2);
+        expect(summary.keptAlways).toBe(2);
+    });
+
+    it("always keeps what is in a playlist, even yours, or has someone else's keyword", () => {
+        rate("u1", item("listed"), 2);
+        db.prepare(
+            `INSERT INTO "Playlist" ("id", "ownerId", "name", "updatedAt")
+             VALUES ('pl', 'u1', 'Mine', CURRENT_TIMESTAMP)`
+        ).run();
+        db.prepare(
+            `INSERT INTO "PlaylistItem" ("id", "playlistId", "mediaId", "position")
+             VALUES ('pi', 'pl', 'listed', 0)`
+        ).run();
+        rate("u1", item("theirs"), 2);
+        keyword("theirs", "u2");
+        rate("u1", item("plain"), 2);
+
+        const summary = clearOutRepo.pileSummary("u1", ROOTS, OFF);
+        expect(summary).toMatchObject({ goes: 1, keptAlways: 2, keptKeywords: 0 });
+        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, OFF, null, 50))).toEqual(["plain"]);
     });
 
     it("counts what each switch keeps, and lets it go when the switch is off", () => {
@@ -154,14 +173,13 @@ describe("the pile", () => {
         keyword("public");
         rate("u1", item("mine"), 2);
         keyword("mine", "u1");
-        rate("u1", item("theirs"), 2);
-        keyword("theirs", "u2");
+        rate("u1", item("plain"), 2);
 
         expect(clearOutRepo.pileSummary("u1", ROOTS, ON)).toMatchObject({
             goes: 1,
             keptKeywords: 2,
         });
-        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, null, 50))).toEqual(["theirs"]);
+        expect(ids(clearOutRepo.pileGoesAfter("u1", ROOTS, ON, null, 50))).toEqual(["plain"]);
         expect(clearOutRepo.pileSummary("u1", ROOTS, { ...ON, keywords: false }).goes).toBe(3);
     });
 
@@ -238,8 +256,9 @@ describe("the Library's Clearing out filter (§10j)", () => {
 
 describe("a performer's items for the nuke", () => {
     it("marks what is shared, seen and someone else's to keep", () => {
-        performer("p1", item("solo"), item("duo"), item("kept"));
+        performer("p1", item("solo"), item("duo"), item("kept"), item("described"));
         performer("p2", "duo");
+        keyword("described");
         rate("u1", "solo", 2);
         rate("u2", "kept", 5);
         db.prepare(
@@ -250,8 +269,15 @@ describe("a performer's items for the nuke", () => {
         const rows = Object.fromEntries(
             clearOutRepo.performerItems("p1", "u1", ROOTS).map((row) => [row.id, row])
         );
-        expect(rows.solo).toMatchObject({ shared: 0, seen: 1, othersKeep: 0, hasClip: 0 });
+        expect(rows.solo).toMatchObject({
+            shared: 0,
+            seen: 1,
+            alwaysKeep: 0,
+            hasClip: 0,
+            hasKeyword: 0,
+        });
+        expect(rows.described).toMatchObject({ alwaysKeep: 0, hasKeyword: 1 });
         expect(rows.duo).toMatchObject({ shared: 1, seen: 0 });
-        expect(rows.kept).toMatchObject({ othersKeep: 1, hasClip: 1 });
+        expect(rows.kept).toMatchObject({ alwaysKeep: 1, hasClip: 1 });
     });
 });

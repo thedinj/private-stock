@@ -84,8 +84,9 @@ const performerItems = (tagId: string, auth: AuthContext): NukeItem[] =>
         favorite: row.favorite === 1,
         seen: row.seen === 1,
         shared: row.shared === 1,
-        othersKeep: row.othersKeep === 1,
+        alwaysKeep: row.alwaysKeep === 1,
         hasClip: row.hasClip === 1,
+        hasKeyword: row.hasKeyword === 1,
     }));
 
 export const getNukePreview = (tagId: string, auth: AuthContext): NukePreviewResponse => {
