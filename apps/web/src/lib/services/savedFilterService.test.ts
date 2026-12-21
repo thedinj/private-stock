@@ -43,6 +43,12 @@ const withOwner = (row: FilterFixture) => ({ ...row, ownerName: `Owner of ${row.
 const pinStore = new Map<string, { pinned: 1 | null; position: number | null }>();
 
 vi.mock("@private-stock/db", () => ({
+    /** No bookmarks here (§14c): what is under test is sharing and pins. */
+    collectionBookmarkRepo: {
+        findBookmark: () => undefined,
+        bookmarksFor: () => new Map(),
+        clearBookmarksFor: () => undefined,
+    },
     /**
      * The per-viewer pin store (§14b), modelled rather than stubbed.
      *

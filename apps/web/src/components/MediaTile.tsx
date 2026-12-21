@@ -90,6 +90,14 @@ interface MediaTileProps {
     wall?: boolean;
     /** Opens this video's contact sheet over the page (§14b). Its button is drawn on videos only. */
     onSheet?: (mediaId: string) => void;
+    /** This is where the viewer left the list's bookmark (§14c "A bookmark"): a ribbon hangs here. */
+    bookmarked?: boolean;
+    /**
+     * Sets the list's bookmark here, or takes it out when it is here. Absent where the list cannot
+     * keep one -- an ad-hoc filter, a shuffle -- and then no control is drawn, only a ribbon that
+     * is already set. Offered on hover, so on a touch screen the viewer is the way to set one.
+     */
+    onBookmark?: (mediaId: string) => void;
 }
 
 export const MediaTile: React.FC<MediaTileProps> = ({
@@ -103,6 +111,8 @@ export const MediaTile: React.FC<MediaTileProps> = ({
     shape,
     wall = false,
     onSheet,
+    bookmarked = false,
+    onBookmark,
 }) => {
     // Videos only. A photograph is probed as a single frame of a few milliseconds, which is
     // not zero, so it was stamped "0:00" -- a length it does not have.
@@ -405,6 +415,37 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                     }}
                 >
                     <ContactSheetGlyph size={16} />
+                </Box>
+            )}
+
+            {/* The list's bookmark (§14c "A bookmark"): a ribbon from the top edge, the one place on
+                the picture no corner mark uses. Verdigris, because brass is the stars and the duration
+                and oxblood the heart. Set by hand: the outline appears on hover, and a set ribbon is
+                its own button to take it out again. */}
+            {(bookmarked || onBookmark) && (
+                <Box
+                    component="span"
+                    role={onBookmark ? "button" : undefined}
+                    tabIndex={onBookmark ? -1 : undefined}
+                    className={classes.ribbon}
+                    data-set={bookmarked || undefined}
+                    aria-label={
+                        onBookmark ? (bookmarked ? "Remove bookmark" : "Bookmark here") : "Bookmark"
+                    }
+                    title={
+                        onBookmark ? (bookmarked ? "Remove bookmark" : "Bookmark here") : undefined
+                    }
+                    data-still={onBookmark ? undefined : true}
+                    onClick={(event: React.MouseEvent) => {
+                        if (!onBookmark) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onBookmark(item.id);
+                    }}
+                >
+                    <svg width="18" height="26" viewBox="0 0 18 26" aria-hidden="true">
+                        <path d="M1 0v24l8-5.6 8 5.6V0" />
+                    </svg>
                 </Box>
             )}
 

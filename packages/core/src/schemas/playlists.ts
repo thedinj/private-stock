@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { playlistSortModeSchema, collectionVisibilitySchema } from "../domain.js";
+import { collectionBookmarkMarkSchema } from "./bookmarks.js";
 import { BULK_SELECTION_LIMIT } from "./filters.js";
 import { collectionCoverSchema, mediaListItemSchema } from "./media.js";
 
@@ -120,6 +121,8 @@ export const playlistSchema = z.object({
      * statements, and one control saying both would collapse them.
      */
     sortMode: playlistSortModeSchema.nullable(),
+    /** This viewer's bookmark in it (§14c "A bookmark"), as of when it was set; null for none. */
+    bookmark: collectionBookmarkMarkSchema.nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
 });

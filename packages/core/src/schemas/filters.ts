@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { collectionVisibilitySchema } from "../domain.js";
+import { collectionBookmarkMarkSchema } from "./bookmarks.js";
 import { groupsArePersonal } from "./filterLogic.js";
 import { collectionCoverSchema, mediaQuerySchema } from "./media.js";
 
@@ -156,6 +157,8 @@ export const savedFilterSchema = z.object({
      */
     curated: z.boolean(),
     position: z.number(),
+    /** This viewer's bookmark in it (§14c "A bookmark"), as of when it was set; null for none. */
+    bookmark: collectionBookmarkMarkSchema.nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
 });

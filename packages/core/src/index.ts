@@ -53,6 +53,7 @@ export * from "./schemas/auth.js";
 export * from "./schemas/dupes.js";
 export * from "./schemas/build.js";
 export * from "./schemas/bulkActions.js";
+export * from "./schemas/bookmarks.js";
 export * from "./schemas/bulkTags.js";
 export * from "./schemas/filterLogic.js";
 export * from "./schemas/filters.js";

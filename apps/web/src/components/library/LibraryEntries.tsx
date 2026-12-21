@@ -114,6 +114,9 @@ interface LibraryEntriesProps {
     /** Play from the top was pressed on the Stills tab, and the show is on. (Clips go to their page.) */
     playing: boolean;
     onStopPlaying: () => void;
+    /** The saved view's bookmark on this page, and how to move it (§14c "A bookmark"). */
+    bookmarkedId?: string | null;
+    onBookmark?: (mediaId: string) => void;
 }
 
 export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
@@ -127,6 +130,8 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     canDelete,
     playing,
     onStopPlaying,
+    bookmarkedId = null,
+    onBookmark,
 }) => {
     const page = useLibraryPage(view, true);
     const entries = useMemo(() => page.data?.items ?? [], [page.data?.items]);
@@ -359,6 +364,8 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                                         shape={shape}
                                         wall={wall}
                                         onSheet={setSheetId}
+                                        bookmarked={bookmarkedId === entry.item.id}
+                                        onBookmark={onBookmark}
                                     />
                                 ),
                             };

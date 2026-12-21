@@ -4,17 +4,36 @@ import {
     ConflictError,
     NotFoundError,
     ValidationError,
+    entryOrder,
     isViewerRelative,
+    librarySort,
+    naturalDirection,
     personalRulesIn,
+    sortTakesBookmark,
+    withSortOverride,
+    type CollectionBookmark,
+    type LibraryQuery,
+    type MediaQuery,
     savedQuerySchema,
     type CreateSavedFilterInput,
     type SavedFilter,
     type SavedQuery,
     type UpdateSavedFilterInput,
 } from "@private-stock/core";
-import { collectionPinRepo, savedFilterRepo } from "@private-stock/db";
+import {
+    collectionBookmarkRepo,
+    collectionPinRepo,
+    read,
+    runOffThread,
+    savedFilterRepo,
+    type CollectionBookmarkRow,
+    type ReadPlan,
+    type mediaRepo,
+} from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import { toBookmarkMark } from "./bookmarkMark";
+import { countMediaReads } from "./mediaService";
 import { inRoom, roomOf } from "./room";
 import { assertMayShare } from "./collectionAccess";
 
@@ -164,7 +183,9 @@ const toSavedFilter = (
      * Passed in rather than looked up here so that listing a hundred filters is one query
      * instead of a hundred — the same reason the covers on a playlist list are batched.
      */
-    viewerPin?: { decided: boolean; pinned: boolean; position: number | null } | null
+    viewerPin?: { decided: boolean; pinned: boolean; position: number | null } | null,
+    /** This viewer's bookmark in it, likewise read in bulk by a list; undefined looks it up. */
+    bookmark?: collectionBookmarkRepo.CollectionBookmarkRow | null
 ): SavedFilter => {
     const query = parseQuery(row.queryJson);
     const mine = row.userId === auth.userId;
@@ -193,6 +214,11 @@ const toSavedFilter = (
         pinned: pin.pinned,
         position: pin.position,
         curated: pin.curated,
+        bookmark: toBookmarkMark(
+            bookmark === undefined
+                ? collectionBookmarkRepo.findBookmark(auth.userId, "filter", row.id)
+                : bookmark
+        ),
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
     };
@@ -206,11 +232,19 @@ const toViewerPin = (
 
 export const listSavedFilters = (auth: AuthContext): SavedFilter[] => {
     const pins = collectionPinRepo.pinsFor(auth.userId, "filter");
+    const bookmarks = collectionBookmarkRepo.bookmarksFor(auth.userId, "filter");
 
     return (
         savedFilterRepo
             .listVisibleTo(auth.userId, roomOf(auth))
-            .map((row) => toSavedFilter(row, auth, toViewerPin(pins.get(row.id))))
+            .map((row) =>
+                toSavedFilter(
+                    row,
+                    auth,
+                    toViewerPin(pins.get(row.id)),
+                    bookmarks.get(row.id) ?? null
+                )
+            )
             // Re-sorted here, because the repo orders by the owner's pin and this viewer's pin can
             // disagree with it — a curated collection they took out, or a shared one they pinned
             // themselves. The repo's ordering is still the tie-break that survives.
@@ -329,6 +363,7 @@ export const deleteSavedFilter = (id: string, auth: AuthContext): void => {
     // Everybody's pin on it, not just the owner's. Nothing else would ever remove these, and
     // they are somebody's data rather than a cache.
     collectionPinRepo.clearPinsFor("filter", id);
+    collectionBookmarkRepo.clearBookmarksFor("filter", id);
 };
 
 /**
@@ -385,4 +420,223 @@ export const resolveSavedQuery = (
     }
 
     return { query: { ...query, page }, overlayUserId: overlayFor(row, query, auth) };
+};
+
+/**
+ * A saved view as a bookmark reads it (§14c "A bookmark"): the stored query, run the way the
+ * server runs it (`withSortOverride`), from the top. From the stored filter rather than the
+ * address, so a bookmark answers to the view as saved and not to whatever the page narrowed it to.
+ */
+const bookmarkQuery = (
+    id: string,
+    auth: AuthContext
+): { query: MediaQuery; overlayUserId?: string; allTab: boolean } => {
+    const row = readable(id, auth);
+    const saved = parseQuery(row.queryJson);
+
+    if (!saved) {
+        throw new ValidationError("This saved filter can no longer be read");
+    }
+
+    /**
+     * A view with no kind opens on the All tab, which runs the library's half in a sort the
+     * viewer's clips and stills can share (`librarySort`) and merges them in (§14e "What a kind
+     * is"). The bookmark has to count in the list the page shows, so it does the same.
+     */
+    const allTab = saved.kind === undefined;
+    const sorted =
+        allTab && librarySort(saved.sort) !== saved.sort
+            ? { ...saved, sort: librarySort(saved.sort), direction: undefined }
+            : saved;
+
+    return {
+        query: withSortOverride({ ...sorted, page: 0 }),
+        overlayUserId: overlayFor(row, saved, auth),
+        allTab,
+    };
+};
+
+/**
+ * On the All tab, the viewer's own clips and stills that sort before a place, and how many there
+ * are: read whole, as the tab reads them (`smallKeys`, hundreds at most), and compared by the
+ * tab's own merge order, so the page found is the page the tab draws.
+ */
+function* smallBefore(
+    query: MediaQuery,
+    auth: AuthContext,
+    key: mediaRepo.SortKey,
+    mediaId: string
+): ReadPlan<{ before: number; total: number }> {
+    const { kind: _kind, ...rest } = query;
+    const libraryQuery: LibraryQuery = { ...rest, kind: "all" };
+    const rows = yield* read(
+        "smallKeys",
+        libraryQuery,
+        { userId: auth.userId, accessibleRootIds: auth.accessibleRootIds },
+        query.sort,
+        ["clip", "capture"]
+    );
+    const order = entryOrder(
+        query.direction ?? naturalDirection(query.sort),
+        query.sort === "title"
+    );
+    const mark = { id: mediaId, k: key };
+
+    return { before: rows.filter((row) => order(row, mark) < 0).length, total: rows.length };
+}
+
+/** The order a bookmark was set under, as stored: the sort and its direction, spelt out. */
+const orderOf = (query: MediaQuery): string =>
+    JSON.stringify({
+        sort: query.sort,
+        direction: query.direction ?? naturalDirection(query.sort),
+    });
+
+/**
+ * Where a stored bookmark sits in the view now.
+ *
+ * When the view's order is no longer the one it was set under -- its owner re-sorted it and
+ * saved -- the page is null and Continue is not offered. The row is kept: sorting back finds it.
+ */
+function* placeReads(
+    row: CollectionBookmarkRow,
+    query: MediaQuery,
+    auth: AuthContext,
+    overlayUserId: string | undefined,
+    allTab: boolean
+): ReadPlan<CollectionBookmark> {
+    const stored = {
+        mediaId: row.mediaId,
+        position: row.position,
+        total: row.total,
+        setAt: row.setAt,
+    };
+
+    if (row.sortJson !== orderOf(query) || !sortTakesBookmark(query.sort)) {
+        return { ...stored, page: null, at: null, newSince: 0 };
+    }
+
+    const key = JSON.parse(row.sortKeyJson) as mediaRepo.SortKey;
+    const place = yield* read(
+        "bookmarkPlace",
+        query,
+        auth.userId,
+        auth.accessibleRootIds,
+        overlayUserId,
+        key,
+        row.mediaId,
+        row.setAt
+    );
+    const before =
+        place.before + (allTab ? (yield* smallBefore(query, auth, key, row.mediaId)).before : 0);
+
+    return {
+        ...stored,
+        page: Math.floor(before / query.limit),
+        at: before,
+        newSince: place.newSince,
+    };
+}
+
+/** This viewer's bookmark in a saved view, and the page that holds it now; null for none. */
+export const getFilterBookmark = async (
+    id: string,
+    auth: AuthContext
+): Promise<CollectionBookmark | null> => {
+    const { query, overlayUserId, allTab } = bookmarkQuery(id, auth);
+    const row = collectionBookmarkRepo.findBookmark(auth.userId, "filter", id);
+
+    return row ? runOffThread(placeReads(row, query, auth, overlayUserId, allTab)) : null;
+};
+
+/**
+ * Bookmark an item of a saved view, moving the bookmark if there was one.
+ *
+ * Readable is enough: a bookmark is the viewer's own, like a pin. Its key, where it sits and how
+ * long the list is are read here rather than taken from the page, so the stored place is the
+ * server's answer and not a client's guess. The count is the grid's own (`countMediaReads`), so
+ * "401 of 3,012" agrees with the count on the page.
+ */
+export const setFilterBookmark = async (
+    id: string,
+    mediaId: string,
+    auth: AuthContext
+): Promise<CollectionBookmark | null> => {
+    const { query, overlayUserId, allTab } = bookmarkQuery(id, auth);
+
+    if (!sortTakesBookmark(query.sort)) {
+        throw new ValidationError("A list in this order cannot keep a bookmark");
+    }
+
+    function* measure(): ReadPlan<{
+        key: mediaRepo.SortKey;
+        before: number;
+        total: number;
+    } | null> {
+        const found = yield* read(
+            "sortKeyOf",
+            query,
+            auth.userId,
+            auth.accessibleRootIds,
+            overlayUserId,
+            mediaId
+        );
+
+        if (!found) {
+            return null;
+        }
+
+        const place = yield* read(
+            "bookmarkPlace",
+            query,
+            auth.userId,
+            auth.accessibleRootIds,
+            overlayUserId,
+            found.k,
+            mediaId,
+            ""
+        );
+        const { total } = yield* countMediaReads(query, auth, overlayUserId, true);
+        const small = allTab
+            ? yield* smallBefore(query, auth, found.k, mediaId)
+            : { before: 0, total: 0 };
+
+        return { key: found.k, before: place.before + small.before, total: total + small.total };
+    }
+
+    const measured = await runOffThread(measure());
+
+    if (!measured) {
+        throw new ValidationError("That item is not in this view");
+    }
+
+    collectionBookmarkRepo.setBookmark({
+        userId: auth.userId,
+        kind: "filter",
+        collectionId: id,
+        mediaId,
+        sortJson: orderOf(query),
+        sortKeyJson: JSON.stringify(measured.key),
+        position: measured.before,
+        total: measured.total,
+    });
+
+    const row = collectionBookmarkRepo.findBookmark(auth.userId, "filter", id);
+
+    return row
+        ? {
+              mediaId,
+              position: row.position,
+              total: row.total,
+              setAt: row.setAt,
+              page: Math.floor(measured.before / query.limit),
+              at: measured.before,
+              newSince: 0,
+          }
+        : null;
+};
+
+export const clearFilterBookmark = (id: string, auth: AuthContext): void => {
+    readable(id, auth);
+    collectionBookmarkRepo.clearBookmark(auth.userId, "filter", id);
 };

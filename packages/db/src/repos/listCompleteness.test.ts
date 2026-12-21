@@ -828,3 +828,56 @@ describe("the fixture", () => {
         expect(favorite(OWNER)).toEqual(expected({ tags: [tags.drama as string] }));
     });
 });
+
+/**
+ * A bookmark finds its place by key (§14c "A bookmark"): how many matching items sort before it
+ * must be its index in the walked order -- including for an item the filter no longer matches,
+ * which is the bookmark whose item was tagged out of the view. Checked against the whole walk,
+ * under every order that keeps a bookmark, NULLs and ties included.
+ */
+describe("a bookmark's place", () => {
+    const BOOKMARK_SORTS: MediaQuery["sort"][] = [
+        "addedAt",
+        "capturedAt",
+        "title",
+        "duration",
+        "size",
+        "resolution",
+        "bitrate",
+        "fps",
+        "lastViewed",
+        "rating",
+    ];
+
+    it.each(BOOKMARK_SORTS.flatMap((sort) => DIRECTIONS.map((d) => [sort, d] as const)))(
+        "sorted by %s %s, counts what comes before every item, in the list or not",
+        (sort, direction) => {
+            const filter = (FILTERS[1]?.[1] ?? (() => ({})))();
+            const everything = walk({}, sort, direction);
+            const listed = new Set(walk(filter, sort, direction));
+            const all = mediaQuerySchema.parse({ sort, direction });
+            const narrowed = mediaQuerySchema.parse({ ...filter, sort, direction });
+            let before = 0;
+
+            for (const mediaId of everything) {
+                const found = mediaRepo.sortKeyOf(all, USER, [ROOT], undefined, mediaId);
+
+                expect(found, `${mediaId} has a key`).toBeDefined();
+
+                const place = mediaRepo.bookmarkPlace(
+                    narrowed,
+                    USER,
+                    [ROOT],
+                    undefined,
+                    found?.k ?? null,
+                    mediaId,
+                    ""
+                );
+
+                expect(place.before, `before ${mediaId}`).toBe(before);
+
+                if (listed.has(mediaId)) before += 1;
+            }
+        }
+    );
+});

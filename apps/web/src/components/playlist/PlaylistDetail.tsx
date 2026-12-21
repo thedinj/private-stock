@@ -20,6 +20,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { NameDialog } from "@/components/collections/NameDialog";
 import { LoadFailed } from "@/components/LoadFailed";
 import { MediaTile } from "@/components/MediaTile";
+import { BookmarkLine } from "@/components/collections/BookmarkLine";
+import { useBookmark, useSetBookmark } from "@/lib/api/bookmarks";
 import { PlayMenu } from "@/components/PlayMenu";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
 import { TileGrid } from "@/components/library/TileGrid";
@@ -149,6 +151,16 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
 
     const itemsQuery = usePlaylistItems(playlistId, view.page, view.seed, view.decided);
 
+    /**
+     * This viewer's bookmark (§14c "A bookmark"), kept in the stored order: a shuffle is one
+     * visit's seed, so the bookmark is out of sight while one is in play and back without it.
+     */
+    const { data: bookmarkData } = useBookmark("playlist", playlistId, !shuffled);
+    const setBookmark = useSetBookmark("playlist", playlistId);
+    const bookmark = shuffled ? null : (bookmarkData?.bookmark ?? null);
+    const toggleBookmark = (mediaId: string) =>
+        setBookmark.mutate(bookmark?.mediaId === mediaId ? null : mediaId);
+
     const [reordering, setReordering] = useState(false);
     const [renaming, setRenaming] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -272,8 +284,24 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                 title={playlist.name}
                 // The playlist's own line under its name (§14c), as its owner wrote it.
                 lede={
-                    playlist.description ? (
-                        <span style={{ whiteSpace: "pre-line" }}>{playlist.description}</span>
+                    playlist.description || bookmark ? (
+                        <>
+                            {playlist.description && (
+                                <span style={{ whiteSpace: "pre-line" }}>
+                                    {playlist.description}
+                                </span>
+                            )}
+                            {bookmark && (
+                                <BookmarkLine
+                                    bookmark={bookmark}
+                                    page={view.page}
+                                    // This page's pager counts from one.
+                                    onPage={(page) => goToPage(page + 1)}
+                                    onStartOver={() => setBookmark.mutate(null)}
+                                    touch={!wide}
+                                />
+                            )}
+                        </>
                     ) : undefined
                 }
                 back={back}
@@ -518,6 +546,8 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                 priority={index < PRIORITY_TILES}
                                 shape={shape}
                                 wall={wall}
+                                bookmarked={bookmark?.mediaId === item.id}
+                                onBookmark={shuffled ? undefined : toggleBookmark}
                             />
                         ),
                     }))}

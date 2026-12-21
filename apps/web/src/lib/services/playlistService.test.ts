@@ -68,6 +68,12 @@ vi.mock("@private-stock/db", async () => {
          * a row with a NULL `pinned` means "I took this out" — so a mock that only remembered
          * booleans would pass while the distinction was broken.
          */
+        /** No bookmarks here (§14c): what is under test is sharing and pins. */
+        collectionBookmarkRepo: {
+            findBookmark: () => undefined,
+            bookmarksFor: () => new Map(),
+            clearBookmarksFor: () => undefined,
+        },
         collectionPinRepo: {
             setPin: (
                 userId: string,
@@ -198,6 +204,7 @@ vi.mock("@private-stock/db", async () => {
             mediaRepo: mocked.mediaRepo,
             playlistRepo: mocked.playlistRepo,
             collectionPinRepo: mocked.collectionPinRepo,
+            collectionBookmarkRepo: mocked.collectionBookmarkRepo,
         })),
     };
 });

@@ -2139,6 +2139,31 @@ export function initializeDatabase(db: Database): void {
         CREATE INDEX IF NOT EXISTS "idx_CollectionPin_lookup"
             ON "CollectionPin" ("kind", "collectionId");
 
+        -- One person's place in a long saved view or playlist (§14c "A bookmark"): set by
+        -- hand, one per collection. The item and its sort key rather than a row number, so the
+        -- place survives the items before it being tagged out of the view or deleted.
+        -- "sortJson" is the order it was set under; "sortKeyJson" the item's value in it, kept
+        -- as JSON because SQLite compares a number and a string by class before value.
+        -- "position" and "total" are as of "setAt", for a list of collections that never counts.
+        -- No foreign key on "collectionId", for "CollectionPin"'s reason, nor on "mediaId": an
+        -- item purged from under a bookmark leaves its key, which still finds the place.
+        CREATE TABLE IF NOT EXISTS "CollectionBookmark" (
+            "userId" TEXT NOT NULL,
+            "kind" TEXT NOT NULL CHECK("kind" IN ('filter', 'playlist')),
+            "collectionId" TEXT NOT NULL,
+            "mediaId" TEXT NOT NULL,
+            "sortJson" TEXT NOT NULL CHECK(length("sortJson") <= 200),
+            "sortKeyJson" TEXT NOT NULL CHECK(length("sortKeyJson") <= 2000),
+            "position" INTEGER NOT NULL,
+            "total" INTEGER NOT NULL,
+            "setAt" DATETIME NOT NULL,
+            PRIMARY KEY ("userId", "kind", "collectionId"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS "idx_CollectionBookmark_lookup"
+            ON "CollectionBookmark" ("kind", "collectionId");
+
         -- rowsJson is an ordered list of shelf descriptors (§6). One per person per room
         -- (§21): a shelf names a playlist or a view, and those belong to a room.
         CREATE TABLE IF NOT EXISTS "HomeLayout" (

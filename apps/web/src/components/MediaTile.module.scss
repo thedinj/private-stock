@@ -423,6 +423,58 @@
 }
 
 /**
+ * The list's bookmark (§14c "A bookmark"), hanging from the top edge at the centre.
+ *
+ * An outline on hover where it can be set; filled, and always shown, where it is. On a touch
+ * screen only a set ribbon shows: there is no hover to find the outline by, and the tile already
+ * carries two marks that never hide, so the viewer is where a phone sets one.
+ */
+.ribbon {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    width: 44px;
+    height: 36px;
+    transform: translateX(-50%);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 120ms;
+
+    svg {
+        fill: rgba(0, 0, 0, 0.55);
+        stroke: var(--mantine-color-verdigris-2);
+        stroke-width: 1.6;
+    }
+
+    &[data-set] {
+        opacity: 1;
+
+        svg {
+            fill: var(--mantine-color-verdigris-5);
+            stroke: var(--mantine-color-verdigris-7);
+        }
+    }
+}
+
+.ribbon[data-still] {
+    cursor: default;
+}
+
+.tile:hover .ribbon,
+.tile:focus-within .ribbon {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .ribbon:not([data-set]) {
+        display: none;
+    }
+}
+
+/**
  * Just arrived (§14, "Motion"): a thin gilt edge on a tile that came in while you watched.
  *
  * `useFlipGrid` sets `data-arrived` on the tile's slot for a few seconds when a scan lands; the

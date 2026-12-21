@@ -2004,6 +2004,98 @@ export const pageKeys = (
         .all({ ...pagingParams, limit, offset }) as { id: string; k: number | string | null }[];
 };
 
+/** An item's value in a query's order: what a bookmark keeps (§14c "A bookmark"). */
+export type SortKey = number | string | null;
+
+/**
+ * One item's sort key under a query, or undefined when the query does not match it.
+ *
+ * The paging statement narrowed to the one id, so the key is the ORDER BY's own expression read
+ * through the same joins -- a rating sort reads the overlay the grid reads.
+ */
+export const sortKeyOf = (
+    query: MediaQuery,
+    userId: string,
+    rootIds: string[],
+    overlayUserId: string | undefined,
+    mediaId: string
+): { k: SortKey } | undefined => {
+    const { from, where, pagingParams, ratingAlias } = pagingStatement(
+        query,
+        userId,
+        rootIds,
+        overlayUserId,
+        false
+    );
+
+    return db
+        .prepare(
+            `SELECT ${sortColumn(query, ratingAlias)} AS "k" FROM ${from}
+              WHERE ${where} AND m."id" = :bookmarkId`
+        )
+        .get({ ...pagingParams, bookmarkId: mediaId }) as { k: SortKey } | undefined;
+};
+
+/**
+ * Where a bookmark sits in a query's order now: how many matching items come before it, and how
+ * many of those arrived after `since` (§14c "A bookmark").
+ *
+ * By key rather than by finding the item, so the place holds when the bookmarked item itself has
+ * left the list -- tagged out of an untagged view, say, which is the point of going through one.
+ * "Before" is the ORDER BY read as a comparison: the key, then the id, in the sort's direction,
+ * with NULLs where SQLite puts them (first ascending, last descending) or last both ways for the
+ * sorts that ask (`nullsLast`). The key is bound with its own type, for `pageKeys`' reason (§4
+ * "Keyset cursors must preserve the sort value's type").
+ *
+ * One range count over the matching set: at worst what `countMedia` costs, and paid when a
+ * bookmarked list is opened rather than on every page.
+ */
+export const bookmarkPlace = (
+    query: MediaQuery,
+    userId: string,
+    rootIds: string[],
+    overlayUserId: string | undefined,
+    key: SortKey,
+    mediaId: string,
+    since: string
+): { before: number; newSince: number } => {
+    const { from, where, pagingParams, ratingAlias } = pagingStatement(
+        query,
+        userId,
+        rootIds,
+        overlayUserId,
+        true
+    );
+    const ascending = (query.direction ?? naturalDirection(query.sort)) === "asc";
+    const nullFirst = ascending && nullsLast(query) === "";
+    const column = sortColumn(query, ratingAlias);
+    const cmp = ascending ? "<" : ">";
+    const tie = `m."id" ${cmp} :bookmarkId`;
+
+    const before =
+        key === null
+            ? nullFirst
+                ? `(${column} IS NULL AND ${tie})`
+                : `(${column} IS NOT NULL OR (${column} IS NULL AND ${tie}))`
+            : `(${nullFirst ? `${column} IS NULL OR ` : ""}${column} ${cmp} :bookmarkKey
+                OR (${column} = :bookmarkKey AND ${tie}))`;
+
+    const row = db
+        .prepare(
+            `SELECT count(*) AS "before",
+                    coalesce(sum(m."addedAt" > :bookmarkSince), 0) AS "newSince"
+               FROM ${from} WHERE ${where} AND ${before}`
+        )
+        .get({
+            ...pagingParams,
+            bookmarkId: mediaId,
+            bookmarkSince: since,
+            ...(key === null ? {} : { bookmarkKey: key }),
+        }) as { before: number; newSince: number };
+
+    return row;
+};
+
 /**
  * A uniform random sample of the items a query matches: the first `count` of a fresh shuffle.
  *

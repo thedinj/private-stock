@@ -39,6 +39,7 @@ export type ViewerAction =
     | "contactSheet"
     | "next"
     | "previous"
+    | "bookmark"
     | "markIn"
     | "markOut"
     | "saveClip"
@@ -218,6 +219,14 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         modes: EVERYWHERE,
         doesIn: { showcase: "Spotlight the previous tile" },
         tip: ["p"],
+    },
+    {
+        group: "items",
+        presses: ["b"],
+        shown: "b",
+        does: "Bookmark your place here, in a saved view or a playlist",
+        action: "bookmark",
+        tip: ["b"],
     },
 
     {

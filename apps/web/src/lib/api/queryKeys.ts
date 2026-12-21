@@ -474,6 +474,19 @@ export const queryKeys = {
     },
     savedFilters: () => ["filters"],
     /**
+     * This viewer's bookmark in one saved view or playlist, with the page holding it now (§14c
+     * "A bookmark"). Its own prefix, not under the collection's: the place moves when items are
+     * tagged out of a view, and tag edits do not reach `filters`.
+     */
+    bookmarks: {
+        all: () => ["bookmarks"],
+        of: (kind: "filter" | "playlist", collectionId: string) => [
+            "bookmarks",
+            kind,
+            collectionId,
+        ],
+    },
+    /**
      * Your review passes (§14d): the request's room's for the viewer, the selection bar and the
      * filter panel, every room's for the Account page. Both under `all()`, which every pass
      * edit and every mark reaches -- a mark moves a pass's count.

@@ -41,6 +41,7 @@ export * as libraryRepo from "./libraryRepo.js";
 export * as playlistRepo from "./playlistRepo.js";
 export * as reelRepo from "./reelRepo.js";
 export * as savedFilterRepo from "./savedFilterRepo.js";
+export * as collectionBookmarkRepo from "./collectionBookmarkRepo.js";
 export * as collectionPinRepo from "./collectionPinRepo.js";
 export * as homeLayoutRepo from "./homeLayoutRepo.js";
 export * as pourRepo from "./pourRepo.js";
@@ -103,6 +104,7 @@ export type { SmallKeyRow, SmallType } from "./libraryRepo.js";
 export type { ReelRow, ReelSummaryRow, ReelEntryRow, NewReelInput } from "./reelRepo.js";
 export type { OverlayRow } from "./userMediaRepo.js";
 export type { SavedFilterRow, NewSavedFilterInput } from "./savedFilterRepo.js";
+export type { CollectionBookmarkRow } from "./collectionBookmarkRepo.js";
 export type { CollectionPinRow } from "./collectionPinRepo.js";
 export type {
     TagBatchRow,

@@ -6,6 +6,7 @@ import {
     NotFoundError,
     ValidationError,
     type AddPlaylistItemsInput,
+    type CollectionBookmark,
     type CreatePlaylistInput,
     type MovePlaylistItemInput,
     type Playlist,
@@ -13,6 +14,7 @@ import {
     type UpdatePlaylistInput,
 } from "@private-stock/core";
 import {
+    collectionBookmarkRepo,
     collectionPinRepo,
     db,
     mediaRepo,
@@ -27,6 +29,7 @@ import type { AuthContext } from "../auth/withAuth";
 import { PAGE_SIZE } from "../libraryQuery";
 import { inRoom, roomOf } from "./room";
 import { STRIP_COUNT, coverCandidates, coverMosaics, coverMosaicsReads } from "./coverMosaic";
+import { toBookmarkMark } from "./bookmarkMark";
 import { assertMayShare } from "./collectionAccess";
 import { toListPage } from "./mediaService";
 import { resolveSavedQuery } from "./savedFilterService";
@@ -82,7 +85,9 @@ const toPlaylist = (
      * Passed in rather than looked up here so that listing playlists is one extra query
      * instead of one per playlist — the same reason the covers are batched.
      */
-    viewerPin?: { decided: boolean; pinned: boolean; position: number | null } | null
+    viewerPin?: { decided: boolean; pinned: boolean; position: number | null } | null,
+    /** This viewer's bookmark in it, likewise read in bulk by a list; undefined looks it up. */
+    bookmark?: collectionBookmarkRepo.CollectionBookmarkRow | null
 ): Playlist => {
     const mine = row.ownerId === auth.userId;
     const pin = resolvePin({
@@ -109,6 +114,11 @@ const toPlaylist = (
         curated: pin.curated,
         position: pin.position,
         sortMode: row.sortMode,
+        bookmark: toBookmarkMark(
+            bookmark === undefined
+                ? collectionBookmarkRepo.findBookmark(auth.userId, "playlist", row.id)
+                : bookmark
+        ),
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
     };
@@ -158,11 +168,18 @@ function* listPlaylistsReads(auth: AuthContext): ReadPlan<Playlist[]> {
 
     const covers = yield* coverMosaicsReads(samples, auth, STRIP_COUNT);
     const pins = yield* read("collectionPins", auth.userId, "playlist");
+    const bookmarks = yield* read("collectionBookmarks", auth.userId, "playlist");
 
     return (
         rows
             .map((row) =>
-                toPlaylist(row, auth, covers.get(row.id) ?? [], toViewerPin(pins.get(row.id)))
+                toPlaylist(
+                    row,
+                    auth,
+                    covers.get(row.id) ?? [],
+                    toViewerPin(pins.get(row.id)),
+                    bookmarks.get(row.id) ?? null
+                )
             )
             // Re-sorted here, because the repo orders by the owner's pin and this viewer's pin
             // can disagree with it — a curated collection they took out, or a shared one they
@@ -250,6 +267,7 @@ export const deletePlaylist = (playlistId: string, auth: AuthContext): void => {
     // Everybody's pin on it, not just the owner's. Nothing else would ever remove these, and
     // they are somebody's data rather than a cache.
     collectionPinRepo.clearPinsFor("playlist", playlistId);
+    collectionBookmarkRepo.clearBookmarksFor("playlist", playlistId);
 };
 
 /**
@@ -404,4 +422,80 @@ export const movePlaylistItem = (
     if (!playlistRepo.moveItem(playlistId, input.mediaId, input.toIndex)) {
         throw new NotFoundError("That item is not in this playlist");
     }
+};
+
+/**
+ * A playlist's bookmarks are kept in its stored order (§14c "A bookmark"). A shuffle is a seed in
+ * the address for one visit, so the page offers no bookmark while one is in play; the stored
+ * order is always there to come back to.
+ */
+const STORED_ORDER = JSON.stringify({ sort: "stored" });
+
+/**
+ * This viewer's bookmark in a playlist, and the page that holds it now.
+ *
+ * By the item's current position, so reordering the playlist moves the place with the item. An
+ * item taken out since leaves its old position, which is still roughly where the place was.
+ */
+export const getPlaylistBookmark = (
+    playlistId: string,
+    auth: AuthContext
+): CollectionBookmark | null => {
+    readable(playlistId, auth);
+
+    const row = collectionBookmarkRepo.findBookmark(auth.userId, "playlist", playlistId);
+
+    if (!row) {
+        return null;
+    }
+
+    const count = playlistRepo.countItems(playlistId);
+    const position = Math.min(
+        playlistRepo.findItemPosition(playlistId, row.mediaId) ?? row.position,
+        Math.max(0, count - 1)
+    );
+
+    return {
+        mediaId: row.mediaId,
+        position: row.position,
+        total: row.total,
+        setAt: row.setAt,
+        page: row.sortJson === STORED_ORDER ? Math.floor(position / PAGE_SIZE) : null,
+        at: row.sortJson === STORED_ORDER ? position : null,
+        // Items are added at the end, so nothing new ever sorts above the place.
+        newSince: 0,
+    };
+};
+
+/** Bookmark an item of a playlist. Readable is enough: a bookmark is the viewer's own. */
+export const setPlaylistBookmark = (
+    playlistId: string,
+    mediaId: string,
+    auth: AuthContext
+): CollectionBookmark | null => {
+    readable(playlistId, auth);
+
+    const position = playlistRepo.findItemPosition(playlistId, mediaId);
+
+    if (position === undefined) {
+        throw new ValidationError("That item is not in this playlist");
+    }
+
+    collectionBookmarkRepo.setBookmark({
+        userId: auth.userId,
+        kind: "playlist",
+        collectionId: playlistId,
+        mediaId,
+        sortJson: STORED_ORDER,
+        sortKeyJson: JSON.stringify(position),
+        position,
+        total: playlistRepo.countItems(playlistId),
+    });
+
+    return getPlaylistBookmark(playlistId, auth);
+};
+
+export const clearPlaylistBookmark = (playlistId: string, auth: AuthContext): void => {
+    readable(playlistId, auth);
+    collectionBookmarkRepo.clearBookmark(auth.userId, "playlist", playlistId);
 };

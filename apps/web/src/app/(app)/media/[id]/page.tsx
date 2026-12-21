@@ -54,6 +54,7 @@ import { QuickTag, type QuickTagField } from "@/components/media/QuickTag";
 import { TagKindGlyph } from "@/components/tags/TagKindGlyph";
 import { StillStage } from "@/components/media/StillStage";
 import { ViewerKeysHelp } from "@/components/media/ViewerKeysHelp";
+import { ViewerBookmark } from "@/components/media/ViewerBookmark";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { api } from "@/lib/api/client";
@@ -174,6 +175,8 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     /** While casting, the set is held a page ahead, for the TV's queue (§11). */
     const casting = useCast()?.connected ?? false;
     const sequence = useViewerSequence(returnTo, id, carried, casting);
+    /** `ViewerBookmark`'s toggle, for the `b` key; null where the set keeps no bookmark. */
+    const bookmarkToggle = useRef<(() => void) | null>(null);
 
     /**
      * A moment the address names, `?at=<ms>` — how the Captures page opens a video where a
@@ -995,6 +998,15 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
              * Here with the rating for the same reason -- it is about the item, not the
              * playback, so a photograph answers to it too.
              */
+            /** b for bookmark (§14c "A bookmark"), where the set keeps one. */
+            if (event.key === "b" && !overlayOpen && bookmarkToggle.current) {
+                event.preventDefault();
+
+                if (!event.repeat) bookmarkToggle.current();
+
+                return;
+            }
+
             if (event.key === "h" && !overlayOpen) {
                 event.preventDefault();
                 setOpinion({ favorite: !favoriteRef.current });
@@ -1334,6 +1346,13 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                             {sequence.total !== null && ` of ${sequence.total.toLocaleString()}`}
                         </Text>
                     )}
+
+                    <ViewerBookmark
+                        returnTo={returnTo}
+                        mediaId={id}
+                        narrow={narrow}
+                        toggleRef={bookmarkToggle}
+                    />
 
                     {/* How this page behaves when you arrive and when the item ends (§14b).
 

@@ -8611,6 +8611,58 @@ Playlists, reels and views now share the mosaic (`coverMosaics`, `CoverMosaic`):
 every card's candidates, access applied by `listByIds`. A playlist and a view carry up to eight,
 for a row's strip; a card shows four of them, or what stands in for them.
 
+### A bookmark (2026-12-20)
+
+Going through a saved view of three thousand untagged items takes many sittings, and every
+opening started again at the top. A **bookmark** keeps one person's place in one saved view or
+playlist, like a ribbon left in a book.
+
+**Set by hand, never by browsing.** A ribbon outline at the top edge of a tile on hover (the one
+place on the picture no corner mark uses), and "Bookmark here" in the viewer's bar, beside "23 of
+312", with `b`. Pressed where the bookmark already is, either one takes it out. A phone has no
+hover, and its tiles already carry two marks that never hide, so a phone sets one from the viewer
+and its tiles only show a set ribbon. Moving the place automatically was turned down: going back
+to look at something would lose it, and it would bring back the per-moment write that "Nothing is
+resumed across visits" (§14b) removed. This is one write per deliberate click.
+
+**One per person per collection.** Setting another moves it. Several, Kindle-style, were turned
+down: they overlap with favourites and playlists and need managing. To keep two places in one
+list, save the view twice.
+
+**Only on a list that holds still, and only as saved.** A saved view open as saved (not narrowed,
+re-sorted or shuffled: `matchesSavedQuery`), in an order that keeps a place (`sortTakesBookmark`:
+not a shuffle, relevance, a look or a pour), and a playlist in its stored order, never while a
+visit's shuffle seed is in play. Nothing is said where a list cannot keep one; the control is
+simply absent. A bookmark is any viewer's own, so it needs only the right to see the collection,
+like a pin, and has its own route (`/api/filters/:id/bookmark`, `/api/playlists/:id/bookmark`).
+
+**The item and its sort key, not a row number** (`CollectionBookmark`). Going through an untagged
+view tags items out of it, so a stored "row 400" would drift with every tag. The place is found
+again by key: `bookmarkPlace` counts the matching items that sort before the stored key and id,
+the ORDER BY read as a comparison, with NULLs where SQLite puts them, or last both ways for the
+sorts that ask. This works whether or not the bookmarked item still matches. The key is stored
+as JSON so a number stays a number, for the reason in §4 "Keyset cursors must preserve the sort
+value's type". `listCompleteness.test.ts` checks the count against the walked order for every
+sort that keeps a bookmark, in both directions, for every item in the list and out of it.
+`sortJson` records the order the bookmark was set under. When the view's saved order changes,
+Continue is not offered, and the row stays in case the order comes back. A playlist's place is
+the item's current position, so reordering moves the place with the item.
+
+**Where it shows.**
+
+- **On the plate:** "Bookmarked at item 401 · page 7", Continue (to that page) and Start over.
+  Opening the list still starts at the top, and continuing is a click. "12 new since you set it,
+  above your bookmark" counts arrivals that sort above the place, from the same count.
+- **On Views & playlists:** a mark and a bar on each row holding one, and an "In progress"
+  switch beside "Pinned only". That page never counts a view (a count is a scan of everything it
+  matches), so the bar is the stored position over the count taken when the bookmark was set. It
+  shows how far down the list the place is, not how much of it is done.
+
+**What it costs.** Setting one is three reads off the thread: the item's key, the range count,
+and the view's count (the grid's own, so the totals agree). Opening a bookmarked view is one
+range count, at worst what `countMedia` costs. Nothing is paid on page turns. Deleting a
+collection clears everybody's bookmark in it, as it clears pins.
+
 ## 14d. Clips and reels
 
 A **clip** is a span of one item, marked by one person. A **reel** is an ordered arrangement of

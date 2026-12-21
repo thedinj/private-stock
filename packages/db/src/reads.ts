@@ -1,6 +1,7 @@
 import * as appearanceRepo from "./repos/appearanceRepo.js";
 import * as artifactRepo from "./repos/artifactRepo.js";
 import * as clipRepo from "./repos/clipRepo.js";
+import * as collectionBookmarkRepo from "./repos/collectionBookmarkRepo.js";
 import * as collectionPinRepo from "./repos/collectionPinRepo.js";
 import * as dupeRepo from "./repos/dupeRepo.js";
 import * as faceRepo from "./repos/faceRepo.js";
@@ -38,6 +39,10 @@ export const reads = {
     listMediaIdsPage: mediaRepo.listMediaIdsPage,
     pageKeys: mediaRepo.pageKeys,
     countMedia: mediaRepo.countMedia,
+    // Where a bookmark sits now (§14c): a range count over the matching set, when a bookmarked
+    // view is opened or a bookmark set.
+    sortKeyOf: mediaRepo.sortKeyOf,
+    bookmarkPlace: mediaRepo.bookmarkPlace,
     listByIds: mediaRepo.listByIds,
     // The files face cards name (§5f): a page of cards' items, one probe each.
     filesOf: mediaRepo.filesOf,
@@ -101,6 +106,7 @@ export const reads = {
     playlistsVisibleTo: playlistRepo.listVisibleTo,
     playlistSample: playlistRepo.sampleItemIds,
     collectionPins: collectionPinRepo.pinsFor,
+    collectionBookmarks: collectionBookmarkRepo.bookmarksFor,
     // The neighbourhood (`neighbourhoodService`): for each of its eight rankings, which of the
     // best matches this viewer may see and which items share tags, then the copies of what is
     // shown and the tiles. 0.6-2.9 s of the web's thread each time it opened on the NAS, eight

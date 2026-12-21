@@ -268,6 +268,13 @@ export const listItemIdsShuffled = (
     };
 };
 
+/** Where an item sits in a playlist's stored order, zero-based, or undefined if it is not in it. */
+export const findItemPosition = (playlistId: string, mediaId: string): number | undefined =>
+    db
+        .prepare(`SELECT "position" FROM "PlaylistItem" WHERE "playlistId" = ? AND "mediaId" = ?`)
+        .pluck()
+        .get(playlistId, mediaId) as number | undefined;
+
 export const countItems = (playlistId: string): number =>
     (
         db

@@ -87,6 +87,20 @@ CREATE TABLE "ClipTag" (
             FOREIGN KEY ("batchId") REFERENCES "TagBatch" ("id") ON DELETE SET NULL
         );
 
+CREATE TABLE "CollectionBookmark" (
+            "userId" TEXT NOT NULL,
+            "kind" TEXT NOT NULL CHECK("kind" IN ('filter', 'playlist')),
+            "collectionId" TEXT NOT NULL,
+            "mediaId" TEXT NOT NULL,
+            "sortJson" TEXT NOT NULL CHECK(length("sortJson") <= 200),
+            "sortKeyJson" TEXT NOT NULL CHECK(length("sortKeyJson") <= 2000),
+            "position" INTEGER NOT NULL,
+            "total" INTEGER NOT NULL,
+            "setAt" DATETIME NOT NULL,
+            PRIMARY KEY ("userId", "kind", "collectionId"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
 CREATE TABLE "CollectionPin" (
             "userId" TEXT NOT NULL,
             "kind" TEXT NOT NULL CHECK("kind" IN ('filter', 'playlist')),
@@ -1317,6 +1331,9 @@ CREATE UNIQUE INDEX "idx_ClipTag_unique" ON "ClipTag" ("clipId", "tagId");
 CREATE INDEX "idx_Clip_media_start" ON "Clip" ("mediaId", "startMs");
 
 CREATE INDEX "idx_Clip_user_created" ON "Clip" ("userId", "createdAt" DESC);
+
+CREATE INDEX "idx_CollectionBookmark_lookup"
+            ON "CollectionBookmark" ("kind", "collectionId");
 
 CREATE INDEX "idx_CollectionPin_lookup"
             ON "CollectionPin" ("kind", "collectionId");

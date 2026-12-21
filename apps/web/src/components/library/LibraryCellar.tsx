@@ -29,6 +29,7 @@ import {
     naturalDirection,
     sortHasDirection,
     sortOverride,
+    sortTakesBookmark,
     type MediaListResponse,
     type MediaLookupResponse,
     type MediaSort,
@@ -59,6 +60,8 @@ import { pictureAspect } from "@/lib/arrangement";
 import { PRIORITY_TILES } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
 import { useSavedFilters } from "@/lib/api/savedFilters";
+import { useBookmark, useSetBookmark } from "@/lib/api/bookmarks";
+import { BookmarkLine } from "@/components/collections/BookmarkLine";
 import { SavedViewControl } from "@/components/library/SavedViewControl";
 import { SheetPeek } from "@/components/library/SheetPeek";
 import {
@@ -70,6 +73,7 @@ import {
     hasClearableFilters,
     hasLook,
     leaveViewIfEmpty,
+    matchesSavedQuery,
     parseView,
     viewToParams,
     viewToRequestParams,
@@ -731,6 +735,22 @@ export const LibraryCellar: React.FC = () => {
               pour: view.pour ?? undefined,
           });
     const shownSort = overridden ?? sort;
+
+    /**
+     * The view's bookmark (§14c "A bookmark"), while the page shows the view as saved: narrowed,
+     * re-sorted or shuffled, it is a different list and the place means nothing in it. The
+     * bookmark is kept meanwhile, and comes back with the view.
+     */
+    const bookmarkable =
+        !smallTab &&
+        currentFilter?.query != null &&
+        matchesSavedQuery(view, currentFilter.query) &&
+        sortTakesBookmark(shownSort);
+    const { data: bookmarkData } = useBookmark("filter", view.filterId, bookmarkable);
+    const setBookmark = useSetBookmark("filter", view.filterId);
+    const bookmark = bookmarkable ? (bookmarkData?.bookmark ?? null) : null;
+    const toggleBookmark = (mediaId: string) =>
+        setBookmark.mutate(bookmark?.mediaId === mediaId ? null : mediaId);
     const overrideNote = looking
         ? "A look is shown best match first. Your chosen order returns when the look is cleared."
         : "Untagged lists are shown newest first, so tagging through them stays quick. " +
@@ -890,8 +910,23 @@ export const LibraryCellar: React.FC = () => {
                 title={libraryLabel}
                 // The view's own line under its name (§14c), as its owner wrote it.
                 lede={
-                    currentFilter?.description ? (
-                        <span style={{ whiteSpace: "pre-line" }}>{currentFilter.description}</span>
+                    currentFilter?.description || bookmark ? (
+                        <>
+                            {currentFilter?.description && (
+                                <span style={{ whiteSpace: "pre-line" }}>
+                                    {currentFilter.description}
+                                </span>
+                            )}
+                            {bookmark && (
+                                <BookmarkLine
+                                    bookmark={bookmark}
+                                    page={view.page}
+                                    onPage={goToPage}
+                                    onStartOver={() => setBookmark.mutate(null)}
+                                    touch={touch}
+                                />
+                            )}
+                        </>
                     ) : undefined
                 }
                 // A phone's alone: there the navigation is behind the burger. On a wide screen
@@ -1051,6 +1086,8 @@ export const LibraryCellar: React.FC = () => {
                         onStopPlaying={() => setPlayingSmall(false)}
                         onPage={goToPage}
                         cameFrom={turned?.from ?? 0}
+                        bookmarkedId={bookmark?.mediaId ?? null}
+                        onBookmark={bookmarkable ? toggleBookmark : undefined}
                     />
                 ) : (
                     <Box style={{ flex: 1, minWidth: 0 }}>
@@ -1157,6 +1194,8 @@ export const LibraryCellar: React.FC = () => {
                                             shape={shape}
                                             wall={wall}
                                             onSheet={setSheetId}
+                                            bookmarked={bookmark?.mediaId === item.id}
+                                            onBookmark={bookmarkable ? toggleBookmark : undefined}
                                         />
                                     ),
                                 }))}

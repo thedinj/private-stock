@@ -1,8 +1,13 @@
 "use client";
 
-import { Box, Text } from "@mantine/core";
+import { Box, Group, Progress, Text } from "@mantine/core";
 
-import type { CollectionCover, Playlist, SavedFilter } from "@private-stock/core";
+import type {
+    CollectionBookmarkMark,
+    CollectionCover,
+    Playlist,
+    SavedFilter,
+} from "@private-stock/core";
 
 import { FilmstripRow, type FilmstripFrame } from "@/components/browse/FilmstripRow";
 import { playlistFacts } from "@/components/playlist/PlaylistCard";
@@ -53,8 +58,37 @@ const Initialled: React.FC<{ text: string }> = ({ text }) => {
     );
 };
 
-/** The facts line, and what the collection says about itself under it. */
-const Facts: React.FC<{ facts: string; description: string | null }> = ({ facts, description }) => (
+/**
+ * How far down your bookmark is (§14c "A bookmark"), as of when it was set: this page never
+ * counts a view, so the bar is the place over the count taken then. How far down, not how much
+ * is done.
+ */
+const BookmarkMark: React.FC<{ mark: CollectionBookmarkMark }> = ({ mark }) => (
+    <Box maw={240}>
+        <Group gap={6} wrap="nowrap">
+            <svg width="9" height="13" viewBox="0 0 18 26" aria-hidden="true">
+                <path d="M1 0v24l8-5.6 8 5.6V0" fill="var(--mantine-color-verdigris-5)" />
+            </svg>
+            <Text size="xs" c="verdigris.3">
+                Item {(mark.position + 1).toLocaleString()} of {mark.total.toLocaleString()}
+            </Text>
+        </Group>
+        <Progress
+            mt={4}
+            size={3}
+            color="verdigris"
+            value={mark.total > 0 ? ((mark.position + 1) / mark.total) * 100 : 0}
+            aria-label="How far down the bookmark is"
+        />
+    </Box>
+);
+
+/** The facts line, what the collection says about itself under it, and your bookmark in it. */
+const Facts: React.FC<{
+    facts: string;
+    description: string | null;
+    bookmark: CollectionBookmarkMark | null;
+}> = ({ facts, description, bookmark }) => (
     <>
         <Text size="xs" c="dimmed" tt="uppercase" lts="0.1em">
             {facts}
@@ -64,6 +98,7 @@ const Facts: React.FC<{ facts: string; description: string | null }> = ({ facts,
                 <Initialled text={description} />
             </Text>
         )}
+        {bookmark && <BookmarkMark mark={bookmark} />}
     </>
 );
 
@@ -93,7 +128,11 @@ export const ViewRow: React.FC<{ filter: SavedFilter; menu?: React.ReactNode }> 
                 }
                 actions={menu}
             >
-                <Facts facts={viewFacts(filter)} description={filter.description} />
+                <Facts
+                    facts={viewFacts(filter)}
+                    description={filter.description}
+                    bookmark={filter.bookmark}
+                />
             </FilmstripRow>
         </Box>
     );
@@ -112,7 +151,11 @@ export const PlaylistRow: React.FC<{ playlist: Playlist; menu?: React.ReactNode 
             frames={framesOf(playlist.covers, href)}
             actions={menu}
         >
-            <Facts facts={playlistFacts(playlist)} description={playlist.description} />
+            <Facts
+                facts={playlistFacts(playlist)}
+                description={playlist.description}
+                bookmark={playlist.bookmark}
+            />
         </FilmstripRow>
     );
 };

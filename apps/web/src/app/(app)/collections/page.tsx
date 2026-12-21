@@ -80,6 +80,8 @@ const collectionsView = defineView("/collections", {
     sort: enumField("sort", SORTS, "name"),
     layout: enumField("layout", BROWSE_LAYOUTS, "rows"),
     pinned: flagField("pinned"),
+    /** Only the lists you're partway through: those holding your bookmark (§14c). */
+    marked: flagField("bookmarked"),
 });
 
 /** A–Z, or the most recently changed first: the two orders both kinds can answer. */
@@ -116,11 +118,18 @@ const CollectionsPage: React.FC = () => {
     const viewCount = views.data?.filters.length ?? 0;
     const playlistCount = playlists.data?.playlists.length ?? 0;
 
-    const matches = (row: { name: string; description: string | null; pinned: boolean }) =>
-        matchesCollectionSearch(row, search) && (!view.pinned || row.pinned);
+    const matches = (row: {
+        name: string;
+        description: string | null;
+        pinned: boolean;
+        bookmark: unknown;
+    }) =>
+        matchesCollectionSearch(row, search) &&
+        (!view.pinned || row.pinned) &&
+        (!view.marked || row.bookmark !== null);
     const matchingViews = ordered((views.data?.filters ?? []).filter(matches), view.sort);
     const matchingPlaylists = ordered((playlists.data?.playlists ?? []).filter(matches), view.sort);
-    const narrowed = search.trim() !== "" || view.pinned;
+    const narrowed = search.trim() !== "" || view.pinned || view.marked;
     // A section with nothing matching is left out while narrowed, rather than shown empty: its
     // "no views yet" would be untrue.
     const showViews = view.kind !== "playlists" && (!narrowed || matchingViews.length > 0);
@@ -187,6 +196,13 @@ const CollectionsPage: React.FC = () => {
                 checked={view.pinned}
                 onChange={(event) => apply({ pinned: event.currentTarget.checked })}
             />
+            {/* The lists you're partway through: verdigris, the ribbon's colour. */}
+            <Switch
+                label="In progress"
+                color="verdigris"
+                checked={view.marked}
+                onChange={(event) => apply({ marked: event.currentTarget.checked })}
+            />
         </>
     );
 
@@ -240,18 +256,20 @@ const CollectionsPage: React.FC = () => {
                                     color="brass"
                                     onClick={() => {
                                         setSearch("");
-                                        apply({ pinned: false });
+                                        apply({ pinned: false, marked: false });
                                     }}
                                 >
                                     Show everything
                                 </Button>
                             }
                         >
-                            {view.pinned && !search.trim()
-                                ? "Nothing here is pinned to your sidebar."
-                                : view.kind === "all"
-                                  ? "No view or playlist matches what you asked for."
-                                  : "Nothing on this tab matches what you asked for."}
+                            {view.marked && !view.pinned && !search.trim()
+                                ? "No view or playlist holds a bookmark of yours. Leave one from a tile's ribbon, or with b in the viewer."
+                                : view.pinned && !search.trim()
+                                  ? "Nothing here is pinned to your sidebar."
+                                  : view.kind === "all"
+                                    ? "No view or playlist matches what you asked for."
+                                    : "Nothing on this tab matches what you asked for."}
                         </EmptyState>
                     )}
 
