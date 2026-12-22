@@ -11,7 +11,6 @@ import {
     SIZE_BANDS,
     allowsPrivate,
     tagKinds,
-    watchedFilterSchema,
     type TagScope,
 } from "@private-stock/core";
 
@@ -24,7 +23,7 @@ import {
 } from "@/lib/api/facets";
 import { useLibraryStats } from "@/lib/api/libraries";
 import { useReviewPasses } from "@/lib/api/reviewPasses";
-import { describeGroup } from "@/lib/filterWords";
+import { describeGroup, describeRating } from "@/lib/filterWords";
 import {
     DATE_AXES,
     MEASURES,
@@ -69,6 +68,7 @@ import { LookSection } from "@/components/library/LookSection";
 import { FacetFind } from "@/components/library/FacetFind";
 import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { ChoiceFilter } from "@/components/library/ChoiceFilter";
+import { FilterRow } from "@/components/library/FilterRow";
 import { RangeFilter } from "@/components/library/RangeFilter";
 import { TagCountFilter } from "@/components/library/TagCountFilter";
 import { DateFilter } from "@/components/library/DateFilter";
@@ -115,18 +115,11 @@ interface FilterPanelProps {
      */
     settled?: LibraryView;
     /**
-     * Whether to draw its own "Filters" heading.
-     *
-     * False inside the phone drawer, which already has a title bar two hundred pixels above
-     * saying the same word.
-     */
-    heading?: boolean;
-    /**
      * Whether to offer its own "Clear all".
      *
-     * False in the desktop rail, where the chips beside the count are on screen at the same
-     * time and carry their own -- two "clear all"s a few hundred pixels apart was one control
-     * too many. True in the phone drawer, which covers the chips.
+     * False in the panel over the grid, where the chips above it carry their own -- two "clear
+     * all"s a few hundred pixels apart was one control too many. True in the phone drawer, which
+     * covers the chips.
      */
     clearAll?: boolean;
 }
@@ -150,6 +143,38 @@ export const SectionHeading: React.FC<{ label: string; count: number }> = ({ lab
         )}
     </Group>
 );
+
+/**
+ * A heading and what it heads, close together; the panel's own gap is what parts one section
+ * from the next. They were one flat list with a single gap, so a heading stood as far from its
+ * own filters as from the section above it.
+ */
+const Section: React.FC<{ label: string; count: number; children: React.ReactNode }> = ({
+    label,
+    count,
+    children,
+}) => (
+    <Stack gap={6}>
+        <SectionHeading label={label} count={count} />
+        {children}
+    </Stack>
+);
+
+/**
+ * The library's history and yours with an item, as rows. "Unopened" and "Started" are the two
+ * halves of "no" (§14j): nothing recorded at all, or opened -- or tasted -- and left.
+ */
+const WATCHED: { value: NonNullable<LibraryView["watched"]>; label: string }[] = [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "No" },
+    { value: "never", label: "Unopened" },
+    { value: "started", label: "Started" },
+];
+
+const REVIEWED: { value: "yes" | "no"; label: string }[] = [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "Not yet" },
+];
 
 /**
  * "Videos" rather than "Videos only", which reads as a filter that shows only videos —
@@ -255,7 +280,6 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     view,
     onChange,
     settled,
-    heading = true,
     clearAll = true,
 }) => {
     /** Clips or stills alone: no look, no history, no review passes (§14e "What a kind is"). */
@@ -526,67 +550,54 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     };
 
     return (
-        // No left inset: every container this goes into has already paid for one. In the
-        // sidebar that put the panel 16px right of the page title directly above it, and in
-        // the phone drawer it put these controls 12px right of the ones above them.
-        <Stack gap="lg" pt="md" pr="md" pb="md">
-            <Group justify="space-between" align="center">
-                <Group gap={6} align="baseline">
-                    {heading && <Text fw={600}>Filters</Text>}
-                </Group>
-
-                {clearAll && hasClearableFilters(view) && (
-                    <Button
-                        variant="subtle"
-                        size="compact-sm"
-                        color="brass"
-                        onClick={() => onChange(clearFilters(view))}
-                    >
-                        Clear all
-                    </Button>
-                )}
-            </Group>
+        // No inset of its own: the panel over the grid and the phone's drawer each pay for one.
+        <Stack gap="xl" className={classes.panel}>
+            {clearAll && hasClearableFilters(view) && (
+                <Button
+                    variant="subtle"
+                    size="compact-sm"
+                    color="brass"
+                    onClick={() => onChange(clearFilters(view))}
+                    style={{ alignSelf: "flex-end" }}
+                >
+                    Clear all
+                </Button>
+            )}
 
             {/* Not in a room that does not embed (§21), and not for clips or stills, which a
                 look has never seen. */}
             {roomRuns("embed") && !small && (
-                <>
-                    <SectionHeading label="Look" count={hasLook(view) ? 1 : 0} />
-
+                <Section label="Look" count={hasLook(view) ? 1 : 0}>
                     <LookSection view={view} onChange={onChange} />
-                </>
+                </Section>
             )}
 
             {/* A still has no marks of its own, and a clip no history (§14e "What a kind is"). */}
             {view.kind !== "capture" && (
-                <SectionHeading label="Your marks" count={markFilterCount} />
-            )}
+                <Section label="Your marks" count={markFilterCount}>
+                    {view.kind === "clip" && (
+                        <Stack gap="xs" mb="xs">
+                            <Switch
+                                label="Not in a reel yet"
+                                color="brass"
+                                checked={view.unused}
+                                onChange={(event) =>
+                                    onChange({ ...view, unused: event.currentTarget.checked })
+                                }
+                            />
+                            {/* "Or its video" for every tag picked below (§14d "Tagging clips"): a clip
+                                does not carry its video's tags, and sometimes that is what is meant. */}
+                            <Switch
+                                label="Tags may be on the clip's video"
+                                color="brass"
+                                checked={view.orVideo}
+                                onChange={(event) =>
+                                    onChange({ ...view, orVideo: event.currentTarget.checked })
+                                }
+                            />
+                        </Stack>
+                    )}
 
-            {view.kind === "clip" && (
-                <Stack gap="xs" mb="xs">
-                    <Switch
-                        label="Not in a reel yet"
-                        color="brass"
-                        checked={view.unused}
-                        onChange={(event) =>
-                            onChange({ ...view, unused: event.currentTarget.checked })
-                        }
-                    />
-                    {/* "Or its video" for every tag picked below (§14d "Tagging clips"): a clip
-                        does not carry its video's tags, and sometimes that is what is meant. */}
-                    <Switch
-                        label="Tags may be on the clip's video"
-                        color="brass"
-                        checked={view.orVideo}
-                        onChange={(event) =>
-                            onChange({ ...view, orVideo: event.currentTarget.checked })
-                        }
-                    />
-                </Stack>
-            )}
-
-            {view.kind !== "capture" && (
-                <Stack gap="xs">
                     {/* Both ways, as the tag sections' chips are (§14e): favourites, then
                         everything but them; unrated, then rated. One click moves each along. */}
                     <Group gap={6}>
@@ -617,236 +628,184 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                         />
                     </Group>
 
-                    {/* Three states, so a segmented control rather than the switches above.
-                    A switch can only offer "watched only", and the companion people
-                    actually reach for is the other one: "unrated only" pairs with
-                    "unwatched only" (§14b). */}
-                    {!small && (
-                        <Group gap="xs" align="center">
-                            <Text size="sm" c="dimmed">
-                                Watched
-                            </Text>
-                            <SegmentedControl
-                                size="xs"
-                                color="brass"
-                                value={view.watched ?? "any"}
-                                onChange={(value) =>
-                                    onChange({
-                                        ...view,
-                                        watched: watchedFilterSchema.safeParse(value).data ?? null,
-                                    })
-                                }
-                                data={[
-                                    { value: "any", label: "Any" },
-                                    // Yes and no, because the row already asks the question.
-                                    // Spelling the answers out again -- "Seen", "Unseen" -- renamed
-                                    // the control in the middle of itself, and the chip it produced
-                                    // then made one filter look like two.
-                                    { value: "yes", label: "Yes" },
-                                    { value: "no", label: "No" },
-                                    // The two halves of "no" (§14j): nothing recorded at all,
-                                    // or opened -- or tasted -- and left.
-                                    { value: "never", label: "Unopened" },
-                                    { value: "started", label: "Started" },
-                                ]}
+                    <Stack gap={0}>
+                        {/* Yes and no, because the row already asks the question. Spelling the
+                            answers out again -- "Seen", "Unseen" -- renamed the control in the
+                            middle of itself. */}
+                        {!small && (
+                            <ChoiceFilter
+                                label="Watched"
+                                options={WATCHED}
+                                value={view.watched}
+                                onChange={(watched) => onChange({ ...view, watched })}
+                                {...rowProps("watched")}
                             />
-                        </Group>
-                    )}
+                        )}
 
-                    {/* How long since you last saw it, never-viewed included (§14j): the
-                    "loved, not seen lately" shelf's See all lands here. */}
-                    {!small && (
-                        <Group gap="xs" align="center">
-                            <Text size="sm" c="dimmed">
-                                Not seen for
-                            </Text>
-                            <SegmentedControl
-                                size="xs"
-                                color="brass"
-                                value={String(view.notSeenFor ?? "any")}
-                                onChange={(value) =>
-                                    onChange({
-                                        ...view,
-                                        notSeenFor: value === "any" ? null : Number(value),
-                                    })
-                                }
-                                data={[
-                                    { value: "any", label: "Any" },
-                                    ...NOT_SEEN_FOR_CHOICES.map((days) => ({
-                                        value: String(days),
-                                        label: NOT_SEEN_FOR_SHORT[days],
-                                    })),
+                        {/* How long since you last saw it, never-viewed included (§14j): the
+                            "loved, not seen lately" shelf's See all lands here. */}
+                        {!small && (
+                            <ChoiceFilter
+                                label="Not seen for"
+                                options={[
+                                    ...NOT_SEEN_FOR_CHOICES,
                                     // A hand-edited or shelf-made value still shows as chosen.
                                     ...(view.notSeenFor !== null &&
                                     !NOT_SEEN_FOR_CHOICES.includes(view.notSeenFor)
-                                        ? [
-                                              {
-                                                  value: String(view.notSeenFor),
-                                                  label: `${view.notSeenFor} d`,
-                                              },
-                                          ]
+                                        ? [view.notSeenFor]
                                         : []),
-                                ]}
+                                ].map((days) => ({
+                                    value: String(days),
+                                    label: NOT_SEEN_FOR_SHORT[days] ?? `${days} d`,
+                                }))}
+                                value={view.notSeenFor === null ? null : String(view.notSeenFor)}
+                                onChange={(days) =>
+                                    onChange({
+                                        ...view,
+                                        notSeenFor: days === null ? null : Number(days),
+                                    })
+                                }
+                                {...rowProps("notSeenFor")}
                             />
-                        </Group>
-                    )}
+                        )}
 
-                    {/* Reviewed for each of your passes in this room (§14d): what the d key
-                    leaves behind on the item page. "Not yet" is a backlog, and passes
-                    combine -- reviewed for Players, not yet for Wins. Absent until there is
-                    a pass; one the view names that has gone still shows, so it can be
-                    cleared from here. */}
-                    {reviewRows.length > 0 && !small && (
-                        <Stack gap={6}>
-                            <Text size="sm" c="dimmed">
-                                Reviewed for
-                            </Text>
-                            {reviewRows.map((pass) => (
-                                <Group key={pass.id} gap="xs" align="center" wrap="nowrap">
-                                    <Text size="sm" truncate="end" style={{ flex: 1, minWidth: 0 }}>
-                                        {pass.name}
-                                    </Text>
-                                    <SegmentedControl
-                                        size="xs"
-                                        color="brass"
-                                        aria-label={`Reviewed for ${pass.name}`}
-                                        value={reviewFilterState(view, pass.id) ?? "any"}
-                                        onChange={(value) =>
-                                            onChange(
-                                                withReviewFilter(
-                                                    view,
-                                                    pass.id,
-                                                    value === "any" ? null : (value as "yes" | "no")
-                                                )
-                                            )
-                                        }
-                                        data={[
-                                            { value: "any", label: "Any" },
-                                            { value: "yes", label: "Yes" },
-                                            { value: "no", label: "Not yet" },
-                                        ]}
-                                    />
-                                </Group>
+                        {/* Two rows of stars rather than one two-ended control, because "at
+                            least" is the question nearly everybody asks and it should cost one
+                            click. "At most" is the re-review case — three stars and under, to go
+                            back through. */}
+                        <FilterRow
+                            label="Rating"
+                            value={
+                                view.minRating !== null || view.maxRating !== null
+                                    ? describeRating(view.minRating, view.maxRating)
+                                    : null
+                            }
+                            {...rowProps("rating")}
+                        >
+                            <Group gap="xs" align="center">
+                                <Text size="sm" c="dimmed" w={58}>
+                                    At least
+                                </Text>
+                                <Rating
+                                    value={view.minRating ?? 0}
+                                    color="brass"
+                                    size="sm"
+                                    onChange={(value) =>
+                                        onChange({
+                                            ...view,
+                                            // Clicking the current minimum clears it — the only
+                                            // way back to "any rating" without another control.
+                                            minRating: value === view.minRating ? null : value,
+                                            unrated: view.unrated === "yes" ? null : view.unrated,
+                                        })
+                                    }
+                                />
+                            </Group>
+                            <Group gap="xs" align="center">
+                                <Text size="sm" c="dimmed" w={58}>
+                                    At most
+                                </Text>
+                                <Rating
+                                    value={view.maxRating ?? 0}
+                                    color="brass"
+                                    size="sm"
+                                    onChange={(value) =>
+                                        onChange({
+                                            ...view,
+                                            maxRating: value === view.maxRating ? null : value,
+                                            unrated: view.unrated === "yes" ? null : view.unrated,
+                                        })
+                                    }
+                                />
+                            </Group>
+                        </FilterRow>
+
+                        {/* Reviewed for each of your passes in this room (§14d): what the d key
+                            leaves behind on the item page. "Not yet" is a backlog, and passes
+                            combine -- reviewed for Players, not yet for Wins. Absent until there
+                            is a pass; one the view names that has gone still shows, so it can be
+                            cleared from here. */}
+                        {!small &&
+                            reviewRows.map((pass) => (
+                                <ChoiceFilter
+                                    key={pass.id}
+                                    label={`Reviewed for ${pass.name}`}
+                                    options={REVIEWED}
+                                    value={reviewFilterState(view, pass.id)}
+                                    onChange={(state) =>
+                                        onChange(withReviewFilter(view, pass.id, state))
+                                    }
+                                    {...rowProps(`review:${pass.id}`)}
+                                />
                             ))}
-                        </Stack>
-                    )}
-
-                    {/* Two rows rather than one two-ended control, because "at least" is the
-                    question nearly everybody asks and it should cost one click. "At most" is
-                    the re-review case — three stars and under, to go back through — and it
-                    reads as a second thought because it is one. */}
-                    <Group
-                        gap="xs"
-                        align="center"
-                        className={view.minRating === null ? classes.quiet : undefined}
-                    >
-                        <Text size="sm" c="dimmed" w={58}>
-                            At least
-                        </Text>
-                        <Rating
-                            value={view.minRating ?? 0}
-                            color="brass"
-                            size="sm"
-                            onChange={(value) =>
-                                onChange({
-                                    ...view,
-                                    // Clicking the current minimum clears it — the only way back
-                                    // to "any rating" without a separate control.
-                                    minRating: value === view.minRating ? null : value,
-                                    unrated: view.unrated === "yes" ? null : view.unrated,
-                                })
-                            }
-                        />
-                    </Group>
-
-                    <Group
-                        gap="xs"
-                        align="center"
-                        className={view.maxRating === null ? classes.quiet : undefined}
-                    >
-                        <Text size="sm" c="dimmed" w={58}>
-                            At most
-                        </Text>
-                        <Rating
-                            value={view.maxRating ?? 0}
-                            color="brass"
-                            size="sm"
-                            onChange={(value) =>
-                                onChange({
-                                    ...view,
-                                    maxRating: value === view.maxRating ? null : value,
-                                    unrated: view.unrated === "yes" ? null : view.unrated,
-                                })
-                            }
-                        />
-                    </Group>
-                </Stack>
+                    </Stack>
+                </Section>
             )}
 
             {/* Its own section rather than rows of "The file": when somebody added an item is
                 not a property of the file, and these two are not offered to the Advanced
                 editor's rules, which build from that section's rows (§14e "Dates"). Shares
                 the one-row-open state, so opening a date closes a measurement. */}
-            <SectionHeading label="Dates" count={dateFilterCount} />
+            <Section label="Dates" count={dateFilterCount}>
+                <Stack gap={0}>
+                    <DateFilter
+                        label="Date added"
+                        range={view.dates.added}
+                        onChange={(range) => onChange(withDateRange(view, "added", range))}
+                        {...rowProps("date:added")}
+                    />
+                    <DateFilter
+                        label="Date captured"
+                        hint="From the file's own metadata. Items that do not say when they were captured are left out."
+                        range={view.dates.captured}
+                        onChange={(range) => onChange(withDateRange(view, "captured", range))}
+                        {...rowProps("date:captured")}
+                    />
+                </Stack>
+            </Section>
 
-            <Stack gap={2}>
-                <DateFilter
-                    label="Date added"
-                    range={view.dates.added}
-                    onChange={(range) => onChange(withDateRange(view, "added", range))}
-                    {...rowProps("date:added")}
-                />
-                <DateFilter
-                    label="Date captured"
-                    hint="From the file's own metadata. Items that do not say when they were captured are left out."
-                    range={view.dates.captured}
-                    onChange={(range) => onChange(withDateRange(view, "captured", range))}
-                    {...rowProps("date:captured")}
-                />
-            </Stack>
-
-            <SectionHeading label="The file" count={fileFilterCount} />
-
-            {/* Tight, because each child is one row rather than a block of chips. Which rows
+            <Section label="The file" count={fileFilterCount}>
+                {/* Tight, because each child is one row rather than a block of chips. Which rows
                 appear, in which groups, is decided by `fileFilterGroups` rather than by
                 conditionals here -- it is a question with a right answer, and a JSX tree of
                 `showVideoMeasures &&` is one nobody can check (§14e). */}
-            <Stack gap={2}>
-                {fileFilterGroups(view.kind).map((group) => (
-                    // Keyed by its first row: filtered to one kind every label is null, and
-                    // keying on the label gave each group the same key.
-                    <Stack key={group.rows[0] ?? group.label} gap={2}>
-                        {group.label && (
-                            <Text size="xs" c="dimmed" fs="italic" pt={8}>
-                                {group.label}
-                            </Text>
-                        )}
-                        {group.rows.map((row) => renderRow(row))}
-                    </Stack>
-                ))}
+                <Stack gap={0}>
+                    {fileFilterGroups(view.kind).map((group) => (
+                        // Keyed by its first row: filtered to one kind every label is null, and
+                        // keying on the label gave each group the same key.
+                        <Stack key={group.rows[0] ?? group.label} gap={0}>
+                            {group.label && (
+                                <Text size="xs" c="dimmed" fs="italic" pt={8}>
+                                    {group.label}
+                                </Text>
+                            )}
+                            {group.rows.map((row) => renderRow(row))}
+                        </Stack>
+                    ))}
 
-                {offerPlayback && (
-                    <Switch
-                        pt={8}
-                        label="Won't play in a browser"
-                        description="Videos the app expects a browser to refuse"
-                        color="brass"
-                        checked={view.playback !== null}
-                        onChange={(event) =>
-                            onChange({
-                                ...view,
-                                playback: event.currentTarget.checked ? "blocked" : null,
-                                // Only videos can match, so it narrows the kind as the
-                                // video-only rows above do.
-                                kind: event.currentTarget.checked ? "video" : view.kind,
-                            })
-                        }
-                    />
-                )}
-            </Stack>
+                    {offerPlayback && (
+                        <Switch
+                            pt={8}
+                            label="Won't play in a browser"
+                            description="Videos the app expects a browser to refuse"
+                            color="brass"
+                            checked={view.playback !== null}
+                            onChange={(event) =>
+                                onChange({
+                                    ...view,
+                                    playback: event.currentTarget.checked ? "blocked" : null,
+                                    // Only videos can match, so it narrows the kind as the
+                                    // video-only rows above do.
+                                    kind: event.currentTarget.checked ? "video" : view.kind,
+                                })
+                            }
+                        />
+                    )}
+                </Stack>
+            </Section>
 
             {sections.map((section) => (
-                <Stack key={section.kind} gap="xs">
+                <Stack key={section.kind} gap={6}>
                     <SectionHeading
                         label={facetLabelPlural(section.kind)}
                         count={section.selected}

@@ -3,22 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+    Badge,
     Box,
     Button,
     Center,
-    Checkbox,
     Drawer,
     Group,
-    Indicator,
     Loader,
     Menu,
     Paper,
-    ScrollArea,
     SegmentedControl,
     Select,
     Stack,
     Text,
-    Tooltip,
 } from "@mantine/core";
 import { useDisclosure, useElementSize, useMediaQuery } from "@mantine/hooks";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,14 +36,15 @@ import {
 import { FilterPanel } from "@/components/FilterPanel";
 import { ActiveFilterBar } from "@/components/library/ActiveFilterBar";
 import { BulkTagDialog, type SuggestedTag } from "@/components/library/BulkTagDialog";
-import { KindTabs } from "@/components/library/KindTabs";
+import { KindMenu, KindTabs } from "@/components/library/KindTabs";
 import { LibraryEntries } from "@/components/library/LibraryEntries";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
+import { OrderMenu } from "@/components/library/OrderMenu";
 import { PageTurner, PastTheEnd } from "@/components/library/PageTurner";
 import { TileGrid } from "@/components/library/TileGrid";
-import { TileSizeControl } from "@/components/library/TileSizeControl";
+import { ViewMenu } from "@/components/library/ViewMenu";
 import { MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
-import { PagePlate } from "@/components/shell/PagePlate";
+import { PageName } from "@/components/shell/PageName";
 import { LibraryEmptyState } from "@/components/LibraryEmptyState";
 import { LoadFailed } from "@/components/LoadFailed";
 import { MediaTile } from "@/components/MediaTile";
@@ -84,7 +82,9 @@ import {
 import { readSelection, selectionOwner, writeSelection } from "@/lib/librarySelection";
 import { useLiveUpdates } from "@/lib/events/useLiveUpdates";
 import { refreshListPage } from "@/lib/events/patchList";
-import { useTagNames } from "@/lib/api/facets";
+import { activeFilters } from "@/lib/activeFilters";
+import { useFilterNames, useTagNames } from "@/lib/api/facets";
+import { useLookSource } from "@/lib/api/lookSource";
 import { useMentionsMatching } from "@/lib/api/tags";
 import { useLibraries, useLibraryStats } from "@/lib/api/libraries";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -93,6 +93,8 @@ import { usePlayClipsFromTop } from "@/lib/clipPage";
 import { fetchLibraryPage, usePlayFromTop } from "@/lib/playFromTop";
 import { useArrangement, useTileStep } from "@/lib/playbackPrefs";
 import { useFlipGrid } from "@/lib/useFlipGrid";
+import { popupShowing } from "@/lib/popupShowing";
+import { isTypingTarget } from "@/lib/typingTarget";
 import { useScreen } from "@/lib/useScreen";
 import { DIRECTION_LABELS, SORT_LABELS } from "@/lib/sortWords";
 import { SearchInput } from "@/components/SearchInput";
@@ -154,24 +156,6 @@ const sortOptions = (
           ? [{ value: "relevance", label: SORT_LABELS.relevance }, ...SORT_OPTIONS]
           : SORT_OPTIONS;
 
-/**
- * Sort and direction, as two controls again.
- *
- * They were merged into one Select -- "Title · A–Z", "Date added · Newest" -- to thin out a
- * toolbar that had grown to five controls of equal weight. The saving was real and the cost
- * was worse: every sort appeared twice in one list, so choosing an order meant reading
- * fourteen options to find the field you wanted, and the field and its order were separated
- * by a middot rather than by being separate things.
- *
- * Two controls also make the direction *visible* rather than buried in the selected label,
- * which is what turns reversing an order into one click instead of reopening a menu and
- * finding the neighbouring row.
- *
- * The direction keeps its words rather than becoming an arrow, which was the good half of
- * the merge and survives it: "ascending" on a date could reasonably mean newest or oldest
- * first, and the person reading it would have to guess. "Newest" cannot be misread.
- */
-
 /** The page's title when it is not a library or a saved view: the shelf you are on. */
 const KIND_TITLES: Record<LibraryView["kind"], string> = {
     video: "Videos",
@@ -184,8 +168,27 @@ const KIND_TITLES: Record<LibraryView["kind"], string> = {
 /** A thumb's worth, for the controls that stay on screen on a phone (CLAUDE.md). */
 const TOUCH_HEIGHT = "2.75rem";
 
+/**
+ * The widths the working row was measured at with everything on it (§14b "The library without its
+ * plate"): from the first, Grid/Previews is in the row; from the second, the tabs are.
+ */
+const ROOMY = "(min-width: 90em)";
+const TABBED = "(min-width: 80em)";
+
+/** Air between the filter panel's foot and the window's. */
+const PANEL_FOOT_PX = 12;
+
 /** The selection before anything has set it -- see `selected` below. */
 const NO_SELECTION: string[] = [];
+
+/** What the working row's search box looks through, by tab. */
+const SEARCHED: Record<LibraryView["kind"], string> = {
+    video: "videos",
+    image: "photos",
+    clip: "clips",
+    capture: "stills",
+    all: "items",
+};
 
 /** How long the filter panel's clicks settle before the grid follows: a double click and a bit. */
 const FILTER_SETTLE_MS = 400;
@@ -278,32 +281,41 @@ export const LibraryCellar: React.FC = () => {
     const [filtersOpen, filters] = useDisclosure(false);
     const wide = useMediaQuery("(min-width: 62em)");
 
-    /** The pinned working row's height, which the pinned filter column sits beneath. */
+    /**
+     * What the working row has room for, so it is one line at every width: Grid/Previews folds
+     * into View first, then the tabs into a menu. The search box takes up the slack between.
+     */
+    const roomy = useMediaQuery(ROOMY);
+    const tabbed = useMediaQuery(TABBED);
+
+    /** The pinned working row's height, which the filter panel sits beneath. */
     const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
 
+    const filterPanelRef = useRef<HTMLDivElement>(null);
+    const filterButtonRef = useRef<HTMLButtonElement>(null);
+    /** The panel over the pictures; on a phone the same switch opens the drawer. */
+    const panelOpen = filtersOpen && Boolean(wide);
+    const closeFilters = filters.close;
+
     /**
-     * The filter column ends at the window's foot wherever the page is scrolled.
+     * The filter panel ends at the window's foot wherever the page is scrolled.
      *
-     * A fixed height is only right once the column has pinned under the working row; above
-     * that -- the top of every visit -- it starts lower, and its last ~150px hung below the
-     * window, out of reach of its own scroll until the page was moved. So the height is what
-     * is left of the window below its top, kept in step with scrolling and anything above it
-     * changing height. Written to the element, not state: this runs on every scroll frame.
+     * A fixed height is only right once the panel has pinned under the working row; above that
+     * it starts lower, by however much the line of chips takes, and its last filters would hang
+     * below the window. Written to the element, not state: this runs on every scroll frame.
      */
-    const filterColumnRef = useRef<HTMLDivElement>(null);
-
     useEffect(() => {
-        const column = filterColumnRef.current;
+        const panel = filterPanelRef.current;
 
-        if (!column) return;
+        if (!panelOpen || !panel) return;
 
         let frame = 0;
 
         const fit = () => {
             frame = 0;
-            const pinnedTop = parseFloat(getComputedStyle(column).top) || 0;
-            const top = Math.max(column.getBoundingClientRect().top, pinnedTop);
-            column.style.height = `${document.documentElement.clientHeight - top}px`;
+            const pinnedTop = parseFloat(getComputedStyle(panel).top) || 0;
+            const top = Math.max(panel.getBoundingClientRect().top, pinnedTop);
+            panel.style.maxHeight = `${document.documentElement.clientHeight - top - PANEL_FOOT_PX}px`;
         };
         const schedule = () => {
             if (!frame) frame = requestAnimationFrame(fit);
@@ -312,7 +324,7 @@ export const LibraryCellar: React.FC = () => {
         fit();
         window.addEventListener("scroll", schedule, { passive: true });
         window.addEventListener("resize", schedule);
-        // The plate, the count line and the chips beside it all move the column's top.
+        // The line of chips above it moves its top.
         const resized = new ResizeObserver(schedule);
         resized.observe(document.body);
 
@@ -322,7 +334,48 @@ export const LibraryCellar: React.FC = () => {
             window.removeEventListener("resize", schedule);
             resized.disconnect();
         };
-    }, [wide]);
+    }, [panelOpen]);
+
+    /**
+     * Escape closes the panel, one thing per press: a menu or a list of names over it first, then
+     * a box being typed in, then the panel. In the capture phase, so what is showing is asked
+     * before the press has closed it.
+     */
+    useEffect(() => {
+        if (!panelOpen) return;
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== "Escape" || popupShowing()) return;
+
+            const inside = filterPanelRef.current?.contains(document.activeElement) ?? false;
+
+            if (isTypingTarget(event.target)) {
+                if (inside && event.target instanceof HTMLElement) event.target.blur();
+
+                return;
+            }
+
+            closeFilters();
+            if (inside) filterButtonRef.current?.focus();
+        };
+
+        document.addEventListener("keydown", onKeyDown, true);
+
+        return () => document.removeEventListener("keydown", onKeyDown, true);
+    }, [panelOpen, closeFilters]);
+
+    /**
+     * With the panel open, a click on the pictures closes it and does nothing else: the tile
+     * under the pointer is half covered, and was not what the click was for.
+     */
+    const closeOverPictures = (event: React.MouseEvent) => {
+        if (!panelOpen || !(event.target instanceof Element)) return;
+        if (!event.target.closest("[data-rack]")) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        closeFilters();
+    };
 
     const { user, hasScope } = useAuth();
 
@@ -542,6 +595,12 @@ export const LibraryCellar: React.FC = () => {
     /** Select-all takes the page, and only the page (§14b). */
     const pageIds = items.map((item) => item.id);
     const allSelected = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+    /** The Clips, Stills and All grid holds its own selection, and fills this in. */
+    const selectEntries = useRef<() => void>(null);
+    const selectPage = () =>
+        libraryTab
+            ? selectEntries.current?.()
+            : setSelected((current) => [...new Set([...current, ...pageIds])]);
     // For the empty state, any narrowing by kind counts: Videos in a library of photos is
     // "nothing matches", not "nothing here yet" (`isFiltered` treats Videos as the library).
     const filtered = hasClearableFilters(view) || view.kind !== "all";
@@ -595,12 +654,11 @@ export const LibraryCellar: React.FC = () => {
     /** Nothing on the first page: the filter matches nothing, which no count is needed to know. */
     const empty = !libraryTab && !pageQuery.isLoading && view.page === 0 && items.length === 0;
 
-    const summary = (): string | null => {
-        if (libraryTab) return null;
-        if (pageQuery.isLoading) return "Loading…";
-
-        return live.busy ? "Scanning…" : null;
-    };
+    // The chips' own words, for the Filters button's count and for an empty grid to name.
+    const lookSource = useLookSource(view.like);
+    const asked = activeFilters(view, useFilterNames(view), lookSource.item?.title).map(
+        (filter) => filter.label
+    );
 
     /**
      * The last page turn, so that a page number typed past the end has a way back. Turning from a
@@ -690,28 +748,10 @@ export const LibraryCellar: React.FC = () => {
             ? (libraries?.libraries.find((entry) => entry.id === view.root)?.label ?? "Library")
             : KIND_TITLES[view.kind]);
 
-    /**
-     * The line above the title: where this sits, not what it is.
-     *
-     * A saved view says so, because its name is the user's and could be anything; a library and
-     * the unscoped grid are both the Library.
-     */
-    const eyebrow = currentFilter ? "Saved view" : "Library";
-
     /** A phone, or anything as narrow: controls stand 44px for a thumb (CLAUDE.md). */
     const touch = !wide;
     const touchHeight = touch ? TOUCH_HEIGHT : undefined;
 
-    /**
-     * Sort and direction.
-     *
-     * On a phone these live in the filter drawer rather than in the toolbar, which is also
-     * what makes splitting the order back into two controls affordable: controls wrapping
-     * across a 412px screen cost about 200px of chrome before a single tile appears -- more
-     * vertical space than the first row of the library they are there to arrange. The kind is
-     * not here any more: it is the tabs under the title, on every screen size, because it is
-     * the choice made first and most often.
-     */
     const sort = effectiveSort(view);
 
     /**
@@ -756,86 +796,73 @@ export const LibraryCellar: React.FC = () => {
         : "Untagged lists are shown newest first, so tagging through them stays quick. " +
           "Your chosen order returns when this filter changes.";
 
-    const orderControls = (stacked: boolean) => {
-        const controls = (
-            <>
-                <Select
-                    value={shownSort}
-                    onChange={(value) =>
-                        applyFilter(withSort(view, (value ?? "addedAt") as MediaSort))
-                    }
-                    data={sortOptions(Boolean(debouncedSearch), looking).filter(
-                        // Clips and stills have a name, a date, a run time and stars, and
-                        // nothing else to sort by (§14e "What a kind is").
-                        (option) => !libraryTab || LIBRARY_SORTS.includes(option.value)
-                    )}
-                    allowDeselect={false}
+    // Clips and stills have a name, a date, a run time and stars, and nothing else to sort by
+    // (§14e "What a kind is").
+    const orders = sortOptions(Boolean(debouncedSearch), looking).filter(
+        (option) => !libraryTab || LIBRARY_SORTS.includes(option.value)
+    );
+    const shownDirection = overridden ? naturalDirection(overridden) : effectiveDirection(view);
+    const changeSort = (next: MediaSort) => applyFilter(withSort(view, next));
+    const changeDirection = (direction: SortDirection) => applyFilter({ ...view, direction });
+
+    // A new seed is a new permutation, so this is a genuine reshuffle rather than a re-fetch of
+    // the same order. Out in the row beside the order, not in its menu: it is pressed over and
+    // over by somebody browsing.
+    const reshuffle = isShuffle(view.sort) && !overridden && (
+        <Button
+            variant="default"
+            fullWidth={!wide}
+            style={{ flexShrink: 0 }}
+            onClick={() => applyFilter({ ...view, seed: newShuffleSeed() })}
+        >
+            Reshuffle
+        </Button>
+    );
+
+    /** A phone's order: the same two controls as the row's menu, spread out in the drawer. */
+    const drawerOrder = (
+        <Stack gap="sm">
+            <Select
+                value={shownSort}
+                onChange={(value) => changeSort((value ?? "addedAt") as MediaSort)}
+                data={orders}
+                allowDeselect={false}
+                disabled={overridden !== null}
+                aria-label="Sort by"
+            />
+            {/* Absent rather than disabled when there is no second direction to offer: a
+                permutation read backwards is just another permutation, and the far end of
+                relevance is "worst match". */}
+            {sortHasDirection(shownSort) && (
+                <SegmentedControl
+                    fullWidth
+                    value={shownDirection}
+                    onChange={(value) => changeDirection(value as SortDirection)}
+                    data={[
+                        { value: "asc", label: DIRECTION_LABELS[shownSort][0] },
+                        { value: "desc", label: DIRECTION_LABELS[shownSort][1] },
+                    ]}
                     disabled={overridden !== null}
-                    w={stacked ? "100%" : 170}
-                    aria-label="Sort by"
+                    aria-label="Order"
                 />
-
-                {/* Absent rather than disabled when there is no second direction to offer: a
-                    permutation read backwards is just another permutation, and the far end of
-                    relevance is "worst match". A greyed pair would invite somebody to work out
-                    why, and neither answer is one they can act on. */}
-                {sortHasDirection(shownSort) && (
-                    <SegmentedControl
-                        fullWidth={stacked}
-                        value={overridden ? naturalDirection(overridden) : effectiveDirection(view)}
-                        onChange={(value) =>
-                            applyFilter({ ...view, direction: value as SortDirection })
-                        }
-                        data={[
-                            { value: "asc", label: DIRECTION_LABELS[shownSort][0] },
-                            { value: "desc", label: DIRECTION_LABELS[shownSort][1] },
-                        ]}
-                        disabled={overridden !== null}
-                        aria-label="Order"
-                    />
-                )}
-
-                {isShuffle(view.sort) && !overridden && (
-                    // A new seed is a new permutation, so this is a genuine reshuffle rather
-                    // than a re-fetch of the same order.
-                    <Button
-                        variant="default"
-                        fullWidth={stacked}
-                        onClick={() => applyFilter({ ...view, seed: newShuffleSeed() })}
-                    >
-                        Reshuffle
-                    </Button>
-                )}
-            </>
-        );
-
-        if (!overridden) return controls;
-
-        // A tooltip on the toolbar; in the phone drawer, where nothing hovers, the same words
-        // under the controls.
-        return stacked ? (
-            <>
-                {controls}
+            )}
+            {reshuffle}
+            {overridden && (
                 <Text size="xs" c="dimmed">
                     {overrideNote}
                 </Text>
-            </>
-        ) : (
-            <Tooltip label={overrideNote} multiline w={260} withArrow>
-                <Group gap="xs" wrap="nowrap">
-                    {controls}
-                </Group>
-            </Tooltip>
-        );
-    };
+            )}
+        </Stack>
+    );
 
     const searchBox = (
         <SearchInput
-            placeholder="Search"
+            // The header's box searches the library; this one, what is in front of you.
+            placeholder={wide ? `Search these ${SEARCHED[view.kind]}` : "Search"}
+            aria-label={`Search these ${SEARCHED[view.kind]}`}
             value={search}
             onChange={setSearch}
-            w={wide ? 240 : undefined}
-            style={wide ? undefined : { flex: 1, minWidth: 0 }}
+            className={classes.search}
             styles={touch ? { input: { height: TOUCH_HEIGHT } } : undefined}
         />
     );
@@ -862,170 +889,187 @@ export const LibraryCellar: React.FC = () => {
             ? { tagId: view.mentions, name: mentioned.name }
             : null;
 
-    /* The rare actions, out of the everyday controls. Tag matching is a bulk write, and only
-       once a real filter narrows something: the kind alone would offer to tag every video,
-       which is never the intent and is the one gesture with no cheap way back (§5d). */
-    // Not while a look is in force: "everything matching" is sent as a saved query, which cannot
-    // carry a look yet, so it would reach the whole filter rather than the few hundred on
-    // screen (§5e). Selecting tiles sends their ids, and still works.
-    const moreMenu = hasClearableFilters(view) && !looking && !libraryTab && (
+    /* Tag matching is a bulk write, and only once a real filter narrows something: the kind alone
+       would offer to tag every video, which is never the intent and is the one gesture with no
+       cheap way back (§5d). Not while a look is in force: "everything matching" is sent as a
+       saved query, which cannot carry a look yet, so it would reach the whole filter rather than
+       the few hundred on screen (§5e). Selecting tiles sends their ids, and still works. */
+    const offersTagging = hasClearableFilters(view) && !looking && !libraryTab;
+
+    /* The rare actions, out of the everyday controls. */
+    const moreMenu = (libraryTab || items.length > 0 || offersTagging) && (
         <Menu position="bottom-end" withinPortal>
             <Menu.Target>
-                <Button variant="subtle" color="gray" h={touchHeight} aria-label="More actions">
+                <Button
+                    variant="subtle"
+                    color="gray"
+                    px="xs"
+                    h={touchHeight}
+                    aria-label="More actions"
+                >
                     <MoreGlyph size={18} />
                 </Button>
             </Menu.Target>
             <Menu.Dropdown>
-                <Menu.Item onClick={() => setBulkTagging(true)}>Tag everything matching…</Menu.Item>
+                {/* The page, and only the page (§14b). The Gmail pattern -- select the page, then
+                    offer to extend to all 312 matching -- is genuinely more powerful, and the
+                    power is pointed at a Trash button. A selection you can see is a selection
+                    you can check. */}
+                {(libraryTab || items.length > 0) && (
+                    <Menu.Item onClick={selectPage}>Select page</Menu.Item>
+                )}
+                {offersTagging && (
+                    <Menu.Item onClick={() => setBulkTagging(true)}>
+                        Tag everything matching…
+                    </Menu.Item>
+                )}
             </Menu.Dropdown>
         </Menu>
     );
 
-    const kindTabs = (
-        <KindTabs
-            view={view}
-            onChange={(kind) => applyFilter({ ...view, kind })}
-            touch={touch}
-            inline={wide}
+    const changeKind = (kind: LibraryView["kind"]) => applyFilter({ ...view, kind });
+
+    const filtersButton = (
+        <Button
+            ref={filterButtonRef}
+            variant="default"
+            px="sm"
+            h={touchHeight}
+            onClick={filters.toggle}
+            aria-expanded={filtersOpen}
+            data-open={panelOpen || undefined}
+            className={classes.filtersButton}
+            rightSection={
+                asked.length > 0 ? (
+                    <Badge size="sm" circle color="brass" aria-label={`${asked.length} set`}>
+                        {asked.length}
+                    </Badge>
+                ) : null
+            }
+        >
+            Filters
+        </Button>
+    );
+
+    const layout = stillTab
+        ? undefined
+        : {
+              value: gallery ? ("gallery" as const) : ("grid" as const),
+              onChange: (mode: "grid" | "gallery") => applyView({ ...view, mode }),
+          };
+
+    const viewMenu = (
+        <ViewMenu
+            tileStep={tileStep}
+            onTileStep={setTileStep}
+            arrangement={arrangement}
+            onArrange={setArrangement}
+            layout={roomy ? undefined : layout}
+            height={touchHeight}
         />
     );
 
+    // Plays the items: on All, the videos and photos among the four. Clips and stills have one way
+    // to play, from the top (§14e "Playing the small kinds"): Review, Showcase and Tasting are
+    // about whole files.
+    const play = smallTab ? (
+        <Button
+            color="brass"
+            h={touchHeight}
+            leftSection={<PlayGlyph size={16} />}
+            onClick={() =>
+                view.kind === "clip"
+                    ? void playClips(view).catch(() => undefined)
+                    : setPlayingSmall(true)
+            }
+        >
+            Play
+        </Button>
+    ) : (
+        <PlayMenu
+            setParams={viewToParams(view)}
+            onFromTop={(review) => void playFromTop(view, review).catch(() => undefined)}
+            empty={empty}
+            height={touchHeight}
+        />
+    );
+
+    // A saved view is the library's query, which has no clips or stills in it.
+    const savedView = smallTab ? null : <SavedViewControl view={view} onApply={applyView} />;
+
     return (
         <Stack gap="md" __vars={{ "--cellar-toolbar-h": `${toolbarHeight}px` }}>
+            <PageName name={libraryLabel} />
+
             {/*
-             * Two tiers, each with a fixed place (§14b):
-             *
-             *   1. the plate -- where you are, the saved view's state, and the two ways of
-             *      looking at this set: Play (which leaves the page) and Grid/Gallery;
-             *   2. the working row -- which shelf, search, order, and the rare actions behind
-             *      a menu. One line on a wide screen, pinned under the header as the grid
-             *      scrolls; the shelf tabs over the search on a phone.
-             *
-             * It used to be one wrapping row of eleven controls of equal weight, which jumped
-             * whenever a button appeared or the chips beside the title grew, so the control
-             * wanted most never had a fixed position.
+             * One row, and then the pictures (§14b "The library without its plate"). What it
+             * holds is in a fixed order and never wraps on a wide screen; what comes and goes --
+             * the chips, a saved view's state, new items -- is the line under it, which is not
+             * there at all when it has nothing to say.
              */}
-            <PagePlate
-                eyebrow={eyebrow}
-                title={libraryLabel}
-                // The view's own line under its name (§14c), as its owner wrote it.
-                lede={
-                    currentFilter?.description || bookmark ? (
-                        <>
-                            {currentFilter?.description && (
-                                <span style={{ whiteSpace: "pre-line" }}>
-                                    {currentFilter.description}
-                                </span>
-                            )}
-                            {bookmark && (
-                                <BookmarkLine
-                                    bookmark={bookmark}
-                                    page={view.page}
-                                    onPage={goToPage}
-                                    onStartOver={() => setBookmark.mutate(null)}
-                                    touch={touch}
-                                />
-                            )}
-                        </>
-                    ) : undefined
-                }
-                // A phone's alone: there the navigation is behind the burger. On a wide screen
-                // Home is in the sidebar beside it, and the link was a second copy of it.
-                back={{ href: "/", label: "Home", phoneOnly: true }}
-                // A saved view is the library's query, which has no clips or stills in it.
-                aside={smallTab ? undefined : <SavedViewControl view={view} onApply={applyView} />}
-                actions={
-                    <Group gap="xs" wrap="nowrap">
-                        {/* Plays the items: on All, the videos and photos among the four. Clips and
-                            stills have one way to play, from the top (§14e "Playing the small
-                            kinds"): Review, Showcase and Tasting are about whole files. */}
-                        {smallTab && (
-                            <Button
-                                color="brass"
-                                h={touchHeight}
-                                leftSection={<PlayGlyph size={16} />}
-                                onClick={() =>
-                                    view.kind === "clip"
-                                        ? void playClips(view).catch(() => undefined)
-                                        : setPlayingSmall(true)
-                                }
-                            >
-                                Play
-                            </Button>
-                        )}
-                        {!smallTab && (
-                            <PlayMenu
-                                setParams={viewToParams(view)}
-                                onFromTop={(review) =>
-                                    void playFromTop(view, review).catch(() => undefined)
-                                }
-                                empty={empty}
-                                height={touchHeight}
-                            />
-                        )}
-
-                        <TileSizeControl
-                            value={tileStep}
-                            onChange={setTileStep}
-                            arrangement={arrangement}
-                            onArrange={setArrangement}
-                            touch={touch}
-                        />
-
-                        {!stillTab && (
-                            <LayoutSwitch
-                                value={gallery ? "gallery" : "grid"}
-                                onChange={(mode) => applyView({ ...view, mode })}
-                                touch={touch}
-                            />
-                        )}
-                    </Group>
-                }
-            />
-
             {wide ? (
                 <Box ref={toolbarRef} className={classes.toolbar}>
-                    {kindTabs}
+                    {filtersButton}
+                    {tabbed ? (
+                        <KindTabs view={view} onChange={changeKind} touch={false} inline />
+                    ) : (
+                        <KindMenu view={view} onChange={changeKind} />
+                    )}
                     {searchBox}
-                    <Group gap="sm" wrap="nowrap">
-                        {orderControls(false)}
-                    </Group>
-                    {moreMenu && <Box className={classes.toolbarEnd}>{moreMenu}</Box>}
+                    <OrderMenu
+                        sort={shownSort}
+                        direction={shownDirection}
+                        options={orders}
+                        onSort={changeSort}
+                        onDirection={changeDirection}
+                        fixed={overridden ? overrideNote : null}
+                        className={classes.order}
+                    />
+                    {reshuffle}
+                    <Box className={classes.toolbarEnd}>
+                        {roomy && layout && <LayoutSwitch {...layout} />}
+                        {viewMenu}
+                        {play}
+                        {moreMenu}
+                    </Box>
                 </Box>
             ) : (
-                <>
-                    {kindTabs}
+                <Stack gap="xs">
+                    <KindTabs view={view} onChange={changeKind} touch />
 
-                    <Group gap="sm" wrap="nowrap">
+                    <Group gap="xs" wrap="nowrap">
                         {searchBox}
-
-                        <Indicator
-                            label={view.tags.length || undefined}
-                            size={16}
-                            disabled={!hasClearableFilters(view)}
-                            color="brass"
-                        >
-                            <Button variant="default" h={touchHeight} onClick={filters.open}>
-                                Filters
-                            </Button>
-                        </Indicator>
-
-                        {moreMenu}
+                        {filtersButton}
+                        {viewMenu}
+                        {play}
                     </Group>
-                </>
+                </Stack>
             )}
 
-            <Group gap="sm" align="center" wrap="wrap">
-                {summary() !== null && (
-                    <Text size="sm" c="dimmed">
-                        {summary()}
-                    </Text>
+            <Box className={classes.status}>
+                {/* The name beside its state and the × that closes it, on every width: the
+                    header's copy is cut short, and is not there at all on a phone. */}
+                {currentFilter ? (
+                    <>
+                        <Text fw={600} style={{ overflowWrap: "anywhere" }}>
+                            {currentFilter.name}
+                        </Text>
+                        {savedView}
+                    </>
+                ) : (
+                    view.root && (
+                        <Text fw={600} hiddenFrom="sm">
+                            {libraryLabel}
+                        </Text>
+                    )
                 )}
 
                 {live.pendingCount > 0 && (
                     <Button
                         variant="light"
                         color="brass"
+                        size="compact-sm"
+                        h={touchHeight}
                         onClick={() => {
                             flip.expectArrivals();
                             live.applyPending();
@@ -1036,9 +1080,6 @@ export const LibraryCellar: React.FC = () => {
                     </Button>
                 )}
 
-                {/* Beside the count rather than above the grid, because the count is the
-                    number these are responsible for -- "312 items" and the reasons it is not
-                    the whole library belong on one line (§14e). */}
                 <ActiveFilterBar view={view} onChange={applyFilter} />
 
                 {/* Out in the open, unlike "Tag everything matching" in the menu: tagging
@@ -1054,23 +1095,54 @@ export const LibraryCellar: React.FC = () => {
                         Tag all as {suggestedTag.name}…
                     </Button>
                 )}
-            </Group>
 
-            <Group align="flex-start" gap="md" wrap="nowrap">
-                {wide && (
-                    <Box ref={filterColumnRef} className={classes.filterColumn}>
-                        {/* Contained: reaching either end of the filters stops there rather
-                            than carrying on into the grid, as if it were a pane of its own. */}
-                        <ScrollArea h="100%" overscrollBehavior="contain">
-                            {/* Its own "Clear all" is left to the phone drawer: here the chips
-                                beside the count are on screen too, with theirs. */}
-                            <FilterPanel
-                                view={panelView}
-                                settled={view}
-                                onChange={applyPanelFilter}
-                                clearAll={false}
-                            />
-                        </ScrollArea>
+                {/* Together at the line's end, so neither moves as chips come and go. Tagging
+                    what matches is on a phone's line, not its row: it is only ever offered while
+                    there is a chip here. */}
+                {hasClearableFilters(view) && (
+                    <Box className={classes.statusEnd}>
+                        {!currentFilter && savedView}
+                        {!wide && moreMenu}
+                    </Box>
+                )}
+            </Box>
+
+            {/* The view's own line, as its owner wrote it, and where you left it (§14c). */}
+            {(currentFilter?.description || bookmark) && (
+                <Box className={classes.lede}>
+                    {currentFilter?.description && (
+                        <span style={{ whiteSpace: "pre-line" }}>{currentFilter.description}</span>
+                    )}
+                    {bookmark && (
+                        <BookmarkLine
+                            bookmark={bookmark}
+                            page={view.page}
+                            onPage={goToPage}
+                            onStartOver={() => setBookmark.mutate(null)}
+                            touch={touch}
+                        />
+                    )}
+                </Box>
+            )}
+
+            <Box
+                className={classes.body}
+                data-filtering={panelOpen || undefined}
+                onClickCapture={closeOverPictures}
+            >
+                {panelOpen && (
+                    <Box
+                        ref={filterPanelRef}
+                        className={classes.filterPanel}
+                        role="region"
+                        aria-label="Filters"
+                    >
+                        <FilterPanel
+                            view={panelView}
+                            settled={view}
+                            onChange={applyPanelFilter}
+                            clearAll={false}
+                        />
                     </Box>
                 )}
 
@@ -1080,8 +1152,8 @@ export const LibraryCellar: React.FC = () => {
                         gallery={gallery}
                         tileStep={tileStep}
                         arrangement={arrangement}
-                        touch={touch}
                         canDelete={hasScope("delete")}
+                        selectPageRef={selectEntries}
                         playing={playingSmall && view.kind === "capture"}
                         onStopPlaying={() => setPlayingSmall(false)}
                         onPage={goToPage}
@@ -1091,31 +1163,6 @@ export const LibraryCellar: React.FC = () => {
                     />
                 ) : (
                     <Box style={{ flex: 1, minWidth: 0 }}>
-                        {/* Takes the page, and only the page (§14b). The Gmail pattern -- select
-                        the page, then offer to extend to all 312 matching -- is genuinely more
-                        powerful, and the power is pointed at a Trash button. A selection you
-                        can see is a selection you can check.
-
-                        Above the grid it acts on, not in the status line beside the chips,
-                        where it read as one more filter. */}
-                        {items.length > 0 && (
-                            <Checkbox
-                                mb="sm"
-                                size={touch ? "md" : "xs"}
-                                color="brass"
-                                checked={allSelected}
-                                indeterminate={!allSelected && selected.length > 0}
-                                label="Select page"
-                                onChange={() =>
-                                    setSelected(
-                                        allSelected
-                                            ? selected.filter((id) => !pageIds.includes(id))
-                                            : [...new Set([...selected, ...pageIds])]
-                                    )
-                                }
-                            />
-                        )}
-
                         {matching && items.length > 0 && (
                             <Group gap="xs" mb="sm" wrap="nowrap">
                                 <Loader size="xs" color="brass" />
@@ -1154,6 +1201,7 @@ export const LibraryCellar: React.FC = () => {
                             <LibraryEmptyState
                                 stats={stats}
                                 filtered={filtered}
+                                asked={asked}
                                 onClearFilters={() => {
                                     setSearch("");
                                     // The library you are in, the way you are looking at it and
@@ -1215,7 +1263,7 @@ export const LibraryCellar: React.FC = () => {
                         )}
                     </Box>
                 )}
-            </Group>
+            </Box>
 
             <Drawer
                 opened={filtersOpen && !wide}
@@ -1228,13 +1276,8 @@ export const LibraryCellar: React.FC = () => {
                 styles={{ content: { maxHeight: "88dvh", overflowY: "auto" } }}
             >
                 <Stack gap="lg">
-                    {!wide && <Stack gap="sm">{orderControls(true)}</Stack>}
-                    <FilterPanel
-                        view={panelView}
-                        settled={view}
-                        onChange={applyPanelFilter}
-                        heading={false}
-                    />
+                    {drawerOrder}
+                    <FilterPanel view={panelView} settled={view} onChange={applyPanelFilter} />
                 </Stack>
             </Drawer>
 
@@ -1263,6 +1306,7 @@ export const LibraryCellar: React.FC = () => {
                         setSelected([]);
                         setOutcome(null);
                     }}
+                    onSelectPage={allSelected ? undefined : selectPage}
                     canDelete={hasScope("delete")}
                     suggestedTag={suggestedTag}
                     refusable={refusable}

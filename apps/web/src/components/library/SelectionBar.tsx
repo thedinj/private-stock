@@ -38,6 +38,8 @@ interface SelectionBarProps {
     /** The ids currently ticked, in the order the grid shows them. */
     selected: string[];
     onClear: () => void;
+    /** Ticks the rest of the page; absent once it all is. */
+    onSelectPage?: () => void;
     /** Whether this account may move files to the bin at all (§18.1). */
     canDelete: boolean;
     /**
@@ -75,6 +77,7 @@ type BulkAction = BulkActionInput extends infer Variant
 export const SelectionBar: React.FC<SelectionBarProps> = ({
     selected,
     onClear,
+    onSelectPage,
     canDelete,
     onApplied,
     suggestedTag,
@@ -381,6 +384,16 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                         </Button>
                     )}
 
+                    {onSelectPage && (
+                        <Button
+                            size="compact-sm"
+                            variant="subtle"
+                            onClick={onSelectPage}
+                            disabled={busy}
+                        >
+                            Select page
+                        </Button>
+                    )}
                     <Button size="compact-sm" variant="subtle" onClick={onClear} disabled={busy}>
                         Clear
                     </Button>

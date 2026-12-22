@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
     ActionIcon,
     Box,
     Button,
     Center,
-    Checkbox,
     Group,
     Loader,
     Menu,
@@ -105,12 +104,13 @@ interface LibraryEntriesProps {
     tileStep: TileStep;
     /** How they are shaped (§14b, "Arrangements"): the cellar's too. */
     arrangement: Arrangement;
-    touch: boolean;
     /** `fromRows`: whether the page being left had anything on it. */
     onPage: (page: number, fromRows: boolean) => void;
     /** The page this one was turned to from, for a number typed past the end. */
     cameFrom: number;
     canDelete: boolean;
+    /** Filled with "Select page", which the working row's ⋯ menu offers. */
+    selectPageRef: React.Ref<() => void>;
     /** Play from the top was pressed on the Stills tab, and the show is on. (Clips go to their page.) */
     playing: boolean;
     onStopPlaying: () => void;
@@ -124,10 +124,10 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     gallery,
     tileStep,
     arrangement,
-    touch,
     onPage,
     cameFrom,
     canDelete,
+    selectPageRef,
     playing,
     onStopPlaying,
     bookmarkedId = null,
@@ -258,6 +258,15 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
     const pageKeys = entries.map(keyOf);
     const allSelected = pageKeys.length > 0 && pageKeys.every((key) => selected.has(key));
 
+    /** The page, and only the page (§14b). */
+    const selectPage = () =>
+        setSelected(
+            (current) =>
+                new Map([...current, ...entries.map((entry) => [keyOf(entry), entry] as const)])
+        );
+
+    useImperativeHandle(selectPageRef, () => selectPage);
+
     const chosen = [...selected.values()];
     /*
      * Counted only for "Select all N matching" on the Clips tab, once something is selected:
@@ -294,29 +303,6 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
         <Box style={{ flex: 1, minWidth: 0 }}>
             <SheetPeek videos={pageVideos} openId={sheetId} onOpenId={setSheetId} />
 
-            {entries.length > 0 && (
-                <Checkbox
-                    mb="sm"
-                    size={touch ? "md" : "xs"}
-                    color="brass"
-                    checked={allSelected}
-                    indeterminate={!allSelected && selected.size > 0}
-                    label="Select page"
-                    onChange={() =>
-                        setSelected((current) => {
-                            const next = new Map(current);
-
-                            for (const entry of entries) {
-                                if (allSelected) next.delete(keyOf(entry));
-                                else next.set(keyOf(entry), entry);
-                            }
-
-                            return next;
-                        })
-                    }
-                />
-            )}
-
             {page.isLoading ? (
                 <Center h={200}>
                     <Loader color="brass" />
@@ -330,7 +316,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
             ) : entries.length === 0 && view.page > 0 ? (
                 <PastTheEnd page={view.page} back={cameFrom} onPage={turnPage} />
             ) : entries.length === 0 ? (
-                <Stack align="center" gap={6} py={60}>
+                <Stack align="center" gap={6} py={60} data-nothing>
                     <Text fw={600}>Nothing here</Text>
                     <Text size="sm" c="dimmed" ta="center" maw={420}>
                         {view.kind === "clip"
@@ -419,6 +405,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                 <SelectionBar
                     selected={chosen.map(libraryEntryId)}
                     onClear={() => setSelected(new Map())}
+                    onSelectPage={allSelected ? undefined : selectPage}
                     canDelete={canDelete}
                     onApplied={applied}
                 />
@@ -428,6 +415,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                 <MixedSelectionBar
                     chosen={chosen}
                     onClear={() => setSelected(new Map())}
+                    onSelectPage={allSelected ? undefined : selectPage}
                     onApplied={applied}
                     onDiscard={(ids, done) =>
                         discard.mutate(ids, {
@@ -511,6 +499,8 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
 interface MixedSelectionBarProps {
     chosen: LibraryEntry[];
     onClear: () => void;
+    /** Ticks the rest of the page; absent once it all is. */
+    onSelectPage?: () => void;
     onApplied: (message: string) => void;
     onDiscard: (artifactIds: string[], done: () => void) => void;
     discarding: boolean;
@@ -532,6 +522,7 @@ interface MixedSelectionBarProps {
 const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
     chosen,
     onClear,
+    onSelectPage,
     onApplied,
     onDiscard,
     discarding,
@@ -766,6 +757,12 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
                         onClick={selectAll.onSelect}
                     >
                         {selectAll.label}
+                    </Button>
+                )}
+
+                {onSelectPage && (
+                    <Button size="compact-sm" variant="subtle" onClick={onSelectPage}>
+                        Select page
                     </Button>
                 )}
 

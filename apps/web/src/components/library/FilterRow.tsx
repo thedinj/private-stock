@@ -2,6 +2,8 @@
 
 import { Group, Stack, Text, UnstyledButton } from "@mantine/core";
 
+import classes from "./FilterRow.module.scss";
+
 /**
  * One filter, as a single row that opens (§14e).
  *
@@ -34,7 +36,7 @@ interface FilterRowProps {
 
 export const FilterRow: React.FC<FilterRowProps> = ({ label, value, open, onToggle, children }) => (
     <Stack gap={4}>
-        <UnstyledButton onClick={onToggle} aria-expanded={open}>
+        <UnstyledButton onClick={onToggle} aria-expanded={open} className={classes.toggle}>
             <Group justify="space-between" wrap="nowrap" gap="xs">
                 <Text size="sm" c="dimmed">
                     {label}

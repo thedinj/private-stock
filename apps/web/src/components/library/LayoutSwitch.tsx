@@ -4,6 +4,8 @@ import { Group, SegmentedControl } from "@mantine/core";
 
 import { GalleryGlyph, GridGlyph } from "@/components/media/Glyph";
 
+import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
+
 import classes from "./LayoutSwitch.module.scss";
 
 /**
@@ -22,11 +24,18 @@ interface LayoutSwitchProps {
     onChange: (value: "grid" | "gallery") => void;
     /** A phone: icons only, at a thumb's height. */
     touch?: boolean;
+    /** Inside a popover: words, the width of it, and a thumb's height. */
+    stacked?: boolean;
 }
 
 const TOUCH_HEIGHT = "2.75rem";
 
-export const LayoutSwitch: React.FC<LayoutSwitchProps> = ({ value, onChange, touch = false }) => (
+export const LayoutSwitch: React.FC<LayoutSwitchProps> = ({
+    value,
+    onChange,
+    touch = false,
+    stacked = false,
+}) => (
     <SegmentedControl
         value={value}
         onChange={(next) => onChange(next === "gallery" ? "gallery" : "grid")}
@@ -50,8 +59,9 @@ export const LayoutSwitch: React.FC<LayoutSwitchProps> = ({ value, onChange, tou
                 ),
             },
         ]}
+        fullWidth={stacked}
         aria-label="Layout"
         classNames={{ label: classes.label }}
-        styles={touch ? { root: { height: TOUCH_HEIGHT } } : undefined}
+        styles={stacked ? TOUCH_SEGMENTS : touch ? { root: { height: TOUCH_HEIGHT } } : undefined}
     />
 );

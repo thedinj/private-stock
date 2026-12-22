@@ -1,0 +1,17 @@
+/** A row's whole height is its target: 32px under a pointer, a thumb's 44 on a touch screen. */
+.toggle {
+    display: flex;
+    align-items: center;
+    min-height: 2rem;
+
+    > * {
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+@media (pointer: coarse) {
+    .toggle {
+        min-height: 2.75rem;
+    }
+}

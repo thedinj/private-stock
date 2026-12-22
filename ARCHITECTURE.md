@@ -10369,8 +10369,8 @@ than by looking:
 
 ### Tile size
 
-The library's tiles, and a playlist's, are as big as the viewer makes them: an eight-notch slider
-beside Grid/Gallery, behind a 44px button on a phone, where it opens over the grid so each notch
+The library's tiles, and a playlist's, are as big as the viewer makes them: an eight-notch slider,
+behind the library's View button and, on a playlist, beside Grid/Gallery or a 44px button on a phone, where it opens over the grid so each notch
 can be seen taking effect.
 
 - **Steps, not pixels.** The grid fills its rows (`auto-fill` with `1fr`), so a tile's width
@@ -11510,7 +11510,8 @@ on three screens out of twelve, and — the largest single thing — every card,
 button and the shell itself in Mantine's neutral grey. These are the rules the pages now
 follow, written down so the next page starts from them.
 
-1. **Every page opens with `PagePlate`, at one size.** There were two: a 60px display title on
+1. **Every page opens with `PagePlate`, at one size**, but for the library, which opens on its
+   pictures (§14b "The library without its plate"). There were two: a 60px display title on
    screens you "arrive at" and a section-sized one on screens you "work in". The reasoning held
    and the result did not -- Reels and Clips sit side by side in the navigation, and moving
    between them made the heading jump from 60px to 26px, which read as inconsistency rather than
@@ -11519,9 +11520,6 @@ follow, written down so the next page starts from them.
    detail page's title is the thing's own name. The eyebrow is the page's **state** when it has
    one ("12 clips", "3 items held", "412 groups to review") and where it sits when it has not.
    A back link only on a detail page — a playlist back to Collections, a reel back to Reels.
-   The library keeps its "← Home" on a phone only: it is reached by drilling in from the room's
-   shelves, and there the navigation is behind the burger. On a wider screen Home is in the
-   sidebar beside it, and the link was a second copy (`back.phoneOnly`).
 2. **One primary action, filled brass, in the plate's `actions` slot** — New reel, New playlist,
    Scan now, Play. Secondary actions are `default` in the same slot. Rare actions go behind a
    `MoreGlyph` menu. What a list _shows_ — filters, order, layout — is a working row under the
@@ -12074,6 +12072,23 @@ nothing admitting why. Doing it explicitly moves the Kind control, which is visi
 and in the same panel. Clearing the range does not put the kind back: it was a real choice once
 made, and undoing one filter is not a licence to undo another.
 
+### The filters open over the pictures
+
+Since 2026-12-22 the library's filters are a panel that opens over the grid's left edge, closed on
+arrival, rather than a column always beside it. Opening it moves nothing: the pictures keep their
+places and their size. It stays open while several filters are set, and closes on the Filters
+button, Escape, or a click on the pictures — **and that click does nothing else**, because the tile
+under it was half covered. Escape does one thing per press: a menu over the panel, then a box being
+typed in, then the panel. The Filters button counts what is set.
+
+Two forms, not five. **Chips** are for marks and tags; **everything else is a row** that says its
+value only when set, Watched, Not seen for, Rating and each review pass included. They were
+segmented controls with a filled "Any" and two rows of faded stars, so the brightest things in an
+unset panel were the filters doing nothing. A heading sits close to what it heads, with the gap
+above it.
+
+The Tags pages share the rows and keep their column open (§6 "Tags: one filter column").
+
 ### Three sections, because they behave differently
 
 The panel divides into **Your marks**, **Dates**, **The file** and **Tags**, and the division is not
@@ -12187,6 +12202,33 @@ text in the device's locale. `DatePickerInput` draws in the theme's accent and s
 when pressed, and a saved view made from it would then mean those days for ever — "recently
 added" quietly going stale. A relative filter needs a field of its own; nothing has asked for one.
 
+### The library without its plate
+
+Decided 2026-12-22, over clickable mockups (<https://claude.ai/artifact/FyNsQfLPrAgZ4LExhYikdz>):
+the library is mostly browsed, and 275px of controls stood above its first picture on a desktop
+and 410 on a phone. It is 124 and 182 now. **This supersedes the plate, the two tiers and the
+filter column in the two sections below**, which keep the reasoning that still holds.
+
+- **The library has no plate**, the one exception to House rule 1. Its name is in the header from
+  the start (`PageName`), in the slot other pages' names rise into when their plate scrolls away.
+  A saved view's name is also on the line under the row, beside its state and the × that closes it.
+- **One row, pinned**: Filters, the tabs, search, the order, Grid/Previews, View, Play, `⋯`. It
+  never wraps on a wide screen. Under 90em Grid/Previews folds into View; under 80em the tabs
+  become a menu; the search box gives way first, and the order's words last. Measured down to 992px
+  with the longest order on. A control added to it has to be measured again.
+- **View** (`ViewMenu`) holds the arrangement and the tile size, which are set now and then. A
+  playlist keeps both in the open (`TileSizeControl`).
+- **The order is one button that says both halves** ("Date added · Newest") and opens on both
+  controls (`OrderMenu`). Not the merged list of every field each way round, which was tried and
+  undone. Reversing costs a second click. Reshuffle stays in the row: a browser presses it over
+  and over.
+- **What comes and goes is a line of its own**: chips, a saved view's state, Save view, new items.
+  With nothing to say it is not there. "Loading…" and "Scanning…" left it, because they pushed the
+  pictures down on every visit; the grid has its spinner and the header its Scanning badge.
+- **Select page** is in `⋯`, and in the selection bar once something is ticked.
+- **A phone** has two rows, the tabs and then search, Filters, View and Play. `⋯` joins the line of
+  chips, since tagging what matches is only offered while there is a chip.
+
 ### The cellar's header
 
 The header grew one control at a time into a single wrapping row of eleven, all the same grey
@@ -12229,7 +12271,7 @@ nothing out of reach — the constraint was that no everyday errand costs anothe
   left 260px was an empty strip. On a phone nothing is pinned: the screen is too short to give
   it up, and the controls are the tabs and a Filters button.
 - **An unset filter says nothing.** The file rows show a value only when set (seven rows of
-  "Any" read as data to be checked); the rating rows are faded until pointed at or set; and a
+  "Any" read as data to be checked), the rating among them since 2026-12-22; and a
   tag section with nothing in it is not drawn — "No sources yet" was a filter nobody could use,
   shown on every visit. The panel keeps the previous filter's facets on screen while the next
   are counted (`placeholderData`), or every change would empty the column and refill it.

@@ -89,6 +89,8 @@ export const TileGrid: React.FC<TileGridProps> = ({
             ref={ref}
             className={className}
             {...busy}
+            // What a click closes the library's filter panel over, rather than opening (§14e).
+            data-rack
             data-selecting={(wall && selecting) || undefined}
             style={style}
         >

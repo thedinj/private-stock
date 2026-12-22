@@ -1,7 +1,8 @@
 "use client";
 
-import { Tabs } from "@mantine/core";
+import { Button, Menu, Tabs } from "@mantine/core";
 
+import { CheckGlyph } from "@/components/media/Glyph";
 import type { LibraryView } from "@/lib/libraryQuery";
 
 import classes from "./KindTabs.module.scss";
@@ -29,6 +30,14 @@ import classes from "./KindTabs.module.scss";
  * review mark, for numbers nobody acted on -- and on the NAS an exact count over a short search
  * prefix was one of the dearest statements the app ran.
  */
+
+const KINDS: { value: LibraryView["kind"]; label: string }[] = [
+    { value: "video", label: "Videos" },
+    { value: "image", label: "Photos" },
+    { value: "clip", label: "Clips" },
+    { value: "capture", label: "Stills" },
+    { value: "all", label: "All" },
+];
 
 interface KindTabsProps {
     view: LibraryView;
@@ -64,11 +73,37 @@ export const KindTabs: React.FC<KindTabsProps> = ({ view, onChange, touch, inlin
         }
     >
         <Tabs.List>
-            <Tabs.Tab value="video">Videos</Tabs.Tab>
-            <Tabs.Tab value="image">Photos</Tabs.Tab>
-            <Tabs.Tab value="clip">Clips</Tabs.Tab>
-            <Tabs.Tab value="capture">Stills</Tabs.Tab>
-            <Tabs.Tab value="all">All</Tabs.Tab>
+            {KINDS.map(({ value, label }) => (
+                <Tabs.Tab key={value} value={value}>
+                    {label}
+                </Tabs.Tab>
+            ))}
         </Tabs.List>
     </Tabs>
+);
+
+/** The same five shelves as a menu, where a narrow window's working row has no room for tabs. */
+export const KindMenu: React.FC<Pick<KindTabsProps, "view" | "onChange">> = ({
+    view,
+    onChange,
+}) => (
+    <Menu position="bottom-start" withinPortal>
+        <Menu.Target>
+            <Button variant="subtle" color="gray" px="xs" rightSection={<span aria-hidden>▾</span>}>
+                {KINDS.find(({ value }) => value === view.kind)?.label}
+            </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+            {KINDS.map(({ value, label }) => (
+                <Menu.Item
+                    key={value}
+                    onClick={() => onChange(value)}
+                    aria-current={value === view.kind || undefined}
+                    rightSection={value === view.kind ? <CheckGlyph size={14} /> : null}
+                >
+                    {label}
+                </Menu.Item>
+            ))}
+        </Menu.Dropdown>
+    </Menu>
 );

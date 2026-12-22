@@ -26,12 +26,15 @@ interface LibraryEmptyStateProps {
     stats: LibraryStats | undefined;
     /** True when filters are active, so "no matches" can be distinguished from "no library". */
     filtered: boolean;
+    /** What was asked for, in the chips' words, so an empty grid names it. */
+    asked?: string[];
     onClearFilters: () => void;
 }
 
 export const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({
     stats,
     filtered,
+    asked = [],
     onClearFilters,
 }) => {
     const { hasScope } = useAuth();
@@ -100,7 +103,10 @@ export const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({
         if (filtered) {
             return {
                 title: "Nothing matches",
-                detail: "No items match the current search and filters.",
+                detail:
+                    asked.length > 0
+                        ? `Asked for: ${asked.join(" · ")}`
+                        : "No items match the current search and filters.",
                 action: (
                     <Button variant="light" onClick={onClearFilters}>
                         Clear filters
@@ -121,7 +127,7 @@ export const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({
     })();
 
     return (
-        <Center h={280} px="md">
+        <Center h={280} px="md" data-nothing>
             <Stack align="center" gap="sm" maw={460}>
                 {body.busy && <Loader size="sm" color="brass" />}
                 <Text fw={500} ta="center">
