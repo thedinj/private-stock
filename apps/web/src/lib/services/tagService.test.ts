@@ -1214,13 +1214,14 @@ describe("browsing and a tag's page", () => {
         expect(people.mostOf).toEqual([]);
     });
 
-    it("answers a keyword's companions too, and asks nothing for a private tag", () => {
+    it("answers a keyword's companions too, and a private tag's for its owner", () => {
         applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
         applyTags("m1", { kind: "performer", names: ["Me"], scope: "private", mode: "add" }, ANNA);
         companionRows = [{ tagId: "x", name: "Mum", kind: "performer", shared: 1 }];
 
-        expect(getTagCompanions(tags[1].id, 1, ANNA)).toEqual({ facets: [] });
-        expect(companionCalls).toBe(0);
+        expect(
+            getTagCompanions(tags[1].id, 1, ANNA).facets[0].mostShared.map((row) => row.tagId)
+        ).toEqual(["x"]);
         expect(
             getTagCompanions(tags[0].id, 1, BEN).facets[0].mostShared.map((row) => row.tagId)
         ).toEqual(["x"]);

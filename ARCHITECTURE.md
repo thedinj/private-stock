@@ -3993,10 +3993,16 @@ item of Recently added, so it costs nothing.
 
 ### Found with
 
-**Every library tag's page lists what else is on its items**, people, sources and keywords
+**Every tag's page lists what else is on its items**, people, sources and keywords
 (2026-12-18, replacing a performer-only "Appears with"). Asking for every facet costs what one
-did: the walk reads every tag on every item either way. A private tag still has none, for the
-reason it never had.
+did: the walk reads every tag on every item either way.
+
+**A private tag has it too** (2026-12-22). It was left out on the grounds that its companions
+would speak for everybody's assignments, but they never could: the companions are library tags
+only (`tagRepo.companions` reads only public assignments on the other side), and only the
+owner can open a private tag's page, so it names nothing the owner could not see in the grid
+of their own items. A private keyword with 95 items in the Cellar showed no people at all,
+which is how this came up. The "With …" shelf follows, as it draws on the same answer.
 
 **Laid out by the kind of tag, not as one list** (2026-12-19). One list put a performer's
 studio among the people they appear with, and the relationship is not the same in each

@@ -1010,8 +1010,9 @@ const visibleStrips = (
  * tag is the most of, by share of their own items. Strips only for the facets the page draws as
  * strips, sampled in one statement for all of them.
  *
- * Library tags only, and only for a library tag: a private tag's companions would be drawn from
- * everybody's assignments and say something about them.
+ * The companions are library tags whatever this tag is (`tagRepo.companions`), so a private
+ * tag's page -- which only its owner can open -- names only what anybody could see on the
+ * owner's own items, and never somebody else's private tag.
  */
 const companionsFor = (
     tagId: string,
@@ -1340,7 +1341,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     const recent = yield* shelf("recent");
     const drawn: TagShelf[] = [];
 
-    for (const id of tagShelfDraw(tagId, seed, kind, row.ownerId === null)) {
+    for (const id of tagShelfDraw(tagId, seed, kind)) {
         if (drawn.length === TAG_SHELF_MIX) break;
 
         // Filled by the page from "Found with", which it asks for on its own.
@@ -1494,8 +1495,8 @@ export const getTagProfileOffThread = (
  *
  * The same visibility rule as the page -- a tag this viewer may not open is "not found" here
  * too, so the second request cannot confirm what the first one denies -- and the same seed, so
- * the strips stay put for the visit. Only a library tag has companions; a private one is an
- * empty answer rather than an error, and costs one lookup.
+ * the strips stay put for the visit. A private tag has them as a library one does, since only
+ * its owner reaches this far and every companion is a library tag.
  *
  * One snapshot for the four statements -- who, how many items of their own (for the shares),
  * which of their shared items, and those items as tiles (one `listByIds` for every strip,
@@ -1507,10 +1508,6 @@ export const getTagCompanions = (
     auth: AuthContext
 ): TagCompanionsResponse => {
     const row = visibleTag(tagId, auth);
-
-    if (row.ownerId !== null) {
-        return { facets: [] };
-    }
 
     return { facets: inOneSnapshot(() => companionsFor(tagId, row.kind, seed, auth)) };
 };

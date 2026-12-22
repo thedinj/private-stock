@@ -94,16 +94,11 @@ const POOL: readonly TagShelfId[] = [
  *
  * The service walks it and keeps the first `TAG_SHELF_MIX` that have anything on them, so a tag
  * with no portraits still shows three shelves. The tag is part of the key, so two tags opened on
- * the same day do not show the same three questions. `with` only where "Found with" can answer:
- * a library tag.
+ * the same day do not show the same three questions. `with` is filled from
+ * "Found with", which every tag has.
  */
-export const tagShelfDraw = (
-    tagId: string,
-    seed: number,
-    kind: MediaKind,
-    library: boolean
-): TagShelfId[] =>
-    POOL.filter((id) => (id === "with" ? library : tagShelfQuery(id, kind) !== null))
+export const tagShelfDraw = (tagId: string, seed: number, kind: MediaKind): TagShelfId[] =>
+    POOL.filter((id) => id === "with" || tagShelfQuery(id, kind) !== null)
         .map((id) => ({ id, key: shuffleKey(`${tagId}:${id}`, seed) }))
         .sort((a, b) => a.key - b.key)
         .map(({ id }) => id);

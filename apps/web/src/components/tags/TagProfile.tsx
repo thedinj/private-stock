@@ -363,9 +363,8 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 {data.clipCount > 0 && <TagClipsShelf tagId={tag.id} />}
 
                 {/* Last, and asked for only once it is nearly in view: the tag's own items
-                    are what the page is for, and the page no longer waits on this (§20).
-                    Library tags only -- a private tag's would speak for everybody's. */}
-                {!tag.private && total > 0 && (
+                    are what the page is for, and the page no longer waits on this (§20). */}
+                {total > 0 && (
                     <CompanionsSection
                         tagId={tag.id}
                         kind={tag.kind}

@@ -10,27 +10,26 @@ import {
 
 describe("tagShelfDraw", () => {
     it("draws the same order for the same tag and day, and another for another tag", () => {
-        const one = tagShelfDraw("tag-a", 7, "video", true);
+        const one = tagShelfDraw("tag-a", 7, "video");
 
-        expect(tagShelfDraw("tag-a", 7, "video", true)).toEqual(one);
+        expect(tagShelfDraw("tag-a", 7, "video")).toEqual(one);
         expect(
-            [8, 9, 10, 11].map((seed) => tagShelfDraw("tag-a", seed, "video", true).join())
+            [8, 9, 10, 11].map((seed) => tagShelfDraw("tag-a", seed, "video").join())
         ).not.toEqual(Array(4).fill(one.join()));
-        expect(tagShelfDraw("tag-b", 7, "video", true)).not.toEqual(one);
+        expect(tagShelfDraw("tag-b", 7, "video")).not.toEqual(one);
     });
 
     it("offers enough to fill a day's mix", () => {
-        expect(tagShelfDraw("t", 1, "video", false).length).toBeGreaterThan(TAG_SHELF_MIX);
-        expect(tagShelfDraw("t", 1, "image", false).length).toBeGreaterThan(TAG_SHELF_MIX);
+        expect(tagShelfDraw("t", 1, "video").length).toBeGreaterThan(TAG_SHELF_MIX);
+        expect(tagShelfDraw("t", 1, "image").length).toBeGreaterThan(TAG_SHELF_MIX);
     });
 
-    it("offers a companion only where Found with can answer", () => {
-        expect(tagShelfDraw("t", 1, "video", true)).toContain("with");
-        expect(tagShelfDraw("t", 1, "video", false)).not.toContain("with");
+    it("offers a companion on every tag, private ones too", () => {
+        expect(tagShelfDraw("t", 1, "video")).toContain("with");
     });
 
     it("never asks a photo for its length, frame rate or whether it was watched", () => {
-        const drawn = tagShelfDraw("t", 1, "image", true);
+        const drawn = tagShelfDraw("t", 1, "image");
 
         expect(drawn).not.toContain("quick");
         expect(drawn).not.toContain("sharpOrSmooth");

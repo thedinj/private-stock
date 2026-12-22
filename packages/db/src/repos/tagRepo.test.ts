@@ -1134,6 +1134,29 @@ describe("companions", () => {
         ]);
     });
 
+    it("answers a private tag with library tags only, never anybody's private ones", () => {
+        const { dad, mum, kid, place } = family();
+        const mine = tagRepo.ensureTag("cellar", "tag", "mine", USER);
+        const alsoMine = tagRepo.ensureTag("cellar", "tag", "also mine", USER);
+        const theirs = tagRepo.ensureTag("cellar", "tag", "theirs", OTHER_USER);
+
+        tagRepo.assign({ mediaId: MEDIA_A, tagId: mine, userId: USER, createdById: USER });
+        tagRepo.assign({ mediaId: MEDIA_A, tagId: alsoMine, userId: USER, createdById: USER });
+        tagRepo.assign({
+            mediaId: MEDIA_A,
+            tagId: theirs,
+            userId: OTHER_USER,
+            createdById: OTHER_USER,
+        });
+
+        expect(
+            tagRepo
+                .companions(mine, 10, viewer)
+                .map((row) => row.tagId)
+                .sort()
+        ).toEqual([dad, mum, kid, place].sort());
+    });
+
     it("counts only what the viewer's grid would show", () => {
         const { dad, mum } = family();
 
