@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { RUN_ANYWAY_MS, activeWindowMs, holdsUntil, resumesAt, runningAnyway } from "./activity.js";
+import {
+    RUN_ANYWAY_MS,
+    activeWindowMs,
+    fullSpeedNow,
+    holdsUntil,
+    resumesAt,
+    runningAnyway,
+} from "./activity.js";
 
 describe("resumesAt", () => {
     const now = 1_000_000_000;
@@ -30,5 +37,21 @@ describe("holdsUntil", () => {
         expect(runningAnyway("not a time", now)).toBe(false);
         expect(holdsUntil(now - 1_000, earlier, now)).toBe(now - 1_000 + activeWindowMs());
         expect(holdsUntil(now - 1_000, null, now)).toBe(now - 1_000 + activeWindowMs());
+    });
+});
+
+describe("fullSpeedNow", () => {
+    const now = 1_000_000_000;
+    const later = new Date(now + RUN_ANYWAY_MS).toISOString();
+    const earlier = new Date(now - 1).toISOString();
+
+    it("is on only while the hour asked for at full speed is in force", () => {
+        expect(fullSpeedNow(later, true, now)).toBe(true);
+        expect(fullSpeedNow(later, false, now)).toBe(false);
+    });
+
+    it("ends with the hour, so a flag left behind cannot run the models at noon", () => {
+        expect(fullSpeedNow(earlier, true, now)).toBe(false);
+        expect(fullSpeedNow(null, true, now)).toBe(false);
     });
 });

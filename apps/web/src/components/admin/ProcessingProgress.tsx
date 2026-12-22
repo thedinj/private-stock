@@ -128,15 +128,22 @@ const YieldNote: React.FC<{ resumesAt: string | null }> = ({ resumesAt }) => {
     );
 };
 
-/** An admin's hour of work while the site is in use (§7c "Run while I'm here"), and when it ends. */
-const RunAnywayNote: React.FC<{ until: string }> = ({ until }) => (
+/**
+ * An admin's hour of work while the site is in use (§7c "Run while I'm here"), or that hour at
+ * full speed ("Full speed"), and when it ends.
+ */
+const RunAnywayNote: React.FC<{ until: string; fullSpeed: boolean }> = ({ until, fullSpeed }) => (
     <Tooltip
         multiline
         w={280}
-        label="Background work goes on while the site is in use. Quiet hours still apply. Change it from the control at the top of the page."
+        label={
+            fullSpeed
+                ? "Everything runs at full speed while the site is in use, quiet hours included. Change it from the control at the top of the page."
+                : "Background work goes on while the site is in use. Quiet hours still apply. Change it from the control at the top of the page."
+        }
     >
         <Badge size="xs" color="brass" variant="light">
-            running while you&apos;re here until {timeOfDay(until)}
+            {fullSpeed ? "full speed" : "running while you're here"} until {timeOfDay(until)}
         </Badge>
     </Tooltip>
 );
@@ -410,9 +417,15 @@ export const ProcessingProgress: React.FC = () => {
                 <Group gap="xs">
                     {data.yielding.active && <YieldNote resumesAt={data.yielding.resumesAt} />}
                     {data.yielding.runAnywayUntil && (
-                        <RunAnywayNote until={data.yielding.runAnywayUntil} />
+                        <RunAnywayNote
+                            until={data.yielding.runAnywayUntil}
+                            fullSpeed={data.yielding.fullSpeed}
+                        />
                     )}
-                    {data.throttle && <ThrottleNote throttle={data.throttle} />}
+                    {/* The schedule is not being followed while an hour at full speed lasts. */}
+                    {data.throttle && !data.yielding.fullSpeed && (
+                        <ThrottleNote throttle={data.throttle} />
+                    )}
                     <ServerClock clock={data.serverClock} />
                 </Group>
 

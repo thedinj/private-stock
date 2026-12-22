@@ -1263,6 +1263,11 @@ export const processingStatusSchema = z.object({
          * or null. While it is set, `active` is false.
          */
         runAnywayUntil: z.string().nullable(),
+        /**
+         * Whether that hour is at full speed (§7c "Full speed"): quiet hours are lifted too, so
+         * `throttle` describes a schedule that is not being followed until the hour ends.
+         */
+        fullSpeed: z.boolean(),
     }),
     /**
      * What time the server thinks it is, on the clock the schedule is read against (§7c).

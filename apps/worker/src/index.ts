@@ -92,6 +92,7 @@ import { STARTUP_GRACE_MS, firstRunAfter, inStartupGrace, scheduleDeferred } fro
 import { promotedToRequested, requestedJob, setYielding, somebodyHere } from "./activity.js";
 import {
     claimableKinds,
+    fullSpeed,
     processingPaused,
     runAnywayUntil,
     type BackgroundMode,
@@ -1104,6 +1105,7 @@ const main = async (): Promise<void> => {
     let wasPaused = false;
     let wasHolding = true;
     let wasYielding = false;
+    let wasFullSpeed = false;
 
     while (running) {
         // Read every pass rather than on a timer. The settings themselves are cached for
@@ -1111,6 +1113,17 @@ const main = async (): Promise<void> => {
         // boundary the loop has to notice within a couple of seconds of it arriving.
         const { throttled } = throttleState();
         const paused = processingPaused();
+        const racing = fullSpeed();
+
+        if (racing !== wasFullSpeed) {
+            console.log(
+                racing
+                    ? "Full speed: quiet hours lifted for the hour"
+                    : "Full speed over: quiet hours apply again"
+            );
+            wasFullSpeed = racing;
+        }
+
         // Background work waits out the startup grace like a pause: requested work and the
         // bin's moves still run (`startup.ts`).
         const holding = inStartupGrace(bootedAt, Date.now(), firstRunAfter("claimBackground"));

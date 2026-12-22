@@ -50,6 +50,17 @@ export const runningAnyway = (runAnywayUntil: string | null, nowMs: number): boo
 };
 
 /**
+ * Whether an admin's hour is the full-speed one (§7c "Full speed"): quiet hours lifted as well as
+ * the activity hold. Only while the hour itself is in force, so a lapsed hour cannot leave the
+ * flag behind it running the models at noon.
+ */
+export const fullSpeedNow = (
+    runAnywayUntil: string | null,
+    fullSpeed: boolean,
+    nowMs: number
+): boolean => fullSpeed && runningAnyway(runAnywayUntil, nowMs);
+
+/**
  * When background work may resume, all told: `resumesAt`, unless an admin has said to run while
  * they are here, in which case it already may.
  */

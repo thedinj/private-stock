@@ -6,6 +6,7 @@ import {
     DEFAULT_THROTTLE_SETTINGS,
     SETTING_KEYS,
     effectiveTimeZone,
+    fullSpeedNow,
     hourIn,
     isThrottled,
     processingPauseSchema,
@@ -479,6 +480,16 @@ export const processingPaused = (): boolean => pauseSetting().paused;
  */
 export const runAnywayUntil = (): string | null => pauseSetting().runAnywayUntil;
 
+/**
+ * Whether an admin has asked for an hour at full speed (§7c "Full speed"): quiet hours lifted as
+ * well as the activity hold. Read on the pause's two seconds, like the hour it rides on.
+ */
+export const fullSpeed = (nowMs = Date.now()): boolean => {
+    const pause = pauseSetting();
+
+    return fullSpeedNow(pause.runAnywayUntil, pause.fullSpeed, nowMs);
+};
+
 /** Forget the cached settings. For tests, and for a write that must be seen immediately. */
 export const forgetThrottleSettings = (): void => {
     cached = null;
@@ -488,8 +499,12 @@ export const throttleState = (now: Date = new Date()): ThrottleState => {
     const settings = throttleSettings();
     // The configured zone rather than `getHours()`, which reads the container's `TZ` -- UTC
     // on a stock QNAP image, and so a window silently offset by however far its owner lives
-    // from Greenwich (§7c).
-    const throttled = isThrottled(settings, hourIn(effectiveTimeZone(settings.timeZone), now));
+    // from Greenwich (§7c). An admin's hour at full speed is the window brought forward: every
+    // limit, the CPU budget's half, the encoder cap and the politeness follow from this one
+    // answer. The budget's held-back core does not -- that is how many cores exist, not when.
+    const throttled =
+        !fullSpeed(now.getTime()) &&
+        isThrottled(settings, hourIn(effectiveTimeZone(settings.timeZone), now));
 
     return {
         throttled,

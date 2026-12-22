@@ -8,6 +8,7 @@ import {
     isThrottled,
     processingIsActive,
     holdsUntil,
+    fullSpeedNow,
     processingPauseSchema,
     runningAnyway,
     scanDenominator,
@@ -94,6 +95,7 @@ const yieldingNow = (now: number): ProcessingStatus["yielding"] => {
         active: until !== null,
         resumesAt: until === null ? null : new Date(until).toISOString(),
         runAnywayUntil: running ? runAnywayUntil : null,
+        fullSpeed: pause.success && fullSpeedNow(runAnywayUntil, pause.data.fullSpeed, now),
     };
 };
 

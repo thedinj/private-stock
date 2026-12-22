@@ -158,6 +158,39 @@ describe("throttleState across time zones", () => {
      * One instant, opposite answers: 08:30 UTC is hour 8 in Greenwich and so past the end of
      * a 2-to-8 window, and 02:30 in Chicago and so squarely inside it.
      */
+    /**
+     * Full speed (§7c) is the window brought forward for an hour: while it holds, nothing is
+     * throttled -- and once the hour is past, the flag left in the row means nothing.
+     */
+    it("is not throttled during an hour at full speed, and is again once it ends", () => {
+        const at = new Date("2026-01-15T12:00:00Z");
+        const pauseRow = (untilMs: number) => ({
+            paused: false,
+            since: null,
+            runAnywayUntil: new Date(untilMs).toISOString(),
+            fullSpeed: true,
+        });
+
+        configure({ timeZone: "UTC" });
+        vi.useFakeTimers();
+        // A minute behind the real clock, so the pause cache this fills is stale for the tests
+        // after it, which read it on real time.
+        vi.setSystemTime(Date.now() - 60_000);
+
+        try {
+            stored[SETTING_KEYS.pause] = pauseRow(at.getTime() + 60_000);
+            vi.advanceTimersByTime(5000);
+            expect(throttleState(at).throttled).toBe(false);
+
+            stored[SETTING_KEYS.pause] = pauseRow(at.getTime() - 1);
+            vi.advanceTimersByTime(5000);
+            expect(throttleState(at).throttled).toBe(true);
+        } finally {
+            delete stored[SETTING_KEYS.pause];
+            vi.useRealTimers();
+        }
+    });
+
     it("reads the window on the configured zone rather than the container's", () => {
         const at = new Date("2026-01-15T08:30:00Z");
 

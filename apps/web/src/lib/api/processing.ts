@@ -104,8 +104,11 @@ export const useProcessingPause = (enabled = true) =>
         refetchInterval: (query) => (query.state.data?.runAnywayUntil ? 60_000 : false),
     });
 
-/** What the processing control can be set to (§7c): stopped, standing aside, or an hour of work. */
-export type ProcessingMode = "paused" | "normal" | "runAnyway";
+/**
+ * What the processing control can be set to (§7c): stopped, standing aside, an hour of work while
+ * people are here, or that hour with quiet hours lifted too.
+ */
+export type ProcessingMode = "paused" | "normal" | "runAnyway" | "fullSpeed";
 
 export const useSetProcessingPause = () => {
     const queryClient = useQueryClient();
@@ -115,7 +118,11 @@ export const useSetProcessingPause = () => {
             api<AdminSettingsResponse>("/api/admin/settings", {
                 method: "PUT",
                 body: JSON.stringify({
-                    pause: { paused: mode === "paused", runAnyway: mode === "runAnyway" },
+                    pause: {
+                        paused: mode === "paused",
+                        runAnyway: mode === "runAnyway",
+                        fullSpeed: mode === "fullSpeed",
+                    },
                 }),
             }),
         onSuccess: () => {

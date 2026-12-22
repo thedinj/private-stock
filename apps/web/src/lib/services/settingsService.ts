@@ -220,14 +220,16 @@ export const saveAdminSettings = (patch: AdminSettingsPatch, scopes: string[]): 
          *
          * "Run while I'm here" (§7c) is an hour from now each time it is asked for, and anything
          * else said about the pause ends it: pausing outranks it, and "Normal" means normal.
+         * "Full speed" is the same hour with quiet hours lifted too, so it starts the hour itself.
          */
+        const fullSpeed = !paused && validated.pause.fullSpeed;
+        const runAnyway = !paused && (validated.pause.runAnyway || fullSpeed);
+
         settingRepo.set(SETTING_KEYS.pause, {
             paused,
             since: paused ? (was.paused ? was.since : new Date(now).toISOString()) : null,
-            runAnywayUntil:
-                !paused && validated.pause.runAnyway
-                    ? new Date(now + RUN_ANYWAY_MS).toISOString()
-                    : null,
+            runAnywayUntil: runAnyway ? new Date(now + RUN_ANYWAY_MS).toISOString() : null,
+            fullSpeed,
         } satisfies ProcessingPause);
 
         if (paused && !was.paused) {

@@ -172,6 +172,12 @@ export const processingPauseSchema = z.object({
      * lapses by itself. Quiet hours still apply, and pausing clears it.
      */
     runAnywayUntil: z.string().nullable().default(null),
+    /**
+     * Whether that hour is at full speed (§7c "Full speed"): quiet hours are lifted too, so the
+     * work held for the night -- faces, embeddings, the full CPU budget -- runs now. Means nothing
+     * without `runAnywayUntil` in force, and ends with it.
+     */
+    fullSpeed: z.boolean().default(false),
 });
 export type ProcessingPause = z.infer<typeof processingPauseSchema>;
 
@@ -184,6 +190,8 @@ export const processingPauseInputSchema = z.object({
     paused: z.boolean(),
     /** Start (or restart) an hour of background work while somebody is here. */
     runAnyway: z.boolean().default(false),
+    /** The same hour, with quiet hours lifted as well (§7c "Full speed"). Implies `runAnyway`. */
+    fullSpeed: z.boolean().default(false),
 });
 
 export const adminSettingsSchema = z.object({

@@ -5032,7 +5032,7 @@ hours stay for Plex, which shares the disks and is invisible to this.
 going is themselves the activity that stops it, so the page could only ever say "paused while
 you're here". The header's control has three positions -- **Paused**, **Normal**, **Run for an
 hour** -- replacing the pause button, and the Activity card's "paused while you're here" badge
-carries the same "Run for an hour".
+carries the same "Run for an hour". (A fourth, Full speed, came later: below.)
 
 - **What it lifts: the activity hold, and only that.** The claim loop takes automatic work again,
   frozen children are resumed (a half-done encode carries on), breathing loops go on, timed tasks
@@ -5048,6 +5048,31 @@ carries the same "Run for an hour".
   hold whoever else is here. It is short, and asked for rarely, so that is accepted.
 - **Pausing ends it**, and so does choosing Normal. The desktop OCR helper honours it too
   (`standingAside`), though its own schedule keeps it to the night regardless.
+
+### Full speed (2026-12-22)
+
+**A fourth position, Full speed: the same hour with quiet hours lifted too.** "Run for an hour"
+left the models waiting for the night, which is right for the everyday case and wrong for the
+afternoon an admin wants to watch faces or embeddings move. The control now reads **Paused ·
+Normal · Run · Full speed**, least work to most; the labels are short so four fit on a phone, and
+the note under the control gives the end time.
+
+- **One flag, one line.** Stored as `fullSpeed: true` beside `runAnywayUntil` in the pause's row,
+  and meaningful only while that hour is in force (`fullSpeedNow`), so a lapsed hour cannot leave
+  it behind. The worker's `throttleState()` answers "not throttled" while it holds, so every
+  limit in `THROTTLED`, the CPU budget's halving, the transcode thread cap and the lowered ffmpeg
+  priority follow from that one answer.
+- **Not lifted: the core held back for the web process.** `cpuSlots` keeps it at full speed too;
+  that is how many cores exist, not a policy about when (§20).
+- **An hour, then Normal**, extended by the same "An hour from now", for the same reason as the
+  run: until quiet hours start would leave the box racing all afternoon if forgotten.
+- **What it costs, said once in the note:** the model child's ~210–230 MB comes out of the NAS's
+  page cache while people browse, so pages are slower. Choosing it is accepting that.
+- **Not touched:** the nightly duplicate clear is an event at the window's start, not a gate, so
+  it still runs then; the desktop OCR helper keeps the PC's own schedule. The Activity card's
+  "paused while you're here" badge still offers only Run for an hour -- one action there.
+- The progress card's throttle badge is hidden while it lasts, since the schedule it describes is
+  not being followed; the run badge reads "full speed until …" instead.
 
 ## 7d. The queue runs in the order the library reads
 
@@ -7333,8 +7358,8 @@ remembers nothing between visits:
   the page says only how many stay for these reasons.
 
 **The principle: you lose nothing anyone cares about** (the owner's words, 2026-12-21).
-Everything else gets a closer look first. A keep is evidence that somebody valued *the item
-itself*: a rating, a favourite, clips, a keyword, a playlist. Many rows point at an item without
+Everything else gets a closer look first. A keep is evidence that somebody valued _the item
+itself_: a rating, a favourite, clips, a keyword, a playlist. Many rows point at an item without
 saying that. They are **bookkeeping**, and they keep nothing:
 
 - **A face someone named** (299 of the 744 items in the pile). The work was on the performer, and

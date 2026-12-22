@@ -1,6 +1,6 @@
 import { Anchor, SegmentedControl, Stack, Text } from "@mantine/core";
 
-import { runningAnyway } from "@private-stock/core";
+import { fullSpeedNow, runningAnyway } from "@private-stock/core";
 
 import {
     useProcessingPause,
@@ -29,15 +29,17 @@ const timeOfDay = (iso: string): string =>
 const STILL_RUNS =
     "The OCR test bench, tuning, anything run on a single item, and deletions keep working.";
 
+/** Least work to most. Short labels so four fit on a phone; the note says until when. */
 const MODES: { value: ProcessingMode; label: string }[] = [
     { value: "paused", label: "Paused" },
     { value: "normal", label: "Normal" },
-    { value: "runAnyway", label: "Run for an hour" },
+    { value: "runAnyway", label: "Run" },
+    { value: "fullSpeed", label: "Full speed" },
 ];
 
 /**
  * How background processing behaves (§7c), in the Processing page's header: one control with
- * three positions.
+ * four positions.
  *
  * - **Paused** -- the kill switch (§7c "Pausing"). Everything automatic stops at once.
  * - **Normal** -- background work stands aside while anyone is using the site and drains once
@@ -45,6 +47,8 @@ const MODES: { value: ProcessingMode; label: string }[] = [
  * - **Run for an hour** -- background work goes on although somebody is here, for an hour, and
  *   then the control is Normal again by itself (§7c "Run while I'm here"). Quiet hours still
  *   apply, so in the daytime that is the light work and the models wait for the night.
+ * - **Full speed** -- the same hour with quiet hours lifted too (§7c "Full speed"): faces,
+ *   embeddings and the full CPU budget, now. Normal again by itself when the hour ends.
  *
  * Two pieces from one pair of hooks, because the plate places them apart: the control among its
  * actions, the sentence under its rule. Normal says nothing; it is the state that needs no note.
@@ -55,8 +59,16 @@ export const useProcessingPauseControl = (): { button: React.ReactNode; note: Re
     const paused = pause.data?.paused ?? false;
     const since = formatSince(pause.data?.since ?? null);
     const runUntil = pause.data?.runAnywayUntil ?? null;
-    const running = !paused && runningAnyway(runUntil, Date.now());
-    const mode: ProcessingMode = paused ? "paused" : running ? "runAnyway" : "normal";
+    const now = Date.now();
+    const running = !paused && runningAnyway(runUntil, now);
+    const racing = running && fullSpeedNow(runUntil, pause.data?.fullSpeed ?? false, now);
+    const mode: ProcessingMode = paused
+        ? "paused"
+        : racing
+          ? "fullSpeed"
+          : running
+            ? "runAnyway"
+            : "normal";
 
     const button = (
         <SegmentedControl
@@ -88,6 +100,21 @@ export const useProcessingPauseControl = (): { button: React.ReactNode; note: Re
                             size="sm"
                             disabled={setPause.isPending}
                             onClick={() => setPause.mutate("runAnyway")}
+                        >
+                            An hour from now
+                        </Anchor>
+                    </Text>
+                )}
+                {mode === "fullSpeed" && runUntil && (
+                    <Text size="sm">
+                        Everything runs at full speed until {timeOfDay(runUntil)}, quiet hours
+                        included: faces, embeddings and every core but the one the site needs. Pages
+                        will be slower while it does. Then it goes back to Normal.{" "}
+                        <Anchor
+                            component="button"
+                            size="sm"
+                            disabled={setPause.isPending}
+                            onClick={() => setPause.mutate("fullSpeed")}
                         >
                             An hour from now
                         </Anchor>
