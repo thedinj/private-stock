@@ -129,7 +129,14 @@ const Column: React.FC<{
     </section>
 );
 
-/** A button that acts only after being held, by pointer or by Enter or Space. */
+/**
+ * A button that acts only after being held, by pointer or by Enter or Space.
+ *
+ * The press captures the pointer and the button takes no touch gestures, because a phone
+ * otherwise reads a held finger as a long-press: Android fires its context menu at about half a
+ * second and cancels the touch, which ended every hold before it filled. Letting go early, or
+ * sliding off the button, still calls it off, and a press too short to count says so.
+ */
 const HoldButton: React.FC<{ label: string; disabled: boolean; onHeld: () => void }> = ({
     label,
     disabled,
@@ -137,16 +144,21 @@ const HoldButton: React.FC<{ label: string; disabled: boolean; onHeld: () => voi
 }) => {
     const fill = useRef<HTMLSpanElement>(null);
     const frame = useRef<number | null>(null);
+    const [hint, setHint] = useState(false);
 
-    const cancel = () => {
-        if (frame.current !== null) cancelAnimationFrame(frame.current);
+    /** Stops the fill; `early` when it was let go before filling, which earns the hint. */
+    const cancel = (early = true) => {
+        if (frame.current === null) return;
+        cancelAnimationFrame(frame.current);
         frame.current = null;
         if (fill.current) fill.current.style.width = "0";
+        if (early) setHint(true);
     };
 
     const begin = () => {
         if (disabled || frame.current !== null) return;
 
+        setHint(false);
         const started = performance.now();
         const step = () => {
             const share = Math.min(1, (performance.now() - started) / HOLD_MS);
@@ -165,31 +177,54 @@ const HoldButton: React.FC<{ label: string; disabled: boolean; onHeld: () => voi
         frame.current = requestAnimationFrame(step);
     };
 
-    useEffect(() => cancel, []);
+    useEffect(() => () => cancel(false), []);
 
     return (
-        <Button
-            color="oxblood"
-            className={classes.hold}
-            disabled={disabled}
-            onPointerDown={begin}
-            onPointerUp={cancel}
-            onPointerLeave={cancel}
-            onKeyDown={(event) => {
-                if ((event.key === "Enter" || event.key === " ") && !event.repeat) {
-                    event.preventDefault();
+        <Stack gap={4} align="flex-end">
+            <Button
+                color="oxblood"
+                className={classes.hold}
+                disabled={disabled}
+                onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
                     begin();
-                }
-            }}
-            onKeyUp={(event) => {
-                if (event.key === "Enter" || event.key === " ") cancel();
-            }}
-            // A click alone does nothing: the hold is the confirmation.
-            onClick={(event) => event.preventDefault()}
-        >
-            <span ref={fill} className={classes.holdFill} />
-            {label}
-        </Button>
+                }}
+                onPointerMove={(event) => {
+                    // Captured, so leaving the button is no longer an event of its own.
+                    const box = event.currentTarget.getBoundingClientRect();
+                    const outside =
+                        event.clientX < box.left ||
+                        event.clientX > box.right ||
+                        event.clientY < box.top ||
+                        event.clientY > box.bottom;
+
+                    if (outside) cancel();
+                }}
+                onPointerUp={() => cancel()}
+                onPointerCancel={() => cancel()}
+                onContextMenu={(event) => event.preventDefault()}
+                onKeyDown={(event) => {
+                    if ((event.key === "Enter" || event.key === " ") && !event.repeat) {
+                        event.preventDefault();
+                        begin();
+                    }
+                }}
+                onKeyUp={(event) => {
+                    if (event.key === "Enter" || event.key === " ") cancel();
+                }}
+                // A click alone does nothing: the hold is the confirmation.
+                onClick={(event) => event.preventDefault()}
+            >
+                <span ref={fill} className={classes.holdFill} />
+                {label}
+            </Button>
+            {hint && (
+                <Text size="xs" c="dimmed" role="status">
+                    Keep holding until the bar fills.
+                </Text>
+            )}
+        </Stack>
     );
 };
 
