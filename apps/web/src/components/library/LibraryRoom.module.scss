@@ -320,10 +320,7 @@
         object-fit: cover;
         object-position: var(--ps-cover-focus);
         opacity: 0;
-        filter: brightness(0.72) saturate(0.82);
-        transition:
-            opacity 0.9s ease,
-            filter 0.35s ease;
+        transition: opacity 0.9s ease;
 
         &[data-loaded] {
             opacity: 1;
@@ -333,11 +330,9 @@
     &:hover {
         z-index: 1;
         transform: scale(1.06);
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
-
-        img {
-            filter: none;
-        }
+        box-shadow:
+            0 0 0 2px var(--mantine-color-brass-4),
+            0 14px 34px rgba(0, 0, 0, 0.55);
     }
 }
 
@@ -363,26 +358,32 @@
     }
 }
 
-// Seats the wall in the page: the top darkens under the header, the sides soften so the tilted
-// columns do not end on the window's edge, and the foot gives out into the ground so the first
-// shelf does not sit under a hard line.
+// Seats the wall in the page, at its edges only: the pictures are shown in their own colours. The
+// top darkens a little under the header, the sides barely, and the foot gives out into the ground
+// so the first shelf does not sit under a hard line. The corner patch is the greeting's.
 .wallScrim {
     position: absolute;
     inset: 0;
     pointer-events: none;
     background:
+        radial-gradient(
+            ellipse 620px 150px at 0% 100%,
+            rgba(20, 16, 13, 0.85) 0%,
+            rgba(20, 16, 13, 0.6) 50%,
+            rgba(20, 16, 13, 0) 100%
+        ),
         linear-gradient(
             90deg,
-            rgba(20, 16, 13, 0.55) 0%,
-            rgba(20, 16, 13, 0) 10%,
-            rgba(20, 16, 13, 0) 90%,
-            rgba(20, 16, 13, 0.55) 100%
+            rgba(20, 16, 13, 0.2) 0%,
+            rgba(20, 16, 13, 0) 4%,
+            rgba(20, 16, 13, 0) 96%,
+            rgba(20, 16, 13, 0.2) 100%
         ),
         linear-gradient(
             180deg,
-            rgba(20, 16, 13, 0.6) 0%,
-            rgba(20, 16, 13, 0) 18%,
-            rgba(20, 16, 13, 0) 70%,
+            rgba(20, 16, 13, 0.35) 0%,
+            rgba(20, 16, 13, 0) 10%,
+            rgba(20, 16, 13, 0) 84%,
             var(--ps-ground) 100%
         );
 }
@@ -394,8 +395,8 @@
     }
 }
 
-// The greeting (`greetings.ts`): a remark, not a heading. Seated on the foot scrim, below the
-// wall's busiest part, and a beat behind it so the pictures arrive first.
+// The greeting (`greetings.ts`): a remark, not a heading. Seated on the foot scrim, in its own
+// dark corner, and a beat behind it so the pictures arrive first.
 .wallGreeting {
     position: absolute;
     left: calc(var(--app-shell-padding) + var(--ps-safe-left));

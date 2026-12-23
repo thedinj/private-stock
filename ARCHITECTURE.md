@@ -10368,11 +10368,15 @@ held between 0.62 and 1.6 tall for wide, so a panorama is not a sliver nor a pho
 "All stills" -- the first version had all three over a scrim on the left, and the owner wanted the
 wall to show off instead. This lets go of "one thing, offered", which the jumbotron had kept since
 §14 began; the wall is a welcome, and the shelves below it are the offers. A picture opens its
-film at its still; under the pointer it lifts, brightens and shows its film's name, and its column
-stops. The page's heading is there for screen readers only. Columns stop when the band is out of
+film at its still; under the pointer it lifts, takes a brass edge and shows its film's name, and its
+column stops. The page's heading is there for screen readers only. Columns stop when the band is out of
 sight and stand still under reduced motion. On a phone, three columns in a 300px window; the
 hidden columns' images are lazy and never fetched. **Until twelve pictures** can be drawn, the
 jumbotron is one still or video with its title and Play, as before.
+
+**The wall is shown in its own colours** (owner, 2026-12-23). Every picture had been darkened and
+desaturated until pointed at, left from when words sat over the wall, and it looked dirty. The scrim
+now keeps to the edges, with a dark patch in the greeting's corner so the line reads over anything.
 
 **One line of greeting on the wall** (owner, 2026-12-20): a remark in the corner, low on the foot
 scrim, a beat after the pictures, and quiet enough not to compete with them. It knows what is going
