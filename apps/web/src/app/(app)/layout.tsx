@@ -21,6 +21,8 @@ import { AboutModal } from "@/components/shell/AboutModal";
 import { ActivityRail } from "@/components/shell/ActivityRail";
 import { AppNavbar, AppNavbarUpkeep } from "@/components/shell/AppNavbar";
 import { ArrivalScroll } from "@/components/shell/ArrivalScroll";
+import { HeaderPlaceSlot } from "@/components/shell/HeaderPlace";
+import { useHeaderPlace } from "@/components/shell/headerPlaceStore";
 import { HeaderPlateTitle } from "@/components/shell/HeaderPlateTitle";
 import { HeaderSearch } from "@/components/shell/HeaderSearch";
 import { LockCellar } from "@/components/shell/LockCellar";
@@ -56,6 +58,9 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { user, signOut } = useAuth();
     const { lockable, lockNow } = useScreenLock();
     const pathname = usePathname();
+    /** A page about one picture keeps its way back up here (§14b). */
+    const { taken: headerTaken } = useHeaderPlace();
+    const roomShown = !(isMobile && headerTaken);
 
     // A phone's open nav covers the page, so anything that moves the page has to take it down:
     // its own links do, and this catches the rest -- the screening dealt from the header or on
@@ -95,30 +100,33 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                 "calc(var(--app-shell-padding) + var(--ps-safe-right))",
                         }}
                     >
-                        <Group gap="sm" wrap="nowrap">
+                        <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
                             {/* Capture, so the nav is down before the control acts: the seal,
                                 the room's menu. */}
-                            <Group gap={8} wrap="nowrap" onClickCapture={close}>
-                                <Link
-                                    href="/"
-                                    aria-label="Home"
-                                    style={{
-                                        color: "inherit",
-                                        display: "flex",
-                                        alignItems: "center",
-                                        minWidth: 44,
-                                        minHeight: 44,
-                                    }}
-                                >
-                                    <BusySeal size={26} />
-                                </Link>
-                                {/* The room's name, which is also the way to the others
+                            {roomShown && (
+                                <Group gap={8} wrap="nowrap" onClickCapture={close}>
+                                    <Link
+                                        href="/"
+                                        aria-label="Home"
+                                        style={{
+                                            color: "inherit",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            minWidth: 44,
+                                            minHeight: 44,
+                                        }}
+                                    >
+                                        <BusySeal size={26} />
+                                    </Link>
+                                    {/* The room's name, which is also the way to the others
                                     (§21). The seal stays the way home. */}
-                                <DomainSwitcher />
-                            </Group>
+                                    <DomainSwitcher />
+                                </Group>
+                            )}
                             {/* The plate's title, once the plate has scrolled away. */}
-                            <HeaderPlateTitle />
+                            {!headerTaken && <HeaderPlateTitle />}
+                            <HeaderPlaceSlot />
                         </Group>
 
                         {/* The header search (§14): a box in the middle of the bar on a wide
@@ -145,7 +153,7 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                 "Scanning" stays: the catalogue is growing under you, which
                                 changes what you are looking at. */}
                             {/* Shuffled videos, full screen, from anywhere (§14h). */}
-                            <PrivateScreening />
+                            <PrivateScreening shown={roomShown} />
                             {/* Only in the cellar, for an account with a PIN (§12c). */}
                             <LockCellar />
                             {isMobile && <HeaderSearch compact />}

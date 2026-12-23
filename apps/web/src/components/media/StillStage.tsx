@@ -1,36 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActionIcon, Button, Menu, Text, Tooltip } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { Text } from "@mantine/core";
 
 import { useDismissableIdleControls } from "@/lib/useIdleControls";
 import { usePlayerFullscreen } from "@/lib/usePlayerFullscreen";
 import { useStillDwell } from "@/lib/useStillDwell";
 import { usePictureTap } from "@/lib/useWakingTap";
-import { DWELL_CHOICES, type DwellSeconds } from "@/lib/stageDwell";
-import { ViewerKeyTip } from "@/components/KeyTip";
-import { StageBar } from "@/components/stage/StageBar";
-import { StageButton } from "@/components/stage/StageButton";
-import { StageCorner } from "@/components/stage/StageCorner";
+import type { DwellSeconds } from "@/lib/stageDwell";
+import type { StageCaptionContent } from "@/components/stage/StageCaption";
+import { StageControls } from "@/components/stage/StageControls";
 import type { Size, ZoomPoint } from "@/lib/stage/pictureZoom";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_PX, usePictureZoom } from "@/lib/stage/usePictureZoom";
 import { useSwipe } from "@/lib/stage/useStageGestures";
-import { isTypingTarget } from "@/lib/typingTarget";
+import { useStageKeys } from "@/lib/stage/useStageKeys";
 
-import {
-    CloseGlyph,
-    FullscreenGlyph,
-    MoreGlyph,
-    NextGlyph,
-    PauseGlyph,
-    PlayGlyph,
-    PreviousGlyph,
-} from "./Glyph";
-import { StageCaption, type StageCaptionContent } from "@/components/stage/StageCaption";
+import { DwellChoice } from "./DwellChoice";
 import { StillSlots } from "./StillSlots";
-
-import stageClasses from "@/components/stage/Stage.module.scss";
 
 import classes from "./StillStage.module.scss";
 
@@ -59,11 +45,6 @@ import classes from "./StillStage.module.scss";
 const OPENING_DOUBLE_TAP_MS = 500;
 /** How long the tap that opened the full screen can still be answered, by `dblclick` too. */
 const OPENING_SETTLES_MS = 1_000;
-
-/** The glasses, an open menu, a slider: the arrows and the rest are theirs while focused. */
-const usesKeysItself = (event: KeyboardEvent): boolean =>
-    event.target instanceof Element &&
-    event.target.closest("input, [role='menu'], [role='slider'], [role='radiogroup']") !== null;
 
 interface StillStageProps {
     /** Which arrival this is. Every latch and clock in here resets on it. */
@@ -126,8 +107,6 @@ export const StillStage: React.FC<StillStageProps> = ({
         attachContainer,
     } = usePlayerFullscreen(containerRef);
 
-    /** Upright, a phone gives the glasses a row of their own; on its side it has no height to. */
-    const narrow = useMediaQuery("(max-width: 36em)") ?? false;
     /** Named by the picture it belongs to, so the last one's never frames this one. */
     const [measured, setMeasured] = useState<(Size & { mediaId: string }) | null>(null);
     const natural = measured?.mediaId === mediaId ? measured : null;
@@ -159,8 +138,6 @@ export const StillStage: React.FC<StillStageProps> = ({
 
     const [failed, setFailed] = useState(false);
     const [pointerOnBar, setPointerOnBar] = useState(false);
-    /** A finger rather than a pointer: the bar's targets stand 44px (CLAUDE.md). */
-    const iconSize = (useMediaQuery("(pointer: coarse)") ?? false) ? "xl" : "lg";
 
     /**
      * A new picture. The bug §8b warns about and the page shipped for real: the instance
@@ -281,68 +258,36 @@ export const StillStage: React.FC<StillStageProps> = ({
     const pictureTap = usePictureTap(controlsIdle, isFullscreen, () => later(dismissControls));
 
     /**
-     * The keys live with the thing that can act on them (§14).
+     * The keys live with the thing that can act on them (§14): the show's hold, full screen, and
+     * on one the zoom -- which takes the arrows and `-`/`+` that mean a film's time and speed.
      *
-     * `space` and `f` are in the hotkey table and did nothing at all on a photograph, which is
-     * how a documented key stops being trusted. Guarded against fields the same way the page and
-     * the player guard theirs, and released entirely while the enlarged frame view owns the
-     * arrows.
+     * Each declines a press it has no use for: with no show to hold, Space belongs to the page.
      */
-    const onKey = (event: KeyboardEvent): void => {
-        if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
-            return;
-        }
+    useStageKeys(
+        "viewer",
+        {
+            play: () => {
+                if (dwellMs === null) return false;
 
-        if (event.key === " " || event.key === "k") {
-            // Only when there is a clock to hold. Otherwise space belongs to the page, where
-            // it scrolls.
-            if (dwellMs !== null) {
-                event.preventDefault();
                 dwell.toggle();
-            }
-        } else if (event.key === "f") {
-            event.preventDefault();
-            toggleFullscreen();
-        } else if (isFullscreen && !usesKeysItself(event)) {
-            if (zoom.key(event.key)) {
-                event.preventDefault();
-            } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                event.preventDefault();
+            },
+            fullscreen: toggleFullscreen,
+            actualSize: (_, event) => isFullscreen && zoom.key(event.key),
+            speed: (_, event) => isFullscreen && zoom.key(event.key),
+            seek: (_, event) => {
+                if (!isFullscreen) return false;
+                // Zoomed, they move the picture; and a key held down to pan must not run off
+                // through the set.
+                if (zoom.key(event.key) || event.repeat) return;
 
-                // A key held down to pan must not run off through the set.
-                if (!event.repeat) {
-                    (event.key === "ArrowLeft" ? steps?.previous : steps?.next)?.();
-                }
-            }
-        }
-    };
-
-    // Read when a key arrives rather than bound afresh each render: the key that brings the bar
-    // back renders this on its way here, and a listener replaced in mid-event misses it.
-    const onKeyRef = useRef(onKey);
-
-    onKeyRef.current = onKey;
-
-    useEffect(() => {
-        if (!hotkeys) {
-            return;
-        }
-
-        const listen = (event: KeyboardEvent): void => onKeyRef.current(event);
-
-        document.addEventListener("keydown", listen);
-
-        return () => document.removeEventListener("keydown", listen);
-    }, [hotkeys]);
+                (event.key === "ArrowLeft" ? steps?.previous : steps?.next)?.();
+            },
+        },
+        hotkeys
+    );
 
     const showEmpty = src === null || failed;
     const opensFullscreen = !isFullscreen && dwellMs === null && !showEmpty;
-
-    const barHover = {
-        onPointerEnter: (event: React.PointerEvent) =>
-            setPointerOnBar(event.pointerType !== "touch"),
-        onPointerLeave: () => setPointerOnBar(false),
-    };
 
     return (
         <div
@@ -464,199 +409,74 @@ export const StillStage: React.FC<StillStageProps> = ({
                 )}
             </div>
 
-            {caption && isFullscreen && (
-                <StageCaption
-                    {...caption}
-                    ref={captionRef}
-                    hidden={controlsIdle}
-                    cornerButtons={onClose ? 2 : 1}
-                />
-            )}
-
-            {isFullscreen && (
-                <StageCorner hidden={controlsIdle} {...barHover}>
-                    <StageButton
-                        action="fullscreen"
-                        label="Leave full screen"
-                        onClick={toggleFullscreen}
-                    >
-                        <FullscreenGlyph />
-                    </StageButton>
-                    {onClose && (
-                        <StageButton label="Close" onClick={onClose}>
-                            <CloseGlyph />
-                        </StageButton>
-                    )}
-                </StageCorner>
-            )}
-
             {/* Always here, for full screen: a photograph with no show running used to have no
                 bar at all, so `f` was the only way to give it the screen while a film always
                 had a button. The hold and its line appear only while a show runs -- a pause
                 button for a clock that is not counting is a lie. */}
-            <StageBar ref={barRef} overlay={isFullscreen} hidden={controlsIdle} {...barHover}>
-                {isFullscreen && suggestion}
-                {isFullscreen && narrow && judge && (
-                    <div className={stageClasses.judgeRow}>{judge}</div>
-                )}
-                <div className={classes.controls}>
-                    {/* Beside the transport, as the player's are, so the set is walked the same
-                    way whichever kind of item is on the stage. */}
-                    {steps && (
-                        <Tooltip label="Previous item (p)">
-                            <ActionIcon
-                                size={iconSize}
-                                variant="subtle"
-                                color="brass"
-                                className={classes.step}
-                                disabled={!steps.previous}
-                                onClick={steps.previous ?? undefined}
-                                aria-label="Previous item (p)"
-                            >
-                                <PreviousGlyph />
-                            </ActionIcon>
-                        </Tooltip>
-                    )}
-
-                    {dwellMs !== null && (
-                        <>
-                            <Tooltip label={dwell.paused ? "Resume the show" : "Hold here"}>
-                                <ActionIcon
-                                    size={iconSize}
-                                    variant="subtle"
-                                    color="brass"
-                                    onClick={dwell.toggle}
-                                    aria-label={dwell.paused ? "Resume the show" : "Hold here"}
-                                >
-                                    {dwell.paused ? <PlayGlyph /> : <PauseGlyph />}
-                                </ActionIcon>
-                            </Tooltip>
-                        </>
-                    )}
-
-                    {steps && (
-                        <Tooltip label="Next item (n)">
-                            <ActionIcon
-                                size={iconSize}
-                                variant="subtle"
-                                color="brass"
-                                className={classes.step}
-                                disabled={!steps.next}
-                                onClick={steps.next ?? undefined}
-                                aria-label="Next item (n)"
-                            >
-                                <NextGlyph />
-                            </ActionIcon>
-                        </Tooltip>
-                    )}
-
-                    {dwellMs !== null && (
-                        <>
-                            <div
-                                /*
-                                 * Remounted per picture and per dwell length, which is what
-                                 * restarts the sweep. Deliberately *not* per resume: the line
-                                 * pauses where it is and carries on, because a bar that jumped
-                                 * back to empty after a hold would be describing a clock nobody
-                                 * is running.
-                                 */
-                                key={`${mediaId}:${dwellMs}`}
-                                className={classes.dwell}
-                                data-held={!dwell.running || undefined}
-                                style={{ "--ps-dwell": `${dwellMs}ms` } as React.CSSProperties}
-                            />
-
-                            {dwellSeconds !== undefined && onDwellSeconds && (
-                                <Menu position="top-end" withinPortal>
-                                    <Menu.Target>
-                                        <Button
-                                            size="compact-sm"
-                                            variant="subtle"
-                                            color="gray"
-                                            aria-label="How long each picture is held"
-                                        >
-                                            {dwellSeconds}s
-                                        </Button>
-                                    </Menu.Target>
-                                    <Menu.Dropdown>
-                                        <Menu.Label>Hold each picture</Menu.Label>
-                                        {DWELL_CHOICES.map((seconds) => (
-                                            <Menu.Item
-                                                key={seconds}
-                                                onClick={() => onDwellSeconds(seconds)}
-                                                c={seconds === dwellSeconds ? "brass.4" : undefined}
-                                            >
-                                                {seconds} seconds
-                                            </Menu.Item>
-                                        ))}
-                                    </Menu.Dropdown>
-                                </Menu>
-                            )}
-                        </>
-                    )}
-
-                    {/* Pushes full screen to the far end when there is no line to do it. */}
-                    {dwellMs === null && <div style={{ flex: 1 }} />}
-
-                    {isFullscreen && !narrow && judge}
-                    {isFullscreen && !narrow && judge && dwellMs === null && (
-                        <div style={{ flex: 1 }} />
-                    )}
-
-                    {!isFullscreen && (
-                        <Tooltip label="Full screen (f)">
-                            <ActionIcon
-                                size={iconSize}
-                                variant="subtle"
-                                color="brass"
-                                onClick={toggleFullscreen}
-                                aria-label="Full screen"
-                            >
-                                <FullscreenGlyph />
-                            </ActionIcon>
-                        </Tooltip>
-                    )}
-
-                    {isFullscreen && natural && (
-                        <ViewerKeyTip
-                            action="actualSize"
-                            label={zoom.zoomed ? "Fit to the screen" : "Actual size"}
-                        >
-                            <Button
-                                size="compact-sm"
-                                variant={zoom.zoomed ? "light" : "subtle"}
-                                color="brass"
-                                className={classes.zoom}
-                                onClick={zoom.toggle}
-                                aria-label={zoom.zoomed ? "Fit to the screen" : "Actual size"}
-                            >
-                                {zoom.label}
-                            </Button>
-                        </ViewerKeyTip>
-                    )}
-
-                    {menuItems && (
-                        <Menu
-                            position="top-end"
-                            withinPortal
-                            classNames={{ item: classes.menuItem }}
-                        >
-                            <Menu.Target>
-                                <ActionIcon
-                                    size={iconSize}
-                                    variant="subtle"
-                                    color="brass"
-                                    aria-label="More"
-                                    title="More"
-                                >
-                                    <MoreGlyph />
-                                </ActionIcon>
-                            </Menu.Target>
-                            <Menu.Dropdown>{menuItems}</Menu.Dropdown>
-                        </Menu>
-                    )}
-                </div>
-            </StageBar>
+            <StageControls
+                overlay={isFullscreen}
+                hidden={controlsIdle}
+                onHover={setPointerOnBar}
+                barRef={barRef}
+                captionRef={captionRef}
+                caption={caption}
+                fullscreen={{ on: isFullscreen, toggle: toggleFullscreen }}
+                close={onClose ? { label: "Close", onClose } : null}
+                steps={steps}
+                play={
+                    dwellMs === null
+                        ? null
+                        : {
+                              state: dwell.paused ? "paused" : "playing",
+                              toggle: dwell.toggle,
+                              labels: { play: "Resume the show", pause: "Hold here" },
+                          }
+                }
+                middle={
+                    dwellMs !== null && (
+                        <div
+                            /*
+                             * Remounted per picture and per dwell length, which is what restarts
+                             * the sweep. Deliberately *not* per resume: the line pauses where it
+                             * is and carries on, because a bar that jumped back to empty after a
+                             * hold would be describing a clock nobody is running.
+                             */
+                            key={`${mediaId}:${dwellMs}`}
+                            className={classes.dwell}
+                            data-held={!dwell.running || undefined}
+                            style={{ "--ps-dwell": `${dwellMs}ms` } as React.CSSProperties}
+                        />
+                    )
+                }
+                judge={judge}
+                suggestion={suggestion}
+                extras={
+                    isFullscreen && natural
+                        ? [
+                              {
+                                  id: "zoom",
+                                  action: "actualSize",
+                                  label: zoom.zoomed ? "Fit to the screen" : "Actual size",
+                                  glyph: <span className={classes.zoom}>{zoom.label}</span>,
+                                  active: zoom.zoomed,
+                                  wide: true,
+                                  onPhone: "row",
+                                  onClick: zoom.toggle,
+                              },
+                          ]
+                        : []
+                }
+                settings={
+                    dwellMs !== null && dwellSeconds !== undefined && onDwellSeconds
+                        ? {
+                              label: "How long each picture is held",
+                              glyph: `${dwellSeconds}s`,
+                              panel: <DwellChoice value={dwellSeconds} onChange={onDwellSeconds} />,
+                          }
+                        : null
+                }
+                menuItems={menuItems}
+            />
         </div>
     );
 };

@@ -30,7 +30,7 @@
     width: 100%;
     aspect-ratio: var(--ps-still-aspect, 16 / 9);
     // As the player's: the title row stays on screen on arrival (VideoPlayer.module.scss).
-    max-height: max(40dvh, min(75dvh, calc(100dvh - 17rem)));
+    max-height: var(--ps-stage-height, 60dvh);
     background-color: var(--ps-well);
     // The frame reshapes to the picture as the picture arrives. Not load-bearing: a browser that
     // will not interpolate this reshapes instantly, which is what used to happen anyway.
@@ -89,7 +89,10 @@
 
 /** Wide enough for "100%", so the bar does not shift as the figure changes. */
 .zoom {
-    min-width: 56px;
+    min-width: 40px;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 .viewer[data-fullscreen] .plate {
@@ -115,21 +118,6 @@
     place-items: center;
     padding: var(--mantine-spacing-lg);
     text-align: center;
-}
-
-/**
- * The transport, under the picture and never over it.
- *
- * In the page it is furniture below the frame, where the player's bar is and where it cannot
- * cover the one thing this page is for. In fullscreen there is no "below" worth having, so it
- * lies over the bottom of the picture and leaves after a few seconds of stillness — the same
- * bargain the player strikes.
- */
-.controls {
-    display: flex;
-    align-items: center;
-    gap: var(--mantine-spacing-sm);
-    padding-block-start: var(--mantine-spacing-xs);
 }
 
 /** The pointer goes with the bar, as it does over a film. */
@@ -194,21 +182,5 @@
 @media (prefers-reduced-motion: reduce) {
     .plate {
         transition: none;
-    }
-}
-
-/** As the player's: the end of a set is a dimmed button, not a grey plate. */
-.step:disabled,
-.step[data-disabled] {
-    background: transparent;
-    border-color: transparent;
-    color: var(--mantine-color-brass-filled);
-    opacity: 0.3;
-}
-
-@media (pointer: coarse) {
-    .menuItem,
-    .zoom {
-        min-height: 44px;
     }
 }

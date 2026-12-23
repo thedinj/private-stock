@@ -9972,10 +9972,8 @@ screen", below), every control's tooltip reads its key from it (the fields, and 
 player's play, previous, next, mark, capture, speed, mute and full screen, Review, trash, Save
 clip -- `ViewerKeyTip`, by an `action` in the table), and a unit test fails if any press is
 claimed twice or a tooltip's action has no keys. `?` is the one way to the help: the user knows it
-is there and asked for no button (2026-11-08), so the Playback popover's link was removed. The
-player's tooltips render inside the player, because in full screen it is all that is drawn. Three handlers answer it -- the page, the player and the still
-stage -- and each had grown its keys alone, so until the table nothing could say whether a key was
-free.
+is there and asked for no button (2026-11-08), so the Playback popover's link was removed. Every
+handler goes through `useStageKeys` (§14b "One player"); they had each grown their keys alone.
 
 | Group            | Keys                                                                                                                                                                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -10871,17 +10869,21 @@ where you are rather than who you are. The `prefs` API stays uncalled for now.
 
 ### The viewer's layout
 
-Four tiers, top to bottom, each with a fixed place:
+The picture first (2026-12-22, chosen from a clickable round), then three tiers under it:
 
-1. **The way back** — back on the left; on the right the position ("12 of 116") and a
-   **Playback** menu. Prev and Next were here until 2026-10-30; they are in the stage's bar now
-   (below).
-2. **The stage** — the player or the still, capped at `max(40dvh, min(75dvh, 100dvh − 17rem))`
-   so the title row is on screen when the page opens on a laptop. Three quarters of the
-   viewport plus the player's bar put it below the fold; the floor keeps a picture on a phone in
-   landscape.
-3. **The item** — its name, then the rating, favourite, add to playlist and Details, every one
-   at one height. They were 22, 28 and 36px, which read as three different systems. On a phone
+1. **The header holds the way back**, the position ("12 of 116"), the bookmark and the
+   **Playback** menu (`HeaderPlace`, a portal into the header's slot). They were a row above the
+   picture, which began 119px down and now begins at the header's edge. On a phone they take the
+   room of the seal and the room's name; the menu and the search stay. Prev and Next are in the
+   stage's bar (below). A clip's page and a reel's do the same.
+2. **The stage** — the player or the still, as tall as leaves the title row on screen when the
+   page opens on a laptop (`--ps-stage-height`, `PlayerStage.module.scss`), and never under 40dvh,
+   which keeps a picture on a phone in landscape.
+3. **The item** — its name, then the rating, favourite, **+ Playlist**, **Find**, **Details** and
+   **⋯**, every one at one height. Find holds the ways from this moment to somewhere else (More
+   like this, Closest frame, Neighbourhood, Who is this?) and is absent when the room offers none;
+   ⋯ holds Review and the bin. There had been up to eight buttons. In review mode the pass being
+   reviewed for stays on the row. They were 22, 28 and 36px, which read as three different systems. On a phone
    they go icon-only: labelled, they overflowed a 360px screen.
 4. **Its content** — Frames, the clip being marked, Clips, then each tag facet and the note,
    then Up next, under one label style.
@@ -11050,6 +11052,29 @@ used to show on arrival like the players it copies, and in review that laid its 
 bottom of every item for its first seconds -- where watermarks sit, and spotting one is part of
 reviewing. The showcase's drift keeps its wait: it runs on the same timer, and must not start the
 moment the wall opens.
+
+### One player
+
+There were three control bars, six sets of key handling and two drawers on the browser's own
+controls, each a copy that had drifted a fix at a time. Since 2026-12-22 everything that plays or
+shows a picture large -- an item's film or photograph, a clip, a reel, a taste, an enlarged still,
+the side-by-side drawers of the duplicate (§10) and face (§5f) reviews -- is built from the same four parts, and a page
+only says what it can do:
+
+- **The bar**: `StageControls`. A button is in one place, looks one way and names one key. Its row
+  is measured: one too narrow for all of it, a phone's or a tablet's beside the sidebar, keeps the
+  transport and puts the rest in "more".
+- **The keys**: `useStageKeys`, from the one table (§14 "Hotkeys"), which says which modes each
+  binding is for. `transportKeys` is what play, seek, step, speed and mute mean. A handler may
+  decline a press by returning false, and Escape leaves the page by `leavesPage`.
+- **The frame**: `StageFrame` -- the dimmed room, the picture's light, the word over the picture.
+  Clips and reels had none of these.
+- **An opinion**: `useStageOpinion` -- rate, heart, and the word that it was stored.
+
+`playersShare.test.ts` reads the source and fails if a player draws its own bar, listens for keys
+itself or uses the browser's controls. Two things are outside on purpose: the showcase's wall has
+the corner and no bar, and the admin's playback check is a plain `<video>`, because the browser is
+what it checks.
 
 ### One overlay
 
@@ -11511,7 +11536,8 @@ button and the shell itself in Mantine's neutral grey. These are the rules the p
 follow, written down so the next page starts from them.
 
 1. **Every page opens with `PagePlate`, at one size**, but for the library, which opens on its
-   pictures (§14b "The library without its plate"). There were two: a 60px display title on
+   pictures (§14b "The library without its plate"), and the pages with a player -- an item, a clip,
+   a reel being watched -- which open on theirs (§14b "The viewer's layout"). There were two: a 60px display title on
    screens you "arrive at" and a section-sized one on screens you "work in". The reasoning held
    and the result did not -- Reels and Clips sit side by side in the navigation, and moving
    between them made the heading jump from 60px to 26px, which read as inconsistency rather than
@@ -12473,17 +12499,17 @@ was a modal over the grid, and a modal could not go fullscreen: fullscreen lays 
 the page (§14b "Fullscreen is given to the document"), and inside a transformed, clipped dialog
 "the page" was the dialog. Opening a clip, Play from the top and a tag page's "Your clips" shelf
 all arrive there; the page runs the reel player over that query's run, starting at the clip, with
-the clip's stars, heart and tag boxes under it and **Whole video** over it (below).
+the clip's name, stars, heart, **Whole video** and tag boxes under it (below).
 
 - **Not the item page.** `/media/:id` is about a file — progress, review, casting, captures, the
   set walk by ids — and nearly all of it would need a "but not for a clip". The reel player
   (`ReelPlayer`) is what was generalised: a starting entry, a callback as the entry changes (the
-  address follows by `replaceState`, so Back leaves the page), n / p and Previous / Next, and
+  address follows by `replaceState`, so Back leaves the page), n / p and the bar's Previous and Next, and
   whether it rolls on.
 - **The bar is the clip** (2026-12-18, `ReelPlayer`'s `measure="clip"`): 0:00 to its run time,
   and dragging moves within it. It measured the whole run, as a reel's does, so a drag landed in
   some other clip and played that one to its out point -- a page about one clip that read as
-  stuck. The run is still walked by n / p, Previous / Next and the strip, and counted beside them;
+  stuck. The run is still walked by n / p, Previous / Next and the strip, and counted in the header;
   Loop, which is about the run, is not offered here. A reel keeps the run's bar and Loop.
 - **Ends as the viewer's "When it ends" says**, as items do: stops at its out point, plays the
   next clip, or repeats from the in point. Play from the top (`run=1`) plays the next until the
@@ -12510,8 +12536,8 @@ the clip's stars, heart and tag boxes under it and **Whole video** over it (belo
   casting, and a clip's own tag box over the picture in a full screen (the tag keys do nothing
   there). Casting a clip would want a server cut, as casting the tasting does.
 
-- **Into the whole video, at the moment on screen** (2026-12-18): **Whole video** at the top,
-  beside Playback, where it is seen without scrolling, and
+- **Into the whole video, at the moment on screen** (2026-12-18): **Whole video**, in the
+  row under the picture, and
   **Enter** -- the tasting's and the showcase's "open the item", not over a control or a box. The
   playhead while it is inside the clip (read from the player's `positionRef`, threaded through
   `ReelPlayer`); the clip's in point when it is not, which is before the first frame and after the

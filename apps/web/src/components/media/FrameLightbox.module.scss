@@ -1,0 +1,9 @@
+.foot {
+    padding-block-start: var(--mantine-spacing-xs);
+}
+
+.count {
+    flex: 1;
+    padding-inline-start: var(--mantine-spacing-xs);
+    white-space: nowrap;
+}

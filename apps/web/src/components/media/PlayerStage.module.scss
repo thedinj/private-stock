@@ -17,6 +17,15 @@
     scroll-margin-top: calc(var(--app-shell-header-height, 0px) + var(--mantine-spacing-sm));
     --ps-spill: 208, 134, 64;
     --ps-spill-amp: 1;
+    // What the window leaves the picture: all of it but the header, the player's bar, and the
+    // first line of the name and the rating, so both are on screen when the page opens. Never
+    // less than two fifths, so a phone on its side still gets a picture.
+    --ps-stage-height: max(40dvh, calc(100dvh - var(--app-shell-header-height, 56px) - 9.75rem));
+}
+
+// The picture is the first thing on the page, against the header. A notice about it goes above.
+.stage:first-child {
+    margin-top: calc(-1 * var(--app-shell-padding));
 }
 
 // Light spills off the screen onto the wall behind it.

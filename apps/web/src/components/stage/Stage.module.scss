@@ -80,6 +80,119 @@
     padding-block-end: 4px;
 }
 
+/** On a phone the clock reads off the scrubber's ends, which leaves the row to the targets. */
+.line {
+    display: flex;
+    align-items: center;
+    gap: var(--mantine-spacing-xs);
+}
+
+.scrubber {
+    flex: 1;
+    min-width: 0;
+}
+
+.time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/** Only the remote gives the transport a box of its own. */
+.transport {
+    display: contents;
+}
+
+/** The keyless openers, drawn as the icon buttons beside them are. */
+.settings {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 6px;
+    border: 0;
+    border-radius: var(--mantine-radius-default);
+    background: transparent;
+    color: var(--mantine-color-brass-light-color);
+    font: inherit;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover,
+    &[data-expanded] {
+        background-color: var(--mantine-color-brass-light-hover);
+    }
+}
+
+.menuPanel {
+    padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+}
+
+@media (pointer: coarse) {
+    .menuItem {
+        min-height: 44px;
+    }
+}
+
+.why {
+    display: inline-flex;
+}
+
+/** The TV's remote (§11): the transport in a row of its own, large enough to hit from a sofa. */
+.docked {
+    flex-wrap: wrap;
+    justify-content: center;
+
+    > * {
+        order: 1;
+    }
+
+    > .transport {
+        display: flex;
+        order: 2;
+        flex-basis: 100%;
+        align-items: center;
+        justify-content: center;
+        gap: var(--mantine-spacing-md);
+        padding-block: var(--mantine-spacing-xs) 0;
+    }
+}
+
+@media (max-width: 48em) {
+    .docked > .transport {
+        justify-content: space-between;
+        gap: var(--mantine-spacing-xs);
+        padding-inline: var(--mantine-spacing-xs);
+    }
+}
+
+/** A tablet or a phone on its side has the width for one row, and not the height for two. */
+@media (min-width: 48em) and (max-height: 32em) {
+    .docked > .transport {
+        flex-basis: auto;
+        padding-block: 0;
+    }
+}
+
+.dockClock {
+    margin-inline-end: auto;
+    padding-inline-start: var(--mantine-spacing-xs);
+    font-family: var(--mantine-font-family-headings);
+    font-size: 1.35rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.dockTotal {
+    font-family: var(--mantine-font-family);
+    font-size: var(--mantine-font-size-sm);
+}
+
+.grounded {
+    border-radius: 50%;
+    background: rgba(var(--ps-accent-rgb), 0.12);
+}
+
 /** The ways out, top right. */
 .corner {
     position: absolute;

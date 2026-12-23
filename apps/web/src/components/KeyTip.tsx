@@ -19,15 +19,9 @@ export const KeyTip: React.FC<{
     keys: string[];
     /** The keys are alternatives (`Space` or `k`), as the viewer's table gives them. */
     either?: boolean;
-    /**
-     * Drawn inside the control's own tree rather than at the end of the page. For the player's
-     * bar: in full screen only the player is shown, and a tooltip outside it would never appear.
-     */
-    inline?: boolean;
     children: React.ReactElement<{ "aria-keyshortcuts"?: string }>;
-}> = ({ label, keys, either = false, inline = false, children }) => (
+}> = ({ label, keys, either = false, children }) => (
     <Tooltip
-        withinPortal={!inline}
         withArrow
         openDelay={400}
         multiline
@@ -59,14 +53,12 @@ export const KeyTip: React.FC<{
 export const ViewerKeyTip: React.FC<{
     action: ViewerAction;
     label: React.ReactNode;
-    /** See `KeyTip`'s `inline`: the player's bar, which full screen leaves alone on the screen. */
-    inline?: boolean;
     children: React.ReactElement<{ "aria-keyshortcuts"?: string }>;
-}> = ({ action, label, inline, children }) => {
+}> = ({ action, label, children }) => {
     const keys = actionKeys(action);
 
     return (
-        <KeyTip label={label} keys={keys} either={keys.length > 1} inline={inline}>
+        <KeyTip label={label} keys={keys} either={keys.length > 1}>
             {children}
         </KeyTip>
     );

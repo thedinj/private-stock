@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ActionIcon, Box, Button, Group, Loader, Modal, Paper, Stack, Text } from "@mantine/core";
+import { Box, Button, Group, Loader, Modal, Paper, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
 import {
@@ -19,7 +19,6 @@ import { FaceViewDrawer } from "@/components/faces/FaceViewDrawer";
 import { MARKS, PersonCardView } from "@/components/faces/PersonCardView";
 import { CardRows, PerformerLink, STRENGTH_LABEL } from "@/components/faces/ReviewParts";
 import { NameBox, type TickState } from "@/components/faces/faceControls";
-import { SomebodyGlyph } from "@/components/media/Glyph";
 import {
     useFaceSearch,
     useFaceSearchMatches,
@@ -895,10 +894,11 @@ export const WhoIsThis: React.FC<{
               elementRef: { current: HTMLVideoElement | null };
           }
         | { kind: "image"; src: string | null };
-    iconOnly: boolean;
+    /** Where the page's Find menu reaches the way in: a menu's own item is gone once pressed. */
+    openRef: React.RefObject<(() => void) | null>;
     /** Open or closed: while open, this view has the keys rather than the player and the page. */
     onOpenChange: (open: boolean) => void;
-}> = ({ mediaId, source, iconOnly, onOpenChange }) => {
+}> = ({ mediaId, source, openRef, onOpenChange }) => {
     const narrow = useMediaQuery("(max-width: 48em)");
     const router = useRouter();
     const pathname = usePathname();
@@ -1018,31 +1018,16 @@ export const WhoIsThis: React.FC<{
         }
     };
 
+    useEffect(() => {
+        openRef.current = open;
+
+        return () => {
+            openRef.current = null;
+        };
+    });
+
     return (
         <>
-            {iconOnly ? (
-                <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size={TOUCH_TARGET}
-                    onClick={open}
-                    aria-label="Who is this?"
-                    title="Who is this? Find this face across the library"
-                >
-                    <SomebodyGlyph size={20} />
-                </ActionIcon>
-            ) : (
-                <Button
-                    variant="default"
-                    onClick={open}
-                    leftSection={<SomebodyGlyph size={16} />}
-                    aria-label="Who is this?"
-                    title="Who is this? Find this face across the library"
-                >
-                    Who is this?
-                </Button>
-            )}
-
             <Modal
                 opened={opened}
                 onClose={close}

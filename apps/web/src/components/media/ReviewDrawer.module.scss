@@ -1,0 +1,12 @@
+// Mantine promises a transform here, and even the promise makes the drawer the page to anything
+// fixed inside it: the player's full screen filled the drawer. It fades, so the promise is not kept.
+// Important because Mantine writes it on the element.
+.content {
+    will-change: opacity !important;
+}
+
+// The player taking the whole screen is laid over the drawer it is in, whose title bar is sticky
+// and stands above its body.
+.content:has([data-fullscreen]) header {
+    z-index: 0;
+}

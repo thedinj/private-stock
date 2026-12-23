@@ -17,7 +17,10 @@ import { keyPress } from "@/lib/viewerKeys";
  * In the header, beside search, and on `Shift+S` from any page of the shell -- the viewer
  * included, where it deals a new shuffle without leaving.
  */
-export const PrivateScreening: React.FC = () => {
+export const PrivateScreening: React.FC<{
+    /** False where a phone's header has no room for the button; the key still answers. */
+    shown: boolean;
+}> = ({ shown }) => {
     const screen = useScreening();
 
     // The latest `screen` for the listener, which is added once.
@@ -40,6 +43,8 @@ export const PrivateScreening: React.FC = () => {
 
         return () => window.removeEventListener("keydown", onKey);
     }, []);
+
+    if (!shown) return null;
 
     return (
         <ViewerKeyTip action="screening" label="Private screening: shuffled videos, full screen">

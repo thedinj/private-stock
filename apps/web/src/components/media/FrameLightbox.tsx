@@ -6,12 +6,16 @@ import { Badge, Box, Button, Group, Image, Modal, Text, TextInput } from "@manti
 
 import type { MediaFrame } from "@private-stock/core";
 
+import { StageControls } from "@/components/stage/StageControls";
 import { rememberReturn } from "@/lib/returnTo";
 import type { Size } from "@/lib/stage/pictureZoom";
 import { DOUBLE_TAP_MS, usePictureZoom } from "@/lib/stage/usePictureZoom";
+import { useStageKeys } from "@/lib/stage/useStageKeys";
 import { formatTimecode } from "@/lib/timecode";
-import { isTypingTarget } from "@/lib/typingTarget";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
+import { usePlayerFullscreen } from "@/lib/usePlayerFullscreen";
+
+import classes from "./FrameLightbox.module.scss";
 
 /**
  * One frame, big enough to look at (§13).
@@ -108,11 +112,25 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
     showDwellMs,
 }) => {
     const surfaceRef = useRef<HTMLDivElement>(null);
+    /** The document's full screen, as every player's is: this view already fills the page. */
+    const fullscreen = usePlayerFullscreen(surfaceRef);
+    const wasOpen = useRef(false);
     /** The show's pause (`showDwellMs`), forgotten when the view closes. */
     const [paused, setPaused] = useState(false);
 
     useEffect(() => {
-        if (openId === null) setPaused(false);
+        if (openId !== null) {
+            wasOpen.current = true;
+
+            return;
+        }
+
+        if (!wasOpen.current) return;
+
+        wasOpen.current = false;
+        setPaused(false);
+        // It was asked for in here; left on, the player behind would take the screen over.
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     }, [openId]);
 
     /** Named by the frame it belongs to, so the last one's size is never this one's. */
@@ -187,53 +205,44 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
         picture.src = next.fullUrl;
     }, [showing, frames, index]);
 
-    /**
-     * The keys this view owns while it is open.
-     *
-     * The player has stood down by now — it is told not to listen — so arrows move between
-     * frames rather than seeking, and `f` escalates to real fullscreen instead of
-     * fullscreening the video behind this.
-     */
-    useEffect(() => {
-        if (!frame) {
-            return;
+    const steps = {
+        previous: index > 0 ? () => step(-1) : null,
+        next: index < frames.length - 1 ? () => step(1) : null,
+    };
+
+    const toggleShow = (): void => {
+        if (atLast) {
+            setPaused(false);
+            onOpenId(frames[0].artifactId);
+        } else {
+            setPaused((current) => !current);
         }
+    };
 
-        const onKeyDown = (event: KeyboardEvent) => {
-            // The caption field is inside this view: typing "f" into it is a letter, and the
-            // arrows move the caret rather than the frame.
-            if (isTypingTarget(event.target)) {
-                return;
-            }
+    /**
+     * The viewer's keys, for a frame (§14 "Hotkeys"). The player has stood down by now -- it is
+     * told not to listen -- so the arrows move between frames, or about a zoomed one, and `n` and
+     * `p` step as they do everywhere.
+     */
+    useStageKeys(
+        "viewer",
+        {
+            play: () => {
+                if (!showing) return false;
 
-            if (event.key === " " && showing) {
-                event.preventDefault();
-                setPaused((current) => !current);
-            } else if (
-                // Ctrl and + is the browser's own zoom.
-                !(event.metaKey || event.ctrlKey || event.altKey) &&
-                zoom.key(event.key)
-            ) {
-                event.preventDefault();
-            } else if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                step(-1);
-            } else if (event.key === "ArrowRight") {
-                event.preventDefault();
-                step(1);
-            } else if (event.key === "f") {
-                event.preventDefault();
-
-                if (document.fullscreenElement) void document.exitFullscreen();
-                else void surfaceRef.current?.requestFullscreen();
-            }
-        };
-
-        document.addEventListener("keydown", onKeyDown);
-
-        return () => document.removeEventListener("keydown", onKeyDown);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [frame, index, frames]);
+                toggleShow();
+            },
+            seek: (_, event) => {
+                if (!zoom.key(event.key)) step(event.key === "ArrowLeft" ? -1 : 1);
+            },
+            next: () => step(1),
+            previous: () => step(-1),
+            actualSize: (_, event) => zoom.key(event.key),
+            speed: (_, event) => zoom.key(event.key),
+            fullscreen: fullscreen.toggle,
+        },
+        frame !== null
+    );
 
     return (
         <Modal
@@ -289,7 +298,7 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
         >
             {frame && (
                 <Box
-                    ref={surfaceRef}
+                    ref={fullscreen.attachContainer}
                     style={{
                         height: "100%",
                         display: "grid",
@@ -367,127 +376,113 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
                         </div>
                     </Box>
 
-                    <Group gap="sm" p="sm" justify="center" wrap="wrap">
-                        <Button
-                            variant="default"
-                            disabled={index <= 0}
-                            onClick={() => step(-1)}
-                            aria-label="Previous frame"
-                        >
-                            ‹
-                        </Button>
-                        <Text size="xs" c="dimmed">
-                            {index + 1} of {frames.length}
-                        </Text>
-                        <Button
-                            variant="default"
-                            disabled={index >= frames.length - 1}
-                            onClick={() => step(1)}
-                            aria-label="Next frame"
-                        >
-                            ›
-                        </Button>
-
-                        {showing && (
-                            <Button
-                                variant="default"
-                                onClick={() => {
-                                    if (atLast) {
-                                        setPaused(false);
-                                        onOpenId(frames[0].artifactId);
-                                    } else {
-                                        setPaused((current) => !current);
-                                    }
-                                }}
-                                title="Pause or play the show (space)"
-                            >
-                                {atLast ? "From the top" : paused ? "Play" : "Pause"}
-                            </Button>
-                        )}
-
-                        <Button
-                            variant="default"
-                            onClick={zoom.toggle}
-                            aria-pressed={zoom.zoomed}
-                            title="Actual size, or fitted again (z)"
-                        >
-                            {zoom.zoomed ? `Fit to screen (${zoom.label})` : "Actual size"}
-                        </Button>
-
-                        <Box w={16} />
-
-                        {/* Absent, not disabled, when this frame cannot be the cover: a
+                    <div className={classes.foot}>
+                        <StageControls
+                            overlay={false}
+                            hidden={false}
+                            fullscreen={{ on: fullscreen.isFullscreen, toggle: fullscreen.toggle }}
+                            steps={steps}
+                            stepsName="frame"
+                            play={
+                                showing
+                                    ? {
+                                          state: atLast ? "ended" : paused ? "paused" : "playing",
+                                          toggle: toggleShow,
+                                      }
+                                    : null
+                            }
+                            extras={[
+                                {
+                                    id: "zoom",
+                                    action: "actualSize",
+                                    label: zoom.zoomed ? "Fit to the screen" : "Actual size",
+                                    glyph: zoom.label,
+                                    active: zoom.zoomed,
+                                    wide: true,
+                                    onPhone: "row",
+                                    onClick: zoom.toggle,
+                                },
+                            ]}
+                            middle={
+                                <Text size="xs" c="dimmed" className={classes.count}>
+                                    {index + 1} of {frames.length}
+                                </Text>
+                            }
+                        />
+                        <Group gap="sm" px="sm" pb="sm" justify="center" wrap="wrap">
+                            {/* Absent, not disabled, when this frame cannot be the cover: a
                             greyed button invites you to work out why, and the answer — its
                             cover-sized rendering was never written — is not something the
                             viewer can act on. */}
-                        {onSetCover && frame.coverable && (
-                            <Button
-                                color="brass"
-                                disabled={busy || frame.isCover}
-                                onClick={() => onSetCover(frame.artifactId)}
-                            >
-                                {frame.isCover ? "This is the cover" : "Use as cover"}
-                            </Button>
-                        )}
+                            {onSetCover && frame.coverable && (
+                                <Button
+                                    color="brass"
+                                    disabled={busy || frame.isCover}
+                                    onClick={() => onSetCover(frame.artifactId)}
+                                >
+                                    {frame.isCover ? "This is the cover" : "Use as cover"}
+                                </Button>
+                            )}
 
-                        {/* `atMs` has been stored on every frame since the schema was
+                            {/* `atMs` has been stored on every frame since the schema was
                             written, precisely so the player can go back to where a still came
                             from. This is the first thing to use it. */}
-                        {frame.atMs !== null && seekHref ? (
-                            <Button
-                                variant="default"
-                                component={Link}
-                                href={seekHref(frame)}
-                                prefetch={false}
-                                // Over the history entry this view pushed for Back to close it
-                                // (`useCloseOnBack`), so Back from the video lands on the page
-                                // this frame was opened from rather than on that entry.
-                                replace
-                                onClick={rememberReturn}
-                            >
-                                Open video at {atLabel(frame.atMs)}
-                            </Button>
-                        ) : (
-                            frame.atMs !== null &&
-                            onSeek && (
+                            {frame.atMs !== null && seekHref ? (
                                 <Button
                                     variant="default"
-                                    onClick={() => {
-                                        onSeek(frame.atMs!);
-                                        onClose();
-                                    }}
+                                    component={Link}
+                                    href={seekHref(frame)}
+                                    prefetch={false}
+                                    // Over the history entry this view pushed for Back to close it
+                                    // (`useCloseOnBack`), so Back from the video lands on the page
+                                    // this frame was opened from rather than on that entry.
+                                    replace
+                                    onClick={rememberReturn}
                                 >
-                                    Go to {atLabel(frame.atMs)}
+                                    Open video at {atLabel(frame.atMs)}
                                 </Button>
-                            )
-                        )}
+                            ) : (
+                                frame.atMs !== null &&
+                                onSeek && (
+                                    <Button
+                                        variant="default"
+                                        onClick={() => {
+                                            onSeek(frame.atMs!);
+                                            onClose();
+                                        }}
+                                    >
+                                        Go to {atLabel(frame.atMs)}
+                                    </Button>
+                                )
+                            )}
 
-                        {/* Only a capture, and only your own unless you administer the
+                            {/* Only a capture, and only your own unless you administer the
                             library: the generated frames belong to the generator, and
                             somebody else's capture is not yours to throw away (§6).
 
                             The same words as the tile's tooltip, deliberately — "discard"
                             rather than "delete" because nothing goes to the trash and there
                             is nothing to restore it from. */}
-                        {frame.discardable && (
-                            <Button
-                                variant="subtle"
-                                color="oxblood"
-                                disabled={busy}
-                                onClick={() => onDelete(frame.artifactId)}
-                            >
-                                Discard this still
-                            </Button>
-                        )}
+                            {frame.discardable && (
+                                <Button
+                                    variant="subtle"
+                                    color="oxblood"
+                                    disabled={busy}
+                                    onClick={() => onDelete(frame.artifactId)}
+                                >
+                                    Discard this still
+                                </Button>
+                            )}
 
-                        {onRename && frame.discardable && (
-                            <CaptionField
-                                key={frame.artifactId}
-                                frame={frame}
-                                onRename={onRename}
-                            />
-                        )}
-                    </Group>
+                            {onRename && frame.discardable && (
+                                <CaptionField
+                                    key={frame.artifactId}
+                                    frame={frame}
+                                    onRename={onRename}
+                                />
+                            )}
+                        </Group>
+                    </div>
                 </Box>
             )}
         </Modal>

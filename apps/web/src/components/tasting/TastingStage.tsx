@@ -20,14 +20,19 @@ import {
     useTastingPhotoSeconds,
 } from "@/lib/playbackPrefs";
 import { getActiveDomain } from "@/lib/activeDomain";
-import { ratingFromNumpad, type UserMediaPatch, type UserMediaResult } from "@/lib/api/userMedia";
+import {
+    ratingFromNumpad,
+    type UserMediaPatch,
+    type UserMediaResult,
+    useUserMedia,
+} from "@/lib/api/userMedia";
 import type { TasteCut } from "@/lib/cast/CastProvider";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useItemWarming, useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
 import { saveShowcasePosition } from "@/lib/showcase/restore";
 import { type ShowcaseSet, showcaseSetKey } from "@/lib/showcase/set";
-import { fasterRate, slowerRate } from "@/lib/playbackRate";
+import { transportKeys } from "@/lib/stage/transport";
 import { useStageKeys } from "@/lib/stage/useStageKeys";
 import { useStageFlash } from "@/lib/stage/useStageFlash";
 import { useStageOpinion } from "@/lib/stage/useStageOpinion";
@@ -168,7 +173,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
         serial: string | null;
         ids: ReadonlySet<string>;
     }>(() => ({ serial: null, ids: new Set() }));
-    const [menu, setMenu] = useState<"settings" | "speed" | null>(null);
+    const [choosing, setChoosing] = useState(false);
     const [helpOpen, setHelpOpen] = useState(false);
     /** The item whose deletion is being asked about (§14j), or null; the taste holds meanwhile. */
     const [trashing, setTrashing] = useState<string | null>(null);
@@ -652,7 +657,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     /** The answer over the picture, as the viewer gives it -- see `StageFlash`. */
     const flashControl = useStageFlash(currentId);
     const { flash } = flashControl;
-    const { setOpinion: saveOpinion } = useStageOpinion(currentId ?? "", flashControl);
+    const saveOpinion = useStageOpinion(useUserMedia(currentId ?? ""), flashControl);
 
     /**
      * A pour plays straight through, lap after lap (§14j): it is a way into the library, not a
@@ -821,7 +826,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     const openTag = (field: QuickTagField) => {
         if (!current) return;
 
-        setMenu(null);
+        setChoosing(false);
         setTagging({ item: current.item, field });
     };
 
@@ -894,13 +899,13 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
             helpOpen ||
             trashing !== null ||
             tagOpen ||
-            menu !== null ||
+            choosing ||
             pointerOnControls ||
             !current ||
             onTv ||
             // A jump button's own strip of lengths.
             stageRef.current?.querySelector("[data-expanded]") != null,
-        [held, helpOpen, trashing, tagOpen, menu, pointerOnControls, current, onTv]
+        [held, helpOpen, trashing, tagOpen, choosing, pointerOnControls, current, onTv]
     );
     const { idle, dismiss: dismissControls } = useDismissableIdleControls(true, holdControls);
 
@@ -968,30 +973,22 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
     useStageKeys(
         "tasting",
         {
-            play: playPause,
+            ...transportKeys({
+                togglePlay: playPause,
+                seekBy,
+                seekToFraction: (fraction) => {
+                    const length = filmMs();
+
+                    if (length !== null) seekTaste(length * fraction);
+                },
+                stepFrame: held && !onTv ? (direction) => seekBy((direction * 1_000) / 30) : null,
+                changeRate: videoOnStage && !onTv ? setRate : null,
+                toggleMute,
+                backSeconds,
+                forwardSeconds,
+            }),
             next: () => move(1),
             previous: () => move(-1),
-            seek: (press) =>
-                seekBy(
-                    (press.startsWith("Shift+") ? 30 : 5) *
-                        (press.endsWith("Left") ? -1 : 1) *
-                        1_000
-                ),
-            jump: (press) => seekBy((press === "j" ? -backSeconds : forwardSeconds) * 1_000),
-            percent: (press) => {
-                const length = filmMs();
-
-                if (length !== null) seekTaste((length * Number(press.slice(-1))) / 10);
-            },
-            frame: (press) => {
-                if (held && !onTv) seekBy((press === "," ? -1_000 : 1_000) / 30);
-            },
-            speed: (press) => {
-                if (videoOnStage && !onTv) {
-                    setRate(press === "-" || press === "_" ? slowerRate : fasterRate);
-                }
-            },
-            mute: toggleMute,
             fullscreen: toggleFullscreen,
             rate: (press) => rateItem(Number(press.slice(-1))),
             favourite: toggleFavorite,
@@ -1010,7 +1007,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                 if (!document.fullscreenElement) onExit();
             },
         },
-        !helpOpen && trashing === null && !tagOpen && menu === null,
+        !helpOpen && trashing === null && !tagOpen && !choosing,
         (field) => {
             if (field !== "note") openTag(field);
         }
@@ -1230,21 +1227,20 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
                     isFullscreen={isFullscreen}
                     clipSeconds={clipSeconds}
                     photoSeconds={photoSeconds}
-                    menu={menu}
-                    onMenu={setMenu}
+                    onChoosing={setChoosing}
                     onClipSeconds={setClipSeconds}
                     onPhotoSeconds={setPhotoSeconds}
                     onTogglePlay={playPause}
                     onPrevious={() => move(-1)}
                     onNext={() => move(1)}
                     onToggleMute={toggleMute}
-                    skip={{
+                    jump={{
                         backSeconds,
                         forwardSeconds,
                         onBackSeconds: setBackSeconds,
                         onForwardSeconds: setForwardSeconds,
-                        onSkip: seekBy,
-                        possible: current?.item.kind === "video",
+                        seekBy,
+                        disabled: current?.item.kind !== "video",
                     }}
                     speed={videoOnStage && !onTv ? { rate, onRate: setRate } : null}
                     onOpen={openItem}

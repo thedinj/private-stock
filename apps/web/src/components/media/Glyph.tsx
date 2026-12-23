@@ -247,6 +247,17 @@ export const WallGlyph: React.FC<GlyphProps> = ({ size }) => (
 );
 
 /** More actions, behind a menu: three dots, drawn rather than typed. */
+/** Play it again: the transport once a reel or a clip has ended. */
+export const ReplayGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path
+            d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"
+            fill="currentColor"
+            stroke="none"
+        />
+    </Glyph>
+);
+
 export const MoreGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
         <circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none" />

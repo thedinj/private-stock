@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Badge, Box, Button, Group, Paper, Stack, Switch, Text } from "@mantine/core";
+import { Alert, Badge, Box, Group, Paper, Stack, Switch, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { locateInReel, type ReelEntry } from "@private-stock/core";
 
+import type { StageFlashMessage } from "@/components/media/StageFlash";
 import { captionNames } from "@/components/stage/StageCaption";
+import { StageFrame } from "@/components/stage/StageFrame";
 import { TranscodeNotice } from "@/components/TranscodeNotice";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ClipThumb } from "@/components/media/ClipThumb";
 import { mediaDetailQuery } from "@/lib/api/media";
-import { isTypingTarget } from "@/lib/typingTarget";
+import { useStageKeys } from "@/lib/stage/useStageKeys";
 
 /**
  * Playing a run of spans through: a reel (§14d), and the clip page's run of the Clips tab (§14e
@@ -72,8 +74,6 @@ interface ReelPlayerProps {
      * at its out point and Next, n or the strip moves on.
      */
     rollOn?: boolean;
-    /** The page's own switches, beside Loop. */
-    controls?: React.ReactNode;
     /** Kept at the playhead, in the source file's milliseconds (`VideoPlayer`'s). */
     positionRef?: { current: number };
     /**
@@ -98,6 +98,10 @@ interface ReelPlayerProps {
     onCapture?: (atMs: number) => void;
     capturing?: boolean;
     captureFailed?: boolean;
+    /** The word over the picture that something was done (`StageFrame`). */
+    flash?: StageFlashMessage | null;
+    /** The name of what is playing and what can be done about it, straight under the player. */
+    heading?: React.ReactNode;
     /** False while something open over the player has the keys. */
     hotkeys?: boolean;
 }
@@ -107,7 +111,6 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     startId,
     onCurrent,
     rollOn = true,
-    controls,
     positionRef,
     measure = "run",
     repeat = false,
@@ -118,7 +121,9 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     onCapture,
     capturing,
     captureFailed,
-    hotkeys,
+    flash,
+    heading,
+    hotkeys = true,
 }) => {
     const [cue, setCue] = useState<Cue>(() => ({
         index: Math.max(
@@ -199,37 +204,17 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
         setCue((previous) => ({ index, atMs, nonce: previous.nonce + 1 }));
     };
 
+    const steps = {
+        previous: previousIndex === null ? null : () => goTo(previousIndex),
+        next: nextIndex === null ? null : () => goTo(nextIndex),
+    };
+
     /** n and p, as in the item viewer (§14b): the next span and the one before. */
-    const stepRef = useRef<{ previous: number | null; next: number | null }>({
-        previous: null,
-        next: null,
-    });
-
-    stepRef.current = { previous: previousIndex, next: nextIndex };
-
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (isTypingTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
-                return;
-            }
-
-            const target =
-                event.key === "n"
-                    ? stepRef.current.next
-                    : event.key === "p"
-                      ? stepRef.current.previous
-                      : undefined;
-
-            if (target === undefined) return;
-
-            event.preventDefault();
-            if (target !== null && !event.repeat) goTo(target);
-        };
-
-        document.addEventListener("keydown", onKeyDown);
-
-        return () => document.removeEventListener("keydown", onKeyDown);
-    }, []);
+    useStageKeys(
+        "reel",
+        { next: () => steps.next?.(), previous: () => steps.previous?.() },
+        hotkeys
+    );
 
     /**
      * Land on whatever span covers a position in reel time.
@@ -329,104 +314,78 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                 />
             )}
 
-            <VideoPlayer
-                warmSource="reel"
-                mediaId={current.media.id}
-                durationMs={current.media.durationMs}
-                /* The film's frames, on a bar that is the span alone; a run crosses files. */
-                spriteVttUrl={measure === "clip" ? (detail?.spriteVttUrl ?? null) : null}
-                spanFrames={measure === "clip"}
-                poster={current.media.coverUrl}
-                autoPlay={autoPlay}
-                onUnplayable={refuse}
-                steps={{
-                    previous: previousIndex === null ? null : () => goTo(previousIndex),
-                    next: nextIndex === null ? null : () => goTo(nextIndex),
-                }}
-                judge={judge}
-                menuItems={menuItems}
-                onClose={onClose}
-                onCapture={onCapture}
-                capturing={capturing}
-                captureFailed={captureFailed}
-                hotkeys={hotkeys}
-                span={{
-                    startMs: current.clip.startMs,
-                    endMs: current.clip.endMs,
-                    speed: current.clip.speed,
-                    startAtMs: cue.atMs ?? undefined,
-                    // The entry *and* the nonce: a reel may hold one span twice in a row, and
-                    // seeking inside the span you are on is an arrival at the same entry.
-                    token: `${current.id}:${cue.nonce}`,
-                }}
-                onSpanEnded={advance}
-                /* One ahead, never two — §8b's bound, and the in point is what makes it useful. */
-                preloadMediaId={next?.media.id ?? null}
-                preloadStartMs={next?.clip.startMs ?? null}
-                /* See the note above: a reel writes no history. */
-                reportProgress={false}
-                positionRef={positionRef}
-                timeline={
-                    measure === "clip"
-                        ? { offsetMs: 0, totalMs: current.clip.runMs, onSeek: seekClip }
-                        : { offsetMs, totalMs: playableMs, onSeek: seekReel }
-                }
-                atEnd={ended}
-                // A run that stops at each span replays that span; one that rolls on has stopped
-                // only at its end, and starts again.
-                onReplay={() => goTo(rollOn ? 0 : cue.index)}
-                freezeRef={freezeRef}
-                caption={{
-                    title: current.clip.label ?? current.media.title,
-                    // Only once the details are this span's: a join keeps the last item's
-                    // until its own arrive, and naming the wrong people is worse than none.
-                    ...captionNames(detail ? detail.tags : null),
-                }}
-            />
+            <StageFrame flash={flash}>
+                <VideoPlayer
+                    warmSource="reel"
+                    mediaId={current.media.id}
+                    durationMs={current.media.durationMs}
+                    /* The film's frames, on a bar that is the span alone; a run crosses files. */
+                    spriteVttUrl={measure === "clip" ? (detail?.spriteVttUrl ?? null) : null}
+                    spanFrames={measure === "clip"}
+                    poster={current.media.coverUrl}
+                    autoPlay={autoPlay}
+                    onUnplayable={refuse}
+                    steps={steps}
+                    stepsName="clip"
+                    judge={judge}
+                    menuItems={menuItems}
+                    onClose={onClose}
+                    onCapture={onCapture}
+                    capturing={capturing}
+                    captureFailed={captureFailed}
+                    hotkeys={hotkeys}
+                    span={{
+                        startMs: current.clip.startMs,
+                        endMs: current.clip.endMs,
+                        speed: current.clip.speed,
+                        startAtMs: cue.atMs ?? undefined,
+                        // The entry *and* the nonce: a reel may hold one span twice in a row, and
+                        // seeking inside the span you are on is an arrival at the same entry.
+                        token: `${current.id}:${cue.nonce}`,
+                    }}
+                    onSpanEnded={advance}
+                    /* One ahead, never two — §8b's bound, and the in point is what makes it useful. */
+                    preloadMediaId={next?.media.id ?? null}
+                    preloadStartMs={next?.clip.startMs ?? null}
+                    /* See the note above: a reel writes no history. */
+                    reportProgress={false}
+                    positionRef={positionRef}
+                    timeline={
+                        measure === "clip"
+                            ? { offsetMs: 0, totalMs: current.clip.runMs, onSeek: seekClip }
+                            : { offsetMs, totalMs: playableMs, onSeek: seekReel }
+                    }
+                    atEnd={ended}
+                    // A run that stops at each span replays that span; one that rolls on has stopped
+                    // only at its end, and starts again.
+                    onReplay={() => goTo(rollOn ? 0 : cue.index)}
+                    freezeRef={freezeRef}
+                    caption={{
+                        title: current.clip.label ?? current.media.title,
+                        // Only once the details are this span's: a join keeps the last item's
+                        // until its own arrive, and naming the wrong people is worse than none.
+                        ...captionNames(detail ? detail.tags : null),
+                    }}
+                />
+            </StageFrame>
 
-            <Group justify="space-between" wrap="wrap" gap="xs">
-                <Group gap="sm">
+            {heading}
+
+            {/* A page about one clip says where it is in its set in the header instead. */}
+            {(measure === "run" || skipped > 0) && (
+                <Group justify="space-between" wrap="wrap" gap="xs">
                     <Text size="sm" c="dimmed">
                         {ended && nextIndex === null
                             ? `Finished · ${playable.length} clip${playable.length === 1 ? "" : "s"} · ${formatRun(playableMs)}`
-                            : `${cue.index + 1} of ${playable.length} · ${formatRun(playableMs)}`}
+                            : playable.length > 1
+                              ? `${cue.index + 1} of ${playable.length} · ${formatRun(playableMs)}`
+                              : null}
                         {skipped > 0 && ` · ${skipped} could not be played here`}
                     </Text>
 
-                    {/* Also on the transport, where the play button is; here as well because this
-                        is where the eye is when a reel stops. */}
-                    {ended && nextIndex === null && (
-                        <Button size="compact-xs" variant="default" onClick={() => goTo(0)}>
-                            Play again
-                        </Button>
-                    )}
-                </Group>
-
-                <Group gap="sm">
-                    <Button
-                        size="compact-sm"
-                        variant="default"
-                        disabled={previousIndex === null}
-                        onClick={() => previousIndex !== null && goTo(previousIndex)}
-                        title="Previous (p)"
-                    >
-                        ‹ Previous
-                    </Button>
-                    <Button
-                        size="compact-sm"
-                        variant="default"
-                        disabled={nextIndex === null}
-                        onClick={() => nextIndex !== null && goTo(nextIndex)}
-                        title="Next (n)"
-                    >
-                        Next ›
-                    </Button>
-                    {controls}
-                    {/*
-                     * Loop rather than shuffle. A reel's order is the cut, so a permutation of it is a
-                     * different artefact; what people want from a highlight reel is for it to run
-                     * again. Device-local, writing nothing.
-                     */}
+                    {/* Loop rather than shuffle. A reel's order is the cut, so a permutation of it
+                        is a different artefact; what people want from a highlight reel is for it to
+                        run again. Device-local, writing nothing. */}
                     {measure === "run" && (
                         <Switch
                             size="xs"
@@ -436,7 +395,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
                         />
                     )}
                 </Group>
-            </Group>
+            )}
 
             {/*
              * The span strip: what is coming, and the way to jump into it.

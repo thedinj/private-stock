@@ -8,7 +8,9 @@ import { ActionIcon, Anchor, Button, Group, Menu, Modal, Paper, Stack, Text } fr
 import { LoadFailed } from "@/components/LoadFailed";
 import { ReelExportDialog } from "@/components/reel/ReelExportDialog";
 import { ReelPlayer } from "@/components/reel/ReelPlayer";
+import { StageTitle } from "@/components/stage/StageTitle";
 import { EmptyState } from "@/components/shell/EmptyState";
+import { HeaderPlace } from "@/components/shell/HeaderPlace";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { ClipThumb } from "@/components/media/ClipThumb";
@@ -22,6 +24,7 @@ import {
 } from "@/lib/api/reels";
 import { ArrowDownGlyph, ArrowUpGlyph, CloseGlyph, MoreGlyph } from "@/components/media/Glyph";
 import { useRememberedHref } from "@/lib/rememberedPages";
+import { leavesPage, useStageKeys } from "@/lib/stage/useStageKeys";
 import { useExportCart } from "@/lib/exportCart";
 
 /**
@@ -70,11 +73,16 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
     const destroy = useDeleteReel(() => router.push(reelsHref));
     const back = { href: reelsHref, label: "Reels" };
 
-    // The plate stays up while the reel is on its way or has failed (§14, "house rules").
+    // Escape goes back, as it does from every player. The dialogs' own Escape comes first.
+    const dialogOpen = exporting || confirmingDelete;
+
+    useStageKeys("reel", { close: leavesPage(() => router.push(reelsHref)) }, !dialogOpen);
+
+    // The way back stays up while the reel is on its way or has failed (§14, "house rules").
     if (reel.isLoading || items.isLoading) {
         return (
             <Stack gap="lg">
-                <PagePlate eyebrow="Reel" title="…" back={back} />
+                <HeaderPlace back={{ ...back, returning: false }} />
                 <PageLoader />
             </Stack>
         );
@@ -99,6 +107,81 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
     const entries = items.data.items;
     const editable = reel.data.editable;
 
+    const playing = entries.length > 0 && !arranging;
+    const about = [
+        `${reel.data.itemCount} clip${reel.data.itemCount === 1 ? "" : "s"}`,
+        formatRun(reel.data.runningMs),
+        reel.data.visibility === "shared" ? "Shared" : null,
+        editable ? null : reel.data.ownerName,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+    const actions = (
+        <Group gap="xs" wrap="nowrap">
+            {/* The same control the playlist page uses for the same job. */}
+            {editable && (
+                <Button
+                    variant={arranging ? "light" : "default"}
+                    color={arranging ? "brass" : undefined}
+                    onClick={() => setArranging((on) => !on)}
+                >
+                    {arranging ? "Done arranging" : "Arrange"}
+                </Button>
+            )}
+
+            {/* Everyone who can open the reel can take it to Resolve (§14d
+                            "Editor export"); only its owner can change it. */}
+            <Menu position="bottom-end" withinPortal>
+                <Menu.Target>
+                    <Button variant="subtle" color="gray" aria-label="Reel actions">
+                        <MoreGlyph size={18} />
+                    </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                    <Menu.Item disabled={entries.length === 0} onClick={() => setExporting(true)}>
+                        Export for Resolve…
+                    </Menu.Item>
+                    {/* Several reels go to Resolve as one file from the cart on the
+                                    Reels page; this puts this one in it. */}
+                    <Menu.Item
+                        disabled={!cart.has(id) && cart.full}
+                        onClick={() => cart.toggle({ id, name: reel.data.name })}
+                    >
+                        {cart.has(id) ? "Remove from export cart" : "Add to export cart"}
+                    </Menu.Item>
+                    {editable && (
+                        <>
+                            <Menu.Divider />
+                            {/* Sharing is an administrator's; unsharing is not. The
+                                        service is where the rule is true (§14c). */}
+                            <Menu.Item
+                                onClick={() =>
+                                    update.mutate({
+                                        id,
+                                        patch: {
+                                            visibility:
+                                                reel.data.visibility === "shared"
+                                                    ? "private"
+                                                    : "shared",
+                                        },
+                                    })
+                                }
+                            >
+                                {reel.data.visibility === "shared"
+                                    ? "Make private"
+                                    : "Share with everyone"}
+                            </Menu.Item>
+                            <Menu.Divider />
+                            <Menu.Item color="oxblood" onClick={() => setConfirmingDelete(true)}>
+                                Delete reel…
+                            </Menu.Item>
+                        </>
+                    )}
+                </Menu.Dropdown>
+            </Menu>
+        </Group>
+    );
+
     return (
         <Stack gap="md">
             {/*
@@ -107,91 +190,13 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
              * is when it is not yours -- and the reel's own actions sit where every page keeps
              * them. No Play: the player is the page.
              */}
-            <PagePlate
-                eyebrow={[
-                    `${reel.data.itemCount} clip${reel.data.itemCount === 1 ? "" : "s"}`,
-                    formatRun(reel.data.runningMs),
-                    reel.data.visibility === "shared" ? "Shared" : null,
-                    editable ? null : reel.data.ownerName,
-                ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                title={reel.data.name}
-                back={back}
-                actions={
-                    <Group gap="xs" wrap="nowrap">
-                        {/* The same control the playlist page uses for the same job. */}
-                        {editable && (
-                            <Button
-                                variant={arranging ? "light" : "default"}
-                                color={arranging ? "brass" : undefined}
-                                onClick={() => setArranging((on) => !on)}
-                            >
-                                {arranging ? "Done arranging" : "Arrange"}
-                            </Button>
-                        )}
-
-                        {/* Everyone who can open the reel can take it to Resolve (§14d
-                            "Editor export"); only its owner can change it. */}
-                        <Menu position="bottom-end" withinPortal>
-                            <Menu.Target>
-                                <Button variant="subtle" color="gray" aria-label="Reel actions">
-                                    <MoreGlyph size={18} />
-                                </Button>
-                            </Menu.Target>
-                            <Menu.Dropdown>
-                                <Menu.Item
-                                    disabled={entries.length === 0}
-                                    onClick={() => setExporting(true)}
-                                >
-                                    Export for Resolve…
-                                </Menu.Item>
-                                {/* Several reels go to Resolve as one file from the cart on the
-                                    Reels page; this puts this one in it. */}
-                                <Menu.Item
-                                    disabled={!cart.has(id) && cart.full}
-                                    onClick={() => cart.toggle({ id, name: reel.data.name })}
-                                >
-                                    {cart.has(id)
-                                        ? "Remove from export cart"
-                                        : "Add to export cart"}
-                                </Menu.Item>
-                                {editable && (
-                                    <>
-                                        <Menu.Divider />
-                                        {/* Sharing is an administrator's; unsharing is not. The
-                                        service is where the rule is true (§14c). */}
-                                        <Menu.Item
-                                            onClick={() =>
-                                                update.mutate({
-                                                    id,
-                                                    patch: {
-                                                        visibility:
-                                                            reel.data.visibility === "shared"
-                                                                ? "private"
-                                                                : "shared",
-                                                    },
-                                                })
-                                            }
-                                        >
-                                            {reel.data.visibility === "shared"
-                                                ? "Make private"
-                                                : "Share with everyone"}
-                                        </Menu.Item>
-                                        <Menu.Divider />
-                                        <Menu.Item
-                                            color="oxblood"
-                                            onClick={() => setConfirmingDelete(true)}
-                                        >
-                                            Delete reel…
-                                        </Menu.Item>
-                                    </>
-                                )}
-                            </Menu.Dropdown>
-                        </Menu>
-                    </Group>
-                }
-            />
+            {/* Being watched, it is a player's page (§14b); being arranged, or empty, it has no
+                picture to begin with and opens as any other page does. */}
+            {playing ? (
+                <HeaderPlace back={{ ...back, returning: false }} />
+            ) : (
+                <PagePlate eyebrow={about} title={reel.data.name} back={back} actions={actions} />
+            )}
 
             {entries.length === 0 ? (
                 <EmptyState title="Nothing in this reel yet">
@@ -202,7 +207,20 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                     : tick the ones you want and choose Add to reel.
                 </EmptyState>
             ) : (
-                !arranging && <ReelPlayer entries={entries} />
+                !arranging && (
+                    <ReelPlayer
+                        entries={entries}
+                        hotkeys={!dialogOpen}
+                        heading={
+                            <Stack gap={4}>
+                                <StageTitle title={reel.data.name}>{actions}</StageTitle>
+                                <Text size="sm" c="dimmed">
+                                    {about}
+                                </Text>
+                            </Stack>
+                        }
+                    />
+                )
             )}
 
             {arranging && (

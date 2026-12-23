@@ -5,11 +5,11 @@ import type { TagScope } from "@private-stock/core";
  * of them the tasting and the showcase answer too. A key means one thing: a mode answers it the
  * viewer's way or not at all, and a test fails if two modes give one press two meanings.
  *
- * Three handlers answer the viewer's -- the page (items, review, fields), the player (transport, clip
- * marks) and the still stage (space, f) -- and each grew its keys on its own, so nothing could
- * say whether a new key was free. This is the list they are checked against: the help view is
- * drawn from it, the fields' tooltips read their key from it, the page looks the field keys up
- * in it, and a test fails if one press is claimed twice.
+ * Every player answers them through one listener, `useStageKeys`, which looks the press up here:
+ * the page gives it the items, the review and the fields, the player the transport and the clip
+ * marks, and the still stage the zoom. The help view is drawn from this list, the tooltips read
+ * their keys from it, and a test fails if one press is claimed twice or if a player listens for
+ * keys on its own (`playersShare.test.ts`).
  *
  * A press is named the way `keyPress` names an event: the character a printable key produces
  * (so `t` and `T` are two presses, Shift being part of the character), `Digit0`–`Digit9` and
@@ -17,11 +17,17 @@ import type { TagScope } from "@private-stock/core";
  * the same `key`), `Space`, and anything else by its `key` with `Shift+` when Shift is held.
  */
 
-/** Where keys are answered: the item viewer, the tasting (§14g) and the showcase (§14f). */
-export type StageMode = "viewer" | "tasting" | "showcase";
+/**
+ * Where keys are answered: the item viewer, a clip's page (§14e), a reel's (§14d), the tasting
+ * (§14g) and the showcase (§14f).
+ */
+export type StageMode = "viewer" | "clip" | "reel" | "tasting" | "showcase";
 
-const EVERYWHERE: readonly StageMode[] = ["viewer", "tasting", "showcase"];
-const PLAYING: readonly StageMode[] = ["viewer", "tasting"];
+const EVERYWHERE: readonly StageMode[] = ["viewer", "clip", "reel", "tasting", "showcase"];
+/** Everything with one film on the stage and a transport under it. */
+const PLAYING: readonly StageMode[] = ["viewer", "clip", "reel", "tasting"];
+/** Everything with something of yours to judge. */
+const JUDGING: readonly StageMode[] = ["viewer", "clip", "tasting"];
 
 type ViewerKeyGroup = "transport" | "items" | "clips" | "review" | "fields" | "page";
 
@@ -190,6 +196,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Take a still of this frame",
         action: "capture",
         tip: ["s"],
+        modes: ["viewer", "clip"],
     },
     {
         group: "transport",
@@ -198,6 +205,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Every frame of the film, to jump to one",
         action: "contactSheet",
         tip: ["g"],
+        modes: ["viewer", "clip"],
     },
 
     {
@@ -207,7 +215,11 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Next item",
         action: "next",
         modes: EVERYWHERE,
-        doesIn: { showcase: "Spotlight the next tile" },
+        doesIn: {
+            clip: "Next clip",
+            reel: "Next clip",
+            showcase: "Spotlight the next tile",
+        },
         tip: ["n"],
     },
     {
@@ -217,7 +229,11 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Previous item",
         action: "previous",
         modes: EVERYWHERE,
-        doesIn: { showcase: "Spotlight the previous tile" },
+        doesIn: {
+            clip: "Previous clip",
+            reel: "Previous clip",
+            showcase: "Spotlight the previous tile",
+        },
         tip: ["p"],
     },
     {
@@ -277,8 +293,8 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         shown: "Numpad 1–5 · 0",
         does: "Rate it. Numpad 0 clears it",
         action: "rate",
-        modes: PLAYING,
         tip: ["Numpad 1–5", "Numpad 0"],
+        modes: JUDGING,
     },
     {
         group: "review",
@@ -286,18 +302,19 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         shown: "h",
         does: "Favourite",
         action: "favourite",
-        modes: PLAYING,
         tip: ["h"],
+        modes: JUDGING,
     },
     {
         group: "review",
         presses: ["Delete", "Backspace"],
         shown: "Delete",
         does: "Move to trash, then Enter to confirm",
+        doesIn: { clip: "Edit the clip, or discard it" },
         action: "trash",
         // The tasting too (§14j): judging a pour from the stage can bin a dud.
-        modes: PLAYING,
         tip: ["Delete"],
+        modes: JUDGING,
     },
 
     {
@@ -307,8 +324,8 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Yes, the performer it asks about",
         action: "confirm",
         tip: ["y"],
-        modes: PLAYING,
         doesIn: { viewer: "In full screen: yes, the performer it asks about" },
+        modes: ["viewer", "tasting"],
     },
 
     // The tasting's and the showcase's own, on keys the viewer leaves alone.
@@ -328,8 +345,11 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Open the item's page",
         action: "open",
         tip: ["Enter"],
-        modes: ["tasting", "showcase"],
-        doesIn: { showcase: "Open the tile that has the focus (Tab)" },
+        doesIn: {
+            clip: "Open the whole video at this moment",
+            showcase: "Open the tile that has the focus (Tab)",
+        },
+        modes: ["clip", "tasting", "showcase"],
     },
     {
         group: "items",
@@ -359,21 +379,30 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         modes: EVERYWHERE,
         doesIn: {
             viewer: "With nothing else to leave: back to where you came from (full screen first)",
+            clip: "Back to the clips (full screen first)",
+            reel: "Back to the reels (full screen first)",
         },
     },
 
     // One letter per field, by what the field is rather than what the room calls it: w for who,
     // o for origin, t for tag, r for remark. Shift+T is the private box under the shared one.
-    { group: "fields", presses: ["w"], shown: "w", does: "", field: "performer", modes: PLAYING },
-    { group: "fields", presses: ["o"], shown: "o", does: "", field: "source", modes: PLAYING },
-    { group: "fields", presses: ["t"], shown: "t", does: "", field: "tag", modes: PLAYING },
+    { group: "fields", presses: ["w"], shown: "w", does: "", field: "performer", modes: JUDGING },
+    {
+        group: "fields",
+        presses: ["o"],
+        shown: "o",
+        does: "",
+        field: "source",
+        modes: ["viewer", "tasting"],
+    },
+    { group: "fields", presses: ["t"], shown: "t", does: "", field: "tag", modes: JUDGING },
     {
         group: "fields",
         presses: ["T"],
         shown: "Shift t",
         does: "",
         field: "privateTag",
-        modes: PLAYING,
+        modes: JUDGING,
     },
     { group: "fields", presses: ["r"], shown: "r", does: "", field: "note" },
     {
@@ -383,7 +412,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         presses: [],
         shown: "w o t",
         does: "The box opens over the picture, which pauses. Enter adds the name and closes it",
-        modes: PLAYING,
+        modes: ["viewer", "tasting"],
         doesIn: {
             viewer: "In full screen: the box opens over the picture, which pauses. Enter adds the name and closes it",
         },
@@ -395,14 +424,14 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Any tag, of any kind, in one box: what you type is looked for in all of them",
         action: "anyTag",
         tip: ["e"],
-        modes: PLAYING,
+        modes: JUDGING,
     },
     {
         group: "fields",
         presses: [],
         shown: "=",
         does: "In an empty tag box: the last tag entered in one like it. Enter adds it",
-        modes: PLAYING,
+        modes: JUDGING,
     },
     {
         group: "fields",
@@ -457,6 +486,8 @@ interface KeyFacts {
 export const keyPress = ({ key, code, shiftKey }: KeyFacts): string => {
     if (/^(Digit|Numpad)\d$/.test(code)) return code;
     if (key === " ") return "Space";
+    // By Shift and not by what it produced: Caps Lock turns every letter into its other self.
+    if (/^[a-z]$/i.test(key)) return shiftKey ? key.toUpperCase() : key.toLowerCase();
     if (key.length === 1) return key;
 
     return shiftKey ? `Shift+${key}` : key;

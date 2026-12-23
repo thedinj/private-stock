@@ -16,13 +16,13 @@ import {
 } from "./viewerKeys";
 
 /**
- * The viewer's one key map (§14 "Hotkeys"). Three handlers answer it, so the only place a clash
- * can be seen before somebody presses the key is here.
+ * The viewer's one key map (§14 "Hotkeys"). Every player answers from it, so the only place a
+ * clash can be seen before somebody presses the key is here.
  */
 
 const FIELDS: ViewerField[] = ["performer", "source", "tag", "privateTag", "note"];
 
-const MODES: StageMode[] = ["viewer", "tasting", "showcase"];
+const MODES: StageMode[] = ["viewer", "clip", "reel", "tasting", "showcase"];
 
 describe("the viewer's keys", () => {
     it.each(MODES)("claims no press twice in the %s", (mode) => {
@@ -95,6 +95,9 @@ describe("naming a keystroke", () => {
     it("carries Shift in the character for a printable key", () => {
         expect(keyPress({ key: "t", code: "KeyT", shiftKey: false })).toBe("t");
         expect(keyPress({ key: "T", code: "KeyT", shiftKey: true })).toBe("T");
+        // With Caps Lock on, a bare d is still "done" and Shift+D still the mode.
+        expect(keyPress({ key: "D", code: "KeyD", shiftKey: false })).toBe("d");
+        expect(keyPress({ key: "d", code: "KeyD", shiftKey: true })).toBe("D");
         expect(keyPress({ key: "?", code: "Slash", shiftKey: true })).toBe("?");
     });
 

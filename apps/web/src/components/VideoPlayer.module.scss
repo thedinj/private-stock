@@ -18,10 +18,8 @@
  */
 .video {
     width: 100%;
-    // Short enough that the title and the rating row are on screen when the page opens on a
-    // laptop, where three quarters of the viewport plus the bar put them below the fold -- and
-    // never less than two fifths of it, so a phone in landscape still gets a picture.
-    max-height: max(40dvh, min(75dvh, calc(100dvh - 17rem)));
+    // What the window leaves it (`StageFrame`): the picture is what the page is for.
+    max-height: var(--ps-stage-height, 60dvh);
     display: block;
     cursor: pointer;
 }
@@ -137,39 +135,6 @@
     object-fit: cover;
 }
 
-/** The time, which never wraps: a timecode broken over two lines reads as two numbers. */
-.time {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-
-/** The scrubber between the two times on a phone, taking whatever they leave. */
-.scrubberSlot {
-    flex: 1;
-    min-width: 0;
-}
-
-/**
- * Previous and next at the end of a set: dimmed, not filled.
- *
- * Mantine paints a disabled icon button with a grey plate, which over a film reads as a control
- * that is pressed rather than one with nowhere to go.
- */
-.step:disabled,
-.step[data-disabled] {
-    background: transparent;
-    border-color: transparent;
-    color: var(--mantine-color-brass-filled);
-    opacity: 0.3;
-}
-
-/** A menu row in the bar stands as tall as the bar's own targets under a finger (CLAUDE.md). */
-@media (pointer: coarse) {
-    .menuItem {
-        min-height: 44px;
-    }
-}
-
 /**
  * Casting (§11): the picture is on the TV, and this stands where it was, saying so.
  *
@@ -259,11 +224,6 @@
     .player[data-casting] .controls > * {
         max-width: 56rem;
     }
-
-    .player[data-casting] .remoteTransport {
-        flex-basis: auto;
-        padding-block: 0;
-    }
 }
 
 /** The player is the screen in full screen: the dock spans it. */
@@ -282,67 +242,9 @@
     flex: none;
 }
 
-/** Where the TV is, at the start of the dock's first row; the buttons for it sit at the end. */
-.dockClock {
-    order: 1;
-    margin-inline-end: auto;
-    padding-inline-start: var(--mantine-spacing-xs);
-    font-family: var(--mantine-font-family-headings);
-    font-size: 1.35rem;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.dockTotal {
-    font-family: var(--mantine-font-family);
-    font-size: var(--mantine-font-size-sm);
-}
-
-.remoteRows > * {
-    order: 1;
-}
-
 /** The contact sheet beside the picture: its frames scroll in the panel, under its title. */
 .sheetBody {
     padding-top: 0;
-}
-
-/** The transport, outside casting: no box of its own, its buttons sit in the bar's one row. */
-.inline {
-    display: contents;
-}
-
-/**
- * Casting: the bar is the TV's remote (§11). The jumps and play take a centred row of their own,
- * at sofa size; what is left -- mute, the cast button, fullscreen, the menu -- centres below it.
- */
-.remoteRows {
-    flex-wrap: wrap;
-    justify-content: center;
-}
-
-.remoteTransport {
-    display: flex;
-    order: 2;
-    flex-basis: 100%;
-    align-items: center;
-    justify-content: center;
-    gap: var(--mantine-spacing-md);
-    padding-block: var(--mantine-spacing-xs) 0;
-}
-
-@media (max-width: 48em) {
-    .remoteTransport {
-        justify-content: space-between;
-        gap: var(--mantine-spacing-xs);
-        padding-inline: var(--mantine-spacing-xs);
-    }
-}
-
-.remoteStep {
-    border-radius: 50%;
-    background: rgba(var(--ps-accent-rgb), 0.12);
 }
 
 /** Which TV, and the way out of it, across the top of the cover. */

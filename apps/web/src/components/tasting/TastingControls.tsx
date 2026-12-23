@@ -1,52 +1,33 @@
 "use client";
 
-import { Button, Group, Popover, SegmentedControl, Stack, Text } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { SegmentedControl, Stack, Text } from "@mantine/core";
 
 import {
     CastGlyph,
-    CloseGlyph,
     DieGlyph,
-    FullscreenGlyph,
-    MoreGlyph,
-    MutedGlyph,
-    NextGlyph,
     OpenGlyph,
-    PauseGlyph,
-    PlayGlyph,
-    PreviousGlyph,
     ShowcaseGlyph,
-    SoundGlyph,
     TimerGlyph,
 } from "@/components/media/Glyph";
 import type { StageFlashMessage } from "@/components/media/StageFlash";
 import { TagKindGlyph } from "@/components/tags/TagKindGlyph";
 import { RatingControl } from "@/components/RatingControl";
-import { SkipButton } from "@/components/SkipButton";
-import { SpeedButton } from "@/components/SpeedButton";
-import { StageBar } from "@/components/stage/StageBar";
-import { StageButton } from "@/components/stage/StageButton";
-import { StageCaption, type StageCaptionContent } from "@/components/stage/StageCaption";
-import { StageCorner } from "@/components/stage/StageCorner";
+import type { StageCaptionContent } from "@/components/stage/StageCaption";
+import { StageControls } from "@/components/stage/StageControls";
 import { StageSuggestion } from "@/components/stage/StageSuggestion";
 import type { UserMediaPatch } from "@/lib/api/userMedia";
-import { SPEEDS } from "@/lib/playbackRate";
-import { SKIP_CHOICES, type SkipSeconds } from "@/lib/skipLengths";
 import type { StageSuggestionCard } from "@/lib/stage/useStageSuggestion";
 import {
     TASTING_LENGTH_DATA,
     snapTastingSeconds,
     type TastingSeconds,
 } from "@/lib/tasting/lengths";
-import { TOUCH_TARGET } from "@/theme";
-
-import stage from "@/components/stage/Stage.module.scss";
 
 /**
  * The tasting's controls (§14g): what it shows and nothing it decides.
  *
- * The viewer's overlay (§14b "One overlay"): the caption and the ways out across the top, and one
- * bar at the bottom, with the performer it asks about over it. Seeking and speed stay in their
+ * The bar every player has (§14b "One player"), with the tasting's own additions: another moment,
+ * the wall, and how long each item is shown. Seeking and speed stay in their
  * places, dimmed, on a photograph and wherever else they mean nothing, so that nothing shifts
  * under a thumb as the set changes kind.
  */
@@ -63,16 +44,24 @@ interface TastingJudge {
     onReroll: () => void;
 }
 
-/** Moving about in the film on stage. */
-interface TastingSkip {
-    backSeconds: SkipSeconds;
-    forwardSeconds: SkipSeconds;
-    onBackSeconds: (seconds: SkipSeconds) => void;
-    onForwardSeconds: (seconds: SkipSeconds) => void;
-    onSkip: (ms: number) => void;
-    /** False on a photograph. */
-    possible: boolean;
-}
+/** How long one kind of item is on the stage. */
+const LengthChoice: React.FC<{
+    label: string;
+    value: TastingSeconds;
+    onChange: (value: TastingSeconds) => void;
+}> = ({ label, value, onChange }) => (
+    <div>
+        <Text size="xs" c="dimmed" mb={4}>
+            {label}
+        </Text>
+        <SegmentedControl
+            size="sm"
+            value={String(value)}
+            onChange={(chosen) => onChange(snapTastingSeconds(chosen, value))}
+            data={TASTING_LENGTH_DATA}
+        />
+    </div>
+);
 
 interface TastingControlsProps {
     hidden: boolean;
@@ -84,15 +73,15 @@ interface TastingControlsProps {
     isFullscreen: boolean;
     clipSeconds: TastingSeconds;
     photoSeconds: TastingSeconds;
-    /** A menu of the bar's is open, which holds it up and keeps the stage's keys off it. */
-    menu: "settings" | "speed" | null;
-    onMenu: (menu: "settings" | "speed" | null) => void;
+    /** A menu of the bar's opened or closed: it holds the bar up and keeps the stage's keys off. */
+    onChoosing: (open: boolean) => void;
     onClipSeconds: (value: TastingSeconds) => void;
     onPhotoSeconds: (value: TastingSeconds) => void;
     onTogglePlay: () => void;
     onPrevious: () => void;
     onNext: () => void;
-    skip: TastingSkip;
+    /** Moving about in the film on stage; disabled on a photograph. */
+    jump: React.ComponentProps<typeof StageControls>["jump"];
     /** Null where the speed is not ours to set: a photograph, a TV. */
     speed: { rate: number; onRate: (rate: number) => void } | null;
     onToggleMute: () => void;
@@ -123,14 +112,13 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
     isFullscreen,
     clipSeconds,
     photoSeconds,
-    menu,
-    onMenu,
+    onChoosing,
     onClipSeconds,
     onPhotoSeconds,
     onTogglePlay,
     onPrevious,
     onNext,
-    skip,
+    jump,
     speed,
     onToggleMute,
     onOpen,
@@ -144,277 +132,111 @@ export const TastingControls: React.FC<TastingControlsProps> = ({
     suggestion,
 }) => {
     const hasItem = itemId !== null;
-    /** A phone: the transport keeps the row, and the rest goes into "more", as in the viewer. */
-    const compact = useMediaQuery("(max-width: 48em)") ?? false;
-    /** Upright, a phone gives the glasses a row of their own; on its side it has no height to. */
-    const narrow = useMediaQuery("(max-width: 36em)") ?? false;
-    const coarse = useMediaQuery("(pointer: coarse)") ?? false;
-    const pointer = {
-        // A finger that tapped is not a pointer resting.
-        onPointerEnter: (event: React.PointerEvent) =>
-            onPointerOnControls(event.pointerType !== "touch"),
-        onPointerLeave: () => onPointerOnControls(false),
-        // Clicks on the controls are not clicks on the picture, which holds the show.
-        onClick: (event: React.MouseEvent) => event.stopPropagation(),
-        onPointerDown: (event: React.PointerEvent) => event.stopPropagation(),
-    };
-
-    const rating = judge && (
-        <RatingControl
-            large
-            rating={judge.rating}
-            favorite={judge.favorite}
-            onChange={judge.onOpinion}
-            celebration={judge.celebration}
-        />
-    );
-
-    const lengths = (
-        <>
-            <div>
-                <Text size="xs" c="dimmed" mb={4}>
-                    Video clips
-                </Text>
-                <SegmentedControl
-                    size="sm"
-                    value={String(clipSeconds)}
-                    onChange={(value) => onClipSeconds(snapTastingSeconds(value, clipSeconds))}
-                    data={TASTING_LENGTH_DATA}
-                />
-            </div>
-            <div>
-                <Text size="xs" c="dimmed" mb={4}>
-                    Photos
-                </Text>
-                <SegmentedControl
-                    size="sm"
-                    value={String(photoSeconds)}
-                    onChange={(value) => onPhotoSeconds(snapTastingSeconds(value, photoSeconds))}
-                    data={TASTING_LENGTH_DATA}
-                />
-            </div>
-        </>
-    );
-
-    const muteLabel = muted ? "Unmute" : "Mute";
-    const muteGlyph = muted ? <MutedGlyph /> : <SoundGlyph />;
 
     return (
-        <>
-            {caption && <StageCaption {...caption} hidden={hidden} cornerButtons={cast ? 4 : 3} />}
-
-            <StageCorner hidden={hidden} {...pointer}>
-                <StageButton
-                    action="open"
-                    label="Open this item"
-                    warms={itemId}
-                    disabled={!hasItem}
-                    onClick={onOpen}
-                >
-                    <OpenGlyph />
-                </StageButton>
-                {cast && (
-                    <StageButton
-                        label={cast.label}
-                        active={cast.active}
-                        disabled={!hasItem && !cast.active}
-                        onClick={cast.onCast}
-                    >
-                        <CastGlyph />
-                    </StageButton>
-                )}
-                <StageButton
-                    action="fullscreen"
-                    label={isFullscreen ? "Leave full screen" : "Full screen"}
-                    onClick={onToggleFullscreen}
-                >
-                    <FullscreenGlyph />
-                </StageButton>
-                <StageButton action="close" label="Close the tasting" onClick={onClose}>
-                    <CloseGlyph />
-                </StageButton>
-            </StageCorner>
-
-            <StageBar overlay hidden={hidden} {...pointer}>
-                {suggestion && <StageSuggestion {...suggestion} />}
-                {narrow && rating && <div className={stage.judgeRow}>{rating}</div>}
-
-                <div className={stage.row}>
-                    <StageButton
-                        action="previous"
-                        label="Previous item"
-                        disabled={!hasItem}
-                        onClick={onPrevious}
-                    >
-                        <PreviousGlyph />
-                    </StageButton>
-                    <SkipButton
-                        direction="back"
-                        seconds={skip.backSeconds}
-                        choices={SKIP_CHOICES}
-                        onChoose={skip.onBackSeconds}
-                        hotkey="j"
-                        size={TOUCH_TARGET}
-                        coarse={coarse}
-                        className={stage.button}
-                        disabled={!skip.possible}
-                        onSkip={() => skip.onSkip(-skip.backSeconds * 1_000)}
+        <StageControls
+            overlay
+            contained
+            hidden={hidden}
+            onHover={onPointerOnControls}
+            onChoosing={onChoosing}
+            caption={caption}
+            corner={[
+                {
+                    id: "open",
+                    action: "open",
+                    label: "Open this item",
+                    glyph: <OpenGlyph />,
+                    warms: itemId,
+                    disabled: !hasItem,
+                    onClick: onOpen,
+                },
+                ...(cast
+                    ? [
+                          {
+                              id: "cast",
+                              label: cast.label,
+                              glyph: <CastGlyph />,
+                              active: cast.active,
+                              disabled: !hasItem && !cast.active,
+                              onClick: cast.onCast,
+                          },
+                      ]
+                    : []),
+            ]}
+            fullscreen={{ on: isFullscreen, toggle: onToggleFullscreen }}
+            close={{ label: "Close the tasting", onClose }}
+            suggestion={suggestion && <StageSuggestion {...suggestion} />}
+            steps={{
+                previous: hasItem ? onPrevious : null,
+                next: hasItem ? onNext : null,
+            }}
+            play={{
+                state: held ? "paused" : "playing",
+                toggle: onTogglePlay,
+                disabled: !hasItem,
+            }}
+            jump={jump}
+            judge={
+                judge && (
+                    <RatingControl
+                        large
+                        rating={judge.rating}
+                        favorite={judge.favorite}
+                        onChange={judge.onOpinion}
+                        celebration={judge.celebration}
                     />
-                    <StageButton
-                        action="play"
-                        label={held ? "Play" : "Pause"}
-                        disabled={!hasItem}
-                        onClick={onTogglePlay}
-                    >
-                        {held ? <PlayGlyph /> : <PauseGlyph />}
-                    </StageButton>
-                    <SkipButton
-                        direction="forward"
-                        seconds={skip.forwardSeconds}
-                        choices={SKIP_CHOICES}
-                        onChoose={skip.onForwardSeconds}
-                        hotkey="l"
-                        size={TOUCH_TARGET}
-                        coarse={coarse}
-                        className={stage.button}
-                        disabled={!skip.possible}
-                        onSkip={() => skip.onSkip(skip.forwardSeconds * 1_000)}
-                    />
-                    <StageButton
-                        action="next"
-                        label="Next item"
-                        disabled={!hasItem}
-                        onClick={onNext}
-                    >
-                        <NextGlyph />
-                    </StageButton>
-
-                    <div className={stage.spring} />
-                    {!narrow && rating}
-                    {!narrow && <div className={stage.spring} />}
-
-                    <StageButton
-                        action="anotherMoment"
-                        label="Another moment"
-                        disabled={!judge?.canReroll}
-                        onClick={() => judge?.onReroll()}
-                    >
-                        <DieGlyph />
-                    </StageButton>
-
-                    {!compact && (
-                        <>
-                            <StageButton
-                                action="anyTag"
-                                label="Tag…"
-                                disabled={!hasItem}
-                                onClick={onTag}
-                            >
-                                <TagKindGlyph kind="tag" size={20} />
-                            </StageButton>
-                            <SpeedButton
-                                rate={speed?.rate ?? 1}
-                                onRate={(rate) => speed?.onRate(rate)}
-                                coarse={coarse}
-                                h={TOUCH_TARGET}
-                                miw={TOUCH_TARGET}
-                                className={stage.button}
-                                disabled={!speed}
-                                onChoosingChange={(open) => onMenu(open ? "speed" : null)}
-                            />
-                            <StageButton action="mute" label={muteLabel} onClick={onToggleMute}>
-                                {muteGlyph}
-                            </StageButton>
-                            <StageButton label="Show as a wall" onClick={onShowcase}>
-                                <ShowcaseGlyph />
-                            </StageButton>
-                        </>
-                    )}
-
-                    <Popover
-                        opened={menu === "settings"}
-                        onChange={(open) => onMenu(open ? "settings" : null)}
-                        position="top-end"
-                        withArrow
-                        shadow="md"
-                    >
-                        <Popover.Target>
-                            {/* The popover's anchor; the button inside carries the tooltip. */}
-                            <span>
-                                <StageButton
-                                    label={compact ? "More" : "How long each item is shown"}
-                                    active={menu === "settings"}
-                                    onClick={() => onMenu(menu === "settings" ? null : "settings")}
-                                >
-                                    {compact ? <MoreGlyph /> : <TimerGlyph />}
-                                </StageButton>
-                            </span>
-                        </Popover.Target>
-                        <Popover.Dropdown {...pointer}>
-                            <Stack gap="sm" maw="calc(100vw - 48px)">
-                                {compact && (
-                                    <>
-                                        <Button
-                                            variant="light"
-                                            h={TOUCH_TARGET}
-                                            leftSection={<TagKindGlyph kind="tag" size={20} />}
-                                            disabled={!hasItem}
-                                            onClick={onTag}
-                                        >
-                                            Tag…
-                                        </Button>
-                                        <Group gap="xs" grow>
-                                            <Button
-                                                variant="light"
-                                                h={TOUCH_TARGET}
-                                                leftSection={muteGlyph}
-                                                onClick={onToggleMute}
-                                            >
-                                                {muteLabel}
-                                            </Button>
-                                            <Button
-                                                variant="light"
-                                                h={TOUCH_TARGET}
-                                                leftSection={<ShowcaseGlyph />}
-                                                onClick={onShowcase}
-                                            >
-                                                Wall
-                                            </Button>
-                                        </Group>
-                                        {speed && (
-                                            <div>
-                                                <Text size="xs" c="dimmed" mb={4}>
-                                                    Speed
-                                                </Text>
-                                                <Group gap={4}>
-                                                    {SPEEDS.map((choice) => (
-                                                        <Button
-                                                            key={choice}
-                                                            variant={
-                                                                choice === speed.rate
-                                                                    ? "filled"
-                                                                    : "subtle"
-                                                            }
-                                                            color="brass"
-                                                            size="compact-sm"
-                                                            h={TOUCH_TARGET}
-                                                            miw={56}
-                                                            onClick={() => speed.onRate(choice)}
-                                                        >
-                                                            {choice}×
-                                                        </Button>
-                                                    ))}
-                                                </Group>
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                                {lengths}
-                            </Stack>
-                        </Popover.Dropdown>
-                    </Popover>
-                </div>
-            </StageBar>
-        </>
+                )
+            }
+            extras={[
+                {
+                    id: "moment",
+                    action: "anotherMoment",
+                    label: "Another moment",
+                    glyph: <DieGlyph />,
+                    disabled: !judge?.canReroll,
+                    onPhone: "row",
+                    onClick: () => judge?.onReroll(),
+                },
+                {
+                    id: "tag",
+                    action: "anyTag",
+                    label: "Tag…",
+                    glyph: <TagKindGlyph kind="tag" size={20} />,
+                    disabled: !hasItem,
+                    onClick: onTag,
+                },
+                {
+                    id: "wall",
+                    label: "Show as a wall",
+                    glyph: <ShowcaseGlyph />,
+                    onClick: onShowcase,
+                },
+            ]}
+            speed={{
+                rate: speed?.rate ?? 1,
+                onRate: (rate) => speed?.onRate(rate),
+                disabled: !speed,
+            }}
+            sound={{ muted, toggle: onToggleMute }}
+            settings={{
+                label: "How long each item is shown",
+                glyph: <TimerGlyph />,
+                panel: (
+                    <Stack gap="sm">
+                        <LengthChoice
+                            label="Video clips"
+                            value={clipSeconds}
+                            onChange={onClipSeconds}
+                        />
+                        <LengthChoice
+                            label="Photos"
+                            value={photoSeconds}
+                            onChange={onPhotoSeconds}
+                        />
+                    </Stack>
+                ),
+            }}
+        />
     );
 };

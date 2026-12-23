@@ -1,11 +1,9 @@
 "use client";
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
     ActionIcon,
-    Anchor,
     AspectRatio,
     Box,
     Button,
@@ -14,7 +12,6 @@ import {
     Loader,
     Kbd,
     Menu,
-    SegmentedControl,
     SimpleGrid,
     Stack,
     Text,
@@ -32,16 +29,28 @@ import { WhoIsThis } from "@/components/faces/WhoIsThis";
 import { MediaNote } from "@/components/media/MediaNote";
 import { PlaybackMenu } from "@/components/media/PlaybackMenu";
 import { FrameStrip } from "@/components/media/FrameStrip";
-import { ViewerKeyTip } from "@/components/KeyTip";
-import { LookAlikeGlyph, NeighbourhoodGlyph, TrashGlyph } from "@/components/media/Glyph";
+import {
+    CheckGlyph,
+    ClosestFrameGlyph,
+    LookAlikeGlyph,
+    MoreGlyph,
+    NeighbourhoodGlyph,
+    SomebodyGlyph,
+    TrashGlyph,
+} from "@/components/media/Glyph";
+import { DwellChoice } from "@/components/media/DwellChoice";
+import { ItemMenu } from "@/components/media/ItemMenu";
+import { HeaderPlace } from "@/components/shell/HeaderPlace";
+import { StageFrame } from "@/components/stage/StageFrame";
+import { StageTitle } from "@/components/stage/StageTitle";
+import { useClosestFrame } from "@/lib/useClosestFrame";
 import { SectionLabel } from "@/components/media/SectionLabel";
-import { isGrand, StageFlash } from "@/components/media/StageFlash";
+import { isGrand } from "@/components/media/StageFlash";
 import { ClipBar } from "@/components/media/ClipBar";
 import { ClipStrip } from "@/components/media/ClipStrip";
 import { StageAsk } from "@/components/stage/StageAsk";
 import { captionNames } from "@/components/stage/StageCaption";
 import { AddToPlaylist } from "@/components/playlist/AddToPlaylist";
-import { ClosestFrameButton } from "@/components/media/ClosestFrameButton";
 import { Neighbourhood, type NeighbourhoodCentre } from "@/components/media/Neighbourhood";
 import { useCreateClip } from "@/lib/api/reels";
 import { useCaptureFrame } from "@/lib/api/frames";
@@ -89,25 +98,16 @@ import { castBlocked } from "@/lib/cast/castBlocked";
 import { useCast } from "@/lib/cast/CastProvider";
 import { useCastItem } from "@/lib/cast/useCastItem";
 import { parseAtParam, resumeTarget, visitPosition } from "@/lib/resumePoint";
-import { popupShowing } from "@/lib/popupShowing";
-import { isTypingTarget } from "@/lib/typingTarget";
-import {
-    actionKeys,
-    fieldForPress,
-    keyPress,
-    stageAction,
-    type ViewerField,
-} from "@/lib/viewerKeys";
-import { useSpillLight } from "@/lib/useSpillLight";
+import { actionKeys, type ViewerField } from "@/lib/viewerKeys";
 import { useWarmIntent } from "@/lib/warmMonitor";
 import { useStageFlash } from "@/lib/stage/useStageFlash";
+import { leavesPage, useStageKeys } from "@/lib/stage/useStageKeys";
 import { useStageOpinion } from "@/lib/stage/useStageOpinion";
-import { useStudyRoom } from "@/lib/useStudyRoom";
 import { getActiveDomain, roomRuns } from "@/lib/activeDomain";
 import { useAtEnd, usePlaybackPref, useDwellSeconds } from "@/lib/playbackPrefs";
 import { useFitsFollowsScreen } from "@/lib/privateScreening";
-import { DWELL_CHOICES, dwellMs, snapDwellSeconds, stageMode, stillSource } from "@/lib/stageDwell";
-import { ratingFromNumpad, ratingWhilePending } from "@/lib/api/userMedia";
+import { dwellMs, stageMode, stillSource } from "@/lib/stageDwell";
+import { ratingFromNumpad, ratingWhilePending, useUserMedia } from "@/lib/api/userMedia";
 import { useReviewPasses, useSetReviewMark } from "@/lib/api/reviewPasses";
 import { NameReviewPass } from "@/components/media/NameReviewPass";
 import { ReviewControl } from "@/components/media/ReviewControl";
@@ -231,21 +231,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         }
     }, [reviewAsked, reviewPass, router]);
 
-    /**
-     * The room, and its light (§14).
-     *
-     * The library is the cellar; this is the study next door. The shell dims around the
-     * player for as long as an item is open, and the glow the frame throws is sampled from
-     * the picture rather than fixed — so the walls take the colour of whatever is on screen.
-     *
-     * Both are enhancements over a page that already looked right: the room is one attribute
-     * driving tokens, and the light falls back to the amber that is written in the CSS.
-     */
-    useStudyRoom();
-
     const stageRef = useRef<HTMLDivElement>(null);
-
-    useSpillLight(stageRef);
 
     /**
      * The playhead, read only when the capture button is pressed (§13).
@@ -582,7 +568,10 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
      */
     const flashControl = useStageFlash(id);
     const { flash, show: showFlash } = flashControl;
-    const { setOpinion, pending: pendingOpinion } = useStageOpinion(id, flashControl);
+    const saveOpinion = useUserMedia(id);
+    const setOpinion = useStageOpinion(saveOpinion, flashControl);
+    /** What was just asked for, shown until it is stored. */
+    const pendingOpinion = saveOpinion.isPending ? saveOpinion.variables : undefined;
 
     /**
      * The next item, fetched while you are still watching this one (§8b).
@@ -846,188 +835,49 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     }, [id, returnTo, router]);
 
     /**
-     * n and p, not the arrow keys.
+     * The page's keys (§14 "Hotkeys"): the ones about the item and its set, where the stage has the
+     * ones about playing it. `n` and `p` walk the set because the arrows seek.
      *
-     * The player already owns ArrowLeft/ArrowRight for seeking and j/k/l for the transport,
-     * and taking those would make the most obvious keys do the wrong thing inside a video.
-     * n/p are free, and are what a set of items answers to elsewhere.
-     *
-     * The same guard the player uses, for the same reason: typing "next" into the search box
-     * must not walk the library.
+     * Off while anything over the page has the keyboard. The confirmation's Enter and Escape are
+     * its own, and `n` must not walk the set out from under a dialog about this item, or a search
+     * being compared.
      */
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            // See `isTypingTarget`: typing steps on the hotkeys, but a radio, a checkbox or a
-            // slider does not — and the stars are radios, which is how the numpad that rates
-            // stopped working the moment anybody rated with the mouse.
-            if (isTypingTarget(event.target)) {
-                return;
-            }
-            if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-            // The confirmation's keys are its own: Enter confirms, Escape cancels, and n must
-            // not walk the set out from under a dialog about this item. "Who is this?" likewise:
-            // a search being compared is not to be thrown away by a stray n.
-            if (trashOpen || whoIsThisOpen || helpOpen || namingPass || needsPass) return;
-
-            // The whole map, from the one table the keys are checked against (§14 "Hotkeys").
-            if (event.key === "?" && !overlayOpen) {
-                event.preventDefault();
-                openHelp();
-                return;
-            }
-
+    useStageKeys(
+        "viewer",
+        {
+            help: openHelp,
+            next: () => go(sequence.nextId),
+            previous: () => go(sequence.previousId),
+            anyTag: () => openQuickTag("any"),
             /**
-             * Straight into a field: w who, o origin, t tag (Shift for the private box), r
-             * remark -- by what the field is, not the room's word for it, so Players and People
-             * are both w. Not on a repeat, which would type the letter into the box it opened.
-             *
-             * In full screen, where the boxes under the stage are not drawn, a tag's key opens
-             * its box over the picture instead of leaving (`QuickTag`) -- and while casting, when
-             * every frame of the film stands between here and those boxes (§11). `e` opens the
-             * box for any kind, anywhere.
+             * One layer a press (§14 "Hotkeys"): a marked clip is dropped first -- the clip bar's
+             * Clear, from the keyboard -- and only with nothing left does Escape leave the page.
+             * A field has already had its own, being typed in.
              */
-            const press = keyPress(event);
-            const field = fieldForPress(press);
+            close: (press, event) => {
+                if (selection === null) return leavesPage(backOut)(press, event);
 
-            if (field && !overlayOpen) {
-                event.preventDefault();
-                if (event.repeat) return;
-                if (field !== "note" && (document.fullscreenElement || castingRef.current)) {
-                    openQuickTag(field);
-                } else jumpToField(field);
-                return;
-            }
-
-            if (stageAction("viewer", press) === "anyTag" && !overlayOpen) {
-                event.preventDefault();
-                if (!event.repeat) openQuickTag("any");
-                return;
-            }
-
-            /**
-             * Escape drops a marked clip -- the clip bar's Clear, from the keyboard. Reached
-             * only with no field focused: in the clip's tag box Escape first clears what was
-             * typed, then leaves the box, so dropping the span is always one more press, and
-             * never the press that was meant to leave a field.
-             */
-            if (event.key === "Escape" && selection !== null && !overlayOpen) {
-                event.preventDefault();
                 setSelection(null);
-                return;
-            }
+            },
+            reviewMode: toggleReviewMode,
+            // d for done (§14d): in review mode only, and nothing at all outside it.
+            review: () => {
+                if (!reviewingRef.current) return false;
 
-            /**
-             * And with nothing left to leave, Escape leaves the viewer (§14 "Hotkeys"): out of a
-             * field, then the clip, then the page, one layer a press. Not from full screen, where
-             * the browser takes the press to leave it; not while a menu, a list of suggestions or
-             * the Details drawer is showing, which the press is closing; not on a repeat, which would
-             * carry a held key on past the layer it was meant to stop at.
-             */
-            if (
-                event.key === "Escape" &&
-                !overlayOpen &&
-                !event.defaultPrevented &&
-                !document.fullscreenElement &&
-                !popupShowing()
-            ) {
-                event.preventDefault();
-                if (!event.repeat) backOut();
-                return;
-            }
+                reviewAndNext();
+            },
+            // Here rather than in the player: a rating is a fact about the item, so it works on a
+            // photograph. A rating already given is kept (`ratingFromNumpad`).
+            rate: (press) => setOpinion({ rating: ratingFromNumpad(Number(press.slice(-1))) }),
+            favourite: () => setOpinion({ favorite: !favoriteRef.current }),
+            // Where the set keeps one (§14c "A bookmark").
+            bookmark: () => {
+                if (!bookmarkToggle.current) return false;
 
-            if (event.key === "n") {
-                event.preventDefault();
-                go(sequence.nextId);
-                return;
-            }
-
-            if (event.key === "p") {
-                event.preventDefault();
-                go(sequence.previousId);
-                return;
-            }
-
-            // Shift+D: review mode on or off (§14d).
-            // By the physical key with Shift, as well as by "D": what Shift+D produces depends on the
-            // layout and on Caps Lock, and some synthetic keyboards send "d" with Shift held.
-            const shiftD = event.key === "D" || (event.code === "KeyD" && event.shiftKey);
-
-            if (shiftD && !overlayOpen) {
-                event.preventDefault();
-                if (!event.repeat) toggleReviewMode();
-                return;
-            }
-
-            // d for done: reviewed for the pass, then the next one (§14d) -- in review mode
-            // only, and nothing at all outside it. Not on a repeat -- a held key would sweep a
-            // run of items into "reviewed" that nobody looked at.
-            if (event.key === "d" && !event.shiftKey && !overlayOpen && reviewingRef.current) {
-                event.preventDefault();
-                if (!event.repeat) reviewAndNext();
-                return;
-            }
-
-            /**
-             * The numpad rates; the row above the letters seeks (§14b).
-             *
-             * Matched on `code`, because the two produce the same `key` and the player binds
-             * the digits to percentage jumps. Without that distinction one keystroke would
-             * both rate the item and move the playhead.
-             *
-             * Here rather than in the player, because a rating is a fact about the item and
-             * not about playback — so it works on a photograph, which has no player at all.
-             *
-             * 1–5 set the rating and 0 clears it. Pressing the rating you already gave keeps
-             * it -- unlike clicking the star -- because a press to confirm, made without the
-             * stars in sight, used to clear it unnoticed (`ratingFromNumpad`).
-             */
-            const numpad = /^Numpad([0-5])$/.exec(event.code);
-
-            if (numpad && !overlayOpen) {
-                event.preventDefault();
-                setOpinion({
-                    rating: ratingFromNumpad(Number(numpad[1])),
-                });
-                return;
-            }
-
-            /**
-             * h for heart. The numpad was the natural neighbour for it and is full: numpad
-             * `+` produces the same `key` as the main one, which the player reads as faster.
-             * Here with the rating for the same reason -- it is about the item, not the
-             * playback, so a photograph answers to it too.
-             */
-            /** b for bookmark (§14c "A bookmark"), where the set keeps one. */
-            if (event.key === "b" && !overlayOpen && bookmarkToggle.current) {
-                event.preventDefault();
-
-                if (!event.repeat) bookmarkToggle.current();
-
-                return;
-            }
-
-            if (event.key === "h" && !overlayOpen) {
-                event.preventDefault();
-                setOpinion({ favorite: !favoriteRef.current });
-                return;
-            }
-
-            /**
-             * Delete to trash it, then Enter to confirm (§14b).
-             *
-             * Backspace as well, because a Mac laptop's "delete" key sends it and there is no
-             * forward Delete to press instead. Neither is a transport key, and neither
-             * navigates in any browser this runs in.
-             *
-             * A held key repeats, and a repeat must not be the thing that answers the
-             * confirmation it opened -- so only the first press counts.
-             */
-            if ((event.key === "Delete" || event.key === "Backspace") && !overlayOpen) {
-                event.preventDefault();
-
-                if (event.repeat) return;
-
+                bookmarkToggle.current();
+            },
+            // Then Enter to confirm (§14b).
+            trash: () => {
                 if (trashRef.current === "allowed") {
                     trashDialog.open();
                 } else if (trashRef.current === "readOnly") {
@@ -1037,33 +887,24 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         text: "This library is read-only.",
                     });
                 }
+            },
+        },
+        !overlayOpen && !trashOpen && !helpOpen && !namingPass && !needsPass,
+        /**
+         * Straight into a field: w who, o origin, t tag (Shift for the private box), r remark --
+         * by what the field is, not the room's word for it. In full screen, where the boxes under
+         * the stage are not drawn, a tag's key opens its box over the picture instead of leaving
+         * (`QuickTag`) -- and while casting, when every frame of the film stands between here and
+         * those boxes (§11).
+         */
+        (field) => {
+            if (field !== "note" && (document.fullscreenElement || castingRef.current)) {
+                openQuickTag(field);
+            } else {
+                jumpToField(field);
             }
-        };
-
-        document.addEventListener("keydown", onKeyDown);
-
-        return () => document.removeEventListener("keydown", onKeyDown);
-    }, [
-        go,
-        backOut,
-        overlayOpen,
-        whoIsThisOpen,
-        trashOpen,
-        trashDialog,
-        helpOpen,
-        namingPass,
-        needsPass,
-        openHelp,
-        jumpToField,
-        openQuickTag,
-        setOpinion,
-        showFlash,
-        reviewAndNext,
-        toggleReviewMode,
-        selection,
-        sequence.nextId,
-        sequence.previousId,
-    ]);
+        }
+    );
 
     /**
      * Casting this item to a TV, and following the TV when its queue moves on (§11).
@@ -1093,6 +934,99 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     /** The Frames section, folded while casting until it is asked for. */
     const [framesOpen, setFramesOpen] = useState(false);
 
+    /** Opens "Who is this?" (§5f), whose own dialog is under the Find menu's reach. */
+    const whoIsThisRef = useRef<(() => void) | null>(null);
+
+    /**
+     * "Closest frame" (§5e "The jump and the neighbourhood"): on to the best match, keeping the
+     * set you came from. The item jumped to is not in it, so it stands just after the item the
+     * jumps started from -- Previous goes back there, Next carries on with the set. Replaced, as
+     * stepping is, so the back link still means the grid.
+     */
+    const jumpTo = (target: NonNullable<ClosestFrame["match"]>) => {
+        const from = carried?.itemId === id && carried.afterId !== null ? carried.afterId : id;
+
+        if (returnTo) {
+            rememberDetour(returnTo, target.id, from);
+            setCarried({ itemId: target.id, afterId: from });
+        }
+
+        router.replace(withReview(itemHref(target.id, target.atMs), reviewCarryRef.current));
+    };
+    const closest = useClosestFrame({
+        mediaId: id,
+        positionRef,
+        onJump: jumpTo,
+        onNothing: (text) => showFlash({ state: "failed", subject: "refused", text }),
+    });
+
+    /**
+     * The way back, where you are in the set, and how the page plays (§14b "The viewer's layout"):
+     * in the header, so the picture is the first thing on the page.
+     *
+     * Back to *where you were*, not to the front door: opening an item is a detour from one page
+     * of one filter, scrolled to one place, and `backOut` restores all three. An item opened from
+     * a shared link has nothing to restore, and Home is the honest destination.
+     *
+     * The position is hidden rather than approximated while the count is in flight, and there is
+     * none without a set (§20).
+     */
+    const headerPlace = (
+        <HeaderPlace
+            back={
+                returnTo
+                    ? {
+                          label: returnLabel(returnTo),
+                          href: returnTo,
+                          onBack: backOut,
+                          returning: true,
+                      }
+                    : { label: "Home", href: "/", returning: false }
+            }
+            position={
+                sequence.position === null
+                    ? null
+                    : `${sequence.position.toLocaleString()}${
+                          sequence.total === null ? "" : ` of ${sequence.total.toLocaleString()}`
+                      }`
+            }
+        >
+            <ViewerBookmark
+                returnTo={returnTo}
+                mediaId={id}
+                narrow={narrow}
+                toggleRef={bookmarkToggle}
+            />
+
+            {/* One menu, rather than a row of switches: they are set once and left, and every one
+                is always present, so none of them moves between a film and a picture. */}
+            <PlaybackMenu
+                narrow={narrow}
+                playOnOpen={{ checked: autoplayOnOpen, onChange: setAutoplayOnOpen }}
+                atEnd={{
+                    value: atEnd,
+                    onChange: setAtEnd,
+                    description:
+                        atEnd === "next"
+                            ? "The next film plays when this one ends; a picture moves on after its hold"
+                            : atEnd === "repeat"
+                              ? "A film starts again from the beginning"
+                              : "Playing stops at the end",
+                }}
+            >
+                {/* Only where it can apply -- see `dwellApplies`. Present and disabled while the
+                    show is off, so the number is discoverable before it is needed. */}
+                {dwellApplies && (
+                    <DwellChoice
+                        value={dwellSeconds}
+                        onChange={setDwellSeconds}
+                        disabled={!autoplayNext}
+                    />
+                )}
+            </PlaybackMenu>
+        </HeaderPlace>
+    );
+
     /**
      * The item's picture at once, while its details are still on their way (§14, "Waiting").
      *
@@ -1105,24 +1039,22 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     if (isLoading) {
         const picture = openingPicture(id);
 
-        return picture ? (
+        return (
             <Stack gap="lg">
-                {/* Where the row with the way back and the way through the set will be, so the
-                    stage does not jump when it arrives. */}
-                <Box h={narrow ? 36 : 26} />
-                <Box className={classes.stage}>
-                    <Box className={classes.frame} data-morph-stage data-opening>
+                {picture ? (
+                    <StageFrame opening>
                         <AspectRatio ratio={16 / 9} className={classes.standIn}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={picture} alt="" className={classes.standInPicture} />
                         </AspectRatio>
-                    </Box>
-                </Box>
+                    </StageFrame>
+                ) : (
+                    <Center h={320}>
+                        <Loader color="brass" />
+                    </Center>
+                )}
+                {headerPlace}
             </Stack>
-        ) : (
-            <Center h={320}>
-                <Loader color="brass" />
-            </Center>
         );
     }
 
@@ -1137,9 +1069,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         return (
             <Stack gap="md" align="flex-start">
                 <LoadFailed error={error} what="this item" onRetry={() => void refetchItem()} />
-                <Anchor component={Link} href="/" size="sm">
-                    Back to the library
-                </Anchor>
+                {headerPlace}
             </Stack>
         );
     }
@@ -1243,23 +1173,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             }).toString()}`
         );
 
-    /**
-     * "Closest frame" (§5e "The jump and the neighbourhood"): on to the best match, keeping the
-     * set you came from. The item jumped to is not in it, so it stands just after the item the
-     * jumps started from -- Previous goes back there, Next carries on with the set. Replaced, as
-     * stepping is, so the back link still means the grid.
-     */
-    const jumpTo = (target: NonNullable<ClosestFrame["match"]>) => {
-        const from = carried?.itemId === id && carried.afterId !== null ? carried.afterId : id;
-
-        if (returnTo) {
-            rememberDetour(returnTo, target.id, from);
-            setCarried({ itemId: target.id, afterId: from });
-        }
-
-        router.replace(withReview(itemHref(target.id, target.atMs), reviewCarryRef.current));
-    };
-
     /** The neighbourhood (§5e), around the moment on screen, over the film paused. */
     const openNeighbourhood = () => {
         const element = elementRef.current;
@@ -1289,122 +1202,13 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         }
     };
 
+    /** Whether the Find menu offers "Who is this?" (§5f). */
+    const asksWho =
+        hasScope("admin") && roomRuns("faces") && (data.kind === "image" || mode === "player");
+
     return (
         <Stack gap="lg">
-            {/* The way back to *where you were*, not to the front door.
-
-                Opening an item is a detour from a particular page of a particular filter,
-                scrolled to a particular place. A link to `/` throws all three away. When this
-                tab arrived here from a library view, `history.back()` restores every one of
-                them for free; when it did not -- a shared link, a new tab -- there is nothing
-                to restore and the room is the honest destination.
-
-                Shrink-wrapped: as a direct child of a Stack it stretched the full content
-                width, making the empty strip above the player a link out of the item. */}
-            <Group justify="space-between" align="center" wrap="nowrap" gap="sm">
-                {returnTo ? (
-                    <Anchor
-                        component="button"
-                        type="button"
-                        size="xs"
-                        c="dimmed"
-                        underline="never"
-                        w="fit-content"
-                        // The stage shrinks back into the tile it came from, when that tile
-                        // is on the page we return to (§14, "Motion").
-                        onClick={backOut}
-                    >
-                        ← Back to {returnLabel(returnTo)}
-                    </Anchor>
-                ) : (
-                    <Anchor
-                        component={Link}
-                        href="/"
-                        size="xs"
-                        c="dimmed"
-                        underline="never"
-                        w="fit-content"
-                    >
-                        ← Home
-                    </Anchor>
-                )}
-
-                {/* Where you are in the set (§14b). The way through it is in the stage's own
-                    bar, at its two ends -- see `steps`.
-
-                    Present only when there is a set: an item opened from a shared link or a
-                    new tab has no filtered library behind it, and inventing one -- "the whole
-                    library" -- would be a different set from the one anybody was looking at.
-
-                    The position is hidden rather than approximated while the count is in
-                    flight, and skipped entirely for a shuffled set, where the permutation
-                    decides how many pages exist rather than the row count (§20). */}
-                <Group gap="xs" wrap="nowrap">
-                    {sequence.position !== null && (
-                        <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                            {sequence.position.toLocaleString()}
-                            {sequence.total !== null && ` of ${sequence.total.toLocaleString()}`}
-                        </Text>
-                    )}
-
-                    <ViewerBookmark
-                        returnTo={returnTo}
-                        mediaId={id}
-                        narrow={narrow}
-                        toggleRef={bookmarkToggle}
-                    />
-
-                    {/* How this page behaves when you arrive and when the item ends (§14b).
-
-                        One menu beside the way through the set, rather than a row of switches
-                        between the title and the item's own content. They are set once and left,
-                        and a row of them got the same weight as the frames and clips below --
-                        while "Play on open" came and went with the stage, sliding "Autoplay
-                        next" sideways on every change between a film and a picture. In here
-                        every one is always present, so none of them moves or vanishes.
-
-                        Still not a settings page, for the reason they never were: each belongs
-                        to this device rather than the account, and burying them would make them
-                        harder to turn off than they were to turn on. */}
-                    <PlaybackMenu
-                        narrow={narrow}
-                        playOnOpen={{ checked: autoplayOnOpen, onChange: setAutoplayOnOpen }}
-                        atEnd={{
-                            value: atEnd,
-                            onChange: setAtEnd,
-                            description:
-                                atEnd === "next"
-                                    ? "The next film plays when this one ends; a picture moves on after its hold"
-                                    : atEnd === "repeat"
-                                      ? "A film starts again from the beginning"
-                                      : "Playing stops at the end",
-                        }}
-                    >
-                        {/* Only where it can apply -- see `dwellApplies`. Four values
-                        rather than a number field: one tap, and no representable
-                        value that could turn the show into a stroboscope. Present
-                        and disabled while the show is off, so the number is
-                        discoverable before it is needed. */}
-
-                        {dwellApplies && (
-                            <Stack gap={4}>
-                                <Text size="sm">Hold each picture</Text>
-                                <SegmentedControl
-                                    color="brass"
-                                    fullWidth
-                                    disabled={!autoplayNext}
-                                    value={String(dwellSeconds)}
-                                    onChange={(value) => setDwellSeconds(snapDwellSeconds(value))}
-                                    data={DWELL_CHOICES.map((seconds) => ({
-                                        value: String(seconds),
-                                        label: `${seconds}s`,
-                                    }))}
-                                />
-                            </Stack>
-                        )}
-                    </PlaybackMenu>
-                </Group>
-            </Group>
+            {headerPlace}
 
             {/* Above the player, not below it: the explanation has to arrive before the
                 viewer has decided the app is broken. Only once this browser has refused the
@@ -1417,167 +1221,155 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                 />
             )}
 
-            <Box className={classes.stage} ref={stageRef}>
-                {/* The morph's other end: a tile's frame grows into this box (§14, "Motion"). */}
-                <Box className={classes.frame} data-morph-stage>
-                    {mode === "player" ? (
-                        <VideoPlayer
-                            warmSource="viewer"
-                            mediaId={data.id}
-                            durationMs={data.durationMs}
-                            startAtMs={startAtMs}
-                            // Where the room looks first, only in review mode: watching opens
-                            // at the start, so whole recordings can still be queued (§21).
-                            roomStartMs={
-                                reviewing
-                                    ? reviewStartMs(
-                                          getActiveDomain(),
-                                          data.durationMs,
-                                          data.firstFaceMs
-                                      )
-                                    : null
-                            }
-                            spriteVttUrl={data.spriteVttUrl}
-                            poster={data.coverUrl}
-                            autoPlay={autoplayOnOpen}
-                            // Kept current so the capture button can read the playhead
-                            // without this page re-rendering four times a second (§13).
-                            positionRef={positionRef}
-                            elementRef={elementRef}
-                            preloadMediaId={warmableVideo}
-                            /*
-                             * Warm the part that will actually be played (§8b).
-                             *
-                             * Usually the beginning, but not for an item left part way earlier in
-                             * this visit: the player seeks there on arrival, `preload="auto"`
-                             * buffers from the element's own `currentTime`, and a warm of the
-                             * opening would stall at 4:32 exactly as if it had never been warmed.
-                             */
-                            preloadStartMs={
-                                nextDetail.data
-                                    ? (resumeTarget(
-                                          visitPosition(nextDetail.data.id),
-                                          nextDetail.data.durationMs
-                                      ) ??
-                                      // Where the next one will open in review mode, or the
-                                      // warm buffers a beginning nobody is shown (§21).
-                                      (reviewing
-                                          ? reviewStartMs(
-                                                getActiveDomain(),
-                                                nextDetail.data.durationMs,
-                                                nextDetail.data.firstFaceMs
-                                            )
-                                          : null))
-                                    : null
-                            }
-                            span={preview}
-                            onSpanEnded={() => setPreview(null)}
-                            clipMarks={data.clips}
-                            selection={selection}
-                            onMarkIn={(atMs) =>
-                                setSelection((current) => ({
-                                    startMs: atMs,
-                                    // Keeps an out point already past the new in point, so
-                                    // nudging the start of a marked span does not clear the end.
-                                    endMs:
-                                        current?.endMs !== null &&
-                                        current?.endMs !== undefined &&
-                                        current.endMs > atMs
-                                            ? current.endMs
-                                            : null,
-                                }))
-                            }
-                            onMarkOut={(atMs) =>
-                                setSelection((current) =>
-                                    current && atMs > current.startMs
-                                        ? { ...current, endMs: atMs }
-                                        : current
-                                )
-                            }
-                            // The control and the key live with the picture; what to do
-                            // with the frame is the page's business (§13).
-                            onCapture={
-                                data.kind === "video" ? (atMs) => capture.mutate(atMs) : undefined
-                            }
-                            capturing={capture.isPending}
-                            captureFailed={capture.isError}
-                            // Released while the enlarged view is open, or its arrows would
-                            // move between frames and seek the video at the same time -- and
-                            // while the trash confirmation is, whose buttons take space.
-                            hotkeys={!overlayOpen && !trashOpen && !helpOpen}
-                            seekRef={seekRef}
-                            // Rolling onward is a separate consent from playing what you
-                            // opened, so it is a separate switch and is off by default.
-                            onEnded={
-                                rollOn && !repeat && sequence.nextId
-                                    ? () => go(sequence.nextId)
-                                    : undefined
-                            }
-                            repeat={repeat}
-                            // A file that claimed it could play and then could not. The stage
-                            // shows its cover instead of nothing, and the show moves on (§8b).
-                            onUnplayable={() => setPlayerFailed(true)}
-                            steps={steps}
-                            menuItems={stageMenu}
-                            judge={stageJudge}
-                            suggestion={stageAsk}
-                            onClose={closeStage}
-                            cast={castControl}
-                            castItem={
-                                <CastItemRow
-                                    title={data.title}
-                                    judge={stageJudge}
-                                    performers={data.tags.filter(
-                                        (tag) => tag.kind === "performer" && !tag.private
-                                    )}
-                                    onTag={() => openQuickTag("any")}
-                                />
-                            }
-                            captureMarks={captureMarks}
-                            caption={{
-                                title: data.title,
-                                ...captionNames(data.tags),
-                            }}
-                        />
-                    ) : (
-                        <StillStage
-                            mediaId={data.id}
-                            src={stillSource(data)}
-                            alt={data.title}
-                            preloadMediaId={sequence.nextId}
-                            preloadSrc={warmableStill}
-                            // Held while "Who is this?" asks about it, as the film is paused.
-                            dwellMs={whoIsThisOpen || quickField !== null ? null : hold}
-                            onDwellEnded={onDwellEnded}
-                            dwellSeconds={dwellSeconds}
-                            onDwellSeconds={setDwellSeconds}
-                            // Released while the enlarged frame view or the trash confirmation
-                            // is open, so nothing fights this stage for the same keystroke.
-                            hotkeys={!overlayOpen && !trashOpen && !helpOpen}
-                            steps={steps}
-                            menuItems={stageMenu}
-                            judge={stageJudge}
-                            suggestion={stageAsk}
-                            onClose={closeStage}
-                            caption={{
-                                title: data.title,
-                                ...captionNames(data.tags),
-                            }}
-                        />
-                    )}
-                </Box>
+            <StageFrame ref={stageRef} flash={flash}>
+                {mode === "player" ? (
+                    <VideoPlayer
+                        warmSource="viewer"
+                        mediaId={data.id}
+                        durationMs={data.durationMs}
+                        startAtMs={startAtMs}
+                        // Where the room looks first, only in review mode: watching opens
+                        // at the start, so whole recordings can still be queued (§21).
+                        roomStartMs={
+                            reviewing
+                                ? reviewStartMs(
+                                      getActiveDomain(),
+                                      data.durationMs,
+                                      data.firstFaceMs
+                                  )
+                                : null
+                        }
+                        spriteVttUrl={data.spriteVttUrl}
+                        poster={data.coverUrl}
+                        autoPlay={autoplayOnOpen}
+                        // Kept current so the capture button can read the playhead
+                        // without this page re-rendering four times a second (§13).
+                        positionRef={positionRef}
+                        elementRef={elementRef}
+                        preloadMediaId={warmableVideo}
+                        /*
+                         * Warm the part that will actually be played (§8b).
+                         *
+                         * Usually the beginning, but not for an item left part way earlier in
+                         * this visit: the player seeks there on arrival, `preload="auto"`
+                         * buffers from the element's own `currentTime`, and a warm of the
+                         * opening would stall at 4:32 exactly as if it had never been warmed.
+                         */
+                        preloadStartMs={
+                            nextDetail.data
+                                ? (resumeTarget(
+                                      visitPosition(nextDetail.data.id),
+                                      nextDetail.data.durationMs
+                                  ) ??
+                                  // Where the next one will open in review mode, or the
+                                  // warm buffers a beginning nobody is shown (§21).
+                                  (reviewing
+                                      ? reviewStartMs(
+                                            getActiveDomain(),
+                                            nextDetail.data.durationMs,
+                                            nextDetail.data.firstFaceMs
+                                        )
+                                      : null))
+                                : null
+                        }
+                        span={preview}
+                        onSpanEnded={() => setPreview(null)}
+                        clipMarks={data.clips}
+                        selection={selection}
+                        onMarkIn={(atMs) =>
+                            setSelection((current) => ({
+                                startMs: atMs,
+                                // Keeps an out point already past the new in point, so
+                                // nudging the start of a marked span does not clear the end.
+                                endMs:
+                                    current?.endMs !== null &&
+                                    current?.endMs !== undefined &&
+                                    current.endMs > atMs
+                                        ? current.endMs
+                                        : null,
+                            }))
+                        }
+                        onMarkOut={(atMs) =>
+                            setSelection((current) =>
+                                current && atMs > current.startMs
+                                    ? { ...current, endMs: atMs }
+                                    : current
+                            )
+                        }
+                        // The control and the key live with the picture; what to do
+                        // with the frame is the page's business (§13).
+                        onCapture={
+                            data.kind === "video" ? (atMs) => capture.mutate(atMs) : undefined
+                        }
+                        capturing={capture.isPending}
+                        captureFailed={capture.isError}
+                        // Released while the enlarged view is open, or its arrows would
+                        // move between frames and seek the video at the same time -- and
+                        // while the trash confirmation is, whose buttons take space.
+                        hotkeys={!overlayOpen && !trashOpen && !helpOpen}
+                        seekRef={seekRef}
+                        // Rolling onward is a separate consent from playing what you
+                        // opened, so it is a separate switch and is off by default.
+                        onEnded={
+                            rollOn && !repeat && sequence.nextId
+                                ? () => go(sequence.nextId)
+                                : undefined
+                        }
+                        repeat={repeat}
+                        // A file that claimed it could play and then could not. The stage
+                        // shows its cover instead of nothing, and the show moves on (§8b).
+                        onUnplayable={() => setPlayerFailed(true)}
+                        steps={steps}
+                        menuItems={stageMenu}
+                        judge={stageJudge}
+                        suggestion={stageAsk}
+                        onClose={closeStage}
+                        cast={castControl}
+                        castItem={
+                            <CastItemRow
+                                title={data.title}
+                                judge={stageJudge}
+                                performers={data.tags.filter(
+                                    (tag) => tag.kind === "performer" && !tag.private
+                                )}
+                                onTag={() => openQuickTag("any")}
+                            />
+                        }
+                        captureMarks={captureMarks}
+                        caption={{
+                            title: data.title,
+                            ...captionNames(data.tags),
+                        }}
+                    />
+                ) : (
+                    <StillStage
+                        mediaId={data.id}
+                        src={stillSource(data)}
+                        alt={data.title}
+                        preloadMediaId={sequence.nextId}
+                        preloadSrc={warmableStill}
+                        // Held while "Who is this?" asks about it, as the film is paused.
+                        dwellMs={whoIsThisOpen || quickField !== null ? null : hold}
+                        onDwellEnded={onDwellEnded}
+                        dwellSeconds={dwellSeconds}
+                        onDwellSeconds={setDwellSeconds}
+                        // Released while the enlarged frame view or the trash confirmation
+                        // is open, so nothing fights this stage for the same keystroke.
+                        hotkeys={!overlayOpen && !trashOpen && !helpOpen}
+                        steps={steps}
+                        menuItems={stageMenu}
+                        judge={stageJudge}
+                        suggestion={stageAsk}
+                        onClose={closeStage}
+                        caption={{
+                            title: data.title,
+                            ...captionNames(data.tags),
+                        }}
+                    />
+                )}
+            </StageFrame>
 
-                <StageFlash message={flash} />
-            </Box>
-
-            {/* Title on its own line below `sm`. Anything "beside" a heading at 412px is
-                underneath it anyway, and wrapping deliberately beats wrapping by accident. */}
-            <Group justify="space-between" align="center" wrap="wrap" gap="md">
-                {/* Clamped to two lines by the stylesheet; the whole name is the tooltip. */}
-                <h1 className={classes.title} title={data.title}>
-                    {data.title}
-                </h1>
-
+            <StageTitle title={data.title}>
                 {/* One height for every action on the row. On a phone it becomes two rows: the
                     glasses and the heart on their own, thumb-sized, then the actions as bare icons
                     with the bin pushed to the far end -- laid out like the player's bar above
@@ -1602,116 +1394,58 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         />
                     </Box>
 
-                    {/* The way anything gets into a playlist (§14b). Here because this is
-                        where you decide you want it -- the decision is made watching the
-                        thing, not later in a list of lists. */}
-                    {/* Review (§14d): the mode, for a pass -- Shift+D, or here. In the mode,
-                        whether this item is marked for that pass; out of it, nothing more. */}
+                    {/* Review (§14d), while it is on: the pass, and whether this item is marked. */}
                     <ReviewControl
                         mediaId={data.id}
                         reviews={data.reviews}
                         passes={passes}
                         reviewing={reviewing}
                         current={reviewPass}
-                        narrow={narrow}
-                        onToggle={toggleReviewMode}
+                        onStop={toggleReviewMode}
                         onReviewFor={setReviewMode}
                         onNewPass={() => setNamingPass(true)}
                     />
 
+                    {/* The way anything gets into a playlist (§14b). Here because this is
+                        where you decide you want it -- the decision is made watching the
+                        thing, not later in a list of lists. */}
                     <AddToPlaylist mediaId={data.id} iconOnly={narrow} />
 
-                    {/* "More like this", from the moment on screen (§5e): the library ordered
-                        by how much it looks like this frame -- or this photograph. The whole
-                        library rather than the set you came from, which may have been narrowed
-                        to something this frame has nothing to do with. Not in a room that
-                        does not embed (§21): it would always come back empty. */}
-                    {roomRuns("embed") &&
-                        (narrow ? (
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                size={TOUCH_TARGET}
-                                onClick={moreLikeThis}
-                                aria-label="More like this"
-                                title="More like this moment"
-                            >
-                                <LookAlikeGlyph size={20} />
-                            </ActionIcon>
-                        ) : (
-                            <Button
-                                variant="default"
-                                onClick={moreLikeThis}
-                                leftSection={<LookAlikeGlyph size={16} />}
-                                title="More like this moment"
-                            >
-                                More like this
-                            </Button>
-                        ))}
-
-                    {roomRuns("embed") && (
-                        <ClosestFrameButton
-                            mediaId={data.id}
-                            kind={data.kind}
-                            positionRef={positionRef}
-                            iconOnly={narrow}
-                            onJump={jumpTo}
-                        />
-                    )}
-
-                    {/* The neighbourhood (§5e): rings of what is near this moment. */}
-                    {roomRuns("embed") &&
-                        (narrow ? (
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                size={TOUCH_TARGET}
-                                onClick={openNeighbourhood}
-                                aria-label="Neighbourhood"
-                                title="What is near this moment"
-                            >
-                                <NeighbourhoodGlyph size={20} />
-                            </ActionIcon>
-                        ) : (
-                            <Button
-                                variant="default"
-                                onClick={openNeighbourhood}
-                                leftSection={<NeighbourhoodGlyph size={16} />}
-                                title="What is near this moment"
-                            >
-                                Neighbourhood
-                            </Button>
-                        ))}
-
-                    {neighbourhoodFrom !== null && (
-                        <Neighbourhood
-                            opened
-                            start={neighbourhoodFrom}
-                            kind={data.kind}
-                            narrow={narrow}
-                            onClose={closeNeighbourhood}
-                            onWatch={watchFromNeighbourhood}
-                        />
-                    )}
-
-                    {/* Who is this? (§5f): this frame's faces, or this photo's, found across the
-                        library. Administrators', as every face surface is; a film's only while it
-                        plays, being a moment. It takes the keys while open, as the frame view
-                        does. */}
-                    {hasScope("admin") &&
-                        roomRuns("faces") &&
-                        (data.kind === "image" || mode === "player") && (
-                            <WhoIsThis
-                                mediaId={data.id}
-                                source={
-                                    data.kind === "image"
-                                        ? { kind: "image", src: stillSource(data) }
-                                        : { kind: "video", positionRef, elementRef }
-                                }
-                                iconOnly={narrow}
-                                onOpenChange={setWhoIsThisOpen}
-                            />
-                        )}
+                    {/* From the moment on screen to somewhere else (§5e, §5f). Not in a room that
+                        does not embed (§21), where it would always come back empty; the faces are
+                        an administrator's, and a film's only while it plays, being a moment. */}
+                    <ItemMenu
+                        label="Find"
+                        glyph={<LookAlikeGlyph size={narrow ? 20 : 16} />}
+                        narrow={narrow}
+                        busy={closest.finding}
+                        entries={[
+                            roomRuns("embed") && {
+                                label: "More like this",
+                                title: "The library, by how much it looks like this moment",
+                                glyph: <LookAlikeGlyph size={18} />,
+                                onClick: moreLikeThis,
+                            },
+                            roomRuns("embed") && {
+                                label: "Closest frame",
+                                title: "Jump to the frame most like this one, in another video",
+                                glyph: <ClosestFrameGlyph size={18} />,
+                                onClick: () => closest.find(data.kind),
+                            },
+                            roomRuns("embed") && {
+                                label: "Neighbourhood",
+                                title: "What is near this moment",
+                                glyph: <NeighbourhoodGlyph size={18} />,
+                                onClick: openNeighbourhood,
+                            },
+                            asksWho && {
+                                label: "Who is this?",
+                                title: "Find this face across the library",
+                                glyph: <SomebodyGlyph size={18} />,
+                                onClick: () => whoIsThisRef.current?.(),
+                            },
+                        ]}
+                    />
 
                     {narrow ? (
                         <ActionIcon
@@ -1730,29 +1464,59 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         </Button>
                     )}
 
-                    {/* The way to trash it on a phone, where there is no Delete key and the
-                        drawer's button is a scroll away at the foot of everything (§10).
-
-                        Last, and quiet -- subtle, the size of the heart -- rather than kept at
-                        arm's length: the confirmation is what stands between a stray thumb and
-                        the bin, and it says the item can come back. Absent without the scope or
-                        on a read-only root, like every other way in (§18.1). */}
-                    {trashable === "allowed" && (
-                        <ViewerKeyTip action="trash" label="Move to trash">
-                            <ActionIcon
-                                variant="subtle"
-                                color="oxblood"
-                                size={narrow ? TOUCH_TARGET : "input-sm"}
-                                ml={narrow ? "auto" : undefined}
-                                aria-label="Move to trash"
-                                onClick={trashDialog.open}
-                            >
-                                <TrashGlyph size={narrow ? 20 : 18} />
-                            </ActionIcon>
-                        </ViewerKeyTip>
-                    )}
+                    {/* The bin among the rest, for a phone with no Delete key: the confirmation
+                        is what stands between a stray thumb and it. Absent without the scope or on
+                        a read-only root, like every other way in (§18.1). */}
+                    <ItemMenu
+                        label="More"
+                        glyph={<MoreGlyph />}
+                        narrow={narrow}
+                        iconOnly
+                        entries={[
+                            !reviewing &&
+                                !narrow && {
+                                    label: "Review",
+                                    title: "Each waits for d instead of rolling on",
+                                    glyph: <CheckGlyph size={18} />,
+                                    keys: <Kbd size="xs">{actionKeys("reviewMode")[0]}</Kbd>,
+                                    onClick: toggleReviewMode,
+                                },
+                            trashable === "allowed" && {
+                                label: "Move to trash",
+                                glyph: <TrashGlyph size={18} />,
+                                keys: <Kbd size="xs">{actionKeys("trash")[0]}</Kbd>,
+                                danger: true,
+                                onClick: trashDialog.open,
+                            },
+                        ]}
+                    />
                 </Group>
-            </Group>
+            </StageTitle>
+
+            {neighbourhoodFrom !== null && (
+                <Neighbourhood
+                    opened
+                    start={neighbourhoodFrom}
+                    kind={data.kind}
+                    narrow={narrow}
+                    onClose={closeNeighbourhood}
+                    onWatch={watchFromNeighbourhood}
+                />
+            )}
+
+            {/* It takes the keys while open, as the frame view does (§5f). */}
+            {asksWho && (
+                <WhoIsThis
+                    mediaId={data.id}
+                    source={
+                        data.kind === "image"
+                            ? { kind: "image", src: stillSource(data) }
+                            : { kind: "video", positionRef, elementRef }
+                    }
+                    openRef={whoIsThisRef}
+                    onOpenChange={setWhoIsThisOpen}
+                />
+            )}
 
             {/* Every frame this item has (§13) -- the generated ones as well as captures.
 

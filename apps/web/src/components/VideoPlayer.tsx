@@ -1,21 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionIcon, Box, Drawer, Group, Menu, Text } from "@mantine/core";
+import { ActionIcon, Box, Drawer, Group, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
 import { CastSheet } from "@/components/CastSheet";
 import { FrameGrid } from "@/components/FrameGrid";
-import { ViewerKeyTip } from "@/components/KeyTip";
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
-import { StageCaption, type StageCaptionContent } from "@/components/stage/StageCaption";
-import { SkipButton } from "@/components/SkipButton";
-import { SpeedButton } from "@/components/SpeedButton";
-import { StageBar } from "@/components/stage/StageBar";
-import { StageButton } from "@/components/stage/StageButton";
-import { StageCorner } from "@/components/stage/StageCorner";
+import type { StageCaptionContent } from "@/components/stage/StageCaption";
+import { StageControls, type StageControl } from "@/components/stage/StageControls";
 import { SpriteScrubber } from "@/components/SpriteScrubber";
-import type { ViewerAction } from "@/lib/viewerKeys";
 import { api } from "@/lib/api/client";
 import type { CastControl } from "@/lib/cast/useCastItem";
 import {
@@ -24,11 +18,11 @@ import {
     useSkipBackSeconds,
     useSkipForwardSeconds,
 } from "@/lib/playbackPrefs";
-import { SKIP_CHOICES } from "@/lib/skipLengths";
 import { effectiveRate, spanRunMs } from "@private-stock/core";
 
-import { fasterRate, SPEEDS, slowerRate } from "@/lib/playbackRate";
+import { transportKeys, type StageTransport } from "@/lib/stage/transport";
 import { useDoubleTap, useSwipe } from "@/lib/stage/useStageGestures";
+import { useStageKeys } from "@/lib/stage/useStageKeys";
 import { assignSlots, initialSlots } from "@/lib/videoSlots";
 import { useOutPoint } from "@/lib/useOutPoint";
 import { useDismissableIdleControls } from "@/lib/useIdleControls";
@@ -36,29 +30,11 @@ import { usePlayerFullscreen } from "@/lib/usePlayerFullscreen";
 import { usePictureTap } from "@/lib/useWakingTap";
 import { mayWarmNextItem } from "@/lib/videoWarming";
 import { openingTarget, rememberPosition, visitPosition } from "@/lib/resumePoint";
-import { isTypingTarget } from "@/lib/typingTarget";
 import { useScreenWakeLock } from "@/lib/useScreenWakeLock";
 import { PLAY_REFUSED_EVENT, useWarmReport, videoProbe } from "@/lib/useWarmReport";
 import type { WarmGate, WarmSource } from "@/lib/warmMonitor";
 
-import {
-    CastGlyph,
-    CheckGlyph,
-    CloseGlyph,
-    ContactSheetGlyph,
-    FullscreenGlyph,
-    Glyph,
-    MoreGlyph,
-    MutedGlyph,
-    NextGlyph,
-    PauseGlyph,
-    PlayGlyph,
-    PreviousGlyph,
-    ScissorsGlyph,
-    SoundGlyph,
-} from "./media/Glyph";
-
-import stageClasses from "@/components/stage/Stage.module.scss";
+import { CastGlyph, CloseGlyph, ContactSheetGlyph, Glyph, ScissorsGlyph } from "./media/Glyph";
 
 import classes from "./VideoPlayer.module.scss";
 
@@ -267,6 +243,15 @@ interface VideoPlayerProps {
      * the kind of bug that reads as the page being haunted.
      */
     hotkeys?: boolean;
+    /** False where the number row is somebody else's, as it is in the duplicates drawer. */
+    numberRow?: boolean;
+    /**
+     * Begin silent whatever this device prefers, and leave that preference alone: a look beside a
+     * review, opened by the dozen, is not a choice about the films watched afterwards.
+     */
+    startMuted?: boolean;
+    /** What the ends of the bar step between, when it is not items: clips. */
+    stepsName?: string;
     /**
      * The picture and nothing else, for a stage that brings its own transport (§14g).
      *
@@ -351,24 +336,6 @@ interface VideoPlayerProps {
     onClose?: () => void;
 }
 
-/** Playback rates the speed control offers. The hotkeys can reach anything between. */
-const ReplayGlyph = () => (
-    <Glyph>
-        <path
-            d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"
-            fill="currentColor"
-            stroke="none"
-        />
-    </Glyph>
-);
-
-/**
- * A camera, for grabbing the frame on screen (§13).
- *
- * Drawn rather than typed, for the reason every other control here is: an emoji renders in
- * the system emoji font, in its own colours, differently on every platform — the one object
- * in a warm dark player that belongs to a different application.
- */
 const CaptureGlyph = () => (
     <Glyph>
         <path d="M3 8h3l2-2h8l2 2h3v11H3z" />
@@ -384,17 +351,6 @@ const NowGlyph: React.FC = () => (
         <circle cx="12" cy="11" r="2" fill="currentColor" stroke="none" />
     </Glyph>
 );
-
-const formatTime = (ms: number): string => {
-    const total = Math.max(0, Math.round(ms / 1000));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const seconds = total % 60;
-
-    return hours > 0
-        ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
-        : `${minutes}:${String(seconds).padStart(2, "0")}`;
-};
 
 /**
  * Say on the element that a `play()` was refused, for the warming overlay's timeline (§8b,
@@ -441,6 +397,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     capturing = false,
     captureFailed = false,
     hotkeys = true,
+    numberRow = true,
+    startMuted = false,
+    stepsName,
     seekRef,
     elementRef,
     preloadMediaId = null,
@@ -926,19 +885,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const [backSeconds, setBackSeconds] = useSkipBackSeconds();
     const [forwardSeconds, setForwardSeconds] = useSkipForwardSeconds();
     const [speed, setSpeed] = useState("1");
-    /** Which page of the "more" menu is showing: its actions, or the speeds (phone only). */
-    const [moreView, setMoreView] = useState<"actions" | "speed">("actions");
-
     /**
      * A phone: the bar keeps the transport, fullscreen and the set, and the rest goes into the
      * "more" menu. Seven targets of 44px are what fits across a 400px portrait screen.
      */
     const compact = useMediaQuery("(max-width: 48em)") ?? false;
-    /** Upright, a phone gives the glasses a row of their own; on its side it has no height to. */
-    const narrow = useMediaQuery("(max-width: 36em)") ?? false;
-    /** A finger rather than a pointer: every target in the bar stands 44px (CLAUDE.md). */
-    const coarse = useMediaQuery("(pointer: coarse)") ?? false;
-    const iconSize = coarse ? "xl" : "lg";
     const [scrubbing, setScrubbing] = useState(false);
     const [mediaDurationMs, setMediaDurationMs] = useState(durationMs ?? 0);
 
@@ -956,13 +907,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     remoteRef.current = remote;
 
     const casting = remote !== null;
-    /*
-     * While casting the bar is the TV's remote, and drawn as one (§11): the jumps and play in a
-     * row of their own, large enough to hit without looking from a sofa, the rest below them.
-     */
-    const stepSize = casting ? 48 : iconSize;
-    const stepGlyph = casting ? 24 : undefined;
-    const stepClass = casting ? classes.remoteStep : undefined;
     /** Set when casting is stopped from here, so the film carries on here once it has. */
     const resumeHereRef = useRef(false);
 
@@ -1100,7 +1044,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
          */
         const onVolume = () => {
             setMuted(video.muted);
-            rememberMuted(video.muted);
+            if (!startMuted) rememberMuted(video.muted);
         };
 
         video.addEventListener("timeupdate", onTime);
@@ -1150,7 +1094,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         // because it is read inside, not because this is expected to re-run. `videoEl` is the
         // one that matters: the element is reused across items now, and replaced when the next
         // item was warmed in advance, so this has to follow it.
-    }, [videoEl, positionRef, rememberMuted]);
+    }, [videoEl, positionRef, rememberMuted, startMuted]);
 
     /**
      * Carry the stored mute onto each item (§14b).
@@ -1166,9 +1110,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         const video = videoRef.current;
         if (!video) return;
 
-        video.muted = readPlaybackPref("muted");
+        video.muted = startMuted || readPlaybackPref("muted");
         setMuted(video.muted);
-    }, [mediaId]);
+    }, [mediaId, startMuted]);
 
     /**
      * A mute that belongs to the stage around the player (§14g).
@@ -1751,53 +1695,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         };
     }, [keepPosition, mediaId, reportProgress]);
 
-    /**
-     * Keyboard control (§14).
-     *
-     * Bound to the document rather than the video element, because the element only has
-     * focus after a click and a viewer expects space to work the moment the page opens.
-     * Typing in an input must not seek, hence the target check.
-     *
-     * ```
-     * space / k   play, pause          , .     frame back, forward (paused)
-     * j / l       back, forward 10s    - / +   slower, faster
-     * ← / →       back, forward 5s     m       mute
-     * shift ← →   30s                  f       fullscreen
-     * 1 … 9 0     jump to 10 … 90, 0%  s       capture this frame
-     * ```
-     *
-     * The digits are the **number row**, matched on `event.code`. The numpad rates the item
-     * instead, on the page rather than here (§14b), and the two are only distinguishable by
-     * code: `event.key` is "3" for both, so binding by key gave one keystroke two jobs.
-     */
-    /**
-     * Read inside the handler rather than closed over, so the handler is registered once.
-     *
-     * Rebinding on every render would drop and re-add a document listener four times a
-     * second while the video plays, which is both wasteful and a way to lose a keypress.
-     */
-    const hotkeysRef = useRef(hotkeys);
-    // A bare player's keys are its stage's (§14g).
-    hotkeysRef.current = hotkeys && !bare;
-
-    /**
-     * The bar's own measure, when it is not this file's (`timeline`): what the keys and a
-     * double-tap move through, as the bar's skip buttons already did. Moving the element in file
-     * time instead let `5` on a clip land at half the whole film -- before the in point with the
-     * bar at 0:00, or past the out point and on to the next clip (2026-12-18).
-     */
-    const barSeekRef = useRef<{ at: number; total: number; seek: (ms: number) => void } | null>(
-        null
-    );
-
-    barSeekRef.current = timeline
-        ? { at: reelPositionMs, total: timeline.totalMs, seek: timeline.onSeek }
-        : null;
-
-    // Same reason: the key handler is bound once, and this changes identity every render.
-    const fullscreenRef = useRef(toggleFullscreen);
-    fullscreenRef.current = toggleFullscreen;
-
     const onCaptureRef = useRef(onCapture);
     onCaptureRef.current = onCapture;
 
@@ -1861,8 +1758,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     speed: spanSpeed,
                 })
         );
-    const sheetAvailableRef = useRef(sheetAvailable);
-    sheetAvailableRef.current = sheetAvailable;
     const sheetPortrait =
         useMediaQuery("(orientation: portrait) and (max-width: 48em)", false) ?? false;
 
@@ -1911,238 +1806,98 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         };
     }, [docked]);
 
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
+    /**
+     * This player's transport (§14b "One player"): what the bar, the keys and a double-tap all
+     * move, so none of them can go somewhere the others would not.
+     *
+     * Three clocks, one at a time: the bar's own run when it measures one (`timeline`), the TV's
+     * while it is on one, and otherwise the file's. Moving the element in file time under a clip's
+     * bar let `5` land at half the whole film (2026-12-18).
+     */
+    const seekBy = (ms: number): void => {
+        if (timeline) {
+            timeline.onSeek(Math.min(Math.max(0, reelPositionMs + ms), timeline.totalMs));
+        } else if (remote) {
+            remote.seekTo(Math.min(Math.max(0, remote.positionMs + ms), remote.durationMs));
+        } else {
             const video = videoRef.current;
+
             if (!video) return;
 
-            // Something is open over the player and the keyboard is its business.
-            if (!hotkeysRef.current) {
-                return;
+            // From where the last press sent it, when that seek is still on its way.
+            const at = pendingSeekRef.current ?? video.currentTime * 1000;
+
+            seekTo(Math.min(Math.max(0, at + ms), (video.duration || 0) * 1000));
+        }
+    };
+    const setRate = (next: (rate: number) => number): void => {
+        const video = videoRef.current;
+
+        if (video) video.playbackRate = next(video.playbackRate);
+    };
+    const toggleMute = (): void => {
+        const video = videoRef.current;
+
+        if (remote) remote.toggleMute();
+        else if (video) video.muted = !video.muted;
+    };
+    const togglePlayback = remote ? remote.togglePlay : togglePlay;
+
+    const transport: StageTransport = {
+        togglePlay: togglePlayback,
+        seekBy,
+        seekToFraction: (fraction) => {
+            if (timeline) timeline.onSeek(timeline.totalMs * fraction);
+            else if (remote) {
+                if (remote.durationMs > 0) remote.seekTo(remote.durationMs * fraction);
+            } else {
+                const seconds = videoRef.current?.duration;
+
+                if (seconds) seekTo(seconds * 1000 * fraction);
             }
+        },
+        // Only paused: a frame of a film that is moving is nothing to step from.
+        stepFrame: !remote && !playing ? (direction) => seekBy((direction * 1000) / 30) : null,
+        changeRate: remote ? null : setRate,
+        toggleMute,
+        backSeconds,
+        forwardSeconds,
+    };
 
-            // Typing, not every form control: a star rating is a radio, and blocking on the
-            // tag name alone made the keys go quiet the moment somebody clicked one.
-            if (isTypingTarget(event.target)) {
-                return;
-            }
+    /**
+     * The keys (§14 "Hotkeys"): the transport's, and this picture's own. The page has the rest --
+     * the rating, the fields, the set -- because they are about the item and not its playback.
+     *
+     * `s` rather than `c` for a still: web players bind `c` to captions, and a key people have
+     * learned is a bad thing to need back later. The player says where a clip was marked and
+     * nothing else; what a selection *is* belongs to the page (§14d).
+     */
+    const { percent, ...transportHandlers } = transportKeys(transport);
 
-            // A browser's own shortcut, as the page and the still stage already let through:
-            // Ctrl+F is find, not full screen, and Alt+← is back, not five seconds back. Shift
-            // is not a modifier here -- it is the long seek.
-            if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-            const step = event.shiftKey ? 30 : 5;
-
-            // Casting: the keys drive the TV, and only those that mean the same thing there.
-            const tv = remoteRef.current;
-
-            if (tv) {
-                const by = (ms: number) =>
-                    tv.seekTo(Math.min(Math.max(0, tv.positionMs + ms), tv.durationMs));
-
-                switch (event.key) {
-                    case " ":
-                    case "k":
-                        event.preventDefault();
-                        tv.togglePlay();
-                        break;
-                    case "ArrowLeft":
-                        event.preventDefault();
-                        by(-step * 1000);
-                        break;
-                    case "ArrowRight":
-                        event.preventDefault();
-                        by(step * 1000);
-                        break;
-                    case "j":
-                        by(-backSeconds * 1000);
-                        break;
-                    case "l":
-                        by(forwardSeconds * 1000);
-                        break;
-                    case "m":
-                        tv.toggleMute();
-                        break;
-                    case "s":
-                        event.preventDefault();
-                        captureHere();
-                        break;
-                    default: {
-                        // The number row, as below: 0-90% of the TV's item.
-                        const digit = /^Digit([0-9])$/.exec(event.code);
-
-                        if (digit && tv.durationMs > 0) {
-                            tv.seekTo((tv.durationMs * Number(digit[1])) / 10);
-                        }
-
-                        break;
-                    }
-                }
-
-                return;
-            }
-
-            const bar = barSeekRef.current;
-
-            if (bar) {
-                const by = (ms: number) => bar.seek(Math.min(Math.max(0, bar.at + ms), bar.total));
-                const digit = /^Digit([0-9])$/.exec(event.code);
-
-                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                    event.preventDefault();
-                    by((event.key === "ArrowLeft" ? -step : step) * 1000);
-
-                    return;
-                }
-
-                if (event.key === "j" || event.key === "l") {
-                    by(event.key === "j" ? -backSeconds * 1000 : forwardSeconds * 1000);
-
-                    return;
-                }
-
-                if (digit) {
-                    bar.seek((bar.total * Number(digit[1])) / 10);
-
-                    return;
-                }
-            }
-
-            switch (event.key) {
-                case " ":
-                case "k":
-                    event.preventDefault();
-                    if (video.paused) void video.play();
-                    else video.pause();
-                    break;
-                case "ArrowLeft":
-                    event.preventDefault();
-                    video.currentTime = Math.max(0, video.currentTime - step);
-                    break;
-                case "ArrowRight":
-                    event.preventDefault();
-                    video.currentTime = Math.min(video.duration || 0, video.currentTime + step);
-                    break;
-                case "j":
-                    video.currentTime = Math.max(0, video.currentTime - backSeconds);
-                    break;
-                case "l":
-                    video.currentTime = Math.min(
-                        video.duration || 0,
-                        video.currentTime + forwardSeconds
-                    );
-                    break;
-                case ",":
-                    // Frame stepping only makes sense while paused.
-                    if (video.paused) video.currentTime -= 1 / 30;
-                    break;
-                case ".":
-                    if (video.paused) video.currentTime += 1 / 30;
-                    break;
-                case "m":
-                    video.muted = !video.muted;
-                    break;
-                case "s":
-                    /**
-                     * Capture the frame on screen.
-                     *
-                     * `s` is what mpv uses for a screenshot. `c` is the better mnemonic and
-                     * is deliberately left alone: web players overwhelmingly bind it to
-                     * captions, `subtitleVtt` is already an artifact kind, and a key people
-                     * have learned is a bad thing to need back later.
-                     */
-                    event.preventDefault();
-                    captureHere();
-                    break;
-                case "[":
-                    /**
-                     * Mark the in point, and the out point, of a clip (§14d).
-                     *
-                     * Reserved in §14's keymap long before there was anything to bind them to.
-                     * They sit next to each other, which is the gesture: watch to the start of
-                     * the good bit, press `[`, watch to the end of it, press `]`.
-                     *
-                     * The player reports the position and nothing else. What a selection *is*
-                     * belongs to the page, because a saved clip is a row about the item rather
-                     * than a fact about playback — the same split `onCapture` uses.
-                     */
-                    event.preventDefault();
-                    onMarkIn?.(video.currentTime * 1000);
-                    break;
-                case "]":
-                    event.preventDefault();
-                    onMarkOut?.(video.currentTime * 1000);
-                    break;
-                case "f":
-                    // The container rather than the video, so our control bar comes with it,
-                    // and through the hook, so the next item keeps the screen (§14b).
-                    fullscreenRef.current();
-                    break;
-                case "g":
-                    if (sheetAvailableRef.current) setSheetOpen((open) => !open);
-                    break;
-                case "-":
-                case "_":
-                    video.playbackRate = slowerRate(video.playbackRate);
-                    break;
-                case "+":
-                case "=":
-                    video.playbackRate = fasterRate(video.playbackRate);
-                    break;
-                default: {
-                    /**
-                     * The number row jumps to 0–90% of the duration.
-                     *
-                     * Matched on `code` rather than `key`, which is the whole of the fix: the
-                     * numpad produces the same `key` as the row above the letters, so every
-                     * one of these was also a numpad key — and the numpad now rates the item
-                     * instead (§14b). Pressing Numpad3 to give three stars would have seeked
-                     * to 30% as well, in the same keystroke.
-                     *
-                     * `code` also reads the physical key rather than what the layout makes
-                     * of it, so this keeps working where the digits need a modifier.
-                     */
-                    const digit = /^Digit([0-9])$/.exec(event.code);
-
-                    if (digit && video.duration) {
-                        video.currentTime = (video.duration * Number(digit[1])) / 10;
-                    }
-
-                    break;
-                }
-            }
-        };
-
-        document.addEventListener("keydown", onKeyDown);
-
-        return () => document.removeEventListener("keydown", onKeyDown);
-        // `captureHere` is stable, so listing it re-binds nothing and keeps the one
-        // conversion from being inlined back into this handler.
-    }, [captureHere, onMarkIn, onMarkOut, backSeconds, forwardSeconds]);
+    useStageKeys(
+        "viewer",
+        {
+            ...transportHandlers,
+            // The number row is the review drawer's, which chooses a copy by it (§10i).
+            ...(numberRow && { percent }),
+            fullscreen: toggleFullscreen,
+            ...(onCapture && { capture: captureHere }),
+            ...(sheetAvailable && { contactSheet: () => setSheetOpen((open) => !open) }),
+            ...(!remote && {
+                markIn: () => onMarkIn?.((videoRef.current?.currentTime ?? 0) * 1000),
+                markOut: () => onMarkOut?.((videoRef.current?.currentTime ?? 0) * 1000),
+            }),
+        },
+        // A bare player's keys are its stage's (§14g).
+        hotkeys && !bare
+    );
 
     /** Touch: double-tap the left or right third to seek. */
     const onTouchEnd = useDoubleTap((direction) => {
-        const video = videoRef.current;
         // Casting: the cover takes taps as play and pause, and the bar does the rest.
-        if (!video || casting) return;
+        if (casting) return;
 
-        const bar = barSeekRef.current;
-
-        if (bar) {
-            bar.seek(
-                direction === -1
-                    ? Math.max(0, bar.at - backSeconds * 1000)
-                    : Math.min(bar.total, bar.at + forwardSeconds * 1000)
-            );
-
-            return;
-        }
-
-        video.currentTime =
-            direction === -1
-                ? Math.max(0, video.currentTime - backSeconds)
-                : Math.min(video.duration || 0, video.currentTime + forwardSeconds);
+        seekBy((direction === -1 ? -backSeconds : forwardSeconds) * 1000);
     });
 
     const shownPositionMs = timeline ? reelPositionMs : remote ? remote.positionMs : positionMs;
@@ -2171,17 +1926,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         />
     );
 
-    const toggleMute = () => {
-        if (remote) {
-            remote.toggleMute();
-
-            return;
-        }
-
-        const video = videoRef.current;
-        if (video) video.muted = !video.muted;
-    };
-
     const shownMuted = remote ? remote.muted : muted;
 
     /**
@@ -2209,40 +1953,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         cast.start(video ? video.currentTime * 1000 : positionMs);
     };
 
-    const speedItems = SPEEDS.map((rate) => (
-        <Menu.Item
-            key={rate}
-            onClick={() => {
-                const video = videoRef.current;
-                if (video) video.playbackRate = rate;
-            }}
-            rightSection={rate === Number(speed) ? <CheckGlyph size={16} /> : null}
-        >
-            {rate}×
-        </Menu.Item>
-    ));
-
     /** One control for both ends of a clip: the start, then -- past it -- the end (§14d). */
     const clipPending = selection !== null && selection.endMs === null;
     const markLabel = clipPending ? "Mark the clip's end" : "Mark a clip's start";
 
-    /**
-     * A control's tooltip with its key, from the viewer's table (§14 "Hotkeys") -- only while
-     * this player answers the keys at all. Inline, because in full screen the player is all
-     * that is drawn.
-     */
-    const keyTip = (
-        action: ViewerAction,
-        label: string,
-        control: React.ReactElement<{ "aria-keyshortcuts"?: string }>
-    ): React.ReactElement =>
-        hotkeys && !bare ? (
-            <ViewerKeyTip action={action} label={label} inline>
-                {control}
-            </ViewerKeyTip>
-        ) : (
-            control
-        );
     const markClip =
         onMarkIn && !timeline && !remote
             ? () => {
@@ -2260,15 +1974,59 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               }
             : null;
 
-    /** A pointer resting on the controls keeps them up; a finger that tapped does not. */
-    const barHover = {
-        onPointerEnter: (event: React.PointerEvent) => {
-            barHoveredRef.current = event.pointerType !== "touch";
-        },
-        onPointerLeave: () => {
-            barHoveredRef.current = false;
-        },
+    const castExtra: StageControl | null = cast && {
+        id: "cast",
+        label: castLabel,
+        glyph: <CastGlyph size={compact ? 18 : undefined} />,
+        active: remote !== null,
+        disabled: castOff,
+        why: castOff ? cast.blocked : null,
+        onClick: toggleCast,
     };
+
+    /**
+     * What this picture adds to the bar. Marking a clip from it as well as with `[` and `]`
+     * (§14d), one button for both ends: the keys were the only way in, and nothing on the page
+     * said they existed. Casting goes in the corner of a full screen, with the other ways out.
+     */
+    const extras: (StageControl | false | null)[] = [
+        casting &&
+            Boolean(spriteVttUrl) && {
+                id: "tvFrame",
+                label: "Show the TV's frame",
+                glyph: <NowGlyph />,
+                onPhone: "row",
+                onClick: () => revealTvFrame.current?.(),
+            },
+        markClip && {
+            id: "clip",
+            action: clipPending ? "markOut" : "markIn",
+            label: markLabel,
+            glyph: <ScissorsGlyph />,
+            tone: clipPending ? "brass" : "gray",
+            onClick: markClip,
+        },
+        onCapture !== undefined && {
+            id: "capture",
+            action: "capture",
+            label: "Take a still",
+            glyph: <CaptureGlyph />,
+            tone: captureFailed ? "oxblood" : "brass",
+            busy: capturing,
+            onPhone: casting ? "row" : undefined,
+            onClick: captureHere,
+        },
+        sheetAvailable && {
+            id: "sheet",
+            action: "contactSheet",
+            label: "Contact sheet",
+            glyph: <ContactSheetGlyph />,
+            active: sheetOpen,
+            onPhone: "line",
+            onClick: () => setSheetOpen((open) => !open),
+        },
+        !cornered && castExtra,
+    ];
 
     return (
         <Box
@@ -2409,492 +2167,50 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 );
             })}
 
-            {/* Not while casting: the remote says it (`CastItemRow`), and it lay over the cover. */}
-            {caption && isFullscreen && !bare && !casting && (
-                <StageCaption
-                    {...caption}
-                    hidden={controlsIdle}
-                    cornerButtons={cornered ? 1 + (cast ? 1 : 0) + (onClose ? 1 : 0) : 0}
-                />
-            )}
-
-            {cornered && (
-                <StageCorner hidden={controlsIdle} {...barHover}>
-                    {cast && (
-                        <StageButton label={castLabel} disabled={castOff} onClick={toggleCast}>
-                            <CastGlyph />
-                        </StageButton>
-                    )}
-                    <StageButton
-                        action="fullscreen"
-                        label="Leave full screen"
-                        onClick={toggleFullscreen}
-                    >
-                        <FullscreenGlyph />
-                    </StageButton>
-                    {onClose && (
-                        <StageButton label="Close" onClick={onClose}>
-                            <CloseGlyph />
-                        </StageButton>
-                    )}
-                </StageCorner>
-            )}
-
             {!bare && (
-                <StageBar
-                    ref={barRef}
+                <StageControls
                     overlay={isFullscreen}
                     hidden={controlsIdle}
-                    className={classes.controls}
-                    {...barHover}
-                >
-                    {casting && castItem}
-                    {cornered && suggestion}
-                    {cornered && narrow && judge && (
-                        <div className={stageClasses.judgeRow}>{judge}</div>
-                    )}
-                    {compact && !casting ? (
-                        /* On a phone the time reads off the ends of the scrubber, which leaves the
-                           row below it to the targets -- and the contact sheet at its end, since that row
-                           is full. While casting the dock's clock says it. */
-                        <Group gap="xs" wrap="nowrap" align="center">
-                            <Text size="xs" c="dimmed" className={classes.time}>
-                                {formatTime(shownPositionMs)}
-                            </Text>
-                            <Box className={classes.scrubberSlot}>{scrubber}</Box>
-                            <Text size="xs" c="dimmed" className={classes.time}>
-                                {formatTime(shownDurationMs)}
-                            </Text>
-                            {sheetAvailable && (
-                                <ActionIcon
-                                    variant={sheetOpen ? "light" : "subtle"}
-                                    color="brass"
-                                    size={iconSize}
-                                    onClick={() => setSheetOpen((open) => !open)}
-                                    aria-label="Contact sheet"
-                                    title="Contact sheet"
-                                >
-                                    <ContactSheetGlyph />
-                                </ActionIcon>
-                            )}
-                        </Group>
-                    ) : (
-                        scrubber
-                    )}
-
-                    <Group
-                        gap={compact ? 4 : "xs"}
-                        wrap="nowrap"
-                        align="center"
-                        className={casting ? classes.remoteRows : undefined}
-                    >
-                        {casting && (
-                            <Text className={classes.dockClock} aria-live="off">
-                                {formatTime(shownPositionMs)}
-                                {shownDurationMs > 0 && (
-                                    <Text span c="dimmed" inherit className={classes.dockTotal}>
-                                        {" / "}
-                                        {formatTime(shownDurationMs)}
-                                    </Text>
-                                )}
-                            </Text>
-                        )}
-
-                        {casting && spriteVttUrl && (
-                            <ActionIcon
-                                variant="subtle"
-                                color="brass"
-                                size={iconSize}
-                                onClick={() => revealTvFrame.current?.()}
-                                aria-label="Show the TV's frame"
-                                title="Show the TV's frame"
-                            >
-                                <NowGlyph />
-                            </ActionIcon>
-                        )}
-
-                        <Box className={casting ? classes.remoteTransport : classes.inline}>
-                            {steps &&
-                                keyTip(
-                                    "previous",
-                                    "Previous item",
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="brass"
-                                        size={stepSize}
-                                        className={casting ? stepClass : classes.step}
-                                        disabled={!steps.previous}
-                                        onClick={steps.previous ?? undefined}
-                                        aria-label="Previous item"
-                                    >
-                                        <PreviousGlyph size={stepGlyph} />
-                                    </ActionIcon>
-                                )}
-
-                            <SkipButton
-                                direction="back"
-                                seconds={backSeconds}
-                                choices={SKIP_CHOICES}
-                                onChoose={setBackSeconds}
-                                hotkey="j"
-                                size={stepSize}
-                                coarse={coarse}
-                                className={stepClass}
-                                glyphSize={stepGlyph}
-                                onSkip={() => {
-                                    const by = backSeconds * 1000;
-
-                                    // A reel seeks in reel time, so going back can cross into the
-                                    // previous span rather than stopping at this one's start.
-                                    if (timeline) {
-                                        timeline.onSeek(Math.max(0, reelPositionMs - by));
-
-                                        return;
-                                    }
-
-                                    if (remote) {
-                                        remote.seekTo(Math.max(0, remote.positionMs - by));
-
-                                        return;
-                                    }
-
-                                    const video = videoRef.current;
-                                    if (video) seekTo(Math.max(0, video.currentTime * 1000 - by));
-                                }}
-                            />
-
-                            {/* Play between the two jumps, so the button that leaves the item is
-                            never the one beside it. */}
-                            {keyTip(
-                                "play",
-                                shownAtEnd ? "Play again" : shownPlaying ? "Pause" : "Play",
-                                <ActionIcon
-                                    variant={casting ? "filled" : "subtle"}
-                                    color="brass"
-                                    size={casting ? 56 : iconSize}
-                                    radius={casting ? "xl" : undefined}
-                                    onClick={remote ? remote.togglePlay : togglePlay}
-                                    aria-label={
-                                        shownAtEnd ? "Play again" : shownPlaying ? "Pause" : "Play"
-                                    }
-                                >
-                                    {shownAtEnd ? (
-                                        <ReplayGlyph />
-                                    ) : shownPlaying ? (
-                                        <PauseGlyph size={casting ? 28 : undefined} />
-                                    ) : (
-                                        <PlayGlyph size={casting ? 28 : undefined} />
-                                    )}
-                                </ActionIcon>
-                            )}
-
-                            <SkipButton
-                                direction="forward"
-                                seconds={forwardSeconds}
-                                choices={SKIP_CHOICES}
-                                onChoose={setForwardSeconds}
-                                hotkey="l"
-                                size={stepSize}
-                                coarse={coarse}
-                                className={stepClass}
-                                glyphSize={stepGlyph}
-                                onSkip={() => {
-                                    const by = forwardSeconds * 1000;
-
-                                    // In reel time too, so it can cross into the next span.
-                                    if (timeline) {
-                                        timeline.onSeek(
-                                            Math.min(timeline.totalMs, reelPositionMs + by)
-                                        );
-
-                                        return;
-                                    }
-
-                                    if (remote) {
-                                        remote.seekTo(
-                                            Math.min(remote.durationMs, remote.positionMs + by)
-                                        );
-
-                                        return;
-                                    }
-
-                                    const video = videoRef.current;
-                                    if (video) {
-                                        seekTo(
-                                            Math.min(
-                                                (video.duration || 0) * 1000,
-                                                video.currentTime * 1000 + by
-                                            )
-                                        );
-                                    }
-                                }}
-                            />
-
-                            {steps &&
-                                keyTip(
-                                    "next",
-                                    "Next item",
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="brass"
-                                        size={stepSize}
-                                        className={casting ? stepClass : classes.step}
-                                        disabled={!steps.next}
-                                        onClick={steps.next ?? undefined}
-                                        aria-label="Next item"
-                                    >
-                                        <NextGlyph size={stepGlyph} />
-                                    </ActionIcon>
-                                )}
-                        </Box>
-
-                        {/* While casting the clock on the cover says it, larger. */}
-                        {!compact && !casting && (
-                            <Text size="xs" c="dimmed" className={classes.time}>
-                                {formatTime(shownPositionMs)} / {formatTime(shownDurationMs)}
-                            </Text>
-                        )}
-
-                        {!casting && <Box style={{ flex: 1 }} />}
-                        {cornered && !narrow && judge && (
-                            <>
-                                {judge}
-                                <Box style={{ flex: 1 }} />
-                            </>
-                        )}
-
-                        {/* Capturing belongs with the picture, not under it (§13). The title
-                        row below the player is off-screen at ordinary window heights, which
-                        made the most immediate action on the page the hardest to reach. */}
-                        {/* Marking a clip, from the bar as well as `[` and `]` (§14d). The keys
-                            were the only way in, and nothing on the page said they existed.
-                            One button for both ends: it marks the start, and once a start is
-                            marked and the playhead is past it, the end. */}
-                        {!compact &&
-                            markClip &&
-                            keyTip(
-                                clipPending ? "markOut" : "markIn",
-                                markLabel,
-                                <ActionIcon
-                                    variant="subtle"
-                                    color={clipPending ? "brass" : "gray"}
-                                    size={iconSize}
-                                    onClick={markClip}
-                                    aria-label={markLabel}
-                                >
-                                    <ScissorsGlyph />
-                                </ActionIcon>
-                            )}
-
-                        {(!compact || casting) &&
-                            onCapture &&
-                            keyTip(
-                                "capture",
-                                "Take a still",
-                                <ActionIcon
-                                    variant="subtle"
-                                    color={captureFailed ? "oxblood" : "brass"}
-                                    size={iconSize}
-                                    loading={capturing}
-                                    onClick={captureHere}
-                                    aria-label="Take a still"
-                                >
-                                    <CaptureGlyph />
-                                </ActionIcon>
-                            )}
-
-                        {!compact &&
-                            sheetAvailable &&
-                            keyTip(
-                                "contactSheet",
-                                "Contact sheet",
-                                <ActionIcon
-                                    variant={sheetOpen ? "light" : "subtle"}
-                                    color="brass"
-                                    size={iconSize}
-                                    onClick={() => setSheetOpen((open) => !open)}
-                                    aria-label="Contact sheet"
-                                >
-                                    <ContactSheetGlyph />
-                                </ActionIcon>
-                            )}
-
-                        {/* The speed as a word, not a form field: the Select it replaced was
-                            too narrow on a phone to show its own value. A press switches to and
-                            from the speed last chosen; a hold chooses (§14b). */}
-                        {!compact && !remote && (
-                            <SpeedButton
-                                rate={Number(speed)}
-                                onRate={(rate) => {
-                                    const video = videoRef.current;
-                                    if (video) video.playbackRate = rate;
-                                }}
-                                coarse={coarse}
-                                h={coarse ? 44 : undefined}
-                            />
-                        )}
-
-                        {!compact &&
-                            keyTip(
-                                "mute",
-                                shownMuted ? "Unmute" : "Mute",
-                                <ActionIcon
-                                    variant="subtle"
-                                    color="brass"
-                                    size={iconSize}
-                                    onClick={toggleMute}
-                                    aria-label={shownMuted ? "Unmute" : "Mute"}
-                                >
-                                    {shownMuted ? <MutedGlyph /> : <SoundGlyph />}
-                                </ActionIcon>
-                            )}
-
-                        {/* Cast, beside fullscreen: both send the picture somewhere bigger. On a
-                            phone it is in the "more" menu -- the row is full. The title sits on
-                            a wrapper because a disabled button shows none, and an item that
-                            cannot be cast has to say why. */}
-                        {cast && !compact && !cornered && (
-                            <span title={castLabel}>
-                                <ActionIcon
-                                    variant={remote ? "light" : "subtle"}
-                                    color="brass"
-                                    size={iconSize}
-                                    disabled={castOff}
-                                    onClick={toggleCast}
-                                    aria-label={castLabel}
-                                >
-                                    <CastGlyph />
-                                </ActionIcon>
-                            </span>
-                        )}
-
-                        {!cornered &&
-                            keyTip(
-                                "fullscreen",
-                                isFullscreen ? "Leave full screen" : "Full screen",
-                                <ActionIcon
-                                    variant="subtle"
-                                    color="brass"
-                                    size={iconSize}
-                                    onClick={toggleFullscreen}
-                                    aria-label={isFullscreen ? "Leave fullscreen" : "Fullscreen"}
-                                >
-                                    <FullscreenGlyph />
-                                </ActionIcon>
-                            )}
-
-                        {/* On a phone, what did not fit; everywhere, the page's own actions --
-                            the rating and the bin, which fullscreen otherwise puts out of reach
-                            of anyone without a keyboard. */}
-                        {(compact || menuItems) && (
-                            <Menu
-                                position="top-end"
-                                withinPortal
-                                classNames={{ item: classes.menuItem }}
-                                onClose={() => setMoreView("actions")}
-                            >
-                                <Menu.Target>
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="brass"
-                                        size={iconSize}
-                                        aria-label="More"
-                                        title="More"
-                                    >
-                                        <MoreGlyph />
-                                    </ActionIcon>
-                                </Menu.Target>
-                                <Menu.Dropdown>
-                                    {moreView === "speed" ? (
-                                        <>
-                                            <Menu.Item
-                                                closeMenuOnClick={false}
-                                                onClick={() => setMoreView("actions")}
-                                            >
-                                                ‹ Speed
-                                            </Menu.Item>
-                                            <Menu.Divider />
-                                            {speedItems}
-                                        </>
-                                    ) : (
-                                        <>
-                                            {compact && (
-                                                <>
-                                                    {cast && !cornered && (
-                                                        <Menu.Item
-                                                            onClick={toggleCast}
-                                                            disabled={castOff}
-                                                            leftSection={<CastGlyph size={18} />}
-                                                        >
-                                                            {remote ? castLabel : "Cast to a TV"}
-                                                            {/* Said in the item, not a tooltip:
-                                                                a phone has no hover. */}
-                                                            {castOff && (
-                                                                <Text size="xs" c="dimmed">
-                                                                    {cast.blocked}
-                                                                </Text>
-                                                            )}
-                                                        </Menu.Item>
-                                                    )}
-                                                    {/* A second page rather than a submenu:
-                                                        one speed per line, full width, and
-                                                        nothing opening sideways off a narrow
-                                                        screen. */}
-                                                    {!remote && (
-                                                        <Menu.Item
-                                                            closeMenuOnClick={false}
-                                                            onClick={() => setMoreView("speed")}
-                                                            rightSection={
-                                                                <Text size="xs" c="dimmed">
-                                                                    {Number(speed)}× ›
-                                                                </Text>
-                                                            }
-                                                        >
-                                                            Speed
-                                                        </Menu.Item>
-                                                    )}
-                                                    <Menu.Item
-                                                        onClick={toggleMute}
-                                                        leftSection={
-                                                            shownMuted ? (
-                                                                <MutedGlyph size={18} />
-                                                            ) : (
-                                                                <SoundGlyph size={18} />
-                                                            )
-                                                        }
-                                                    >
-                                                        {shownMuted ? "Unmute" : "Mute"}
-                                                    </Menu.Item>
-                                                    {onCapture && !remote && (
-                                                        <Menu.Item
-                                                            onClick={captureHere}
-                                                            disabled={capturing}
-                                                            leftSection={<CaptureGlyph />}
-                                                        >
-                                                            Take a still
-                                                        </Menu.Item>
-                                                    )}
-                                                    {markClip && (
-                                                        <Menu.Item
-                                                            onClick={markClip}
-                                                            leftSection={<ScissorsGlyph />}
-                                                        >
-                                                            {clipPending
-                                                                ? "Mark the clip's end"
-                                                                : "Mark a clip's start"}
-                                                        </Menu.Item>
-                                                    )}
-                                                    {menuItems && <Menu.Divider />}
-                                                </>
-                                            )}
-                                            {menuItems}
-                                        </>
-                                    )}
-                                </Menu.Dropdown>
-                            </Menu>
-                        )}
-                    </Group>
-                </StageBar>
+                    docked={casting}
+                    barRef={barRef}
+                    barClassName={classes.controls}
+                    onHover={(on) => {
+                        barHoveredRef.current = on;
+                    }}
+                    caption={caption}
+                    corner={castExtra ? [castExtra] : []}
+                    fullscreen={{ on: isFullscreen, toggle: toggleFullscreen }}
+                    close={onClose ? { label: "Close", onClose } : null}
+                    above={casting ? castItem : undefined}
+                    line={{
+                        scrubber,
+                        positionMs: shownPositionMs,
+                        durationMs: shownDurationMs,
+                    }}
+                    steps={steps}
+                    stepsName={stepsName}
+                    play={{
+                        state: shownAtEnd ? "ended" : shownPlaying ? "playing" : "paused",
+                        toggle: togglePlayback,
+                    }}
+                    jump={{
+                        backSeconds,
+                        forwardSeconds,
+                        onBackSeconds: setBackSeconds,
+                        onForwardSeconds: setForwardSeconds,
+                        seekBy,
+                    }}
+                    judge={judge}
+                    suggestion={suggestion}
+                    extras={extras.filter((extra) => extra !== false && extra !== null)}
+                    speed={
+                        remote
+                            ? null
+                            : { rate: Number(speed), onRate: (rate) => setRate(() => rate) }
+                    }
+                    sound={{ muted: shownMuted, toggle: toggleMute }}
+                    menuItems={menuItems}
+                />
             )}
 
             {/* In the page, scrolling with it; the remote is docked below it all. */}

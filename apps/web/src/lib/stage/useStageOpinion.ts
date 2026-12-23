@@ -3,33 +3,38 @@
 import { useCallback } from "react";
 
 import { pickAccolade } from "@/components/media/StageFlash";
-import { useUserMedia, type UserMediaPatch, type UserMediaResult } from "@/lib/api/userMedia";
+import type { UserMediaPatch } from "@/lib/api/userMedia";
 
 import type { StageFlashControl } from "./useStageFlash";
 
 /**
  * Rating and hearting the item on a stage (§14b, §14g): the save, and the answer over the
- * picture. The viewer and the tasting both give opinions here, by key and by click, so there is
- * one save, one message and one celebration however it was given.
+ * picture. The viewer, a clip's page and the tasting all give opinions here, by key and by click,
+ * so there is one message and one celebration however it was given. Where it is saved is the
+ * caller's: an item's opinion and a clip's are different rows.
  *
  * What is *shown* meanwhile stays the stage's own: the viewer reads the request in flight, and
  * the tasting keeps what was pressed over rows it never refetches.
  */
 
-interface OpinionOutcome {
-    onStored?: (stored: UserMediaResult) => void;
+interface OpinionOutcome<Stored> {
+    onStored?: (stored: Stored) => void;
     onFailed?: () => void;
 }
 
-export const useStageOpinion = (
-    mediaId: string,
+interface OpinionSave<Stored> {
+    mutate: (
+        patch: UserMediaPatch,
+        outcome: { onSuccess: (stored: Stored) => void; onError: () => void }
+    ) => void;
+}
+
+export const useStageOpinion = <Stored>(
+    { mutate }: OpinionSave<Stored>,
     { show, settle }: Pick<StageFlashControl, "show" | "settle">
 ) => {
-    const save = useUserMedia(mediaId);
-    const { mutate } = save;
-
-    const setOpinion = useCallback(
-        (patch: UserMediaPatch, outcome: OpinionOutcome = {}) => {
+    return useCallback(
+        (patch: UserMediaPatch, outcome: OpinionOutcome<Stored> = {}) => {
             const key = show(
                 "rating" in patch
                     ? {
@@ -54,6 +59,4 @@ export const useStageOpinion = (
         },
         [mutate, show, settle]
     );
-
-    return { setOpinion, pending: save.isPending ? save.variables : undefined };
 };
