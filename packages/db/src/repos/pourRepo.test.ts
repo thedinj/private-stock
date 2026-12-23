@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initializeDatabase } from "../init.js";
 
 /**
- * The pour's lenses (§14j), against a real database: which tags, pairings, recently named videos
- * and strangers each one finds to pour from.
+ * The pour's lenses (§14j), against a real database: which tags, pairings and strangers
+ * each one finds to pour from.
  */
 
 vi.mock("../db", async () => {
@@ -41,11 +41,12 @@ const tag = (id: string, kind = "performer"): string => {
     return id;
 };
 
-const tagged = (mediaId: string, tagId: string, extra: { foundBy?: string; at?: string } = {}) => {
-    db.prepare(
-        `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "foundBy", "createdAt")
-         VALUES (?, ?, ?, ?, coalesce(?, CURRENT_TIMESTAMP))`
-    ).run(`${mediaId}-${tagId}`, mediaId, tagId, extra.foundBy ?? null, extra.at ?? null);
+const tagged = (mediaId: string, tagId: string) => {
+    db.prepare(`INSERT INTO "MediaTag" ("id", "mediaId", "tagId") VALUES (?, ?, ?)`).run(
+        `${mediaId}-${tagId}`,
+        mediaId,
+        tagId
+    );
 };
 
 const state = (
@@ -54,27 +55,16 @@ const state = (
         rating?: number;
         favorite?: boolean;
         viewed?: string;
-        favoritedAt?: string;
-        hidden?: boolean;
     }
 ) => {
     db.prepare(
-        `INSERT INTO "UserMedia" ("userId", "mediaId", "rating", "favorite", "favoritedAt",
-                                  "lastViewedAt", "hidden", "updatedAt")
-         VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
-    ).run(
-        ME,
-        mediaId,
-        values.rating ?? null,
-        values.favorite ? 1 : null,
-        values.favoritedAt ?? null,
-        values.viewed ?? null,
-        values.hidden ? 1 : null
-    );
+        `INSERT INTO "UserMedia" ("userId", "mediaId", "rating", "favorite", "lastViewedAt",
+                                  "updatedAt")
+         VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
+    ).run(ME, mediaId, values.rating ?? null, values.favorite ? 1 : null, values.viewed ?? null);
 };
 
 const LONG_AGO = "2020-01-01 00:00:00";
-const now = () => (db.prepare(`SELECT datetime('now')`).pluck().get() as string).replace("T", " ");
 
 beforeEach(() => {
     db.pragma("foreign_keys = OFF");
@@ -147,47 +137,6 @@ describe("pairings", () => {
         db.exec(`DELETE FROM "MediaTag" WHERE "id" = 'c-costar'`);
 
         expect(pourRepo.pairings(ME, ROOTS)).toEqual([]);
-    });
-});
-
-describe("lately loved performers", () => {
-    it("finds a performer hearted in the fortnight, with another video to pour", () => {
-        tag("new");
-        tag("old");
-
-        for (const id of ["a", "b", "c", "d"]) item(id);
-
-        tagged("a", "new");
-        tagged("b", "new");
-        tagged("c", "old");
-        tagged("d", "old");
-        state("a", { favorite: true, favoritedAt: now() });
-        state("c", { favorite: true, favoritedAt: LONG_AGO });
-
-        expect(pourRepo.latelyLovedPerformers(ME, ROOTS, 14)).toEqual(["new"]);
-    });
-});
-
-describe("newly named", () => {
-    it("finds what a face or a read name tagged lately, and nothing typed or hidden", () => {
-        tag("pat");
-
-        for (const id of ["face", "typed", "old", "hidden", "elsewhere"]) item(id);
-
-        db.prepare(
-            `INSERT INTO "MediaRoot" ("id", "path", "label", "enabled", "domain", "updatedAt")
-             VALUES ('rx', '/media/x', 'X', 1, 'cellar', CURRENT_TIMESTAMP)`
-        ).run();
-        db.prepare(`UPDATE "Media" SET "listRootId" = 'rx' WHERE "id" = 'elsewhere'`).run();
-
-        tagged("face", "pat", { foundBy: "face" });
-        tagged("typed", "pat");
-        tagged("old", "pat", { foundBy: "onScreen", at: LONG_AGO });
-        tagged("hidden", "pat", { foundBy: "filename" });
-        tagged("elsewhere", "pat", { foundBy: "face" });
-        state("hidden", { hidden: true });
-
-        expect(pourRepo.newlyNamedIds(ME, ROOTS, 14, 50)).toEqual(["face"]);
     });
 });
 

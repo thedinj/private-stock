@@ -11,23 +11,17 @@ import { NEVER_OPENED } from "./userMediaRepo.js";
 export interface PourRow {
     id: string;
     itemsJson: string;
-    /** The one idea it is on (`PourTheme`), or null for the mix. */
+    /** The one idea it is on (`pourThemeSchema`), for one from before 2026-12-22, or null. */
     theme: string | null;
     /** When it was poured, as an ISO instant. */
     pouredAt: string;
 }
 
 /** Keeps a pour. */
-export const save = (
-    id: string,
-    userId: string,
-    domain: string,
-    itemsJson: string,
-    theme: string | null
-): void => {
+export const save = (id: string, userId: string, domain: string, itemsJson: string): void => {
     db.prepare(
-        `INSERT INTO "Pour" ("id", "userId", "domain", "itemsJson", "theme") VALUES (?, ?, ?, ?, ?)`
-    ).run(id, userId, domain, itemsJson, theme);
+        `INSERT INTO "Pour" ("id", "userId", "domain", "itemsJson") VALUES (?, ?, ?, ?)`
+    ).run(id, userId, domain, itemsJson);
 };
 
 /** This viewer's pours in this room, newest first. A handful: `prune` keeps it so. */
@@ -99,61 +93,6 @@ export const lovedColdTags = (
         .all({ userId, roots: JSON.stringify(rootIds), days, kind }) as string[];
 };
 
-/**
- * Performers with at least two loved videos and at least `minVideos` in all: who a vertical can be
- * poured from (§14j "A theme").
- */
-export const lovedPerformers = (userId: string, rootIds: string[], minVideos: number): string[] => {
-    if (rootIds.length === 0) return [];
-
-    return db
-        .prepare(
-            `SELECT t."id"
-               FROM "Tag" t
-               JOIN "MediaTag" mt ON mt."tagId" = t."id"
-                    AND (mt."userId" IS NULL OR mt."userId" = :userId)
-               JOIN "Media" m ON m."id" = mt."mediaId" AND ${POURABLE}
-               LEFT JOIN "UserMedia" um ON um."mediaId" = m."id" AND um."userId" = :userId
-              WHERE t."kind" = 'performer' AND um."hidden" IS NULL
-              GROUP BY t."id"
-             HAVING sum(${LOVED}) >= 2 AND count(DISTINCT m."id") >= :minVideos
-              ORDER BY t."id"`
-        )
-        .pluck()
-        .all({ userId, roots: JSON.stringify(rootIds), minVideos }) as string[];
-};
-
-/**
- * Performers loved lately (§14j "Lately loved"): one of their videos hearted, or rated four and
- * up, in the last `days` days, and another of theirs to pour.
- */
-export const latelyLovedPerformers = (
-    userId: string,
-    rootIds: string[],
-    days: number
-): string[] => {
-    if (rootIds.length === 0) return [];
-
-    return db
-        .prepare(
-            `SELECT t."id"
-               FROM "Tag" t
-               JOIN "MediaTag" mt ON mt."tagId" = t."id"
-                    AND (mt."userId" IS NULL OR mt."userId" = :userId)
-               JOIN "Media" m ON m."id" = mt."mediaId" AND ${POURABLE}
-               LEFT JOIN "UserMedia" um ON um."mediaId" = m."id" AND um."userId" = :userId
-              WHERE t."kind" = 'performer'
-              GROUP BY t."id"
-             HAVING sum(um."favoritedAt" >= datetime('now', '-' || :days || ' days')
-                        OR (coalesce(um."rating", 0) >= 4
-                            AND um."ratedAt" >= datetime('now', '-' || :days || ' days'))) > 0
-                AND count(DISTINCT m."id") >= 2
-              ORDER BY t."id"`
-        )
-        .pluck()
-        .all({ userId, roots: JSON.stringify(rootIds), days }) as string[];
-};
-
 /** A pairing (§14j): a loved performer and somebody they share videos with. */
 export interface Pairing {
     lovedId: string;
@@ -205,36 +144,6 @@ export const pairings = (userId: string, rootIds: string[]): Pairing[] => {
              ORDER BY a."tagId", b."tagId"`
         )
         .all({ userId, roots: JSON.stringify(rootIds) }) as Pairing[];
-};
-
-/**
- * Videos tagged in the last `days` days by what the library found for itself -- a face, a name read
- * on screen or in the filename (`MediaTag.foundBy`) -- newest first (§14j "Newly named").
- */
-export const newlyNamedIds = (
-    userId: string,
-    rootIds: string[],
-    days: number,
-    limit: number
-): string[] => {
-    if (rootIds.length === 0) return [];
-
-    return db
-        .prepare(
-            `SELECT m."id"
-               FROM "MediaTag" mt
-               JOIN "Media" m ON m."id" = mt."mediaId" AND ${POURABLE}
-               LEFT JOIN "UserMedia" um ON um."mediaId" = m."id" AND um."userId" = :userId
-              WHERE mt."foundBy" IS NOT NULL
-                AND mt."createdAt" >= datetime('now', '-' || :days || ' days')
-                AND (mt."userId" IS NULL OR mt."userId" = :userId)
-                AND um."hidden" IS NULL
-              GROUP BY m."id"
-              ORDER BY max(mt."createdAt") DESC, m."id"
-              LIMIT :limit`
-        )
-        .pluck()
-        .all({ userId, roots: JSON.stringify(rootIds), days, limit }) as string[];
 };
 
 /** One stranger (§5f "New people") and the videos they are in. */

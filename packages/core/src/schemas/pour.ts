@@ -7,8 +7,9 @@ import { mediaListItemSchema } from "./media.js";
  * each a different way into the library, a lens.
  *
  * Every lens is an explicit rule, never a guess at taste (§5e "Ruled out"). A pour draws five
- * from the pool (`POUR_POOL`), so two pours in a row are not one recipe reshuffled. `started` is
- * no longer dealt (2026-12-10) and stays readable for the pours stored before.
+ * from the pool (`POUR_POOL`), so two pours in a row are not one recipe reshuffled. `started`
+ * (2026-12-10), `latelyLoved` and `newlyNamed` (2026-12-22) are no longer dealt and stay readable
+ * for the pours stored before.
  */
 export const pourReasonSchema = z.enum([
     "look",
@@ -69,26 +70,22 @@ export const POUR_POOL = [
     "drift",
     "performer",
     "pairing",
-    "latelyLoved",
     "neverOpened",
     "lovedNotLately",
     "secondChance",
-    "newlyNamed",
     "stranger",
     "source",
     "tag",
     "chance",
 ] as const satisfies readonly PourReason[];
+/** The lenses about one or two people: a pour has one of them at most, for variety's sake. */
+export const POUR_PEOPLE_LENSES: readonly PourReason[] = ["performer", "pairing", "stranger"];
 
 /**
- * A pour on one idea (§14j "A theme"): the whole evening is one performer from first to last, one
- * long drift, a pairing, or one stranger. About one pour in five, by the pour's own draw.
+ * The one idea a whole pour was on. None is dealt since 2026-12-22 (§14j "Rejected"); read for the
+ * pours kept from before.
  */
 export const pourThemeSchema = z.enum(["vertical", "drift", "pairing", "stranger"]);
-export type PourTheme = z.infer<typeof pourThemeSchema>;
-export const POUR_THEMED_CHANCE = 0.2;
-/** Fewer than this and the idea is not an evening: the pour is mixed instead. */
-export const POUR_THEME_MIN = 12;
 
 /** How many pours are kept for each person and room, and offered on the card's arrows. */
 export const POUR_KEEP = 30;
@@ -124,7 +121,7 @@ export const pourStopSchema = z.object({
 export type PourStop = z.infer<typeof pourStopSchema>;
 
 export const pourSchema = pourStopSchema.extend({
-    /** The one idea the pour is on, or null for the mix. */
+    /** The one idea the pour is on, for one from before 2026-12-22, or null for the mix. */
     theme: pourThemeSchema.nullable(),
     items: z.array(pourItemSchema),
 });

@@ -66,12 +66,9 @@ export const reads = {
     drawCaptures: artifactRepo.drawCaptures,
     spriteTracks: artifactRepo.spriteTracksFor,
     // The pour (§14j), dealt when asked for: its lenses' walks of a kind of tag in the room, of
-    // what was tagged lately, and of the strangers among the faces.
+    // who shares videos with whom, and of the strangers among the faces.
     lovedColdTags: pourRepo.lovedColdTags,
-    lovedPerformers: pourRepo.lovedPerformers,
-    latelyLovedPerformers: pourRepo.latelyLovedPerformers,
     pairings: pourRepo.pairings,
-    newlyNamedIds: pourRepo.newlyNamedIds,
     strangers: pourRepo.strangers,
     listRecentlyViewed: mediaRepo.listRecentlyViewed,
     // Tags (`tagService`): a tag box's suggestions and search, the pictures beside them, and a

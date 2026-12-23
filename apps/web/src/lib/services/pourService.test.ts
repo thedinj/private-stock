@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { POUR_SIZE } from "@private-stock/core";
+import { POUR_POOL, POUR_SIZE, type PourReason } from "@private-stock/core";
 
 vi.mock("@private-stock/db", () => ({}));
 
-const { compose, dealtBefore, eveningIn, pourSeed, shuffle, singleFlight } =
+const { compose, dealtBefore, drawLenses, eveningIn, pourSeed, shuffle, singleFlight } =
     await import("./pourService");
 
 const ids = (prefix: string, count: number) =>
@@ -162,6 +162,39 @@ describe("the pour (§14j)", () => {
         // Two in the morning in New York: still the tenth's evening. Five is the next.
         expect(eveningIn("America/New_York", at)).toBe("2026-12-10");
         expect(eveningIn("America/New_York", new Date("2026-12-11T10:00:00Z"))).toBe("2026-12-11");
+    });
+});
+
+describe("drawing the lenses", () => {
+    const people: PourReason[] = ["performer", "pairing", "stranger"];
+    const offer = async (reason: PourReason) => ({ reason, ids: [`${reason}0`] });
+    const drawn = async (...args: Parameters<typeof drawLenses>) =>
+        (await drawLenses(...args)).map((bucket) => bucket.reason);
+
+    it("draws five, one of them at most about particular people", async () => {
+        expect(await drawn([...people, ...POUR_POOL], offer, new Set())).toEqual([
+            "performer",
+            "look",
+            "drift",
+            "neverOpened",
+            "lovedNotLately",
+        ]);
+    });
+
+    it("tries the next lens about people when one is empty, used up or fails", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const deal = async (reason: PourReason) => {
+            if (reason === "performer") throw new Error("unreadable");
+
+            return offer(reason);
+        };
+
+        expect(await drawn([...people, "chance"], deal, new Set(["pairing0"]))).toEqual([
+            "stranger",
+            "chance",
+        ]);
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
     });
 });
 

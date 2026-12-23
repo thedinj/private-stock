@@ -13629,13 +13629,18 @@ a button deals it, so nothing is read or stored until somebody asks.
   testing in production leaves pours nobody wants. It forgets the pour and nothing it poured.
 
 **An evening's worth, kept.** Thirty videos for each person and room: five lenses of six,
-drawn from a pool (`POUR_POOL`, `POUR_LENSES`, `POUR_SHARE`), or one idea for the whole evening.
+drawn from a pool (`POUR_POOL`, `POUR_LENSES`, `POUR_SHARE`).
 
 **A pool of lenses, five drawn** (2026-12-14). The first pour was always the same five; only the
 seed changed, and two of them were plain random draws, so pours felt alike. The pool is put in the
 pour's own order and dealt down until five lenses have something this evening has not poured. A
 lens whose stage the room skips is never drawn (look and drift need `embed`, a stranger `faces`),
 and one that fails costs the lens, never the evening.
+
+**One lens about people at most** (`POUR_PEOPLE_LENSES`; owner, 2026-12-22): a performer, a pairing
+or a stranger, never two of them. The point of a pour is variety, and with nothing limiting them
+about half of pours could draw two or more. One that has nothing to pour gives its place to the
+next.
 
 - **A look** -- the videos nearest a loved one by look (§5e), found by the same search as "more
   like this", the loved one left out. "6 that look like ...".
@@ -13647,23 +13652,12 @@ and one that fails costs the lens, never the evening.
 - **A pairing** -- a performer with two loved videos, and somebody who shares at least two videos
   with them and of whose own the viewer has opened at most one: their videos together, then the
   co-star's.
-- **Lately loved** -- a performer hearted or rated four and up in the last fortnight: theirs not
-  seen in that fortnight, unopened first.
 - **Never opened.**
 - **Loved, not seen lately** -- 4 stars or a heart, not seen in 60 days.
 - **A second chance** -- rated two or three stars, not seen for a year.
-- **Newly named** -- tagged in the last fortnight from a face or a name read on screen or in the
-  filename (`MediaTag.foundBy`): what the library has just learnt.
 - **A stranger** -- one of New people's gatherings (§5f), seen in three videos or more. Lens only:
   naming stays in the viewer's "Who is this?".
 - **Chance** -- anything at all.
-
-**A theme, about one pour in five** (`POUR_THEMED_CHANCE`, by the pour's own draw; owner,
-2026-12-14). The whole evening is one idea, in its own order, and the card is titled by it
-(`Pour.theme`): **a vertical** (a loved performer, first video to last by date taken), **a long
-drift** (fifteen hops, stopped at ten seconds), **a pairing**, or **a stranger**. One that cannot
-make twelve (`POUR_THEME_MIN`) is passed over for the next; none can, and the pour is mixed. This
-qualifies "the mix is the point": the mix is across the evenings now, as well as inside one.
 
 An item appears once, under the first lens that offered it, so the look's run stays whole. A lens
 that comes up short is made up from never opened and then at random, each labelled as what it is
@@ -13714,6 +13708,13 @@ alike are worth seeing together; the mix is across the evening, not inside a min
 - **A setting to turn it off, and a choice of lenses or size** (2026-12-11). One line is little
   enough to ignore; the mix is the point, and the library's filters already give one lens alone. Per-room
   configuration by an administrator was raised again 2026-12-14 and tabled in favour of the pool.
+- **A theme for the whole evening** (dealt 2026-12-14 to 2026-12-22, about one pour in five): one
+  performer first to last, a pairing, a stranger, or a drift of thirty. An evening of one or two
+  people is the opposite of a pour, and the long drift is the same sameness by look. `Pour.theme`
+  stays for the pours kept from then, which keep their titles.
+- **Lately loved, and Newly named** (lenses until 2026-12-22): more of somebody you have just been
+  watching, where the performer lens brings back one you have not; and what the tagging had just
+  learnt, which is upkeep, not a way to watch. Pours that hold them still say so.
 - **Lenses offered and not taken**: started but not finished, a length unlike what you usually
   watch, and a year ago.
 

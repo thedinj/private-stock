@@ -9,11 +9,10 @@ import {
     POUR_KEEP,
     POUR_LENSES,
     POUR_MORNING_HOUR,
+    POUR_PEOPLE_LENSES,
     POUR_POOL,
     POUR_SHARE,
     POUR_SIZE,
-    POUR_THEME_MIN,
-    POUR_THEMED_CHANCE,
     ConflictError,
     NotFoundError,
     pourEntriesSchema,
@@ -27,7 +26,6 @@ import {
     type PourReason,
     type PourResponse,
     type PourStop,
-    type PourTheme,
 } from "@private-stock/core";
 import {
     pourRepo,
@@ -52,8 +50,8 @@ import { roomOf } from "./room";
  * reshuffle under the person watching it. The reasons are explicit rules about the viewer's own
  * history, never a guess at their taste (§5e "Ruled out").
  *
- * A pour is five lenses drawn from a pool (`POUR_POOL`), or -- about one in five -- one idea for the
- * whole evening (§14j "A theme").
+ * A pour is five lenses drawn from a pool (`POUR_POOL`), one of them at most about particular
+ * people (`POUR_PEOPLE_LENSES`): variety is the point.
  */
 
 /**
@@ -271,12 +269,8 @@ const timed = async <T>(deal: Deal, step: string, run: () => Promise<T>): Promis
     }
 };
 
-/** Days that count as lately, for Lately loved and Newly named. */
-const LATELY_DAYS = 14;
 /** Not seen for a year, for Second chance. */
 const SECOND_CHANCE_DAYS = 365;
-/** How many recently named videos Newly named draws from. */
-const NEWLY_NAMED_REACH = 200;
 
 const LOOK_TRIES = 5;
 /** How far down a look's list to read: past what earlier pours this evening took off the top. */
@@ -284,9 +278,8 @@ const LOOK_REACH = 48;
 /** A drift (§14j): three hops, two videos at each, each hop from the last video taken. */
 const DRIFT_HOPS = 3;
 const DRIFT_STEP = 2;
-/** The drift that is a whole evening: as many hops as it takes, for as long as this allows. */
-const THEME_DRIFT_HOPS = 15;
-const THEME_DRIFT_BUDGET_MS = 10_000;
+/** How long a drift may take, tries included. */
+const DRIFT_BUDGET_MS = 10_000;
 
 const unusedFirst = (ids: string[], used: ReadonlySet<string>): string[] => [
     ...ids.filter((id) => !used.has(id)),
@@ -358,14 +351,13 @@ const driftFrom = async (
     auth: AuthContext,
     start: string,
     avoid: ReadonlySet<string>,
-    hops: number,
     deadline: number
 ): Promise<string[]> => {
     const seen = new Set<string>([start, ...avoid]);
     const taken: string[] = [];
     let from = start;
 
-    for (let hop = 0; hop < hops && Date.now() < deadline; hop += 1) {
+    for (let hop = 0; hop < DRIFT_HOPS && Date.now() < deadline; hop += 1) {
         const near = await nearestByLook(auth, from);
         const next = (near ?? []).filter((id) => !seen.has(id)).slice(0, DRIFT_STEP);
 
@@ -379,13 +371,13 @@ const driftFrom = async (
     return taken;
 };
 
-const drift = async (deal: Deal, hops: number, budgetMs: number): Promise<Bucket | null> => {
-    const deadline = Date.now() + budgetMs;
+const driftLens = async (deal: Deal): Promise<Bucket | null> => {
+    const deadline = Date.now() + DRIFT_BUDGET_MS;
 
     for (const likeId of await runOffThread(lookSourcesReads(deal, 10))) {
         if (Date.now() >= deadline) break;
 
-        const ids = await driftFrom(deal.auth, likeId, deal.before.mediaIds, hops, deadline);
+        const ids = await driftFrom(deal.auth, likeId, deal.before.mediaIds, deadline);
 
         if (ids.length > 0) {
             deal.before.likeIds.add(likeId);
@@ -398,12 +390,7 @@ const drift = async (deal: Deal, hops: number, budgetMs: number): Promise<Bucket
 };
 
 /** A tag's videos, never opened first, then the rest of theirs. */
-function* tagVideosReads(
-    deal: Deal,
-    tagId: string,
-    salt: number,
-    rest: Partial<MediaQuery> = {}
-): ReadPlan<string[]> {
+function* tagVideosReads(deal: Deal, tagId: string, salt: number): ReadPlan<string[]> {
     const out = deal.before.mediaIds.size;
 
     return [
@@ -417,7 +404,7 @@ function* tagVideosReads(
         ...(yield* shuffled(
             deal.auth,
             deal.seed,
-            { tags: [tagId], ...rest },
+            { tags: [tagId] },
             POUR_SHARE * 2 + out,
             salt + 1
         )),
@@ -446,29 +433,8 @@ function* coldTagReads(
     return { reason, ids: yield* tagVideosReads(deal, tagId, salt), tagId };
 }
 
-/** A performer loved in the last fortnight: theirs not seen lately, never opened first. */
-function* latelyLovedReads(deal: Deal): ReadPlan<Bucket | null> {
-    const lately = yield* read(
-        "latelyLovedPerformers",
-        deal.auth.userId,
-        deal.auth.accessibleRootIds,
-        LATELY_DAYS
-    );
-    const tagId = pick(lately, (id) => deal.before.tagIds.has(id), deal.random);
-
-    if (tagId === null) return null;
-
-    deal.before.tagIds.add(tagId);
-
-    return {
-        reason: "latelyLoved",
-        ids: yield* tagVideosReads(deal, tagId, 11, { notSeenFor: LATELY_DAYS }),
-        tagId,
-    };
-}
-
-/** The pairing a lens or a theme pours: a loved performer and a co-star barely seen. */
-function* pairingReads(deal: Deal, count: number): ReadPlan<Bucket | null> {
+/** A pairing: a loved performer and a co-star barely seen. */
+function* pairingReads(deal: Deal): ReadPlan<Bucket | null> {
     const pairs = yield* read("pairings", deal.auth.userId, deal.auth.accessibleRootIds);
     const pair = pick(pairs, (p) => deal.before.tagIds.has(p.coStarId), deal.random);
 
@@ -481,17 +447,23 @@ function* pairingReads(deal: Deal, count: number): ReadPlan<Bucket | null> {
         deal.auth,
         deal.seed,
         { tags: [pair.lovedId, pair.coStarId] },
-        count + out,
+        POUR_SHARE + out,
         12
     );
     const coStar = yield* shuffled(
         deal.auth,
         deal.seed,
         { tags: [pair.coStarId] },
-        count + out,
+        POUR_SHARE + out,
         13
     );
-    const loved = yield* shuffled(deal.auth, deal.seed, { tags: [pair.lovedId] }, count + out, 14);
+    const loved = yield* shuffled(
+        deal.auth,
+        deal.seed,
+        { tags: [pair.lovedId] },
+        POUR_SHARE + out,
+        14
+    );
 
     return {
         reason: "pairing",
@@ -501,9 +473,14 @@ function* pairingReads(deal: Deal, count: number): ReadPlan<Bucket | null> {
     };
 }
 
-/** One stranger seen in at least `minItems` videos, and those videos. */
-function* strangerReads(deal: Deal, minItems: number): ReadPlan<Bucket | null> {
-    const found = yield* read("strangers", deal.auth.userId, deal.auth.accessibleRootIds, minItems);
+/** One stranger seen in several videos, and those videos. */
+function* strangerReads(deal: Deal): ReadPlan<Bucket | null> {
+    const found = yield* read(
+        "strangers",
+        deal.auth.userId,
+        deal.auth.accessibleRootIds,
+        NEW_PERSON_MIN_ITEMS
+    );
     const stranger = pick(found, (s) => deal.before.newPersonIds.has(s.newPersonId), deal.random);
 
     if (stranger === null) return null;
@@ -546,7 +523,7 @@ const lens = async (reason: PourReason, deal: Deal, spares: Spares): Promise<Buc
         case "look":
             return lookLens(deal);
         case "drift":
-            return drift(deal, DRIFT_HOPS, THEME_DRIFT_BUDGET_MS);
+            return driftLens(deal);
         case "performer":
             return runOffThread(coldTagReads(deal, "performer", 3));
         case "source":
@@ -554,11 +531,9 @@ const lens = async (reason: PourReason, deal: Deal, spares: Spares): Promise<Buc
         case "tag":
             return runOffThread(coldTagReads(deal, "tag", 17));
         case "pairing":
-            return runOffThread(pairingReads(deal, POUR_SHARE));
-        case "latelyLoved":
-            return runOffThread(latelyLovedReads(deal));
+            return runOffThread(pairingReads(deal));
         case "stranger":
-            return runOffThread(strangerReads(deal, NEW_PERSON_MIN_ITEMS));
+            return runOffThread(strangerReads(deal));
         case "neverOpened":
             return { reason, ids: spares.never };
         case "chance":
@@ -589,23 +564,10 @@ const lens = async (reason: PourReason, deal: Deal, spares: Spares): Promise<Buc
                     )
                 ),
             };
-        case "newlyNamed":
-            return {
-                reason,
-                ids: shuffle(
-                    await runOffThread(
-                        read(
-                            "newlyNamedIds",
-                            deal.auth.userId,
-                            deal.auth.accessibleRootIds,
-                            LATELY_DAYS,
-                            NEWLY_NAMED_REACH
-                        )
-                    ),
-                    deal.random
-                ),
-            };
+        // No longer dealt, only read (`pourReasonSchema`).
         case "started":
+        case "latelyLoved":
+        case "newlyNamed":
             return null;
     }
 };
@@ -614,25 +576,48 @@ const runsHere = (deal: Deal, need: string | undefined): boolean =>
     need === undefined || !domainSkipsStage(roomOf(deal.auth), need);
 
 /**
- * The mix: the pool in the pour's own order, each lens dealt until five have something to pour
- * that this evening has not. A lens that fails costs the lens, never the evening.
+ * Draws a pour's lenses: `order` dealt down until five have something to pour that is not in
+ * `without`, passing over the lenses about people once one of them is in. A lens that fails costs
+ * the lens, never the evening.
  */
-const dealMixed = async (deal: Deal): Promise<Dealt[]> => {
-    const spares = await timed(deal, "spares", () => runOffThread(sparesReads(deal)));
+export const drawLenses = async (
+    order: readonly PourReason[],
+    deal: (reason: PourReason) => Promise<Bucket | null>,
+    without: ReadonlySet<string>
+): Promise<Bucket[]> => {
     const buckets: Bucket[] = [];
+    let peopled = false;
 
-    for (const reason of shuffle(POUR_POOL, deal.random)) {
+    for (const reason of order) {
         if (buckets.length >= POUR_LENSES) break;
-        if (!runsHere(deal, LENS_NEEDS[reason])) continue;
+
+        const people = POUR_PEOPLE_LENSES.includes(reason);
+
+        if (people && peopled) continue;
 
         try {
-            const bucket = await timed(deal, reason, () => lens(reason, deal, spares));
+            const bucket = await deal(reason);
 
-            if (bucket?.ids.some((id) => !deal.before.mediaIds.has(id))) buckets.push(bucket);
+            if (!bucket?.ids.some((id) => !without.has(id))) continue;
+
+            buckets.push(bucket);
+            peopled ||= people;
         } catch (error) {
             console.warn(`[pour] the ${reason} lens failed, poured without it: ${String(error)}`);
         }
     }
+
+    return buckets;
+};
+
+/** The pour's entries: its lenses drawn from the pool in its own order, and made up to thirty. */
+const dealLenses = async (deal: Deal): Promise<Dealt[]> => {
+    const spares = await timed(deal, "spares", () => runOffThread(sparesReads(deal)));
+    const buckets = await drawLenses(
+        shuffle(POUR_POOL, deal.random).filter((reason) => runsHere(deal, LENS_NEEDS[reason])),
+        (reason) => timed(deal, reason, () => lens(reason, deal, spares)),
+        deal.before.mediaIds
+    );
 
     return compose(
         buckets,
@@ -643,83 +628,6 @@ const dealMixed = async (deal: Deal): Promise<Dealt[]> => {
         deal.random,
         deal.before.mediaIds
     );
-};
-
-/** A theme's one section: in its own order, nothing the evening has poured, thirty at most. */
-const themed = (bucket: Bucket | null, without: ReadonlySet<string>): Dealt[] | null => {
-    if (bucket === null) return null;
-
-    const entries = bucket.ids
-        .filter((id) => !without.has(id))
-        .slice(0, POUR_SIZE)
-        .map((id, i) => dealtOf(bucket, id, i));
-
-    return entries.length >= POUR_THEME_MIN ? entries : null;
-};
-
-/** One performer loved, from their first video to their last. */
-function* verticalReads(deal: Deal): ReadPlan<Bucket | null> {
-    const loved = yield* read(
-        "lovedPerformers",
-        deal.auth.userId,
-        deal.auth.accessibleRootIds,
-        POUR_THEME_MIN
-    );
-    const tagId = pick(loved, (id) => deal.before.tagIds.has(id), deal.random);
-
-    if (tagId === null) return null;
-
-    const { ids } = yield* read(
-        "listMediaIdsPage",
-        videoQuery({
-            tags: [tagId],
-            sort: "capturedAt",
-            direction: "asc",
-            limit: Math.min(200, POUR_SIZE + deal.before.mediaIds.size),
-        }),
-        deal.auth.userId,
-        deal.auth.accessibleRootIds
-    );
-
-    return { reason: "performer", ids, tagId };
-}
-
-const THEME_NEEDS: Partial<Record<PourTheme, string>> = { drift: "embed", stranger: "faces" };
-
-const theme = async (name: PourTheme, deal: Deal): Promise<Bucket | null> => {
-    switch (name) {
-        case "vertical":
-            return runOffThread(verticalReads(deal));
-        case "drift":
-            return drift(deal, THEME_DRIFT_HOPS, THEME_DRIFT_BUDGET_MS);
-        case "pairing":
-            return runOffThread(pairingReads(deal, POUR_SIZE));
-        case "stranger":
-            return runOffThread(strangerReads(deal, POUR_THEME_MIN));
-    }
-};
-
-/**
- * One idea for the evening (§14j "A theme"): the themes in the pour's order, the first that makes
- * an evening -- `POUR_THEME_MIN` at least -- taken. None does, and the pour is mixed.
- */
-const dealTheme = async (deal: Deal): Promise<{ theme: PourTheme; dealt: Dealt[] } | null> => {
-    for (const name of shuffle(pourThemeSchema.options, deal.random)) {
-        if (!runsHere(deal, THEME_NEEDS[name])) continue;
-
-        try {
-            const dealt = themed(
-                await timed(deal, `theme ${name}`, () => theme(name, deal)),
-                deal.before.mediaIds
-            );
-
-            if (dealt) return { theme: name, dealt };
-        } catch (error) {
-            console.warn(`[pour] the ${name} theme failed: ${String(error)}`);
-        }
-    }
-
-    return null;
 };
 
 function* itemsReads(entries: PourEntry[], auth: AuthContext): ReadPlan<PourItem[]> {
@@ -842,8 +750,7 @@ export const getPour = async (auth: AuthContext, id?: string): Promise<PourRespo
 };
 
 /**
- * Deals a pour and keeps it, and answers with it. Nothing this evening has poured is in it. About
- * one in five is on one idea; the rest are five lenses from the pool.
+ * Deals a pour and keeps it, and answers with it. Nothing this evening has poured is in it.
  *
  * One at a time for a viewer in a room: asked again while one is dealing, it answers with that
  * one (`dealing`). And `first` -- "Pour an evening", asked from a card that has none -- answers
@@ -883,12 +790,11 @@ const dealOne = async (auth: AuthContext): Promise<string> => {
         before: dealtBefore(rows.filter((_, i) => pours[i].tonight).flatMap(entriesOf)),
         took: [],
     };
-    const onIdea = deal.random() < POUR_THEMED_CHANCE ? await dealTheme(deal) : null;
-    const dealt = onIdea?.dealt ?? (await dealMixed(deal));
+    const dealt = await dealLenses(deal);
 
     // What a deal costs, step by step, to find what makes it slow on the NAS (2026-12-17).
     console.info(
-        `[pour] dealt ${onIdea ? `on ${onIdea.theme}` : "the mix"} in ${Math.round(performance.now() - started)} ms: ${deal.took.map(([step, ms]) => `${step} ${ms}`).join(", ")}`
+        `[pour] dealt the mix in ${Math.round(performance.now() - started)} ms: ${deal.took.map(([step, ms]) => `${step} ${ms}`).join(", ")}`
     );
 
     if (dealt.length === 0) {
@@ -906,8 +812,7 @@ const dealOne = async (auth: AuthContext): Promise<string> => {
         domain,
         JSON.stringify(
             dealt.map((entry) => ({ ...entry, seenAt: seen.get(entry.mediaId) ?? null }))
-        ),
-        onIdea?.theme ?? null
+        )
     );
     pourRepo.prune(auth.userId, domain, POUR_KEEP);
 
