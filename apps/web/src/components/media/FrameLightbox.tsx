@@ -303,7 +303,7 @@ export const FrameLightbox: React.FC<FrameLightboxProps> = ({
                         height: "100%",
                         display: "grid",
                         gridTemplateRows: "minmax(0, 1fr) auto",
-                        background: "#0d0a08",
+                        background: "var(--ps-stage)",
                     }}
                 >
                     {/* The stage. `position: relative` makes it the box a fitted frame is

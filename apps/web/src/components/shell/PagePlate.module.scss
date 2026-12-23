@@ -50,10 +50,7 @@
  * heading jump from 60px to 26px, which reads as inconsistency rather than as meaning. So the
  * plate has one size.
  *
- * **Blackletter, as the estate's name is on a German wine label (§14).** The plate is the only
- * place the label face appears, which is what keeps it a label rather than a costume. It runs
- * larger than the serif did -- 2.5rem against 1.625 -- because a Gothic's x-height is small and
- * its counters close up below that; at 700 rather than its 900, which fills them in.
+ * In the display face at 2.5rem, twice a section heading: one weight, so size does the work.
  *
  * At most two lines of a name that is user input -- a directory, a saved view, a playlist --
  * so a long one cannot push the page down.
@@ -65,12 +62,12 @@
     color: var(--ps-title);
     text-wrap: balance;
     margin: 0;
-    font-family: var(--font-label), var(--font-display), serif;
-    font-weight: 700;
+    font-family: var(--font-display), sans-serif;
+    font-weight: var(--ps-title-weight);
     font-size: 2.5rem;
     line-height: 1;
-    // The Gothic's capitals sit a hair outside the column; pulled back so the title's stem
-    // lines up with the eyebrow above it rather than its serif.
+    // Large capitals carry their own side space; pulled back so the title's stem lines up with
+    // the eyebrow above it.
     margin-left: -0.02em;
     overflow-wrap: anywhere;
     display: -webkit-box;
@@ -100,7 +97,7 @@
  *
  * Two hairlines three pixels apart, drawn from the left edge of the title at gilt nearly full
  * strength and gone by two thirds. A wine label rules its name twice; one heavier line read as
- * an underline under blackletter. It is still the one place per screen the accent is spent at
+ * an underline. It is still the one place per screen the accent is spent at
  * full volume -- which is the only reason it reads as an accent anywhere else.
  *
  * Gilt, not the label's oxblood: oxblood means emphasis and deletion everywhere else (§14), and

@@ -10619,7 +10619,7 @@ film once it is playing.
 
 **The plate** inks in once per mount — out of an 8 px blur, then the double rule draws. As it
 scrolls under the header it shrinks away on a scroll-driven timeline (where supported), and an
-IntersectionObserver puts its name, in blackletter, in the header beside the wordmark.
+IntersectionObserver puts its name in the header beside the wordmark.
 
 **Smaller things.** The rating is five wine glasses that fill in turn from the level shown
 before; Mantine mounts a symbol when it turns full, so hovering pours a preview, once per glass.
@@ -11414,7 +11414,23 @@ Wins"), one chip per pass. The SQL is an `EXISTS` / `NOT EXISTS` against the mar
 scoped to the viewer through the pass, and reads no `UserMedia` row. The section is absent until
 there is a pass; one a view names that has since gone still shows, so it can be cleared.
 
-**The cellar is set in Young Serif over Atkinson Hyperlegible.** Inter and Bitter were the
+**The cellar is Hotel bar, 1909, since 2026-12-23.** Federo sets every heading and page title, Sofia
+Sans everything else, Reenie Beanie the private note, on **black lacquer**: ground `#0c0c0d`, surface
+`#1b1a1c`, champagne `#dfd0ac` where gilt was, lacquer red `#ee5a4a` for oxblood's jobs, jade
+`#7cb8a4` for verdigris's. The names `brass`, `oak`, `oxblood` and `verdigris` stay, as names for
+jobs. Picked by the user from eight looks they could mix (<https://claude.ai/artifact/18EmficE5aZWStGSsv24mu>).
+
+- **The blackletter is gone**, and `--font-label` with it: page titles are the heading face. In every
+  room the two had become the same.
+- Federo ships **one weight**, so the rule below about headings at 400 still holds.
+- **The other rooms keep what they had.** They inherit the cellar's theme, so the first oxblood
+  (`wax`) and verdigris (`patina`), the Homemade Apple hand and the heavier page title are pinned
+  for them, in `roomThemes` and under `data-domain` in `globals.scss`.
+- A caption's dark over a picture is `--ps-scrim-rgb`; it was a literal brown in seven stylesheets.
+
+What follows is how the cellar looked before, kept for its reasons.
+
+**It was first set in Young Serif over Atkinson Hyperlegible.** Inter and Bitter were the
 theme's first answer and neither was chosen so much as reached for; Inter in particular is the
 house face of everything, which is the opposite of what a private room should sound like. The
 display face is old-style with heavy slabbed serifs — estate letterpress rather than luxury
@@ -11591,7 +11607,7 @@ colour and space, and a scale that steps by a tenth cannot carry it. h1 is fluid
 the one place a heading is meant to be an event; everything below it stays fixed `rem`,
 because fluid type in a dense product UI makes the same row a different size on two machines.
 
-**Gilt and verdigris (2026-10-11).** The accent moved from aged brass (`#cfa659`) to gilt
+**Gilt and verdigris (2026-10-11; replaced 2026-12-23 by black lacquer, above).** The accent moved from aged brass (`#cfa659`) to gilt
 (`#e4b955`), and the ground went blacker with it, so the room reads as gold leaf on black
 rather than as brown wood. Oak keeps the text and is pulled a little towards the gold and away
 from red. Verdigris -- what old brass turns into -- joins as the one cool colour, and has one
@@ -15685,7 +15701,7 @@ violet-black, magenta and phosphor cyan, Chakra Petch, and the room's name in a 
   every component default stays shared. The accent keeps the name `brass` in every room: a
   hundred call sites say `c="brass"`, and what they draw is whatever the room's tuple holds.
 - **The faces are swapped in CSS**, under `:root[data-domain]`, by redefining the role variables
-  `next/font` sets (`--font-display`, `--font-ui`, `--font-label`). The other rooms' faces are not
+  `next/font` sets (`--font-display`, `--font-ui`, `--font-hand`). The other rooms' faces are not
   preloaded.
 - **Stylesheets that needed the accent at their own opacity** read `--ps-accent-rgb` and
   `--ps-edge-rgb` rather than the literal gilt they used to carry.

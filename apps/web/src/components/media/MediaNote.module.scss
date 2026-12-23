@@ -12,8 +12,8 @@
  */
 .input {
     font-family: var(--font-hand), var(--font-ui), cursive;
-    font-size: 1rem;
-    line-height: 2;
+    font-size: var(--ps-hand-size);
+    line-height: var(--ps-hand-leading);
     color: var(--mantine-color-dark-0);
     padding-top: 0.35rem;
     padding-bottom: 0.35rem;
@@ -35,7 +35,7 @@
     align-items: center;
     gap: 4px;
     font-family: var(--font-hand), var(--font-ui), cursive;
-    font-size: var(--mantine-font-size-xs);
+    font-size: calc(var(--ps-hand-size) * 0.75);
     line-height: 1;
     color: var(--mantine-color-dark-0);
     animation: keptFade 2800ms linear both;

@@ -5,8 +5,8 @@ html,
 body {
     margin: 0;
     padding: 0;
-    background-color: #0f0d0b;
-    color: #ece4d7;
+    background-color: var(--ps-page);
+    color: var(--ps-page-text);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -28,12 +28,12 @@ body {
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
         radial-gradient(
             84% 58% at 4% 106%,
-            rgba(var(--ps-accent-rgb), 0.2) 0%,
+            rgba(var(--ps-accent-rgb), var(--ps-light-low)) 0%,
             rgba(var(--ps-accent-rgb), 0) 58%
         ),
         radial-gradient(
             64% 46% at 97% -8%,
-            rgba(var(--ps-accent-rgb), 0.09) 0%,
+            rgba(var(--ps-accent-rgb), var(--ps-light-high)) 0%,
             rgba(var(--ps-accent-rgb), 0) 56%
         );
     background-repeat: repeat, no-repeat, no-repeat;
@@ -64,11 +64,17 @@ body {
     --ps-surface: #171310;
 }
 
+// The cellar's study goes dark without going brown.
+:root[data-domain="cellar"][data-room="study"] {
+    --ps-ground: #060607;
+    --ps-surface: #141315;
+}
+
 // `:root` *is* the html element, so it takes the ground itself; body needs saying separately
 // because it paints its own.
 :root[data-room="study"],
 :root[data-room="study"] body {
-    background-color: #080706;
+    background-color: var(--ps-ground);
 }
 
 body {
@@ -433,11 +439,44 @@ body {
  * selector outranks the `next/font` class that defines the cellar's variables on the same
  * element, so redefining them here is enough for every rule that reads them.
  */
+:root {
+    // How large each room's hand is written, and how heavy its page titles are cut: Reenie Beanie
+    // is small for its size, and Federo has one weight.
+    --ps-hand-size: 1.5625rem;
+    --ps-hand-leading: 1.4;
+    --ps-title-weight: 400;
+
+    // The page itself and its text, here rather than in the theme so they are right before it mounts.
+    --ps-page: #0c0c0d;
+    --ps-page-text: #f0ebe2;
+
+    // The ground under a playing picture, and a tile whose picture is not made yet.
+    --ps-stage: #070708;
+    --ps-blank-lit: #1f1e21;
+    --ps-blank: #141315;
+    // How strong the light in the corners is: champagne on true black turns to fog above this.
+    --ps-light-low: 0.07;
+    --ps-light-high: 0.04;
+}
+
+:root[data-domain="family"],
+:root[data-domain="games"] {
+    --font-hand: var(--font-upstairs-hand);
+    --ps-hand-size: 1rem;
+    --ps-hand-leading: 2;
+    --ps-title-weight: 700;
+    --ps-page: #0f0d0b;
+    --ps-page-text: #ece4d7;
+    --ps-stage: #0d0a08;
+    --ps-blank-lit: #1c1611;
+    --ps-blank: #14100c;
+    --ps-light-low: 0.2;
+    --ps-light-high: 0.09;
+}
+
 :root[data-domain="family"] {
     --font-display: var(--font-hearth-display);
     --font-ui: var(--font-hearth-ui);
-    // The cellar's blackletter has no place by the fire; the plate label takes the display face.
-    --font-label: var(--font-hearth-display);
 }
 
 :root[data-domain="games"] {
@@ -445,7 +484,6 @@ body {
     --font-ui: var(--font-arcade-ui);
     // The pixel face signs the room's name and nothing else (`.ps-room-sign`): as every page's
     // title it stopped being a sign and became something to read.
-    --font-label: var(--font-arcade-ui);
 }
 
 /**

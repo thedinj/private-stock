@@ -23,7 +23,7 @@
     min-height: 32px;
     border-radius: var(--mantine-radius-sm);
     border: 1px solid rgba(var(--ps-accent-rgb), 0.35);
-    background-color: rgba(20, 16, 13, 0.8);
+    background-color: rgba(var(--ps-scrim-rgb), 0.8);
     font-family: var(--mantine-font-family-headings);
     font-size: 13px;
     color: var(--mantine-color-brass-4);

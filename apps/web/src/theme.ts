@@ -12,49 +12,65 @@ import type { DomainKind } from "@private-stock/core";
 /**
  * The wine-cellar theme — one source for the whole look (§14).
  *
- * Deep oak and near-black ground, aged brass as the accent, oxblood for emphasis. The rule
+ * Black lacquer: a true-dark ground, champagne as the accent, vermilion for emphasis. The rule
  * that keeps it from becoming kitsch: texture and warmth live in the chrome, never behind
  * the media. A thumbnail sits in a rack; it is not printed on wood.
  */
 
 /**
- * Gilt — the primary accent. Still called brass, because that is what every call site and
- * the whole of §14 call it; it is brighter than it was, gold leaf rather than aged metal, so
- * that it holds its own against a blacker ground and a blackletter plate.
+ * Champagne — the primary accent. Still called brass, because that is what every call site and
+ * the whole of §14 call it; what the tuple holds is the metal trim on a black lacquered bar,
+ * paler and less yellow than the gilt it replaced (2026-12-23).
  */
 const brass: MantineColorsTuple = [
-    "#fdf7e8",
-    "#f7ebcd",
-    "#efd9a3",
-    "#e9c879",
-    "#e4b955",
-    "#dbab44",
-    "#cf9d33",
-    "#b48526",
-    "#9c721e",
-    "#835e14",
+    "#fbf8ee",
+    "#f5efdd",
+    "#ece2c6",
+    "#e6d9b9",
+    "#dfd0ac",
+    "#d3bf8a",
+    "#c6ab68",
+    "#a88d4a",
+    "#8c743a",
+    "#70592a",
 ];
 
 /**
- * Oak — the ground and its text. Browns that stay brown when dimmed, rather than sliding
- * grey; pulled a little towards the gilt and away from red, so the room reads as old gold on
- * black rather than as a brown study.
+ * Oak — the text and its dimmer steps. The name is the call sites'; the colour is a warm ash,
+ * only just off neutral, so that nothing on the black lacquer reads as brown.
  */
 const oak: MantineColorsTuple = [
-    "#f4efe8",
-    "#e2d8ca",
-    "#cbbca8",
-    "#b4a794",
-    "#9e8e78",
-    "#8f7e67",
-    "#86745c",
-    "#73634d",
-    "#665641",
-    "#584935",
+    "#f6f2ea",
+    "#e5dfd4",
+    "#c9c2b6",
+    "#aea79b",
+    "#988f83",
+    "#888074",
+    "#7d7569",
+    "#6a6358",
+    "#5c564c",
+    "#4c473f",
 ];
 
-/** Oxblood — emphasis, ratings, destructive confirmation. */
+/**
+ * Oxblood — emphasis, ratings, destructive confirmation. In the cellar the name now holds the
+ * red of red lacquer, warmer than the wax it was; the other rooms keep `wax`.
+ */
 const oxblood: MantineColorsTuple = [
+    "#ffefeb",
+    "#fdd8d1",
+    "#f8b0a5",
+    "#f38677",
+    "#ee5a4a",
+    "#e74332",
+    "#d93625",
+    "#bc2c1d",
+    "#a12417",
+    "#861b10",
+];
+
+/** The blue-leaning oxblood the cellar had first, and which the other rooms still use. */
+const wax: MantineColorsTuple = [
     "#ffeaec",
     "#fcd4d7",
     "#f4a7ac",
@@ -68,11 +84,25 @@ const oxblood: MantineColorsTuple = [
 ];
 
 /**
- * Verdigris — brass gone green. The one cool colour in the room, and so the one that can say
- * "ready" without borrowing a traffic light's green: it is what old brass becomes, not a
- * colour brought in from outside. Rare by design; see `diagReady`.
+ * Verdigris — the one cool colour in the room, and so the one that can say "ready" without
+ * borrowing a traffic light's green. In the cellar it is jade, set into the lacquer. Rare by
+ * design; see `diagReady`.
  */
 const verdigris: MantineColorsTuple = [
+    "#ecf8f4",
+    "#d0ece2",
+    "#b0ddce",
+    "#95cbb9",
+    "#7cb8a4",
+    "#6aa892",
+    "#5c9884",
+    "#4b7f6e",
+    "#3f6b5d",
+    "#325549",
+];
+
+/** Brass gone green: the cellar's first verdigris, and still the Parlour's. */
+const patina: MantineColorsTuple = [
     "#eef7f4",
     "#d5ebe4",
     "#b7dacf",
@@ -100,16 +130,16 @@ const verdigris: MantineColorsTuple = [
  * is the well.
  */
 const dark: MantineColorsTuple = [
-    "#ece4d7",
-    "#cbbca8",
-    "#b4a794",
-    "#968872",
-    "#3d362e",
-    "#322c25",
-    "#25201b",
-    "#1e1a16",
-    "#16130f",
-    "#0a0807",
+    "#f0ebe2",
+    "#c9c2b6",
+    "#aea79b",
+    "#8d867b",
+    "#38363a",
+    "#2d2b2f",
+    "#222124",
+    "#1b1a1c",
+    "#131214",
+    "#070708",
 ];
 
 /**
@@ -165,23 +195,16 @@ export const theme = createTheme({
     primaryShade: { light: 6, dark: 4 },
     colors: { brass, oak, oxblood, verdigris, slate, dark },
 
-    // A slabbed old-style serif for display against a legibility-first sans for UI. The
-    // serif carries the cellar feeling; using it for body text would just hurt to read.
+    // Early German sign lettering for display, a plain even sans for the interface (§14).
     //
     // Both arrive as CSS variables from `next/font` in the root layout, named for their role
     // rather than for the face. Naming the families directly here is what the theme did for
     // its first year, and neither font was ever loaded -- so every heading rendered in
     // Georgia and nobody noticed, because a fallback stack fails silently by design.
     //
-    // **Headings are 400 because the display face has only 400.** Anything heavier is
-    // synthesised by the browser, which thickens the slabs unevenly and fills the counters at
-    // the sizes headings actually run at. Young Serif is heavy enough that the hierarchy
-    // comes from size and colour instead, which is where it should come from anyway.
-    //
-    // **The interface face is variable, 200 to 800, with a real italic** (Atkinson
-    // Hyperlegible Next). Its predecessor shipped 400 and 700 only, so `fw={500}` -- which the
-    // tile title, the playlist name and a dozen other places ask for -- rendered as regular
-    // for a year. It now renders as asked; any weight in the range is real, not synthesised.
+    // **Headings are 400 because the display face has only 400.** Anything heavier is synthesised
+    // by the browser, which thickens Federo's fine joins unevenly. Hierarchy comes from size and
+    // colour instead. The interface face is variable, so any `fw` asked of it is real.
     fontFamily:
         "var(--font-ui), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
 
@@ -199,7 +222,7 @@ export const theme = createTheme({
      * two machines.
      */
     headings: {
-        fontFamily: "var(--font-display), Georgia, 'Times New Roman', serif",
+        fontFamily: "var(--font-display), Optima, Candara, sans-serif",
         fontWeight: "400",
         sizes: {
             h1: { fontSize: "clamp(2.375rem, 1.55rem + 3.3vw, 3.75rem)", lineHeight: "1.04" },
@@ -216,33 +239,35 @@ export const theme = createTheme({
     // Filled surfaces pick their own label colour by luminance.
     //
     // Brass is a light accent: at `primaryShade.dark = 4` a filled badge or button is
-    // #e4b955, and Mantine's default white label on it is genuinely hard to read at 10-14px.
+    // #dfd0ac, and Mantine's default white label on it is genuinely hard to read at 10-14px.
     // Set here rather than overridden per component so nothing new has to remember it.
     autoContrast: true,
 
     other: {
         // Candle-warm glow on hover instead of a blue focus ring.
         // Body text on a warm panel -- the details drawer's values -- a step warmer than oak-1.
-        textWarm: "#e6dccc",
+        textWarm: "#e8e1d5",
         /**
          * The accent and the lit edge as bare RGB triples, for the stylesheets that need them at
          * an opacity of their own (`rgba(var(--ps-accent-rgb), 0.45)`). They were literal
-         * `rgba(228, 185, 85, …)` in a dozen modules, which every room but this one would
+         * colours in a dozen modules, which every room but this one would
          * have had to fight (§21).
          */
-        accentRgb: "228, 185, 85",
-        edgeRgb: "236, 218, 186",
-        hoverGlow: "0 0 0 1px rgba(228, 185, 85, 0.45), 0 4px 24px -6px rgba(228, 185, 85, 0.35)",
+        accentRgb: "223, 208, 172",
+        edgeRgb: "240, 235, 226",
+        // The dark a caption is seated on over a picture, at an opacity of its own.
+        scrimRgb: "12, 12, 13",
+        hoverGlow: "0 0 0 1px rgba(223, 208, 172, 0.45), 0 4px 24px -6px rgba(223, 208, 172, 0.35)",
         // The showcase tile playing with sound (§14f): a solid brass ring and a wide halo, so
         // the one tile speaking can be found at a glance across the wall.
         // The dark drop beneath is what lifts it off the wall; the brass is what names it.
         voiceGlow:
-            "0 0 0 3px rgba(228, 185, 85, 0.95), 0 0 48px 8px rgba(228, 185, 85, 0.45), 0 24px 48px -10px rgba(0, 0, 0, 0.85)",
+            "0 0 0 3px rgba(223, 208, 172, 0.95), 0 0 48px 8px rgba(223, 208, 172, 0.45), 0 24px 48px -10px rgba(0, 0, 0, 0.85)",
         voiceGlowSoft:
-            "0 0 0 3px rgba(228, 185, 85, 0.8), 0 0 32px 4px rgba(228, 185, 85, 0.3), 0 24px 48px -10px rgba(0, 0, 0, 0.85)",
+            "0 0 0 3px rgba(223, 208, 172, 0.8), 0 0 32px 4px rgba(223, 208, 172, 0.3), 0 24px 48px -10px rgba(0, 0, 0, 0.85)",
         // Hairline brass edge plus inset shadow: tiles read as bottles in a rack. The lit
         // top edge does the lifting, so it is the half worth spending on.
-        rackEdge: "inset 0 1px 0 rgba(236, 218, 186, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.55)",
+        rackEdge: "inset 0 1px 0 rgba(240, 235, 226, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.55)",
         /**
          * The wine rack the cellar's PIN is entered on (§21 "Getting into the cellar"). Real
          * furniture rather than the chrome's rack metaphor, so it has its own wood, glass, foil and
@@ -275,17 +300,17 @@ export const theme = createTheme({
          * rack is furniture: a shelf stands off the wall and a bottle sits back into the
          * shelf, and the eye should get that before it finds a single hairline.
          */
-        groundDark: "#0f0d0b",
-        surfaceDark: "#1e1a16",
+        groundDark: "#0c0c0d",
+        surfaceDark: "#1b1a1c",
         // The well a thumbnail sits in -- darker than the ground, so media reads as set into
         // the page rather than laid on it.
-        wellDark: "#0a0807",
+        wellDark: "#070708",
         // Warm hairlines instead of grey dividers. The fading one is for section rules: a
         // line that travels and gives out reads as a flourish rather than a table border.
-        hairline: "rgba(236, 218, 186, 0.10)",
-        hairlineStrong: "rgba(236, 218, 186, 0.20)",
+        hairline: "rgba(240, 235, 226, 0.10)",
+        hairlineStrong: "rgba(240, 235, 226, 0.20)",
         hairlineFade:
-            "linear-gradient(90deg, rgba(228, 185, 85, 0.42) 0%, rgba(228, 185, 85, 0.10) 38%, rgba(228, 185, 85, 0) 100%)",
+            "linear-gradient(90deg, rgba(223, 208, 172, 0.42) 0%, rgba(223, 208, 172, 0.10) 38%, rgba(223, 208, 172, 0) 100%)",
         /**
          * The rule under a page title — the app's letterhead.
          *
@@ -295,7 +320,7 @@ export const theme = createTheme({
          * it is rare (§14).
          */
         plateRule:
-            "linear-gradient(90deg, rgba(228, 185, 85, 0.92) 0%, rgba(228, 185, 85, 0.34) 30%, rgba(228, 185, 85, 0) 72%)",
+            "linear-gradient(90deg, rgba(223, 208, 172, 0.92) 0%, rgba(223, 208, 172, 0.34) 30%, rgba(223, 208, 172, 0) 72%)",
         /**
          * The warming overlay's four states (§8b, "Seeing it work"). An instrument, not
          * decoration, so it is allowed the plain traffic-light reading the rest of the cellar
@@ -305,7 +330,7 @@ export const theme = createTheme({
         diagPending: "#d9a441",
         diagOff: "#8c8279",
         diagMiss: "#d8695a",
-        diagPanel: "rgba(10, 8, 7, 0.86)",
+        diagPanel: "rgba(7, 7, 8, 0.86)",
     },
 
     components: {
@@ -455,11 +480,12 @@ const hearthDark: MantineColorsTuple = [
 ];
 
 const hearth: MantineThemeOverride = {
-    colors: { brass: ember, oak: wool, dark: hearthDark },
+    colors: { brass: ember, oak: wool, dark: hearthDark, oxblood: wax, verdigris: patina },
     other: {
         textWarm: "#ecdfd3",
         accentRgb: "224, 112, 58",
         edgeRgb: "239, 226, 214",
+        scrimRgb: "20, 16, 13",
         hoverGlow: "0 0 0 1px rgba(224, 112, 58, 0.5), 0 4px 24px -6px rgba(224, 112, 58, 0.4)",
         voiceGlow:
             "0 0 0 3px rgba(224, 112, 58, 0.95), 0 0 48px 8px rgba(224, 112, 58, 0.45), 0 24px 48px -10px rgba(0, 0, 0, 0.85)",
@@ -475,6 +501,7 @@ const hearth: MantineThemeOverride = {
             "linear-gradient(90deg, rgba(224, 112, 58, 0.42) 0%, rgba(224, 112, 58, 0.10) 38%, rgba(224, 112, 58, 0) 100%)",
         plateRule:
             "linear-gradient(90deg, rgba(224, 112, 58, 0.92) 0%, rgba(224, 112, 58, 0.34) 30%, rgba(224, 112, 58, 0) 72%)",
+        diagReady: patina[4],
         diagPanel: "rgba(13, 11, 10, 0.86)",
     },
 };
@@ -540,13 +567,14 @@ const arcadeDark: MantineColorsTuple = [
 ];
 
 const arcade: MantineThemeOverride = {
-    colors: { brass: neon, verdigris: phosphor, oak: dusk, dark: arcadeDark },
+    colors: { brass: neon, verdigris: phosphor, oak: dusk, dark: arcadeDark, oxblood: wax },
     // Chakra Petch has real weights; the cellar's display face had only 400.
     headings: { fontWeight: "600" },
     other: {
         textWarm: "#e4e0ff",
         accentRgb: "255, 63, 180",
         edgeRgb: "41, 227, 255",
+        scrimRgb: "20, 16, 13",
         hoverGlow: "0 0 0 1px rgba(41, 227, 255, 0.7), 0 0 22px -2px rgba(41, 227, 255, 0.55)",
         voiceGlow:
             "0 0 0 3px rgba(255, 63, 180, 0.95), 0 0 48px 8px rgba(255, 63, 180, 0.5), 0 24px 48px -10px rgba(0, 0, 0, 0.9)",

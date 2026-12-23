@@ -11,14 +11,14 @@ import "./globals.scss";
 import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
 import type { Metadata, Viewport } from "next";
 import {
-    Atkinson_Hyperlegible_Next,
     Chakra_Petch,
-    Grenze_Gotisch,
+    Federo,
     Homemade_Apple,
     Libre_Caslon_Display,
     Press_Start_2P,
+    Reenie_Beanie,
+    Sofia_Sans,
     Source_Sans_3,
-    Young_Serif,
 } from "next/font/google";
 
 import { Providers } from "./providers";
@@ -37,16 +37,15 @@ import { Providers } from "./providers";
  */
 
 /**
- * Display: Young Serif.
+ * Display: Federo.
  *
- * Old-style with heavy slabbed serifs — estate letterpress rather than luxury branding, and
- * solid at 18px where a high-contrast face goes thin.
+ * Jakob Erbar's Feder-Grotesk of 1909, redrawn: thin, exact sign lettering, as over the door of
+ * a hotel bar. It sets every heading, the page plate's title included.
  *
- * **It ships one weight, and that is a constraint the theme has to respect** rather than
- * paper over: asking for 600 gets a synthetic bold, which smears the joins at exactly the
- * sizes headings run at. The face is heavy enough at 400 that the hierarchy survives.
+ * **It ships one weight, and that is a constraint the theme has to respect** rather than paper
+ * over: asking for 600 gets a synthetic bold, which smears its fine joins.
  */
-const display = Young_Serif({
+const display = Federo({
     subsets: ["latin"],
     weight: ["400"],
     variable: "--font-display",
@@ -54,67 +53,38 @@ const display = Young_Serif({
 });
 
 /**
- * Interface: Atkinson Hyperlegible Next.
+ * Interface: Sofia Sans.
  *
- * Drawn by the Braille Institute for low vision, with deliberately disambiguated letterforms.
- * The app is dark and is read in a dim room at nine in the evening, and metadata runs at 11px
- * — so a face that argues for itself on legibility is doing the work the contrast rule asks
- * for rather than merely not breaking it.
- *
- * **Next, not the original**: the same family redrawn by the same foundry, variable from 200 to
- * 800 with an italic. The original shipped 400 and 700 only, so every `fw={500}` in the app --
- * tile titles, playlist names, a dozen labels -- rendered as regular and every 600 as bold.
- * Loaded as the variable font, so one file carries every weight in between.
- *
- * **No metric-matched fallback.** Next sizes a stand-in face to the real one from a table of
- * font metrics, and this face is too new to be in it: every build printed "Failed to find font
- * override values" and emitted no stand-in anyway. So the adjustment is off, and the fallback
- * is the theme's own UI stack (`theme.ts`), written out here so `--font-ui` carries it too.
+ * Even and plain beside a display face with a lot of manner, with clear figures for durations
+ * and sizes. Loaded as the variable font, so every weight the code asks for is real.
  */
-const ui = Atkinson_Hyperlegible_Next({
+const ui = Sofia_Sans({
     subsets: ["latin"],
     style: ["normal", "italic"],
     variable: "--font-ui",
     display: "swap",
-    adjustFontFallback: false,
-    fallback: [
-        "-apple-system",
-        "BlinkMacSystemFont",
-        "Segoe UI",
-        "Roboto",
-        "Helvetica",
-        "Arial",
-        "sans-serif",
-    ],
 });
 
 /**
- * The label: Grenze Gotisch, on page plates and nowhere else.
- *
- * German wine labels still set the estate's name in blackletter, and the page plate is the
- * app's label -- one per screen, where you are, said loudly. A narrow variable Gothic rather
- * than a Fraktur revival, so it stays open enough to read a directory name at plate size; it
- * would not survive being asked to set a paragraph, and is never asked to. The blackletter
- * initial on a collection's description borrows it for a single letter.
- */
-const label = Grenze_Gotisch({
-    subsets: ["latin"],
-    variable: "--font-label",
-    display: "swap",
-});
-
-/**
- * The hand: Homemade Apple, for what the household wrote and nothing the app says.
+ * The hand: Reenie Beanie, for what the household wrote and nothing the app says.
  *
  * A note is somebody's own words, so it is set in somebody's handwriting, and the
  * distinction is the point: the app's voice is typeset, a person's is written. Only the
  * private note uses it -- a field you write in, read back by the one person who wrote it.
  */
-const hand = Homemade_Apple({
+const hand = Reenie_Beanie({
     subsets: ["latin"],
     weight: ["400"],
     variable: "--font-hand",
     display: "swap",
+});
+
+/** The hand in the other rooms, which the cellar had first. Swapped in like their other faces. */
+const upstairsHand = Homemade_Apple({
+    subsets: ["latin"],
+    weight: ["400"],
+    variable: "--font-upstairs-hand",
+    preload: false,
 });
 
 /**
@@ -174,7 +144,7 @@ export const viewport: Viewport = {
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
-    themeColor: "#0f0d0b",
+    themeColor: "#0c0c0d",
     /**
      * The on-screen keyboard shrinks the page rather than covering it (Android Chrome; Safari
      * ignores this and is handled where it matters, in `TagNameInput`). Over the page, the
@@ -187,7 +157,7 @@ export const viewport: Viewport = {
 const RootLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <html
         lang="en"
-        className={[display, ui, label, hand, hearthDisplay, hearthUi, arcadeUi, arcadePixel]
+        className={[display, ui, hand, upstairsHand, hearthDisplay, hearthUi, arcadeUi, arcadePixel]
             .map((face) => face.variable)
             .join(" ")}
         {...mantineHtmlProps}

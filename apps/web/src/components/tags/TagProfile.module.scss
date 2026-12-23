@@ -50,9 +50,9 @@
     background: linear-gradient(
         90deg,
         var(--ps-ground) 0%,
-        rgba(20, 16, 13, 0.93) 24%,
-        rgba(20, 16, 13, 0.5) 48%,
-        rgba(20, 16, 13, 0) 74%
+        rgba(var(--ps-scrim-rgb), 0.93) 24%,
+        rgba(var(--ps-scrim-rgb), 0.5) 48%,
+        rgba(var(--ps-scrim-rgb), 0) 74%
     );
 }
 
@@ -60,9 +60,9 @@
     .scrimSide {
         background: linear-gradient(
             90deg,
-            rgba(20, 16, 13, 0.92) 0%,
-            rgba(20, 16, 13, 0.6) 62%,
-            rgba(20, 16, 13, 0.2) 100%
+            rgba(var(--ps-scrim-rgb), 0.92) 0%,
+            rgba(var(--ps-scrim-rgb), 0.6) 62%,
+            rgba(var(--ps-scrim-rgb), 0.2) 100%
         );
     }
 }
@@ -72,8 +72,8 @@
     inset: 0;
     background: linear-gradient(
         180deg,
-        rgba(20, 16, 13, 0) 40%,
-        rgba(20, 16, 13, 0.78) 78%,
+        rgba(var(--ps-scrim-rgb), 0) 40%,
+        rgba(var(--ps-scrim-rgb), 0.78) 78%,
         var(--ps-ground) 100%
     );
 }

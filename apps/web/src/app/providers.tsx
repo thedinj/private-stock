@@ -48,6 +48,7 @@ const cssVariablesResolver: CSSVariablesResolver = (mantineTheme) => ({
         "--ps-rack-brass-deep": mantineTheme.other.rackBrassDeep,
         "--ps-accent-rgb": mantineTheme.other.accentRgb,
         "--ps-edge-rgb": mantineTheme.other.edgeRgb,
+        "--ps-scrim-rgb": mantineTheme.other.scrimRgb,
         /**
          * The display titles' warm cream, and the drawer's body text: one token each rather
          * than a hex repeated across six stylesheets.

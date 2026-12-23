@@ -166,7 +166,7 @@
 .blank {
     width: 100%;
     height: 100%;
-    background: linear-gradient(145deg, #1c1611, #14100c);
+    background: linear-gradient(145deg, var(--ps-blank-lit), var(--ps-blank));
 }
 
 .actions {

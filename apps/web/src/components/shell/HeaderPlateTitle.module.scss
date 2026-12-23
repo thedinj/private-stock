@@ -23,8 +23,8 @@
 }
 
 .title {
-    font-family: var(--font-label), var(--font-display), serif;
-    font-weight: 700;
+    font-family: var(--font-display), sans-serif;
+    font-weight: var(--ps-title-weight);
     font-size: 1.25rem;
     line-height: 1;
     color: var(--ps-title);

@@ -87,8 +87,8 @@
     pointer-events: none;
     background: linear-gradient(
         180deg,
-        rgba(20, 16, 13, 0) 45%,
-        rgba(20, 16, 13, 0.55) 70%,
+        rgba(var(--ps-scrim-rgb), 0) 45%,
+        rgba(var(--ps-scrim-rgb), 0.55) 70%,
         rgba(11, 8, 6, 0.92) 100%
     );
 }
