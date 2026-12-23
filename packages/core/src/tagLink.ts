@@ -41,6 +41,27 @@ export const tagLinkSchema = z.string().transform((typed, ctx) => {
     return url;
 });
 
-/** How a link reads on screen: "example.com/jane", without what every address has. */
-export const tagLinkLabel = (url: string): string =>
+/** The address without what every one has: "example.com/jane". */
+const shortLink = (url: string): string =>
     url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+
+const siteOf = (url: string): string => shortLink(url).replace(/[/?#].*$/, "");
+
+/**
+ * A tag's links as they are shown: alphabetical, each by its site alone ("example.com"), or by its
+ * whole address where the tag has several on that site and the site would not say which.
+ */
+export const tagLinksShown = (urls: string[]): { url: string; label: string }[] => {
+    const perSite = new Map<string, number>();
+
+    for (const url of urls) {
+        perSite.set(siteOf(url), (perSite.get(siteOf(url)) ?? 0) + 1);
+    }
+
+    return urls
+        .map((url) => ({
+            url,
+            label: (perSite.get(siteOf(url)) ?? 0) > 1 ? shortLink(url) : siteOf(url),
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label) || a.url.localeCompare(b.url));
+};

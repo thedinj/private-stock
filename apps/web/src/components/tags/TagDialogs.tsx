@@ -19,6 +19,7 @@ import {
     TAG_LINKS_MAX,
     tagKinds,
     tagLinkSchema,
+    tagLinksShown,
     type Tag,
     type TagScope,
 } from "@private-stock/core";
@@ -94,7 +95,9 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     const [name, setName] = useState(tag.name);
     const [kind, setKind] = useState(tag.kind);
     const [aliases, setAliases] = useState<string[]>(tag.aliases ?? []);
-    const [links, setLinks] = useState<string[]>(tag.links ?? []);
+    const [links, setLinks] = useState<string[]>(() =>
+        tagLinksShown(tag.links ?? []).map(({ url }) => url)
+    );
     const badLink = links.find((link) => !tagLinkSchema.safeParse(link).success);
     /**
      * Off to begin with: most renames correct a spelling, and keeping the misspelling as a name

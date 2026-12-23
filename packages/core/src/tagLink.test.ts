@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TAG_LINK_URL_MAX, tagLinkLabel, tagLinkSchema } from "./tagLink.js";
+import { TAG_LINK_URL_MAX, tagLinkSchema, tagLinksShown } from "./tagLink.js";
 
 describe("a tag's link", () => {
     it.each([
@@ -35,8 +35,27 @@ describe("a tag's link", () => {
         expect(tagLinkSchema.safeParse(typed).success).toBe(false);
     });
 
-    it("reads without its scheme, www or last slash", () => {
-        expect(tagLinkLabel("https://www.example.test/")).toBe("example.test");
-        expect(tagLinkLabel("http://example.test/jane?x=1")).toBe("example.test/jane?x=1");
+    it("shows alphabetically, by site alone", () => {
+        expect(
+            tagLinksShown([
+                "https://www.zeta.test/jane?x=1",
+                "http://alpha.test/",
+                "https://m.test/#a",
+            ])
+        ).toEqual([
+            { url: "http://alpha.test/", label: "alpha.test" },
+            { url: "https://m.test/#a", label: "m.test" },
+            { url: "https://www.zeta.test/jane?x=1", label: "zeta.test" },
+        ]);
+    });
+
+    it("shows the whole address of several on one site, with or without www", () => {
+        const labels = tagLinksShown([
+            "https://www.example.test/b/",
+            "https://other.test/page",
+            "https://example.test/a?x=1",
+        ]).map(({ label }) => label);
+
+        expect(labels).toEqual(["example.test/a?x=1", "example.test/b", "other.test"]);
     });
 });

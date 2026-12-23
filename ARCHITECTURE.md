@@ -4141,8 +4141,10 @@ TagLink     tagId → Tag (cascade), url, position
   engine covers its facet, except an item's chip menu, which does not know a tag's links.
 - **They have no digits.** The digits are the search sites', and stay the same from tag to tag.
   The first link has the focus, so `w` then Enter opens it.
-- **An address and nothing else.** No label to type: it reads as its host and path
-  (`tagLinkLabel`). They stay in the order given.
+- **An address and nothing else.** No label to type. A link shows as its site alone
+  (`example.com`), or as its whole address where the tag has several on that site
+  (`tagLinksShown`). The list is alphabetical (2026-12-23); `position` is only the order it was
+  saved in.
 - **Edited with the name and aliases** in the Edit panel, by whoever may edit those (§5b
   "Aliases"), as one list saved whole.
 - **Checked as an engine's URL is**, since it becomes everybody's link: http or https, and no login

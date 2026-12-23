@@ -25,7 +25,7 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import {
     searchesAnyName,
-    tagLinkLabel,
+    tagLinksShown,
     webSearchUrl,
     type Tag,
     type WebSearchEngine,
@@ -99,7 +99,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
             ?.focus({ preventScroll: true });
     }, []);
 
-    const own = subject.links ?? [];
+    const own = tagLinksShown(subject.links ?? []);
     const names = [subject.name, ...(subject.aliases ?? [])];
     const several = names.length > 1;
     const engines = forKind(data, subject.kind);
@@ -142,7 +142,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                         focus outline, which the overflow would clip. */}
                     <Box mah={220} m={-3} p={3} style={{ overflowY: "auto" }}>
                         <Stack gap={4}>
-                            {own.map((url, index) => (
+                            {own.map(({ url, label }, index) => (
                                 <Button
                                     key={url}
                                     component="a"
@@ -158,7 +158,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                                     onClick={onDone}
                                 >
                                     <Text span inherit truncate>
-                                        {tagLinkLabel(url)}
+                                        {label}
                                     </Text>
                                 </Button>
                             ))}

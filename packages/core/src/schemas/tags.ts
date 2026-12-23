@@ -180,7 +180,7 @@ export const tagSchema = z.object({
      */
     aliases: z.array(z.string()).optional(),
     /**
-     * Its web addresses, in the order given (§6 "A tag's links"). Wherever the tag can be edited
+     * Its web addresses, as saved; `tagLinksShown` orders and names them (§6 "A tag's links"). Wherever the tag can be edited
      * or the web searched for it; absent from the tag boxes' suggestions.
      */
     links: z.array(z.string()).optional(),
