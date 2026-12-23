@@ -341,6 +341,28 @@ body {
 }
 
 /**
+ * A menu's rows (§14 "The menu"): an icon in a column of its own, quieter than the words, so the
+ * names line up whatever the icons' widths. In a coloured row -- a delete, the one chosen -- the
+ * icon is the row's colour.
+ */
+.mantine-Menu-itemSection[data-position="left"] {
+    min-width: 18px;
+    color: var(--menu-item-color, var(--mantine-color-dimmed));
+}
+
+.mantine-Menu-item[data-here] {
+    color: var(--mantine-color-brass-4);
+
+    .mantine-Menu-itemSection {
+        color: inherit;
+    }
+}
+
+.mantine-Menu-divider {
+    margin: 5px 8px;
+}
+
+/**
  * An item on its way (§14, "Waiting", `lib/openItem.ts`).
  *
  * The pressed tile -- or the tasting's stage, or the viewer's stand-in stage -- carries a candle

@@ -23,7 +23,17 @@ import {
     viewToSavedQuery,
     type LibraryView,
 } from "@/lib/libraryQuery";
-import { CloseGlyph, MoreGlyph } from "@/components/media/Glyph";
+import {
+    CloseGlyph,
+    LockGlyph,
+    MoreGlyph,
+    PencilGlyph,
+    PeopleGlyph,
+    PinGlyph,
+    PlusGlyph,
+    TrashGlyph,
+    UndoGlyph,
+} from "@/components/media/Glyph";
 
 /**
  * Saving the current view, and managing the filter it came from (§14b).
@@ -224,18 +234,29 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                             {edited && (
                                 <>
                                     {!looking && (
-                                        <Menu.Item onClick={() => setNaming(true)}>
+                                        <Menu.Item
+                                            leftSection={<PlusGlyph size={16} />}
+                                            onClick={() => setNaming(true)}
+                                        >
                                             Save as a new filter
                                         </Menu.Item>
                                     )}
-                                    <Menu.Item onClick={revert}>Discard changes</Menu.Item>
+                                    <Menu.Item
+                                        leftSection={<UndoGlyph size={16} />}
+                                        onClick={revert}
+                                    >
+                                        Discard changes
+                                    </Menu.Item>
                                     <Menu.Divider />
                                 </>
                             )}
 
                             {current && (
                                 <>
-                                    <Menu.Item onClick={() => onApply(closeSavedFilter(view))}>
+                                    <Menu.Item
+                                        leftSection={<CloseGlyph size={16} />}
+                                        onClick={() => onApply(closeSavedFilter(view))}
+                                    >
                                         Close this view
                                     </Menu.Item>
                                     {/* A pin is your own sidebar, so a view somebody shared is
@@ -244,6 +265,7 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                                         with the rest of what is yours to change. */}
                                     {!mine && (
                                         <Menu.Item
+                                            leftSection={<PinGlyph size={16} />}
                                             onClick={() =>
                                                 pin.mutate({
                                                     id: current.id,
@@ -264,11 +286,15 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                             server refuses the rest, so they are absent rather than disabled. */}
                             {current && mine && (
                                 <>
-                                    <Menu.Item onClick={() => setRenaming(true)}>
+                                    <Menu.Item
+                                        leftSection={<PencilGlyph size={16} />}
+                                        onClick={() => setRenaming(true)}
+                                    >
                                         Name and description
                                     </Menu.Item>
 
                                     <Menu.Item
+                                        leftSection={<PinGlyph size={16} />}
                                         onClick={() =>
                                             update.mutate({
                                                 id: current.id,
@@ -289,6 +315,13 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                                     either way. */}
                                     {canShare && (
                                         <Menu.Item
+                                            leftSection={
+                                                current.visibility === "shared" ? (
+                                                    <LockGlyph size={16} />
+                                                ) : (
+                                                    <PeopleGlyph size={16} />
+                                                )
+                                            }
                                             onClick={() =>
                                                 update.mutate({
                                                     id: current.id,
@@ -317,6 +350,7 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                                     <Menu.Divider />
 
                                     <Menu.Item
+                                        leftSection={<TrashGlyph size={16} />}
                                         color="oxblood"
                                         onClick={() => {
                                             remove.mutate(current.id);

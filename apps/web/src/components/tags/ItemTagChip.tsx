@@ -7,7 +7,14 @@ import { Loader, Menu, Text, UnstyledButton } from "@mantine/core";
 import type { TagPicture } from "@private-stock/core";
 
 import type { ItemTagChip as Chip } from "@/lib/api/itemTags";
-import { CloseGlyph } from "@/components/media/Glyph";
+import {
+    CloseGlyph,
+    GlobeGlyph,
+    KeywordGlyph,
+    LibraryGlyph,
+    NobodyGlyph,
+    StillGlyph,
+} from "@/components/media/Glyph";
 
 import { TagKindGlyph } from "./TagKindGlyph";
 import { PeekAction, TagPeek } from "./TagPeek";
@@ -119,19 +126,34 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                 {/* The menu opens over the box below, so it says which tag it is for. */}
                 <Menu.Label>{name}</Menu.Label>
                 <Menu.Item
+                    leftSection={<LibraryGlyph size={16} />}
                     component={Link}
                     href={`/?${new URLSearchParams({ view: "grid", tags: tagId ?? "" })}`}
                 >
                     Show in library
                 </Menu.Item>
-                <Menu.Item component={Link} href={`/tags/${encodeURIComponent(tagId ?? "")}`}>
+                <Menu.Item
+                    leftSection={<KeywordGlyph size={16} />}
+                    component={Link}
+                    href={`/tags/${encodeURIComponent(tagId ?? "")}`}
+                >
                     Tag page
                 </Menu.Item>
                 {searchable && (
-                    <Menu.Item onClick={() => setSearching(true)}>Search the web…</Menu.Item>
+                    <Menu.Item
+                        leftSection={<GlobeGlyph size={16} />}
+                        onClick={() => setSearching(true)}
+                    >
+                        Search the web…
+                    </Menu.Item>
                 )}
                 {moment && kind && (
-                    <Menu.Item onClick={() => setFraming(moment.atMs())}>{frameLabel}</Menu.Item>
+                    <Menu.Item
+                        leftSection={<StillGlyph size={16} />}
+                        onClick={() => setFraming(moment.atMs())}
+                    >
+                        {frameLabel}
+                    </Menu.Item>
                 )}
             </Menu.Dropdown>
         </Menu>
@@ -151,13 +173,19 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                 </Menu.Target>
                 <Menu.Dropdown maw={280}>
                     <Menu.Label>{name}</Menu.Label>
-                    <Menu.Item onClick={() => onRemove(name, false)}>
+                    <Menu.Item
+                        leftSection={<CloseGlyph size={16} />}
+                        onClick={() => onRemove(name, false)}
+                    >
                         Remove tag
                         <Text size="xs" c="dimmed">
                             {REMOVE_HINT}
                         </Text>
                     </Menu.Item>
-                    <Menu.Item onClick={() => onRemove(name, true)}>
+                    <Menu.Item
+                        leftSection={<NobodyGlyph size={16} />}
+                        onClick={() => onRemove(name, true)}
+                    >
                         Not them
                         <Text size="xs" c="dimmed">
                             {NOT_THEM_HINT}

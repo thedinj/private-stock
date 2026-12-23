@@ -19,7 +19,14 @@ import { UntagDialog } from "./UntagDialog";
 
 import { HoldBottomBar } from "@/components/shell/HoldBottomBar";
 import classes from "./SelectionBar.module.scss";
-import { CloseGlyph, TrashGlyph } from "@/components/media/Glyph";
+import {
+    CheckGlyph,
+    CloseGlyph,
+    ListGlyph,
+    PlusGlyph,
+    TrashGlyph,
+    UndoGlyph,
+} from "@/components/media/Glyph";
 
 /**
  * What you can do to the items you have ticked (§14b).
@@ -304,12 +311,18 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                             {/* First, and present whether or not any exist: the commonest
                                 reason to open this menu with things selected is to make a
                                 playlist out of them. */}
-                            <Menu.Item onClick={() => setNaming(true)}>New playlist…</Menu.Item>
+                            <Menu.Item
+                                leftSection={<PlusGlyph size={16} />}
+                                onClick={() => setNaming(true)}
+                            >
+                                New playlist…
+                            </Menu.Item>
 
                             {mineToAddTo.length > 0 && <Menu.Divider />}
 
                             {mineToAddTo.map((playlist) => (
                                 <Menu.Item
+                                    leftSection={<ListGlyph size={16} />}
                                     key={playlist.id}
                                     onClick={() =>
                                         addToPlaylist.mutate({
@@ -338,6 +351,7 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                                 <Menu.Label>Mark reviewed for</Menu.Label>
                                 {reviewPasses.map((pass) => (
                                     <Menu.Item
+                                        leftSection={<CheckGlyph size={16} />}
                                         key={`mark:${pass.id}`}
                                         onClick={() =>
                                             act.mutate({
@@ -354,6 +368,7 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                                 <Menu.Label>Clear for</Menu.Label>
                                 {reviewPasses.map((pass) => (
                                     <Menu.Item
+                                        leftSection={<UndoGlyph size={16} />}
                                         key={`clear:${pass.id}`}
                                         onClick={() =>
                                             act.mutate({

@@ -43,7 +43,7 @@ import { OrderMenu } from "@/components/library/OrderMenu";
 import { PageTurner, PastTheEnd } from "@/components/library/PageTurner";
 import { TileGrid } from "@/components/library/TileGrid";
 import { ViewMenu } from "@/components/library/ViewMenu";
-import { MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
+import { CheckGlyph, KeywordGlyph, MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { PageName } from "@/components/shell/PageName";
 import { LibraryEmptyState } from "@/components/LibraryEmptyState";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -829,10 +829,15 @@ export const LibraryCellar: React.FC = () => {
                     power is pointed at a Trash button. A selection you can see is a selection
                     you can check. */}
                 {(libraryTab || items.length > 0) && (
-                    <Menu.Item onClick={selectPage}>Select page</Menu.Item>
+                    <Menu.Item leftSection={<CheckGlyph size={16} />} onClick={selectPage}>
+                        Select page
+                    </Menu.Item>
                 )}
                 {offersTagging && (
-                    <Menu.Item onClick={() => setBulkTagging(true)}>
+                    <Menu.Item
+                        leftSection={<KeywordGlyph size={16} />}
+                        onClick={() => setBulkTagging(true)}
+                    >
                         Tag everything matching…
                     </Menu.Item>
                 )}

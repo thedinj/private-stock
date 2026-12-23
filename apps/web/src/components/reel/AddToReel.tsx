@@ -5,6 +5,7 @@ import { Button, Menu, Modal, Stack, TextInput } from "@mantine/core";
 
 import type { Clip } from "@private-stock/core";
 
+import { PlusGlyph, ReelGlyph } from "@/components/media/Glyph";
 import { useAddReelItems, useCreateReel, useOwnReels } from "@/lib/api/reels";
 
 /**
@@ -57,6 +58,7 @@ export const AddToReel: React.FC<AddToReelProps> = ({ clip, label = "+ Reel" }) 
                             <Menu.Label>Add to</Menu.Label>
                             {mine.map((reel) => (
                                 <Menu.Item
+                                    leftSection={<ReelGlyph size={16} />}
                                     key={reel.id}
                                     onClick={() =>
                                         add.mutate(
@@ -71,7 +73,12 @@ export const AddToReel: React.FC<AddToReelProps> = ({ clip, label = "+ Reel" }) 
                             <Menu.Divider />
                         </>
                     )}
-                    <Menu.Item onClick={() => setNaming(true)}>New reel…</Menu.Item>
+                    <Menu.Item
+                        leftSection={<PlusGlyph size={16} />}
+                        onClick={() => setNaming(true)}
+                    >
+                        New reel…
+                    </Menu.Item>
                 </Menu.Dropdown>
             </Menu>
 

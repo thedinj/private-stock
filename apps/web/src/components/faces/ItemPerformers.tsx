@@ -22,6 +22,7 @@ import {
     type MentionField,
 } from "@private-stock/core";
 
+import { CheckGlyph, CloseGlyph, PlayGlyph } from "@/components/media/Glyph";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { SectionLabel } from "@/components/media/SectionLabel";
 import { FacetBox } from "@/components/TagEditor";
@@ -119,14 +120,24 @@ const FaceCameo: React.FC<{
             </Menu.Target>
             <Menu.Dropdown>
                 {face.kind === "video" && face.atMs !== null && (
-                    <Menu.Item onClick={() => onSeek(face)}>Go to this moment</Menu.Item>
+                    <Menu.Item leftSection={<PlayGlyph size={16} />} onClick={() => onSeek(face)}>
+                        Go to this moment
+                    </Menu.Item>
                 )}
                 {!confirmed && (
-                    <Menu.Item disabled={decide.isPending} onClick={() => send("is")}>
+                    <Menu.Item
+                        leftSection={<CheckGlyph size={16} />}
+                        disabled={decide.isPending}
+                        onClick={() => send("is")}
+                    >
                         Yes, that&apos;s their face
                     </Menu.Item>
                 )}
-                <Menu.Item disabled={decide.isPending} onClick={() => send("isNot")}>
+                <Menu.Item
+                    leftSection={<CloseGlyph size={16} />}
+                    disabled={decide.isPending}
+                    onClick={() => send("isNot")}
+                >
                     Not their face
                     <Text size="xs" c="dimmed">
                         The tag stays; take it off with × if they are not in it at all.

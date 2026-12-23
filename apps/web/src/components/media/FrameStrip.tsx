@@ -16,6 +16,13 @@ import {
 
 import type { MediaFrame } from "@private-stock/core";
 
+import {
+    FullscreenGlyph,
+    PencilGlyph,
+    StillGlyph,
+    TrashGlyph,
+    UndoGlyph,
+} from "@/components/media/Glyph";
 import { FrameLightbox } from "@/components/media/FrameLightbox";
 import { useRenameCapture } from "@/lib/api/captures";
 import { useDeleteCapture, useSetCover } from "@/lib/api/frames";
@@ -147,7 +154,11 @@ export const FrameStrip: React.FC<FrameStripProps> = ({
 
         if (frame.isCover) {
             return automatic ? null : (
-                <Menu.Item disabled={busy} onClick={() => setCover.mutate({ artifactId: null })}>
+                <Menu.Item
+                    leftSection={<UndoGlyph size={16} />}
+                    disabled={busy}
+                    onClick={() => setCover.mutate({ artifactId: null })}
+                >
                     Use automatic cover
                 </Menu.Item>
             );
@@ -158,6 +169,7 @@ export const FrameStrip: React.FC<FrameStripProps> = ({
 
         return (
             <Menu.Item
+                leftSection={automatic ? <UndoGlyph size={16} /> : <StillGlyph size={16} />}
                 disabled={busy}
                 onClick={() => setCover.mutate({ artifactId: automatic ? null : frame.artifactId })}
             >
@@ -219,9 +231,17 @@ export const FrameStrip: React.FC<FrameStripProps> = ({
                     </Menu.Target>
                     <Menu.Dropdown>
                         {coverItems(frame)}
-                        <Menu.Item onClick={() => open(frame.artifactId)}>Enlarge</Menu.Item>
+                        <Menu.Item
+                            leftSection={<FullscreenGlyph size={16} />}
+                            onClick={() => open(frame.artifactId)}
+                        >
+                            Enlarge
+                        </Menu.Item>
                         {frame.discardable && (
-                            <Menu.Item onClick={() => setCaptioning(frame)}>
+                            <Menu.Item
+                                leftSection={<PencilGlyph size={16} />}
+                                onClick={() => setCaptioning(frame)}
+                            >
                                 {frame.label ? "Edit caption…" : "Caption…"}
                             </Menu.Item>
                         )}
@@ -231,6 +251,7 @@ export const FrameStrip: React.FC<FrameStripProps> = ({
                             <>
                                 <Menu.Divider />
                                 <Menu.Item
+                                    leftSection={<TrashGlyph size={16} />}
                                     color="oxblood"
                                     disabled={busy}
                                     onClick={() =>

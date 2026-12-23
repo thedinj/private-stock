@@ -249,8 +249,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                                     setLive(false);
                                     focusBox();
                                 }}
-                                data-active={option === type || undefined}
-                                className={classes.typeItem}
+                                data-here={option === type || undefined}
                                 mih={40}
                             >
                                 {SEARCH_TYPE_INFO[option].label}
@@ -396,17 +395,15 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                                     className={classes.place}
                                 >
                                     <Group gap="sm" wrap="nowrap" miw={0}>
+                                        <Text span c="dimmed" display="inline-flex">
+                                            <place.Glyph size={16} />
+                                        </Text>
                                         <Text size="sm" truncate>
                                             {place.label}
                                         </Text>
                                         {place.detail && (
                                             <Text size="xs" c="dimmed" truncate>
                                                 {place.detail}
-                                            </Text>
-                                        )}
-                                        {place.Glyph && (
-                                            <Text span c="dimmed" ml="auto" display="inline-flex">
-                                                <place.Glyph size={14} />
                                             </Text>
                                         )}
                                     </Group>

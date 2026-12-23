@@ -137,6 +137,29 @@ const slate: MantineColorsTuple = [
  */
 export const TOUCH_TARGET = 44;
 
+/**
+ * How a menu opens (§14 "The menu"): a pointer to what opened it, and a short rise into place.
+ * Every `Menu` has it from the theme below; a `Popover` that is a menu in all but name spreads it.
+ * Not a default for `Popover` itself, which every select and suggestion list is drawn with.
+ * Under reduced motion the stylesheet's rule takes the movement out.
+ */
+export const MENU_POPOVER = {
+    withinPortal: true,
+    shadow: "md",
+    withArrow: true,
+    arrowSize: 11,
+    arrowPosition: "center",
+    transitionProps: {
+        transition: {
+            in: { opacity: 1, transform: "translateY(0)" },
+            out: { opacity: 0, transform: "translateY(7px)" },
+            transitionProperty: "opacity, transform",
+        },
+        duration: 180,
+        exitDuration: 90,
+    },
+} as const;
+
 export const theme = createTheme({
     primaryColor: "brass",
     primaryShade: { light: 6, dark: 4 },
@@ -331,6 +354,7 @@ export const theme = createTheme({
                 header: { backgroundColor: "var(--ps-surface)" },
             },
         },
+        Menu: { defaultProps: MENU_POPOVER },
         Card: {
             defaultProps: {
                 radius: "sm",

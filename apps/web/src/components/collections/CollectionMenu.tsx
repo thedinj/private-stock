@@ -5,6 +5,7 @@ import { ActionIcon, Button, Group, Menu, Modal, Stack, Text } from "@mantine/co
 
 import type { CollectionKind } from "@private-stock/core";
 
+import { PencilGlyph, PinGlyph, TrashGlyph } from "@/components/media/Glyph";
 import { useDeletePlaylist, useSetPlaylistPin, useUpdatePlaylist } from "@/lib/api/playlists";
 import {
     useDeleteSavedFilter,
@@ -87,15 +88,22 @@ export const CollectionMenu: React.FC<CollectionMenuProps> = ({ kind, collection
                     </ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
-                    <Menu.Item onClick={togglePin}>
+                    <Menu.Item leftSection={<PinGlyph size={16} />} onClick={togglePin}>
                         {collection.pinned ? "Unpin from the menu" : "Pin to the menu"}
                     </Menu.Item>
                     {collection.editable && (
                         <>
-                            <Menu.Item onClick={() => setRenaming(true)}>
+                            <Menu.Item
+                                leftSection={<PencilGlyph size={16} />}
+                                onClick={() => setRenaming(true)}
+                            >
                                 Name and description…
                             </Menu.Item>
-                            <Menu.Item color="oxblood" onClick={() => setDeleting(true)}>
+                            <Menu.Item
+                                leftSection={<TrashGlyph size={16} />}
+                                color="oxblood"
+                                onClick={() => setDeleting(true)}
+                            >
                                 Delete…
                             </Menu.Item>
                         </>

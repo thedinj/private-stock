@@ -5,7 +5,7 @@ import { ActionIcon, Box, Menu } from "@mantine/core";
 
 import type { MediaListItem, Tag, TagPicture } from "@private-stock/core";
 
-import { MoreGlyph } from "@/components/media/Glyph";
+import { CheckGlyph, MoreGlyph, OpenGlyph, StillGlyph, TrashGlyph } from "@/components/media/Glyph";
 import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
 
 import classes from "./TagPictureInset.module.scss";
@@ -101,20 +101,29 @@ export const TagPictureInset: React.FC<TagPictureInsetProps> = ({
                                 : "Picked from their items"}
                     </Menu.Label>
                     {origin && (
-                        <Menu.Item component={Link} href={origin}>
+                        <Menu.Item
+                            leftSection={<OpenGlyph size={16} />}
+                            component={Link}
+                            href={origin}
+                        >
                             Open where it was taken
                         </Menu.Item>
                     )}
                     {picture?.source === "auto" && (
-                        <Menu.Item disabled={keep.isPending} onClick={() => keep.mutate(undefined)}>
+                        <Menu.Item
+                            leftSection={<CheckGlyph size={16} />}
+                            disabled={keep.isPending}
+                            onClick={() => keep.mutate(undefined)}
+                        >
                             Keep this picture
                         </Menu.Item>
                     )}
-                    <Menu.Item onClick={onChoose}>
+                    <Menu.Item leftSection={<StillGlyph size={16} />} onClick={onChoose}>
                         {picture ? "Choose another…" : "Keep or choose a picture…"}
                     </Menu.Item>
                     {picture?.source === "user" && (
                         <Menu.Item
+                            leftSection={<TrashGlyph size={16} />}
                             color="oxblood"
                             disabled={clear.isPending}
                             onClick={() => clear.mutate(undefined)}

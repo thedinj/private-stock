@@ -5,6 +5,15 @@ import { usePathname } from "next/navigation";
 import { ActionIcon, Indicator, Menu, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 
+import {
+    InfoGlyph,
+    KeyGlyph,
+    PerformerGlyph,
+    ReviewGlyph,
+    SignOutGlyph,
+    WrenchGlyph,
+    type GlyphProps,
+} from "@/components/media/Glyph";
 import { AboutModal } from "@/components/shell/AboutModal";
 import { UPKEEP_PAGES } from "@/components/shell/appSections";
 import { useScreenLock } from "@/components/shell/ScreenLock";
@@ -38,7 +47,12 @@ export const AccountMenu: React.FC<{
     const paused = pause?.paused ?? false;
     const name = user?.displayName ?? "Account";
 
-    const go = (label: string, href: string, note?: React.ReactNode) => (
+    const go = (
+        label: string,
+        href: string,
+        Glyph: React.FC<GlyphProps>,
+        note?: React.ReactNode
+    ) => (
         <Menu.Item
             key={href}
             component={Link}
@@ -46,7 +60,7 @@ export const AccountMenu: React.FC<{
             prefetch={false}
             mih={44}
             data-here={pathname.startsWith(href.split("?")[0] ?? href) || undefined}
-            className={classes.item}
+            leftSection={<Glyph size={18} />}
             rightSection={note}
         >
             {label}
@@ -55,7 +69,7 @@ export const AccountMenu: React.FC<{
 
     return (
         <>
-            <Menu position="bottom-end" width={250} withinPortal shadow="md">
+            <Menu position="bottom-end" width={250}>
                 <Menu.Target>
                     <ActionIcon
                         variant="subtle"
@@ -77,6 +91,7 @@ export const AccountMenu: React.FC<{
                         go(
                             "Review",
                             reviewHref,
+                            ReviewGlyph,
                             samePerson?.waiting ? (
                                 <Text size="xs" c="brass.4">
                                     {samePerson.waiting} same?
@@ -84,10 +99,11 @@ export const AccountMenu: React.FC<{
                             ) : null
                         )}
                     {isAdmin &&
-                        UPKEEP_PAGES.map(({ label, href }) =>
+                        UPKEEP_PAGES.map(({ label, href, Glyph }) =>
                             go(
                                 label,
                                 href,
+                                Glyph,
                                 paused && href === "/admin/processing" ? (
                                     <Text size="xs" c="oxblood.4">
                                         paused
@@ -95,7 +111,7 @@ export const AccountMenu: React.FC<{
                                 ) : null
                             )
                         )}
-                    {go("Utilities", "/utilities")}
+                    {go("Utilities", "/utilities", WrenchGlyph)}
                     <Menu.Divider />
                     {/* Which account this is: the initial alone does not say. */}
                     <Menu.Label>
@@ -106,17 +122,21 @@ export const AccountMenu: React.FC<{
                             {user?.email}
                         </Text>
                     </Menu.Label>
-                    {go("Account settings", "/account")}
-                    <Menu.Item onClick={about.open} mih={44}>
+                    {go("Account settings", "/account", PerformerGlyph)}
+                    <Menu.Item leftSection={<InfoGlyph size={18} />} onClick={about.open} mih={44}>
                         About
                     </Menu.Item>
                     {/* Only in the cellar, for an account with a PIN (§12c). */}
                     {lockable && (
-                        <Menu.Item onClick={lockNow} mih={44}>
+                        <Menu.Item leftSection={<KeyGlyph size={18} />} onClick={lockNow} mih={44}>
                             Lock now
                         </Menu.Item>
                     )}
-                    <Menu.Item onClick={() => void signOut()} mih={44}>
+                    <Menu.Item
+                        leftSection={<SignOutGlyph size={18} />}
+                        onClick={() => void signOut()}
+                        mih={44}
+                    >
                         Sign out
                     </Menu.Item>
                 </Menu.Dropdown>

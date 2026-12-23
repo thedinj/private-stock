@@ -34,7 +34,7 @@ import { MediaTile } from "@/components/MediaTile";
 import { CaptureCard } from "@/components/media/CaptureCard";
 import { ClipCard } from "@/components/media/ClipCard";
 import { FrameLightbox } from "@/components/media/FrameLightbox";
-import { CloseGlyph } from "@/components/media/Glyph";
+import { CloseGlyph, PlusGlyph, ReelGlyph } from "@/components/media/Glyph";
 import { BulkTagDialog } from "@/components/library/BulkTagDialog";
 import { SelectionBar } from "@/components/library/SelectionBar";
 import { PageTurner, PastTheEnd } from "@/components/library/PageTurner";
@@ -707,6 +707,7 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
                         <Menu.Dropdown>
                             {(reels.data?.items ?? []).map((reel) => (
                                 <Menu.Item
+                                    leftSection={<ReelGlyph size={16} />}
                                     key={reel.id}
                                     onClick={() =>
                                         addItems.mutate(
@@ -724,7 +725,12 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
                                 </Menu.Item>
                             ))}
                             {(reels.data?.items.length ?? 0) > 0 && <Menu.Divider />}
-                            <Menu.Item onClick={() => setNaming(true)}>New reel…</Menu.Item>
+                            <Menu.Item
+                                leftSection={<PlusGlyph size={16} />}
+                                onClick={() => setNaming(true)}
+                            >
+                                New reel…
+                            </Menu.Item>
                         </Menu.Dropdown>
                     </Menu>
                 )}

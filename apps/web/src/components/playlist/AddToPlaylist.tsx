@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ActionIcon, Button, Group, Menu, Modal, Stack, Text } from "@mantine/core";
 
+import { ListGlyph, PlusGlyph } from "@/components/media/Glyph";
 import { NameDialog } from "@/components/collections/NameDialog";
 import { useAddPlaylistItems, useCreatePlaylist, usePlaylists } from "@/lib/api/playlists";
 import { TOUCH_TARGET } from "@/theme";
@@ -86,6 +87,7 @@ export const AddToPlaylist: React.FC<{ mediaId: string; iconOnly?: boolean }> = 
                             <Menu.Label>Add to</Menu.Label>
                             {mine.map((playlist) => (
                                 <Menu.Item
+                                    leftSection={<ListGlyph size={16} />}
                                     key={playlist.id}
                                     onClick={() => addTo(playlist.id, playlist.name)}
                                 >
@@ -96,7 +98,12 @@ export const AddToPlaylist: React.FC<{ mediaId: string; iconOnly?: boolean }> = 
                         </>
                     )}
 
-                    <Menu.Item onClick={() => setNaming(true)}>New playlist…</Menu.Item>
+                    <Menu.Item
+                        leftSection={<PlusGlyph size={16} />}
+                        onClick={() => setNaming(true)}
+                    >
+                        New playlist…
+                    </Menu.Item>
                 </Menu.Dropdown>
             </Menu>
 

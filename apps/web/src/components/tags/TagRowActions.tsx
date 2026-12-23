@@ -6,7 +6,15 @@ import { ActionIcon, Button, Group, Menu, Modal } from "@mantine/core";
 
 import { type Tag, type TagScope } from "@private-stock/core";
 
-import { MoreGlyph } from "@/components/media/Glyph";
+import {
+    LibraryGlyph,
+    MergeGlyph,
+    MoreGlyph,
+    PencilGlyph,
+    PeopleGlyph,
+    StillGlyph,
+    TrashGlyph,
+} from "@/components/media/Glyph";
 
 import { DeleteTagDialog, MergeTagDialog, PublishTagDialog, TagEditForm } from "./TagDialogs";
 
@@ -68,23 +76,51 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                         </ActionIcon>
                     </Menu.Target>
                     <Menu.Dropdown>
-                        <Menu.Item component={Link} href={`/?view=grid&tags=${tag.id}`}>
+                        <Menu.Item
+                            leftSection={<LibraryGlyph size={16} />}
+                            component={Link}
+                            href={`/?view=grid&tags=${tag.id}`}
+                        >
                             Open in library
                         </Menu.Item>
                         {keepPicture && (
-                            <Menu.Item onClick={keepPicture.onClick}>{keepPicture.label}</Menu.Item>
+                            <Menu.Item
+                                leftSection={<StillGlyph size={16} />}
+                                onClick={keepPicture.onClick}
+                            >
+                                {keepPicture.label}
+                            </Menu.Item>
                         )}
                         {curator && (
-                            <Menu.Item onClick={() => setDialog("rename")}>Edit…</Menu.Item>
+                            <Menu.Item
+                                leftSection={<PencilGlyph size={16} />}
+                                onClick={() => setDialog("rename")}
+                            >
+                                Edit…
+                            </Menu.Item>
                         )}
                         {curator && (
-                            <Menu.Item onClick={() => setDialog("merge")}>Merge…</Menu.Item>
+                            <Menu.Item
+                                leftSection={<MergeGlyph size={16} />}
+                                onClick={() => setDialog("merge")}
+                            >
+                                Merge…
+                            </Menu.Item>
                         )}
                         {scope === "private" && (
-                            <Menu.Item onClick={() => setDialog("publish")}>Publish…</Menu.Item>
+                            <Menu.Item
+                                leftSection={<PeopleGlyph size={16} />}
+                                onClick={() => setDialog("publish")}
+                            >
+                                Publish…
+                            </Menu.Item>
                         )}
                         {curator && (
-                            <Menu.Item color="oxblood" onClick={() => setDialog("delete")}>
+                            <Menu.Item
+                                leftSection={<TrashGlyph size={16} />}
+                                color="oxblood"
+                                onClick={() => setDialog("delete")}
+                            >
                                 Delete…
                             </Menu.Item>
                         )}

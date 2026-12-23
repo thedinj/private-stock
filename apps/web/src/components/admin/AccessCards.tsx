@@ -44,7 +44,15 @@ import {
     useUpdateManagedUser,
 } from "@/lib/api/access";
 import { useAuth } from "@/lib/api/AuthProvider";
-import { CheckGlyph, CopyGlyph, MoreGlyph } from "@/components/media/Glyph";
+import {
+    CheckGlyph,
+    CopyGlyph,
+    KeyGlyph,
+    LockGlyph,
+    MoreGlyph,
+    PencilGlyph,
+    TrashGlyph,
+} from "@/components/media/Glyph";
 
 /**
  * Who can reach the library, and the invitations that let them in (§12c).
@@ -630,19 +638,32 @@ const UserRow: React.FC<{ user: ManagedUser }> = ({ user }) => {
                             </Menu.Target>
 
                             <Menu.Dropdown>
-                                <Menu.Item onClick={() => setDialog("details")}>
+                                <Menu.Item
+                                    leftSection={<PencilGlyph size={16} />}
+                                    onClick={() => setDialog("details")}
+                                >
                                     Edit name and email
                                 </Menu.Item>
 
                                 {!user.isSelf && (
                                     <>
-                                        <Menu.Item onClick={() => setDialog("password")}>
+                                        <Menu.Item
+                                            leftSection={<KeyGlyph size={16} />}
+                                            onClick={() => setDialog("password")}
+                                        >
                                             Set a password
                                         </Menu.Item>
 
                                         <Menu.Divider />
 
                                         <Menu.Item
+                                            leftSection={
+                                                user.disabled ? (
+                                                    <CheckGlyph size={16} />
+                                                ) : (
+                                                    <LockGlyph size={16} />
+                                                )
+                                            }
                                             onClick={() =>
                                                 update.mutate({
                                                     id: user.id,
@@ -656,6 +677,7 @@ const UserRow: React.FC<{ user: ManagedUser }> = ({ user }) => {
                                         </Menu.Item>
 
                                         <Menu.Item
+                                            leftSection={<TrashGlyph size={16} />}
                                             color="oxblood"
                                             onClick={() => setConfirming(true)}
                                         >

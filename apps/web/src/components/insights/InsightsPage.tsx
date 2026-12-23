@@ -58,7 +58,7 @@ import {
     videos,
 } from "@/components/insights/InsightPieces";
 import { ShelfTiles } from "@/components/library/LibraryRoom";
-import { MoreGlyph } from "@/components/media/Glyph";
+import { CloseGlyph, MoreGlyph, OpenGlyph, PerformerGlyph } from "@/components/media/Glyph";
 import { TagPeek } from "@/components/tags/TagPeek";
 import { LoadFailed } from "@/components/LoadFailed";
 import { EmptyState } from "@/components/shell/EmptyState";
@@ -448,14 +448,27 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
                     </ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
-                    <Menu.Item component={Link} href={open.href} prefetch={false}>
+                    <Menu.Item
+                        leftSection={<OpenGlyph size={16} />}
+                        component={Link}
+                        href={open.href}
+                        prefetch={false}
+                    >
                         {open.label}
                     </Menu.Item>
-                    <Menu.Item component={Link} href={`/tags/${row.tagId}`} prefetch={false}>
+                    <Menu.Item
+                        leftSection={<PerformerGlyph size={16} />}
+                        component={Link}
+                        href={`/tags/${row.tagId}`}
+                        prefetch={false}
+                    >
                         Their page
                     </Menu.Item>
                     <Menu.Divider />
-                    <Menu.Item onClick={() => dismiss.mutate({ list, row })}>
+                    <Menu.Item
+                        leftSection={<CloseGlyph size={16} />}
+                        onClick={() => dismiss.mutate({ list, row })}
+                    >
                         Not interested
                     </Menu.Item>
                 </Menu.Dropdown>

@@ -12,7 +12,7 @@ import type { LibraryClipRun, ReelEntry } from "@private-stock/core";
 import { LoadFailed } from "@/components/LoadFailed";
 import { RatingControl } from "@/components/RatingControl";
 import { ClipEditor } from "@/components/media/ClipEditor";
-import { OpenGlyph, TrashGlyph } from "@/components/media/Glyph";
+import { OpenGlyph, PencilGlyph, TrashGlyph } from "@/components/media/Glyph";
 import { PlaybackMenu } from "@/components/media/PlaybackMenu";
 import { ViewerKeysHelp } from "@/components/media/ViewerKeysHelp";
 import { CLIP_TAG_FIELDS, ClipTagFields } from "@/components/media/ClipTagFields";
@@ -312,7 +312,9 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
     const menuItems = clip.editable ? (
         <>
             <Menu.Label>This clip</Menu.Label>
-            <Menu.Item onClick={() => setEditing(true)}>Edit…</Menu.Item>
+            <Menu.Item leftSection={<PencilGlyph size={16} />} onClick={() => setEditing(true)}>
+                Edit…
+            </Menu.Item>
             <Menu.Item
                 color="oxblood"
                 leftSection={<TrashGlyph size={16} />}

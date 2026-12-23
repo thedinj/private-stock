@@ -5,7 +5,7 @@ import { Button, Group, Menu } from "@mantine/core";
 import type { ItemReview, ReviewPass } from "@private-stock/core";
 
 import { ViewerKeyTip } from "@/components/KeyTip";
-import { CheckGlyph } from "@/components/media/Glyph";
+import { CheckGlyph, CloseGlyph, PlusGlyph } from "@/components/media/Glyph";
 import { useSetReviewMark } from "@/lib/api/reviewPasses";
 
 /**
@@ -64,10 +64,9 @@ export const ReviewControl: React.FC<{
                                 <Menu.Item
                                     key={pass.id}
                                     onClick={() => onReviewFor(pass.id)}
-                                    rightSection={
-                                        current?.id === pass.id ? (
-                                            <CheckGlyph size={14} />
-                                        ) : undefined
+                                    data-here={current?.id === pass.id || undefined}
+                                    leftSection={
+                                        current?.id === pass.id ? <CheckGlyph size={16} /> : <></>
                                     }
                                 >
                                     {pass.name}
@@ -76,8 +75,12 @@ export const ReviewControl: React.FC<{
                             <Menu.Divider />
                         </>
                     )}
-                    <Menu.Item onClick={onNewPass}>New review pass…</Menu.Item>
-                    <Menu.Item onClick={onStop}>Stop reviewing</Menu.Item>
+                    <Menu.Item leftSection={<PlusGlyph size={16} />} onClick={onNewPass}>
+                        New review pass…
+                    </Menu.Item>
+                    <Menu.Item leftSection={<CloseGlyph size={16} />} onClick={onStop}>
+                        Stop reviewing
+                    </Menu.Item>
                 </Menu.Dropdown>
             </Menu>
 

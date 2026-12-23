@@ -4,6 +4,7 @@ import { Button, Popover, SegmentedControl, Stack, Switch, Text } from "@mantine
 
 import { SlidersGlyph } from "@/components/media/Glyph";
 import type { AtEnd } from "@/lib/playbackPrefs";
+import { MENU_POPOVER } from "@/theme";
 
 /**
  * How a page behaves when you arrive and when the thing playing ends (§14b): the item page's and
@@ -34,7 +35,7 @@ export const PlaybackMenu: React.FC<PlaybackMenuProps> = ({
     atEnd,
     children,
 }) => (
-    <Popover position="bottom-end" withinPortal shadow="md" width={280}>
+    <Popover {...MENU_POPOVER} position="bottom-end" width={280}>
         <Popover.Target>
             <Button
                 size={narrow ? "sm" : "compact-sm"}

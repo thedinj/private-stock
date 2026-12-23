@@ -3,13 +3,25 @@
 import { usePathname, useSearchParams } from "next/navigation";
 
 import {
+    ClipGlyph,
+    ClockGlyph,
+    FolderGlyph,
+    GearGlyph,
+    HomeGlyph,
     InsightsGlyph,
     KeywordGlyph,
     LibraryGlyph,
     ListGlyph,
+    PeopleGlyph,
+    PerformerGlyph,
+    ReelGlyph,
     ReviewGlyph,
     ScissorsGlyph,
+    SlidersGlyph,
+    SourceGlyph,
+    StillGlyph,
     ViewGlyph,
+    WrenchGlyph,
     type GlyphProps,
 } from "@/components/media/Glyph";
 import { roomRuns } from "@/lib/activeDomain";
@@ -47,7 +59,9 @@ export interface AppPage {
     detail?: string;
     /** Small print at the row's end: a playlist's size. */
     note?: string;
-    Glyph?: React.FC<GlyphProps>;
+    Glyph: React.FC<GlyphProps>;
+    /** Rows of one group stand together, with a line where it changes. */
+    group?: string;
     /** Drops the row, for one that can be dropped. */
     onForget?: () => void;
 }
@@ -139,6 +153,7 @@ export const useAppSections = (): AppSection[] => {
                 active: params.get("filter") === filter.id,
                 note: filter.query === null ? "can’t be read" : undefined,
                 Glyph: ViewGlyph,
+                group: "pinned",
             })),
         ...(playlists?.playlists ?? [])
             .filter((playlist) => playlist.pinned)
@@ -149,10 +164,18 @@ export const useAppSections = (): AppSection[] => {
                 active: pathname === `/playlists/${playlist.id}`,
                 note: playlist.itemCount.toLocaleString(),
                 Glyph: ListGlyph,
+                group: "pinned",
             })),
     ].sort((left, right) => left.label.localeCompare(right.label));
 
-    const page = (key: string, label: string, href: string, active: boolean): AppPage => ({
+    const page = (
+        key: string,
+        label: string,
+        href: string,
+        active: boolean,
+        Glyph: React.FC<GlyphProps>
+    ): AppPage => ({
+        Glyph,
         key,
         label,
         href,
@@ -166,25 +189,28 @@ export const useAppSections = (): AppSection[] => {
             "library",
             "Library",
             `/?${FIRST_LIBRARY_QUERY}`,
-            inLibrary && !onLastSearch && root === null
+            inLibrary && !onLastSearch && root === null,
+            LibraryGlyph
         ),
         ...(lastSearch !== null && lastSearchSummary !== null
             ? [
                   {
-                      ...page("last", "Last search", `/?${lastSearch}`, onLastSearch),
+                      ...page("last", "Last search", `/?${lastSearch}`, onLastSearch, ClockGlyph),
                       detail: lastSearchSummary,
                       onForget: forgetLastLibrarySearch,
                   },
               ]
             : []),
-        ...roots.map((library) =>
-            page(
+        ...roots.map((library) => ({
+            ...page(
                 `root:${library.id}`,
                 library.label,
                 `/?root=${encodeURIComponent(library.id)}`,
-                root === library.id && !onLastSearch
-            )
-        ),
+                root === library.id && !onLastSearch,
+                FolderGlyph
+            ),
+            group: "libraries",
+        })),
     ];
 
     const playlistPages: AppPage[] = [
@@ -193,7 +219,8 @@ export const useAppSections = (): AppSection[] => {
                 "collections",
                 "All views & playlists",
                 collectionsHref,
-                pathname === "/collections"
+                pathname === "/collections",
+                ListGlyph
             ),
             // Absent until both lists are in: a 0 that corrects itself reads as
             // something just found.
@@ -236,9 +263,15 @@ export const useAppSections = (): AppSection[] => {
                 ["/reels", "/clips", "/captures"].some((path) => pathname.startsWith(path)),
             here: inStudioTab || pathname === "/reels",
             pages: [
-                page("stills", "Stills", STILLS_HREF, onGrid && kind === "capture"),
-                page("clips", "Clips", "/?view=grid&kind=clip", onGrid && kind === "clip"),
-                page("reels", "Reels", reelsHref, pathname.startsWith("/reels")),
+                page("stills", "Stills", STILLS_HREF, onGrid && kind === "capture", StillGlyph),
+                page(
+                    "clips",
+                    "Clips",
+                    "/?view=grid&kind=clip",
+                    onGrid && kind === "clip",
+                    ClipGlyph
+                ),
+                page("reels", "Reels", reelsHref, pathname.startsWith("/reels"), ReelGlyph),
             ],
         },
         {
@@ -255,21 +288,33 @@ export const useAppSections = (): AppSection[] => {
                     "performers",
                     facetLabelPlural("performer"),
                     performersHref,
-                    pathname === "/tags/performers"
+                    pathname === "/tags/performers",
+                    PerformerGlyph
                 ),
                 page(
                     "sources",
                     facetLabelPlural("source"),
                     sourcesHref,
-                    pathname === "/tags/sources"
+                    pathname === "/tags/sources",
+                    SourceGlyph
                 ),
                 page(
                     "keywords",
                     facetLabelPlural("tag"),
                     keywordsHref,
-                    pathname === "/tags/keywords"
+                    pathname === "/tags/keywords",
+                    KeywordGlyph
                 ),
-                page("manage", "Manage tags", manageHref, pathname === "/tags/manage"),
+                {
+                    ...page(
+                        "manage",
+                        "Manage tags",
+                        manageHref,
+                        pathname === "/tags/manage",
+                        SlidersGlyph
+                    ),
+                    group: "upkeep",
+                },
             ],
         },
         // Sorting is much of the work here, so it stands with the places rather than with the
@@ -305,9 +350,9 @@ export const useAppSections = (): AppSection[] => {
 
 /** The upkeep an administrator does, Review apart, behind your initial and in the search. */
 export const UPKEEP_PAGES = [
-    { href: "/admin/libraries", label: "Libraries" },
-    { href: "/admin/processing", label: "Processing" },
-    { href: "/admin/household", label: "Household" },
+    { href: "/admin/libraries", label: "Libraries", Glyph: FolderGlyph },
+    { href: "/admin/processing", label: "Processing", Glyph: GearGlyph },
+    { href: "/admin/household", label: "Household", Glyph: PeopleGlyph },
 ];
 
 /** Everywhere the header search can go by name: every page, and every view and playlist. */
@@ -317,7 +362,8 @@ export const useDestinations = (): AppPage[] => {
     const { data: savedFilters } = useSavedFilters();
     const { data: playlists } = usePlaylists();
 
-    const plain = (label: string, href: string): AppPage => ({
+    const plain = (label: string, href: string, Glyph: React.FC<GlyphProps>): AppPage => ({
+        Glyph,
         key: href,
         label,
         href,
@@ -326,25 +372,25 @@ export const useDestinations = (): AppPage[] => {
     const pages = sections.flatMap((section) =>
         section.pages.length > 0
             ? section.pages.filter((page) => !/^(filter|playlist):/.test(page.key))
-            : [{ ...plain(section.label, section.href), key: section.key }]
+            : [{ ...plain(section.label, section.href, section.Glyph), key: section.key }]
     );
 
     return [
-        plain("Home", "/"),
+        plain("Home", "/", HomeGlyph),
         ...pages,
-        plain("Utilities", "/utilities"),
-        ...(hasScope("admin") ? UPKEEP_PAGES.map(({ label, href }) => plain(label, href)) : []),
-        plain("Account settings", "/account"),
+        plain("Utilities", "/utilities", WrenchGlyph),
+        ...(hasScope("admin")
+            ? UPKEEP_PAGES.map(({ label, href, Glyph }) => plain(label, href, Glyph))
+            : []),
+        plain("Account settings", "/account", PerformerGlyph),
         // All of them, not the pinned few: finding one by name is what the box is for.
         ...(savedFilters?.filters ?? []).map((filter) => ({
-            ...plain(filter.name, savedFilterHref(filter)),
+            ...plain(filter.name, savedFilterHref(filter), ViewGlyph),
             key: `filter:${filter.id}`,
-            Glyph: ViewGlyph,
         })),
         ...(playlists?.playlists ?? []).map((playlist) => ({
-            ...plain(playlist.name, `/playlists/${playlist.id}`),
+            ...plain(playlist.name, `/playlists/${playlist.id}`, ListGlyph),
             key: `playlist:${playlist.id}`,
-            Glyph: ListGlyph,
         })),
     ];
 };

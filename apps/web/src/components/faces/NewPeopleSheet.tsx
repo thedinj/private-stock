@@ -24,6 +24,7 @@ import {
     type PersonCard,
 } from "@private-stock/core";
 
+import { NobodyGlyph, PeopleGlyph, UndoGlyph } from "@/components/media/Glyph";
 import {
     useDecideNewPeople,
     useElsewhere,
@@ -442,6 +443,7 @@ const PersonWork: React.FC<{
                                 <Menu.Dropdown>
                                     {view === "setAside" ? (
                                         <Menu.Item
+                                            leftSection={<UndoGlyph size={16} />}
                                             disabled={chosen.length === 0}
                                             onClick={() =>
                                                 run({ action: "askAgain", people }, settle)
@@ -451,6 +453,7 @@ const PersonWork: React.FC<{
                                         </Menu.Item>
                                     ) : (
                                         <Menu.Item
+                                            leftSection={<NobodyGlyph size={16} />}
                                             // All of them as read, not only those ticked: the
                                             // rest would be gathered and asked about again.
                                             onClick={() =>
@@ -471,6 +474,7 @@ const PersonWork: React.FC<{
                                         </Menu.Item>
                                     )}
                                     <Menu.Item
+                                        leftSection={<PeopleGlyph size={16} />}
                                         color="oxblood"
                                         disabled={chosen.length === 0}
                                         onClick={() =>

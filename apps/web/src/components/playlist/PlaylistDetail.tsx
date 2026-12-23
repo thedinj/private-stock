@@ -51,7 +51,16 @@ import {
     type PlaylistView,
 } from "@/lib/playlistView";
 import { usePlaylistLayout } from "@/lib/playlistLayout";
-import { MoreGlyph } from "@/components/media/Glyph";
+import {
+    ListGlyph,
+    LockGlyph,
+    MoreGlyph,
+    PencilGlyph,
+    PeopleGlyph,
+    PinGlyph,
+    ShuffleGlyph,
+    TrashGlyph,
+} from "@/components/media/Glyph";
 import { useRememberedHref } from "@/lib/rememberedPages";
 import { useOpenItem } from "@/lib/openItem";
 import { rememberReturnTo } from "@/lib/returnTo";
@@ -329,6 +338,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                             <Menu.Dropdown>
                                 {!editable && (
                                     <Menu.Item
+                                        leftSection={<PinGlyph size={16} />}
                                         onClick={() =>
                                             pin.mutate({
                                                 id: playlistId,
@@ -343,11 +353,15 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                 )}
                                 {editable && (
                                     <>
-                                        <Menu.Item onClick={() => setRenaming(true)}>
+                                        <Menu.Item
+                                            leftSection={<PencilGlyph size={16} />}
+                                            onClick={() => setRenaming(true)}
+                                        >
                                             Name and description
                                         </Menu.Item>
 
                                         <Menu.Item
+                                            leftSection={<PinGlyph size={16} />}
                                             onClick={() =>
                                                 update.mutate({
                                                     id: playlistId,
@@ -369,6 +383,13 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                         shared that nobody could take back. */}
                                         {canShare && (
                                             <Menu.Item
+                                                leftSection={
+                                                    playlist.visibility === "shared" ? (
+                                                        <LockGlyph size={16} />
+                                                    ) : (
+                                                        <PeopleGlyph size={16} />
+                                                    )
+                                                }
                                                 onClick={() =>
                                                     update.mutate({
                                                         id: playlistId,
@@ -394,6 +415,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                         is about how the list opens from now on. */}
                                         <Menu.Label>Opens in</Menu.Label>
                                         <Menu.Item
+                                            leftSection={<ListGlyph size={16} />}
                                             disabled={playlist.sortMode !== "shuffle"}
                                             onClick={() =>
                                                 update.mutate({
@@ -405,6 +427,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                             The order I arranged
                                         </Menu.Item>
                                         <Menu.Item
+                                            leftSection={<ShuffleGlyph size={16} />}
                                             disabled={playlist.sortMode === "shuffle"}
                                             onClick={() =>
                                                 update.mutate({
@@ -419,6 +442,7 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                         <Menu.Divider />
 
                                         <Menu.Item
+                                            leftSection={<TrashGlyph size={16} />}
                                             color="oxblood"
                                             onClick={() => setConfirmingDelete(true)}
                                         >

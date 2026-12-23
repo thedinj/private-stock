@@ -88,8 +88,9 @@ export const OrderMenu = <T extends string>({
                                 key={option.value}
                                 onClick={() => onSort(option.value)}
                                 aria-current={option.value === sort || undefined}
-                                rightSection={
-                                    option.value === sort ? <CheckGlyph size={14} /> : null
+                                data-here={option.value === sort || undefined}
+                                leftSection={
+                                    option.value === sort ? <CheckGlyph size={16} /> : <></>
                                 }
                             >
                                 {option.label}

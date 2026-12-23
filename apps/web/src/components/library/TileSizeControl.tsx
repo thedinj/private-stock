@@ -6,6 +6,7 @@ import { DoubleWidthGlyph, EvenGlyph, TileSizeGlyph, WallGlyph } from "@/compone
 import { snapArrangement, type Arrangement } from "@/lib/arrangement";
 import { LARGEST_TILE_STEP, snapTileStep, type TileStep } from "@/lib/tileSize";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
+import { MENU_POPOVER } from "@/theme";
 
 /**
  * How big the tiles are and how they are shaped, beside Grid/Gallery on a playlist (§14b,
@@ -91,7 +92,7 @@ export const TileShapeFields: React.FC<TileShapeProps> = ({
 
 export const TileSizeControl: React.FC<TileSizeControlProps> = ({ touch = false, ...shape }) =>
     touch ? (
-        <Popover position="bottom-end" withArrow shadow="md" width={300}>
+        <Popover {...MENU_POPOVER} position="bottom-end" width={300}>
             <Popover.Target>
                 <ActionIcon
                     variant="default"

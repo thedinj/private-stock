@@ -530,3 +530,110 @@ export const InsightsGlyph: React.FC<GlyphProps> = ({ size }) => (
         <path d="M5.5 19.5v-7M12 19.5v-15M18.5 19.5V9" />
     </Glyph>
 );
+
+/** The last search: a clock run backwards. */
+export const ClockGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6M4 4.4v4.2h4.2M12 7.8V12l3 2" />
+    </Glyph>
+);
+
+/** One library: a folder on the disk. */
+export const FolderGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M3.5 6.2V18a1.2 1.2 0 0 0 1.2 1.2h14.6a1.2 1.2 0 0 0 1.2-1.2V9a1.2 1.2 0 0 0-1.2-1.2H12L9.8 5H4.7a1.2 1.2 0 0 0-1.2 1.2z" />
+    </Glyph>
+);
+
+/** A still: one picture. */
+export const StillGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3.5" y="5" width="17" height="14" rx="1.2" />
+        <circle cx="8.6" cy="9.8" r="1.5" />
+        <path d="M4 17l5-4 3.4 2.6L16 12l4.4 4" />
+    </Glyph>
+);
+
+/** A clip: a stretch of film between its two ends. */
+export const ClipGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M8 4H4v16h4M16 4h4v16h-4M10 9v6l5-3z" />
+    </Glyph>
+);
+
+/** A reel of film. */
+export const ReelGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <circle cx="12" cy="12" r="8.5" />
+        <circle cx="12" cy="7.8" r="1.6" />
+        <circle cx="8.2" cy="14" r="1.6" />
+        <circle cx="15.8" cy="14" r="1.6" />
+    </Glyph>
+);
+
+/** Processing: the machinery. */
+export const GearGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1.6" />
+        <path d="M12 3.5V7M12 17v3.5M3.5 12H7M17 12h3.5M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />
+    </Glyph>
+);
+
+/** The household, or everyone in it. */
+export const PeopleGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <circle cx="9" cy="8.5" r="3.3" />
+        <path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0M15.5 5.5a3.3 3.3 0 0 1 0 6M17.5 14.2a6.2 6.2 0 0 1 3.7 5.3" />
+    </Glyph>
+);
+
+/** Utilities. */
+export const WrenchGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M14.5 6.5a4 4 0 0 1 5-2.5L17 6.5l.5 2.5 2.5-.5A4 4 0 0 1 14.5 12L7 19.5 4.5 17 12 9.5a4 4 0 0 1 2.5-3z" />
+    </Glyph>
+);
+
+/** Private, or shut: a padlock. Locking the cellar is `KeyGlyph`. */
+export const LockGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="5" y="11" width="14" height="9" rx="1.2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Glyph>
+);
+
+/** Out through the door. */
+export const SignOutGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />
+    </Glyph>
+);
+
+/** Pinned to the menu. */
+export const PinGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M9 4h6l-1 6 3 3.5H7L10 10zM12 13.5V20" />
+    </Glyph>
+);
+
+/** Two into one. */
+export const MergeGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M5 5c0 5 7 4 7 9.5V20M19 5c0 5-7 4-7 9.5M8.8 16.8 12 20l3.2-3.2" />
+    </Glyph>
+);
+
+/** Out to another program: a tray with an arrow leaving it. */
+export const ExportGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M12 14.5V4M8 8l4-4 4 4M4.5 14v5h15v-5" />
+    </Glyph>
+);
+
+/** A different order each time. */
+export const ShuffleGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M3.5 7H7c4 0 6 10 10 10h3.5M3.5 17H7c1.5 0 2.7-1.4 3.8-3.2M13.3 10.2C14.4 8.4 15.5 7 17 7h3.5M18 4.5 20.5 7 18 9.5M18 14.5l2.5 2.5-2.5 2.5" />
+    </Glyph>
+);

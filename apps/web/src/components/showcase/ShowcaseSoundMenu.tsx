@@ -8,6 +8,7 @@ import {
     snapTastingSeconds,
     type TastingSeconds,
 } from "@/lib/tasting/lengths";
+import { MENU_POPOVER } from "@/theme";
 
 /**
  * The showcase's one setting, the spotlight: whether one tile at a time plays with sound, and
@@ -38,7 +39,7 @@ export const ShowcaseSoundMenu: React.FC<ShowcaseSoundMenuProps> = ({
     clipSeconds,
     onClipSeconds,
 }) => (
-    <Popover opened={opened} onChange={onOpened} position="bottom-end" withArrow shadow="md">
+    <Popover {...MENU_POPOVER} opened={opened} onChange={onOpened} position="bottom-end">
         <Popover.Target>
             <ActionIcon
                 variant={sound ? "light" : "subtle"}

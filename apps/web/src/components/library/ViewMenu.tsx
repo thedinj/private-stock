@@ -6,6 +6,7 @@ import { LayoutSwitch } from "@/components/library/LayoutSwitch";
 import { TileShapeFields } from "@/components/library/TileSizeControl";
 import type { Arrangement } from "@/lib/arrangement";
 import type { TileStep } from "@/lib/tileSize";
+import { MENU_POPOVER } from "@/theme";
 
 /**
  * How the library's tiles are drawn, behind one button (§14b "The library without its plate"):
@@ -32,7 +33,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({
     height,
 }) => (
     // The focus goes in with it: a popover hears Escape only from inside itself.
-    <Popover position="bottom-end" withArrow shadow="md" width={300} trapFocus returnFocus>
+    <Popover {...MENU_POPOVER} position="bottom-end" width={300} trapFocus returnFocus>
         <Popover.Target>
             <Button variant="default" h={height} px="sm" title="Tile size and arrangement">
                 View

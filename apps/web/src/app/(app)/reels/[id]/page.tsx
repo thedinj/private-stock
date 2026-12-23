@@ -22,7 +22,17 @@ import {
     useRemoveReelItem,
     useUpdateReel,
 } from "@/lib/api/reels";
-import { ArrowDownGlyph, ArrowUpGlyph, CloseGlyph, MoreGlyph } from "@/components/media/Glyph";
+import {
+    ArrowDownGlyph,
+    ArrowUpGlyph,
+    CloseGlyph,
+    ExportGlyph,
+    LockGlyph,
+    MoreGlyph,
+    PeopleGlyph,
+    PlusGlyph,
+    TrashGlyph,
+} from "@/components/media/Glyph";
 import { useRememberedHref } from "@/lib/rememberedPages";
 import { leavesPage, useStageKeys } from "@/lib/stage/useStageKeys";
 import { useExportCart } from "@/lib/exportCart";
@@ -138,12 +148,19 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                     </Button>
                 </Menu.Target>
                 <Menu.Dropdown>
-                    <Menu.Item disabled={entries.length === 0} onClick={() => setExporting(true)}>
+                    <Menu.Item
+                        leftSection={<ExportGlyph size={16} />}
+                        disabled={entries.length === 0}
+                        onClick={() => setExporting(true)}
+                    >
                         Export for Resolve…
                     </Menu.Item>
                     {/* Several reels go to Resolve as one file from the cart on the
                                     Reels page; this puts this one in it. */}
                     <Menu.Item
+                        leftSection={
+                            cart.has(id) ? <CloseGlyph size={16} /> : <PlusGlyph size={16} />
+                        }
                         disabled={!cart.has(id) && cart.full}
                         onClick={() => cart.toggle({ id, name: reel.data.name })}
                     >
@@ -155,6 +172,13 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                             {/* Sharing is an administrator's; unsharing is not. The
                                         service is where the rule is true (§14c). */}
                             <Menu.Item
+                                leftSection={
+                                    reel.data.visibility === "shared" ? (
+                                        <LockGlyph size={16} />
+                                    ) : (
+                                        <PeopleGlyph size={16} />
+                                    )
+                                }
                                 onClick={() =>
                                     update.mutate({
                                         id,
@@ -172,7 +196,11 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                                     : "Share with everyone"}
                             </Menu.Item>
                             <Menu.Divider />
-                            <Menu.Item color="oxblood" onClick={() => setConfirmingDelete(true)}>
+                            <Menu.Item
+                                leftSection={<TrashGlyph size={16} />}
+                                color="oxblood"
+                                onClick={() => setConfirmingDelete(true)}
+                            >
                                 Delete reel…
                             </Menu.Item>
                         </>

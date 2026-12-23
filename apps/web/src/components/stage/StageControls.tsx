@@ -16,13 +16,14 @@ import {
     PreviousGlyph,
     ReplayGlyph,
     SoundGlyph,
+    TimerGlyph,
 } from "@/components/media/Glyph";
 import { SkipButton } from "@/components/SkipButton";
 import { SpeedButton } from "@/components/SpeedButton";
 import { SPEEDS } from "@/lib/playbackRate";
 import { SKIP_CHOICES, type SkipSeconds } from "@/lib/skipLengths";
 import type { ViewerAction } from "@/lib/viewerKeys";
-import { TOUCH_TARGET } from "@/theme";
+import { MENU_POPOVER, TOUCH_TARGET } from "@/theme";
 
 import { StageBar } from "./StageBar";
 import { StageButton } from "./StageButton";
@@ -436,7 +437,7 @@ export const StageControls: React.FC<StageControlsProps> = ({
                         </StageButton>
                     )}
                     {!compact && settings && (
-                        <Popover position="top-end" withArrow shadow="md" onChange={onChoosing}>
+                        <Popover {...MENU_POPOVER} position="top-end" onChange={onChoosing}>
                             <Popover.Target>
                                 <button
                                     type="button"
@@ -497,10 +498,13 @@ export const StageControls: React.FC<StageControlsProps> = ({
                                             <Menu.Item
                                                 key={rate}
                                                 onClick={() => speed.onRate(rate)}
-                                                rightSection={
+                                                data-here={rate === speed.rate || undefined}
+                                                leftSection={
                                                     rate === speed.rate ? (
                                                         <CheckGlyph size={16} />
-                                                    ) : null
+                                                    ) : (
+                                                        <></>
+                                                    )
                                                 }
                                             >
                                                 {rate}×
@@ -528,6 +532,7 @@ export const StageControls: React.FC<StageControlsProps> = ({
                                             sideways off a narrow screen. */}
                                         {speedInMenu && (
                                             <Menu.Item
+                                                leftSection={<TimerGlyph size={18} />}
                                                 closeMenuOnClick={false}
                                                 onClick={() => setView("speed")}
                                                 rightSection={

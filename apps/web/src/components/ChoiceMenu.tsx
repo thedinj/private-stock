@@ -44,7 +44,8 @@ export const ChoiceMenu = <T extends string>({
                         key={option.value}
                         onClick={() => onChange(option.value)}
                         aria-current={option.value === value || undefined}
-                        rightSection={option.value === value ? <CheckGlyph size={14} /> : null}
+                        data-here={option.value === value || undefined}
+                        leftSection={option.value === value ? <CheckGlyph size={16} /> : <></>}
                     >
                         {option.label}
                     </Menu.Item>

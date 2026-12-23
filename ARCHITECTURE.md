@@ -10187,6 +10187,14 @@ this document is this menu.
   is on Review instead: something is nearly always waiting there, and a dot that is always lit is
   not read.
 - **Review is on the strip**, not with the upkeep: sorting is much of what the app is for.
+- **Every row in a menu has an icon** (2026-12-23), and a hairline where one kind of row gives way
+  to another: the libraries under the last search, the pinned under Playlists, Manage tags under the
+  tag lists. The menu points at what opened it and rises into place in under a fifth of a second.
+  The page menus -- ⋯, Order, Play and the rest -- have the same look: the pointer and the rise
+  come from the theme (`MENU_POPOVER`), so a new `Menu` has them already and needs only its rows'
+  `leftSection`. In a list with one choice, the tick stands where the icon would. _Turned down with
+  it:_ a title over the rows, icon tiles, pictures, no icons at all, a full-height panel, a figure
+  or a line of description on each row.
 - **One list of places** (`appSections.ts`) feeds the strip, the bar and the header search, so a new
   page is in all three.
 

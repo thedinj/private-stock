@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Box, CloseButton, NavLink, Popover, Text, VisuallyHidden } from "@mantine/core";
+import { Box, CloseButton, Divider, NavLink, Popover, Text, VisuallyHidden } from "@mantine/core";
 
 import { CaretUpGlyph, HomeGlyph } from "@/components/media/Glyph";
 import { useAppSections, type AppSection } from "@/components/shell/appSections";
 import { useRememberPages } from "@/lib/rememberedPages";
+import { MENU_POPOVER } from "@/theme";
 
 import classes from "./AppMenu.module.scss";
 
@@ -137,6 +138,7 @@ const SectionButton: React.FC<SectionProps> = ({ section, opened, onOpen, place 
 
     return (
         <Popover
+            {...MENU_POPOVER}
             opened={isOpen}
             onChange={(next) => {
                 if (next || !isOpen) return;
@@ -144,59 +146,70 @@ const SectionButton: React.FC<SectionProps> = ({ section, opened, onOpen, place 
                 if (opened.keyed) linkRef.current?.focus();
             }}
             position={place === "strip" ? "right-start" : "top"}
-            offset={place === "strip" ? 6 : 8}
+            offset={8}
             // Not the class's to say: Mantine writes the width inline.
             width="min(280px, calc(100vw - 16px))"
-            shadow="md"
-            withinPortal
             trapFocus={isOpen && opened.keyed}
         >
             <Popover.Target>{link}</Popover.Target>
-            <Popover.Dropdown className={classes.pages} aria-label={section.label} {...hover}>
-                {section.pages.map((page) => (
-                    <Box key={page.key} className={classes.page}>
-                        <NavLink
-                            component={Link}
-                            prefetch={false}
-                            href={page.href}
-                            label={page.label}
-                            description={page.detail}
-                            title={page.detail}
-                            active={page.active}
-                            color="brass"
-                            mih={44}
-                            leftSection={
-                                page.Glyph && (
-                                    <Text span c="dimmed" display="inline-flex">
-                                        <page.Glyph size={14} />
-                                    </Text>
-                                )
-                            }
-                            rightSection={
-                                page.note && (
-                                    <Text size="xs" c="dimmed">
-                                        {page.note}
-                                    </Text>
-                                )
-                            }
-                            classNames={{ label: classes.oneLine, description: classes.oneLine }}
-                            pr={page.onForget ? 44 : undefined}
-                            onClick={close}
-                        />
-                        {/* Over the row's end rather than in it: a button inside a link is
+            <Popover.Dropdown p={0} aria-label={section.label} {...hover}>
+                {/* Scrolled in here: the dropdown itself would clip its own pointer. */}
+                <div className={classes.pages}>
+                    {section.pages.map((page, index) => (
+                        <Fragment key={page.key}>
+                            {index > 0 && page.group !== section.pages[index - 1]?.group && (
+                                <Divider className={classes.divider} />
+                            )}
+                            <Box pos="relative">
+                                <NavLink
+                                    component={Link}
+                                    prefetch={false}
+                                    href={page.href}
+                                    label={page.label}
+                                    description={page.detail}
+                                    title={page.detail}
+                                    active={page.active}
+                                    color="brass"
+                                    mih={44}
+                                    leftSection={
+                                        <Text
+                                            span
+                                            c={page.active ? "inherit" : "dimmed"}
+                                            display="inline-flex"
+                                        >
+                                            <page.Glyph size={18} />
+                                        </Text>
+                                    }
+                                    rightSection={
+                                        page.note && (
+                                            <Text size="xs" c="dimmed">
+                                                {page.note}
+                                            </Text>
+                                        )
+                                    }
+                                    classNames={{
+                                        label: classes.oneLine,
+                                        description: classes.oneLine,
+                                    }}
+                                    pr={page.onForget ? 44 : undefined}
+                                    onClick={close}
+                                />
+                                {/* Over the row's end rather than in it: a button inside a link is
                             invalid, and some browsers follow the link anyway. */}
-                        {page.onForget && (
-                            <CloseButton
-                                className={classes.forget}
-                                size={44}
-                                iconSize={14}
-                                aria-label="Forget the last search"
-                                title="Forget the last search"
-                                onClick={page.onForget}
-                            />
-                        )}
-                    </Box>
-                ))}
+                                {page.onForget && (
+                                    <CloseButton
+                                        className={classes.forget}
+                                        size={44}
+                                        iconSize={14}
+                                        aria-label="Forget the last search"
+                                        title="Forget the last search"
+                                        onClick={page.onForget}
+                                    />
+                                )}
+                            </Box>
+                        </Fragment>
+                    ))}
+                </div>
             </Popover.Dropdown>
         </Popover>
     );
