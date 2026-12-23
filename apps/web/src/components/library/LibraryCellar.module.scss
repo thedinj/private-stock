@@ -11,7 +11,7 @@
  * of it.
  *
  * The rule under it is a shadow rather than a border, so the measured height (which the filter
- * panel below is pinned by) is the whole of the row.
+ * panel is pinned by) is the whole of the row.
  */
 .toolbar {
     position: sticky;
@@ -59,14 +59,6 @@
     margin-inline-start: auto;
 }
 
-.filtersButton {
-    flex-shrink: 0;
-
-    &[data-open] {
-        border-color: var(--mantine-color-brass-4);
-    }
-}
-
 /** What is narrowing the page, or waiting for it. Not there, gap and all, with nothing to say. */
 .status {
     display: flex;
@@ -101,43 +93,4 @@
     line-height: 1.55;
     color: var(--mantine-color-dimmed);
     max-width: 68ch;
-}
-
-.body {
-    display: flex;
-    align-items: flex-start;
-}
-
-/**
- * The filters, over the pictures (§14e "The filters open over the pictures").
- *
- * In the row beside the grid but taking no width from it, so opening them moves nothing. Pinned
- * beneath the working row and scrolling on its own when it is long; reaching either end stops
- * there rather than carrying on into the page. LibraryCellar sets its height from where its top
- * actually is, so its foot is always above the window's.
- */
-.filterPanel {
-    $width: 304px;
-
-    position: sticky;
-    top: calc(var(--app-shell-header-offset, 0rem) + var(--cellar-toolbar-h, 0px) + 8px);
-    // Over the tiles and their badges, under the working row.
-    z-index: calc(var(--mantine-z-index-app) - 2);
-    flex: none;
-    width: $width;
-    margin-inline-end: -$width;
-    max-height: 70dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    padding: var(--mantine-spacing-md);
-    background-color: var(--ps-surface);
-    border: 1px solid var(--ps-hairline-strong);
-    border-radius: var(--mantine-radius-md);
-    box-shadow: var(--mantine-shadow-xl);
-}
-
-/** "Nothing matches" is said beside the open panel, not under it. */
-.body[data-filtering] :global([data-nothing]) {
-    padding-inline-start: 320px;
 }

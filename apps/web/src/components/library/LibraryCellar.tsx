@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-    Badge,
     Box,
     Button,
     Center,
@@ -36,6 +35,7 @@ import {
 import { FilterPanel } from "@/components/FilterPanel";
 import { ActiveFilterBar } from "@/components/library/ActiveFilterBar";
 import { BulkTagDialog, type SuggestedTag } from "@/components/library/BulkTagDialog";
+import { FilterOverlay, FiltersButton } from "@/components/library/FilterOverlay";
 import { KindMenu, KindTabs } from "@/components/library/KindTabs";
 import { LibraryEntries } from "@/components/library/LibraryEntries";
 import { LayoutSwitch } from "@/components/library/LayoutSwitch";
@@ -93,8 +93,6 @@ import { usePlayClipsFromTop } from "@/lib/clipPage";
 import { fetchLibraryPage, usePlayFromTop } from "@/lib/playFromTop";
 import { useArrangement, useTileStep } from "@/lib/playbackPrefs";
 import { useFlipGrid } from "@/lib/useFlipGrid";
-import { popupShowing } from "@/lib/popupShowing";
-import { isTypingTarget } from "@/lib/typingTarget";
 import { useScreen } from "@/lib/useScreen";
 import { DIRECTION_LABELS, SORT_LABELS } from "@/lib/sortWords";
 import { SearchInput } from "@/components/SearchInput";
@@ -174,9 +172,6 @@ const TOUCH_HEIGHT = "2.75rem";
  */
 const ROOMY = "(min-width: 90em)";
 const TABBED = "(min-width: 80em)";
-
-/** Air between the filter panel's foot and the window's. */
-const PANEL_FOOT_PX = 12;
 
 /** The selection before anything has set it -- see `selected` below. */
 const NO_SELECTION: string[] = [];
@@ -291,91 +286,9 @@ export const LibraryCellar: React.FC = () => {
     /** The pinned working row's height, which the filter panel sits beneath. */
     const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
 
-    const filterPanelRef = useRef<HTMLDivElement>(null);
     const filterButtonRef = useRef<HTMLButtonElement>(null);
     /** The panel over the pictures; on a phone the same switch opens the drawer. */
     const panelOpen = filtersOpen && Boolean(wide);
-    const closeFilters = filters.close;
-
-    /**
-     * The filter panel ends at the window's foot wherever the page is scrolled.
-     *
-     * A fixed height is only right once the panel has pinned under the working row; above that
-     * it starts lower, by however much the line of chips takes, and its last filters would hang
-     * below the window. Written to the element, not state: this runs on every scroll frame.
-     */
-    useEffect(() => {
-        const panel = filterPanelRef.current;
-
-        if (!panelOpen || !panel) return;
-
-        let frame = 0;
-
-        const fit = () => {
-            frame = 0;
-            const pinnedTop = parseFloat(getComputedStyle(panel).top) || 0;
-            const top = Math.max(panel.getBoundingClientRect().top, pinnedTop);
-            panel.style.maxHeight = `${document.documentElement.clientHeight - top - PANEL_FOOT_PX}px`;
-        };
-        const schedule = () => {
-            if (!frame) frame = requestAnimationFrame(fit);
-        };
-
-        fit();
-        window.addEventListener("scroll", schedule, { passive: true });
-        window.addEventListener("resize", schedule);
-        // The line of chips above it moves its top.
-        const resized = new ResizeObserver(schedule);
-        resized.observe(document.body);
-
-        return () => {
-            cancelAnimationFrame(frame);
-            window.removeEventListener("scroll", schedule);
-            window.removeEventListener("resize", schedule);
-            resized.disconnect();
-        };
-    }, [panelOpen]);
-
-    /**
-     * Escape closes the panel, one thing per press: a menu or a list of names over it first, then
-     * a box being typed in, then the panel. In the capture phase, so what is showing is asked
-     * before the press has closed it.
-     */
-    useEffect(() => {
-        if (!panelOpen) return;
-
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || popupShowing()) return;
-
-            const inside = filterPanelRef.current?.contains(document.activeElement) ?? false;
-
-            if (isTypingTarget(event.target)) {
-                if (inside && event.target instanceof HTMLElement) event.target.blur();
-
-                return;
-            }
-
-            closeFilters();
-            if (inside) filterButtonRef.current?.focus();
-        };
-
-        document.addEventListener("keydown", onKeyDown, true);
-
-        return () => document.removeEventListener("keydown", onKeyDown, true);
-    }, [panelOpen, closeFilters]);
-
-    /**
-     * With the panel open, a click on the pictures closes it and does nothing else: the tile
-     * under the pointer is half covered, and was not what the click was for.
-     */
-    const closeOverPictures = (event: React.MouseEvent) => {
-        if (!panelOpen || !(event.target instanceof Element)) return;
-        if (!event.target.closest("[data-rack]")) return;
-
-        event.preventDefault();
-        event.stopPropagation();
-        closeFilters();
-    };
 
     const { user, hasScope } = useAuth();
 
@@ -930,25 +843,13 @@ export const LibraryCellar: React.FC = () => {
     const changeKind = (kind: LibraryView["kind"]) => applyFilter({ ...view, kind });
 
     const filtersButton = (
-        <Button
+        <FiltersButton
             ref={filterButtonRef}
-            variant="default"
-            px="sm"
-            h={touchHeight}
+            count={asked.length}
+            opened={filtersOpen}
             onClick={filters.toggle}
-            aria-expanded={filtersOpen}
-            data-open={panelOpen || undefined}
-            className={classes.filtersButton}
-            rightSection={
-                asked.length > 0 ? (
-                    <Badge size="sm" circle color="brass" aria-label={`${asked.length} set`}>
-                        {asked.length}
-                    </Badge>
-                ) : null
-            }
-        >
-            Filters
-        </Button>
+            height={touchHeight}
+        />
     );
 
     const layout = stillTab
@@ -998,7 +899,7 @@ export const LibraryCellar: React.FC = () => {
     const savedView = smallTab ? null : <SavedViewControl view={view} onApply={applyView} />;
 
     return (
-        <Stack gap="md" __vars={{ "--cellar-toolbar-h": `${toolbarHeight}px` }}>
+        <Stack gap="md">
             <PageName name={libraryLabel} />
 
             {/*
@@ -1018,6 +919,10 @@ export const LibraryCellar: React.FC = () => {
                     {searchBox}
                     <OrderMenu
                         sort={shownSort}
+                        label={SORT_LABELS[shownSort]}
+                        directions={
+                            sortHasDirection(shownSort) ? DIRECTION_LABELS[shownSort] : undefined
+                        }
                         direction={shownDirection}
                         options={orders}
                         onSort={changeSort}
@@ -1125,27 +1030,20 @@ export const LibraryCellar: React.FC = () => {
                 </Box>
             )}
 
-            <Box
-                className={classes.body}
-                data-filtering={panelOpen || undefined}
-                onClickCapture={closeOverPictures}
+            <FilterOverlay
+                opened={panelOpen}
+                onClose={filters.close}
+                buttonRef={filterButtonRef}
+                toolbarHeight={toolbarHeight}
+                panel={
+                    <FilterPanel
+                        view={panelView}
+                        settled={view}
+                        onChange={applyPanelFilter}
+                        clearAll={false}
+                    />
+                }
             >
-                {panelOpen && (
-                    <Box
-                        ref={filterPanelRef}
-                        className={classes.filterPanel}
-                        role="region"
-                        aria-label="Filters"
-                    >
-                        <FilterPanel
-                            view={panelView}
-                            settled={view}
-                            onChange={applyPanelFilter}
-                            clearAll={false}
-                        />
-                    </Box>
-                )}
-
                 {libraryTab ? (
                     <LibraryEntries
                         view={view}
@@ -1162,7 +1060,7 @@ export const LibraryCellar: React.FC = () => {
                         onBookmark={bookmarkable ? toggleBookmark : undefined}
                     />
                 ) : (
-                    <Box style={{ flex: 1, minWidth: 0 }}>
+                    <>
                         {matching && items.length > 0 && (
                             <Group gap="xs" mb="sm" wrap="nowrap">
                                 <Loader size="xs" color="brass" />
@@ -1261,9 +1159,9 @@ export const LibraryCellar: React.FC = () => {
                                 onPage={goToPage}
                             />
                         )}
-                    </Box>
+                    </>
                 )}
-            </Box>
+            </FilterOverlay>
 
             <Drawer
                 opened={filtersOpen && !wide}

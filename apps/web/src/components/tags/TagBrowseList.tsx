@@ -115,12 +115,12 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     return (
         <Stack gap={0}>
             {heading && (
-                <Title order={3} mb={4}>
+                <Title order={3} mb={4} data-beside-filters>
                     {heading}
                 </Title>
             )}
             {unfiltered > 0 && (
-                <Group gap="md" mb="xs">
+                <Group gap="md" mb="xs" data-beside-filters>
                     <Text size="sm" c="dimmed">
                         {total === unfiltered
                             ? total.toLocaleString()
@@ -150,7 +150,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                     <Loader size="sm" color="brass" />
                 </Center>
             ) : rows.length === 0 ? (
-                <Text size="sm" c="dimmed" py="md">
+                <Text size="sm" c="dimmed" py="md" data-beside-filters>
                     {unfiltered === 0
                         ? empty
                         : search && !filtered
@@ -160,7 +160,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                             : "Nothing here matches these filters."}
                 </Text>
             ) : view === "hang" ? (
-                <Box {...settled}>
+                <Box {...settled} data-under-filters>
                     <TagHang
                         rows={rows}
                         scope={scope}
@@ -175,6 +175,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                 <Box
                     className={`${tileClasses.wall} ${settled.className}`}
                     aria-busy={settled["aria-busy"]}
+                    data-under-filters
                 >
                     {rows.map((row) => (
                         <TagTile
@@ -189,7 +190,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                     ))}
                 </Box>
             ) : view === "table" ? (
-                <Box {...settled}>
+                <Box {...settled} data-under-filters>
                     <TagTable
                         rows={rows}
                         sort={sort}
@@ -203,7 +204,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                     />
                 </Box>
             ) : (
-                <Box {...settled}>
+                <Box {...settled} data-under-filters>
                     {rows.map((row) => (
                         <TagMosaicRow
                             key={row.tag.id}

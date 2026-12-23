@@ -20,7 +20,7 @@ import { type ScatterPoint, TagScatter } from "./TagScatter";
  *
  * Two corners ask the questions the view is for -- loved but too little of, plenty but seldom
  * loved -- and pressing one is not a filter of its own: it sets "Your average" and "How many
- * videos" in the column, where it is read and undone like any other.
+ * videos" in the filters, where it is read and undone like any other.
  */
 
 interface TagMapProps {

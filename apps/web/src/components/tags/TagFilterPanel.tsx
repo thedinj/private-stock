@@ -276,7 +276,7 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                 </Stack>
             </Stack>
 
-            {/* Only the drawer's: beside the list, the chips have theirs. */}
+            {/* Only the drawer's: over the list, the chips have theirs. */}
             {touch && activeTagFilters(view).length > 0 && (
                 <Anchor
                     component="button"

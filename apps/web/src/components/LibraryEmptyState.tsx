@@ -127,7 +127,7 @@ export const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({
     })();
 
     return (
-        <Center h={280} px="md" data-nothing>
+        <Center h={280} px="md" data-beside-filters>
             <Stack align="center" gap="sm" maw={460}>
                 {body.busy && <Loader size="sm" color="brass" />}
                 <Text fw={500} ta="center">

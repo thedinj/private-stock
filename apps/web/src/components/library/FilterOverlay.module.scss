@@ -1,0 +1,51 @@
+.button {
+    flex-shrink: 0;
+
+    &[data-open] {
+        border-color: var(--mantine-color-brass-4);
+    }
+}
+
+.body {
+    display: flex;
+    align-items: flex-start;
+}
+
+.content {
+    flex: 1;
+    min-width: 0;
+}
+
+/**
+ * The filters, over the list (§14e "The filters open over the pictures").
+ *
+ * In the row beside the list but taking no width from it, so opening them moves nothing. Pinned
+ * beneath the working row and scrolling on its own when it is long; reaching either end stops
+ * there rather than carrying on into the page. FilterOverlay sets its height from where its top
+ * actually is, so its foot is always above the window's.
+ */
+.panel {
+    $width: 304px;
+
+    position: sticky;
+    top: calc(var(--app-shell-header-offset, 0rem) + var(--filters-toolbar-h, 0px) + 8px);
+    // Over the tiles and their badges, under the working row.
+    z-index: calc(var(--mantine-z-index-app) - 2);
+    flex: none;
+    width: $width;
+    margin-inline-end: -$width;
+    max-height: 70dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: var(--mantine-spacing-md);
+    background-color: var(--ps-surface);
+    border: 1px solid var(--ps-hairline-strong);
+    border-radius: var(--mantine-radius-md);
+    box-shadow: var(--mantine-shadow-xl);
+}
+
+/** "Nothing matches", and how many do, are said beside the open panel, not under it. */
+.body[data-filtering] :global([data-beside-filters]) {
+    padding-inline-start: 320px;
+}

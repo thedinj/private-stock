@@ -3853,8 +3853,10 @@ the first one a table of names with a count column.
     - **Rejected**: a contact sheet with a loupe, and a card catalogue by letter.
 - **Tags: one filter column** (2026-12-18). Built from the library panel's parts
   (`SectionHeading`, `FilterRow`): sections that count what is on, rows that are closed and state
-  their value in brass, one open at a time, the chips beside the count. The same column for every
-  view. Sections: **Your marks** (♥ Favourites, Your average), **What it is on** (Videos,
+  their value in brass, one open at a time. Since 2026-12-22 it opens over the list from a Filters
+  button, closed on arrival, by the library's own `FilterOverlay` (§14e "The filters open over the
+  pictures"); the count, the headings and "nothing matches" move aside for it so they stay
+  readable while filters are being set. The same filters for every view. Sections: **Your marks** (♥ Favourites, Your average), **What it is on** (Videos,
   Photos, Your clips, How many videos), **The picture** (Whose choice, Sharpness). A round of
   "lens" tabs above the list — grainy picture, no picture, videos but no photos, the map's
   corners — was rejected: a second way to filter beside the column, most of them filters it
@@ -3875,12 +3877,13 @@ the first one a table of names with a count column.
   breaking a tie: a performer with forty photos and two videos is not who somebody browsing
   for something to watch is looking for. The counts shown stay split by kind.
 - **The browse pages share their controls with Views & playlists (§14c).** One toolbar
-  (`BrowseToolbar`) in one order — which shelf if there is a choice, search, order, the view,
-  filters — pinned under the header on a wide screen as the library's working row is, and one
+  (`BrowseToolbar`) in one order — the filters or which shelf if there is a choice, search, order,
+  the view — pinned under the header on a wide screen as the library's working row is, and one
   row (`FilmstripRow`) for a tag, a companion, a view and a playlist.
 - **The library's frame** (2026-12-08, replacing filters folded behind a button). The order is in
-  the pinned row, with a direction; the filters are a column beside the list, or a drawer with the
-  order on a phone; each one on is a chip that removes itself; and the list says "30 of 412".
+  the pinned row, with a direction, as the library's one button (`OrderMenu`), and the row stays on
+  one line: under 1280px the five views fold into a menu. The filters open over the list (a column
+  beside it until 2026-12-22), or in a drawer with the order on a phone; each one on is a chip that removes itself; and the list says "30 of 412".
   Chosen over a sortable table (people are found by face), a full-width wall with an "add filter"
   menu, and shelves grouped by rating.
     - **Sorts**: videos, photos, name, last tagged, date created, the viewer's average rating, the
@@ -12113,7 +12116,9 @@ segmented controls with a filled "Any" and two rows of faded stars, so the brigh
 unset panel were the filters doing nothing. A heading sits close to what it heads, with the gap
 above it.
 
-The Tags pages share the rows and keep their column open (§6 "Tags: one filter column").
+The Tags pages open theirs the same way (§6 "Tags: one filter column"), through the same
+`FilterOverlay`: a list marks what the panel covers with `data-under-filters`, and words that must
+stay readable beside it with `data-beside-filters`.
 
 ### Three sections, because they behave differently
 

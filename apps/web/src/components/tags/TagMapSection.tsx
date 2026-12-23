@@ -50,12 +50,12 @@ export const TagMapSection: React.FC<TagMapSectionProps> = ({
     return (
         <Stack gap={0}>
             {heading && (
-                <Title order={3} mb={4}>
+                <Title order={3} mb={4} data-beside-filters>
                     {heading}
                 </Title>
             )}
             {data && data.unfiltered > 0 && (
-                <Text size="sm" c="dimmed" mb="xs">
+                <Text size="sm" c="dimmed" mb="xs" data-beside-filters>
                     {data.total === data.unfiltered
                         ? data.total.toLocaleString()
                         : `${data.total.toLocaleString()} of ${data.unfiltered.toLocaleString()}`}
@@ -67,7 +67,7 @@ export const TagMapSection: React.FC<TagMapSectionProps> = ({
                     <Loader size="sm" color="brass" />
                 </Center>
             ) : data.points.length === 0 ? (
-                <Text size="sm" c="dimmed" py="md">
+                <Text size="sm" c="dimmed" py="md" data-beside-filters>
                     {data.unfiltered === 0
                         ? empty
                         : filters.search && !filtered
@@ -75,7 +75,7 @@ export const TagMapSection: React.FC<TagMapSectionProps> = ({
                           : "Nothing here matches these filters."}
                 </Text>
             ) : (
-                <Stack gap={0} {...settled}>
+                <Stack gap={0} {...settled} data-under-filters>
                     <TagMap
                         points={data.points}
                         total={data.total}

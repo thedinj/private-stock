@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, Menu, Tabs } from "@mantine/core";
+import { Tabs } from "@mantine/core";
 
-import { CheckGlyph } from "@/components/media/Glyph";
+import { ChoiceMenu } from "@/components/ChoiceMenu";
 import type { LibraryView } from "@/lib/libraryQuery";
 
 import classes from "./KindTabs.module.scss";
@@ -86,24 +86,4 @@ export const KindTabs: React.FC<KindTabsProps> = ({ view, onChange, touch, inlin
 export const KindMenu: React.FC<Pick<KindTabsProps, "view" | "onChange">> = ({
     view,
     onChange,
-}) => (
-    <Menu position="bottom-start" withinPortal>
-        <Menu.Target>
-            <Button variant="subtle" color="gray" px="xs" rightSection={<span aria-hidden>▾</span>}>
-                {KINDS.find(({ value }) => value === view.kind)?.label}
-            </Button>
-        </Menu.Target>
-        <Menu.Dropdown>
-            {KINDS.map(({ value, label }) => (
-                <Menu.Item
-                    key={value}
-                    onClick={() => onChange(value)}
-                    aria-current={value === view.kind || undefined}
-                    rightSection={value === view.kind ? <CheckGlyph size={14} /> : null}
-                >
-                    {label}
-                </Menu.Item>
-            ))}
-        </Menu.Dropdown>
-    </Menu>
-);
+}) => <ChoiceMenu value={view.kind} options={KINDS} onChange={onChange} />;

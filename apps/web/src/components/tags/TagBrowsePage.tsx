@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
     Alert,
-    Box,
     Button,
     Center,
     Drawer,
@@ -14,7 +13,7 @@ import {
     Select,
     Stack,
 } from "@mantine/core";
-import { useDisclosure, useElementSize } from "@mantine/hooks";
+import { useDisclosure, useElementSize, useMediaQuery } from "@mantine/hooks";
 
 import {
     sortDirectionSchema,
@@ -45,7 +44,10 @@ import {
     BrowseToolbar,
     useBrowseWide,
 } from "@/components/browse/BrowseToolbar";
+import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { FilterChips } from "@/components/library/FilterChips";
+import { FilterOverlay, FiltersButton } from "@/components/library/FilterOverlay";
+import { OrderMenu } from "@/components/library/OrderMenu";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { SearchInput } from "@/components/SearchInput";
 
@@ -63,8 +65,8 @@ import { TagMapSection } from "./TagMapSection";
  * all five. Keywords is the one facet that can be private, so it lists yours first --
  * the ones you made for yourself are the ones you came for -- and then the library's.
  *
- * The library's frame: the order in a pinned row, the filters in a column beside the list -- a
- * drawer on a phone -- and a chip for each one on. All of it is in the address (§14b), so opening
+ * The library's frame: the order in a pinned row, the filters behind a button there, opening over
+ * the list -- in a drawer on a phone -- and a chip for each one on. All of it is in the address (§14b), so opening
  * somebody and coming back keeps it.
  *
  * Search, order and filters are shared across both lists on that page: two search boxes one above the
@@ -77,6 +79,9 @@ export interface TagBrowseSection {
     /** Said when the list is empty; null leaves the section out entirely. */
     empty: string | null;
 }
+
+/** The width the working row was measured at with everything on it, on one line. */
+const ROOMY = "(min-width: 80em)";
 
 interface TagBrowsePageProps {
     kind: string;
@@ -126,7 +131,10 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const [done, setDone] = useState<string | null>(null);
     const wide = useBrowseWide();
     const [tagView, chooseView] = useTagView(kind);
-    const [filtersOpen, filterDrawer] = useDisclosure(false);
+    const [filtersOpen, filterSwitch] = useDisclosure(false);
+    const filterButtonRef = useRef<HTMLButtonElement>(null);
+    /** Room for the five views side by side in the working row; below it they are a menu. */
+    const roomy = useMediaQuery(ROOMY);
     const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
     const chips = activeTagFilters(view);
     const searchTerm = view.search.trim();
@@ -182,87 +190,115 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                 ? "Reshuffle pictures"
                 : null;
 
-    const orderControls = (
-        <>
+    const orders = tagBrowseSortSchema.options.map((value) => ({
+        value,
+        label: TAG_SORTS[value].label,
+    }));
+    const direction = view.direction ?? tagBrowseNaturalDirection(sort);
+    // A new order starts in its own direction: "Fewest" carried over would be "A–Z".
+    const changeSort = (next: TagBrowseSort) => sortBy(next, null);
+    const changeDirection = (next: SortDirection) =>
+        apply({ direction: next === tagBrowseNaturalDirection(sort) ? null : next });
+
+    /** A phone's order: the same two controls as the row's menu, spread out in the drawer. */
+    const drawerOrder = (
+        <Stack gap="sm">
             <Select
                 aria-label="Sort by"
                 value={sort}
-                // A new order starts in its own direction: "Fewest" carried over would be "A–Z".
-                onChange={(value) =>
-                    apply({ sort: tagBrowseSortSchema.parse(value), direction: null })
-                }
-                data={tagBrowseSortSchema.options.map((value) => ({
-                    value,
-                    label: TAG_SORTS[value].label,
-                }))}
+                onChange={(value) => changeSort(tagBrowseSortSchema.parse(value))}
+                data={orders}
                 allowDeselect={false}
-                w={wide ? 190 : "100%"}
-                styles={wide ? undefined : { input: { height: BROWSE_TOUCH_HEIGHT } }}
+                styles={{ input: { height: BROWSE_TOUCH_HEIGHT } }}
             />
             {directions && (
                 <SegmentedControl
                     aria-label="Order"
-                    value={view.direction ?? tagBrowseNaturalDirection(sort)}
-                    onChange={(value) => {
-                        const direction = sortDirectionSchema.parse(value);
-
-                        apply({
-                            direction:
-                                direction === tagBrowseNaturalDirection(sort) ? null : direction,
-                        });
-                    }}
+                    value={direction}
+                    onChange={(value) => changeDirection(sortDirectionSchema.parse(value))}
                     data={[
                         { value: "asc", label: directions[0] },
                         { value: "desc", label: directions[1] },
                     ]}
                     size="sm"
-                    fullWidth={!wide}
-                    styles={wide ? undefined : TOUCH_SEGMENTS}
+                    fullWidth
+                    styles={TOUCH_SEGMENTS}
                 />
             )}
-        </>
+        </Stack>
+    );
+
+    const views = TAG_VIEWS.map((value) => ({ value, label: TAG_VIEW_LABELS[value] }));
+
+    const filtersButton = (
+        <FiltersButton
+            ref={filterButtonRef}
+            count={chips.length}
+            opened={filtersOpen}
+            onClick={filterSwitch.toggle}
+            height={wide ? undefined : BROWSE_TOUCH_HEIGHT}
+        />
+    );
+    const searchBox = (
+        <SearchInput
+            placeholder={`Find ${title.toLowerCase()}`}
+            value={search}
+            onChange={setSearch}
+            className={classes.search}
+            styles={wide ? undefined : { input: { height: BROWSE_TOUCH_HEIGHT } }}
+            aria-label={`Find ${title.toLowerCase()}`}
+        />
     );
 
     const panel = <TagFilterPanel view={view} onChange={apply} counts={counts} touch={!wide} />;
 
     return (
-        <Stack gap="lg" __vars={{ "--tags-toolbar-h": `${toolbarHeight}px` }}>
+        <Stack gap="lg">
             <PagePlate eyebrow={eyebrow} title={title} lede={lede} />
 
             <BrowseToolbar rootRef={toolbarRef}>
-                <SearchInput
-                    placeholder={`Find ${title.toLowerCase()}`}
-                    value={search}
-                    onChange={setSearch}
-                    w={wide ? 240 : "100%"}
-                    styles={wide ? undefined : { input: { height: BROWSE_TOUCH_HEIGHT } }}
-                    aria-label={`Find ${title.toLowerCase()}`}
-                />
-                {wide && orderControls}
-                {tagView && (
-                    <SegmentedControl
-                        aria-label="View"
-                        value={tagView}
-                        onChange={(next) =>
-                            chooseView(TAG_VIEWS.find((v) => v === next) ?? tagView)
-                        }
-                        data={TAG_VIEWS.map((value) => ({ value, label: TAG_VIEW_LABELS[value] }))}
-                        color="brass"
-                        size="sm"
-                        fullWidth={!wide}
-                        styles={wide ? undefined : TOUCH_SEGMENTS}
-                    />
+                {wide ? (
+                    <>
+                        {filtersButton}
+                        {searchBox}
+                        <OrderMenu
+                            sort={sort}
+                            label={TAG_SORTS[sort].label}
+                            directions={directions}
+                            direction={direction}
+                            options={orders}
+                            onSort={changeSort}
+                            onDirection={changeDirection}
+                        />
+                    </>
+                ) : (
+                    <Group gap="xs" wrap="nowrap">
+                        {searchBox}
+                        {filtersButton}
+                    </Group>
                 )}
-                {!wide && (
-                    <Button
-                        variant={chips.length > 0 ? "light" : "default"}
-                        color="brass"
-                        mih={BROWSE_TOUCH_HEIGHT}
-                        onClick={filterDrawer.open}
-                    >
-                        {chips.length > 0 ? `Filter and sort (${chips.length})` : "Filter and sort"}
-                    </Button>
-                )}
+                {tagView &&
+                    (wide && !roomy ? (
+                        <ChoiceMenu
+                            label="View"
+                            value={tagView}
+                            options={views}
+                            onChange={chooseView}
+                        />
+                    ) : (
+                        <SegmentedControl
+                            aria-label="View"
+                            value={tagView}
+                            onChange={(next) =>
+                                chooseView(TAG_VIEWS.find((v) => v === next) ?? tagView)
+                            }
+                            data={views}
+                            color="brass"
+                            size="sm"
+                            fullWidth={!wide}
+                            styles={wide ? undefined : TOUCH_SEGMENTS}
+                        />
+                    ))}
                 {reshuffleLabel && (
                     <Button
                         variant="subtle"
@@ -284,19 +320,23 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                 </Alert>
             )}
 
-            <Group align="flex-start" gap="lg" wrap="nowrap">
-                {wide && <Box className={classes.filterColumn}>{panel}</Box>}
+            <FilterChips
+                filters={chips.map((chip) => ({
+                    id: chip.id,
+                    label: chip.label,
+                    onRemove: () => apply(chip.clear),
+                }))}
+                onClearAll={() => apply(NO_TAG_FILTERS)}
+            />
 
-                <Stack gap="lg" style={{ flex: 1, minWidth: 0 }}>
-                    <FilterChips
-                        filters={chips.map((chip) => ({
-                            id: chip.id,
-                            label: chip.label,
-                            onRemove: () => apply(chip.clear),
-                        }))}
-                        onClearAll={() => apply(NO_TAG_FILTERS)}
-                    />
-
+            <FilterOverlay
+                opened={filtersOpen && wide}
+                onClose={filterSwitch.close}
+                buttonRef={filterButtonRef}
+                toolbarHeight={toolbarHeight}
+                panel={panel}
+            >
+                <Stack gap="lg">
                     {tagView === null ? (
                         <Center h={160}>
                             <Loader size="sm" color="brass" />
@@ -333,18 +373,18 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         ))
                     )}
                 </Stack>
-            </Group>
+            </FilterOverlay>
 
             <Drawer
                 opened={filtersOpen && !wide}
-                onClose={filterDrawer.close}
+                onClose={filterSwitch.close}
                 title="Filter and sort"
                 position="bottom"
                 size="fit-content"
                 styles={{ content: { maxHeight: "88dvh", overflowY: "auto" } }}
             >
                 <Stack gap="lg">
-                    <Stack gap="sm">{orderControls}</Stack>
+                    {drawerOrder}
                     {panel}
                 </Stack>
             </Drawer>

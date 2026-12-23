@@ -16,8 +16,8 @@ interface BrowseToolbarProps {
  * (§6 "Tags", §14c).
  *
  * The same controls in the same order on every page that has them, so each is where somebody
- * expects it: which shelf, if the page has a choice of one (All / Views / Playlists), then the
- * search, the order, rows or tiles, and the filters last.
+ * expects it: the filters, if the page has any, or which shelf (All / Views / Playlists), then the
+ * search, the order, and how the list is laid out.
  *
  * Pinned under the header on a wide screen, as the library's working row is: changing the order
  * from the fortieth row should not mean scrolling back up first. On a phone the controls stack

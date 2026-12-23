@@ -316,7 +316,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
             ) : entries.length === 0 && view.page > 0 ? (
                 <PastTheEnd page={view.page} back={cameFrom} onPage={turnPage} />
             ) : entries.length === 0 ? (
-                <Stack align="center" gap={6} py={60} data-nothing>
+                <Stack align="center" gap={6} py={60} data-beside-filters>
                     <Text fw={600}>Nothing here</Text>
                     <Text size="sm" c="dimmed" ta="center" maw={420}>
                         {view.kind === "clip"
