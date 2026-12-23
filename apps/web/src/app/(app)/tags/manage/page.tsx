@@ -22,7 +22,7 @@ import { PagePlate } from "@/components/shell/PagePlate";
  * menu, which opens these same dialogues.
  *
  * A page for everybody rather than an admin card, because everybody has private tags. The
- * *actions* gate instead of the page: `AppNavbar` hides Duplicates, Trash and Admin behind the
+ * *actions* gate instead of the page: the menu hides Review and the upkeep behind the
  * `admin` scope as a block, and a screen where a regular account can do half the things on it
  * does not belong in that block.
  *

@@ -80,7 +80,7 @@ export const UpdateNotice: React.FC = () => {
     return (
         <Affix
             position={{
-                bottom: "calc(var(--mantine-spacing-md) + var(--ps-safe-bottom))",
+                bottom: "calc(var(--app-shell-footer-offset, 0px) + var(--mantine-spacing-md) + var(--ps-safe-bottom))",
                 left: 0,
                 right: 0,
             }}

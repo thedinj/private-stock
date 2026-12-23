@@ -1,0 +1,15 @@
+.initial {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: var(--mantine-color-brass-light);
+    color: var(--mantine-color-brass-4);
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 700;
+}
+
+.item[data-here] {
+    color: var(--mantine-color-brass-4);
+}

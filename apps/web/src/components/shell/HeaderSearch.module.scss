@@ -80,15 +80,26 @@
 
 .dropdown {
     min-width: 320px;
+    max-height: min(70dvh, 560px);
+    overflow-y: auto;
 }
 
-// On a phone the box takes the whole bar while it is open: the wordmark and the burger are
+.place {
+    min-height: 36px;
+
+    @media (pointer: coarse) {
+        min-height: 44px;
+    }
+}
+
+// On a phone the box takes the whole bar while it is open: the wordmark and the buttons are
 // covered rather than squeezed, and come back the moment it closes.
 .overlay {
     position: absolute;
     inset: 0;
     top: var(--ps-safe-top);
-    z-index: 1;
+    // Over the dot on your initial, which stands at 1.
+    z-index: 2;
     display: flex;
     align-items: center;
     padding-inline: calc(var(--app-shell-padding) + var(--ps-safe-left))

@@ -17,6 +17,7 @@ import { BulkTagDialog, type SuggestedTag } from "./BulkTagDialog";
 import { describeBulkResult } from "./describeBulkResult";
 import { UntagDialog } from "./UntagDialog";
 
+import { HoldBottomBar } from "@/components/shell/HoldBottomBar";
 import classes from "./SelectionBar.module.scss";
 import { CloseGlyph, TrashGlyph } from "@/components/media/Glyph";
 
@@ -184,6 +185,7 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
     return (
         <>
             <Paper className={classes.bar} shadow="md" radius="md" withBorder>
+                <HoldBottomBar />
                 <Group gap="sm" wrap="wrap" justify="center">
                     <Text size="sm" fw={500}>
                         {count} selected

@@ -36,9 +36,11 @@ import {
     useSearchType,
     type SearchType,
 } from "@/lib/headerSearch";
+import { matchesName } from "@/lib/matchesName";
 import { isTypingTarget } from "@/lib/typingTarget";
 import { roomRuns } from "@/lib/activeDomain";
 
+import { useDestinations } from "./appSections";
 import classes from "./HeaderSearch.module.scss";
 
 /**
@@ -48,6 +50,9 @@ import classes from "./HeaderSearch.module.scss";
  * source, keyword, look -- and the kind last asked is remembered on the device. Enter sends the
  * words to that kind's own page; for the tag kinds, the names that match are offered while typing,
  * and picking one goes straight to it.
+ *
+ * Under those, whatever the kind, come the pages, views and playlists whose names match, so the
+ * box also goes anywhere: `/`, "pe", down, Enter. Enter on the words themselves still searches.
  *
  * On a phone it is an icon that opens the box over the whole header, because the header has no
  * width to spare for a field that is used now and then.
@@ -64,6 +69,25 @@ const TYPE_GLYPH: Record<SearchType, React.FC<GlyphProps>> = {
 /** Enough to choose from; more is a reason to press Enter and see the whole list. */
 const SUGGESTION_LIMIT = 8;
 
+/** Places are few and named, so past this the name wants another letter. */
+const PLACE_LIMIT = 6;
+
+/** The pages offered before anything is typed: a phone's viewer has no other menu. */
+const START_KEYS = [
+    "/",
+    "library",
+    "last",
+    "collections",
+    "stills",
+    "clips",
+    "reels",
+    "performers",
+    "sources",
+    "keywords",
+    "insights",
+    "review",
+];
+
 interface HeaderSearchProps {
     /** The phone layout: an icon that opens the box over the header. */
     compact: boolean;
@@ -71,6 +95,7 @@ interface HeaderSearchProps {
 
 export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
     const router = useRouter();
+    const destinations = useDestinations();
     const [type, setType] = useSearchType();
     const [text, setText] = useState("");
     const [focused, setFocused] = useState(false);
@@ -143,12 +168,19 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
             ? []
             : (near ? answers : exact).flatMap((answer) => answer.tags).slice(0, SUGGESTION_LIMIT);
 
+    const places =
+        typed === ""
+            ? destinations.filter((place) => START_KEYS.includes(place.key))
+            : destinations.filter((place) => matchesName(place.label, typed)).slice(0, PLACE_LIMIT);
+
+    const offered = suggestions.length + places.length;
+
     useEffect(() => {
-        if (suggestions.length > 0 && focused) combobox.openDropdown();
+        if (offered > 0 && focused) combobox.openDropdown();
         else combobox.closeDropdown();
         // `combobox` is a new object every render; what decides is the list and the focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [suggestions.length, focused]);
+    }, [offered, focused]);
 
     const focusBox = () => {
         // After the expanding box has rendered, on a phone.
@@ -235,7 +267,10 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
             store={combobox}
             withinPortal
             position="bottom-start"
-            onOptionSubmit={(id) => go(`/tags/${encodeURIComponent(id)}`)}
+            // A place's value is its address; a tag's is its id.
+            onOptionSubmit={(value) =>
+                go(value.startsWith("/") ? value : `/tags/${encodeURIComponent(value)}`)
+            }
         >
             <Combobox.Target>
                 <TextInput
@@ -290,7 +325,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                         if (compact && text.trim() === "" && !inside) setExpanded(false);
                     }}
                     onKeyDown={(event) => {
-                        if (event.key === "Escape" && !combobox.dropdownOpened) {
+                        if (event.key === "Escape" && (!combobox.dropdownOpened || typed === "")) {
                             finish();
                             return;
                         }
@@ -312,7 +347,10 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
 
             <Combobox.Dropdown className={classes.dropdown}>
                 <Combobox.Options>
-                    <Combobox.Group label={near ? "Close spellings" : undefined}>
+                    <Combobox.Group
+                        label={near ? "Close spellings" : undefined}
+                        hidden={suggestions.length === 0}
+                    >
                         {suggestions.map((tag) => (
                             <Combobox.Option key={tag.id} value={tag.id}>
                                 <Group gap="sm" wrap="nowrap" miw={0}>
@@ -349,12 +387,42 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                             </Combobox.Option>
                         ))}
                     </Combobox.Group>
+                    {places.length > 0 && (
+                        <Combobox.Group label="Go to">
+                            {places.map((place) => (
+                                <Combobox.Option
+                                    key={place.key}
+                                    value={place.href}
+                                    className={classes.place}
+                                >
+                                    <Group gap="sm" wrap="nowrap" miw={0}>
+                                        <Text size="sm" truncate>
+                                            {place.label}
+                                        </Text>
+                                        {place.detail && (
+                                            <Text size="xs" c="dimmed" truncate>
+                                                {place.detail}
+                                            </Text>
+                                        )}
+                                        {place.Glyph && (
+                                            <Text span c="dimmed" ml="auto" display="inline-flex">
+                                                <place.Glyph size={14} />
+                                            </Text>
+                                        )}
+                                    </Group>
+                                </Combobox.Option>
+                            ))}
+                        </Combobox.Group>
+                    )}
                 </Combobox.Options>
-                <Combobox.Footer>
-                    <Text size="xs" c="dimmed">
-                        <Kbd size="xs">Enter</Kbd> lists every match
-                    </Text>
-                </Combobox.Footer>
+                {typed !== "" && (
+                    <Combobox.Footer>
+                        <Text size="xs" c="dimmed">
+                            <Kbd size="xs">Enter</Kbd>{" "}
+                            {suggest ? "lists every match" : "searches the library"}
+                        </Text>
+                    </Combobox.Footer>
+                )}
             </Combobox.Dropdown>
         </Combobox>
     );

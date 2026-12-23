@@ -105,6 +105,8 @@ export const FilterOverlay: React.FC<FilterOverlayProps> = ({
         fit();
         window.addEventListener("scroll", schedule, { passive: true });
         window.addEventListener("resize", schedule);
+        // The header coming back pushes it down.
+        element.addEventListener("transitionend", schedule);
         // The line of chips above it moves its top.
         const resized = new ResizeObserver(schedule);
         resized.observe(document.body);
@@ -113,6 +115,7 @@ export const FilterOverlay: React.FC<FilterOverlayProps> = ({
             cancelAnimationFrame(frame);
             window.removeEventListener("scroll", schedule);
             window.removeEventListener("resize", schedule);
+            element.removeEventListener("transitionend", schedule);
             resized.disconnect();
         };
     }, [opened]);

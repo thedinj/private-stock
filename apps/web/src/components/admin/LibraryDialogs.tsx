@@ -201,7 +201,7 @@ export const LibraryDialogs: React.FC<LibraryDialogsProps> = ({
                         directory so the common case is reading it rather than typing. */}
                     <TextInput
                         label="Name"
-                        description="What this library is called in the sidebar. The directory name by default."
+                        description="What this library is called in the menu. The directory name by default."
                         placeholder={suggestedLabel || "Films"}
                         value={newLabel}
                         maxLength={100}

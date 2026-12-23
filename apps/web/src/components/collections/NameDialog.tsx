@@ -28,7 +28,7 @@ interface NameDialogProps {
     /** What it is called now, to edit; a new one starts empty. */
     initial?: { name: string; description: string | null };
     placeholder?: string;
-    /** Offer "Pin to the sidebar", on by default: a new collection is nearly always reached for next. */
+    /** Offer "Pin to the menu", on by default: a new collection is nearly always reached for next. */
     withPin?: boolean;
     /** A line under the fields: what saving does. */
     note?: React.ReactNode;
@@ -99,7 +99,7 @@ const NameForm: React.FC<NameDialogProps> = ({
             />
             {withPin && (
                 <Switch
-                    label="Pin to the sidebar"
+                    label="Pin to the menu"
                     color="brass"
                     checked={pinned}
                     onChange={(event) => setPinned(event.currentTarget.checked)}

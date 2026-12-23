@@ -88,7 +88,7 @@ export const CollectionMenu: React.FC<CollectionMenuProps> = ({ kind, collection
                 </Menu.Target>
                 <Menu.Dropdown>
                     <Menu.Item onClick={togglePin}>
-                        {collection.pinned ? "Unpin from sidebar" : "Pin to sidebar"}
+                        {collection.pinned ? "Unpin from the menu" : "Pin to the menu"}
                     </Menu.Item>
                     {collection.editable && (
                         <>

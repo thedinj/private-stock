@@ -53,6 +53,7 @@ import { DupeViewDrawer } from "@/components/dupes/DupeViewDrawer";
 import { KeyTip } from "@/components/KeyTip";
 import { LoadFailed } from "@/components/LoadFailed";
 import { EmptyState } from "@/components/shell/EmptyState";
+import { HoldBottomBar } from "@/components/shell/HoldBottomBar";
 import { PageLoader } from "@/components/shell/PageLoader";
 
 import barClasses from "@/components/library/SelectionBar.module.scss";
@@ -766,6 +767,7 @@ export const DupeSheet: React.FC<DupeSheetProps> = ({
                 same bar as the library's selection, for the same reasons (§14b). */}
             {groups.length > 0 && (
                 <Paper className={barClasses.bar} shadow="md" radius="md" withBorder>
+                    <HoldBottomBar />
                     <Group gap="sm" wrap="wrap" justify="center">
                         {canDelete && (
                             <Text size="sm">

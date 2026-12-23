@@ -11,7 +11,7 @@ import classes from "./HeaderPlateTitle.module.scss";
  *
  * The plate is the screen's letterhead and it takes room; scrolling a long grid gives that room
  * back to the grid, and the name rises into the header beside the wordmark so it is not lost
- * with it. From `sm` up only: a phone's header has the burger and the search in the space.
+ * with it. From `sm` up only: a phone's header has the room and its buttons in the space.
  *
  * The last title is held while the slot fades out, so it does not go blank before it goes.
  * Decorative to assistive technology, which still has the page's own `h1`.

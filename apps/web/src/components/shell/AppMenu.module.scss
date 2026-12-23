@@ -1,0 +1,108 @@
+// The menu's strip and a phone's bar (§14 "The menu").
+
+.strip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 100%;
+    padding: 6px 4px calc(6px + var(--ps-safe-bottom));
+    padding-inline-start: calc(4px + var(--ps-safe-left));
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.bar {
+    display: flex;
+    height: 100%;
+    padding-inline: var(--ps-safe-left) var(--ps-safe-right);
+}
+
+.item {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    border-radius: var(--mantine-radius-sm);
+    color: var(--mantine-color-dimmed);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+
+    .bar & {
+        flex: 1 1 0;
+        min-width: 0;
+        border-radius: 0;
+    }
+
+    &:focus-visible {
+        outline-offset: -2px;
+    }
+
+    @media (hover: hover) {
+        &:hover {
+            color: var(--mantine-color-text);
+            background-color: var(--mantine-color-brass-light-hover);
+        }
+    }
+
+    &[data-active] {
+        color: var(--mantine-color-brass-4);
+    }
+
+    .strip &[data-active] {
+        background-color: var(--mantine-color-brass-light);
+    }
+}
+
+.glyph {
+    position: relative;
+    display: inline-flex;
+}
+
+.label {
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.waiting {
+    position: absolute;
+    top: -5px;
+    left: 15px;
+    min-width: 16px;
+    padding-inline: 4px;
+    border-radius: 999px;
+    background-color: var(--mantine-color-brass-5);
+    color: var(--mantine-color-dark-9);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+}
+
+.pages {
+    max-height: min(70dvh, 560px);
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.page {
+    position: relative;
+}
+
+.forget {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    color: var(--mantine-color-dimmed);
+}
+
+.oneLine {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

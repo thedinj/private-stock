@@ -491,3 +491,35 @@ export const KeyGlyph: React.FC<GlyphProps> = ({ size }) => (
         <path d="M10.6 12H21M17 12v3.4M20 12v2.4" />
     </Glyph>
 );
+
+/** The menu's icons (§14 "The menu"), always with their names beneath. Home: the front door. */
+export const HomeGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M4 11.2 12 4l8 7.2V19a1.2 1.2 0 0 1-1.2 1.2H5.2A1.2 1.2 0 0 1 4 19z" />
+        <path d="M9.8 20v-5.6h4.4V20" />
+    </Glyph>
+);
+
+/** The library: a rack of frames. */
+export const LibraryGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <rect x="3.5" y="5" width="7.5" height="6" rx="1" />
+        <rect x="13" y="5" width="7.5" height="6" rx="1" />
+        <rect x="3.5" y="13.5" width="7.5" height="6" rx="1" />
+        <rect x="13" y="13.5" width="7.5" height="6" rx="1" />
+    </Glyph>
+);
+
+/** Review: a list with its first line decided. */
+export const ReviewGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M3.8 7l1.8 1.8L9 5.2M13 7h7.2M13 12.5h7.2M13 18h7.2M4.5 12.5h4M4.5 18h4" />
+    </Glyph>
+);
+
+/** Insights: three bars. */
+export const InsightsGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M5.5 19.5v-7M12 19.5v-15M18.5 19.5V9" />
+    </Glyph>
+);

@@ -8398,10 +8398,8 @@ revoked. A reset that left either alive would not have locked anybody out of any
 
 ### Your own account
 
-`/account`, reached from your name at the foot of the sidebar. That entry is a menu —
-**Account settings** and **Sign out** — rather than a link, because until this page existed it
-was only the second, and the one control with your name on it signed you out the moment it was
-touched.
+`/account`, reached from your initial at the header's end (§14 "The menu"): a menu with
+**Account settings** and **Sign out** in it, never a link that signs you out.
 
 - **Your name is yours to change.** It is how the household sees you and has nothing to do
   with signing in.
@@ -8719,7 +8717,7 @@ express that.
   there is.
 - **One dialog names either kind, and it takes a description** (2026-12-04, `NameDialog`).
   Making a view or a playlist and changing what one is called open the same form: a name, an
-  optional description, and on a create "Pin to the sidebar". The description is the owner's own
+  optional description, and on a create "Pin to the menu". The description is the owner's own
   line under the name — on the plate of the open view in the library and of a playlist's page,
   and on its entry in Views & playlists, where it already showed but nothing could set it.
   "Rename" became "Name and description", since it now changes both.
@@ -10133,6 +10131,44 @@ a select and a rich-text `div` still take them. The list names the input types t
 characters, so anything unrecognised counts as typing: a hotkey that does not fire is obvious at
 once, and a swallowed keystroke inside a field is not.
 
+### The menu
+
+Decided 2026-12-22 from a round of clickable mockups; it was a 240px column that was always there,
+holding where you browse, what you pinned, the upkeep and your account. "The sidebar" elsewhere in
+this document is this menu.
+
+- **A strip, 76px, down the side of a wide screen**: Home, Library, Playlists, Studio, Tags, Review
+  (administrators) and Insights, each an icon over its name. Names always, never on hover alone:
+  that was the objection to an icon rail when it was first considered. At 1440 wide the page gains
+  164px.
+- **One press goes there; its pages are a list beside it.** The list opens when the pointer rests on
+  the icon, on a second press once you are in the section, and from the keyboard with the arrow that
+  points at it. The second press is for fingers, which have no hover, on a press that would
+  otherwise go nowhere. The last search and its ×, the libraries, the pinned views and playlists,
+  and the pages under Studio and Tags are in these lists.
+- **On a phone, a bar along the bottom**: Library, Playlists, Studio, Tags, Insights, working the
+  same way. Five is what fits; Home is the seal and Review is behind your initial. There is no
+  "More". The bar is not drawn on a page about one picture, and it gives way to anything else that
+  stands at the foot of the screen (`HoldBottomBar`: a selection's actions, a review's Save).
+- **Your initial, at the header's end**, opens the upkeep -- Libraries, Processing, Household,
+  Utilities -- and then your account. Its dot means one thing, processing left paused. Review's count
+  is on Review instead: something is nearly always waiting there, and a dot that is always lit is
+  not read.
+- **Review is on the strip**, not with the upkeep: sorting is much of what the app is for.
+- **One list of places** (`appSections.ts`) feeds the strip, the bar and the header search, so a new
+  page is in all three.
+
+_Turned down in that round:_ a hamburger, a sheet with every page laid out in columns, the sections
+as words in the header, the page's own controls merged into the header, and upkeep as an area of its
+own with tabs.
+
+**The header slides away** as the page goes down and returns on any move back up
+(`useHeaderAway`, `scrolledAway.ts`); a phone's bar goes with it, and the rows pinned under the
+header follow it. It stays while it is in use: the focus in it, a menu open from it, or the filters
+open over the page. A large jump is a page being put back where it was, and moves nothing. The
+page's own padding is fixed rather than Mantine's offset, which goes to nothing as the header
+leaves and would pull the page up under the finger scrolling it.
+
 ### The header search
 
 **One box in the header, on every page** (2026-10-10), for starting a question from wherever you
@@ -10167,8 +10203,13 @@ this", which starts from a picture rather than words). The glyphs are `Glyph.tsx
 - **On a wide screen** it is a rounded well centred in the bar, 560px wide (640 from `75em`),
   sunk into the surface with a hairline that warms to brass in use, and a `/` key cap at its end
   while idle. **On a phone** it is a magnifier at the bar's end that opens the box over the whole
-  header -- burger and wordmark covered rather than squeezed -- and folds away on close, Escape,
+  header -- wordmark and buttons covered rather than squeezed -- and folds away on close, Escape,
   a search, or leaving it empty.
+- **It goes anywhere too** (2026-12-22). Whatever the kind, the pages, views and playlists whose
+  names match what is typed are listed under "Go to", all of them and not only the pinned; before
+  anything is typed it lists the main pages, which is a phone's menu on a page with no bar. A name
+  matches where each typed word begins one of its words. **Enter on the words still searches**; a
+  place takes an arrow or a click, so typing a search that happens to name a page does not leave.
 - **`/` focuses it from anywhere** (§14 "Hotkeys"), unless you are typing (`isTypingTarget`) or a
   dialogue is open: the box is behind it, and focus would leave the dialogue for something you
   cannot see. It was listed as a hotkey long before anything answered it.
@@ -10176,7 +10217,7 @@ this", which starts from a picture rather than words). The glyphs are `Glyph.tsx
 _Rejected: one modeless box with grouped suggestions_ ("Search library for…", "Look like…",
 performers, sources, keywords in one list). One tap fewer and no remembered mode, but Enter on
 the text could only ever mean the library, and the choice of kind would be made again on every
-search rather than once.
+search rather than once. What was added since keeps the kinds and lists only places beside them.
 
 ### Sort direction has a per-sort default
 
@@ -11065,7 +11106,7 @@ the side-by-side drawers of the duplicate (§10) and face (§5f) reviews -- is b
 only says what it can do:
 
 - **The bar**: `StageControls`. A button is in one place, looks one way and names one key. Its row
-  is measured: one too narrow for all of it, a phone's or a tablet's beside the sidebar, keeps the
+  is measured: one too narrow for all of it, a phone's or a tablet's beside the menu, keeps the
   transport and puts the rest in "more".
 - **The keys**: `useStageKeys`, from the one table (§14 "Hotkeys"), which says which modes each
   binding is for. `transportKeys` is what play, seek, step, speed and mute mean. A handler may
@@ -12309,13 +12350,10 @@ nothing out of reach — the constraint was that no everyday errand costs anothe
   Drawing every section always, empty or not, was meant to stop the panel moving the first
   time one filled; but tags are never made from the panel, so that move happens while nobody
   is pointing at it.
-- **The sidebar has tiers.** Review, Libraries, Processing and Household are upkeep: visited
-  when something needs doing (§12c). They sit at the foot above the account, ruled off, smaller and in
-  oak (`AppNavbarUpkeep`) — still one click. The four tag pages are always listed, indented
-  under Tags; Tags itself goes to the one last used. Captures, Clips and Reels are listed the same
-  way under **Studio** (decided 2026-10-09): your own stills and spans, one errand rather than
-  three peers of Library and Tags. Studio returns to whichever of the three was used last — the
-  list, not a reel opened from it.
+- **The menu keeps its tiers** (§14 "The menu"): Libraries, Processing, Household and Utilities are
+  visited when something needs doing (§12c), so they are behind your initial. Tags and Studio list
+  their pages beside them (decided 2026-10-09: stills, clips and reels are one errand, not three
+  peers of Library). Studio returns to its own page last used — the list, not a reel opened from it.
 - **The tile is a title and one line.** The title is one line, cut in the middle rather than at
   the end (it was two lines, reserved). A library's names share their beginnings and differ at
   their ends — `FallGuys client 2026-03-12 21-04-33`, sixty times over — so an end cut kept
@@ -12336,9 +12374,6 @@ nothing out of reach — the constraint was that no everyday errand costs anothe
   of the picture on hover, faded in so nothing reflows; Gallery, and so a phone, keeps the tags
   under the title. The list sends performers apart from the other tags (`performers`,
   `performerCount`), so a tile with five keywords still names its people.
-
-_Not done, yet:_ folding the navigation into an icon rail beside the filters on the library.
-It would return about 140px at 1280 wide, at the price of destinations named only on hover.
 
 **Play** is one button with From the top, Showcase and Tasting behind it. All three answer the
 same wish — put this set on the screen — and all leave the page (§14f, §14g), so they are one
@@ -13195,8 +13230,7 @@ that already existed, not a new mode (2026-11-10).
   room takes it back.
 - **A projector in the header, beside search, and `Shift+S`.** `s` is the viewer's frame capture,
   so the screening takes the shifted letter; it is in the viewer's key table, which is what keeps
-  the two from colliding. Header rather than sidebar because on a phone the sidebar is behind
-  the burger. The name is the app's own: private stock, privately screened. "I'm feeling lucky"
+  the two from colliding. Header rather than menu because it is something to do, not somewhere to go. The name is the app's own: private stock, privately screened. "I'm feeling lucky"
   and dice were the obvious alternatives and say nothing about video.
 
 **Upright phone video is upright in the catalogue** (fixed 2026-12-06). The probe used to store

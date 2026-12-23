@@ -42,8 +42,8 @@ interface PagePlateProps {
      * Omitted on the library itself, which is already home — a "← Home" on the home page is
      * a control that cannot work, and those are absent rather than disabled.
      *
-     * `phoneOnly` for a link that repeats the sidebar: below `sm` the sidebar is behind the
-     * burger and the link is the only way back on screen; above it, it is a second copy.
+     * `phoneOnly` for a link that repeats the menu's strip: a phone's bar takes a second press to list a
+     * section's pages, so there it is the quick way back; above `sm` it is a second copy.
      */
     back?: { href: string; label: string; phoneOnly?: boolean };
     /** Beside the title, on its line: a control *about* the title, such as a saved view's state. */

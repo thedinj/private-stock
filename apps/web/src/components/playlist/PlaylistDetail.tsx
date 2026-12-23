@@ -336,7 +336,9 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                             })
                                         }
                                     >
-                                        {playlist.pinned ? "Unpin from sidebar" : "Pin to sidebar"}
+                                        {playlist.pinned
+                                            ? "Unpin from the menu"
+                                            : "Pin to the menu"}
                                     </Menu.Item>
                                 )}
                                 {editable && (
@@ -354,8 +356,8 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                                             }
                                         >
                                             {playlist.pinned
-                                                ? "Unpin from sidebar"
-                                                : "Pin to sidebar"}
+                                                ? "Unpin from the menu"
+                                                : "Pin to the menu"}
                                         </Menu.Item>
 
                                         {/* Sharing is curation, so the control is an administrator's

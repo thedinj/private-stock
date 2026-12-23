@@ -65,6 +65,7 @@ import {
 import { clipHref } from "@/lib/clipPage";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { readSelection, selectionOwner, writeSelection } from "@/lib/librarySelection";
+import { HoldBottomBar } from "@/components/shell/HoldBottomBar";
 import { useDwellSeconds } from "@/lib/playbackPrefs";
 import type { TileStep } from "@/lib/tileSize";
 
@@ -445,6 +446,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
 
             {chosen.length === 0 && outcome && (
                 <Paper className={selectionClasses.bar} shadow="md" radius="md" withBorder>
+                    <HoldBottomBar />
                     <Group gap="sm" wrap="nowrap">
                         <Text size="sm">{outcome}</Text>
                         <Button size="compact-xs" variant="subtle" onClick={() => setOutcome(null)}>
@@ -604,6 +606,7 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
 
     return (
         <Paper className={selectionClasses.bar} shadow="md" radius="md" withBorder>
+            <HoldBottomBar />
             <Group gap="xs" wrap="wrap" justify="center">
                 <Text size="sm" fw={600} style={{ whiteSpace: "nowrap" }}>
                     {[

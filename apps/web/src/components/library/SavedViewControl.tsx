@@ -252,8 +252,8 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                                             }
                                         >
                                             {current.pinned
-                                                ? "Unpin from sidebar"
-                                                : "Pin to sidebar"}
+                                                ? "Unpin from the menu"
+                                                : "Pin to the menu"}
                                         </Menu.Item>
                                     )}
                                     <Menu.Divider />
@@ -276,7 +276,7 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                                             })
                                         }
                                     >
-                                        {current.pinned ? "Unpin from sidebar" : "Pin to sidebar"}
+                                        {current.pinned ? "Unpin from the menu" : "Pin to the menu"}
                                     </Menu.Item>
 
                                     {/* Sharing a view is not quite sharing a playlist, and the
@@ -339,7 +339,7 @@ export const SavedViewControl: React.FC<SavedViewControlProps> = ({ view, onAppl
                 onClose={() => setRenaming(false)}
                 title="This view's name and description"
                 initial={current}
-                note="The sidebar and anyone you have shared it with see them. Nothing about what it shows changes."
+                note="The menu and anyone you have shared it with see them. Nothing about what it shows changes."
                 submitLabel="Save"
                 loading={update.isPending}
                 error={update.isError ? (update.error as Error).message : null}

@@ -29,6 +29,7 @@
 
     position: sticky;
     top: calc(var(--app-shell-header-offset, 0rem) + var(--filters-toolbar-h, 0px) + 8px);
+    transition: top 200ms ease;
     // Over the tiles and their badges, under the working row.
     z-index: calc(var(--mantine-z-index-app) - 2);
     flex: none;

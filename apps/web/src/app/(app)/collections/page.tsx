@@ -266,7 +266,7 @@ const CollectionsPage: React.FC = () => {
                             {view.marked && !view.pinned && !search.trim()
                                 ? "No view or playlist holds a bookmark of yours. Leave one from a tile's ribbon, or with b in the viewer."
                                 : view.pinned && !search.trim()
-                                  ? "Nothing here is pinned to your sidebar."
+                                  ? "Nothing here is pinned to your menu."
                                   : view.kind === "all"
                                     ? "No view or playlist matches what you asked for."
                                     : "Nothing on this tab matches what you asked for."}

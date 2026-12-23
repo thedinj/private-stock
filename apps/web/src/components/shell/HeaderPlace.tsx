@@ -10,7 +10,7 @@ import classes from "./HeaderPlace.module.scss";
 /**
  * The way back and the way a page plays, in the header (§14b "The viewer's layout"), so a page
  * about one picture can begin with it. On a phone it takes the room of the seal and the room's
- * name; the burger and the search stay.
+ * name; the search stays, and goes anywhere.
  */
 export const HeaderPlaceSlot: React.FC = () => (
     <div ref={attachHeaderPlace} className={classes.slot} />
