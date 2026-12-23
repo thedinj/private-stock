@@ -13,7 +13,7 @@ import classes from "./FilterOverlay.module.scss";
  * pages' (§14e "The filters open over the pictures").
  *
  * What is in the list says how it takes part. `data-under-filters` marks what the panel covers,
- * where a click only closes it; `data-beside-filters` marks words that must stay readable, which
+ * where a click closes it and does nothing else; `data-beside-filters` marks words that must stay readable, which
  * move aside for it.
  */
 
@@ -60,7 +60,7 @@ export const FiltersButton: React.FC<FiltersButtonProps> = ({
 interface FilterOverlayProps {
     opened: boolean;
     onClose: () => void;
-    /** Where the focus goes when Escape closes the panel from inside it. */
+    /** Closes the panel by its own click, and takes the focus when Escape closes it from inside. */
     buttonRef: React.RefObject<HTMLButtonElement | null>;
     /** The pinned row's height, which the panel sits beneath. */
     toolbarHeight: number;
@@ -77,6 +77,8 @@ export const FilterOverlay: React.FC<FilterOverlayProps> = ({
     children,
 }) => {
     const panelRef = useRef<HTMLDivElement>(null);
+    /** Whether the latest press began in the panel, or in a menu it opened. */
+    const pressedInside = useRef(false);
 
     /**
      * The panel ends at the window's foot wherever the page is scrolled.
@@ -149,27 +151,67 @@ export const FilterOverlay: React.FC<FilterOverlayProps> = ({
     }, [opened, onClose, buttonRef]);
 
     /**
-     * With the panel open, a click on the list closes it and does nothing else: the tile under
-     * the pointer is half covered, and was not what the click was for.
+     * A click anywhere off the panel closes it. On the list it does nothing else: the tile under
+     * the pointer is half covered, and was not what the click was for. Anywhere else it also does
+     * what it was for.
+     *
+     * Where a click belongs is taken from where its press began, so dragging out of a box in the
+     * panel is not a click off it. The panel marks its own presses through React, which counts a
+     * menu it opened as inside it wherever that menu is in the document. On the window, in the
+     * capture phase, so the list is asked before anything in it has heard the click.
      */
-    const closeOverList = (event: React.MouseEvent) => {
-        if (!opened || !(event.target instanceof Element)) return;
-        if (!event.target.closest("[data-under-filters]")) return;
+    useEffect(() => {
+        if (!opened) return;
 
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-    };
+        const onPointerDown = () => {
+            pressedInside.current = false;
+        };
+        const onClick = (event: MouseEvent) => {
+            const { target } = event;
+
+            if (!(target instanceof Element)) return;
+
+            if (target.closest("[data-under-filters]")) {
+                event.preventDefault();
+                event.stopPropagation();
+                onClose();
+
+                return;
+            }
+
+            // A key pressed on a control is not a click off the panel, and has no press to judge.
+            if (event.detail === 0 || pressedInside.current) return;
+            // Its own click closes the panel; closing it here first would open it again.
+            if (buttonRef.current?.contains(target)) return;
+
+            onClose();
+        };
+
+        window.addEventListener("pointerdown", onPointerDown, true);
+        window.addEventListener("click", onClick, true);
+
+        return () => {
+            window.removeEventListener("pointerdown", onPointerDown, true);
+            window.removeEventListener("click", onClick, true);
+        };
+    }, [opened, onClose, buttonRef]);
 
     return (
         <Box
             className={classes.body}
             data-filtering={opened || undefined}
-            onClickCapture={closeOverList}
             __vars={{ "--filters-toolbar-h": `${toolbarHeight}px` }}
         >
             {opened && (
-                <Box ref={panelRef} className={classes.panel} role="region" aria-label="Filters">
+                <Box
+                    ref={panelRef}
+                    className={classes.panel}
+                    role="region"
+                    aria-label="Filters"
+                    onPointerDownCapture={() => {
+                        pressedInside.current = true;
+                    }}
+                >
                     {panel}
                 </Box>
             )}

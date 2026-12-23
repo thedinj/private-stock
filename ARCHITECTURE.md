@@ -12155,8 +12155,9 @@ made, and undoing one filter is not a licence to undo another.
 Since 2026-12-22 the library's filters are a panel that opens over the grid's left edge, closed on
 arrival, rather than a column always beside it. Opening it moves nothing: the pictures keep their
 places and their size. It stays open while several filters are set, and closes on the Filters
-button, Escape, or a click on the pictures — **and that click does nothing else**, because the tile
-under it was half covered. Escape does one thing per press: a menu over the panel, then a box being
+button, Escape, or a click anywhere off it. On the pictures **that click does nothing else**, because
+the tile under it was half covered; anywhere else (the search box, a menu, a chip) it also does what
+it was for. A menu the panel opened counts as part of it. Escape does one thing per press: a menu over the panel, then a box being
 typed in, then the panel. The Filters button counts what is set.
 
 Two forms, not five. **Chips** are for marks and tags; **everything else is a row** that says its
