@@ -69,6 +69,7 @@ import {
     runNow,
     runOffThread,
     searchRepo,
+    tagLinkRepo,
     tagRepo,
     userTagRepo,
     type FacetScope,
@@ -191,9 +192,9 @@ const toTag = (row: tagRepo.TagWithCountRow | tagRepo.TagRow): Tag => ({
 });
 
 /**
- * One tag as a write returns it, aliases included.
+ * One tag as a write returns it, aliases and links included.
  *
- * With its aliases because the screen that just saved them renders what comes back, and a
+ * With them because the screen that just saved them renders what comes back, and a
  * response without them would read as the save having dropped them.
  */
 export const readTag = (tagId: string): Tag => {
@@ -204,7 +205,11 @@ export const readTag = (tagId: string): Tag => {
         throw new NotFoundError("Tag not found");
     }
 
-    return { ...toTag(row), aliases: tagRepo.aliasesByTag([tagId]).get(tagId) ?? [] };
+    return {
+        ...toTag(row),
+        aliases: tagRepo.aliasesByTag([tagId]).get(tagId) ?? [],
+        links: tagLinkRepo.linksByTag([tagId]).get(tagId) ?? [],
+    };
 };
 
 /**
@@ -675,6 +680,10 @@ export const updateTag = (tagId: string, input: UpdateTagInput, auth: AuthContex
                 auth.userId
             );
         }
+
+        if (input.links !== undefined) {
+            tagLinkRepo.setLinks(tagId, input.links);
+        }
     })();
 
     searchRepo.requestReindex(tagRepo.mediaIdsWithTag(tagId));
@@ -932,7 +941,13 @@ export const listVocabulary = (query: VocabularyQuery, auth: AuthContext): Vocab
         offset: query.offset,
     });
 
-    return { tags: rows.map(toTag), total };
+    // Its rows open the edit form, which would otherwise save a tag's links as none.
+    const links = tagLinkRepo.linksByTag(rows.map((row) => row.id));
+
+    return {
+        tags: rows.map((row) => ({ ...toTag(row), links: links.get(row.id) ?? [] })),
+        total,
+    };
 };
 
 /**
@@ -1133,12 +1148,22 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         rows.map((row) => row.id),
         auth
     );
+    // A row's own menu opens the edit form, which would otherwise save its links as none.
+    const links = yield* read(
+        "tagLinks",
+        rows.map((row) => row.id)
+    );
 
     return {
         rows: rows.map((row) => ({
             // Spelled out: `toTag` keys its listing fields on `mediaCount`, which a browse row
             // splits by kind, so without this the row's aliases never reached the page.
-            tag: { ...toTag(row), aliases: row.aliases, picture: pictures.get(row.id) ?? null },
+            tag: {
+                ...toTag(row),
+                aliases: row.aliases,
+                links: links.get(row.id) ?? [],
+                picture: pictures.get(row.id) ?? null,
+            },
             favorite: row.favorite === 1,
             videoCount: row.videoCount,
             imageCount: row.imageCount,
@@ -1307,6 +1332,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     const counts = yield* read("tagCountByKind", tagId, viewerOf(auth));
     const kind = tagProfileKind(counts);
     const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
+    const links = (yield* read("tagLinks", [tagId])).get(tagId) ?? [];
     const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
     const ratings = yield* ratingsReads(tagId, auth);
@@ -1373,7 +1399,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
             : [];
 
     return {
-        tag: { ...toTag(row), aliases, picture },
+        tag: { ...toTag(row), aliases, links, picture },
         favorite,
         ...counts,
         hero,
@@ -1429,6 +1455,7 @@ function* tagPeekReads(tagId: string, seed: number, auth: AuthContext): ReadPlan
 
     const counts = yield* read("tagCountByKind", tagId, viewerOf(auth));
     const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
+    const links = (yield* read("tagLinks", [tagId])).get(tagId) ?? [];
     const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
     const ratings = yield* ratingsReads(tagId, auth);
@@ -1462,7 +1489,7 @@ function* tagPeekReads(tagId: string, seed: number, auth: AuthContext): ReadPlan
     }
 
     return {
-        tag: { ...toTag(row), aliases, picture },
+        tag: { ...toTag(row), aliases, links, picture },
         favorite,
         ...counts,
         ratings,

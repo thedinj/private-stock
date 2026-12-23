@@ -15,7 +15,13 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 
-import { tagKinds, type Tag, type TagScope } from "@private-stock/core";
+import {
+    TAG_LINKS_MAX,
+    tagKinds,
+    tagLinkSchema,
+    type Tag,
+    type TagScope,
+} from "@private-stock/core";
 
 import { ApiError } from "@/lib/api/client";
 import { facetLabel } from "@/lib/facetLabels";
@@ -59,6 +65,11 @@ const FACETS = tagKinds.map((kind) => ({ value: kind, label: facetLabel(kind) })
 
 const items = (count: number): string => `${count} item${count === 1 ? "" : "s"}`;
 
+/** Links as they will be stored, one of each; what is not an address stays as typed, to be fixed. */
+const tidyLinks = (typed: string[]): string[] => [
+    ...new Set(typed.map((link) => tagLinkSchema.safeParse(link).data ?? link)),
+];
+
 /** The server's own words: it knows why an action was refused, and the reason is the point. */
 const reason = (error: unknown): string | null =>
     error instanceof ApiError ? error.message : error ? "Something went wrong" : null;
@@ -69,7 +80,7 @@ interface TagEditFormProps extends TagChangeProps {
 }
 
 /**
- * Name, aliases and facet. Mounted while it is open, so it starts from the tag as it is now, not
+ * Name, aliases, links and facet. Mounted while it is open, so it starts from the tag as it is now, not
  * as the form was last left: the server rewrites the alias set on a swap -- the new name leaves
  * it, the old one joins.
  */
@@ -83,6 +94,8 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     const [name, setName] = useState(tag.name);
     const [kind, setKind] = useState(tag.kind);
     const [aliases, setAliases] = useState<string[]>(tag.aliases ?? []);
+    const [links, setLinks] = useState<string[]>(tag.links ?? []);
+    const badLink = links.find((link) => !tagLinkSchema.safeParse(link).success);
     /**
      * Off to begin with: most renames correct a spelling, and keeping the misspelling as a name
      * that still resolves is the opposite of what was wanted (§5b "Aliases").
@@ -136,6 +149,22 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 clearable
             />
 
+            <TagsInput
+                label="Links"
+                description="A website, a profile, anything on the web. They open from the globe, above the searches."
+                placeholder="Paste an address and press Enter"
+                value={links}
+                onChange={(typed) => setLinks(tidyLinks(typed))}
+                // An address may hold a comma, and never a space.
+                splitChars={[" "]}
+                maxTags={TAG_LINKS_MAX}
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                error={badLink && `"${badLink}" is not a web address`}
+                clearable
+            />
+
             {/* Moving a facet is a rename of a different kind: a performer filed as a
                 plain tag is a mistake people make constantly and could not fix.
                 Public only -- a private tag has nowhere to move to (§6). */}
@@ -161,13 +190,14 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 </Button>
                 <Button
                     loading={rename.isPending}
-                    disabled={!name.trim()}
+                    disabled={!name.trim() || badLink !== undefined}
                     onClick={() =>
                         rename.mutate({
                             id: tag.id,
                             name: name.trim(),
                             kind,
                             aliases,
+                            links,
                             keepOldNameAsAlias: renamed && keepOldName,
                         })
                     }

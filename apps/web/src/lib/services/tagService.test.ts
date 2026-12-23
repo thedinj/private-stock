@@ -52,6 +52,8 @@ let tags: TagFixture[] = [];
 let assignments: AssignmentFixture[] = [];
 /** Aliases, as `{ tagId, name }`. Normalised by `norm` wherever they are compared. */
 let aliases: { tagId: string; name: string }[] = [];
+/** Each tag's links (§6 "A tag's links"). */
+let links: Map<string, string[]> = new Map();
 let reindexed: string[] = [];
 /** `userId:tagId` for each favourite. */
 let favorites: Set<string> = new Set();
@@ -115,6 +117,11 @@ vi.mock("@private-stock/db", async () => {
         jobRepo: { enqueueKind: () => undefined },
         // Tags' pictures (§6): none here.
         tagPictureRepo: { effectiveFor: () => new Map() },
+        tagLinkRepo: {
+            linksByTag: (tagIds: string[]) =>
+                new Map(tagIds.map((id) => [id, links.get(id) ?? []])),
+            setLinks: (tagId: string, urls: string[]) => void links.set(tagId, urls),
+        },
         ocrTagMatchRepo: {
             declineRules: () => undefined,
             pairsTouching: () => [],
@@ -455,6 +462,7 @@ vi.mock("@private-stock/db", async () => {
         ...(await readPlanMock({
             mediaRepo: mocked.mediaRepo,
             tagRepo: mocked.tagRepo,
+            tagLinkRepo: mocked.tagLinkRepo,
             tagPictureRepo: mocked.tagPictureRepo,
             userTagRepo: mocked.userTagRepo,
         })),
@@ -523,6 +531,7 @@ beforeEach(() => {
     tags = [];
     assignments = [];
     aliases = [];
+    links = new Map();
     reindexed = [];
     favorites = new Set();
     visibleMedia = new Set(["m1", "m2"]);
@@ -1048,6 +1057,25 @@ describe("aliases", () => {
     });
 });
 
+describe("links", () => {
+    const SITE = "https://example.test/jane";
+
+    it("saves them with the tag, and leaves them alone when a save does not mention them", () => {
+        const { id } = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
+
+        expect(updateTag(id, { links: [SITE] }, ADMIN).links).toEqual([SITE]);
+        expect(updateTag(id, { name: "Janet" }, ADMIN).links).toEqual([SITE]);
+        expect(updateTag(id, { links: [] }, ADMIN).links).toEqual([]);
+    });
+
+    it("are the vocabulary's to change, like aliases", () => {
+        const { id } = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
+
+        expect(() => updateTag(id, { links: [SITE] }, ANNA)).toThrow(AuthorizationError);
+        expect(updateTag(id, {}, ADMIN).links).toEqual([]);
+    });
+});
+
 describe("moving a tag to another facet", () => {
     it("moves it, which is what the facet control always claimed to do", () => {
         const id = createTag({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
@@ -1108,6 +1136,15 @@ describe("browsing and a tag's page", () => {
         updateTag(tags[0].id, { aliases: ["Pops"] }, ADMIN);
 
         expect(browse(BEN).rows[0].tag.aliases).toEqual(["Pops"]);
+    });
+
+    it("carries a tag's links to its page and its row, whose edit form saves them back", () => {
+        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        const { id } = tags[0];
+        updateTag(id, { links: ["https://example.test/"] }, ADMIN);
+
+        expect(browse(BEN).rows[0].tag.links).toEqual(["https://example.test/"]);
+        expect(getTagProfile(id, 1, BEN).tag.links).toEqual(["https://example.test/"]);
     });
 
     it("shows a private tag's page to its owner and to nobody else", () => {

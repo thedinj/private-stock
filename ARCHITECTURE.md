@@ -4042,7 +4042,7 @@ foot. Everything that can be done is in the bar under it.
 - **Edit stands beside Organise.** It is wanted as often, and it was two presses away behind one
   of two ⋯ menus that both changed the tag. The tag's menu is gone; the picture's went too and
   came back the same day, because changing a picture from the picture was handy. `e` opens Edit.
-- **One Edit panel** (`TagEditPanel`): the picture first, then the name, aliases and facet, and
+- **One Edit panel** (`TagEditPanel`): the picture first, then the name, aliases, links and facet, and
   Merge, Publish and Delete at its foot. From the right on a wide screen, from the foot of a
   phone. Anybody may choose a picture, so anybody has the button; somebody who may not change the
   vocabulary gets the picture alone. The row menus on the browse pages and Manage open the same
@@ -4124,6 +4124,32 @@ menu is on the tag's page (`w`, then a digit), its peek card, and the tag's menu
   placeholder, and none in the host, so a tag's name never chooses the site.
 - **"Open all" is for a mouse, and opens engines, never engines × aliases.** A browser allows one
   tab per click until pop-ups are allowed for the site; the menu says so when tabs are blocked.
+
+### A tag's links
+
+**A tag can keep web addresses of its own** (decided 2026-12-23): a performer's website, a source's
+page, anything worth going back to. Any facet, in either system.
+
+```
+TagLink     tagId → Tag (cascade), url, position
+            PRIMARY KEY (tagId, url)
+```
+
+- **They open from the web search panel**, above the search sites, wherever that panel is: the
+  tag's page (`w`), its peek card and its menu on an item. A link says where somebody is; a search
+  is for when nobody has written that down. The way in is there for a tag with links even where no
+  engine covers its facet, except an item's chip menu, which does not know a tag's links.
+- **They have no digits.** The digits are the search sites', and stay the same from tag to tag.
+  The first link has the focus, so `w` then Enter opens it.
+- **An address and nothing else.** No label to type: it reads as its host and path
+  (`tagLinkLabel`). They stay in the order given.
+- **Edited with the name and aliases** in the Edit panel, by whoever may edit those (§5b
+  "Aliases"), as one list saved whole.
+- **Checked as an engine's URL is**, since it becomes everybody's link: http or https, and no login
+  in it (`tagLinkSchema`). Typed without a scheme it is taken as https. The server never contacts
+  one.
+- **A merge brings them along**, after the survivor's own, and so does publishing onto a name the
+  library has. A tag with links is not pruned when it empties (`pruneUnused`).
 
 ### A tag's picture
 
@@ -11524,7 +11550,7 @@ Three things are deliberately not pruned:
 - **Only tags an assignment was just taken from** — never a sweep. A tag coined on the Tags
   page has no items on purpose, and deleting it for being empty would delete what somebody had
   just asked for.
-- **A tag with aliases.** Somebody curated its other names; that is not what a typo looks like.
+- **A tag with aliases or links.** Somebody curated it; that is not what a typo looks like.
 - **Tags emptied by a purge.** An item leaving the library takes its assignments by cascade,
   and the performer who was on it is still a performer. The rule is about a person taking a tag
   _off_, which is the moment a mistake is corrected.

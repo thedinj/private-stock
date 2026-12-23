@@ -24,6 +24,7 @@ export const readPlanMock = async (repos: Record<string, Record<string, unknown>
     for (const namespace of [
         "mediaRepo",
         "tagRepo",
+        "tagLinkRepo",
         "tagPictureRepo",
         "userTagRepo",
         "faceRepo",

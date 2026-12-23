@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { allowsPrivate, tagKinds, tagSourceSchema } from "../domain.js";
+import { TAG_LINKS_MAX, tagLinkSchema } from "../tagLink.js";
 
 /**
  * Faceted tags (§5b).
@@ -179,6 +180,11 @@ export const tagSchema = z.object({
      */
     aliases: z.array(z.string()).optional(),
     /**
+     * Its web addresses, in the order given (§6 "A tag's links"). Wherever the tag can be edited
+     * or the web searched for it; absent from the tag boxes' suggestions.
+     */
+    links: z.array(z.string()).optional(),
+    /**
      * Whether this tag belongs to the viewer rather than to the library (§6).
      *
      * A boolean rather than the owner's id, because the only two answers anybody can be
@@ -260,6 +266,8 @@ export const updateTagSchema = z.object({
      * renaming onto one of the tag's own aliases works.
      */
     aliases: z.array(tagNameSchema).max(50).optional(),
+    /** The tag's complete list of links, replacing whatever it had (§6 "A tag's links"). */
+    links: z.array(tagLinkSchema).max(TAG_LINKS_MAX).optional(),
     /**
      * Whether a rename keeps the old name as an alias.
      *

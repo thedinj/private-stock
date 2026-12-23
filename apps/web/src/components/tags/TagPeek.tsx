@@ -25,7 +25,7 @@ import { today } from "@/lib/useTagSeed";
 
 import { RatingHistogram } from "./RatingHistogram";
 import { TagKindGlyph } from "./TagKindGlyph";
-import { useWebSearchAvailable, WebSearchDialog } from "./WebSearch";
+import { useWebSearchAvailable, WebSearchDialog, webSearchTitle } from "./WebSearch";
 import classes from "./TagPeek.module.scss";
 
 /**
@@ -304,7 +304,8 @@ const PeekBody: React.FC<{
     const { tag, ratings, strip } = peek;
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, peek.favorite);
     const aliases = tag.aliases ?? [];
-    const searchable = useWebSearchAvailable(tag.kind);
+    const hasEngines = useWebSearchAvailable(tag.kind);
+    const searchable = hasEngines || (tag.links?.length ?? 0) > 0;
     const performer = tag.kind === "performer";
     const page = `/tags/${encodeURIComponent(tag.id)}`;
     const { mine, room } = ratings;
@@ -432,7 +433,7 @@ const PeekBody: React.FC<{
                 </Anchor>
                 {searchable && (
                     <Anchor component="button" type="button" size="sm" onClick={onSearch}>
-                        Search the web
+                        {webSearchTitle(tag)}
                     </Anchor>
                 )}
                 <Anchor component={Link} href={page} replace={replace} prefetch={false} size="sm">

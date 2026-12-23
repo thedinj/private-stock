@@ -897,6 +897,15 @@ export function initializeDatabase(db: Database): void {
         -- Resolving a typed name, which every tag write does before it coins anything.
         CREATE INDEX IF NOT EXISTS "idx_TagAlias_nameNorm" ON "TagAlias" ("nameNorm");
 
+        -- A tag's links (§6 "A tag's links"): web addresses kept with it, in the order they
+        -- were given. The browser follows them; the server never contacts one.
+        CREATE TABLE IF NOT EXISTS "TagLink" (
+            "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "url" TEXT NOT NULL CHECK(length("url") BETWEEN 1 AND 500),
+            "position" INTEGER NOT NULL,
+            PRIMARY KEY ("tagId", "url")
+        ) WITHOUT ROWID;
+
         -- A tag's picture (§6 "A tag's picture"): at most one somebody chose and one the
         -- "tagPictures" job read from a performer's confirmed faces. The chosen one wins; the
         -- automatic one is what shows until somebody chooses, and again if they take theirs back.

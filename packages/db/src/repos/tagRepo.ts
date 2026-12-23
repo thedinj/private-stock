@@ -29,6 +29,7 @@ import { db } from "../db.js";
 import { tagNameMatchSql } from "../tagNameMatch.js";
 import { notHiddenSql } from "./hiddenSql.js";
 import { type TagFoundBy, foundInTextSql } from "./itemFacts.js";
+import { carryLinks } from "./tagLinkRepo.js";
 import { WATCHED } from "./userMediaRepo.js";
 
 /**
@@ -826,6 +827,7 @@ export const mergeTags = (
 
         carryUserMarks(sourceTagId, targetTagId);
         carryPicture(sourceTagId, targetTagId);
+        carryLinks(sourceTagId, targetTagId);
         carryFaceDecisions(sourceTagId, targetTagId);
 
         db.prepare(`DELETE FROM "Tag" WHERE "id" = ?`).run(sourceTagId);
@@ -2225,6 +2227,7 @@ export const moveAssignments = (fromTagId: string, toTagId: string, owner: TagOw
 
         carryUserMarks(fromTagId, toTagId);
         carryPicture(fromTagId, toTagId);
+        carryLinks(fromTagId, toTagId);
 
         db.prepare(`DELETE FROM "Tag" WHERE "id" = ?`).run(fromTagId);
 
@@ -2525,8 +2528,9 @@ export const unassign = (mediaId: string, tagId: string, userId: string | null):
  * **Only tags an assignment was just taken from**, never a sweep. A tag coined on the Tags
  * page has no items yet on purpose, and deleting it the moment it was made would be deleting
  * what somebody had just asked for. A tag with aliases is kept too: somebody curated its other
- * names, which is not what a mistyped one looks like. So is anybody's favourite -- a performer
- * whose last video went to the trash is still somebody's favourite performer.
+ * names, which is not what a mistyped one looks like. So is one with links, for the same reason,
+ * and anybody's favourite -- a performer whose last video went to the trash is still somebody's
+ * favourite performer.
  */
 export const pruneUnused = (tagIds: string[]): number => {
     if (tagIds.length === 0) {
@@ -2540,6 +2544,7 @@ export const pruneUnused = (tagIds: string[]): number => {
                 AND NOT EXISTS (SELECT 1 FROM "MediaTag" WHERE "tagId" = "Tag"."id")
                 AND NOT EXISTS (SELECT 1 FROM "ClipTag" WHERE "tagId" = "Tag"."id")
                 AND NOT EXISTS (SELECT 1 FROM "TagAlias" WHERE "tagId" = "Tag"."id")
+                AND NOT EXISTS (SELECT 1 FROM "TagLink" WHERE "tagId" = "Tag"."id")
                 AND NOT EXISTS (SELECT 1 FROM "UserTag"
                                  WHERE "tagId" = "Tag"."id" AND "favorite" IS NOT NULL)`
         )

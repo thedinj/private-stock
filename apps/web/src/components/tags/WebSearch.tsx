@@ -23,7 +23,13 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
-import { searchesAnyName, webSearchUrl, type Tag, type WebSearchEngine } from "@private-stock/core";
+import {
+    searchesAnyName,
+    tagLinkLabel,
+    webSearchUrl,
+    type Tag,
+    type WebSearchEngine,
+} from "@private-stock/core";
 
 import { KeyTip } from "@/components/KeyTip";
 import { GlobeGlyph } from "@/components/media/Glyph";
@@ -33,15 +39,19 @@ import { useWebSearches } from "@/lib/api/webSearches";
 import { today } from "@/lib/useTagSeed";
 
 /**
- * Searching the web for a tag (§6): pick a name, pick a site, and the browser opens it.
+ * Searching the web for a tag (§6): pick a name, pick a site, and the browser opens it. The
+ * tag's own links come first (§6 "A tag's links").
  *
  * `WebSearchButton` drops the panel from the tag page's button. `WebSearchSheet` is the same panel
  * with nothing to hang from, and `WebSearchDialog` is that sheet for a tag known only by its id.
  */
 
-type Subject = Pick<Tag, "name" | "kind" | "aliases">;
+type Subject = Pick<Tag, "name" | "kind" | "aliases" | "links">;
 
-const TITLE = "Search the web";
+/** What the panel is called, and what opens it: a tag with links has more here than searches. */
+export const webSearchTitle = (subject?: Pick<Tag, "links">): string =>
+    subject?.links?.length ? "Links and web search" : "Search the web";
+
 const ANY = "any";
 const TOUCH_HEIGHT = "2.75rem";
 
@@ -89,6 +99,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
             ?.focus({ preventScroll: true });
     }, []);
 
+    const own = subject.links ?? [];
     const names = [subject.name, ...(subject.aliases ?? [])];
     const several = names.length > 1;
     const engines = forKind(data, subject.kind);
@@ -123,7 +134,41 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
 
     return (
         <Stack ref={panel} gap="xs" onKeyDown={onKeyDown}>
-            {several && (
+            {/* No digits: those are the search sites', and stay the same from tag to tag. Enter
+                opens the first. */}
+            {own.length > 0 && (
+                <>
+                    {/* Not a ScrollArea, which grows to a long address. The padding is room for the
+                        focus outline, which the overflow would clip. */}
+                    <Box mah={220} m={-3} p={3} style={{ overflowY: "auto" }}>
+                        <Stack gap={4}>
+                            {own.map((url, index) => (
+                                <Button
+                                    key={url}
+                                    component="a"
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    variant="light"
+                                    justify="space-between"
+                                    h={mouse ? undefined : TOUCH_HEIGHT}
+                                    title={url}
+                                    data-autofocus={index === 0 || undefined}
+                                    rightSection="↗"
+                                    onClick={onDone}
+                                >
+                                    <Text span inherit truncate>
+                                        {tagLinkLabel(url)}
+                                    </Text>
+                                </Button>
+                            ))}
+                        </Stack>
+                    </Box>
+                    {(isLoading || engines.length > 0) && <Divider />}
+                </>
+            )}
+
+            {several && engines.length > 0 && (
                 <>
                     <Radio.Group label="Search as" value={choice} onChange={setChoice}>
                         <ScrollArea.Autosize mah={220} mt={6}>
@@ -156,7 +201,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                     variant="subtle"
                     justify="space-between"
                     h={mouse ? undefined : TOUCH_HEIGHT}
-                    data-autofocus={index === 0 || undefined}
+                    data-autofocus={(own.length === 0 && index === 0) || undefined}
                     rightSection={mouse && index < 9 ? <Kbd size="xs">{index + 1}</Kbd> : "↗"}
                     onClick={onDone}
                 >
@@ -169,12 +214,16 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                     <Center>
                         <Loader size="sm" color="brass" />
                     </Center>
-                ) : (
+                ) : engines.length > 0 ? (
                     <Text size="sm" c="dimmed">
-                        {engines.length > 0
-                            ? "No search engine can look for that."
-                            : "No search engines for this kind of tag yet."}
+                        No search engine can look for that.
                     </Text>
+                ) : (
+                    own.length === 0 && (
+                        <Text size="sm" c="dimmed">
+                            No search engines for this kind of tag yet.
+                        </Text>
+                    )
                 ))}
 
             {blocked > 0 && (
@@ -239,11 +288,18 @@ export const WebSearchButton: React.FC<{
         {/* The box takes the popover's ref, which the tooltip would not pass on. */}
         <Popover.Target>
             <Box>
-                <KeyTip label="Look this name up on a search site" keys={["w"]}>
+                <KeyTip
+                    label={
+                        subject.links?.length
+                            ? webSearchTitle(subject)
+                            : "Look this name up on a search site"
+                    }
+                    keys={["w"]}
+                >
                     <ActionIcon
                         variant="default"
                         size="input-sm"
-                        aria-label={TITLE}
+                        aria-label={webSearchTitle(subject)}
                         onClick={() => onChange(!opened)}
                     >
                         <GlobeGlyph size={18} />
@@ -257,7 +313,8 @@ export const WebSearchButton: React.FC<{
     </Popover>
 );
 
-const Frame: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({
+const Frame: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({
+    title,
     onClose,
     children,
 }) => {
@@ -275,12 +332,12 @@ const Frame: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({
                 content: { height: "auto", maxHeight: "88dvh", overflowY: "auto" },
                 body: { paddingTop: "var(--mantine-spacing-md)" },
             }}
-            title={TITLE}
+            title={title}
         >
             {children}
         </Drawer>
     ) : (
-        <Modal opened onClose={onClose} size="xs" title={TITLE}>
+        <Modal opened onClose={onClose} size="xs" title={title}>
             {children}
         </Modal>
     );
@@ -291,12 +348,12 @@ export const WebSearchSheet: React.FC<{ subject: Subject; onClose: () => void }>
     subject,
     onClose,
 }) => (
-    <Frame onClose={onClose}>
+    <Frame title={webSearchTitle(subject)} onClose={onClose}>
         <WebSearchPanel subject={subject} onDone={onClose} />
     </Frame>
 );
 
-/** The sheet for a tag known by its id: a chip carries no aliases, so they are asked for here. */
+/** The sheet for a tag known by its id: a chip carries no aliases or links, so they are asked for here. */
 export const WebSearchDialog: React.FC<{ tagId: string; onClose: () => void }> = ({
     tagId,
     onClose,
@@ -304,7 +361,7 @@ export const WebSearchDialog: React.FC<{ tagId: string; onClose: () => void }> =
     const { data, isError } = useTagPeek(tagId, today(), true);
 
     return (
-        <Frame onClose={onClose}>
+        <Frame title={webSearchTitle(data?.tag)} onClose={onClose}>
             {data ? (
                 <WebSearchPanel subject={data.tag} onDone={onClose} />
             ) : isError ? (

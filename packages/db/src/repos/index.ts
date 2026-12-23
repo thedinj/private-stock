@@ -17,6 +17,7 @@ export * as reviewPassRepo from "./reviewPassRepo.js";
 export * as insightRepo from "./insightRepo.js";
 export * as nameAutoTagRepo from "./nameAutoTagRepo.js";
 export * as tagRepo from "./tagRepo.js";
+export * as tagLinkRepo from "./tagLinkRepo.js";
 export * as tagPictureRepo from "./tagPictureRepo.js";
 export * as faceRepo from "./faceRepo.js";
 export * as faceAutoTagRepo from "./faceAutoTagRepo.js";

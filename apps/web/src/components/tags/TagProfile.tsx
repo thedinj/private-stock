@@ -30,7 +30,12 @@ import { TagLedger } from "./TagLedger";
 import { TagPictureInset } from "./TagPictureInset";
 import { TagPicturePicker } from "./TagPicturePicker";
 import { TagShelves } from "./TagShelves";
-import { useWebSearchAvailable, WebSearchButton, WebSearchSheet } from "./WebSearch";
+import {
+    useWebSearchAvailable,
+    WebSearchButton,
+    WebSearchSheet,
+    webSearchTitle,
+} from "./WebSearch";
 import classes from "./TagProfile.module.scss";
 
 /**
@@ -66,8 +71,9 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const [choosingPicture, setChoosingPicture] = useState(false);
     const [searching, setSearching] = useState(false);
     const hasEngines = useWebSearchAvailable(data?.tag.kind);
+    const hasLinks = (data?.tag.links?.length ?? 0) > 0;
     /** An administrator keeps the way in when there are no engines: it leads to adding one. */
-    const searchable = data !== undefined && (hasEngines || hasScope("admin"));
+    const searchable = data !== undefined && (hasEngines || hasLinks || hasScope("admin"));
     const [done, setDone] = useState<string | null>(null);
     const playFromTop = usePlayFromTop();
     /** The scss's phone: the actions are equal buttons, each its glyph over its name. */
@@ -267,7 +273,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             empty={total === 0}
                         />
                     )}
-                    <KeyTip label="Picture, name and aliases" keys={["e"]}>
+                    <KeyTip label="Picture, name, aliases and links" keys={["e"]}>
                         <Button
                             variant="default"
                             leftSection={<PencilGlyph size={16} />}
@@ -293,7 +299,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             <Button
                                 variant="default"
                                 leftSection={<GlobeGlyph size={16} />}
-                                aria-label="Search the web"
+                                aria-label={webSearchTitle(tag)}
                                 onClick={() => setSearching(true)}
                             >
                                 Web
