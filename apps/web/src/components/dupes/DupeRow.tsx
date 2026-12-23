@@ -212,7 +212,7 @@ export const DupeRow = forwardRef<HTMLDivElement, DupeRowProps>(
             const accent =
                 getComputedStyle(document.documentElement)
                     .getPropertyValue("--ps-accent-rgb")
-                    .trim() || "223, 208, 172";
+                    .trim() || "239, 184, 58";
             const glow = animate(
                 frame,
                 [

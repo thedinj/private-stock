@@ -144,7 +144,7 @@ export const viewport: Viewport = {
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
-    themeColor: "#0c0c0d",
+    themeColor: "#0d0b09",
     /**
      * The on-screen keyboard shrinks the page rather than covering it (Android Chrome; Safari
      * ignores this and is handled where it matters, in `TagNameInput`). Over the page, the

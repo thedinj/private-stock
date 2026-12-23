@@ -11415,10 +11415,12 @@ scoped to the viewer through the pass, and reads no `UserMedia` row. The section
 there is a pass; one a view names that has since gone still shows, so it can be cleared.
 
 **The cellar is Hotel bar, 1909, since 2026-12-23.** Federo sets every heading and page title, Sofia
-Sans everything else, Reenie Beanie the private note, on **black lacquer**: ground `#0c0c0d`, surface
-`#1b1a1c`, champagne `#dfd0ac` where gilt was, lacquer red `#ee5a4a` for oxblood's jobs, jade
-`#7cb8a4` for verdigris's. The names `brass`, `oak`, `oxblood` and `verdigris` stay, as names for
-jobs. Picked by the user from eight looks they could mix (<https://claude.ai/artifact/18EmficE5aZWStGSsv24mu>).
+Sans everything else, Reenie Beanie the private note, on **lacquer and gold**: ground `#0d0b09`,
+surface `#201a14`, cream text `#f8ecd2`, gold `#efb83a`, lacquer red `#f5503a` for oxblood's jobs,
+jade `#3fc79a` for verdigris's. The names `brass`, `oak`, `oxblood` and `verdigris` stay, as names
+for jobs. The type was picked from eight looks (<https://claude.ai/artifact/18EmficE5aZWStGSsv24mu>)
+and the colours from six (<https://claude.ai/artifact/Fp4fUXynzvANdn4QRyu65r>), after the first
+version -- champagne and near-neutral greys on true black -- shipped and read as washed out.
 
 - **The blackletter is gone**, and `--font-label` with it: page titles are the heading face. In every
   room the two had become the same.
@@ -11607,7 +11609,7 @@ colour and space, and a scale that steps by a tenth cannot carry it. h1 is fluid
 the one place a heading is meant to be an event; everything below it stays fixed `rem`,
 because fluid type in a dense product UI makes the same row a different size on two machines.
 
-**Gilt and verdigris (2026-10-11; replaced 2026-12-23 by black lacquer, above).** The accent moved from aged brass (`#cfa659`) to gilt
+**Gilt and verdigris (2026-10-11; replaced 2026-12-23 by lacquer and gold, above).** The accent moved from aged brass (`#cfa659`) to gilt
 (`#e4b955`), and the ground went blacker with it, so the room reads as gold leaf on black
 rather than as brown wood. Oak keeps the text and is pulled a little towards the gold and away
 from red. Verdigris -- what old brass turns into -- joins as the one cool colour, and has one

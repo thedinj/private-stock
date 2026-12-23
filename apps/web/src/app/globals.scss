@@ -64,10 +64,10 @@ body {
     --ps-surface: #171310;
 }
 
-// The cellar's study goes dark without going brown.
+// The cellar's study, from its own ground.
 :root[data-domain="cellar"][data-room="study"] {
-    --ps-ground: #060607;
-    --ps-surface: #141315;
+    --ps-ground: #070605;
+    --ps-surface: #181310;
 }
 
 // `:root` *is* the html element, so it takes the ground itself; body needs saying separately
@@ -447,16 +447,16 @@ body {
     --ps-title-weight: 400;
 
     // The page itself and its text, here rather than in the theme so they are right before it mounts.
-    --ps-page: #0c0c0d;
-    --ps-page-text: #f0ebe2;
+    --ps-page: #0d0b09;
+    --ps-page-text: #f8ecd2;
 
     // The ground under a playing picture, and a tile whose picture is not made yet.
-    --ps-stage: #070708;
-    --ps-blank-lit: #1f1e21;
-    --ps-blank: #141315;
-    // How strong the light in the corners is: champagne on true black turns to fog above this.
-    --ps-light-low: 0.07;
-    --ps-light-high: 0.04;
+    --ps-stage: #080605;
+    --ps-blank-lit: #241d16;
+    --ps-blank: #17120e;
+    // How strong the light in the corners is, by room.
+    --ps-light-low: 0.14;
+    --ps-light-high: 0.07;
 }
 
 :root[data-domain="family"],

@@ -22,8 +22,8 @@ const GlobalError: React.FC<{ error: Error & { digest?: string }; reset: () => v
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: "#0c0c0d",
-                color: "#f0ebe2",
+                backgroundColor: "#0d0b09",
+                color: "#f8ecd2",
                 fontFamily: "system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                 padding: "1rem",
             }}
@@ -47,9 +47,9 @@ const GlobalError: React.FC<{ error: Error & { digest?: string }; reset: () => v
                         padding: "0.5rem 1rem",
                         minHeight: 44,
                         background: "transparent",
-                        border: "1px solid rgba(223, 208, 172, 0.45)",
+                        border: "1px solid rgba(239, 184, 58, 0.45)",
                         borderRadius: 4,
-                        color: "#dfd0ac",
+                        color: "#efb83a",
                         cursor: "pointer",
                         font: "inherit",
                     }}

@@ -13,7 +13,7 @@ import type { MetadataRoute } from "next";
  *
  * Generated at build time; nothing here varies per request.
  */
-const GROUND = "#0c0c0d"; // the `themeColor` in layout.tsx
+const GROUND = "#0d0b09"; // the `themeColor` in layout.tsx
 
 const manifest = (): MetadataRoute.Manifest => ({
     name: "private-stock",
