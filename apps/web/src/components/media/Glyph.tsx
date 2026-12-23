@@ -40,6 +40,13 @@ export const Glyph: React.FC<GlyphProps & { children: React.ReactNode }> = ({
     </svg>
 );
 
+/** There is a list here, and it opens upward. */
+export const CaretUpGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M5 15.5l7-7 7 7" strokeWidth="3" />
+    </Glyph>
+);
+
 export const PlayGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
         <path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none" />

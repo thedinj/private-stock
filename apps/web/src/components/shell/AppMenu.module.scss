@@ -36,6 +36,12 @@
         border-radius: 0;
     }
 
+    // A held finger opens the list, not the phone's link preview or a text selection.
+    &[data-listed] {
+        -webkit-touch-callout: none;
+        user-select: none;
+    }
+
     &:focus-visible {
         outline-offset: -2px;
     }
@@ -59,6 +65,19 @@
 .glyph {
     position: relative;
     display: inline-flex;
+}
+
+// Beside the icon rather than in the row with it, so the icon stays over its name.
+.caret {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 3px);
+    display: inline-flex;
+    transform: translateY(-50%);
+
+    [data-open] & {
+        transform: translateY(-50%) rotate(180deg);
+    }
 }
 
 .label {

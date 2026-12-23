@@ -62,6 +62,8 @@ export interface AppSection {
     active: boolean;
     /** On one of its lists, so a press has nowhere to go and opens `pages` instead. */
     here: boolean;
+    /** Only a name for its pages, with none of its own: a press on a phone's bar lists them. */
+    grouping?: boolean;
     pages: AppPage[];
     /** Something waiting there, in a figure and in words. */
     waiting?: { count: number; label: string };
@@ -186,6 +188,24 @@ export const useAppSections = (): AppSection[] => {
         ),
     ];
 
+    const playlistPages: AppPage[] = [
+        {
+            ...page(
+                "collections",
+                "All views & playlists",
+                collectionsHref,
+                pathname === "/collections"
+            ),
+            // Absent until both lists are in: a 0 that corrects itself reads as
+            // something just found.
+            note:
+                playlists && savedFilters
+                    ? (playlists.playlists.length + savedFilters.filters.length).toLocaleString()
+                    : undefined,
+        },
+        ...pinned,
+    ];
+
     return [
         {
             key: "library",
@@ -205,25 +225,8 @@ export const useAppSections = (): AppSection[] => {
             Glyph: ListGlyph,
             active: pathname === "/collections" || pathname.startsWith("/playlists"),
             here: pathname === "/collections",
-            pages: [
-                {
-                    ...page(
-                        "collections",
-                        "All views & playlists",
-                        collectionsHref,
-                        pathname === "/collections"
-                    ),
-                    // Absent until both lists are in: a 0 that corrects itself reads as
-                    // something just found.
-                    note:
-                        playlists && savedFilters
-                            ? (
-                                  playlists.playlists.length + savedFilters.filters.length
-                              ).toLocaleString()
-                            : undefined,
-                },
-                ...pinned,
-            ],
+            // As the library: with nothing pinned, one row would only repeat the button.
+            pages: pinned.length > 0 ? playlistPages : [],
         },
         {
             key: "studio",
@@ -235,6 +238,7 @@ export const useAppSections = (): AppSection[] => {
                 inStudioTab ||
                 ["/reels", "/clips", "/captures"].some((path) => pathname.startsWith(path)),
             here: inStudioTab || pathname === "/reels",
+            grouping: true,
             pages: [
                 page("stills", "Stills", STILLS_HREF, onGrid && kind === "capture"),
                 page("clips", "Clips", "/?view=grid&kind=clip", onGrid && kind === "clip"),
@@ -250,6 +254,7 @@ export const useAppSections = (): AppSection[] => {
             here: ["/tags/performers", "/tags/sources", "/tags/keywords", "/tags/manage"].includes(
                 pathname
             ),
+            grouping: true,
             pages: [
                 page(
                     "performers",
