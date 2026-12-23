@@ -12353,7 +12353,9 @@ nothing out of reach — the constraint was that no everyday errand costs anothe
 - **The menu keeps its tiers** (§14 "The menu"): Libraries, Processing, Household and Utilities are
   visited when something needs doing (§12c), so they are behind your initial. Tags and Studio list
   their pages beside them (decided 2026-10-09: stills, clips and reels are one errand, not three
-  peers of Library). Studio returns to its own page last used — the list, not a reel opened from it.
+  peers of Library). Studio opens on Stills, the first of them, as Tags opens on its first
+  (2026-12-22). It returned to its page last used until then, but stills and clips had become
+  library tabs, so the only page it could remember was Reels.
 - **The tile is a title and one line.** The title is one line, cut in the middle rather than at
   the end (it was two lines, reserved). A library's names share their beginnings and differ at
   their ends — `FallGuys client 2026-03-12 21-04-33`, sixty times over — so an end cut kept
@@ -15322,7 +15324,7 @@ stream is one per room rather than one per browser — a leader tab in one room 
 in another would relay the wrong library.
 
 **What the browser remembers about a room is the room's.** The last search, each list page's
-address, the Review and Studio entries' last page, the tag names behind "Last search" and the
+address, the Review entry's last page, the tag names behind "Last search" and the
 header search's kind are kept per room (`roomKey`): the Cellar under the keys they always had,
 so nothing remembered before rooms is lost, and every other room under its own. **The address a
 page load opens on is never recorded**: the room is the tab's and not the address's, so a load can

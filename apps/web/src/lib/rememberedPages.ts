@@ -98,10 +98,9 @@ const entryFor = (path: string): RememberedPage | undefined =>
 /**
  * A sidebar entry that stands for several pages, and returns to whichever was used last.
  *
- * Review is one entry over five queues, and Studio one over Captures, Clips and Reels. Each points
- * at the page you were last on -- that page's own remembered address included -- rather than
- * always at the first. A page's own sub-pages count as it (a reel counts as Reels), and what is
- * recorded is the page, so the entry returns to the list rather than to one reel.
+ * Review is one entry over five queues. It points at the queue you were last on -- that page's
+ * own remembered address included -- rather than always at the first. A page's own sub-pages
+ * count as it, and what is recorded is the page.
  */
 interface RememberedSection {
     name: string;
@@ -121,11 +120,9 @@ const REMEMBERED_SECTIONS: RememberedSection[] = [
             "/review/trash",
         ],
     },
-    // Stills and clips are library tabs now (§14e); the section's own page is Reels.
-    { name: "studio", key: "ps:section:studio", pages: ["/reels"] },
 ];
 
-export type RememberedSectionName = "review" | "studio";
+export type RememberedSectionName = "review";
 
 /** The section a path is in, and which of its pages; null when it is in none. */
 const sectionFor = (pathname: string): { section: RememberedSection; page: string } | null => {

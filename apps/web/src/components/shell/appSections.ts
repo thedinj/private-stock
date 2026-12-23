@@ -68,6 +68,7 @@ export interface AppSection {
 }
 
 const STUDIO_KINDS = ["capture", "clip"];
+const STILLS_HREF = "/?view=grid&kind=capture";
 
 export const useAppSections = (): AppSection[] => {
     // Read from the URL rather than held in state: it is already the source of truth for the
@@ -78,7 +79,6 @@ export const useAppSections = (): AppSection[] => {
     const isAdmin = hasScope("admin");
 
     const collectionsHref = useRememberedHref("/collections");
-    const studioHref = useRememberedSectionHref("studio");
     const reviewHref = useRememberedSectionHref("review");
     const reelsHref = useRememberedHref("/reels");
     const performersHref = useRememberedHref("/tags/performers");
@@ -228,14 +228,15 @@ export const useAppSections = (): AppSection[] => {
         {
             key: "studio",
             label: "Studio",
-            href: studioHref,
+            // Its first page, as Tags opens on its own.
+            href: STILLS_HREF,
             Glyph: ScissorsGlyph,
             active:
                 inStudioTab ||
                 ["/reels", "/clips", "/captures"].some((path) => pathname.startsWith(path)),
             here: inStudioTab || pathname === "/reels",
             pages: [
-                page("stills", "Stills", "/?view=grid&kind=capture", onGrid && kind === "capture"),
+                page("stills", "Stills", STILLS_HREF, onGrid && kind === "capture"),
                 page("clips", "Clips", "/?view=grid&kind=clip", onGrid && kind === "clip"),
                 page("reels", "Reels", reelsHref, pathname.startsWith("/reels")),
             ],

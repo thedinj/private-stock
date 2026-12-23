@@ -64,13 +64,6 @@ describe("remembering a page", () => {
         expect(store.get("ps:section:/review")).toBe("/review/duplicates");
     });
 
-    it("remembers the Studio page last used, as the list rather than one reel", () => {
-        rememberPage("/reels/r1", "");
-
-        expect(store.get("ps:section:studio")).toBe("/reels");
-        expect(store.has("ps:page:/reels")).toBe(false);
-    });
-
     it("ignores pages that are not listed", () => {
         rememberPage("/admin", "anything=1");
         rememberPage("/media/m1", "at=12");

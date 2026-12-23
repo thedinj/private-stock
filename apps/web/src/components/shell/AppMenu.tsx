@@ -38,7 +38,7 @@ interface Opened {
 interface SectionProps {
     section: AppSection;
     opened: Opened | null;
-    onOpen: (opened: Opened | null) => void;
+    onOpen: React.Dispatch<React.SetStateAction<Opened | null>>;
     place: "strip" | "bar";
 }
 
@@ -48,7 +48,8 @@ const SectionButton: React.FC<SectionProps> = ({ section, opened, onOpen, place 
     const linkRef = useRef<HTMLAnchorElement>(null);
     const listed = section.pages.length > 0;
     const isOpen = opened?.key === section.key;
-    const close = () => onOpen(null);
+    // Only its own list: by the time a leave's delay is up, the pointer may have opened another's.
+    const close = () => onOpen((now) => (now?.key === section.key ? null : now));
 
     useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -67,7 +68,7 @@ const SectionButton: React.FC<SectionProps> = ({ section, opened, onOpen, place 
         },
         onPointerLeave: (event: React.PointerEvent) => {
             if (event.pointerType !== "mouse" || !listed) return;
-            later(() => isOpen && close(), CLOSE_MS);
+            later(close, CLOSE_MS);
         },
     };
 
@@ -89,7 +90,7 @@ const SectionButton: React.FC<SectionProps> = ({ section, opened, onOpen, place 
                 pointer.current = "";
 
                 if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
-                if (!section.here || !listed) return close();
+                if (!section.here || !listed) return onOpen(null);
 
                 event.preventDefault();
                 // The pointer has usually opened it already, and a press should not close it.
