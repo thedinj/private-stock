@@ -62,8 +62,7 @@ export interface AppSection {
     active: boolean;
     /** On one of its lists, so a press has nowhere to go and opens `pages` instead. */
     here: boolean;
-    /** Only a name for its pages, with none of its own: a press on a phone's bar lists them. */
-    grouping?: boolean;
+    /** Offered as a list only when there is more than one. */
     pages: AppPage[];
     /** Something waiting there, in a figure and in words. */
     waiting?: { count: number; label: string };
@@ -215,8 +214,7 @@ export const useAppSections = (): AppSection[] => {
             Glyph: LibraryGlyph,
             active: inLibrary,
             here: inLibrary,
-            // One row would only repeat the button.
-            pages: libraryPages.length > 1 ? libraryPages : [],
+            pages: libraryPages,
         },
         {
             key: "playlists",
@@ -225,8 +223,7 @@ export const useAppSections = (): AppSection[] => {
             Glyph: ListGlyph,
             active: pathname === "/collections" || pathname.startsWith("/playlists"),
             here: pathname === "/collections",
-            // As the library: with nothing pinned, one row would only repeat the button.
-            pages: pinned.length > 0 ? playlistPages : [],
+            pages: playlistPages,
         },
         {
             key: "studio",
@@ -238,7 +235,6 @@ export const useAppSections = (): AppSection[] => {
                 inStudioTab ||
                 ["/reels", "/clips", "/captures"].some((path) => pathname.startsWith(path)),
             here: inStudioTab || pathname === "/reels",
-            grouping: true,
             pages: [
                 page("stills", "Stills", STILLS_HREF, onGrid && kind === "capture"),
                 page("clips", "Clips", "/?view=grid&kind=clip", onGrid && kind === "clip"),
@@ -254,7 +250,6 @@ export const useAppSections = (): AppSection[] => {
             here: ["/tags/performers", "/tags/sources", "/tags/keywords", "/tags/manage"].includes(
                 pathname
             ),
-            grouping: true,
             pages: [
                 page(
                     "performers",

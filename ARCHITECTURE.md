@@ -10146,12 +10146,13 @@ this document is this menu.
   points at it. The second press is for fingers, which have no hover, on a press that would
   otherwise go nowhere. The last search and its ×, the libraries, the pinned views and playlists,
   and the pages under Studio and Tags are in these lists.
-- **On a phone, a bar along the bottom**: Library, Playlists, Studio, Tags, Insights. Library,
-  Playlists and Insights go on one press, as on the strip. **Studio and Tags open their list on the
-  first press** (2026-12-23): neither has a page of its own, and going to Stills made Studio look
-  as if Stills were all of it. A small caret marks every icon that has a list, and holding a finger
-  on one opens it from anywhere. Five is what fits; Home is the seal and Review is behind your
-  initial. There is no "More". The bar is not drawn on a page about one picture, and it gives way to anything else that
+- **On a phone, a bar along the bottom**: Library, Playlists, Studio, Tags, Insights. **A caret
+  means a press opens the list, always; no caret means it goes there** (2026-12-23),
+  whatever page you are on. There is a caret where there is more than one place to choose from:
+  always on Studio and Tags, on Library once there is a last search or a second library, on
+  Playlists once something is pinned. The first version, for a day, had carets on icons that went
+  somewhere on the first press, and nobody could tell what a press would do. Five is what fits; Home is the seal and
+  Review is behind your initial. There is no "More". The bar is not drawn on a page about one picture, and it gives way to anything else that
   stands at the foot of the screen (`HoldBottomBar`: a selection's actions, a review's Save).
 - **Your initial, at the header's end**, opens the upkeep -- Libraries, Processing, Household,
   Utilities -- and then your account. Its dot means one thing, processing left paused. Review's count

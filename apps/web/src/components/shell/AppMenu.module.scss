@@ -36,12 +36,6 @@
         border-radius: 0;
     }
 
-    // A held finger opens the list, not the phone's link preview or a text selection.
-    &[data-listed] {
-        -webkit-touch-callout: none;
-        user-select: none;
-    }
-
     &:focus-visible {
         outline-offset: -2px;
     }
