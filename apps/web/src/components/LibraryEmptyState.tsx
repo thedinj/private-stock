@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Center, Code, Loader, Stack, Text } from "@mantine/core";
+import { Button, Center, Code, Group, Loader, Stack, Text } from "@mantine/core";
 
 import type { LibraryStats } from "@private-stock/core";
 
@@ -28,6 +28,8 @@ interface LibraryEmptyStateProps {
     filtered: boolean;
     /** What was asked for, in the chips' words, so an empty grid names it. */
     asked?: string[];
+    /** The same words asked without the other filters, where there are both. */
+    wider?: React.ReactNode;
     onClearFilters: () => void;
 }
 
@@ -35,6 +37,7 @@ export const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({
     stats,
     filtered,
     asked = [],
+    wider,
     onClearFilters,
 }) => {
     const { hasScope } = useAuth();
@@ -108,9 +111,12 @@ export const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({
                         ? `Asked for: ${asked.join(" · ")}`
                         : "No items match the current search and filters.",
                 action: (
-                    <Button variant="light" onClick={onClearFilters}>
-                        Clear filters
-                    </Button>
+                    <Group gap="xs" justify="center">
+                        {wider}
+                        <Button variant="light" mih={44} onClick={onClearFilters}>
+                            Clear filters
+                        </Button>
+                    </Group>
                 ),
             };
         }

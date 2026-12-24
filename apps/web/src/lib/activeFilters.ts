@@ -114,8 +114,7 @@ export const activeFilters = (
     /**
      * Search is here although it has a box of its own.
      *
-     * The box is in the toolbar and the results are below it, so it is the one filter that
-     * already says what it is doing — but leaving it out would make this row an incomplete
+     * The header's box shows the words too, but on a phone it is folded away, and leaving it out would make this row an incomplete
      * answer to "why am I seeing so little", which is the only question it exists to answer.
      */
     if (view.search) {

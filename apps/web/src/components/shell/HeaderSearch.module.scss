@@ -52,21 +52,6 @@
     }
 }
 
-// The kind, by its icon alone: a round button inside the box's left end, ruled off from the text.
-.typeButton {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
-    margin-inline-start: 4px;
-    border-radius: 999px;
-
-    @media (pointer: coarse) {
-        width: 36px;
-        height: 36px;
-    }
-}
-
 // The `/` that says how to get here from the keyboard. Wide screens only; a phone has no `/` key
 // to speak of.
 .hint {
@@ -78,6 +63,13 @@
     min-width: 320px;
     max-height: min(70dvh, 560px);
     overflow-y: auto;
+}
+
+// In sight however long the list: it says what Enter will search.
+.footer {
+    position: sticky;
+    bottom: calc(-1 * var(--combobox-padding, 4px));
+    background-color: var(--mantine-color-body);
 }
 
 .place {
@@ -104,5 +96,19 @@
 
     .box {
         max-width: none;
+    }
+}
+
+// Smaller than a tag box's: several kinds share this list, and at that size the first kind's
+// pictures pushed the rest of it out of sight.
+.picture {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--mantine-radius-sm);
+    object-fit: cover;
+
+    &[data-portrait] {
+        object-position: center 20%;
     }
 }

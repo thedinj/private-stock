@@ -61,6 +61,7 @@ import { useSavedFilters } from "@/lib/api/savedFilters";
 import { useBookmark, useSetBookmark } from "@/lib/api/bookmarks";
 import { BookmarkLine } from "@/components/collections/BookmarkLine";
 import { SavedViewControl } from "@/components/library/SavedViewControl";
+import { SearchWider } from "@/components/library/SearchWider";
 import { SheetPeek } from "@/components/library/SheetPeek";
 import {
     isLibraryTab,
@@ -95,7 +96,6 @@ import { useArrangement, useTileStep } from "@/lib/playbackPrefs";
 import { useFlipGrid } from "@/lib/useFlipGrid";
 import { useScreen } from "@/lib/useScreen";
 import { DIRECTION_LABELS, SORT_LABELS } from "@/lib/sortWords";
-import { SearchInput } from "@/components/SearchInput";
 
 import classes from "./LibraryCellar.module.scss";
 
@@ -176,15 +176,6 @@ const TABBED = "(min-width: 80em)";
 /** The selection before anything has set it -- see `selected` below. */
 const NO_SELECTION: string[] = [];
 
-/** What the working row's search box looks through, by tab. */
-const SEARCHED: Record<LibraryView["kind"], string> = {
-    video: "videos",
-    image: "photos",
-    clip: "clips",
-    capture: "stills",
-    all: "items",
-};
-
 /** How long the filter panel's clicks settle before the grid follows: a double click and a bit. */
 const FILTER_SETTLE_MS = 400;
 
@@ -197,52 +188,8 @@ export const LibraryCellar: React.FC = () => {
     // An address from before review passes, in today's words (§14d).
     useLegacyReviewedAddress();
 
-    const urlView = parseView(new URLSearchParams(searchParams.toString()));
-
-    /**
-     * The search box, and the search the grid asks.
-     *
-     * Two values, because typing is debounced: the box shows every keystroke, and the grid
-     * follows 300ms after the last one. Debounced by hand rather than with `useDebouncedValue`
-     * because a search changed from *outside* the box -- the chip's ×, "clear all", opening or
-     * closing a saved view -- has to reach both at once. The chip's × used to change the address
-     * and nothing else, and the grid kept reading the old term from the box, so it did nothing.
-     */
-    const [search, setSearch] = useState(urlView.search);
-    const [debouncedSearch, setDebouncedSearch] = useState(urlView.search);
-
-    /**
-     * The search the address already carries, or is about to.
-     *
-     * What the effect below compares against, rather than the address itself: after a change
-     * from outside the box, the address has been asked to change and has not yet, and comparing
-     * with it would write the *old* address back with the new term -- undoing a "clear all".
-     */
-    const settledSearch = useRef(urlView.search);
-
-    useEffect(() => {
-        const timer = setTimeout(() => setDebouncedSearch(search), 300);
-
-        return () => clearTimeout(timer);
-    }, [search]);
-
-    /**
-     * A search changed by navigation: the address is the truth, and the box follows it.
-     *
-     * Opening a saved view from the sidebar or the Views page is a plain link, and so is Back --
-     * neither goes through `applyView`. Without this the old term stayed in the box and in the
-     * grid's request, so a view opened on top of a search showed its own filters *and* the
-     * search, and the next change wrote the search back into the address.
-     */
-    useEffect(() => {
-        if (urlView.search !== settledSearch.current) {
-            settledSearch.current = urlView.search;
-            setSearch(urlView.search);
-            setDebouncedSearch(urlView.search);
-        }
-    }, [urlView.search]);
-
-    const view: LibraryView = { ...urlView, search: debouncedSearch };
+    // The address is the whole of the view, the header search's words included.
+    const view = parseView(new URLSearchParams(searchParams.toString()));
     // Shared with the panel and the chips, so this costs no request of its own.
     const tagNames = useTagNames(view);
     /**
@@ -278,7 +225,7 @@ export const LibraryCellar: React.FC = () => {
 
     /**
      * What the working row has room for, so it is one line at every width: Grid/Previews folds
-     * into View first, then the tabs into a menu. The search box takes up the slack between.
+     * into View first, then the tabs into a menu.
      */
     const roomy = useMediaQuery(ROOMY);
     const tabbed = useMediaQuery(TABBED);
@@ -319,14 +266,6 @@ export const LibraryCellar: React.FC = () => {
     const [outcome, setOutcome] = useState<string | null>(null);
 
     const applyView = (next: LibraryView) => {
-        // A search set by something other than typing: the box and the grid take it now, and
-        // the debounce has nothing left to do.
-        if (next.search !== settledSearch.current) {
-            settledSearch.current = next.search;
-            setSearch(next.search);
-            setDebouncedSearch(next.search);
-        }
-
         const params = viewToParams(next);
 
         router.replace(params.toString() ? `/?${params.toString()}` : "/", { scroll: false });
@@ -369,18 +308,6 @@ export const LibraryCellar: React.FC = () => {
         }, FILTER_SETTLE_MS);
     };
     const panelView = pendingFilter ?? view;
-
-    useEffect(() => {
-        if (debouncedSearch !== settledSearch.current) {
-            // Settled first, so `applyView` does not treat this as a change from outside and
-            // write the debounced term back into a box somebody is still typing in.
-            settledSearch.current = debouncedSearch;
-            applyFilter({ ...urlView, search: debouncedSearch });
-        }
-        // applyView closes over the current URL; re-running on every parameter change would
-        // fight the user's typing.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [debouncedSearch]);
 
     /**
      * One serialization of the filter, shared by the page, the count and the facet panel.
@@ -711,7 +638,7 @@ export const LibraryCellar: React.FC = () => {
 
     // Clips and stills have a name, a date, a run time and stars, and nothing else to sort by
     // (§14e "What a kind is").
-    const orders = sortOptions(Boolean(debouncedSearch), looking).filter(
+    const orders = sortOptions(Boolean(view.search), looking).filter(
         (option) => !libraryTab || LIBRARY_SORTS.includes(option.value)
     );
     const shownDirection = overridden ? naturalDirection(overridden) : effectiveDirection(view);
@@ -766,18 +693,6 @@ export const LibraryCellar: React.FC = () => {
                 </Text>
             )}
         </Stack>
-    );
-
-    const searchBox = (
-        <SearchInput
-            // The header's box searches the library; this one, what is in front of you.
-            placeholder={wide ? `Search these ${SEARCHED[view.kind]}` : "Search"}
-            aria-label={`Search these ${SEARCHED[view.kind]}`}
-            value={search}
-            onChange={setSearch}
-            className={classes.search}
-            styles={touch ? { input: { height: TOUCH_HEIGHT } } : undefined}
-        />
     );
 
     /**
@@ -921,7 +836,6 @@ export const LibraryCellar: React.FC = () => {
                     ) : (
                         <KindMenu view={view} onChange={changeKind} />
                     )}
-                    {searchBox}
                     <OrderMenu
                         sort={shownSort}
                         label={SORT_LABELS[shownSort]}
@@ -948,7 +862,6 @@ export const LibraryCellar: React.FC = () => {
                     <KindTabs view={view} onChange={changeKind} touch />
 
                     <Group gap="xs" wrap="nowrap">
-                        {searchBox}
                         {filtersButton}
                         {viewMenu}
                         {play}
@@ -1105,8 +1018,8 @@ export const LibraryCellar: React.FC = () => {
                                 stats={stats}
                                 filtered={filtered}
                                 asked={asked}
+                                wider={<SearchWider view={view} />}
                                 onClearFilters={() => {
-                                    setSearch("");
                                     // The library you are in, the way you are looking at it and
                                     // the order it is in are not filters, so clearing the filters
                                     // must not change any of them. `clearFilters` is the single

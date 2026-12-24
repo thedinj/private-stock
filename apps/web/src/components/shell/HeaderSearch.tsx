@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
     ActionIcon,
     CloseButton,
     Combobox,
     Group,
     Kbd,
-    Menu,
     Stack,
     Text,
     TextInput,
@@ -16,58 +15,42 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 
-import type { Tag, TagSearchResponse } from "@private-stock/core";
+import type { Tag } from "@private-stock/core";
 
-import {
-    CloseGlyph,
-    KeywordGlyph,
-    LookGlyph,
-    PerformerGlyph,
-    SearchGlyph,
-    SourceGlyph,
-    type GlyphProps,
-} from "@/components/media/Glyph";
-import tagClasses from "@/components/tags/TagNameInput.module.scss";
-import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
-import {
-    SEARCH_TYPE_INFO,
-    SEARCH_TYPES,
-    searchHref,
-    useSearchType,
-    type SearchType,
-} from "@/lib/headerSearch";
+import { CloseGlyph, SearchGlyph } from "@/components/media/Glyph";
+import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
+import { facetLabelPlural } from "@/lib/facetLabels";
+import { libraryViewAt, searchHref, searchScope, widerSearchHref } from "@/lib/headerSearch";
 import { matchesName } from "@/lib/matchesName";
 import { isTypingTarget } from "@/lib/typingTarget";
-import { roomRuns } from "@/lib/activeDomain";
 
 import { useDestinations } from "./appSections";
 import classes from "./HeaderSearch.module.scss";
 
 /**
- * The header search (§14 "The header search").
+ * The header search (§14 "The header search"): the app's one search box.
  *
- * One box on every page. The icon at its left is the kind of question -- library, performer,
- * source, keyword, look -- and the kind last asked is remembered on the device. Enter sends the
- * words to that kind's own page; for the tag kinds, the names that match are offered while typing,
- * and picking one goes straight to it.
+ * Typing offers what goes by that name -- performers, sources, keywords, pages, views, playlists
+ * -- and picking one goes there. **Enter searches the items**: the view on screen in the library,
+ * the whole library from anywhere else, and the box says which.
  *
- * Under those, whatever the kind, come the pages, views and playlists whose names match, so the
- * box also goes anywhere: `/`, "pe", down, Enter. Enter on the words themselves still searches.
+ * In the library the box holds the search in force, read from the address. What is typed is a
+ * draft beside it until Enter, so nothing on the page moves while somebody edits, and leaving the
+ * box puts the search in force back.
  *
  * On a phone it is an icon that opens the box over the whole header, because the header has no
  * width to spare for a field that is used now and then.
  */
 
-const TYPE_GLYPH: Record<SearchType, React.FC<GlyphProps>> = {
-    library: SearchGlyph,
-    performer: PerformerGlyph,
-    source: SourceGlyph,
-    keyword: KeywordGlyph,
-    look: LookGlyph,
-};
+/** Shown of each kind of name; a longer list ends in a row that opens the whole of it. */
+const NAME_LIMIT = 5;
 
-/** Enough to choose from; more is a reason to press Enter and see the whole list. */
-const SUGGESTION_LIMIT = 8;
+/** The kinds of name offered, and the page that lists each. */
+const NAME_KINDS = [
+    { kind: "performer", href: "/tags/performers" },
+    { kind: "source", href: "/tags/sources" },
+    { kind: "tag", href: "/tags/keywords" },
+];
 
 /** Places are few and named, so past this the name wants another letter. */
 const PLACE_LIMIT = 6;
@@ -95,9 +78,9 @@ interface HeaderSearchProps {
 
 export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
     const router = useRouter();
+    const pathname = usePathname();
+    const params = useSearchParams();
     const destinations = useDestinations();
-    const [type, setType] = useSearchType();
-    const [text, setText] = useState("");
     const [focused, setFocused] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -106,99 +89,109 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
         onDropdownClose: () => combobox.resetSelectedOption(),
     });
 
-    const info = SEARCH_TYPE_INFO[type];
-    const TypeGlyph = TYPE_GLYPH[type];
+    /** The library view on screen, or null on any other page. */
+    const view = libraryViewAt(pathname, new URLSearchParams(params.toString()));
+    const address = `${pathname}?${params.toString()}`;
+
+    /** What is being typed, or null while the box only shows the search in force. */
+    const [draft, setDraft] = useState<string | null>(null);
+    /** Words just sent, shown until the address carries them, or the old ones flash back. */
+    const [sent, setSent] = useState<string | null>(null);
+    const text = draft ?? sent ?? view?.search ?? "";
+    const typed = (draft ?? "").trim();
+
+    useEffect(() => setSent(null), [address]);
 
     /**
-     * Names, for the kinds that have them. Nothing is asked until the box is in use and something
-     * is typed -- every page carries this box, and no page should pay for it unasked. Keywords
-     * search both systems, yours first, as the keywords page lists them.
+     * Names of every kind, in one request (`/api/tags/search`). Nothing is asked until the box is
+     * in use and something is typed: every page carries this box, and no page should pay for it
+     * unasked.
      */
-    const [debounced] = useDebouncedValue(text.trim(), TAG_SEARCH_DEBOUNCE_MS);
-    const suggest = info.suggest;
-    const first = useTagSearch(
-        suggest?.kind ?? "",
-        suggest?.scopes[0] ?? "public",
-        debounced,
-        focused && suggest !== null
-    );
-    const second = useTagSearch(
-        suggest?.kind ?? "",
-        suggest?.scopes[1] ?? "public",
-        debounced,
-        focused && suggest !== null && suggest.scopes.length > 1
-    );
+    const [debounced] = useDebouncedValue(typed, TAG_SEARCH_DEBOUNCE_MS);
+    const { data, isPlaceholderData } = useTagSearchAll(debounced, focused);
+
     /**
-     * Whether the list on screen belongs to this search.
-     *
-     * The tag search keeps its previous answer up while the next is asked for, so the list does
-     * not blank between keystrokes. That is right within one search and wrong across two: after
-     * finding "anna" among performers, switching to Source and typing showed Anna's names under
-     * Source until the new answer came. So a carried-over answer is shown only once this search
-     * has had a real one of its own -- for the words actually in the box -- and a finished search
-     * or a change of kind starts again from nothing.
+     * Whether the names on screen belong to this search. The previous answer stays up between
+     * keystrokes, which is right within one search and wrong across two: a finished search's names
+     * would show under the first letter of the next.
      */
     const [live, setLive] = useState(false);
-    const typed = text.trim();
-    const answered = [first, second].some((query) => query.data && !query.isPlaceholderData);
+    const answered = data !== undefined && !isPlaceholderData && debounced === typed;
 
     useEffect(() => {
         if (typed === "") setLive(false);
-        else if (answered && debounced === typed) setLive(true);
-    }, [answered, debounced, typed]);
+        else if (answered) setLive(true);
+    }, [answered, typed]);
 
     /**
-     * Close spellings only when nothing matched as typed in either system: a near miss among
-     * your keywords is not worth showing above an exact shared one.
+     * Close spellings only when nothing of any kind matched as typed. Keywords are two systems in
+     * one list, yours first, as their page has them.
      */
-    const answers = (suggest?.scopes.length === 1 ? [first] : [first, second])
-        .filter((query) => !query.isPlaceholderData || live)
-        .map((query) => query.data)
-        .filter(
-            (answer): answer is TagSearchResponse =>
-                answer !== undefined &&
-                answer.tags.length > 0 &&
-                // Belt and braces: never another kind's names, whatever the cache holds.
-                answer.tags.every((tag) => tag.kind === suggest?.kind)
-        );
-    const exact = answers.filter((answer) => !answer.near);
-    const near = exact.length === 0 && answers.length > 0;
-    const suggestions: Tag[] =
-        suggest === null || typed === ""
-            ? []
-            : (near ? answers : exact).flatMap((answer) => answer.tags).slice(0, SUGGESTION_LIMIT);
+    const answers = typed !== "" && (live || answered) ? (data?.groups ?? []) : [];
+    const near = !answers.some((group) => !group.near && group.tags.length > 0);
+    const names = NAME_KINDS.map(({ kind, href }) => {
+        const tags: Tag[] = answers
+            .filter((group) => group.kind === kind && Boolean(group.near) === near)
+            .sort((a, b) => Number(b.scope === "private") - Number(a.scope === "private"))
+            .flatMap((group) => group.tags);
+
+        return {
+            kind,
+            label: facetLabelPlural(kind),
+            tags: tags.slice(0, NAME_LIMIT),
+            all:
+                !near && tags.length > NAME_LIMIT
+                    ? `${href}?${new URLSearchParams({ q: typed }).toString()}`
+                    : null,
+        };
+    }).filter((group) => group.tags.length > 0);
 
     const places =
         typed === ""
             ? destinations.filter((place) => START_KEYS.includes(place.key))
             : destinations.filter((place) => matchesName(place.label, typed)).slice(0, PLACE_LIMIT);
 
-    const offered = suggestions.length + places.length;
+    const wider = widerSearchHref(view, text);
 
     useEffect(() => {
-        if (offered > 0 && focused) combobox.openDropdown();
+        // Open for as long as the box is in use: its last line says what Enter will search.
+        if (focused) combobox.openDropdown();
         else combobox.closeDropdown();
-        // `combobox` is a new object every render; what decides is the list and the focus.
+        // `combobox` is a new object every render; what decides is the focus.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [offered, focused]);
+    }, [focused]);
 
     const focusBox = () => {
         // After the expanding box has rendered, on a phone.
         window.requestAnimationFrame(() => inputRef.current?.focus());
     };
 
+    /** Leaves the box, with the search in force back in it. */
     const finish = () => {
-        setText("");
-        setLive(false);
+        setDraft(null);
         combobox.closeDropdown();
         inputRef.current?.blur();
         setExpanded(false);
     };
 
-    const go = (href: string) => {
-        router.push(href);
+    /** A search is a step of its own, so Back undoes it; asked again as it stands, it is not. */
+    const search = (href: string, words: string) => {
+        if (href !== `/?${params.toString()}` || pathname !== "/") {
+            setSent(words.trim());
+            router.push(href);
+        }
         finish();
     };
+
+    const submit = (words: string) => {
+        const href = searchHref(view, words);
+
+        if (href === null) finish();
+        else search(href, words);
+    };
+
+    /** A press that brings the focus selects the words, as the keyboard's way in does. */
+    const arriving = useRef(false);
 
     /**
      * `/` puts you in the box from anywhere (§14 "Hotkeys"), unless you are typing somewhere
@@ -221,66 +214,31 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
         return () => window.removeEventListener("keydown", onKey);
     }, []);
 
-    const typeMenu = (
-        <Menu position="bottom-start" withinPortal shadow="md">
-            <Menu.Target>
-                <ActionIcon
-                    variant="subtle"
-                    color="brass"
-                    className={classes.typeButton}
-                    aria-label={`Searching: ${info.label}. Change what to search`}
-                    title={`Searching: ${info.label}`}
-                >
-                    <TypeGlyph size={18} />
-                </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-                <Menu.Label>Search for</Menu.Label>
-                {SEARCH_TYPES.filter((option) => option !== "look" || roomRuns("embed")).map(
-                    (option) => {
-                        const OptionGlyph = TYPE_GLYPH[option];
-
-                        return (
-                            <Menu.Item
-                                key={option}
-                                leftSection={<OptionGlyph size={16} />}
-                                onClick={() => {
-                                    setType(option);
-                                    setLive(false);
-                                    focusBox();
-                                }}
-                                data-here={option === type || undefined}
-                                mih={40}
-                            >
-                                {SEARCH_TYPE_INFO[option].label}
-                            </Menu.Item>
-                        );
-                    }
-                )}
-            </Menu.Dropdown>
-        </Menu>
-    );
-
     const box = (
         <Combobox
             store={combobox}
             withinPortal
             position="bottom-start"
             // A place's value is its address; a tag's is its id.
-            onOptionSubmit={(value) =>
-                go(value.startsWith("/") ? value : `/tags/${encodeURIComponent(value)}`)
-            }
+            onOptionSubmit={(value) => {
+                if (value === wider) {
+                    search(value, text);
+                    return;
+                }
+                router.push(value.startsWith("/") ? value : `/tags/${encodeURIComponent(value)}`);
+                finish();
+            }}
         >
             <Combobox.Target>
                 <TextInput
                     ref={inputRef}
                     classNames={{ root: classes.box, input: classes.input }}
                     value={text}
-                    placeholder={info.placeholder}
-                    aria-label={info.placeholder}
-                    leftSection={typeMenu}
+                    placeholder={`Search ${searchScope(view)}`}
+                    aria-label={`Search ${searchScope(view)}`}
+                    leftSection={<SearchGlyph size={18} />}
                     leftSectionWidth={44}
-                    leftSectionPointerEvents="all"
+                    leftSectionPointerEvents="none"
                     rightSection={
                         compact ? (
                             <ActionIcon
@@ -293,11 +251,14 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                             </ActionIcon>
                         ) : text !== "" ? (
                             <CloseButton
-                                aria-label="Clear the search"
+                                aria-label={view?.search ? "End the search" : "Clear the box"}
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => {
-                                    setText("");
-                                    combobox.closeDropdown();
+                                    if (view?.search) {
+                                        submit("");
+                                        return;
+                                    }
+                                    setDraft("");
                                     inputRef.current?.focus();
                                 }}
                             />
@@ -310,82 +271,116 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                     autoComplete="off"
                     spellCheck={false}
                     onChange={(event) => {
-                        setText(event.currentTarget.value);
+                        setDraft(event.currentTarget.value);
                         combobox.resetSelectedOption();
                     }}
-                    onFocus={() => setFocused(true)}
-                    onBlur={(event) => {
-                        setFocused(false);
-                        // A phone's box folds away when left empty, so the header comes back --
-                        // but not for a tap on its own kind picker or close button.
-                        const next = event.relatedTarget;
-                        const inside = next instanceof Node && overlayRef.current?.contains(next);
+                    onFocus={(event) => {
+                        setFocused(true);
+                        event.currentTarget.select();
+                    }}
+                    onMouseDown={(event) => {
+                        arriving.current = document.activeElement !== event.currentTarget;
+                    }}
+                    onClick={(event) => {
+                        const { selectionStart, selectionEnd } = event.currentTarget;
 
-                        if (compact && text.trim() === "" && !inside) setExpanded(false);
+                        // The press put a caret where it landed; a drag chose its own words.
+                        if (arriving.current && selectionStart === selectionEnd) {
+                            event.currentTarget.select();
+                        }
+                        arriving.current = false;
+                    }}
+                    onBlur={(event) => {
+                        // Another window took the focus and will give it back: still typing.
+                        if (document.activeElement === event.currentTarget) return;
+
+                        setFocused(false);
+
+                        // Not for a tap on the box's own close button, which does this itself.
+                        const next = event.relatedTarget;
+
+                        if (next instanceof Node && overlayRef.current?.contains(next)) return;
+
+                        setDraft(null);
+                        setExpanded(false);
                     }}
                     onKeyDown={(event) => {
-                        if (event.key === "Escape" && (!combobox.dropdownOpened || typed === "")) {
+                        if (event.key === "Escape") {
                             finish();
                             return;
                         }
                         if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-                        // A suggestion picked with the arrows is the combobox's to open.
+                        // A row picked with the arrows is the combobox's to open.
                         if (combobox.dropdownOpened && combobox.getSelectedOptionIndex() !== -1) {
                             return;
                         }
 
-                        const href = searchHref(type, text);
-
-                        if (href) {
-                            event.preventDefault();
-                            go(href);
-                        }
+                        event.preventDefault();
+                        submit(text);
                     }}
                 />
             </Combobox.Target>
 
             <Combobox.Dropdown className={classes.dropdown}>
                 <Combobox.Options>
-                    <Combobox.Group
-                        label={near ? "Close spellings" : undefined}
-                        hidden={suggestions.length === 0}
-                    >
-                        {suggestions.map((tag) => (
-                            <Combobox.Option key={tag.id} value={tag.id}>
-                                <Group gap="sm" wrap="nowrap" miw={0}>
-                                    {tag.picture?.smallUrl && (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={tag.picture.smallUrl}
-                                            alt=""
-                                            className={tagClasses.picture}
-                                            data-portrait={tag.kind === "performer" || undefined}
-                                            loading="lazy"
-                                            decoding="async"
-                                        />
-                                    )}
-                                    <Stack gap={0} miw={0} style={{ flex: 1 }}>
-                                        <Text size="sm" truncate>
-                                            {tag.name}
-                                        </Text>
-                                        {tag.aliases && tag.aliases.length > 0 && (
-                                            <Text size="xs" c="dimmed" truncate>
-                                                aka {tag.aliases.join(", ")}
+                    {wider !== null && (
+                        <Combobox.Option value={wider} className={classes.place}>
+                            <Text size="sm" truncate>
+                                Search “{text.trim()}” without these filters
+                            </Text>
+                        </Combobox.Option>
+                    )}
+                    {names.map((group) => (
+                        <Combobox.Group
+                            key={group.kind}
+                            label={near ? `${group.label}, spelled like it` : group.label}
+                        >
+                            {group.tags.map((tag) => (
+                                <Combobox.Option key={tag.id} value={tag.id}>
+                                    <Group gap="sm" wrap="nowrap" miw={0}>
+                                        {tag.picture?.smallUrl && (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={tag.picture.smallUrl}
+                                                alt=""
+                                                className={classes.picture}
+                                                data-portrait={
+                                                    tag.kind === "performer" || undefined
+                                                }
+                                                loading="lazy"
+                                                decoding="async"
+                                            />
+                                        )}
+                                        <Stack gap={0} miw={0} style={{ flex: 1 }}>
+                                            <Text size="sm" truncate>
+                                                {tag.name}
+                                            </Text>
+                                            {tag.aliases && tag.aliases.length > 0 && (
+                                                <Text size="xs" c="dimmed" truncate>
+                                                    aka {tag.aliases.join(", ")}
+                                                </Text>
+                                            )}
+                                        </Stack>
+                                        {tag.private && (
+                                            <Text size="xs" c="dimmed" style={{ flex: "none" }}>
+                                                yours
                                             </Text>
                                         )}
-                                    </Stack>
-                                    {tag.private && (
                                         <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                                            yours
+                                            {(tag.mediaCount ?? 0).toLocaleString()}
                                         </Text>
-                                    )}
-                                    <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                                        {(tag.mediaCount ?? 0).toLocaleString()}
+                                    </Group>
+                                </Combobox.Option>
+                            ))}
+                            {group.all !== null && (
+                                <Combobox.Option value={group.all} className={classes.place}>
+                                    <Text size="sm" c="dimmed" truncate>
+                                        All {group.label.toLowerCase()} matching “{typed}”
                                     </Text>
-                                </Group>
-                            </Combobox.Option>
-                        ))}
-                    </Combobox.Group>
+                                </Combobox.Option>
+                            )}
+                        </Combobox.Group>
+                    ))}
                     {places.length > 0 && (
                         <Combobox.Group label="Go to">
                             {places.map((place) => (
@@ -412,11 +407,13 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                         </Combobox.Group>
                     )}
                 </Combobox.Options>
-                {typed !== "" && (
-                    <Combobox.Footer>
+                {(text.trim() !== "" || view?.search) && (
+                    <Combobox.Footer className={classes.footer}>
                         <Text size="xs" c="dimmed">
                             <Kbd size="xs">Enter</Kbd>{" "}
-                            {suggest ? "lists every match" : "searches the library"}
+                            {text.trim() === ""
+                                ? "ends the search"
+                                : `searches ${searchScope(view)}`}
                         </Text>
                     </Combobox.Footer>
                 )}

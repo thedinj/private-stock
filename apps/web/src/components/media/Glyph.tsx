@@ -424,11 +424,6 @@ export const SomebodyGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
-/**
- * The header search's five kinds of question (§14 "The header search"). The kind picked is shown
- * by its icon alone, so each has to read at 16px without a label beside it.
- */
-
 /** The library itself, searched by its text: a magnifier, the plain search every box has. */
 export const SearchGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
@@ -467,17 +462,6 @@ export const KeywordGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
         <path d="M3.5 12V4.8a1.3 1.3 0 0 1 1.3-1.3H12l8.3 8.3a1.3 1.3 0 0 1 0 1.8l-7.2 7.2a1.3 1.3 0 0 1-1.8 0z" />
         <circle cx="8.2" cy="8.2" r="1.4" />
-    </Glyph>
-);
-
-/**
- * A look (§5e): an eye -- what it looks like, asked in words. Not `LookAlikeGlyph`, which is
- * "more like this frame" and starts from a picture rather than from words.
- */
-export const LookGlyph: React.FC<GlyphProps> = ({ size }) => (
-    <Glyph size={size}>
-        <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" />
-        <circle cx="12" cy="12" r="2.8" />
     </Glyph>
 );
 

@@ -1909,12 +1909,8 @@ items, ordered by how much they look like it. Faces keep the same shape when the
 confirmed performer is a facet filter as now, and a "same person as this frame" lens, if one is
 ever wanted, is a second option of the Look section rather than a new place.
 
-**The header search asks for a look too, by name** (2026-10-10). The library's own box stays
-modeless, as above. The box in the header (§14 "The header search") carries a visible kind, and
-"Look" is one of them: it opens a clean library with the words as `lookText`, exactly what the
-panel's "Looks like…" field would have written. What made a switch on the library box wrong was
-one box quietly meaning two things; the header box shows its kind as an icon and says it in its
-placeholder, so it means one thing at a time and says which.
+**The header search does not ask for a look** (since 2026-12-24; from 2026-10-10 it did, as one of
+its kinds). It has no kinds now (§14 "The header search"), and the panel is the one place for it.
 
 In this mode a tile shows **the frame that matched, with its time**, not the cover: the match is
 the evidence, and the cover of a twenty-minute video rarely shows the glasses. Opening a tile
@@ -10212,53 +10208,43 @@ leaves and would pull the page up under the finger scrolling it.
 
 ### The header search
 
-**One box in the header, on every page** (2026-10-10), for starting a question from wherever you
-are. It asks one of five kinds, chosen from the icon at its left: **Library** (a magnifier --
-the library's text, §5c), **Performer** (head and shoulders), **Source** (a clapperboard),
-**Keyword** (a luggage tag) and **Look** (an eye -- §5e; not the overlapping frames of "More like
-this", which starts from a picture rather than words). The glyphs are `Glyph.tsx`'s, drawn at
-16-18px with no label, so each has to read on its own.
+**The app's one search of the library, in the header of every page** (one box since 2026-12-24).
+Type to jump to a name; press Enter to search the items. The box says which items.
 
-- **Enter goes to a page that already existed.** Every kind had one that takes the words in its
-  address, so the box is mostly a router (`searchHref`): Library to `/?view=grid&search=`, Look to
-  `/?view=grid&lookText=`, and the three tag kinds to their browse pages with `?q=`. Library and
-  Look land on a **clean** library -- a new question, not a refinement of the view that was open.
-  Already on the page it sends you to, it replaces that page's search; there is nothing to merge.
-- **The library keeps its own box.** The two are different jobs: the header starts a search, the
-  working row's box refines the one in front of you, keeping its filters. Removing the second
-  would have made "search inside this view" a filter-panel errand.
-- **The kind is remembered, on the device** (`ps:headerSearchType`), like the playback
-  preferences. The risk of a remembered mode is yesterday's Look quietly changing what "jane"
-  means today, so the kind is never hidden: its icon is in the box and the placeholder names it
-  ("Find a performer", "Looks like…").
-- **Names are suggested for the kinds that have them** -- Performer, Source, Keyword -- through
-  the same server matching and the same `tags.search` cache as every tag box (§5b "One rule for
-  names"), pictures at the tag boxes' size, eight at most. Keywords ask both systems, yours first;
-  close spellings appear only when nothing matched as typed in either. Arrowing to a name and
-  pressing Enter, or clicking it, opens that tag's page; Enter on the text lists every match,
-  because "jan" may be three people. Library and Look suggest nothing: text and looks are not
-  names, and a guessed completion of free text would be a second, worse search.
-- **Nothing is asked until the box is in use.** Suggestions wait for focus and typing, debounced
-  as the tag boxes are; the library is searched once, on Enter, not per keystroke (§20 "Typing
-  paid for the tab nobody was reading").
-- **On a wide screen** it is a rounded well centred in the bar, 560px wide (640 from `75em`),
-  sunk into the surface with a hairline that warms to brass in use, and a `/` key cap at its end
-  while idle. **On a phone** it is a magnifier at the bar's end that opens the box over the whole
-  header -- wordmark and buttons covered rather than squeezed -- and folds away on close, Escape,
-  a search, or leaving it empty.
-- **It goes anywhere too** (2026-12-22). Whatever the kind, the pages, views and playlists whose
-  names match what is typed are listed under "Go to", all of them and not only the pinned; before
-  anything is typed it lists the main pages, which is a phone's menu on a page with no bar. A name
-  matches where each typed word begins one of its words. **Enter on the words still searches**; a
-  place takes an arrow or a click, so typing a search that happens to name a page does not leave.
+- **Typing offers names**: performers, sources and keywords (yours first), then the pages, views
+  and playlists. Picking one goes there. The tags come from one request, `GET /api/tags/search`,
+  asked only while the box is in use, debounced and cancelled as a tag box's is. Five of each kind;
+  a longer list ends in "All performers matching …", which opens that kind's page filtered. Close
+  spellings appear only when nothing of any kind matched. Before anything is typed it lists the
+  main pages, which is a phone's menu on a page with no bar. Pictures are 40px rather than a tag
+  box's size, or the first kind would push the others out of sight.
+- **Enter in the library narrows the view on screen**: the words replace the last ones, and the
+  tab, filters and order stay. **From any other page it asks the whole library**, opening on Videos
+  with best match first: newest first put a word glimpsed in a picture above the item with that
+  name. Videos rather than All because All has no "Tag everything matching"; the tabs keep the
+  words. The placeholder and the list's last line name the scope ("these photos", "the library").
+- **"Search without these filters"** is the list's first row when the view has filters, and is on an
+  empty grid (`SearchWider`). "Clear filters" is not a way to it, because it drops the words too.
+- **Only a deliberate act changes the search.** The search in force lives in the address and nowhere
+  else; the box shows it, and what is typed is a draft until Enter. Entering the box selects the
+  words, so typing replaces them. Enter on an empty box, the ×, or the chip's × ends the search.
+  Escape, clicking away and a phone's close button put the search in force back.
+- **Each search is a step in the history**, so Back undoes it. Filters still replace the address.
+- **On a wide screen** it is a rounded well centred in the bar, 560px wide (640 from `75em`), with a
+  `/` key cap at its end while idle. **On a phone** it is a magnifier that opens the box over the
+  whole header.
 - **`/` focuses it from anywhere** (§14 "Hotkeys"), unless you are typing (`isTypingTarget`) or a
   dialogue is open: the box is behind it, and focus would leave the dialogue for something you
-  cannot see. It was listed as a hotkey long before anything answered it.
+  cannot see.
+- **Pages that list names keep their own box** (tags, playlists, reels): it filters the list in front
+  of you, and says so.
 
-_Rejected: one modeless box with grouped suggestions_ ("Search library for…", "Look like…",
-performers, sources, keywords in one list). One tap fewer and no remembered mode, but Enter on
-the text could only ever mean the library, and the choice of kind would be made again on every
-search rather than once. What was added since keeps the kinds and lists only places beside them.
+_Replaced: a box with a remembered kind_ (Library, Performer, Source, Keyword, Look; 2026-10-10)
+_beside a second box in the library's row._ The kind was an icon nobody could tell was a choice,
+and the two boxes ran the same search with different rules: one kept the filters and ran as you
+typed, the other cleared them and waited for Enter. A modeless box had been rejected because Enter
+could then only mean the library; that is what makes it predictable. The cost is that the grid no
+longer narrows as you type, which also spares the NAS a grid, a count and the facets at each pause.
 
 ### Sort direction has a per-sort default
 
@@ -12363,9 +12349,10 @@ filter column in the two sections below**, which keep the reasoning that still h
 - **The library has no plate**, the one exception to House rule 1. Its name is in the header from
   the start (`PageName`), in the slot other pages' names rise into when their plate scrolls away.
   A saved view's name is also on the line under the row, beside its state and the × that closes it.
-- **One row, pinned**: Filters, the tabs, search, the order, Grid/Previews, View, Play, `⋯`. It
+- **One row, pinned**: Filters, the tabs, the order, Grid/Previews, View, Play, `⋯`. It
   never wraps on a wide screen. Under 90em Grid/Previews folds into View; under 80em the tabs
-  become a menu; the search box gives way first, and the order's words last. Measured down to 992px
+  become a menu; the order's words give way last. Search left it for the header on 2026-12-24
+  (§14 "The header search"). Measured down to 992px
   with the longest order on. A control added to it has to be measured again.
 - **View** (`ViewMenu`) holds the arrangement and the tile size, which are set now and then. A
   playlist keeps both in the open (`TileSizeControl`).
@@ -12377,7 +12364,7 @@ filter column in the two sections below**, which keep the reasoning that still h
   With nothing to say it is not there. "Loading…" and "Scanning…" left it, because they pushed the
   pictures down on every visit; the grid has its spinner and the header its Scanning badge.
 - **Select page** is in `⋯`, and in the selection bar once something is ticked.
-- **A phone** has two rows, the tabs and then search, Filters, View and Play. `⋯` joins the line of
+- **A phone** has two rows, the tabs and then Filters, View and Play. `⋯` joins the line of
   chips, since tagging what matches is only offered while there is a chip.
 
 ### The cellar's header
@@ -14660,7 +14647,8 @@ which is cheaper there. A grid page and its count read under one deferred transa
 **Typing paid for the tab nobody was reading.** The search box is debounced at 300 ms and someone
 typing a word slowly pauses that long after each letter; each pause asked for the grid, its count,
 the facets and the other kind's count. `KindTabs` asks for the inactive kind only once the filter
-has held still for a second.
+has held still for a second. (Since 2026-12-24 the library is searched on Enter alone, §14 "The
+header search".)
 
 **A read-only transaction in the web process held the write lock.** The `IMMEDIATE` default (§4)
 is right for writes and wrong for a read: `stageRepo.summary()` read for 10 s inside one and held

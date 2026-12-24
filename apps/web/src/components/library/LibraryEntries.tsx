@@ -36,6 +36,7 @@ import { ClipCard } from "@/components/media/ClipCard";
 import { FrameLightbox } from "@/components/media/FrameLightbox";
 import { CloseGlyph, PlusGlyph, ReelGlyph } from "@/components/media/Glyph";
 import { BulkTagDialog } from "@/components/library/BulkTagDialog";
+import { SearchWider } from "@/components/library/SearchWider";
 import { SelectionBar } from "@/components/library/SelectionBar";
 import { PageTurner, PastTheEnd } from "@/components/library/PageTurner";
 import { SheetPeek } from "@/components/library/SheetPeek";
@@ -326,6 +327,7 @@ export const LibraryEntries: React.FC<LibraryEntriesProps> = ({
                               ? "No stills match. Press s while a video plays to take one."
                               : "Nothing matches these filters."}
                     </Text>
+                    <SearchWider view={view} />
                 </Stack>
             ) : (
                 <TileGrid
