@@ -36,6 +36,7 @@ import { GlobeGlyph } from "@/components/media/Glyph";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useTagPeek } from "@/lib/api/tags";
 import { useWebSearches } from "@/lib/api/webSearches";
+import { isTypingTarget } from "@/lib/typingTarget";
 import { today } from "@/lib/useTagSeed";
 
 /**
@@ -95,8 +96,8 @@ const WebSearchPanel: React.FC<{ subject: Subject; onLeave: () => void }> = ({
     const [blocked, setBlocked] = useState(0);
     const panel = useRef<HTMLDivElement>(null);
 
-    // The digits need the focus in here, and a dialogue that opened before the tag had loaded has
-    // already given it to its own close button.
+    // For Enter, which opens the first: a dialogue that opened before the tag had loaded has
+    // already given the focus to its own close button.
     useEffect(() => {
         panel.current
             ?.querySelector<HTMLElement>("[data-autofocus]")
@@ -124,20 +125,44 @@ const WebSearchPanel: React.FC<{ subject: Subject; onLeave: () => void }> = ({
           };
     const offersAll = mouse && links.length > 1;
 
-    const onKeyDown = (event: React.KeyboardEvent): void => {
-        // The page behind has keys of its own: on an item's page, a digit is a rating.
-        if (event.key !== "Escape") event.stopPropagation();
-        if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    const pressDigit = (event: KeyboardEvent): void => {
+        if (!/^[0-9]$/.test(event.key) || isTypingTarget(event.target)) return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-        const link = /^[1-9]$/.test(event.key) ? links[Number(event.key) - 1] : undefined;
-        if (!link) return;
-
+        // Every digit, a site's or not: on the item's page behind, one is a rating.
+        event.stopPropagation();
         event.preventDefault();
-        window.open(link.url, "_blank", "noopener,noreferrer");
+
+        const link = links[Number(event.key) - 1];
+        if (link && !event.repeat) window.open(link.url, "_blank", "noopener,noreferrer");
     };
+    const onDigit = useRef(pressDigit);
+    onDigit.current = pressDigit;
+
+    /**
+     * The digits work while the panel is open, wherever the focus is. Coming back from a site with
+     * a press on the panel's edge puts it on the box around these rows, out of their hearing.
+     *
+     * On `document`, not `window`: the cellar's rack takes its PIN's digits on `window` and stops
+     * them there, and one of those must not open a site.
+     */
+    useEffect(() => {
+        const listener = (event: KeyboardEvent): void => onDigit.current(event);
+
+        document.addEventListener("keydown", listener, { capture: true });
+
+        return () => document.removeEventListener("keydown", listener, { capture: true });
+    }, []);
 
     return (
-        <Stack ref={panel} gap="xs" onKeyDown={onKeyDown}>
+        <Stack
+            ref={panel}
+            gap="xs"
+            // The page behind has keys of its own.
+            onKeyDown={(event) => {
+                if (event.key !== "Escape") event.stopPropagation();
+            }}
+        >
             {/* No digits: those are the search sites', and stay the same from tag to tag. Enter
                 opens the first. */}
             {own.length > 0 && (
