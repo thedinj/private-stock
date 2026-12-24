@@ -4,6 +4,7 @@ import {
     resolvePin,
     BULK_SELECTION_LIMIT,
     NotFoundError,
+    compareCollectionNames,
     ValidationError,
     type AddPlaylistItemsInput,
     type CollectionBookmark,
@@ -192,7 +193,7 @@ function* listPlaylistsReads(auth: AuthContext): ReadPlan<Playlist[]> {
                     Number(right.editable) - Number(left.editable) ||
                     Number(right.pinned) - Number(left.pinned) ||
                     left.position - right.position ||
-                    left.name.localeCompare(right.name)
+                    compareCollectionNames(left.name, right.name)
             )
     );
 }

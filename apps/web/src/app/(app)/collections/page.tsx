@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, SegmentedControl, Stack, Switch, Text, Title } from "@mantine/core";
 
+import { compareCollectionNames } from "@private-stock/core";
 import { NameDialog } from "@/components/collections/NameDialog";
 import {
     BROWSE_TOUCH_HEIGHT,
@@ -92,7 +93,7 @@ const ordered = <T extends { name: string; updatedAt: string }>(
     [...rows].sort((left, right) =>
         sort === "updated"
             ? right.updatedAt.localeCompare(left.updatedAt)
-            : left.name.localeCompare(right.name)
+            : compareCollectionNames(left.name, right.name)
     );
 
 const CollectionsPage: React.FC = () => {

@@ -3,6 +3,7 @@ import {
     resolvePin,
     ConflictError,
     NotFoundError,
+    compareCollectionNames,
     ValidationError,
     entryOrder,
     isViewerRelative,
@@ -256,7 +257,7 @@ export const listSavedFilters = (auth: AuthContext): SavedFilter[] => {
                     Number(right.editable) - Number(left.editable) ||
                     Number(right.pinned) - Number(left.pinned) ||
                     left.position - right.position ||
-                    left.name.localeCompare(right.name)
+                    compareCollectionNames(left.name, right.name)
             )
     );
 };

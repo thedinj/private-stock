@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 
+import { compareCollectionNames } from "@private-stock/core";
 import {
     ClipGlyph,
     ClockGlyph,
@@ -166,7 +167,7 @@ export const useAppSections = (): AppSection[] => {
                 Glyph: ListGlyph,
                 group: "pinned",
             })),
-    ].sort((left, right) => left.label.localeCompare(right.label));
+    ].sort((left, right) => compareCollectionNames(left.label, right.label));
 
     const page = (
         key: string,

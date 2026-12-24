@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolvePin, type CollectionPinInputs } from "./collections.js";
+import { compareCollectionNames, resolvePin, type CollectionPinInputs } from "./collections.js";
 
 /**
  * Where a collection sits for one viewer (§14b).
@@ -128,5 +128,33 @@ describe("what the viewer decided", () => {
         expect(resolvePin(inputs({ shared: true, ownerPinned: true, viewer: null })).pinned).toBe(
             true
         );
+    });
+});
+
+describe("compareCollectionNames", () => {
+    const sorted = (...names: string[]) => [...names].sort(compareCollectionNames);
+
+    it("sorts by the letters, not the emoji or spaces around them", () => {
+        expect(sorted("🌞 Zebra", "Middle", "  Beach", "❤️ Apple", "👩🏽‍🚀Crew", "🇫🇷 Dijon")).toEqual([
+            "❤️ Apple",
+            "  Beach",
+            "👩🏽‍🚀Crew",
+            "🇫🇷 Dijon",
+            "Middle",
+            "🌞 Zebra",
+        ]);
+    });
+
+    it("ignores spaces inside a name", () => {
+        expect(sorted("Sun set", "Sunrise", "Sunday")).toEqual(["Sunday", "Sunrise", "Sun set"]);
+    });
+
+    it("keeps digits, which Unicode also counts as emoji", () => {
+        expect(sorted("8K", "4K", "🎬 6K")).toEqual(["4K", "🎬 6K", "8K"]);
+    });
+
+    it("still orders names that are the same without them", () => {
+        expect(compareCollectionNames("🌞", "🌧️")).not.toBe(0);
+        expect(compareCollectionNames("Beach", "Beach")).toBe(0);
     });
 });

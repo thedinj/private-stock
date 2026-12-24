@@ -14,6 +14,21 @@
 export type CollectionKind = "filter" | "playlist";
 
 /**
+ * Emoji, the invisible characters that join and colour them, and whitespace. Not
+ * `\p{Emoji}`, which counts the digits: "4K" has to keep its 4.
+ */
+const UNSORTED =
+    /[\u{FE0E}\u{FE0F}\u{20E3}\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u{E0020}-\u{E007F}\s\u{200D}]/gu;
+
+/**
+ * Alphabetical order for views and playlists: by the letters, ignoring emoji and spaces, so
+ * "🌞 Beach" sits under B. Names that differ only in those fall back to the names as written.
+ */
+export const compareCollectionNames = (left: string, right: string): number =>
+    left.replace(UNSORTED, "").localeCompare(right.replace(UNSORTED, "")) ||
+    left.localeCompare(right);
+
+/**
  * Who may share a collection with the household.
  *
  * **Administrators only.** Sharing is the curation gesture: a shared collection is one the

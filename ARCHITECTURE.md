@@ -8731,7 +8731,9 @@ express that.
 - That order is **alphabetical**, which is the only order a reader can predict across two
   sequences. Each kind's `position` counts from zero independently, so merging on position would
   interleave two arbitrary sequences and present the result as an arrangement. Cross-kind
-  ordering is what the reordering UI below would have to supply.
+  ordering is what the reordering UI below would have to supply. Emoji and spaces are ignored
+  (`compareCollectionNames`), here and wherever views and playlists are listed by name, so
+  "🌞 Beach" sits under B.
 - **The index is labelled by what is in it: "Views & playlists".** It was labelled
   "Collections", which is our word for the pair and not one anybody looking for a saved view
   would guess, so an unpinned one was reachable and still not found. The sidebar entry, the
