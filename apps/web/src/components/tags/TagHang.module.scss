@@ -63,27 +63,35 @@
 /*
  * What opens a frame: a hover where there is one (a phone keeps :hover stuck on whatever it last
  * touched, with no way to move off it), keyboard focus (a tapped heart also takes focus), or a
- * long press (`data-lifted`).
+ * long press (`data-lifted`). A menu opened from the frame holds it open: the pointer leaves the
+ * frame to reach the menu, and a frame that closed then would move the heart and slide the menu
+ * under the click.
  */
 @media (hover: hover) {
+    .frame:has([aria-expanded="true"]),
     .frame:hover {
         border-color: rgba(var(--ps-accent-rgb), 0.5);
         transform: translateY(-2px);
     }
 
+    .frame:has([aria-expanded="true"]) .picture img,
     .frame:hover .picture img {
         transform: scale(1.03);
     }
 
+    .frame:has([aria-expanded="true"]) .scrim,
     .frame:hover .scrim {
         background: var(--hang-scrim-open);
     }
 
+    .frame:has([aria-expanded="true"]) .menu,
     .frame:hover .menu,
+    .frame:has([aria-expanded="true"]) .reveal,
     .frame:hover .reveal {
         opacity: 1;
     }
 
+    .frame:has([aria-expanded="true"]) .reveal,
     .frame:hover .reveal {
         grid-template-rows: 1fr;
     }

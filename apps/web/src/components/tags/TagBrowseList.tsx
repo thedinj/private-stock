@@ -43,8 +43,8 @@ interface TagBrowseListProps {
     filtered: boolean;
     /** What is asked is one the grid can show without a limit: favourites, or keywords. */
     unlimited: boolean;
-    /** Favourites is all that is asked. */
-    onlyFavorites: boolean;
+    /** Favourites, or honors, is all that is asked. */
+    onlyMark: "favorite" | "honored" | null;
     /** The library holding everything these tags are on. */
     gridHref: (tagIds: string[]) => string;
     /** A heading over the list, for a page that shows two systems one after the other. */
@@ -61,7 +61,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     onDone,
     filtered,
     unlimited,
-    onlyFavorites,
+    onlyMark,
     gridHref,
     heading,
     empty,
@@ -159,9 +159,11 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                         ? empty
                         : search && !filtered
                           ? "Nothing by that name."
-                          : onlyFavorites
-                            ? "No favourites here yet. Tap ♡ beside a name to add one."
-                            : "Nothing here matches these filters."}
+                          : onlyMark === "favorite"
+                            ? "No favourites here yet. Tap the heart beside a name to add one."
+                            : onlyMark === "honored"
+                              ? "No honours bestowed yet. Tap a favourite's heart to bestow them."
+                              : "Nothing here matches these filters."}
                 </Text>
             ) : view === "hang" ? (
                 <Box {...settled} data-under-filters>

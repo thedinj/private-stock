@@ -176,17 +176,17 @@ export const RatingControl: React.FC<RatingControlProps> = ({
                 Pulled back over the fifth glass, which is where the praise came from. */}
             {starBurst !== null && (
                 <Box component="span" className={classes.starAnchor}>
-                    <Burst key={starBurst} glyph="★" reach="2.75rem" />
+                    <Burst key={starBurst} glyph="star" reach="2.75rem" />
                 </Box>
             )}
 
             <FavoriteToggle
                 favorite={favorite}
                 onToggle={() => onChange({ favorite: !favorite })}
-                burstKey={heartBurst}
+                burst={heartBurst === null ? null : { key: heartBurst, glyph: "heart" }}
                 shortcut
                 size={large ? TOUCH_TARGET : undefined}
-                glyphSize={large ? "xl" : undefined}
+                glyphSize={large ? 22 : undefined}
             />
         </Group>
     );

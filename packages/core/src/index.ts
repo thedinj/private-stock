@@ -6,6 +6,7 @@ export * from "./collections.js";
 export * from "./config.js";
 export * from "./domain.js";
 export * from "./errors.js";
+export * from "./honors.js";
 export * from "./network.js";
 export * from "./paths.js";
 export * from "./invitationCode.js";

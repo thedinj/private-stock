@@ -111,6 +111,8 @@ export const tagBrowseQuerySchema = z.object({
      * left out. `1`, the flag it was until 2026-12-21, still reads as `yes`.
      */
     favorite: markFilterSchema,
+    /** Those the viewer has honored, or everything but them (§6 "Honors"), the same way. */
+    honored: markFilterSchema,
     /** Only tags whose picture came this way. */
     picture: tagBrowsePictureSchema.optional(),
     /** By how sharp that picture is: any of those named. */
@@ -459,8 +461,36 @@ export const SHARP_OR_SMOOTH: FilterGroup = {
 export const tagProfileKind = (counts: Pick<TagProfile, "videoCount">): "video" | "image" =>
     counts.videoCount > 0 ? "video" : "image";
 
-/** The viewer's own marks on a tag (§6 "Favourite tags"). Not a ChangeLog edit: it is private. */
-export const userTagPatchSchema = z.object({
-    favorite: z.boolean(),
-});
+/**
+ * The viewer's own marks on a tag (§6 "Favourite tags", "Honors"). Not a ChangeLog edit: it is
+ * private. Honors imply the heart, so honoring something while taking its heart off is refused
+ * rather than guessed at.
+ */
+export const userTagPatchSchema = z
+    .object({
+        favorite: z.boolean().optional(),
+        honored: z.boolean().optional(),
+    })
+    .refine((patch) => patch.favorite !== undefined || patch.honored !== undefined, {
+        message: "Nothing to change",
+    })
+    .refine((patch) => !(patch.honored === true && patch.favorite === false), {
+        message: "Honours keep the heart",
+    });
 export type UserTagPatch = z.infer<typeof userTagPatchSchema>;
+
+/** A tag's marks as they stand after a change. */
+export const userTagMarksSchema = z.object({
+    favorite: z.boolean(),
+    honored: z.boolean(),
+});
+export type UserTagMarks = z.infer<typeof userTagMarksSchema>;
+
+/**
+ * Every tag the viewer has honored in one room. Its own small answer rather than a field on each
+ * row, card and chart that names a tag: there are about ten, and any heart can look itself up.
+ */
+export const honoredTagsResponseSchema = z.object({
+    tags: z.array(z.object({ tagId: z.string(), kind: z.string() })),
+});
+export type HonoredTagsResponse = z.infer<typeof honoredTagsResponseSchema>;

@@ -621,3 +621,48 @@ export const ShuffleGlyph: React.FC<GlyphProps> = ({ size }) => (
         <path d="M3.5 7H7c4 0 6 10 10 10h3.5M3.5 17H7c1.5 0 2.7-1.4 3.8-3.2M13.3 10.2C14.4 8.4 15.5 7 17 7h3.5M18 4.5 20.5 7 18 9.5M18 14.5l2.5 2.5-2.5 2.5" />
     </Glyph>
 );
+
+const HEART =
+    "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z";
+
+/** What a heart says: nothing yet, a favorite, or honors above it (§6 "Honors"). */
+export type HeartMark = "none" | "favorite" | "honored";
+
+/**
+ * The heart, everywhere one is drawn: an outline, filled for a favorite, crowned for honors.
+ *
+ * Drawn for the reason above the transport: the ♥ character is each font's own shape, and no font
+ * has the crowned one, so a list of both would have been two different hearts. The heart takes
+ * `currentColor`; the crown is gold in every room (`honorGold`), and all of it stays inside the
+ * box, since chips and badges clip.
+ */
+export const HeartGlyph: React.FC<GlyphProps & { mark?: HeartMark }> = ({
+    size = 20,
+    mark = "favorite",
+}) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable="false">
+        {mark === "none" ? (
+            <path
+                d={HEART}
+                transform="translate(1.2 1.2) scale(0.9)"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+            />
+        ) : mark === "favorite" ? (
+            <path d={HEART} fill="currentColor" />
+        ) : (
+            <g transform="translate(0.6 2.2) scale(0.95)">
+                <path d={HEART} transform="translate(2.4 5.3) scale(0.8)" fill="currentColor" />
+                <path
+                    d="M6 6 4.6-.4 8.9 2.4 12-1.8l3.1 4.2 4.3-2.8L18 6z"
+                    fill="var(--ps-honor-gold)"
+                    stroke="var(--ps-honor-gold)"
+                    strokeWidth="0.8"
+                    strokeLinejoin="round"
+                />
+            </g>
+        )}
+    </svg>
+);

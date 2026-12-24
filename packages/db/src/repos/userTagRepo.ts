@@ -10,7 +10,10 @@ import { db } from "../db.js";
  * Visibility is not decided here -- the service checks the tag is one the viewer can see.
  */
 
-/** Hearts a tag or takes the heart off; `favoritedAt` is when the heart that stands went on. */
+/**
+ * Hearts a tag or takes the heart off; `favoritedAt` is when the heart that stands went on.
+ * Honors go with the heart, since they imply it (§6 "Honors").
+ */
 // Booleans are 1 or NULL, never 0 — the partial index depends on it.
 export const setFavorite = (userId: string, tagId: string, favorite: boolean): void => {
     db.prepare(
@@ -23,9 +26,35 @@ export const setFavorite = (userId: string, tagId: string, favorite: boolean): v
                            ELSE coalesce("UserTag"."favoritedAt", excluded."favoritedAt")
                        END,
                        "favorite" = excluded."favorite",
+                       "honored" = iif(excluded."favorite" IS NULL, NULL, "UserTag"."honored"),
+                       "honoredAt" = iif(excluded."favorite" IS NULL, NULL, "UserTag"."honoredAt"),
                        "updatedAt" = CURRENT_TIMESTAMP`
     ).run({ userId, tagId, favorite: favorite ? 1 : null });
 };
+
+/** Honors a tag, hearting it too, or rescinds the honors and leaves the heart. */
+export const setHonored = (userId: string, tagId: string, honored: boolean): void => {
+    db.transaction(() => {
+        if (honored) setFavorite(userId, tagId, true);
+
+        db.prepare(
+            `UPDATE "UserTag"
+                SET "honored" = :honored,
+                    "honoredAt" = CASE WHEN :honored IS NOT NULL
+                                       THEN coalesce("honoredAt", CURRENT_TIMESTAMP) END,
+                    "updatedAt" = CURRENT_TIMESTAMP
+              WHERE "userId" = :userId AND "tagId" = :tagId`
+        ).run({ userId, tagId, honored: honored ? 1 : null });
+    })();
+};
+
+export const isHonored = (userId: string, tagId: string): boolean =>
+    db
+        .prepare(
+            `SELECT 1 FROM "UserTag"
+              WHERE "userId" = ? AND "tagId" = ? AND "honored" IS NOT NULL`
+        )
+        .get(userId, tagId) !== undefined;
 
 export const isFavorite = (userId: string, tagId: string): boolean =>
     db
@@ -104,5 +133,18 @@ export const favoriteTags = (domain: DomainKind, userId: string): PreferredTagRo
                     AND (t."ownerId" IS NULL OR t."ownerId" = :userId)
               WHERE ut."userId" = :userId AND ut."favorite" IS NOT NULL
               ORDER BY ut."favoritedAt", ut."tagId"`
+        )
+        .all({ domain, userId }) as PreferredTagRow[];
+
+/** The tags somebody has honored in one room, the earliest first (§6 "Honors"). */
+export const honoredTags = (domain: DomainKind, userId: string): PreferredTagRow[] =>
+    db
+        .prepare(
+            `SELECT ut."tagId", t."kind"
+               FROM "UserTag" ut INDEXED BY "idx_UserTag_honored"
+               JOIN "Tag" t ON t."id" = ut."tagId" AND t."domain" = :domain
+                    AND (t."ownerId" IS NULL OR t."ownerId" = :userId)
+              WHERE ut."userId" = :userId AND ut."honored" IS NOT NULL
+              ORDER BY ut."honoredAt", ut."tagId"`
         )
         .all({ domain, userId }) as PreferredTagRow[];

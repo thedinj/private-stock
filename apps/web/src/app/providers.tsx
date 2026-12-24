@@ -46,6 +46,7 @@ const cssVariablesResolver: CSSVariablesResolver = (mantineTheme) => ({
         "--ps-rack-brass": mantineTheme.other.rackBrass,
         "--ps-rack-brass-light": mantineTheme.other.rackBrassLight,
         "--ps-rack-brass-deep": mantineTheme.other.rackBrassDeep,
+        "--ps-honor-gold": mantineTheme.other.honorGold,
         "--ps-accent-rgb": mantineTheme.other.accentRgb,
         "--ps-edge-rgb": mantineTheme.other.edgeRgb,
         "--ps-scrim-rgb": mantineTheme.other.scrimRgb,

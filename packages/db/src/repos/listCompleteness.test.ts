@@ -86,6 +86,8 @@ const kindOf: Record<string, string> = {};
 const describedBy: Record<string, Set<string>> = {};
 /** Each account's favourite tag ids (§6 "Favourite tags"). */
 const favorites: Record<string, Set<string>> = {};
+/** Those they honored, all of them favorites (§6 "Honors"). */
+const honored: Record<string, Set<string>> = {};
 
 const id = (n: number): string => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 
@@ -243,11 +245,17 @@ beforeAll(() => {
 
     // Each account favours a different genre, and its own private keyword. The owner's private
     // favourite is one the viewer cannot see assignments of, so it must match nothing for them.
-    favorites[USER] = new Set([tags.noir as string, tags.mine as string]);
-    favorites[OWNER] = new Set([tags.drama as string, tags.theirs as string]);
+    favorites[USER] = new Set(["noir", "mine", "ada", "bea"].map((key) => tags[key] as string));
+    favorites[OWNER] = new Set(["drama", "theirs", "ada", "bea"].map((key) => tags[key] as string));
+
+    honored[USER] = new Set([tags.ada as string]);
+    honored[OWNER] = new Set([tags.bea as string]);
 
     for (const [userId, ids] of Object.entries(favorites)) {
         for (const tagId of ids) userTagRepo.setFavorite(userId, tagId, true);
+    }
+    for (const [userId, ids] of Object.entries(honored)) {
+        for (const tagId of ids) userTagRepo.setHonored(userId, tagId, true);
     }
 
     for (let n = 1; n <= ITEMS; n += 1) {
@@ -369,6 +377,10 @@ const ruleHolds = (rule: FilterRule, model: Model, rated: Overlay, favUser: stri
         case "favTags":
             return [...model.tags].some(
                 (tagId) => kindOf[tagId] === rule.kind && favorites[favUser]?.has(tagId)
+            );
+        case "honoredTags":
+            return [...model.tags].some(
+                (tagId) => kindOf[tagId] === rule.kind && honored[favUser]?.has(tagId)
             );
         case "untagged":
             return ![...model.tags].some((tagId) => kindOf[tagId] === rule.kind);
@@ -652,6 +664,19 @@ const FILTERS: [string, () => Filter][] = [
         () => ({
             watched: "no",
             groups: [{ match: "any", facet: "genre", rules: [{ t: "favTags", kind: "genre" }] }],
+        }),
+    ],
+    [
+        "any of my honored performers",
+        () => ({ groups: [{ match: "any", rules: [{ t: "honoredTags", kind: "performer" }] }] }),
+    ],
+    [
+        "a favorite performer, none of them honored",
+        () => ({
+            groups: [
+                { match: "any", rules: [{ t: "favTags", kind: "performer" }] },
+                { match: "none", rules: [{ t: "honoredTags", kind: "performer" }] },
+            ],
         }),
     ],
     [

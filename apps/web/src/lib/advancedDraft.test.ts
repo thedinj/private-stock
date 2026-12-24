@@ -60,6 +60,7 @@ describe("rows and rules", () => {
                 rules: [
                     { t: "tag", id: "son" },
                     { t: "favTags", kind: "performer" },
+                    { t: "honoredTags", kind: "performer" },
                     { t: "tag", id: "daughter" },
                     { t: "tag", id: "beach" },
                 ],
@@ -86,6 +87,7 @@ describe("rows and rules", () => {
         expect(draft[0]?.rows[0]?.facet).toEqual({
             none: false,
             favorites: true,
+            honored: true,
             tagIds: ["son", "daughter"],
         });
 

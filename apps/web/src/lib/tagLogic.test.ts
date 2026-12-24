@@ -510,3 +510,34 @@ describe("how many of a facet", () => {
         expect(parseView(viewToParams(counted)).groups).toEqual(counted.groups);
     });
 });
+
+describe("the Honors chip", () => {
+    const states = (from: LibraryView) => [
+        favoritesState(from, "performer"),
+        favoritesState(from, "performer", "honoredTags"),
+    ];
+
+    it("takes the place of the wider ♥, and gives it back", () => {
+        const hearts = setFavorites(view(), "performer", "with");
+        const honors = cycleFavorites(hearts, "performer", "honoredTags");
+
+        expect(states(honors)).toEqual(["off", "with"]);
+        expect(honors.groups[0]?.rules).toEqual([{ t: "honoredTags", kind: "performer" }]);
+        expect(states(setFavorites(honors, "performer", "with"))).toEqual(["with", "off"]);
+    });
+
+    it("keeps favorites without honors, and never honors without favorites", () => {
+        const others = setFavorites(
+            setFavorites(view(), "performer", "with"),
+            "performer",
+            "without",
+            "honoredTags"
+        );
+
+        expect(states(others)).toEqual(["with", "without"]);
+
+        const honors = setFavorites(view(), "performer", "with", "honoredTags");
+
+        expect(states(setFavorites(honors, "performer", "without"))).toEqual(["without", "off"]);
+    });
+});

@@ -8,14 +8,13 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import { isDescribedKind, tagProfileKind } from "@private-stock/core";
 
-import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { KeyTip } from "@/components/KeyTip";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PlayMenu } from "@/components/PlayMenu";
 import { GlobeGlyph, ListGlyph, PencilGlyph, PlusGlyph } from "@/components/media/Glyph";
 import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
-import { useTagFavorite, useTagProfile } from "@/lib/api/tags";
+import { useTagProfile } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { parseView, untaggedMentionsHref } from "@/lib/libraryQuery";
 import { usePlayFromTop } from "@/lib/playFromTop";
@@ -23,6 +22,7 @@ import { useRememberedHref } from "@/lib/rememberedPages";
 import { isTypingTarget } from "@/lib/typingTarget";
 import { useTagSeed } from "@/lib/useTagSeed";
 
+import { TagHeart } from "./TagHeart";
 import { CompanionsSection } from "./CompanionsSection";
 import { DescribedTagsSection } from "./DescribedTagsSection";
 import { TagClipsShelf } from "./TagClipsShelf";
@@ -69,7 +69,6 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const { hasScope } = useAuth();
     const { seed } = useTagSeed();
     const { data, error, isLoading, refetch } = useTagProfile(tagId, seed);
-    const heart = useTagFavorite(tagId, data?.favorite ?? false);
     const [editing, setEditing] = useState(false);
     const [choosingPicture, setChoosingPicture] = useState(false);
     const [searching, setSearching] = useState(false);
@@ -85,11 +84,10 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const playFromTop = usePlayFromTop();
     /** The scss's phone: the actions are equal buttons, each its glyph over its name. */
     const touch = useMediaQuery("(max-width: 48em)") ?? false;
-    const { toggle } = heart;
     const loaded = data !== undefined;
 
     /**
-     * h for heart, as on an item's page, e to edit and w for the web. An effect because a key
+     * e to edit and w for the web; the heart answers to its own h (`TagHeart`). An effect because a key
      * binding is a subscription to the window, not a fetch; it steps aside for typing -- the edit
      * panel is mostly text boxes -- and for a held key, which would otherwise flicker the mark.
      */
@@ -100,7 +98,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
 
         const listener = (event: KeyboardEvent) => {
             if (
-                !["h", "e", "w"].includes(event.key) ||
+                !["e", "w"].includes(event.key) ||
                 event.repeat ||
                 event.ctrlKey ||
                 event.metaKey ||
@@ -110,28 +108,22 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 return;
             }
 
-            if (event.key !== "h") {
-                // Not over a dialogue, which either would open on top of.
-                if (document.querySelector('[aria-modal="true"]')) return;
-                if (event.key === "w" && !searchable) return;
-
-                event.preventDefault();
-                if (event.key === "w") {
-                    setSearching(true);
-                } else {
-                    setEditing(true);
-                }
-                return;
-            }
+            // Not over a dialogue, which either would open on top of.
+            if (document.querySelector('[aria-modal="true"]')) return;
+            if (event.key === "w" && !searchable) return;
 
             event.preventDefault();
-            toggle();
+            if (event.key === "w") {
+                setSearching(true);
+            } else {
+                setEditing(true);
+            }
         };
 
         window.addEventListener("keydown", listener);
 
         return () => window.removeEventListener("keydown", listener);
-    }, [loaded, toggle, searchable]);
+    }, [loaded, searchable]);
 
     /**
      * Back to the list as it was left, not its plain address (§14b): the search, sort and
@@ -255,15 +247,16 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                                 >
                                     {tag.name}
                                 </h1>
-                                <FavoriteToggle
-                                    favorite={heart.favorite}
-                                    onToggle={toggle}
-                                    burstKey={heart.burstKey}
+                                <TagHeart
+                                    tagId={tag.id}
+                                    kind={tag.kind}
+                                    stored={data.favorite}
                                     shortcut
-                                    subject={tag.name}
+                                    name={tag.name}
                                     // A thumb's worth, and level with the name rather than lost
                                     // in it.
                                     size="xl"
+                                    glyphSize={26}
                                 />
                             </Group>
                             {(tag.aliases?.length ?? 0) > 0 && (

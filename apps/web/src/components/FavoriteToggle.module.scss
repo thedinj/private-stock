@@ -7,9 +7,17 @@
     display: inline-flex;
 }
 
+.glyph {
+    display: inline-flex;
+
+    // Named here because the button's own oxblood is its text shade, which is nearly white.
+    &[data-on] {
+        color: var(--mantine-color-oxblood-5);
+    }
+}
+
 /** The heart itself, on the click that made it one: two beats. */
 .beat {
-    display: inline-block;
     animation: beat 700ms ease-out both;
 }
 

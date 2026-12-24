@@ -4,7 +4,7 @@ import { userTagPatchSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { setTagFavorite } from "@/lib/services/tagService";
+import { setTagMarks } from "@/lib/services/tagService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         const { id } = await context.params;
         const body = userTagPatchSchema.parse(await request.json());
 
-        return NextResponse.json(setTagFavorite(id, body.favorite, auth));
+        return NextResponse.json(setTagMarks(id, body, auth));
     } catch (error) {
         return toErrorResponse(error, request);
     }

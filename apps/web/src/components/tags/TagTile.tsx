@@ -6,10 +6,10 @@ import { Box, Text } from "@mantine/core";
 
 import type { TagBrowseRow, TagBrowseSort, TagScope } from "@private-stock/core";
 
-import { useKeepTagPicture, useTagFavorite } from "@/lib/api/tags";
-import { FavoriteToggle } from "@/components/FavoriteToggle";
+import { useKeepTagPicture } from "@/lib/api/tags";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { TagHeart } from "./TagHeart";
 import { KeepStandInDialog } from "./KeepStandInDialog";
 import { KeywordFact } from "./KeywordFact";
 import { KindCounts } from "./KindCounts";
@@ -56,7 +56,6 @@ export const TagTile: React.FC<TagTileProps> = ({
 }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
-    const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
     const standIn = tag.picture ? null : (row.strip.find((item) => item.coverUrl) ?? null);
     const cover = tag.picture?.url ?? standIn?.coverUrl;
     const [keeping, setKeeping] = useState(false);
@@ -93,12 +92,12 @@ export const TagTile: React.FC<TagTileProps> = ({
                             {tag.name}
                         </Link>
                         <Box component="span" className={classes.heart}>
-                            <FavoriteToggle
-                                favorite={favorite}
-                                onToggle={toggle}
-                                burstKey={burstKey}
+                            <TagHeart
+                                tagId={tag.id}
+                                kind={tag.kind}
+                                stored={row.favorite}
                                 size="md"
-                                subject={tag.name}
+                                name={tag.name}
                             />
                         </Box>
                     </Box>

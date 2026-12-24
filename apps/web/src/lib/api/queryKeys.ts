@@ -234,6 +234,11 @@ export const queryKeys = {
          * `tags`, so every vocabulary change reaches them.
          */
         keywordsInUse: (kind: DescribedKind) => ["tags", "keywordsInUse", kind],
+        /**
+         * The tags this viewer has honored (§6 "Honors"), which every heart looks itself up in.
+         * Under `tags`, so a merge, a delete or a move to another facet reaches it.
+         */
+        honored: () => ["tags", "honored"],
         /** Every reachable list, for the edits to one item that move them. */
         keywordsReachableAll: () => ["tags", "keywordsReachable"],
         /** Those any of a kind has on them or on their items, for the Tags lists' filter (§6). */

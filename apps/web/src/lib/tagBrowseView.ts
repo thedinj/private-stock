@@ -27,7 +27,7 @@ import {
 
 import { facetLabelPlural } from "./facetLabels";
 import { describedGroups } from "./keywordPicks";
-import { DEFAULT_VIEW, favoriteTagsHref, viewToParams } from "./libraryQuery";
+import { DEFAULT_VIEW, markedTagsHref, viewToParams } from "./libraryQuery";
 import { directionField, enumField, textField, type Field, type ViewOf } from "./urlView";
 
 /**
@@ -91,6 +91,8 @@ export const tagBrowseFields = {
      * all of them to reach anybody else.
      */
     favorite: markField("favorite"),
+    /** Those they honored, the same three ways (§6 "Honors"). */
+    honored: markField("honored"),
     videos: enumField("videos", YES_NO, "any"),
     photos: enumField("photos", YES_NO, "any"),
     clips: enumField("clips", YES_NO, "any"),
@@ -261,6 +263,15 @@ export const activeTagFilters = (
                   clear: { favorite: "any" as const },
               },
           ]),
+    ...(view.honored === "any"
+        ? []
+        : [
+              {
+                  id: "honored",
+                  label: view.honored === "yes" ? "Honours" : "Without honours",
+                  clear: { honored: "any" as const },
+              },
+          ]),
     ...YES_NO_FILTERS.flatMap(({ key, yes, no }) =>
         view[key] === "any"
             ? []
@@ -292,9 +303,23 @@ export const activeTagFilters = (
     })),
 ];
 
+/**
+ * The one mark a list is asked by, when that is all it is asked: a question the library's own chip
+ * holds live and without a limit, whatever the number of tags. Null for anything else.
+ */
+export const onlyMark = (view: TagBrowseView): "favorite" | "honored" | null => {
+    const [only, ...others] = activeTagFilters(view);
+
+    if (others.length > 0 || view.search.trim()) return null;
+    if (only?.id === "honored" && view.honored === "yes") return "honored";
+
+    return only?.id === "favorite" && view.favorite === "yes" ? "favorite" : null;
+};
+
 /** No filters: the search, the order and the layout are not filters, and stay. */
 export const NO_TAG_FILTERS = {
     favorite: "any",
+    honored: "any",
     videos: "any",
     photos: "any",
     clips: "any",
@@ -375,18 +400,16 @@ export const itemsOf = (row: { videoCount: number; imageCount: number }) => ({
 /**
  * The library showing everything the listed tags are on, any of them (§14e).
  *
- * Favourites alone is the panel's own Favourites chip, which has no limit and keeps up with the
+ * Favourites alone, or honors, is the panel's own chip, which has no limit and keeps up with the
  * marks. Anything else names the tags, the first `TAG_GRID_LIMIT` in the list's order.
  *
  * Opens on the kind the list was narrowed to: the grid shows videos unless asked (§14e), which
  * for tags with none would be an empty page.
  */
 export const tagGridHref = (kind: string, view: TagBrowseView, tagIds: string[]): string => {
-    const filters = activeTagFilters(view);
+    const only = onlyMark(view);
 
-    if (view.favorite === "yes" && filters.length === 1 && !view.search.trim()) {
-        return favoriteTagsHref(kind);
-    }
+    if (only) return markedTagsHref(kind, only === "honored" ? "honoredTags" : "favTags");
 
     if (isDescribedKind(kind) && asksOwnKeywordsOnly(view)) {
         return `/?${viewToParams({

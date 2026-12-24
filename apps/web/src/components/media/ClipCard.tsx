@@ -8,7 +8,7 @@ import { Badge, Box, Card, Checkbox, Group, Text } from "@mantine/core";
 import type { Clip } from "@private-stock/core";
 
 import gridClasses from "@/components/library/TileGrid.module.scss";
-import { OpenGlyph } from "@/components/media/Glyph";
+import { HeartGlyph, OpenGlyph } from "@/components/media/Glyph";
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
 import tileClasses from "@/components/MediaTile.module.scss";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
@@ -202,7 +202,7 @@ export const ClipCard: React.FC<ClipCardProps> = ({
                             color="oxblood"
                             aria-label="Favourite"
                         >
-                            ♥
+                            <HeartGlyph size={10} />
                         </Badge>
                     )}
 

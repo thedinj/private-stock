@@ -46,7 +46,8 @@ import {
     type InsightsView,
 } from "@private-stock/core";
 
-import { FavoriteToggle } from "@/components/FavoriteToggle";
+import { TagHeart } from "@/components/tags/TagHeart";
+import { TagMark } from "@/components/tags/TagMark";
 import { AtAGlance } from "@/components/insights/InsightCharts";
 import {
     Card,
@@ -70,7 +71,6 @@ import {
     useInsights,
     useRefreshInsights,
 } from "@/lib/api/insights";
-import { useTagFavorite } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { untaggedMentionsHref } from "@/lib/libraryQuery";
@@ -340,24 +340,6 @@ const ITEM_ORDER: InsightItemListKind[] = [
 
 // --- Pieces -----------------------------------------------------------------------------------
 
-const Heart: React.FC<{ tagId: string; name: string; stored: boolean }> = ({
-    tagId,
-    name,
-    stored,
-}) => {
-    const { favorite, toggle, burstKey } = useTagFavorite(tagId, stored);
-
-    return (
-        <FavoriteToggle
-            favorite={favorite}
-            onToggle={toggle}
-            burstKey={burstKey}
-            size={36}
-            subject={name}
-        />
-    );
-};
-
 /**
  * A performer's round picture, with a small heart on its lower edge when the person favourites
  * them -- the performer as a whole, not anything about the list they are on. Read as the page
@@ -369,21 +351,17 @@ const Heart: React.FC<{ tagId: string; name: string; stored: boolean }> = ({
 const Face = forwardRef<
     HTMLSpanElement,
     React.HTMLAttributes<HTMLSpanElement> & {
+        tagId: string;
         src: string | null;
         favorite: boolean;
         side?: "left" | "right";
     }
->(({ src, favorite, side = "right", className, ...rest }, ref) => (
+>(({ tagId, src, favorite, side = "right", className, ...rest }, ref) => (
     <span ref={ref} className={`${classes.face} ${className ?? ""}`} {...rest}>
         <Avatar src={src} alt="" radius="xl" size={32} className={classes.faceAvatar} />
         {favorite && (
-            <span
-                className={classes.faceHeart}
-                data-side={side}
-                aria-label="A favourite"
-                role="img"
-            >
-                ♥
+            <span className={classes.faceHeart} data-side={side}>
+                <TagMark tagId={tagId} favorite={favorite} size={10} />
             </span>
         )}
     </span>
@@ -411,6 +389,7 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
         <Group gap="sm" wrap="nowrap" className={classes.row}>
             <TagPeek tagId={row.tagId}>
                 <Face
+                    tagId={row.tagId}
                     src={row.pictureUrl}
                     favorite={row.favorite && !HEART_SAYS_NOTHING.has(list)}
                 />
@@ -434,7 +413,13 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
                 {spec.figure(row)}
             </Text>
             {list === "ratedNotFavorite" && (
-                <Heart tagId={row.tagId} name={row.name} stored={row.favorite} />
+                <TagHeart
+                    tagId={row.tagId}
+                    kind="performer"
+                    name={row.name}
+                    stored={row.favorite}
+                    size={36}
+                />
             )}
             <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
@@ -509,10 +494,15 @@ const PairRow: React.FC<{ pair: InsightPairRow; figure: (pair: InsightPairRow) =
         {/* Overlapped, as one pair; each heart on the pair's outer edge, where nothing covers it. */}
         <span className={classes.pairFaces}>
             <TagPeek tagId={pair.a.tagId}>
-                <Face src={pair.a.pictureUrl} favorite={pair.a.favorite} side="left" />
+                <Face
+                    tagId={pair.a.tagId}
+                    src={pair.a.pictureUrl}
+                    favorite={pair.a.favorite}
+                    side="left"
+                />
             </TagPeek>
             <TagPeek tagId={pair.b.tagId}>
-                <Face src={pair.b.pictureUrl} favorite={pair.b.favorite} />
+                <Face tagId={pair.b.tagId} src={pair.b.pictureUrl} favorite={pair.b.favorite} />
             </TagPeek>
         </span>
         <Anchor
@@ -849,7 +839,11 @@ const PutAwayDialog: React.FC<{
                         )}
                         {group.rows.map((row) => (
                             <Group key={row.tagId} gap="sm" wrap="nowrap" className={classes.row}>
-                                <Face src={row.pictureUrl} favorite={row.favorite} />
+                                <Face
+                                    tagId={row.tagId}
+                                    src={row.pictureUrl}
+                                    favorite={row.favorite}
+                                />
                                 <Anchor
                                     component={Link}
                                     prefetch={false}

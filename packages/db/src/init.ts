@@ -1956,13 +1956,16 @@ export function initializeDatabase(db: Database): void {
         -- UserMedia: the shared Tag row holds nothing subjective. Named for the pair rather
         -- than the feature, so the next per-person thing about a tag has somewhere to go.
         -- "pickedAt" was the next: when they last filtered by it, so the library panel's chips
-        -- offer their recent picks first (§14e "Which chips a facet shows").
+        -- offer their recent picks first (§14e "Which chips a facet shows"). "honored" is the tier
+        -- above the heart, and implies it (§6 "Honors").
         CREATE TABLE IF NOT EXISTS "UserTag" (
             "userId" TEXT NOT NULL,
             "tagId" TEXT NOT NULL,
             "favorite" INTEGER CHECK("favorite" IS NULL OR "favorite" = 1),
             "favoritedAt" DATETIME,
             "pickedAt" DATETIME,
+            "honored" INTEGER CHECK("honored" IS NULL OR "honored" = 1),
+            "honoredAt" DATETIME,
             "updatedAt" DATETIME NOT NULL,
             PRIMARY KEY ("userId", "tagId"),
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE,
@@ -1971,6 +1974,8 @@ export function initializeDatabase(db: Database): void {
 
         CREATE INDEX IF NOT EXISTS "idx_UserTag_favorite"
             ON "UserTag" ("userId", "tagId") WHERE "favorite" IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS "idx_UserTag_honored"
+            ON "UserTag" ("userId", "tagId") WHERE "honored" IS NOT NULL;
         CREATE INDEX IF NOT EXISTS "idx_UserTag_picked"
             ON "UserTag" ("userId", "pickedAt") WHERE "pickedAt" IS NOT NULL;
         -- The cascade from Tag, and a merge repointing a tag's rows, look up by tag.

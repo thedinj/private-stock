@@ -279,7 +279,7 @@ bitrate, fps, capturedAt, addedAt, lastSeenAt`
 watchedAt, note`
 - **ReviewPass / ReviewMark** — a person's named pass in one room (`ownerId, domain, name`), and
   PK `(passId, mediaId)` with `reviewedAt`: what has been through it (§14d)
-- **UserTag** — PK `(userId, tagId)`: `favorite` (§6 "Favourite tags")
+- **UserTag** — PK `(userId, tagId)`: `favorite` (§6 "Favourite tags"), `honored` (§6 "Honors")
 - **Playlist / PlaylistItem** — `ownerId, name, visibility, sortMode`
 - **SavedFilter** — `userId, name, queryJson, pinned, position`
 - **HomeLayout** — `userId, rowsJson` (ordered shelves)
@@ -3975,6 +3975,40 @@ private state.
   back on publishing. A favourite keeps an emptied tag from being pruned, as an alias does. A
   favourite with nothing listable under it leaves the browse page (only tags that carry something
   are listed) but its own page still answers.
+
+### Honors
+
+**One tier above the heart, for the few that are the very best** (decided 2026-12-24). A favourite
+performer had come to mean "keep everything of theirs" — clearing out keeps what they are in
+(§10j) — so the hearts grew into a comprehensive set and stopped picking anybody out. The heart
+keeps that job; honors are for finding the top ten or so. The app says **Honours**, and always
+**bestow** and **rescind**.
+
+- **Performers only, for now.** `canHonor` in `packages/core/src/honors.ts` is the whole rule: the
+  service refuses any other kind and the pages offer it on none. `UserTag.honored` and `honoredAt`
+  are on every tag's marks, so another kind of tag is a word in that file. Items and clips keep
+  their marks in their own tables and would need the column there.
+- **Honors imply the heart.** Bestowing hearts; taking the heart off rescinds. So everything that
+  reads favourites goes on working and never has to ask about both.
+- **A filled heart opens a menu** on a performer — bestow or rescind, or remove the heart — where
+  an empty one is still a single click. `h` does the same on their page. The extra press to remove
+  is meant: that heart protects their videos. Every other kind's heart toggles as before.
+- **A hung frame stays open while a menu opened from it is up.** The pointer leaves the frame to
+  reach the menu, the frame closed, the heart moved and the menu followed it: a click on "Bestow
+  honours" landed on "Remove from favourites".
+- **A filter, both ways, and nothing more**: `?honored=yes|no` on the performers list, and an
+  `honoredTags` rule beside `favTags` in the library (§14e), live and viewer-relative as that is.
+  With either chip on, the other's redundant pairing goes: honors are all favourites, so "either"
+  is favourites and "honors but no favourites" is nobody. Favourites without honors is kept.
+- **Looked up, not carried.** `/api/tags/honored` is one short list every heart finds itself in
+  (`useHonoredTags`), rather than a field on each row, card, page and chart that names a tag.
+- **One drawn heart everywhere** (`HeartGlyph`): outline, filled, crowned. The ♥ character differs
+  by font and none has a crowned one. The crown is gold in every room (`honorGold`), not the
+  room's accent. Picked from thirteen over a gold rim, laurels, a medal and an ace of hearts.
+- **It follows the tag** as the heart does, through a merge or a publish, and ends when the tag is
+  moved to a kind that cannot be honored.
+- **Rejected**: levels of heart or a rating of performers (a second scale to agonise over beside
+  the stars); a cap; shelves on Home or the performers page, which promoted it more than wanted.
 
 ### A tag's shelves
 
@@ -12918,6 +12952,8 @@ works for everything else is one level of groups behind a door.
       the order they are drawn, shows "or" where its tick would be (`TriChip`'s `or`). The
       _Items with [all of these | any of these]_ control says the same, but it sits under every
       tag in the section and was easy never to see.
+- **Honors** (§6) are a chip beside the ♥, once one of the facet is honored: the same three states
+  and the same live rule, over the few.
 - **Favourites ♥.** Each facet section opens with a chip for any of the viewer's favourite tags
   of that facet, shown once they have one. It is a `favTags` rule, resolved when the query runs
   rather than frozen into ids, so a saved "my favourite performers, unwatched" keeps up as

@@ -94,6 +94,68 @@ describe("the mark", () => {
     });
 });
 
+describe("honors", () => {
+    it("bring the heart, leave it when rescinded, and go with it", () => {
+        const dad = tagged("performer", "Dad", null);
+
+        userTagRepo.setHonored(ADA, dad, true);
+        expect(userTagRepo.isFavorite(ADA, dad)).toBe(true);
+        expect(userTagRepo.isHonored(ADA, dad)).toBe(true);
+        expect(userTagRepo.isHonored(BEN, dad)).toBe(false);
+        expect(userTagRepo.honoredTags("cellar", ADA)).toEqual([{ tagId: dad, kind: "performer" }]);
+
+        userTagRepo.setHonored(ADA, dad, false);
+        expect(userTagRepo.isHonored(ADA, dad)).toBe(false);
+        expect(userTagRepo.isFavorite(ADA, dad)).toBe(true);
+
+        userTagRepo.setHonored(ADA, dad, true);
+        // A heart pressed again is not a loss of honors; taking it off is.
+        userTagRepo.setFavorite(ADA, dad, true);
+        expect(userTagRepo.isHonored(ADA, dad)).toBe(true);
+        userTagRepo.setFavorite(ADA, dad, false);
+        expect(userTagRepo.isHonored(ADA, dad)).toBe(false);
+    });
+
+    it("follow a merge, and end when the tag stops being a performer", () => {
+        const misspelt = tagged("performer", "Dadd", null);
+        const dad = tagged("performer", "Dad", null);
+
+        userTagRepo.setHonored(ADA, misspelt, true);
+        userTagRepo.setFavorite(ADA, dad, true);
+        tagRepo.mergeTags(misspelt, dad);
+        expect(userTagRepo.isHonored(ADA, dad)).toBe(true);
+
+        tagRepo.updateTag(dad, { kind: "source" });
+        expect(userTagRepo.isHonored(ADA, dad)).toBe(false);
+        expect(userTagRepo.isFavorite(ADA, dad)).toBe(true);
+    });
+
+    it("filter the performers both ways", () => {
+        const dad = tagged("performer", "Dad", null);
+        const mum = tagged("performer", "Mum", null);
+
+        userTagRepo.setHonored(ADA, dad, true);
+        userTagRepo.setFavorite(ADA, mum, true);
+
+        const honored = (answer: "yes" | "no") =>
+            tagRepo
+                .browseTags("cellar", null, {
+                    shuffle: rowidShuffleParams(1),
+                    kind: "performer",
+                    sort: "name",
+                    viewerId: ADA,
+                    rootIds: ["root"],
+                    honored: answer,
+                    limit: 30,
+                    offset: 0,
+                })
+                .rows.map((row) => row.name);
+
+        expect(honored("yes")).toEqual(["Dad"]);
+        expect(honored("no")).toEqual(["Mum"]);
+    });
+});
+
 describe("browsing", () => {
     it("marks each viewer's own favourites, and filters to them on request", () => {
         const dad = tagged("performer", "Dad", null);

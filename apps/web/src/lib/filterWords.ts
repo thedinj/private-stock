@@ -183,6 +183,8 @@ export const describeRule = (rule: FilterRule, names: FilterNames): string => {
             return names.tag(rule.id) ?? "an unavailable tag";
         case "favTags":
             return `my favourite ${facetLabelPlural(rule.kind).toLowerCase()}`;
+        case "honoredTags":
+            return `my honoured ${facetLabelPlural(rule.kind).toLowerCase()}`;
         case "untagged":
             return `no ${facetLabel(rule.kind).toLowerCase()} yet`;
         case "tagCount":
@@ -235,7 +237,7 @@ const negated = (rule: FilterRule, names: FilterNames): string => {
 
     if (rule.t === "described") return `without a ${describeRule(rule, names)}`;
 
-    const has = rule.t === "tag" || rule.t === "favTags";
+    const has = rule.t === "tag" || rule.t === "favTags" || rule.t === "honoredTags";
 
     return `${has ? "without" : "not"} ${describeRule(rule, names)}`;
 };

@@ -14,6 +14,7 @@ import {
 import type {
     DescribedKind,
     FacetKindsResponse,
+    HonoredTagsResponse,
     SetTagPictureInput,
     TagBrowseQuery,
     TagBrowseResponse,
@@ -32,8 +33,11 @@ import type {
     Tag,
     TagBatch,
     UpdateTagInput,
+    UserTagMarks,
+    UserTagPatch,
 } from "@private-stock/core";
 
+import type { HeartBurst } from "@/components/FavoriteToggle";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 
@@ -242,6 +246,7 @@ const filterParams = (filters: TagMapQuery): URLSearchParams => {
 
     if (filters.search) params.set("search", filters.search);
     if (filters.favorite) params.set("favorite", filters.favorite);
+    if (filters.honored) params.set("honored", filters.honored);
     if (filters.picture) params.set("picture", filters.picture);
     if (filters.sharpness?.length) params.set("sharpness", filters.sharpness.join(","));
     if (filters.videos) params.set("videos", filters.videos);
@@ -341,34 +346,55 @@ export const useTagCompanions = (tagId: string, seed: number, enabled: boolean) 
         staleTime: 10 * 60_000,
     });
 
+const NO_HONORS: ReadonlyMap<string, string> = new Map();
+
+/** Outside the component, so the map is built once per answer rather than on every render. */
+const honoredById = ({ tags }: HonoredTagsResponse): ReadonlyMap<string, string> =>
+    new Map(tags.map(({ tagId, kind }) => [tagId, kind]));
+
 /**
- * This viewer's favourite mark on one tag (§6 "Favourite tags").
+ * The tags this viewer has honored in this room, by id, with each one's kind (§6 "Honors").
+ *
+ * One small list every heart looks itself up in, rather than a field on every answer that names a
+ * tag: rows, cards, a page, five Insights lists and two charts would each have to carry it.
+ */
+export const useHonoredTags = (): ReadonlyMap<string, string> =>
+    useQuery({
+        queryKey: queryKeys.tags.honored(),
+        queryFn: () => api<HonoredTagsResponse>("/api/tags/honored"),
+        staleTime: 5 * 60_000,
+        select: honoredById,
+    }).data ?? NO_HONORS;
+
+/**
+ * This viewer's marks on one tag: the heart, and the honors above it (§6 "Favourite tags",
+ * "Honors").
  *
  * Not a vocabulary change, so not `invalidateVocabulary`: nothing about the tag itself moved.
  * What moves is everything that reads the mark: the browse lists (a "Favourites only" list
  * gains or loses the row), the tag's own page, the library panel's Favourites ♥ counts, and
  * any grid filtered by "my favourite performers" -- that filter is resolved live (§14e), so a
- * new favourite is a new member of it.
+ * new favourite is a new member of it. The honored list is written and refetched too.
  *
- * The answer is written into both before they refetch, for `useUserMedia`'s reason: a heart
+ * The answer is written into them all before they refetch, for `useUserMedia`'s reason: a heart
  * showing the sent value only while the request is in flight un-presses itself for a round
  * trip between the response and the refetch.
  *
- * Returns what a heart needs rather than the mutation: the value to show (the one in flight,
- * else `stored`), the toggle, and the burst for a new favourite. The row and the profile are
- * two hearts, and a second copy of "which value is current" is a second chance to get it wrong.
+ * Returns what a heart needs rather than the mutation: the marks to show (those in flight, else
+ * the stored ones), the change, and the burst for a new one.
  */
-export const useTagFavorite = (tagId: string, stored: boolean) => {
+export const useTagMarks = (tagId: string, stored: boolean) => {
     const queryClient = useQueryClient();
-    const [burstKey, setBurstKey] = useState<number | null>(null);
+    const [burst, setBurst] = useState<HeartBurst | null>(null);
+    const storedHonored = useHonoredTags().has(tagId);
 
-    const mutation = useMutation({
-        mutationFn: (favorite: boolean) =>
-            api<{ favorite: boolean }>(`/api/tags/${encodeURIComponent(tagId)}/user`, {
+    const { mutate, isPending, variables } = useMutation({
+        mutationFn: (patch: UserTagPatch) =>
+            api<UserTagMarks>(`/api/tags/${encodeURIComponent(tagId)}/user`, {
                 method: "PATCH",
-                body: JSON.stringify({ favorite }),
+                body: JSON.stringify(patch),
             }),
-        onSuccess: ({ favorite }) => {
+        onSuccess: ({ favorite, honored }) => {
             queryClient.setQueriesData<TagProfile>(
                 { queryKey: queryKeys.tags.profileOf(tagId) },
                 (current) => (current ? { ...current, favorite } : current)
@@ -391,25 +417,42 @@ export const useTagFavorite = (tagId: string, stored: boolean) => {
                     }
             );
 
+            if (!honored) {
+                queryClient.setQueryData<HonoredTagsResponse>(
+                    queryKeys.tags.honored(),
+                    (current) =>
+                        current && { tags: current.tags.filter((tag) => tag.tagId !== tagId) }
+                );
+            }
+
             void queryClient.invalidateQueries({ queryKey: queryKeys.tags.browseAll() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.facets() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.all() });
             // Insights reads every entry's heart again on each read (§14i).
             void queryClient.invalidateQueries({ queryKey: queryKeys.insights() });
+
+            // Waited for, so the crown is shown from the request until the list that keeps it has
+            // it: the answer names no kind, and a row written without one would be half a row.
+            return queryClient.invalidateQueries({ queryKey: queryKeys.tags.honored() });
         },
     });
 
-    const favorite = mutation.isPending ? mutation.variables : stored;
+    const sent = isPending ? variables : undefined;
+    // Either mark can carry the other: honors bring the heart, and go with it.
+    const favorite = sent?.favorite ?? (sent?.honored ? true : stored);
+    const honored = sent?.honored ?? (sent?.favorite === false ? false : storedHonored);
 
-    const toggle = useCallback(() => {
-        if (!favorite) {
-            setBurstKey(Date.now());
-        }
+    const mark = useCallback(
+        (patch: UserTagPatch) => {
+            if (patch.honored) setBurst({ key: Date.now(), glyph: "honors" });
+            else if (patch.favorite) setBurst({ key: Date.now(), glyph: "heart" });
 
-        mutation.mutate(!favorite);
-    }, [favorite, mutation]);
+            mutate(patch);
+        },
+        [mutate]
+    );
 
-    return { favorite, toggle, burstKey };
+    return { favorite, honored, mark, burst };
 };
 
 /**

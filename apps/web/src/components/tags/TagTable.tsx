@@ -16,12 +16,11 @@ import {
     TAG_KEYWORD_SELECTION_LIMIT,
 } from "@private-stock/core";
 
-import { useTagFavorite } from "@/lib/api/tags";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { itemsOf, keywordListHref, SHARPNESS_LABELS, togetherHref } from "@/lib/tagBrowseView";
-import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { TagHeart } from "./TagHeart";
 import { itemsText } from "./KeywordFact";
 import { averageText } from "./tagFigures";
 import { TagSelectionBar } from "./TagSelectionBar";
@@ -191,7 +190,6 @@ const TableRow: React.FC<{
 }> = ({ row, sort, keywordId, showSharpness, scope, curator, seed, onDone, ticked, onTick }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
-    const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
     const thumb = tag.picture?.smallUrl ?? row.strip.find((item) => item.coverUrl)?.coverUrl;
     const lit = (own: TagBrowseSort) => (sort === own ? true : undefined);
 
@@ -307,12 +305,12 @@ const TableRow: React.FC<{
                 </Table.Td>
             )}
             <Table.Td className={classes.markCell}>
-                <FavoriteToggle
-                    favorite={favorite}
-                    onToggle={toggle}
-                    burstKey={burstKey}
+                <TagHeart
+                    tagId={tag.id}
+                    kind={tag.kind}
+                    stored={row.favorite}
                     size="md"
-                    subject={tag.name}
+                    name={tag.name}
                 />
             </Table.Td>
             <Table.Td className={classes.markCell}>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Anchor, Chip, Group, Stack, Text } from "@mantine/core";
 
 import {
+    canHonor,
     isDescribedKind,
     tagBrowsePictureSchema,
     tagBrowseRatingSchema,
@@ -14,6 +15,7 @@ import {
 
 import { SectionHeading } from "@/components/library/SectionHeading";
 import { FilterRow } from "@/components/library/FilterRow";
+import { MarkLabel } from "@/components/library/MarkLabel";
 import { TriChip } from "@/components/library/TriChip";
 import { markChipState, nextMark } from "@/lib/markChip";
 import {
@@ -130,6 +132,7 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
     const count = (question: string) => (answer: string) => counts?.[`${question}:${answer}`];
     // The count of what the chip is showing, or -- off -- of what one click would show.
     const favourites = count("favorite")(view.favorite === "no" ? "no" : "yes");
+    const honours = count("honored")(view.honored === "no" ? "no" : "yes");
 
     const onCount = YES_NO_FILTERS.filter(({ key }) => view[key] !== "any").length;
     const pictureCount = (view.picture === "any" ? 0 : 1) + (view.sharpness.length > 0 ? 1 : 0);
@@ -160,7 +163,11 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
             <Stack gap="xs">
                 <SectionHeading
                     label="Your marks"
-                    count={(view.favorite !== "any" ? 1 : 0) + (view.rating.length > 0 ? 1 : 0)}
+                    count={
+                        (view.favorite !== "any" ? 1 : 0) +
+                        (view.honored !== "any" ? 1 : 0) +
+                        (view.rating.length > 0 ? 1 : 0)
+                    }
                 />
                 {/* The library's three-state ♥ (§14e): favourites, then everything but them,
                     then off. Oxblood, the heart's colour, as it is there. */}
@@ -168,7 +175,7 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                     <TriChip
                         accent="oxblood"
                         name="Favourites"
-                        display="♥ Favourites"
+                        display={<MarkLabel mark="favorite">Favourites</MarkLabel>}
                         count={favourites}
                         touch={touch}
                         state={markChipState(view.favorite === "any" ? null : view.favorite)}
@@ -177,9 +184,34 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                                 favorite:
                                     nextMark(view.favorite === "any" ? null : view.favorite) ??
                                     "any",
+                                // Honors imply the heart, so "not favourites" beside them is
+                                // always an empty list.
+                                ...(view.favorite === "yes" && view.honored === "yes"
+                                    ? { honored: "any" as const }
+                                    : {}),
                             })
                         }
                     />
+                    {canHonor(kind) && (
+                        <TriChip
+                            accent="oxblood"
+                            name="Honours"
+                            display={<MarkLabel mark="honored">Honours</MarkLabel>}
+                            count={honours}
+                            touch={touch}
+                            state={markChipState(view.honored === "any" ? null : view.honored)}
+                            onCycle={() =>
+                                onChange({
+                                    honored:
+                                        nextMark(view.honored === "any" ? null : view.honored) ??
+                                        "any",
+                                    ...(view.honored === "any" && view.favorite === "no"
+                                        ? { favorite: "any" as const }
+                                        : {}),
+                                })
+                            }
+                        />
+                    )}
                 </Group>
                 <FilterRow
                     label="Your average"

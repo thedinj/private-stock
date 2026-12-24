@@ -6,10 +6,9 @@ import { Box } from "@mantine/core";
 
 import { TAG_BROWSE_PAGE_SIZE, type TagBrowseRow, type TagScope } from "@private-stock/core";
 
-import { useTagFavorite } from "@/lib/api/tags";
-import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { TagHeart } from "./TagHeart";
 import classes from "./TagHang.module.scss";
 import { tagFigures } from "./tagFigures";
 
@@ -134,7 +133,6 @@ const HangFrame: React.FC<{
     };
 
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
-    const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
     // The tag's own picture, else the strip's first, which changes with the seed as a strip does.
     const cover = tag.picture?.url ?? row.strip.find((item) => item.coverUrl)?.coverUrl;
 
@@ -184,12 +182,12 @@ const HangFrame: React.FC<{
                         {tag.name}
                     </Link>
                     <Box component="span" className={classes.heart}>
-                        <FavoriteToggle
-                            favorite={favorite}
-                            onToggle={toggle}
-                            burstKey={burstKey}
+                        <TagHeart
+                            tagId={tag.id}
+                            kind={tag.kind}
+                            stored={row.favorite}
                             size="md"
-                            subject={tag.name}
+                            name={tag.name}
                         />
                     </Box>
                 </Box>

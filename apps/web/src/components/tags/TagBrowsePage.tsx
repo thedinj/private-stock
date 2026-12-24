@@ -33,6 +33,7 @@ import {
     answered,
     asksOwnKeywordsOnly,
     NO_TAG_FILTERS,
+    onlyMark,
     TAG_SORTS,
     tagBrowseFields,
     tagGridHref,
@@ -146,13 +147,15 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const searchTerm = view.search.trim();
     /** Asked by keywords and nothing else: the grid can hold them all (`tagGridHref`). */
     const onlyKeywords = asksOwnKeywordsOnly(view);
-    const onlyFavorites = view.favorite === "yes" && chips.length === 1 && !searchTerm;
+    /** Asked by one of the viewer's own marks and nothing else, which the grid holds whole too. */
+    const askedByMark = onlyMark(view);
 
     const mapFiltersFor = (scope: TagScope): TagMapQuery => ({
         kind,
         scope,
         search: searchTerm || undefined,
         favorite: answered(view.favorite),
+        honored: answered(view.honored),
         picture: view.picture === "any" ? undefined : view.picture,
         sharpness: view.sharpness,
         videos: answered(view.videos),
@@ -380,8 +383,8 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                                 curator={section.scope === "private" || hasScope("admin")}
                                 onDone={setDone}
                                 filtered={chips.length > 0}
-                                unlimited={onlyFavorites || onlyKeywords}
-                                onlyFavorites={onlyFavorites}
+                                unlimited={askedByMark !== null || onlyKeywords}
+                                onlyMark={askedByMark}
                                 gridHref={(tagIds) => tagGridHref(kind, view, tagIds)}
                                 heading={section.heading}
                                 empty={section.empty}

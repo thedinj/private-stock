@@ -286,6 +286,11 @@ export const theme = createTheme({
         rackBrassLight: "#efd9a3",
         rackBrassDeep: "#835e14",
         /**
+         * The crown on an honored heart (§6 "Honors"). Fixed for the rack's reason: `brass` is the
+         * room's accent, ember or neon elsewhere, and honors are gold in every room.
+         */
+        honorGold: "#efb83a",
+        /**
          * The light at the foot of the stair on the switcher's plan of the house (§21 "Going from
          * room to room"), as an RGB triple. Candlelight from below, and the same in every room:
          * it is the one hint that anything is down there, so it must not change with the room

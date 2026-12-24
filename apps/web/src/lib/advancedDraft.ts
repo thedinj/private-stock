@@ -58,6 +58,7 @@ export interface FacetValue {
     none: boolean;
     tagIds: string[];
     favorites: boolean;
+    honored: boolean;
 }
 
 export interface DraftRow {
@@ -78,7 +79,7 @@ export interface DraftGroup {
 let counter = 1;
 const nextKey = (): number => counter++;
 
-const EMPTY_FACET: FacetValue = { none: false, tagIds: [], favorites: false };
+const EMPTY_FACET: FacetValue = { none: false, tagIds: [], favorites: false, honored: false };
 
 export const blankRow = (): DraftRow => ({
     key: nextKey(),
@@ -142,6 +143,7 @@ export const rowRules = (row: DraftRow): FilterRule[] => {
 
         return [
             ...(row.facet.favorites ? [{ t: "favTags", kind } as const] : []),
+            ...(row.facet.honored ? [{ t: "honoredTags", kind } as const] : []),
             ...row.facet.tagIds.map((id): FilterRule => ({ t: "tag", id })),
         ];
     }
@@ -166,6 +168,7 @@ const subjectOf = (rule: FilterRule, kindOf: (tagId: string) => string | undefin
         case "tag":
             return { type: "facet", kind: kindOf(rule.id) ?? "tag" };
         case "favTags":
+        case "honoredTags":
         case "untagged":
             return { type: "facet", kind: rule.kind };
         case "tagCount":
@@ -209,6 +212,7 @@ export const groupsToDraft = (
                 target.facet = {
                     none: target.facet.none || rule.t === "untagged",
                     favorites: target.facet.favorites || rule.t === "favTags",
+                    honored: target.facet.honored || rule.t === "honoredTags",
                     tagIds:
                         rule.t === "tag" ? [...target.facet.tagIds, rule.id] : target.facet.tagIds,
                 };

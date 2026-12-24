@@ -7,7 +7,7 @@ import { AspectRatio, Badge, Box, Card, Checkbox, Group, Text } from "@mantine/c
 import type { LookMoment, MediaListItem } from "@private-stock/core";
 
 import gridClasses from "@/components/library/TileGrid.module.scss";
-import { ContactSheetGlyph } from "@/components/media/Glyph";
+import { ContactSheetGlyph, HeartGlyph } from "@/components/media/Glyph";
 import { ReleasingVideo } from "@/components/media/ReleasingVideo";
 import { SkimFrame } from "@/components/media/SkimFrame";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
@@ -381,7 +381,7 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                         least once, someone debugging why a rated item was showing up under
                         "Unrated only". It was not rated; it was favourited.
 
-                        The item page has always used ♥/♡ for this. The grid now agrees. */}
+                        The item page draws the same heart (`HeartGlyph`). */}
             {item.favorite && (
                 <Badge
                     className={classes.favorite}
@@ -390,7 +390,7 @@ export const MediaTile: React.FC<MediaTileProps> = ({
                     color="oxblood"
                     aria-label="Favourite"
                 >
-                    ♥
+                    <HeartGlyph size={10} />
                 </Badge>
             )}
 

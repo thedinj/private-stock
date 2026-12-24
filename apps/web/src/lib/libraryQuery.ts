@@ -1225,16 +1225,16 @@ export const openSavedFilter = (view: LibraryView, id: string, query: SavedQuery
 });
 
 /**
- * The library showing everything that carries any of the viewer's favourite tags of one facet:
- * the Tags area's "See their items" (§6 "Favourite tags").
+ * The library showing everything that carries any of the viewer's favourite tags of one facet, or
+ * of those they honored: the Tags area's "See their items" (§6 "Favourite tags").
  */
-export const favoriteTagsHref = (kind: string): string =>
+export const markedTagsHref = (kind: string, mark: "favTags" | "honoredTags"): string =>
     `/?${viewToParams({
         ...DEFAULT_VIEW,
         mode: "grid",
         // The filter panel's own shape for its Favourites chip, so the panel opens with that
         // chip on and the link is no different from having clicked it (§14e).
-        groups: [{ match: "any", facet: kind, rules: [{ t: "favTags", kind }] }],
+        groups: [{ match: "any", facet: kind, rules: [{ t: mark, kind }] }],
     }).toString()}`;
 
 /**

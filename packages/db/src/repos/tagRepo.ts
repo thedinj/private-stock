@@ -12,6 +12,7 @@ import {
     squashName,
     tagNamePatterns,
     ValidationError,
+    canHonor,
     type DomainKind,
     SHARP_PICTURE_PX,
     SOFT_PICTURE_PX,
@@ -560,7 +561,18 @@ export const updateTag = (
     sets.push(`"updatedAt" = CURRENT_TIMESTAMP`);
     params.push(tagId);
 
-    db.prepare(`UPDATE "Tag" SET ${sets.join(", ")} WHERE "id" = ?`).run(...params);
+    db.transaction(() => {
+        db.prepare(`UPDATE "Tag" SET ${sets.join(", ")} WHERE "id" = ?`).run(...params);
+
+        // Honors go when the tag leaves the kinds that can have them (§6 "Honors"); left in place
+        // they would sit where nothing shows or removes them. The heart stays.
+        if (changes.kind !== undefined && !canHonor(changes.kind)) {
+            db.prepare(
+                `UPDATE "UserTag" SET "honored" = NULL, "honoredAt" = NULL
+                  WHERE "tagId" = ? AND "honored" IS NOT NULL`
+            ).run(tagId);
+        }
+    })();
 };
 
 /**
@@ -759,8 +771,10 @@ export const removeTag = (tagId: string): void => {
 const carryUserMarks = (fromTagId: string, toTagId: string): void => {
     db.prepare(
         `INSERT INTO "UserTag"
-             ("userId", "tagId", "favorite", "favoritedAt", "pickedAt", "updatedAt")
-         SELECT "userId", ?, "favorite", "favoritedAt", "pickedAt", "updatedAt"
+             ("userId", "tagId", "favorite", "favoritedAt", "honored", "honoredAt", "pickedAt",
+              "updatedAt")
+         SELECT "userId", ?, "favorite", "favoritedAt", "honored", "honoredAt", "pickedAt",
+                "updatedAt"
            FROM "UserTag" WHERE "tagId" = ?
          ON CONFLICT("userId", "tagId")
          DO UPDATE SET "favorite" = coalesce("UserTag"."favorite", excluded."favorite"),
@@ -768,6 +782,13 @@ const carryUserMarks = (fromTagId: string, toTagId: string): void => {
                            WHEN "UserTag"."favoritedAt" IS NULL THEN excluded."favoritedAt"
                            WHEN excluded."favoritedAt" IS NULL THEN "UserTag"."favoritedAt"
                            ELSE min("UserTag"."favoritedAt", excluded."favoritedAt")
+                       END,
+                       -- Honors on either side stand, as the heart does.
+                       "honored" = coalesce("UserTag"."honored", excluded."honored"),
+                       "honoredAt" = CASE
+                           WHEN "UserTag"."honoredAt" IS NULL THEN excluded."honoredAt"
+                           WHEN excluded."honoredAt" IS NULL THEN "UserTag"."honoredAt"
+                           ELSE min("UserTag"."honoredAt", excluded."honoredAt")
                        END,
                        -- The later pick: either was a pick of this performer.
                        "pickedAt" = CASE
@@ -1386,6 +1407,8 @@ export interface BrowseOptions {
     rootIds: string[];
     /** The viewer's favourites, or everything but them. */
     favorite?: MarkFilter;
+    /** Those they honored, or everything but them (§6 "Honors"). */
+    honored?: MarkFilter;
     /** Only tags whose picture somebody chose from a video or a photo, the app chose, or none. */
     picture?: TagBrowsePicture;
     /** By how sharp the picture shown is: any of those named. */
@@ -1461,6 +1484,7 @@ const AVERAGE = `iif(media."rated" >= ${TAG_RATING_MINIMUM}, media."stars" * 1.0
  */
 const BROWSE_CONDITIONS = {
     favorite: { yes: `ut."favorite" IS NOT NULL`, no: `ut."favorite" IS NULL` },
+    honored: { yes: `ut."honored" IS NOT NULL`, no: `ut."honored" IS NULL` },
     videos: { yes: `${VIDEOS} > 0`, no: `${VIDEOS} = 0` },
     photos: { yes: `${PHOTOS} > 0`, no: `${PHOTOS} = 0` },
     clips: { yes: `${CLIPS} > 0`, no: `${CLIPS} = 0` },
@@ -1499,6 +1523,7 @@ const browseConditions = (options: BrowseFilterOptions): Map<BrowseQuestion, str
     const asked = new Map<BrowseQuestion, string>();
     const answers: Record<BrowseQuestion, readonly string[]> = {
         favorite: options.favorite ? [options.favorite] : [],
+        honored: options.honored ? [options.honored] : [],
         videos: options.videos ? [options.videos] : [],
         photos: options.photos ? [options.photos] : [],
         clips: options.clips ? [options.clips] : [],

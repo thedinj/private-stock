@@ -2,13 +2,15 @@
 
 import { Box } from "@mantine/core";
 
+import { HeartGlyph } from "./Glyph";
 import classes from "./Burst.module.scss";
 
 /**
  * A spray of glyphs from the centre of whatever it is mounted in (§14b).
  *
- * For the two verdicts worth making a fuss of: five stars, and a new favourite. Everything
- * else a person tells the library is recorded quietly; those two are the ones somebody would
+ * For the verdicts worth making a fuss of: five stars, a new favourite, and honors, which spray
+ * crowned hearts (§6 "Honors"). Everything
+ * else a person tells the library is recorded quietly; those are the ones somebody would
  * say out loud, and the page should say it back.
  *
  * Pure CSS and fire-and-forget: mount it (keyed, so a repeat remounts) and it plays once and
@@ -34,7 +36,7 @@ const SPARKS: [number, number, number, number][] = [
 ];
 
 interface BurstProps {
-    glyph: "★" | "♥";
+    glyph: "star" | "heart" | "honors";
     /** How far the sparks fly. The stage's burst is wider than a button's. */
     reach?: string;
 }
@@ -43,7 +45,7 @@ export const Burst: React.FC<BurstProps> = ({ glyph, reach = "3rem" }) => (
     <Box
         component="span"
         className={classes.burst}
-        data-glyph={glyph === "♥" ? "heart" : "star"}
+        data-glyph={glyph === "star" ? "star" : "heart"}
         __vars={{ "--burst-reach": reach }}
         aria-hidden
     >
@@ -59,7 +61,11 @@ export const Burst: React.FC<BurstProps> = ({ glyph, reach = "3rem" }) => (
                     "--spark-scale": String(scale),
                 }}
             >
-                {glyph}
+                {glyph === "star" ? (
+                    "★"
+                ) : (
+                    <HeartGlyph size={16} mark={glyph === "honors" ? "honored" : "favorite"} />
+                )}
             </Box>
         ))}
     </Box>

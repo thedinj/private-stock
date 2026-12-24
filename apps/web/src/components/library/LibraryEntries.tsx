@@ -34,7 +34,7 @@ import { MediaTile } from "@/components/MediaTile";
 import { CaptureCard } from "@/components/media/CaptureCard";
 import { ClipCard } from "@/components/media/ClipCard";
 import { FrameLightbox } from "@/components/media/FrameLightbox";
-import { CloseGlyph, PlusGlyph, ReelGlyph } from "@/components/media/Glyph";
+import { CloseGlyph, HeartGlyph, PlusGlyph, ReelGlyph } from "@/components/media/Glyph";
 import { BulkTagDialog } from "@/components/library/BulkTagDialog";
 import { SearchWider } from "@/components/library/SearchWider";
 import { SelectionBar } from "@/components/library/SelectionBar";
@@ -680,17 +680,19 @@ const MixedSelectionBar: React.FC<MixedSelectionBarProps> = ({
                             variant="default"
                             color="oxblood"
                             disabled={busy}
+                            aria-label="Favourite these"
                             onClick={() => void mark({ favorite: true }, "Favourited")}
                         >
-                            ♥
+                            <HeartGlyph size={14} />
                         </Button>
                         <Button
                             size="compact-sm"
                             variant="default"
                             disabled={busy}
+                            aria-label="Remove these from favourites"
                             onClick={() => void mark({ favorite: false }, "Unfavourited")}
                         >
-                            ♡
+                            <HeartGlyph size={14} mark="none" />
                         </Button>
                     </>
                 )}

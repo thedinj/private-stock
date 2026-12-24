@@ -629,16 +629,23 @@ const keywordsFoundSql = (
  *
  * Scoped on the tag as well as the mark: a favourite of a tag that has since gone private to
  * somebody else must not keep matching through its old row. `userParam` names whose
- * favourites; `kindParam` the facet.
+ * favourites; `kindParam` the facet; `mark` the heart, or the honors above it (§6 "Honors").
  */
-const favoriteTagsSql = (kindParam: string, userParam: string): string =>
+const favoriteTagsSql = (
+    kindParam: string,
+    userParam: string,
+    mark: "favorite" | "honored" = "favorite"
+): string =>
     `EXISTS (SELECT 1 FROM "MediaTag" fmt
                JOIN "UserTag" fut ON fut."tagId" = fmt."tagId"
-                    AND fut."userId" = :${userParam} AND fut."favorite" IS NOT NULL
+                    AND fut."userId" = :${userParam} AND fut."${mark}" IS NOT NULL
                JOIN "Tag" ft ON ft."id" = fmt."tagId" AND ft."kind" = :${kindParam}
                     AND (ft."ownerId" IS NULL OR ft."ownerId" = :${userParam})
               WHERE fmt."mediaId" = m."id"
                 AND (fmt."userId" IS NULL OR fmt."userId" = :userId))`;
+
+/** The mark each of the two marked-tag rules reads. */
+const MARK_OF = { favTags: "favorite", honoredTags: "honored" } as const;
 
 /**
  * One rule as a condition on `m`, its parameters bound under `name` (§14e).
@@ -655,10 +662,11 @@ const ruleSql = (
 ): string => {
     switch (rule.t) {
         case "favTags":
+        case "honoredTags":
             params[`${name}kind`] = rule.kind;
             params[`${name}user`] = context.favUser;
 
-            return favoriteTagsSql(`${name}kind`, `${name}user`);
+            return favoriteTagsSql(`${name}kind`, `${name}user`, MARK_OF[rule.t]);
         case "untagged":
             params[`${name}kind`] = rule.kind;
 
@@ -859,10 +867,17 @@ const groupSql = (
  * (`idx_UserMedia_favorite`). The rest cannot be: `unrated` and `untagged` are absences, and
  * `watched`, the measures and the item's own facts have no index that lists the items they hold.
  */
-type SourceRule = Extract<FilterRule, { t: "tag" | "favTags" | "favorite" | "rating" }>;
+type SourceRule = Extract<
+    FilterRule,
+    { t: "tag" | "favTags" | "honoredTags" | "favorite" | "rating" }
+>;
 
 const isSourceRule = (rule: FilterRule): rule is SourceRule =>
-    rule.t === "tag" || rule.t === "favTags" || rule.t === "favorite" || rule.t === "rating";
+    rule.t === "tag" ||
+    rule.t === "favTags" ||
+    rule.t === "honoredTags" ||
+    rule.t === "favorite" ||
+    rule.t === "rating";
 
 /**
  * A group's rules, when a whole-set statement may start from its items rather than walk the
@@ -899,6 +914,7 @@ const sourceRulesOf = (group: FilterGroup): SourceRule[] | null => {
  * - a tag rule: the item's assignments of it that the viewer can see, as `anyTagSql`;
  * - `favTags`: assignments the viewer can see of a tag `favUser` marked favourite, of the facet,
  *   that is not somebody else's private tag -- `favoriteTagsSql` from the tag's end;
+ *   `honoredTags` the same, of those they honored;
  * - `rating` and `favorite`: `rater`'s overlay rows, which is whoever the group's rating rules
  *   read (the viewer, or a shared filter's owner). An item with no row has neither, as the left
  *   join said.
@@ -930,6 +946,7 @@ const groupSourceSql = (
                 tagPlaceholders.push(`:${ruleName}`);
                 break;
             case "favTags":
+            case "honoredTags":
                 params[`${ruleName}kind`] = rule.kind;
                 params[`${ruleName}user`] = context.favUser;
                 sources.push(
@@ -938,7 +955,7 @@ const groupSourceSql = (
                             AND (ft."ownerId" IS NULL OR ft."ownerId" = :${ruleName}user)
                        JOIN "MediaTag" fmt ON fmt."tagId" = fut."tagId"
                             AND (fmt."userId" IS NULL OR fmt."userId" = :userId)
-                      WHERE fut."userId" = :${ruleName}user AND fut."favorite" IS NOT NULL`
+                      WHERE fut."userId" = :${ruleName}user AND fut."${MARK_OF[rule.t]}" IS NOT NULL`
                 );
                 break;
             case "favorite":

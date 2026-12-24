@@ -1,5 +1,9 @@
 import {
     AuthorizationError,
+    canHonor,
+    type HonoredTagsResponse,
+    type UserTagMarks,
+    type UserTagPatch,
     PRIVATE_FACET_MESSAGE,
     allowsPrivate,
     isMysteryLabel,
@@ -1200,6 +1204,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         viewerId: auth.userId,
         rootIds: auth.accessibleRootIds,
         favorite: query.favorite,
+        honored: query.honored,
         picture: query.picture,
         sharpness: query.sharpness,
         videos: query.videos,
@@ -1321,6 +1326,7 @@ function* mapTagsReads(query: TagMapQuery, auth: AuthContext): ReadPlan<TagMapRe
             viewerId: auth.userId,
             rootIds: auth.accessibleRootIds,
             favorite: query.favorite,
+            honored: query.honored,
             picture: query.picture,
             sharpness: query.sharpness,
             videos: query.videos,
@@ -1368,27 +1374,45 @@ export const browseTagsOffThread = (
 ): Promise<TagBrowseResponse> => runOffThread(browseTagsReads(query, auth), signal);
 
 /**
- * Marks a tag as one of the viewer's favourites, or unmarks it (§6 "Favourite tags").
+ * Sets the viewer's own marks on a tag: the heart, and the honors above it (§6 "Favourite tags",
+ * "Honors"). Which kinds can be honored is `canHonor`'s to say.
  *
  * Anybody signed in, on any tag they can see: it is their own mark, like an item's heart, so
  * there is no curator check and no ChangeLog row. A private tag that is not theirs is "not
  * found", the same answer every other path gives about somebody else's vocabulary.
  */
-export const setTagFavorite = (
+export const setTagMarks = (
     tagId: string,
-    favorite: boolean,
+    patch: UserTagPatch,
     auth: AuthContext
-): { favorite: boolean } => {
+): UserTagMarks => {
     const row = tagRepo.findById(tagId);
 
     if (!row || !visibleTo(row, auth)) {
         throw new NotFoundError("Tag not found");
     }
 
-    userTagRepo.setFavorite(auth.userId, tagId, favorite);
+    if (patch.honored && !canHonor(row.kind)) {
+        throw new ValidationError("Honours are for performers only");
+    }
 
-    return { favorite };
+    if (patch.favorite !== undefined) {
+        userTagRepo.setFavorite(auth.userId, tagId, patch.favorite);
+    }
+    if (patch.honored !== undefined) {
+        userTagRepo.setHonored(auth.userId, tagId, patch.honored);
+    }
+
+    return {
+        favorite: userTagRepo.isFavorite(auth.userId, tagId),
+        honored: userTagRepo.isHonored(auth.userId, tagId),
+    };
 };
+
+/** The tags this viewer has honored in this room (§6 "Honors"). */
+export const honoredTags = (auth: AuthContext): HonoredTagsResponse => ({
+    tags: userTagRepo.honoredTags(roomOf(auth), auth.userId),
+});
 
 /**
  * Notes that this viewer has just filtered by a tag, so the panel offers it first next time

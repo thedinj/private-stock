@@ -1314,6 +1314,8 @@ CREATE TABLE "UserTag" (
             "favorite" INTEGER CHECK("favorite" IS NULL OR "favorite" = 1),
             "favoritedAt" DATETIME,
             "pickedAt" DATETIME,
+            "honored" INTEGER CHECK("honored" IS NULL OR "honored" = 1),
+            "honoredAt" DATETIME,
             "updatedAt" DATETIME NOT NULL,
             PRIMARY KEY ("userId", "tagId"),
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE,
@@ -1690,6 +1692,9 @@ CREATE INDEX "idx_UserMedia_viewed"
 
 CREATE INDEX "idx_UserTag_favorite"
             ON "UserTag" ("userId", "tagId") WHERE "favorite" IS NOT NULL;
+
+CREATE INDEX "idx_UserTag_honored"
+            ON "UserTag" ("userId", "tagId") WHERE "honored" IS NOT NULL;
 
 CREATE INDEX "idx_UserTag_picked"
             ON "UserTag" ("userId", "pickedAt") WHERE "pickedAt" IS NOT NULL;

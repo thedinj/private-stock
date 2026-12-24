@@ -24,6 +24,7 @@ import {
     tasteBand,
 } from "@private-stock/core";
 
+import { TagMark } from "@/components/tags/TagMark";
 import { TagScatter } from "@/components/tags/TagScatter";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
@@ -861,7 +862,7 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
                                     size="sm"
                                     className={`${classes.grow} ${classes.legendLink}`}
                                 >
-                                    {point.favorite ? "♥ " : ""}
+                                    <TagMark tagId={point.tagId} favorite={point.favorite} />{" "}
                                     {point.name}
                                 </Anchor>
                                 <Text size="sm" c="dimmed" className={classes.figure}>
@@ -930,8 +931,7 @@ const LikertRows: React.FC<{ id: string; rows: LikertRow[]; reachLeft: number; s
                                 size="sm"
                                 className={classes.printName}
                             >
-                                {row.favorite ? "♥ " : ""}
-                                {row.name}
+                                <TagMark tagId={row.tagId} favorite={row.favorite} /> {row.name}
                             </Anchor>
                             <div className={classes.likertTrack}>
                                 <span

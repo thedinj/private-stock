@@ -58,6 +58,8 @@ const ruleShapes = z.discriminatedUnion("t", [
     z.object({ t: z.literal("tag"), id: z.string().min(1).max(64) }),
     /** Any of the viewer's favourite tags of this facet, resolved when the query runs. */
     z.object({ t: z.literal("favTags"), kind: facetKind }),
+    /** Any of the tags of this facet they have honored (§6 "Honors"), resolved the same way. */
+    z.object({ t: z.literal("honoredTags"), kind: facetKind }),
     /** Carries no tag of this facet at all: "no performer tagged yet". */
     z.object({ t: z.literal("untagged"), kind: facetKind }),
     /**
@@ -171,6 +173,7 @@ const PERSONAL_RULES: ReadonlySet<FilterRuleType> = new Set([
     "unrated",
     "rating",
     "favTags",
+    "honoredTags",
 ]);
 
 /**

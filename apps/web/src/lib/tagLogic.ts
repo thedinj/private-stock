@@ -39,6 +39,11 @@ import type { LibraryView } from "./libraryQuery";
 export type ChipState = "off" | "with" | "without";
 export type FacetMode = "all" | "any";
 
+/** The two chips that mean the viewer's own marks: the ♥, and the honors above it (§6 "Honors"). */
+export type TagMarkRule = "favTags" | "honoredTags";
+
+const isMarkRule = (rule: FilterRule): boolean => rule.t === "favTags" || rule.t === "honoredTags";
+
 /**
  * The facet section's own "with" group, if it has one: its "any of" picks, its ♥ and its None.
  *
@@ -81,8 +86,11 @@ export const facetMode = (view: LibraryView, kind: string): FacetMode =>
         : "all";
 
 /** Whether the facet's Favourites ♥ chip is "with" -- in the facet's own group. */
-export const favoritesOn = (view: LibraryView, kind: string): boolean =>
-    facetGroup(view, kind)?.rules.some((rule) => rule.t === "favTags") ?? false;
+export const favoritesOn = (
+    view: LibraryView,
+    kind: string,
+    mark: TagMarkRule = "favTags"
+): boolean => facetGroup(view, kind)?.rules.some((rule) => rule.t === mark) ?? false;
 
 /**
  * The ♥ chip's state. Three, like every chip beside it (§14e "Favourites ♥").
@@ -91,10 +99,14 @@ export const favoritesOn = (view: LibraryView, kind: string): boolean =>
  * person has just learned on the chips under it. A ♥ that stopped at two states would be the
  * one chip in the section whose third click did something else.
  */
-export const favoritesState = (view: LibraryView, kind: string): ChipState =>
-    excludedGroup(view, kind)?.rules.some((rule) => rule.t === "favTags")
+export const favoritesState = (
+    view: LibraryView,
+    kind: string,
+    mark: TagMarkRule = "favTags"
+): ChipState =>
+    excludedGroup(view, kind)?.rules.some((rule) => rule.t === mark)
         ? "without"
-        : favoritesOn(view, kind)
+        : favoritesOn(view, kind, mark)
           ? "with"
           : "off";
 
@@ -131,6 +143,7 @@ export const withPicks = (
     view.tags.filter((tagId) => kindOf(tagId) === kind).length +
     tagIdsOf(facetGroup(view, kind)).length +
     (favoritesOn(view, kind) ? 1 : 0) +
+    (favoritesOn(view, kind, "honoredTags") ? 1 : 0) +
     (noneState(view, kind) === "with" ? 1 : 0);
 
 /** The view with this facet's group replaced -- or removed, given no rules. */
@@ -235,9 +248,7 @@ export const normalizeTagLogic = (view: LibraryView): LibraryView => {
             continue;
         }
 
-        const excludable = group.rules.every(
-            (rule) => rule.t === "favTags" || rule.t === "untagged"
-        );
+        const excludable = group.rules.every((rule) => isMarkRule(rule) || rule.t === "untagged");
 
         const counted = group.rules.every((rule) => rule.t === "tagCount");
 
@@ -321,7 +332,7 @@ export const setFacetMode = (
     kindOf: (tagId: string) => string | undefined
 ): LibraryView => {
     const group = facetGroup(view, kind);
-    const favorites = group?.rules.filter((rule) => rule.t === "favTags") ?? [];
+    const favorites = group?.rules.filter(isMarkRule) ?? [];
     const none = group?.rules.filter((rule) => rule.t === "untagged") ?? [];
 
     if (mode === "any") {
@@ -350,12 +361,28 @@ export const setFacetMode = (
     return { ...normalizeTagLogic(back), page: 0 };
 };
 
-/** Sets the facet's Favourites ♥ chip to a state. */
-export const setFavorites = (view: LibraryView, kind: string, state: ChipState): LibraryView => {
-    const heart: FilterRule = { t: "favTags", kind };
-    const rules = (facetGroup(view, kind)?.rules ?? []).filter((rule) => rule.t !== "favTags");
+/**
+ * Sets the facet's Favourites ♥ chip, or its Honors one, to a state.
+ *
+ * Honors are all favorites, so some pairs say nothing: either "with" beside the other is the wider
+ * of the two, and honors with no favorites is nobody. Setting one clears the other then. Favorites
+ * without honors is a real question, and both stay.
+ */
+export const setFavorites = (
+    view: LibraryView,
+    kind: string,
+    state: ChipState,
+    mark: TagMarkRule = "favTags"
+): LibraryView => {
+    const heart: FilterRule = { t: mark, kind };
+    const other = mark === "favTags" ? "honoredTags" : "favTags";
+    const clearsWith = state === "with" || (state === "without" && mark === "favTags");
+    const clearsWithout = state === "with" && mark === "honoredTags";
+    const rules = (facetGroup(view, kind)?.rules ?? []).filter(
+        (rule) => rule.t !== mark && !(clearsWith && rule.t === other)
+    );
     const excluded = (excludedGroup(view, kind)?.rules ?? []).filter(
-        (rule) => rule.t !== "favTags"
+        (rule) => rule.t !== mark && !(clearsWithout && rule.t === other)
     );
 
     // Out of both places first, so the ♥ is only ever in the one its state names.
@@ -371,10 +398,14 @@ export const setFavorites = (view: LibraryView, kind: string, state: ChipState):
 };
 
 /** Off, with, without, off -- the same cycle as the tag chips. */
-export const cycleFavorites = (view: LibraryView, kind: string): LibraryView => {
+export const cycleFavorites = (
+    view: LibraryView,
+    kind: string,
+    mark: TagMarkRule = "favTags"
+): LibraryView => {
     const next: Record<ChipState, ChipState> = { off: "with", with: "without", without: "off" };
 
-    return setFavorites(view, kind, next[favoritesState(view, kind)]);
+    return setFavorites(view, kind, next[favoritesState(view, kind, mark)], mark);
 };
 
 /**

@@ -6,6 +6,7 @@ import { Loader, VisuallyHidden } from "@mantine/core";
 import { ratingTier } from "@private-stock/core";
 
 import { Burst } from "./Burst";
+import { HeartGlyph } from "./Glyph";
 import classes from "./StageFlash.module.scss";
 
 /**
@@ -116,7 +117,7 @@ const Body: React.FC<{ message: StageFlashMessage }> = ({ message }) => {
         return (
             <>
                 <span className={classes.heart} data-on={message.favorite || undefined}>
-                    {message.favorite ? "♥" : "♡"}
+                    <HeartGlyph size={22} mark={message.favorite ? "favorite" : "none"} />
                 </span>
                 <span>{message.favorite ? "Favourite!" : "Not a favourite"}</span>
             </>
@@ -186,7 +187,7 @@ export const StageFlash: React.FC<{ message: StageFlashMessage | null }> = ({ me
                         {grand && (
                             <Burst
                                 key={message.key}
-                                glyph={message.subject === "rating" ? "★" : "♥"}
+                                glyph={message.subject === "rating" ? "star" : "heart"}
                                 reach="5.5rem"
                             />
                         )}

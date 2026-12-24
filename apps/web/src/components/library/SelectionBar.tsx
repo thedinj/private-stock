@@ -22,6 +22,7 @@ import classes from "./SelectionBar.module.scss";
 import {
     CheckGlyph,
     CloseGlyph,
+    HeartGlyph,
     ListGlyph,
     PlusGlyph,
     TrashGlyph,
@@ -288,17 +289,19 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                         variant="default"
                         color="oxblood"
                         disabled={busy}
+                        aria-label="Favourite these"
                         onClick={() => act.mutate({ action: "favorite", favorite: true })}
                     >
-                        ♥
+                        <HeartGlyph size={14} />
                     </Button>
                     <Button
                         size="compact-sm"
                         variant="default"
                         disabled={busy}
+                        aria-label="Remove these from favourites"
                         onClick={() => act.mutate({ action: "favorite", favorite: false })}
                     >
-                        ♡
+                        <HeartGlyph size={14} mark="none" />
                     </Button>
 
                     <Menu withinPortal position="top">

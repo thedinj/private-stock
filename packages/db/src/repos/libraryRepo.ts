@@ -64,8 +64,8 @@ interface KindSql {
     untagged: (kindParam: string) => string;
     /** How many distinct tags of this facet it carries, as an expression -- `tagCount`. */
     tagCount: (kindParam: string) => string;
-    /** Any of the viewer's favourite tags of a facet. */
-    favTags: (kindParam: string) => string;
+    /** Any of the viewer's favourite tags of a facet, or of those they honored. */
+    markedTags: (kindParam: string, mark: TagMark) => string;
     /** Carries a performer or source that carries keywords (§6): a clip's own, a still's video's. */
     described: (
         /** Performers or sources, or null for either. */
@@ -99,10 +99,19 @@ const RUN_MS = `CAST(ROUND((c."endMs" - c."startMs") / COALESCE(c."speed", 1.0))
 const clipTagSql = (placeholder: string): string =>
     `EXISTS (SELECT 1 FROM "ClipTag" ct WHERE ct."clipId" = c."id" AND ct."tagId" = ${placeholder})`;
 
-const favoriteOn = (from: string, owner: string, kindParam: string, visible: string): string =>
+/** The heart on a tag, or the honors above it (§6 "Honors"). */
+type TagMark = "favorite" | "honored";
+
+const markedOn = (
+    mark: TagMark,
+    from: string,
+    owner: string,
+    kindParam: string,
+    visible: string
+): string =>
     `EXISTS (SELECT 1 FROM ${from}
                JOIN "UserTag" fut ON fut."tagId" = ${owner}."tagId"
-                    AND fut."userId" = :userId AND fut."favorite" IS NOT NULL
+                    AND fut."userId" = :userId AND fut."${mark}" IS NOT NULL
                JOIN "Tag" ft ON ft."id" = ${owner}."tagId" AND ft."kind" = :${kindParam}
                     AND (ft."ownerId" IS NULL OR ft."ownerId" = :userId)
               WHERE ${visible})`;
@@ -136,7 +145,8 @@ const CLIP: KindSql = {
         `(SELECT COUNT(DISTINCT cct."tagId") FROM "ClipTag" cct
             JOIN "Tag" ct ON ct."id" = cct."tagId" AND ct."kind" = :${kindParam}
            WHERE cct."clipId" = c."id")`,
-    favTags: (kindParam) => favoriteOn(`"ClipTag" fct`, "fct", kindParam, `fct."clipId" = c."id"`),
+    markedTags: (kindParam, mark) =>
+        markedOn(mark, `"ClipTag" fct`, "fct", kindParam, `fct."clipId" = c."id"`),
     described: (kindParam, idsParam, allCountParam) =>
         `c."id" IN (SELECT dct."clipId" FROM ${describedTagsSql(idsParam, allCountParam, ":userId")} d
                       ${kindParam === null ? "" : `CROSS JOIN "Tag" dt ON dt."id" = d."tagId" AND dt."kind" = ${kindParam}`}
@@ -167,8 +177,9 @@ const CAPTURE: KindSql = {
     tagPick: (placeholder) => anyTagSql([placeholder], `a."mediaId"`),
     untagged: (kindParam) => videoTagsAbsent(`a."mediaId"`, kindParam),
     tagCount: (kindParam) => videoTagCount(`a."mediaId"`, kindParam),
-    favTags: (kindParam) =>
-        favoriteOn(
+    markedTags: (kindParam, mark) =>
+        markedOn(
+            mark,
             `"MediaTag" fmt`,
             "fmt",
             kindParam,
@@ -308,7 +319,9 @@ class Builder {
             case "tag":
                 return this.kind.tagPick(`:${this.bind(rule.id)}`, false);
             case "favTags":
-                return this.kind.favTags(this.bind(rule.kind));
+                return this.kind.markedTags(this.bind(rule.kind), "favorite");
+            case "honoredTags":
+                return this.kind.markedTags(this.bind(rule.kind), "honored");
             case "untagged":
                 return this.kind.untagged(this.bind(rule.kind));
             case "tagCount": {

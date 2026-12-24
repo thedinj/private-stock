@@ -5,11 +5,10 @@ import { Box, Text } from "@mantine/core";
 
 import type { TagBrowseRow, TagBrowseSort, TagScope } from "@private-stock/core";
 
-import { useTagFavorite } from "@/lib/api/tags";
 import { rememberShelf } from "@/lib/returnTo";
-import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { TagHeart } from "./TagHeart";
 import { KeywordFact } from "./KeywordFact";
 import { KindCounts } from "./KindCounts";
 import { averageText } from "./tagFigures";
@@ -58,7 +57,6 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
 }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
-    const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
     const performer = tag.kind === "performer";
     // A source's or keyword's own picture leads the mosaic, and the item it was cut from is not
     // shown again beside it. A performer's portrait is a face, and leaves the strip alone.
@@ -98,12 +96,12 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
                         {tag.name}
                     </Link>
                     <Box component="span" className={classes.heart}>
-                        <FavoriteToggle
-                            favorite={favorite}
-                            onToggle={toggle}
-                            burstKey={burstKey}
+                        <TagHeart
+                            tagId={tag.id}
+                            kind={tag.kind}
+                            stored={row.favorite}
                             size="md"
-                            subject={tag.name}
+                            name={tag.name}
                         />
                     </Box>
                 </Box>

@@ -52,6 +52,7 @@ import {
     keywordsOnCarriers,
     type KeywordChip,
 } from "@/lib/keywordChips";
+import { useHonoredTags } from "@/lib/api/tags";
 import { markChipState, nextMark } from "@/lib/markChip";
 import {
     advancedGroups,
@@ -79,6 +80,7 @@ import { RangeFilter } from "@/components/library/RangeFilter";
 import { TagCountFilter } from "@/components/library/TagCountFilter";
 import { DateFilter } from "@/components/library/DateFilter";
 import { SectionHeading } from "@/components/library/SectionHeading";
+import { MarkLabel } from "@/components/library/MarkLabel";
 import { TriChip } from "@/components/library/TriChip";
 import { useKeywordsInUse } from "@/lib/api/tagKeywords";
 import { AdvancedFilterModal } from "@/components/library/AdvancedFilterModal";
@@ -220,12 +222,13 @@ const someoneOf = (kind: string): { name: string; display: React.ReactNode } => 
         ),
 });
 
-/** `leadPick` keys for the two chips that have no tag id. */
+/** `leadPick` keys for the three chips that have no tag id. */
 const LEAD_FAVORITES = "♥";
+const LEAD_HONORS = "honors";
 const LEAD_NONE = "none";
 
 /**
- * The first "with" chip of an "any of" facet, in the order they are drawn -- ♥, None, then the
+ * The first "with" chip of an "any of" facet, in the order they are drawn -- ♥, Honors, None, then the
  * tags box by box -- or null when the facet is in "all of".
  *
  * Every pick after it says "or" where its tick would be, so the row reads as the sentence it
@@ -239,6 +242,7 @@ const leadPick = (
 ): string | null => {
     if (facetMode(view, kind) !== "any") return null;
     if (favoritesState(view, kind) === "with") return LEAD_FAVORITES;
+    if (favoritesState(view, kind, "honoredTags") === "with") return LEAD_HONORS;
     if (noneState(view, kind) === "with") return LEAD_NONE;
 
     for (const { chips } of boxes) {
@@ -307,6 +311,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
 
     const { data, isLoading } = useLibraryFacets(settled ?? view);
     const { data: tagNames } = useTagNames(view);
+    const honoredKinds = new Set(useHonoredTags().values());
 
     const facets = data?.facets ?? [];
 
@@ -419,12 +424,15 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                 lead: leadPick(view, kind, boxes),
                 // The ♥ chip lives on whichever box the server attached it to: one per facet.
                 favorites: allBoxes.find((box) => box.facet?.favorites)?.facet?.favorites ?? null,
+                showHonors:
+                    honoredKinds.has(kind) || favoritesState(view, kind, "honoredTags") !== "off",
                 // Counted against the section's own picks, or every selection would be reported
                 // under every heading -- "without" chips included, since they narrow too.
                 selected:
                     picks +
                     view.notTags.filter((tagId) => kindOf(tagId) === kind).length +
                     (favoritesState(view, kind) === "without" ? 1 : 0) +
+                    (favoritesState(view, kind, "honoredTags") === "without" ? 1 : 0) +
                     (noneState(view, kind) === "without" ? 1 : 0) +
                     (countRange(view, kind) !== null ? 1 : 0),
             };
@@ -631,7 +639,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                         <TriChip
                             accent="oxblood"
                             name="Favourites"
-                            display="♥ Favourites"
+                            display={<MarkLabel mark="favorite">Favourites</MarkLabel>}
                             state={markChipState(view.favorite)}
                             onCycle={() => onChange({ ...view, favorite: nextMark(view.favorite) })}
                         />
@@ -849,8 +857,22 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                                 name={favoritesName(section.kind, section.favorites.tags)}
                                 state={favoritesState(view, section.kind)}
                                 onCycle={() => onChange(cycleFavorites(view, section.kind))}
-                                display="♥"
+                                display={<MarkLabel mark="favorite" />}
                                 or={isAlternative(section.lead, LEAD_FAVORITES)}
+                            />
+                        )}
+                        {/* Honors (§6): the few above the ♥, asked the same way. Absent until
+                            one of this facet has been honored, as the ♥ is. */}
+                        {section.showHonors && (
+                            <TriChip
+                                accent="oxblood"
+                                name={`Your honoured ${facetLabelPlural(section.kind).toLowerCase()}`}
+                                state={favoritesState(view, section.kind, "honoredTags")}
+                                onCycle={() =>
+                                    onChange(cycleFavorites(view, section.kind, "honoredTags"))
+                                }
+                                display={<MarkLabel mark="honored" />}
+                                or={isAlternative(section.lead, LEAD_HONORS)}
                             />
                         )}
                         {/* None (§14e): nothing of this facet tagged yet, or -- without -- at

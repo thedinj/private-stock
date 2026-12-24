@@ -58,6 +58,7 @@ let links: Map<string, string[]> = new Map();
 let reindexed: string[] = [];
 /** `userId:tagId` for each favourite. */
 let favorites: Set<string> = new Set();
+let honored: Set<string> = new Set();
 /** Items the viewer's libraries actually hold. */
 let visibleMedia: Set<string> = new Set();
 /** What `tagRepo.companions` answers, and how often it was asked. */
@@ -150,6 +151,17 @@ vi.mock("@private-stock/db", async () => {
                 else favorites.delete(`${userId}:${tagId}`);
             },
             isFavorite: (userId: string, tagId: string) => favorites.has(`${userId}:${tagId}`),
+            setHonored: (userId: string, tagId: string, value: boolean) => {
+                if (value) {
+                    favorites.add(`${userId}:${tagId}`);
+                    honored.add(`${userId}:${tagId}`);
+                } else honored.delete(`${userId}:${tagId}`);
+            },
+            isHonored: (userId: string, tagId: string) => honored.has(`${userId}:${tagId}`),
+            honoredTags: (_domain: string, userId: string) =>
+                [...honored]
+                    .filter((key) => key.startsWith(`${userId}:`))
+                    .map((key) => ({ tagId: key.slice(userId.length + 1), kind: "performer" })),
         },
         tagRepo: {
             findById: (id: string) => tags.find((row) => row.id === id),
@@ -505,7 +517,8 @@ const {
     browseTags,
     getTagCompanions,
     getTagProfile,
-    setTagFavorite,
+    setTagMarks,
+    honoredTags,
     createTag,
     deleteTag,
     getMediaTags,
@@ -553,6 +566,7 @@ beforeEach(() => {
     links = new Map();
     reindexed = [];
     favorites = new Set();
+    honored = new Set();
     visibleMedia = new Set(["m1", "m2"]);
     selectionRows = [];
     companionRows = [];
@@ -1219,9 +1233,23 @@ describe("browsing and a tag's page", () => {
         applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
         const id = tags[0].id;
 
-        expect(setTagFavorite(id, true, BEN)).toEqual({ favorite: true });
+        expect(setTagMarks(id, { favorite: true }, BEN)).toEqual({
+            favorite: true,
+            honored: false,
+        });
         expect(getTagProfile(id, 1, BEN).favorite).toBe(true);
         expect(getTagProfile(id, 1, ANNA).favorite).toBe(false);
+    });
+
+    it("honors a performer for one person alone, and refuses any other kind", () => {
+        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        const [dad, beach] = tags.map((tag) => tag.id) as [string, string];
+
+        expect(setTagMarks(dad, { honored: true }, BEN)).toEqual({ favorite: true, honored: true });
+        expect(honoredTags(BEN).tags.map((tag) => tag.tagId)).toEqual([dad]);
+        expect(honoredTags(ANNA).tags).toEqual([]);
+        expect(() => setTagMarks(beach, { honored: true }, BEN)).toThrow(ValidationError);
     });
 
     it("draws the window's picture from the tag's own sample, of what the viewer can see", () => {
@@ -1387,8 +1415,8 @@ describe("browsing and a tag's page", () => {
         applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
         const id = tags[0].id;
 
-        expect(() => setTagFavorite(id, true, BEN)).toThrow(NotFoundError);
-        expect(() => setTagFavorite(id, true, ADMIN)).toThrow(NotFoundError);
+        expect(() => setTagMarks(id, { favorite: true }, BEN)).toThrow(NotFoundError);
+        expect(() => setTagMarks(id, { favorite: true }, ADMIN)).toThrow(NotFoundError);
         expect(favorites.size).toBe(0);
     });
 
@@ -1446,7 +1474,7 @@ describe("rooms", () => {
 
         expect(() => updateTag(id, { name: "Janet" }, ADMIN_HOME)).toThrow(NotFoundError);
         expect(() => deleteTag(id, ADMIN_HOME)).toThrow(NotFoundError);
-        expect(() => setTagFavorite(id, true, ANNA_HOME)).toThrow(NotFoundError);
+        expect(() => setTagMarks(id, { favorite: true }, ANNA_HOME)).toThrow(NotFoundError);
         expect(() => getTagProfile(id, 1, ANNA_HOME)).toThrow(NotFoundError);
         expect(tags[0].name).toBe("Jane");
     });

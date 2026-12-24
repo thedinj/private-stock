@@ -16,13 +16,13 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import type { TagPeek as TagPeekData } from "@private-stock/core";
 
-import { FavoriteToggle } from "@/components/FavoriteToggle";
-import { useTagFavorite, useTagPeek } from "@/lib/api/tags";
+import { useTagPeek } from "@/lib/api/tags";
 import { facetLabel } from "@/lib/facetLabels";
 import { since } from "@/lib/since";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
 import { today } from "@/lib/useTagSeed";
 
+import { TagHeart } from "./TagHeart";
 import { RatingHistogram } from "./RatingHistogram";
 import { TagKindGlyph } from "./TagKindGlyph";
 import { useWebSearchAvailable, WebSearchDialog, webSearchTitle } from "./WebSearch";
@@ -302,7 +302,6 @@ const PeekBody: React.FC<{
     replace: boolean;
 }> = ({ peek, onSearch, replace }) => {
     const { tag, ratings, strip } = peek;
-    const { favorite, toggle, burstKey } = useTagFavorite(tag.id, peek.favorite);
     const aliases = tag.aliases ?? [];
     const hasEngines = useWebSearchAvailable(tag.kind);
     const searchable = (hasEngines && !tag.unnamed) || (tag.links?.length ?? 0) > 0;
@@ -351,12 +350,13 @@ const PeekBody: React.FC<{
                         {label}
                     </Text>
                 </Stack>
-                <FavoriteToggle
-                    favorite={favorite}
-                    onToggle={toggle}
-                    burstKey={burstKey}
+                <TagHeart
+                    tagId={tag.id}
+                    kind={tag.kind}
+                    stored={peek.favorite}
+                    inline
                     size="input-xs"
-                    subject={tag.name}
+                    name={tag.name}
                 />
             </Group>
 

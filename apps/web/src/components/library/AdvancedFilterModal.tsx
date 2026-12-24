@@ -26,6 +26,7 @@ import {
     FILTER_RULE_LIMIT,
     allowsPrivate,
     bandFor,
+    canHonor,
     type DescribedKind,
     type FilterMatch,
     type FilterRule,
@@ -650,6 +651,7 @@ const SavedValue: React.FC<{
 };
 
 const FAVORITES = "__favorites";
+const HONORED = "__honored";
 
 /**
  * A facet row: "is" some tags -- your favourites among the choices -- or "has none".
@@ -672,6 +674,9 @@ const FacetValueInput: React.FC<{
 
     const options = [
         { value: FAVORITES, label: `♥ My favourite ${plural}` },
+        ...(canHonor(kind) || value.honored
+            ? [{ value: HONORED, label: `My honoured ${plural}` }]
+            : []),
         ...tags.map((tag) => ({
             value: tag.id,
             label: tag.private ? `${tag.name} (private)` : tag.name,
@@ -681,7 +686,11 @@ const FacetValueInput: React.FC<{
             .filter((id) => !tags.some((tag) => tag.id === id))
             .map((id) => ({ value: id, label: names.tag(id) ?? "An unavailable tag" })),
     ];
-    const selected = [...(value.favorites ? [FAVORITES] : []), ...value.tagIds];
+    const selected = [
+        ...(value.favorites ? [FAVORITES] : []),
+        ...(value.honored ? [HONORED] : []),
+        ...value.tagIds,
+    ];
 
     return (
         <Group gap="xs" wrap="nowrap" align="flex-start" style={{ flex: 1, minWidth: 220 }}>
@@ -715,7 +724,8 @@ const FacetValueInput: React.FC<{
                         onChange({
                             none: false,
                             favorites: next.includes(FAVORITES),
-                            tagIds: next.filter((id) => id !== FAVORITES),
+                            honored: next.includes(HONORED),
+                            tagIds: next.filter((id) => id !== FAVORITES && id !== HONORED),
                         });
                     }}
                     defaultDropdownOpened={selected.length === 0}
