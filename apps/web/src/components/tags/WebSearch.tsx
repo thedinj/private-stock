@@ -97,12 +97,18 @@ const WebSearchPanel: React.FC<{ subject: Subject; onLeave: () => void }> = ({
     const panel = useRef<HTMLDivElement>(null);
 
     // For Enter, which opens the first: a dialogue that opened before the tag had loaded has
-    // already given the focus to its own close button.
+    // already given the focus to its own close button. Once only, but not before there is a first:
+    // the sites may still be loading, and the focus trap has then settled on "Edit engines…".
+    const placed = useRef(false);
     useEffect(() => {
-        panel.current
-            ?.querySelector<HTMLElement>("[data-autofocus]")
-            ?.focus({ preventScroll: true });
-    }, []);
+        if (placed.current) return;
+
+        const first = panel.current?.querySelector<HTMLElement>("[data-autofocus]");
+        if (!first) return;
+
+        placed.current = true;
+        first.focus({ preventScroll: true });
+    }, [isLoading]);
 
     const own = tagLinksShown(subject.links ?? []);
     const names = [subject.name, ...(subject.aliases ?? [])];
@@ -297,44 +303,49 @@ export const WebSearchButton: React.FC<{
     subject: Subject;
     opened: boolean;
     onChange: (opened: boolean) => void;
-}> = ({ subject, opened, onChange }) => (
-    <Popover
-        opened={opened}
-        onChange={onChange}
-        position="bottom-start"
-        shadow="md"
-        width={300}
-        withinPortal
-        trapFocus
-        returnFocus
-    >
-        {/* The box takes the popover's ref, which the tooltip would not pass on. */}
-        <Popover.Target>
-            <Box>
-                <KeyTip
-                    label={
-                        subject.links?.length
-                            ? webSearchTitle(subject)
-                            : "Look this name up on a search site"
-                    }
-                    keys={["w"]}
-                >
-                    <ActionIcon
-                        variant="default"
-                        size="input-sm"
-                        aria-label={webSearchTitle(subject)}
-                        onClick={() => onChange(!opened)}
+}> = ({ subject, opened, onChange }) => {
+    // Asked for with the button, not the panel, so the digits have their sites as it opens.
+    useWebSearches();
+
+    return (
+        <Popover
+            opened={opened}
+            onChange={onChange}
+            position="bottom-start"
+            shadow="md"
+            width={300}
+            withinPortal
+            trapFocus
+            returnFocus
+        >
+            {/* The box takes the popover's ref, which the tooltip would not pass on. */}
+            <Popover.Target>
+                <Box>
+                    <KeyTip
+                        label={
+                            subject.links?.length
+                                ? webSearchTitle(subject)
+                                : "Look this name up on a search site"
+                        }
+                        keys={["w"]}
                     >
-                        <GlobeGlyph size={18} />
-                    </ActionIcon>
-                </KeyTip>
-            </Box>
-        </Popover.Target>
-        <Popover.Dropdown>
-            <WebSearchPanel subject={subject} onLeave={() => onChange(false)} />
-        </Popover.Dropdown>
-    </Popover>
-);
+                        <ActionIcon
+                            variant="default"
+                            size="input-sm"
+                            aria-label={webSearchTitle(subject)}
+                            onClick={() => onChange(!opened)}
+                        >
+                            <GlobeGlyph size={18} />
+                        </ActionIcon>
+                    </KeyTip>
+                </Box>
+            </Popover.Target>
+            <Popover.Dropdown>
+                <WebSearchPanel subject={subject} onLeave={() => onChange(false)} />
+            </Popover.Dropdown>
+        </Popover>
+    );
+};
 
 const Frame: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({
     title,
