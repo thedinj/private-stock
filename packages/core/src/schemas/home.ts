@@ -25,7 +25,7 @@ export const builtinShelfSchema = z.enum([
     "random",
     /** Videos this viewer has never opened, a fresh handful each visit (§14j). */
     "neverOpened",
-    /** Loved -- hearted, or four stars and up -- and not seen for two months (§14j). */
+    /** Loved -- hearted, or four stars and up -- and not seen for two months, shuffled (§14j). */
     "lovedNotLately",
     /** Opened, or tasted, and not watched; the most recent first (§14j). */
     "startedNotFinished",
@@ -105,17 +105,15 @@ export type HomeLayout = z.infer<typeof homeLayoutSchema>;
  * first scanned.
  *
  * What is new leads, rather than what was just watched.
+ *
+ * Four, chosen one by one by the owner (2026-12-24, §14 "Four shelves"): each reads the disk to
+ * fill, so a shelf that repeats another is not free.
  */
 export const DEFAULT_HOME_LAYOUT: HomeLayout = [
     { source: "builtin", builtin: "recentlyAdded", limit: SHELF_TILES },
-    { source: "builtin", builtin: "recentlyViewed", limit: SHELF_TILES },
-    // What has gone unseen (§14j), above the favourites: the library is mostly never opened,
-    // and these are the ways back into it.
-    { source: "builtin", builtin: "neverOpened", limit: SHELF_TILES },
     { source: "builtin", builtin: "lovedNotLately", limit: SHELF_TILES },
-    { source: "builtin", builtin: "startedNotFinished", limit: SHELF_TILES },
-    { source: "builtin", builtin: "favorites", limit: SHELF_TILES },
     { source: "builtin", builtin: "random", limit: SHELF_TILES },
+    { source: "builtin", builtin: "recentlyViewed", limit: SHELF_TILES },
 ];
 
 export const resolvedShelfSchema = z.object({
@@ -185,9 +183,14 @@ export const homeHeroSchema = z.discriminatedUnion("type", [
 ]);
 export type HomeHero = z.infer<typeof homeHeroSchema>;
 
-export const homeResponseSchema = z.object({
+/** The jumbotron, asked for beside the shelves so neither waits for the other (§20). */
+export const homeHeroResponseSchema = z.object({
     /** Null only in a room with no still of the viewer's and no video. */
     hero: homeHeroSchema.nullable(),
+});
+export type HomeHeroResponse = z.infer<typeof homeHeroResponseSchema>;
+
+export const homeResponseSchema = z.object({
     shelves: z.array(resolvedShelfSchema),
     /** Whether this is the inherited default rather than a layout the user arranged. */
     isDefault: z.boolean(),

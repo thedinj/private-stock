@@ -6,6 +6,7 @@ import { Anchor, Box, Button, Center, Group, Loader, Stack, Text, Title } from "
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
+    HomeHeroResponse,
     HomeResponse,
     LibrarySummary,
     PourResponse,
@@ -20,7 +21,6 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { getActiveDomain } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { MediaTile } from "@/components/MediaTile";
-import { PlaylistCard } from "@/components/playlist/PlaylistCard";
 import { PourCard, pollWhilePouring } from "@/components/library/PourCard";
 import { HeroReels } from "@/components/library/HeroReels";
 import { HeroWall } from "@/components/library/HeroWall";
@@ -29,7 +29,6 @@ import { pictureAspect, shelfTiles } from "@/lib/arrangement";
 import { GRID_GAP } from "@/lib/gridGeometry";
 import { api } from "@/lib/api/client";
 import { rememberReturn, rememberShelf } from "@/lib/returnTo";
-import { usePlaylists } from "@/lib/api/playlists";
 import { useSavedFilters } from "@/lib/api/savedFilters";
 import { savedFilterHref } from "@/lib/libraryQuery";
 import { useLiveUpdates } from "@/lib/events/useLiveUpdates";
@@ -97,8 +96,7 @@ const shelfHref = (shelf: Shelf, filters: SavedFilter[]): string | null => {
             return `/?${new URLSearchParams({
                 groups: JSON.stringify([LOVED_GROUP]),
                 notSeenFor: String(LOVED_NOT_LATELY_DAYS),
-                sort: "lastViewed",
-                direction: "asc",
+                sort: "random",
                 view: "grid",
             }).toString()}`;
         case "startedNotFinished":
@@ -379,6 +377,16 @@ export const LibraryRoom: React.FC = () => {
     });
 
     /**
+     * The jumbotron, beside the shelves rather than with them: the first visit after a quiet
+     * spell reads both from a cold disk, and neither should hold the other back (§20). Its band
+     * is held open until it comes, so the shelves do not move when it does.
+     */
+    const { data: jumbotron, isLoading: heroLoading } = useQuery({
+        queryKey: queryKeys.homeHero(),
+        queryFn: () => api<HomeHeroResponse>(`/api/home/hero?seed=${seed}`),
+    });
+
+    /**
      * The pour (§14j), under the jumbotron: this evening's, or the line that asks for one. Held
      * a minute, so coming back from an item shows what it reached without a refetch every hop.
      */
@@ -395,28 +403,11 @@ export const LibraryRoom: React.FC = () => {
     // the home response like every other row's.
     const { data: savedFilters } = useSavedFilters();
 
-    /**
-     * The household's own arrangements (§14b).
-     *
-     * A handful, not the list — the list is one click away and has a page of its own. Here
-     * because a playlist is the most personal thing in the app and the room is where things
-     * are offered: it belonged on the front door the moment a playlist had a face to show.
-     */
-    const { data: playlistData } = usePlaylists();
-
     const shelves: ResolvedShelf[] = (home?.shelves ?? []).filter(
         (shelf) => shelf.items.length > 0
     );
 
-    const hero = home?.hero ?? null;
-
-    if (homeLoading && !home) {
-        return (
-            <Center h={320}>
-                <Loader color="brass" />
-            </Center>
-        );
-    }
+    const hero = jumbotron?.hero ?? null;
 
     /**
      * A request that failed is not an empty library.
@@ -430,13 +421,15 @@ export const LibraryRoom: React.FC = () => {
         return <LoadFailed error={homeError} what="the room" onRetry={() => void refetchHome()} />;
     }
 
-    if (!hero && shelves.length === 0) {
+    if (!homeLoading && !heroLoading && !hero && shelves.length === 0) {
         return <RoomEmpty hasLibrary={(libraries?.libraries.length ?? 1) > 0} />;
     }
 
     return (
         <Box>
-            {hero?.type === "wall" ? (
+            {heroLoading ? (
+                <Box className={`${classes.bleed} ${classes.wall}`} />
+            ) : hero?.type === "wall" ? (
                 <HeroWall key={domain} tiles={hero.tiles} domain={domain} />
             ) : hero?.type === "reels" ? (
                 <HeroReels reels={hero.reels} />
@@ -444,8 +437,14 @@ export const LibraryRoom: React.FC = () => {
                 hero && <Hero lead={hero} />
             )}
 
-            <Stack gap={40} mt={hero ? 40 : 0}>
+            <Stack gap={40} mt={hero || heroLoading ? 40 : 0}>
                 {pour && <PourCard room={pour} />}
+
+                {homeLoading && (
+                    <Center h={320}>
+                        <Loader color="brass" />
+                    </Center>
+                )}
 
                 {shelves.map((shelf) => (
                     <Box key={shelf.key}>
@@ -456,31 +455,6 @@ export const LibraryRoom: React.FC = () => {
                         <ShelfTiles items={shelf.items} live />
                     </Box>
                 ))}
-
-                {/* The household's own arrangements, before the libraries (§14b).
-
-                    A playlist is the most personal thing in the app -- an order somebody
-                    chose -- so it sits above the doors into everybody's shelves. Four at
-                    most: this is a glimpse and a way in, and the page that lists them all is
-                    one click along the same line. Absent entirely when there are none,
-                    rather than an empty rack inviting you to fill it. */}
-                {(playlistData?.playlists.length ?? 0) > 0 && (
-                    <Box>
-                        <SectionHead title="Your playlists" href="/collections" />
-                        <Box
-                            style={{
-                                display: "grid",
-                                gridTemplateColumns:
-                                    "repeat(auto-fill, minmax(min(240px, 100%), 1fr))",
-                                gap: GRID_GAP,
-                            }}
-                        >
-                            {playlistData?.playlists.slice(0, 4).map((playlist) => (
-                                <PlaylistCard key={playlist.id} playlist={playlist} />
-                            ))}
-                        </Box>
-                    </Box>
-                )}
 
                 {/* Two or more, or not at all. A section headed "Your libraries" holding one
                     card is a door beside the door you came through: everything on this page

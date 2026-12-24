@@ -24,6 +24,8 @@ import { readFileSync } from "node:fs";
 import {
     DEFAULT_HOME_LAYOUT,
     homeLayoutSchema,
+    LOVED_GROUP,
+    LOVED_NOT_LATELY_DAYS,
     isViewerRelative,
     NEW_PERSON_MIN_ITEMS,
     SUGGEST_LINE,
@@ -32,7 +34,6 @@ import {
     PROGRESS_STAGE_NAMES,
     savedQuerySchema,
     SETTING_KEYS,
-    SHELF_TILES,
     type HomeLayout,
     type MediaQuery,
     type Shelf,
@@ -496,10 +497,7 @@ const ENDPOINTS: Endpoint[] = [
 /** The lines Suggestions are drawn at, as the web app draws them. */
 const SUGGESTED = { line: SUGGEST_LINE, margin: SUGGEST_MARGIN };
 
-/**
- * The layout `/api/home` would render for this viewer: theirs, else the admin default, then
- * their own pinned filters — `homeService.getHome`'s order, capped as it caps it.
- */
+/** The layout `/api/home` would render for this viewer: theirs, else the admin default. */
 const homeShelves = (viewer: Viewer): Shelf[] => {
     const parse = (raw: string | undefined): HomeLayout | null => {
         try {
@@ -511,20 +509,11 @@ const homeShelves = (viewer: Viewer): Shelf[] => {
         }
     };
     // Measured in the cellar, where the library this tool was written against lives (§21).
-    const layout =
+    return (
         parse(homeLayoutRepo.find(viewer.userId, "cellar")) ??
         parse(settingRepo.getRaw(SETTING_KEYS.homeLayout)) ??
-        DEFAULT_HOME_LAYOUT;
-    const placed = new Set(
-        layout.filter((shelf) => shelf.source === "filter").map((shelf) => shelf.filterId)
+        DEFAULT_HOME_LAYOUT
     );
-    const pinned = savedFilterRepo
-        .listVisibleTo(viewer.userId, "cellar")
-        .filter((row) => row.pinned === 1 && row.userId === viewer.userId && !placed.has(row.id))
-        .sort((left, right) => left.position - right.position)
-        .map((row): Shelf => ({ source: "filter", filterId: row.id, limit: SHELF_TILES }));
-
-    return [...layout, ...pinned].slice(0, 20);
 };
 
 /** A shelf's list query, as `homeService.runQuery` builds it. */
@@ -536,21 +525,25 @@ const BUILTIN_SHELF_QUERIES: Record<string, Partial<MediaQuery>> = {
     topRated: { sort: "rating", direction: "desc", minRating: 1 },
     favorites: { favorite: "yes", sort: "addedAt", direction: "desc" },
     random: { sort: "random" },
+    lovedNotLately: {
+        groups: [LOVED_GROUP],
+        notSeenFor: LOVED_NOT_LATELY_DAYS,
+        sort: "random",
+    },
 };
 
 /**
  * `/api/home`, one endpoint per shelf (§6, §20), so the shelf that costs is named.
  *
- * Built per viewer because the shelves are: the layout is theirs or the admin's, and pinned
- * filters are appended. Each mirrors `homeService.resolveShelf` — the repo calls a shelf of
+ * Built per viewer because the shelves are: the layout is theirs or the admin's. Each mirrors `homeService.resolveShelf` — the repo calls a shelf of
  * that source makes, tile tags included.
  */
 const homeEndpoints = (viewer: Viewer): Endpoint[] => {
     const shelves = homeShelves(viewer).map((shelf, index): Endpoint => {
         const list = (partial: Partial<MediaQuery>, overlayUserId?: string) => {
             const query = shelfQuery(partial, shelf.limit);
-            // A shuffled shelf as it costs when its cached sample has expired: the shuffle that
-            // refills the sample, then a dozen of it hydrated by id.
+            // A shuffled shelf as it costs with no deck to draw from: the shuffle that deals one,
+            // then a row of it hydrated by id. With a deck, the shuffle runs after the page.
             const rows =
                 query.sort === "random"
                     ? mediaRepo.listByIds(

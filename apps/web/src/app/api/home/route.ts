@@ -22,7 +22,8 @@ export const fetchCache = "force-no-store";
  * Every shelf, already filled, in one request (§6).
  *
  * One call rather than one per row: a home page that assembles itself in four stages looks
- * broken on a slow link, and each shelf is a capped indexed query anyway.
+ * broken on a slow link, and each shelf is a capped indexed query anyway. The jumbotron has its
+ * own (`/api/home/hero`).
  *
  * `seed` names the visit, so its refetches deal a shuffled shelf the same items (`dealt`).
  */

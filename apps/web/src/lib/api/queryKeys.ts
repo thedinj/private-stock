@@ -519,6 +519,8 @@ export const queryKeys = {
      */
     savedFilterCovers: (filterId: string) => ["filters", "covers", filterId],
     home: () => ["home"],
+    /** The room's jumbotron. Under `home()`, so everything that refreshes the shelves reaches it. */
+    homeHero: () => ["home", "hero"],
     /**
      * The pour (§14j), on the room: `of(null)` is this evening's. Under `all()`, which a rating, a
      * heart and a deletion reach -- the pour fades what the evening has reached.

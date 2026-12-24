@@ -298,6 +298,28 @@ const CAPTURE_SORT: Record<CaptureSort, (order: string) => string> = {
     position: (order) => `a."atMs" ${order}, a."id" ASC`,
 };
 
+/** What makes an item one this person may be shown: listable, not hidden (§6), within reach. */
+const showableItem = (
+    scope: CaptureScope,
+    mediaIdExpr: string
+): { clauses: string[]; params: Record<string, unknown> } => {
+    const clauses = [`m."listable" = 1`, notHiddenSql(mediaIdExpr)];
+    const params: Record<string, unknown> = { userId: scope.userId };
+
+    if (scope.accessibleRootIds !== null) {
+        const names = scope.accessibleRootIds.map((rootId, index) => {
+            params[`root${index}`] = rootId;
+
+            return `:root${index}`;
+        });
+
+        // An empty list is legal in SQLite and matches nothing, which is what no libraries means.
+        clauses.push(`m."listRootId" IN (${names.join(", ")})`);
+    }
+
+    return { clauses, params };
+};
+
 /**
  * The Captures page's filter: this person's stills, of items that can be listed, in libraries
  * they can still reach.
@@ -310,27 +332,9 @@ const buildCaptureSearch = (
     query: Pick<CaptureQuery, "search">,
     scope: CaptureScope
 ): { where: string; params: Record<string, unknown> } => {
-    // Not the stills of an item this person has hidden (§6), as the grid and playlists already do.
-    const clauses = [
-        `a."kind" = 'capture'`,
-        `a."createdByUserId" = :userId`,
-        `m."listable" = 1`,
-        notHiddenSql(`a."mediaId"`),
-    ];
-    const params: Record<string, unknown> = { userId: scope.userId };
-
-    if (scope.accessibleRootIds !== null) {
-        if (scope.accessibleRootIds.length === 0) {
-            return { where: "WHERE 1 = 0", params };
-        }
-
-        const names = scope.accessibleRootIds.map((_, index) => `:root${index}`);
-
-        scope.accessibleRootIds.forEach((rootId, index) => {
-            params[`root${index}`] = rootId;
-        });
-        clauses.push(`m."listRootId" IN (${names.join(", ")})`);
-    }
+    const item = showableItem(scope, `a."mediaId"`);
+    const clauses = [`a."kind" = 'capture'`, `a."createdByUserId" = :userId`, ...item.clauses];
+    const { params } = item;
 
     if (query.search) {
         clauses.push(`(a."label" LIKE :search ESCAPE '\\' OR m."title" LIKE :search ESCAPE '\\')`);
@@ -434,34 +438,27 @@ export const drawCapture = (
 };
 
 /**
- * Up to `count` of this person's stills at random, for the jumbotron's wall (§14), or the ones
- * already drawn (`keptIds`) for the rest of a visit, less any discarded or hidden since. In the
- * order drawn.
+ * Up to `count` of this person's stills at random, for the deck the jumbotron's wall draws from
+ * (§14). In the order drawn.
  *
  * The shuffle is `drawCapture`'s: the owner's index entries alone, the items behind them read
  * only until `count` pass.
  */
-export const drawCaptures = (
-    scope: CaptureScope,
-    count: number,
-    keptIds: string[] | null
-): CaptureSummaryRow[] => {
+export const drawCaptures = (scope: CaptureScope, count: number): CaptureSummaryRow[] => {
     const { where, params } = buildCaptureSearch({}, scope);
-    const ids =
-        keptIds ??
-        (db
-            .prepare(
-                `SELECT a."id"
-                   FROM (SELECT "rowid" AS "r" FROM "Artifact"
-                          WHERE "kind" = 'capture' AND "createdByUserId" = :userId
-                          ORDER BY random() LIMIT -1) pick
-                  CROSS JOIN "Artifact" a ON a."rowid" = pick."r"
-                  CROSS JOIN "Media" m ON m."id" = a."mediaId"
-                  ${where}
-                  LIMIT :count`
-            )
-            .pluck()
-            .all({ ...params, count }) as string[]);
+    const ids = db
+        .prepare(
+            `SELECT a."id"
+               FROM (SELECT "rowid" AS "r" FROM "Artifact"
+                      WHERE "kind" = 'capture' AND "createdByUserId" = :userId
+                      ORDER BY random() LIMIT -1) pick
+              CROSS JOIN "Artifact" a ON a."rowid" = pick."r"
+              CROSS JOIN "Media" m ON m."id" = a."mediaId"
+              ${where}
+              LIMIT :count`
+        )
+        .pluck()
+        .all({ ...params, count }) as string[];
 
     if (ids.length === 0) return [];
 
@@ -471,6 +468,38 @@ export const drawCaptures = (
         .all({ ...params, ids: JSON.stringify(ids) }) as CaptureSummaryRow[];
 
     return rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+};
+
+/**
+ * Which of these stills, dealt earlier to the person who took them, may still be shown, with
+ * their films' names as they are now.
+ *
+ * For the wall (§14), whose pictures were kept when they were dealt: what can have changed since
+ * is whether the still exists, whether its film may be shown, and what the film is called. So the
+ * still is looked for in its id's index alone, never its row, and nothing is read about the
+ * rendering -- the difference between three cold pages a picture and seven (§20). A still whose
+ * film was merged into a copy names one that is no longer listable, and is left out.
+ */
+export const showableCaptures = (
+    scope: CaptureScope,
+    stills: readonly { id: string; mediaId: string }[]
+): { id: string; mediaTitle: string | null }[] => {
+    if (stills.length === 0) return [];
+
+    const { clauses, params } = showableItem(scope, `m."id"`);
+
+    return db
+        .prepare(
+            `SELECT a."id" AS "id", m."title" AS "mediaTitle"
+               FROM json_each(:stills) wanted
+              CROSS JOIN "Artifact" a ON a."id" = json_extract(wanted."value", '$[0]')
+              CROSS JOIN "Media" m ON m."id" = json_extract(wanted."value", '$[1]')
+              WHERE ${clauses.join(" AND ")}`
+        )
+        .all({
+            ...params,
+            stills: JSON.stringify(stills.map((still) => [still.id, still.mediaId])),
+        }) as { id: string; mediaTitle: string | null }[];
 };
 
 /**

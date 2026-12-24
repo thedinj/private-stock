@@ -296,7 +296,7 @@ const port = process.env.PRIVATE_STOCK_PORT || 8842;
         }
     }
 })();
-' -- / /login /api/home /api/library/roots /api/auth/me ||
+' -- / /login /api/home /api/home/hero /api/library/roots /api/auth/me ||
     echo "  warmup did not run — harmless; the first visitor pays the start-up cost instead"
 
 # ---------------------------------------------------------------------------

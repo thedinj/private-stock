@@ -11,13 +11,13 @@ import { findSavedQuery } from "./savedFilterService";
 /**
  * A saved view's face: a few covers from the first of what it answers (§14c).
  *
- * The same work a home shelf already does for every pinned view on every visit -- the view's
+ * The same work a home shelf placed on a view does on every visit -- the view's
  * own query, first page, ids only, never counted -- two dozen ids, enough for a row's strip of
  * eight (§14c); the card takes four of them. An ordered query
  * walks an index and stops at its limit, so a face costs a handful of pages, and the client
  * asks only for the cards on screen (`ViewCard`).
  *
- * The ids are kept for ten minutes, as the home page keeps its shuffled samples, so browsing
+ * The ids are kept for ten minutes, so browsing
  * back and forth across the collections page costs nothing after the first look. They are
  * hydrated again on every request through `listByIds`, which applies the rules the grid does --
  * listable, accessible, not hidden -- so a cached face never shows something trashed or hidden

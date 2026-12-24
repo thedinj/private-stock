@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     COVER_CLEARED_CHANGE,
+    type HomeHeroResponse,
     type HomeResponse,
     type MediaListItem,
     type MediaListResponse,
@@ -11,6 +12,7 @@ import {
     artifactPatch,
     patchItems,
     patchListPage,
+    patchHero,
     patchShelves,
     refreshListPage,
 } from "./patchList";
@@ -57,7 +59,6 @@ const page = (...items: MediaListItem[]): MediaListResponse => ({
 });
 
 const home = (...items: MediaListItem[]): HomeResponse => ({
-    hero: null,
     shelves: [
         {
             key: "recent",
@@ -158,6 +159,35 @@ describe("the room's shelves", () => {
 
     it("survives an empty cache", () => {
         expect(patchShelves(undefined, "a", { coverUrl: "/cover-a" })).toBeUndefined();
+    });
+});
+
+describe("the room's jumbotron", () => {
+    const still = { key: "s", source: "still", mediaId: "a", title: "A", url: "/still" } as const;
+    const cover = { ...still, key: "a", source: "cover", url: "/old" } as const;
+    const shape = { width: null, height: null, atMs: null };
+    const wall: HomeHeroResponse = {
+        hero: {
+            type: "wall",
+            tiles: [
+                { ...still, ...shape },
+                { ...cover, ...shape },
+            ],
+        },
+    };
+
+    it("changes an item's cover on the wall, and never the viewer's own still", () => {
+        const patched = patchHero(wall, "a", { coverUrl: "/new" });
+
+        expect(patched?.hero?.type === "wall" && patched.hero.tiles.map((t) => t.url)).toEqual([
+            "/still",
+            "/new",
+        ]);
+    });
+
+    it("returns the same response when nothing on it is the item", () => {
+        expect(patchHero(wall, "z", { coverUrl: "/new" })).toBe(wall);
+        expect(patchHero(undefined, "a", { coverUrl: "/new" })).toBeUndefined();
     });
 });
 

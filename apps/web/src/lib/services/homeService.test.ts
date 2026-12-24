@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_HOME_LAYOUT, type HomeLayout, type MediaQuery } from "@private-stock/core";
 
@@ -21,17 +21,15 @@ let filters: {
     name: string;
     queryJson: string;
     visibility: "private" | "shared";
-    /** 1 or absent, matching the column: booleans are stored as 1 or NULL, never 0. */
-    pinned?: 1 | null;
-    position?: number;
+    pinned?: 1;
 }[] = [];
 let playlists: { id: string; ownerId: string; name: string; visibility: string }[] = [];
 let tags: { id: string; name: string; domain: string }[] = [];
 /** Every query `listMedia` was asked to run, so a shelf's intent can be asserted. */
 let queries: MediaQuery[] = [];
 let recentlyViewedCalls: number[] = [];
-/** Every shuffle a shuffled shelf drew its sample from, as [count, seed]. */
-let shuffles: [number, number][] = [];
+/** Every shuffle a deck was dealt from, as [count, seed, query]. */
+let shuffles: [number, number, MediaQuery][] = [];
 /** Every set of ids hydrated by id, in the order asked for. */
 let hydrated: string[][] = [];
 /** The stills the viewer has, for the jumbotron; a draw takes the kept one or the first. */
@@ -40,10 +38,14 @@ let stills: string[] = [];
 let tracks: Record<string, number> = {};
 /** Frames for any item `tracks` does not name; null for none. */
 let otherTracks: number | null = null;
-/** The wall's stills beyond the lead, as `drawCaptures` would deal them. */
+/** The viewer's stills, as `drawCaptures` would deal them. */
 let wallStills: string[] = [];
-/** Every set of kept ids the wall's draw was handed. */
-let wallKept: (string[] | null)[] = [];
+/** How many times the wall's deck was dealt from the library. */
+let wallDeals = 0;
+/** The decks kept between visits, by name. */
+let decks = new Map<string, { dealtAt: number; cardsJson: string }>();
+/** Items that no longer match a shuffled shelf's query. */
+let unmatched = new Set<string>();
 
 vi.mock("@private-stock/db", () => {
     const mediaRepo = {
@@ -52,13 +54,18 @@ vi.mock("@private-stock/db", () => {
 
             return id === undefined ? null : { id, mediaId: `film-${id}`, atMs: 9000, label: null };
         },
-        drawCaptures: (_scope: unknown, count: number, keptIds: string[] | null) => {
-            wallKept.push(keptIds);
+        drawCaptures: (_scope: unknown, count: number) => {
+            wallDeals++;
 
-            return (keptIds ?? wallStills.slice(0, count))
-                .filter((id) => wallStills.includes(id))
-                .map((id) => ({ id, mediaId: `wall-${id}` }));
+            return wallStills.slice(0, count).map((id) => ({ id, mediaId: `wall-${id}` }));
         },
+        showableCaptures: (_scope: unknown, wanted: { id: string }[]) =>
+            wanted
+                .filter(({ id }) => wallStills.includes(id))
+                .map(({ id }) => ({ id, mediaTitle: `Film of ${id}` })),
+        homeDeck: (_userId: string, deck: string) => decks.get(deck),
+        matchingIds: (_query: MediaQuery, _userId: string, _rootIds: string[], ids: string[]) =>
+            ids.filter((id) => !unmatched.has(id)).map((id) => ({ id })),
         spriteTracks: (ids: string[]) =>
             ids
                 .filter((id) => id in tracks || otherTracks !== null)
@@ -74,13 +81,13 @@ vi.mock("@private-stock/db", () => {
             return ids.map((id) => ({ id, coverUrl: `/cover/${id}` }));
         },
         shuffledIds: (
-            _query: MediaQuery,
+            query: MediaQuery,
             _userId: string,
             _rootIds: string[],
             count: number,
             seed: number
         ) => {
-            shuffles.push([count, seed]);
+            shuffles.push([count, seed, query]);
 
             return Array.from({ length: count }, (_, i) => `s${i}`);
         },
@@ -115,6 +122,11 @@ vi.mock("@private-stock/db", () => {
         db: {
             transaction: <T>(fn: () => T) => Object.assign(fn, { deferred: fn, immediate: fn }),
         },
+        homeDeckRepo: {
+            save: (_userId: string, deck: string, cardsJson: string, dealtAt: number) => {
+                decks.set(deck, { cardsJson, dealtAt });
+            },
+        },
         homeLayoutRepo: {
             find: () => storedLayout,
             save: (_userId: string, _domain: string, rowsJson: string) => {
@@ -125,16 +137,6 @@ vi.mock("@private-stock/db", () => {
             },
         },
         savedFilterRepo: {
-            listVisibleTo: (userId: string) =>
-                filters
-                    .filter((entry) => entry.userId === userId || entry.visibility === "shared")
-                    .map((entry) => ({
-                        domain: "cellar",
-                        ...entry,
-                        pinned: entry.pinned ?? null,
-                        position: entry.position ?? 0,
-                        ownerName: "Someone",
-                    })),
             findVisibleTo: (id: string, userId: string) => {
                 const row = filters.find(
                     (entry) =>
@@ -194,7 +196,7 @@ vi.mock("./settingsService", () => ({
     loadAdminSettings: () => ({ homeLayout: adminLayout }),
 }));
 
-const { getHome, getHomeOffThread, resetHomeLayout, saveHomeLayout } =
+const { getHeroOffThread, getHome, getHomeOffThread, resetHomeLayout, saveHomeLayout } =
     await import("./homeService");
 
 const AUTH = {
@@ -220,7 +222,9 @@ beforeEach(() => {
     tracks = {};
     otherTracks = null;
     wallStills = [];
-    wallKept = [];
+    wallDeals = 0;
+    decks = new Map();
+    unmatched = new Set();
     heroStyle = "reels";
     adminLayout = DEFAULT_HOME_LAYOUT;
 });
@@ -228,6 +232,12 @@ beforeEach(() => {
 const withLayout = (layout: HomeLayout) => {
     storedLayout = JSON.stringify(layout);
 };
+
+const heroOf = async (seed: number) => (await getHeroOffThread(AUTH, seed)).hero;
+
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 describe("which layout is used", () => {
     it("inherits the admin default when the account has arranged nothing", () => {
@@ -381,18 +391,18 @@ describe("what each shelf asks for", () => {
         ]);
         getHome(AUTH, 1);
 
-        // Never opened is shuffled from a sample, like "Something else", so no listMedia call.
-        expect(shuffles).toHaveLength(1);
-        expect(queries).toHaveLength(2);
+        // Never opened is shuffled from a deck, like "Something else", so no listMedia call.
+        // Loved, not seen lately is too, since 2026-12-24.
+        expect(shuffles).toHaveLength(2);
+        expect(queries).toHaveLength(1);
 
-        const [loved, started] = queries;
+        const loved = shuffles[1][2];
+        const [started] = queries;
 
         expect(loved.notSeenFor).toBe(60);
         expect(loved.groups).toEqual([
             { match: "any", rules: [{ t: "rating", min: 4 }, { t: "favorite" }] },
         ]);
-        expect(loved.sort).toBe("lastViewed");
-        expect(loved.direction).toBe("asc");
         expect(started.watched).toBe("started");
         expect(started.sort).toBe("lastViewed");
     });
@@ -429,12 +439,8 @@ describe("what each shelf asks for", () => {
         expect(hydrated[0]).toEqual(hydrated[1]);
     });
 
-    /**
-     * A shuffle reads the whole matching set, so it is drawn from rather than repeated (§20).
-     * The limit differs from every other test's, which keeps this sample its own: samples are
-     * cached per query for the life of the process.
-     */
-    it("draws a shuffled shelf from one sample rather than shuffling the library each time", () => {
+    /** A shuffle reads the whole matching set, so it is drawn from rather than repeated (§20). */
+    it("draws a shuffled shelf from one deck rather than shuffling the library each time", () => {
         withLayout([{ source: "builtin", builtin: "random", limit: 7 }]);
 
         getHome(AUTH);
@@ -444,6 +450,51 @@ describe("what each shelf asks for", () => {
         expect(shuffles).toHaveLength(1);
         expect(shuffles[0][0]).toBe(7 * 20);
         expect(queries).toEqual([]);
+    });
+
+    /** The deck decides which, never whether: an old one must not show what stopped matching. */
+    it("passes over what no longer matches, and fills the row from the rest of the deck", () => {
+        withLayout([{ source: "builtin", builtin: "neverOpened", limit: 6 }]);
+        getHome(AUTH, 11);
+
+        unmatched = new Set(Array.from({ length: 110 }, (_, i) => `s${i}`));
+        getHome(AUTH, 12);
+
+        const row = hydrated.at(-1) ?? [];
+
+        expect(row).toHaveLength(6);
+        expect(row.some((id) => unmatched.has(id))).toBe(false);
+        expect(shuffles).toHaveLength(1);
+    });
+
+    /** The point of a deck: the first visit after a quiet night does not wait for a shuffle. */
+    it("answers from an old deck, and shuffles it again only afterwards", async () => {
+        vi.useFakeTimers({ now: 1_000_000_000 });
+        withLayout([{ source: "builtin", builtin: "random", limit: 6 }]);
+        getHome(AUTH, 13);
+        vi.advanceTimersByTime(60 * 60_000);
+
+        getHome(AUTH, 14);
+        getHome(AUTH, 15);
+        expect(shuffles).toHaveLength(1);
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        // Once, though two visits asked.
+        expect(shuffles).toHaveLength(2);
+        expect([...decks.values()][0].dealtAt).toBe(Date.now());
+    });
+
+    it("does not trust an old deck too small to fill the row", () => {
+        withLayout([{ source: "builtin", builtin: "random", limit: 6 }]);
+        getHome(AUTH, 16);
+
+        const [deck] = decks.keys();
+
+        decks.set(deck, { dealtAt: 0, cardsJson: JSON.stringify(["s1"]) });
+        getHome(AUTH, 17);
+
+        expect(shuffles).toHaveLength(2);
+        expect(hydrated.at(-1)).toHaveLength(6);
     });
 
     it("answers the same off the thread as here, the route's way and the tests' being one plan", async () => {
@@ -471,43 +522,43 @@ describe("what each shelf asks for", () => {
 });
 
 describe("the jumbotron", () => {
-    it("is one of the viewer's stills, the same one for a whole visit", () => {
+    it("is one of the viewer's stills, the same one for a whole visit", async () => {
         stills = ["one"];
-        expect(getHome(AUTH, 501).hero).toEqual({ type: "still", still: { artifactId: "one" } });
+        expect(await heroOf(501)).toEqual({ type: "still", still: { artifactId: "one" } });
 
         // A newer still would be drawn first; this visit keeps the one it showed.
         stills = ["two", "one"];
-        expect(getHome(AUTH, 501).hero).toEqual({ type: "still", still: { artifactId: "one" } });
-        expect(getHome(AUTH, 502).hero).toEqual({ type: "still", still: { artifactId: "two" } });
+        expect(await heroOf(501)).toEqual({ type: "still", still: { artifactId: "one" } });
+        expect(await heroOf(502)).toEqual({ type: "still", still: { artifactId: "two" } });
     });
 
-    it("draws another once its still is discarded", () => {
+    it("draws another once its still is discarded", async () => {
         stills = ["one"];
-        getHome(AUTH, 503);
+        await heroOf(503);
         stills = ["two"];
 
-        expect(getHome(AUTH, 503).hero).toEqual({ type: "still", still: { artifactId: "two" } });
+        expect(await heroOf(503)).toEqual({ type: "still", still: { artifactId: "two" } });
     });
 
-    it("is a random video, held for the visit, for somebody with no stills", () => {
+    it("is a random video, held for the visit, for somebody with no stills", async () => {
         stills = [];
         withLayout([]);
 
-        const first = getHome(AUTH, 504).hero;
+        const first = await heroOf(504);
 
         expect(first?.type).toBe("item");
-        expect(getHome(AUTH, 504).hero).toEqual(first);
+        expect(await heroOf(504)).toEqual(first);
     });
 });
 
 describe("the reels", () => {
-    it("run the still's film first, at its moment, then two more with frames to show", () => {
+    it("run the still's film first, at its moment, then two more with frames to show", async () => {
         stills = ["one"];
         tracks = { "film-one": 80 };
         otherTracks = 100;
         withLayout([]);
 
-        const hero = getHome(AUTH, 601).hero;
+        const hero = await heroOf(601);
 
         expect(hero?.type).toBe("reels");
         if (hero?.type !== "reels") return;
@@ -516,16 +567,16 @@ describe("the reels", () => {
         expect(hero.reels[0].spriteVttUrl).toMatch(/^\/api\/art\/film-one\/spriteVtt\?v=/);
         expect(hero.reels.slice(1).map((reel) => reel.atMs)).toEqual([null, null]);
         // The same films for every refetch of the visit.
-        expect(getHome(AUTH, 601).hero).toEqual(hero);
+        expect(await heroOf(601)).toEqual(hero);
     });
 
-    it("leave out a film too short to run, and are the still until two can", () => {
+    it("leave out a film too short to run, and are the still until two can", async () => {
         stills = ["one"];
         tracks = { "film-one": 4 };
         otherTracks = 100;
         withLayout([]);
 
-        const hero = getHome(AUTH, 602).hero;
+        const hero = await heroOf(602);
 
         expect(hero?.type === "reels" && hero.reels.map((reel) => reel.item.id)).not.toContain(
             "film-one"
@@ -533,15 +584,15 @@ describe("the reels", () => {
 
         otherTracks = null;
 
-        expect(getHome(AUTH, 612).hero).toEqual({ type: "still", still: { artifactId: "one" } });
+        expect(await heroOf(612)).toEqual({ type: "still", still: { artifactId: "one" } });
     });
 
-    it("run without a still, from the shuffle alone", () => {
+    it("run without a still, from the shuffle alone", async () => {
         stills = [];
         otherTracks = 100;
         withLayout([]);
 
-        const hero = getHome(AUTH, 603).hero;
+        const hero = await heroOf(603);
 
         expect(hero?.type).toBe("reels");
         if (hero?.type !== "reels") return;
@@ -555,37 +606,52 @@ describe("the wall", () => {
         withLayout([]);
     });
 
-    it("leads with the still, then the viewer's other stills, then covers", () => {
-        stills = ["one"];
+    it("leads with the viewer's stills, then covers", async () => {
         wallStills = Array.from({ length: 20 }, (_, i) => `w${i}`);
 
-        const hero = getHome(AUTH, 701).hero;
+        const hero = await heroOf(701);
 
         expect(hero?.type).toBe("wall");
         if (hero?.type !== "wall") return;
         expect(hero.tiles).toHaveLength(40);
-        expect(hero.tiles[0].key).toBe("one");
-        expect(hero.tiles.slice(1, 21).every((tile) => tile.source === "still")).toBe(true);
-        expect(hero.tiles.slice(21).every((tile) => tile.source === "cover")).toBe(true);
+        expect(hero.tiles.slice(0, 20).every((tile) => tile.source === "still")).toBe(true);
+        expect(hero.tiles.slice(20).every((tile) => tile.source === "cover")).toBe(true);
         // Recently viewed covers first: their pictures are the likeliest to be cached.
-        expect(hero.tiles[21].mediaId).toBe("resumable");
+        expect(hero.tiles[20].mediaId).toBe("resumable");
     });
 
-    it("deals the same pictures to every refetch of a visit", () => {
+    it("deals the same pictures to every refetch of a visit", async () => {
         wallStills = ["a", "b", "c"];
 
-        const first = getHome(AUTH, 702).hero;
+        const first = await heroOf(702);
 
         wallStills = ["a", "b", "c", "d"];
 
-        expect(getHome(AUTH, 702).hero).toEqual(first);
-        expect(wallKept.at(-1)).toEqual(["a", "b", "c"]);
+        expect(await heroOf(702)).toEqual(first);
+        expect(wallDeals).toBe(1);
     });
 
-    it("is covers alone for somebody with no stills", () => {
+    /** Its pictures are kept; whether each may be shown, and its film's name, are not. */
+    it("drops a still that has gone since its deck was dealt, and fills its place", async () => {
+        wallStills = Array.from({ length: 60 }, (_, i) => `w${i}`);
+        await heroOf(704);
+
+        wallStills = wallStills.slice(5);
+
+        const hero = await heroOf(705);
+
+        expect(hero?.type).toBe("wall");
+        if (hero?.type !== "wall") return;
+        expect(hero.tiles).toHaveLength(40);
+        expect(hero.tiles.every((tile) => wallStills.includes(tile.key))).toBe(true);
+        expect(hero.tiles[0].title).toBe(`Film of ${hero.tiles[0].key}`);
+        expect(wallDeals).toBe(1);
+    });
+
+    it("is covers alone for somebody with no stills", async () => {
         stills = [];
 
-        const hero = getHome(AUTH, 703).hero;
+        const hero = await heroOf(703);
 
         expect(hero?.type).toBe("wall");
         if (hero?.type !== "wall") return;
@@ -593,73 +659,23 @@ describe("the wall", () => {
     });
 });
 
-describe("pinned saved filters as shelves", () => {
-    const pinnedFilter = (id: string, name: string, over: Record<string, unknown> = {}) => ({
-        id,
-        userId: AUTH.userId,
-        name,
-        queryJson: JSON.stringify({ sort: "addedAt", direction: "desc", limit: 60 }),
-        visibility: "private" as const,
-        pinned: 1 as const,
-        position: 0,
-        ...over,
-    });
-
-    it("adds a shelf for a pinned filter without anyone arranging one", () => {
-        filters = [pinnedFilter("f1", "Unrated 4K")];
-        withLayout([{ source: "builtin", builtin: "recentlyAdded", limit: 6 }]);
-
-        const titles = getHome(AUTH).shelves.map((shelf) => shelf.title);
-
-        // Pinning is one gesture with one meaning: the sidebar lists it, and the front door
-        // shows what is in it.
-        expect(titles).toEqual(["Recently added", "Unrated 4K"]);
-    });
-
-    it("leaves an unpinned filter off the front door", () => {
-        filters = [pinnedFilter("f1", "Not pinned", { pinned: null })];
-        withLayout([{ source: "builtin", builtin: "recentlyAdded", limit: 6 }]);
-
-        expect(getHome(AUTH).shelves.map((shelf) => shelf.title)).toEqual(["Recently added"]);
-    });
-
-    it("does not add a second row for a filter the layout already places", () => {
-        filters = [pinnedFilter("f1", "Unrated 4K")];
-        // Somebody's own arrangement: their title, their limit, their position.
-        withLayout([{ source: "filter", filterId: "f1", title: "Mine", limit: 3 }]);
-
-        const shelves = getHome(AUTH).shelves;
-
-        expect(shelves).toHaveLength(1);
-        // The explicit entry wins over one generated from a flag.
-        expect(shelves[0].title).toBe("Mine");
-    });
-
-    it("appends in the order the filters were arranged in", () => {
+describe("a pinned saved filter", () => {
+    /** It was a shelf until 2026-12-24; a pin is now only the sidebar's. */
+    it("is a shelf only where the layout places it", () => {
         filters = [
-            pinnedFilter("f1", "Second", { position: 2 }),
-            pinnedFilter("f2", "First", { position: 1 }),
+            {
+                id: "f1",
+                userId: AUTH.userId,
+                name: "Unrated 4K",
+                queryJson: JSON.stringify({ sort: "addedAt", direction: "desc", limit: 60 }),
+                visibility: "private",
+                pinned: 1,
+            },
         ];
-        withLayout([]);
-
-        expect(getHome(AUTH).shelves.map((shelf) => shelf.title)).toEqual(["First", "Second"]);
-    });
-
-    it("ignores a pin on a filter shared by somebody else", () => {
-        // `pinned` lives on the filter rather than per viewer, so inheriting it would
-        // rearrange your front door because somebody else tidied theirs.
-        filters = [pinnedFilter("f1", "Theirs", { userId: "someone-else", visibility: "shared" })];
-        withLayout([]);
-
-        expect(getHome(AUTH).shelves).toEqual([]);
-    });
-
-    it("never grows past the cap a stored layout is held to", () => {
-        filters = Array.from({ length: 25 }, (_, index) =>
-            pinnedFilter(`f${index}`, `Filter ${index}`, { position: index })
-        );
         withLayout([{ source: "builtin", builtin: "recentlyAdded", limit: 6 }]);
+        expect(getHome(AUTH).shelves.map((shelf) => shelf.title)).toEqual(["Recently added"]);
 
-        expect(getHome(AUTH).shelves).toHaveLength(20);
+        withLayout([{ source: "filter", filterId: "f1", limit: 6 }]);
+        expect(getHome(AUTH).shelves.map((shelf) => shelf.title)).toEqual(["Unrated 4K"]);
     });
 });

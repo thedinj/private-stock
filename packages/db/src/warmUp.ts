@@ -24,10 +24,11 @@ import type { TablePages } from "./repos/pageRepo.js";
  * Cheap only because the file is contiguous since its VACUUM (2026-11-28): a few dozen runs. On
  * the fragmented file it was one seek per page, minutes of them.
  *
- * Where the pages are comes from `dbstat` on a reader thread, which reads them all to say. That is
- * redone when it is half an hour old, since rows added since land at the end of the file, and
- * always after the known runs have been read with plain file reads, one megabyte at a time: no
- * reader thread held for those, and never more than one read queued ahead of a video's.
+ * Where the pages are comes from `dbstat` on a reader thread, which reads them all to say, and
+ * holds one of the two readers while it does: 13 s on the first visit of 2026-12-24, with Home
+ * waiting for the other. So it is asked only while nobody is here (`keepLayout`), and an arrival
+ * reads the runs it already knows with plain file reads, one megabyte at a time: no reader thread
+ * held, and never more than one read queued ahead of a video's.
  */
 
 /** The tiles' tables: rows, ratings, tags, and the artifacts covers are found through. */
@@ -35,7 +36,15 @@ const HOT_TABLES = ["Media", "UserMedia", "MediaTag", "Tag", "Artifact"] as cons
 
 /** Nobody for this long, and the next sign of somebody is an arrival worth warming for. */
 const ARRIVAL_AFTER_MS = 10 * 60_000;
-const LAYOUT_EVERY_MS = 30 * 60_000;
+
+/**
+ * How old the layout may grow. Rows added since land at the end of the file, outside its runs, so
+ * a day's imports would be a "Recently added" read cold.
+ */
+const LAYOUT_EVERY_MS = 6 * 60 * 60_000;
+/** Nobody for this long before it is found again. Shorter than an arrival's, so one follows it. */
+const LAYOUT_QUIET_MS = 5 * 60_000;
+const LAYOUT_CHECK_MS = 60_000;
 const CHUNK_BYTES = 1024 * 1024;
 
 /** A gap this small is read through rather than skipped: a seek costs more than the pages. */
@@ -55,6 +64,7 @@ interface WarmState {
     seen: number;
     running: boolean;
     layout: Layout | null;
+    keeper?: NodeJS.Timeout;
 }
 
 // On `globalThis`: Next bundles this package more than once into one process.
@@ -111,57 +121,67 @@ const layoutNow = async (at: number): Promise<Layout> => {
     return { runs, bytes: runs.reduce((sum, [, bytes]) => sum + bytes, 0), at };
 };
 
-/**
- * One pass: the known runs read through, then -- if it is due -- the layout found again.
- *
- * In that order because finding the layout holds a reader thread for as long as it takes, and
- * cold that was 14 s: the morning's first visit after a night's playback, when Home then waited
- * 6.2 s for the other reader (2026-11-29). The old runs are nearly all of the new ones, so read
- * first they leave `dbstat` a warm file. Only the first pass after a start has no runs to read.
- */
-const warm = async (): Promise<void> => {
-    const started = Date.now();
-    const known = state.layout;
+/** Whether the layout should be found again now. A test seam. */
+export const layoutDue = (layoutAt: number | null, seen: number, now: number): boolean =>
+    now - seen >= LAYOUT_QUIET_MS && (layoutAt === null || now - layoutAt >= LAYOUT_EVERY_MS);
 
-    if (known !== null) await readRuns(getDb().name, known.runs);
-
-    const read = Date.now() - started;
-    const relayout = known === null || started - known.at >= LAYOUT_EVERY_MS;
-    const layout = relayout ? (state.layout = await layoutNow(started)) : known;
-    const ms = Date.now() - started;
-
+const report = (did: string, layout: Layout, ms: number): void => {
     if (ms > REPORT_OVER_MS) {
         writeDiagnostic(
-            `[warm] ${(layout.bytes / 1048576).toFixed(1)} MB in ${layout.runs.length} runs, ` +
-                `${ms} ms` +
-                (relayout
-                    ? ` (read ${known === null ? "-" : read} ms, layout ${ms - read} ms)`
-                    : "")
+            `[warm] ${did} ${(layout.bytes / 1048576).toFixed(1)} MB in ` +
+                `${layout.runs.length} runs, ${ms} ms`
         );
     }
 };
 
-/**
- * Somebody is here: read the hot tables through, if they have just arrived.
- *
- * Never awaited and never throws: a warm-up that fails leaves the next read to the disk, which
- * is where it was anyway.
- */
-export const warmHotTables = (): void => {
-    const now = Date.now();
-    const arriving = now - state.seen >= ARRIVAL_AFTER_MS;
-
-    state.seen = now;
-
-    if (!arriving || state.running || getDb().name === ":memory:") return;
+/** Never two at once, and never throws: a pass that fails leaves the next read to the disk. */
+const pass = (run: () => Promise<void>): void => {
+    if (state.running) return;
 
     state.running = true;
 
-    void warm()
+    void run()
         .catch((error: unknown) =>
             console.warn(`[warm] failed: ${error instanceof Error ? error.message : error}`)
         )
         .finally(() => {
             state.running = false;
         });
+};
+
+/** Finds the layout again in the quiet, so nobody arriving waits behind it. */
+const keepLayout = (): void => {
+    if (!layoutDue(state.layout?.at ?? null, state.seen, Date.now())) return;
+
+    pass(async () => {
+        const started = Date.now();
+
+        state.layout = await layoutNow(started);
+        report("layout of", state.layout, Date.now() - started);
+    });
+};
+
+/**
+ * Somebody is here: read the hot tables through, if they have just arrived.
+ *
+ * Never awaited. The first arrival after a start has no layout to read by and is left to the
+ * disk; the first quiet spell after it finds one.
+ */
+export const warmHotTables = (): void => {
+    const now = Date.now();
+    const arriving = now - state.seen >= ARRIVAL_AFTER_MS;
+    const { layout } = state;
+
+    state.seen = now;
+
+    if (getDb().name === ":memory:") return;
+
+    state.keeper ??= setInterval(keepLayout, LAYOUT_CHECK_MS).unref();
+
+    if (!arriving || layout === null) return;
+
+    pass(async () => {
+        await readRuns(getDb().name, layout.runs);
+        report("read", layout, Date.now() - now);
+    });
 };

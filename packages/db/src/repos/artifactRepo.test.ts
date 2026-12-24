@@ -337,25 +337,45 @@ describe("searchCaptures", () => {
         expect(artifactRepo.drawCapture(scope([]), null)).toBeNull();
     });
 
-    /** The wall: several at once, held for a visit, and never one that may no longer be shown. */
-    it("draws several of this person's own visible stills, and keeps a visit's", () => {
+    /** The wall's deck: several at once, and nobody else's. */
+    it("draws several of this person's own visible stills", () => {
         const one = capture(MEDIA_A, 1).still;
         const two = capture(MEDIA_A, 2).still;
         capture(MEDIA_A, 3, { by: THEM });
-        const elsewhere = capture(MEDIA_B, 1).still;
+        capture(MEDIA_B, 1);
 
         const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 
-        expect(ids(artifactRepo.drawCaptures(scope([ROOT_A]), 10, null)).sort()).toEqual(
+        expect(ids(artifactRepo.drawCaptures(scope([ROOT_A]), 10)).sort()).toEqual(
             [one, two].sort()
         );
-        expect(artifactRepo.drawCaptures(scope(), 2, null)).toHaveLength(2);
-        // Kept ones come back in the order kept, less one out of reach.
-        expect(ids(artifactRepo.drawCaptures(scope([ROOT_A]), 10, [two, elsewhere, one]))).toEqual([
-            two,
-            one,
+        expect(artifactRepo.drawCaptures(scope(), 2)).toHaveLength(2);
+        expect(artifactRepo.drawCaptures(scope([]), 10)).toEqual([]);
+    });
+
+    /** A wall dealt earlier (§20): only what may still be shown, named as it is now. */
+    it("says which stills dealt earlier may still be shown", () => {
+        const one = { id: capture(MEDIA_A, 1).still, mediaId: MEDIA_A };
+        const elsewhere = { id: capture(MEDIA_B, 1).still, mediaId: MEDIA_B };
+        const discarded = { id: "gone", mediaId: MEDIA_A };
+        const dealt = [one, elsewhere, discarded];
+        const showable = (roots?: string[]) =>
+            artifactRepo.showableCaptures(scope(roots), dealt).map((row) => row.id);
+
+        expect(showable().sort()).toEqual([one.id, elsewhere.id].sort());
+        expect(showable([ROOT_A])).toEqual([one.id]);
+        expect(showable([])).toEqual([]);
+
+        db.prepare(`UPDATE "Media" SET "title" = 'Renamed' WHERE "id" = ?`).run(MEDIA_A);
+        expect(artifactRepo.showableCaptures(scope(), [one])).toEqual([
+            { id: one.id, mediaTitle: "Renamed" },
         ]);
-        expect(artifactRepo.drawCaptures(scope([]), 10, null)).toEqual([]);
+
+        db.prepare(
+            `INSERT INTO "UserMedia" ("userId", "mediaId", "hidden", "updatedAt")
+             VALUES (?, ?, 1, CURRENT_TIMESTAMP)`
+        ).run(ME, MEDIA_A);
+        expect(showable()).toEqual([elsewhere.id]);
     });
 
     it("draws nothing for somebody with no stills", () => {

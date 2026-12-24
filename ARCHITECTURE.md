@@ -283,6 +283,7 @@ watchedAt, note`
 - **Playlist / PlaylistItem** — `ownerId, name, visibility, sortMode`
 - **SavedFilter** — `userId, name, queryJson, pinned, position`
 - **HomeLayout** — `userId, rowsJson` (ordered shelves)
+- **HomeDeck** — PK `(userId, deck)`: `dealtAt, cardsJson`, the shuffles Home draws from (§20)
 - **UserPref** — `userId, key, value`
 - **Clip** — `mediaId, userId, startMs, endMs, label, speed`. `userId` is nullable: a clip is
   private to its author and readable through a reel that carries it (§14d)
@@ -4352,8 +4353,8 @@ accounts curate without administering. Everything else is available to any accou
 
 **Home page.** `HomeLayout.rowsJson` is an ordered list of shelf descriptors — saved filter,
 playlist, or builtin (recently viewed, recently added, top rated, random, tag). One API
-call returns every shelf with a capped item count. Admins set the default layout new
-accounts inherit.
+call returns every shelf with a capped item count, and a second the jumbotron (§20 "Home draws
+from decks"). Admins set the default layout new accounts inherit.
 
 **Playlists and saved filters are the same idea twice**, one fixed and one dynamic, and are
 deliberately shaped alike: name, description, pin and position, private by default with
@@ -10398,9 +10399,9 @@ production the strips did not hold up. Both are kept built; `HERO_STYLE` in
 it is a design choice still being made, not a preference anybody is meant to set.
 
 The wall is forty pictures in nine columns at a slight tilt across the whole band, each column
-falling at its own speed. The viewer's stills come first, the one the visit drew in the middle
-column, then covers: recently viewed first, whose pictures the NAS has most likely still cached,
-then the sample "Something else" draws on. Every picture is held for the visit (`dealt`), so a
+falling at its own speed. The viewer's stills come first, drawn from a deck of their pictures
+(§20), then covers: recently viewed first, whose pictures the NAS has most likely still cached,
+then the deck "Something else" draws on. Every picture is held for the visit, so a
 refetch never reshuffles the columns under somebody looking at them. Pictures keep their shape,
 held between 0.62 and 1.6 tall for wide, so a panorama is not a sliver nor a phone frame a pillar.
 
@@ -10432,6 +10433,21 @@ moved to the page — see the viewer's tiers below.) Provenance is `MediaStage` 
 item rather than in aggregate — the same rows the admin page counts, which had never been
 shown to the person whose file they describe. It is driven by the stage registry rather than
 by the stored rows, so a stage that has not run yet reads as pending instead of being absent.
+
+### Four shelves (2026-12-24)
+
+Home opened with eleven rows in the Cellar and took 21 s on the first visit of the day. The owner
+went through them one by one, and kept four: Recently added, Loved, not seen lately (now
+shuffled), Something else, Recently viewed. Out went Never opened, Started, not finished (Recently
+viewed has the latest of them) and Favourites (the loved shelf brings them back with more
+variety).
+
+**A pin no longer makes a shelf**, and the "Your playlists" row is gone. Pinning had meant both the
+sidebar and Home; it means the sidebar. A layout can still place a filter or a playlist.
+
+**The jumbotron and the shelves arrive separately.** Its band is a fixed height, held open while it
+loads, so nothing moves whichever comes first. Splitting the shelves too, to load as they are
+scrolled to, was considered and dropped: with four there is little to save.
 
 ### What a phone actually broke
 
@@ -10721,8 +10737,8 @@ had a caller.
 
 **It appears in three places, which is the point.** In the nav beside the libraries, with a
 live count, so the way you actually browse sits next to the way the files happen to be
-organised. On Home as a shelf, so the front door reflects your filters rather than a fixed
-set of rows chosen once. And in the grid itself, as the thing you are currently looking at.
+organised. On Home as a shelf, where a layout places one; a pin put it there by itself until
+2026-12-24 (§14 "Four shelves"). And in the grid itself, as the thing you are currently looking at.
 
 **Editing saves over the filter rather than forking it.** Open a saved filter, change the
 sort, save: the filter changes. A "save as" makes a new one. The alternative — every tweak
@@ -13653,9 +13669,11 @@ Nothing predicts taste. Ratings are used only as stated rules ("4 stars or a hea
 
 ### Three shelves
 
-Never opened (shuffled), Loved, not seen lately (oldest-seen first) and Started, not finished
-(most recent first), in the default room after Recently viewed. Each "See all" is the library
-address that shows the same thing.
+Never opened (shuffled), Loved, not seen lately and Started, not finished (most recent first).
+Each "See all" is the library address that shows the same thing. All three were in the default
+room until 2026-12-24; only Loved, not seen lately still is, shuffled since then because
+longest-unseen-first showed the same row until something on it was watched (§14 "Four shelves").
+The other two remain shelves a layout can place.
 
 ### The pour
 
@@ -14588,8 +14606,8 @@ overlay index (`idx_UserMedia_viewed`, since the shelf became "Recently viewed")
 the same shape and fix (one probe per id instead of a 315-page walk); the hidden-ids lookup on every
 grid page names its partial index with `INDEXED BY` (43 pages → 1), so a renamed index is an error
 rather than a quiet slowdown. A fair shuffle must read its whole matching set, so shuffled shelves
-draw a fresh dozen per visit from a sample of twenty shelves' worth, refreshed every ten minutes —
-up to ten minutes of filter staleness, never of visibility, since every draw is re-checked.
+draw a fresh dozen per visit from a sample of twenty shelves' worth (since 2026-12-24 a deck kept
+between visits, each draw checked against the filter too: "Home draws from decks").
 "Per visit" is literal: the Room sends a seed it keeps while its cached page is showing, and the
 hand dealt for it is held for an hour, so a refetch (returning to the page, a live update) re-reads
 the same items instead of swapping the row for another under somebody reading it. Replica totals: ~4,000 pages → ~1,150 just after a restart, ~500 on later visits.
@@ -15301,6 +15319,45 @@ now runs only when somebody turns up after ten quiet minutes, which is the one t
 pays: the morning's first screens find the tables in memory. While they stay, the slow reads are
 on reader threads (the plans above and `itemReadAhead`), where a cold page delays the request
 that wanted it and nothing else.
+
+**The layout is found only while nobody is here, since 2026-12-24.** An arrival read the known runs
+in 1.7 s and then, the layout being half an hour old, ran `dbstat` over them again: 13 s on one of
+the two readers, with Home waiting 5.3 s for the other. The runs read a moment before had not made
+it warm, as the design above assumed. The layout is now redone after five quiet minutes, when it
+is six hours old, and an arrival only reads. The first visit after a start has none and is cold.
+
+**Pages leave memory faster than this section assumed** (measured 2026-12-24): two minutes after
+Home was read, none of the 280 MB file was in the page cache, and 8 MB read as a test was mostly
+gone within 30 s with 500 MB free. Why is not known; it is the kernel's doing, not the container's
+limit. So design as if every visit is cold, and count on the warm-up for the first few seconds only.
+
+### Home draws from decks (2026-12-24)
+
+The first Home of the day took 21.3 s: 5.3 s waiting for a reader (above), 7.8 s in six shuffles,
+the rest hydrating eleven shelves and the jumbotron. The shuffles' samples lived ten minutes in
+memory, so the one visit that could least afford a walk of the library always paid for one.
+
+The owner would not have Home show outdated information, which ruled out keeping the last page and
+showing it first. The distinction that settled it: **which items a shuffled row picked is a roll,
+not a fact.** One dealt yesterday and never shown is as good as one dealt now. What the items are
+-- whether they still match, their titles, ratings and tags -- is a fact, and is read every time.
+
+- **A deck** (`HomeDeck`) is a shuffle of up to twenty shelves' worth of ids, kept in the database.
+  A visit draws from it at random however old it is, and checks what it drew against the shelf's
+  own query (`matchingIds`), passing over what no longer matches. So an item watched since does not
+  appear under a shelf of the unwatched.
+- **It is shuffled again after the page is answered**, if it is over ten minutes old: 15 s later,
+  on a reader, for the next visit. An old deck too small to fill its row is not trusted, since the
+  library may have filled up; then, and on a shelf's first ever visit, somebody waits for a shuffle.
+- **The wall's deck holds pictures**: 120 stills with their address, shape and moment, none of which
+  change once taken. A visit asks only which still exist and may be shown, and their films' names
+  (`showableCaptures`): three cold pages a still instead of seven. The separate draw of one leading
+  still is gone.
+- Decks are written after the page's read transaction, never in it, and one nobody has renewed in
+  30 days is dropped.
+
+Rejected: precalculating the ordered shelves or keeping ready-made tiles. Every rating, tag, view
+and deletion would have to reach them, and a missed one is exactly the outdated page refused above.
 
 ### An item reads ahead, and a look ranks in turns (2026-12-01)
 

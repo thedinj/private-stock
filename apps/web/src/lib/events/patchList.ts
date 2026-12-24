@@ -1,5 +1,6 @@
 import {
     COVER_CLEARED_CHANGE,
+    type HomeHeroResponse,
     type HomeResponse,
     type MediaListItem,
     type MediaListResponse,
@@ -138,12 +139,22 @@ export const patchShelves = (
         return { ...shelf, items: [...items] };
     });
 
-    let hero = home.hero;
+    return changed ? { ...home, shelves } : home;
+};
+
+/** The room's jumbotron, whose reels and covers are items too. */
+export const patchHero = (
+    response: HomeHeroResponse | undefined,
+    mediaId: string,
+    patch: ItemPatch
+): HomeHeroResponse | undefined => {
+    if (!response) return response;
+
+    let { hero } = response;
 
     // A still is the viewer's own picture, not the item's cover, so only a video's is patched.
     if (hero?.type === "item" && hero.item.id === mediaId) {
         hero = { ...hero, item: { ...hero.item, ...patch } };
-        changed = true;
     }
 
     if (hero?.type === "reels" && hero.reels.some((reel) => reel.item.id === mediaId)) {
@@ -153,7 +164,6 @@ export const patchShelves = (
                 reel.item.id === mediaId ? { ...reel, item: { ...reel.item, ...patch } } : reel
             ),
         };
-        changed = true;
     }
 
     // A cover on the wall follows its item's; a still is the viewer's own picture. A cover taken
@@ -173,8 +183,7 @@ export const patchShelves = (
                     : tile
             ),
         };
-        changed = true;
     }
 
-    return changed ? { ...home, hero, shelves } : home;
+    return hero === response.hero ? response : { hero };
 };

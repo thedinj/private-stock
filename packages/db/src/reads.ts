@@ -7,6 +7,7 @@ import * as dupeRepo from "./repos/dupeRepo.js";
 import * as faceRepo from "./repos/faceRepo.js";
 import * as faceSearchRepo from "./repos/faceSearchRepo.js";
 import * as healthRepo from "./repos/healthRepo.js";
+import * as homeDeckRepo from "./repos/homeDeckRepo.js";
 import * as jobRepo from "./repos/jobRepo.js";
 import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaAttributeRepo from "./repos/mediaAttributeRepo.js";
@@ -58,13 +59,15 @@ export const reads = {
     // inline at the head of plans that were otherwise off the thread: 1.6 s on the main thread
     // for 175 captures on a cold NAS (2026-11-28, `[stall]`).
     smallKeys: libraryRepo.smallKeys,
-    // The home page's shelves (`homeService`): a shuffled shelf's sample, and the rows behind
-    // recently viewed.
+    // The home page's shelves (`homeService`): the deck a shuffled shelf draws from, the shuffle
+    // that renews it, and the rows behind recently viewed.
+    homeDeck: homeDeckRepo.find,
     shuffledIds: mediaRepo.shuffledIds,
     // The jumbotron's still, the wall's stills, and which of the films the reels might deal have
     // frames to show (§14).
     drawCapture: artifactRepo.drawCapture,
     drawCaptures: artifactRepo.drawCaptures,
+    showableCaptures: artifactRepo.showableCaptures,
     spriteTracks: artifactRepo.spriteTracksFor,
     // The pour (§14j), dealt when asked for: its lenses' walks of a kind of tag in the room, of
     // who shares videos with whom, and of the strangers among the faces.

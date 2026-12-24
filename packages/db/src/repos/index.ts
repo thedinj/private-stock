@@ -45,6 +45,7 @@ export * as reelRepo from "./reelRepo.js";
 export * as savedFilterRepo from "./savedFilterRepo.js";
 export * as collectionBookmarkRepo from "./collectionBookmarkRepo.js";
 export * as collectionPinRepo from "./collectionPinRepo.js";
+export * as homeDeckRepo from "./homeDeckRepo.js";
 export * as homeLayoutRepo from "./homeLayoutRepo.js";
 export * as pourRepo from "./pourRepo.js";
 export * as userPrefRepo from "./userPrefRepo.js";

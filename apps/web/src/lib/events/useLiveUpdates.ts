@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import type { HomeResponse, MediaListResponse } from "@private-stock/core";
+import type { HomeHeroResponse, HomeResponse, MediaListResponse } from "@private-stock/core";
 
 import { connectLiveUpdates, type LiveEvent } from "./liveUpdates";
-import { artifactPatch, patchListPage, patchShelves } from "./patchList";
+import { artifactPatch, patchHero, patchListPage, patchShelves } from "./patchList";
 import { queryKeys } from "@/lib/api/queryKeys";
 
 /**
@@ -172,8 +172,11 @@ export const useLiveUpdates = ({
 
                 // The room, where a newly added item is most likely to be sitting when its
                 // cover is made, and whose shelves hold the same items in a different shape.
-                queryClient.setQueriesData<HomeResponse>({ queryKey: queryKeys.home() }, (home) =>
+                queryClient.setQueryData<HomeResponse>(queryKeys.home(), (home) =>
                     patchShelves(home, mediaId, patch)
+                );
+                queryClient.setQueryData<HomeHeroResponse>(queryKeys.homeHero(), (hero) =>
+                    patchHero(hero, mediaId, patch)
                 );
             }
 

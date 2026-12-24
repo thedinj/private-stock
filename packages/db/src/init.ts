@@ -2184,6 +2184,17 @@ export function initializeDatabase(db: Database): void {
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
+        -- A shuffle the home page draws from, kept between visits (§20 "Home draws from decks").
+        -- "dealtAt" is epoch milliseconds, and ahead of the cards so reading it skips them.
+        CREATE TABLE IF NOT EXISTS "HomeDeck" (
+            "userId" TEXT NOT NULL,
+            "deck" TEXT NOT NULL CHECK(length("deck") BETWEEN 1 AND 64),
+            "dealtAt" INTEGER NOT NULL,
+            "cardsJson" TEXT NOT NULL CHECK(length("cardsJson") <= 200000),
+            PRIMARY KEY ("userId", "deck"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
         -- A pour (§14j): what was dealt, kept so it holds still as it is watched. "theme" is the
         -- one idea it is on ("PourTheme"), or NULL for the mix of lenses.
         CREATE TABLE IF NOT EXISTS "Pour" (

@@ -295,6 +295,15 @@ CREATE TABLE "FaceStale" (
             PRIMARY KEY ("kind", "id")
         ) WITHOUT ROWID;
 
+CREATE TABLE "HomeDeck" (
+            "userId" TEXT NOT NULL,
+            "deck" TEXT NOT NULL CHECK(length("deck") BETWEEN 1 AND 64),
+            "dealtAt" INTEGER NOT NULL,
+            "cardsJson" TEXT NOT NULL CHECK(length("cardsJson") <= 200000),
+            PRIMARY KEY ("userId", "deck"),
+            FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
+        );
+
 CREATE TABLE "HomeLayout" (
             "userId" TEXT NOT NULL,
             "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),

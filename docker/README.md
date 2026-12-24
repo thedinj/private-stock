@@ -250,11 +250,11 @@ call count, the plan under each, and a top-ten across all of them at the end.
   already hold those pages. Against a running app it often does.
 - **warm ms** — the same work again, from the OS cache. The floor.
 
-The home shelves are the viewer's own layout (or the admin default) with their pinned filters
-appended, one endpoint each, named by position and source (`GET /api/home shelf 3: random`). A
-shuffled shelf is measured as it costs when its cached sample has expired — the shuffle that
-refills it, then a dozen hydrated by id — which is the worst case; a visit within ten minutes
-of the last pays only the hydration. `GET /api/home (whole request, one snapshot)` runs them all
+The home shelves are the viewer's own layout (or the admin default), one endpoint each, named by
+position and source (`GET /api/home shelf 3: random`). A shuffled shelf is measured as it costs
+with no deck to draw from — the shuffle that deals one, then a row hydrated by id — which is the
+worst case; a visit normally draws from a kept deck and pays only the check and the hydration.
+The jumbotron (`/api/home/hero`) is not measured. `GET /api/home (whole request, one snapshot)` runs them all
 the way `getHome` does: one read transaction, the app's own cache size, nothing released between
 statements, so a page two shelves share is counted once. That line, not the sum of the shelves,
 is the request's cost.
