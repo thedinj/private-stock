@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import { LEGIBLE_EYES, LEGIBLE_SCORE } from "@private-stock/core";
+
 import { db } from "../db.js";
 
 import { SETTLED_BY_TAG } from "./appearanceRepo.js";
@@ -56,7 +58,9 @@ interface RefusalRow {
 type SetAsideRow = Omit<RefusalRow, "how">;
 
 /** How much two boxes are the same box: intersection over union. */
-const overlap = (a: FoundFace, b: FoundFace): number => {
+type FaceBox = Pick<FoundFace, "x" | "y" | "w" | "h">;
+
+const overlap = (a: FaceBox, b: FaceBox): number => {
     const w = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
     const h = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
     const inter = w * h;
@@ -108,13 +112,17 @@ const insertSetAside = (row: SetAsideRow): void => {
     ).run(row);
 };
 
+/** Whether face `f` was found by the stage, rather than added by somebody from a frame. */
+const FOUND = `NOT EXISTS (SELECT 1 FROM "AddedFace" ad WHERE ad."faceId" = f."id")`;
+
+/** The faces the stage found. One added by hand is not its to replace, nor a copy's to borrow. */
 const facesOf = (mediaId: string): FaceRow[] =>
     db
         .prepare(
             `SELECT "id", "vectorIndex", "atMs", "x", "y", "w", "h", "eyes", "score",
                     "tagId", "decidedByUserId", "decidedAt", "decidedHow",
                     "skippedAt", "skippedByUserId", "scatteredAt", "scatteredByUserId", "decisionId"
-               FROM "Face" WHERE "mediaId" = ? ORDER BY "vectorIndex"`
+               FROM "Face" f WHERE "mediaId" = ? AND ${FOUND} ORDER BY "vectorIndex"`
         )
         .all(mediaId) as FaceRow[];
 
@@ -124,7 +132,7 @@ const refusalsOf = (mediaId: string): RefusalRow[] =>
             `SELECT r."faceId", r."tagId", r."decidedByUserId", r."decidedAt", r."how",
                     r."decisionId"
                FROM "FaceRefusal" r JOIN "Face" f ON f."id" = r."faceId"
-              WHERE f."mediaId" = ?`
+              WHERE f."mediaId" = ? AND ${FOUND}`
         )
         .all(mediaId) as RefusalRow[];
 
@@ -133,9 +141,136 @@ const setAsidesOf = (mediaId: string): SetAsideRow[] =>
         .prepare(
             `SELECT s."faceId", s."tagId", s."decidedByUserId", s."decidedAt", s."decisionId"
                FROM "FaceSetAside" s JOIN "Face" f ON f."id" = s."faceId"
-              WHERE f."mediaId" = ?`
+              WHERE f."mediaId" = ? AND ${FOUND}`
         )
         .all(mediaId) as SetAsideRow[];
+
+/** Faces somebody added (§5f "A face the scan missed"), of these items or of every one with `null`. */
+export const addedFaces = (
+    mediaIds: readonly string[] | null
+): { id: string; mediaId: string; vectorIndex: number }[] =>
+    db
+        .prepare(
+            `SELECT f."id", f."mediaId", f."vectorIndex"
+               FROM "AddedFace" ad JOIN "Face" f ON f."id" = ad."faceId"
+              ${mediaIds === null ? "" : `WHERE f."mediaId" IN (SELECT value FROM json_each(?))`}
+              ORDER BY f."mediaId", f."vectorIndex"`
+        )
+        .all(...(mediaIds === null ? [] : [JSON.stringify(mediaIds)])) as {
+        id: string;
+        mediaId: string;
+        vectorIndex: number;
+    }[];
+
+/**
+ * Adds a face from a frame to an item (§5f "A face the scan missed"), inside the decision that
+ * names it; its files are already written under its id. It is its own person from the start, so the
+ * item's page shows it at once: the next references run keeps that row and scores it.
+ */
+export const addFace = (
+    face: Omit<FoundFace, "vectorIndex"> & {
+        id: string;
+        mediaId: string;
+        width: number;
+        height: number;
+    }
+): void => {
+    db.transaction(() => {
+        const { width, height, ...found } = face;
+        const appearanceId = randomUUID();
+        const vectorIndex = db
+            .prepare(`SELECT coalesce(max("vectorIndex"), -1) + 1 FROM "Face" WHERE "mediaId" = ?`)
+            .pluck()
+            .get(face.mediaId) as number;
+
+        insertFace({
+            ...found,
+            vectorIndex,
+            tagId: null,
+            decidedByUserId: null,
+            decidedAt: null,
+            decidedHow: null,
+            skippedAt: null,
+            skippedByUserId: null,
+            scatteredAt: null,
+            scatteredByUserId: null,
+            decisionId: null,
+        });
+        db.prepare(
+            `INSERT INTO "AddedFace" ("faceId", "width", "height", "decisionId") VALUES (?, ?, ?, ?)`
+        ).run(face.id, width, height, activeDecision());
+        db.prepare(
+            `INSERT INTO "FaceAppearance" ("id", "mediaId", "faceCount", "bestFaceId", "legible")
+             VALUES (?, ?, 1, ?, ?)`
+        ).run(
+            appearanceId,
+            face.mediaId,
+            face.id,
+            face.eyes >= LEGIBLE_EYES && face.score >= LEGIBLE_SCORE ? 1 : null
+        );
+        db.prepare(`UPDATE "Face" SET "appearanceId" = ? WHERE "id" = ?`).run(
+            appearanceId,
+            face.id
+        );
+    })();
+};
+
+/** The face somebody added at this moment in this place, if one was: the same frame asked again. */
+export const addedFaceAt = (
+    mediaId: string,
+    atMs: number | null,
+    box: FaceBox
+): (ShownFace & { tagId: string | null }) | undefined =>
+    (
+        db
+            .prepare(
+                `SELECT f."id", f."mediaId", m."kind", f."atMs", f."x", f."y", f."w", f."h", f."tagId"
+                   FROM "AddedFace" ad
+                   JOIN "Face" f ON f."id" = ad."faceId"
+                   JOIN "Media" m ON m."id" = f."mediaId"
+                  WHERE f."mediaId" = ? AND f."atMs" IS ?`
+            )
+            .all(mediaId, atMs) as (ShownFace & { tagId: string | null })[]
+    ).find((face) => overlap(face, box) >= SAME_FACE);
+
+/**
+ * Whether a face at this moment of a video was added from the frame there. Its moment is then the
+ * frame it is on, unlike a face the stage found, whose moment is its tile's (§9 "What a tile shows").
+ */
+export const addedAtMoment = (mediaId: string, atMs: number): boolean =>
+    db
+        .prepare(
+            `SELECT 1 FROM "AddedFace" ad JOIN "Face" f ON f."id" = ad."faceId"
+              WHERE f."mediaId" = ? AND f."atMs" = ? LIMIT 1`
+        )
+        .get(mediaId, atMs) !== undefined;
+
+/** An added face's own picture: its size and age. Undefined for a face the stage found. */
+export const addedPicture = (
+    faceId: string
+): { width: number; height: number; createdAt: string } | undefined =>
+    db
+        .prepare(`SELECT "width", "height", "createdAt" FROM "AddedFace" WHERE "faceId" = ?`)
+        .get(faceId) as { width: number; height: number; createdAt: string } | undefined;
+
+/** When this item's added face was added, if the viewer can see the item: what serves its picture. */
+export const visibleAddedFace = (
+    mediaId: string,
+    faceId: string,
+    rootIds: readonly string[]
+): { createdAt: string } | undefined => {
+    const params: Record<string, unknown> = { mediaId, faceId };
+    const where = visible(rootIds, params);
+
+    return db
+        .prepare(
+            `SELECT ad."createdAt" FROM "AddedFace" ad
+               JOIN "Face" f ON f."id" = ad."faceId"
+               JOIN "Media" m ON m."id" = f."mediaId"
+              WHERE ad."faceId" = :faceId AND f."mediaId" = :mediaId AND ${where}`
+        )
+        .get(params) as { createdAt: string } | undefined;
+};
 
 /**
  * An item's faces, replaced by what the stage found this time.
@@ -145,6 +280,9 @@ const setAsidesOf = (mediaId: string): SetAsideRow[] =>
  * same box (`SAME_FACE`). A decided face with
  * no such successor — the detector no longer finds it, or it fell out of the twelve kept — takes
  * its decision with it; the review will ask again, which is the honest outcome.
+ *
+ * A face somebody added stays as it is, decisions and all, and its index moves to follow the faces
+ * found this time (`addFace`).
  *
  * One transaction, so a reader never sees the item with no faces, or with both sets.
  */
@@ -162,7 +300,14 @@ export const replaceForMedia = (mediaId: string, faces: readonly FoundFace[]): v
                 setAsides.some((s) => s.faceId === face.id)
         );
 
-        db.prepare(`DELETE FROM "Face" WHERE "mediaId" = ?`).run(mediaId);
+        db.prepare(`DELETE FROM "Face" AS f WHERE "mediaId" = ? AND ${FOUND}`).run(mediaId);
+
+        // Out of the way of the indexes the faces found this time take, then after them.
+        const added = addedFaces([mediaId]);
+        const move = db.prepare(`UPDATE "Face" SET "vectorIndex" = ? WHERE "id" = ?`);
+
+        added.forEach((face, i) => move.run(-1 - i, face.id));
+        added.forEach((face, i) => move.run(faces.length + i, face.id));
 
         const fresh = faces.map((face) => ({ ...face, id: randomUUID() }));
         const successor = new Map<string, (typeof fresh)[number]>();

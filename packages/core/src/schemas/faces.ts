@@ -669,16 +669,53 @@ export const storedFaceSearchSchema = z.array(
         matches: z.array(
             z.object({ mediaId: z.string(), vectorIndex: z.number(), score: z.number() })
         ),
+        /**
+         * What adding this face to the item takes (§5f "A face the scan missed"): where its vector
+         * is in the search's kept file, how large and how sure it is, and the kept frame's size.
+         * Absent for an uploaded picture, and from searches made before it was kept.
+         */
+        kept: z
+            .object({
+                vectorIndex: z.number(),
+                eyes: z.number(),
+                score: z.number(),
+                width: z.number(),
+                height: z.number(),
+            })
+            .optional(),
     })
 );
 export type StoredFaceSearch = z.infer<typeof storedFaceSearchSchema>;
+
+/**
+ * What the item asked from already knows of a face on the frame (§5f "A face the scan missed"):
+ * `new`, that it has no such person, so naming the face adds it; or `known`, the person taken to be
+ * the same one, by the stored face shown.
+ */
+export const faceStandingSchema = z.discriminatedUnion("state", [
+    z.object({ state: z.literal("new") }),
+    z.object({
+        state: z.literal("known"),
+        /** Who that person is confirmed as, if anybody. */
+        performer: z.object({ tagId: z.string(), name: z.string() }).nullable(),
+        shown: faceReviewFaceSchema.nullable(),
+        /** Added from this very frame, so there is no mistaking it for somebody else. */
+        added: z.boolean(),
+    }),
+]);
+export type FaceStanding = z.infer<typeof faceStandingSchema>;
 
 export const faceSearchSchema = z.object({
     id: z.string(),
     state: faceSearchStateSchema,
     error: z.string().nullable(),
     /** The faces found, as fractions of the frame, left to right. */
-    faces: z.array(faceBoxSchema),
+    faces: z.array(
+        faceBoxSchema.extend({
+            /** Null where there is no item to add it to: an uploaded picture. */
+            standing: faceStandingSchema.nullable(),
+        })
+    ),
 });
 export type FaceSearch = z.infer<typeof faceSearchSchema>;
 
@@ -723,6 +760,11 @@ export type FaceSearchMatches = z.infer<typeof faceSearchMatchesSchema>;
  */
 export const faceSearchNameSchema = z.object({
     performer: performerOrUnnamedSchema,
+    /**
+     * "Not the same person": the face is not whom the item's stored faces took it for, so it is
+     * added as somebody new.
+     */
+    notSame: z.boolean().optional(),
     people: z
         .array(
             z.object({

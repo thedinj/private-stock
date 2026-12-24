@@ -12,6 +12,7 @@ import { artifactRepo, faceRepo, mediaRepo } from "@private-stock/db";
 
 import { facesInChild } from "../embed/embedder.js";
 import { enqueueFaceAnchors } from "./faceAnchors.js";
+import { FACE_DETECTOR, FACE_RECOGNISER } from "./faceVectorFiles.js";
 import { enqueueTagPictures } from "./tagPictures.js";
 import type { FacesSource } from "../embed/protocol.js";
 import { placeDataFile, settledTwin } from "../media/twin.js";
@@ -26,10 +27,6 @@ import { threadsPerJob } from "../throttle.js";
  * family at a time (`embed/embedder.ts`). What the child returns becomes the item's `Face` rows,
  * replacing the last run's and carrying over anything a person decided about them.
  */
-
-/** InsightFace's large set, chosen by the bake-off (§5f). Changing either is a version bump. */
-export const FACE_DETECTOR = "face-det-scrfd-10g";
-export const FACE_RECOGNISER = "face-rec-arcface-r50";
 
 /** Sprite sheets are a 10×10 grid, padded when a video has fewer than 100 tiles (§9). */
 const GRID = 10;

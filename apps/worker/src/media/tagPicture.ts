@@ -12,7 +12,7 @@ import {
     type PictureCrop,
 } from "@private-stock/core";
 import { dataPaths, loadConfig, readTileMoments } from "@private-stock/core/server";
-import { artifactRepo, tagPictureRepo } from "@private-stock/db";
+import { artifactRepo, faceRepo, tagPictureRepo } from "@private-stock/db";
 
 import { extractFrame, imageDimensions } from "./frames.js";
 import { execFilePolitely } from "./politeSpawn.js";
@@ -144,6 +144,11 @@ export const seenAt = async (face: {
     atMs: number;
     fileId: string;
 }): Promise<number> => {
+    // Added from this very frame (§5f "A face the scan missed"): no tile to ask.
+    if (faceRepo.addedAtMoment(face.mediaId, face.atMs)) {
+        return face.atMs;
+    }
+
     const original = resolveSource(face.fileId);
     const sheets = artifactRepo.listForMedia(face.mediaId, ["sprite"]);
     const intervalMs = sheets[0]?.intervalMs ?? 0;

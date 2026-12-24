@@ -190,6 +190,56 @@ describe("undoing a press", () => {
         expect(facesOf("b").map((row) => row.tagId)).toEqual([null, null]);
     });
 
+    /** Adds a face to "a" and names it, as Who is this? does. */
+    const addNamed = (id: string, tagId: string): string =>
+        faceDecisionRepo.record(user("is", tagId), () => {
+            faceRepo.addFace({
+                id,
+                mediaId: "a",
+                atMs: 5000,
+                x: 0.5,
+                y: 0.5,
+                w: 0.1,
+                h: 0.1,
+                eyes: 40,
+                score: 0.9,
+                width: 1600,
+                height: 900,
+            });
+            appearanceRepo.confirmPerson([id], id, tagId, "someone");
+        }).decisionId!;
+
+    it("takes away a face the press added, its person with it", () => {
+        const decisionId = addNamed("new", "jane");
+
+        expect(appearanceRepo.itemPeople("a")).toMatchObject([
+            { bestFaceId: "new", confirmedTagId: "jane", legible: 1 },
+        ]);
+        expect(faceDecisionRepo.undo(decisionId, "someone").faces).toBe(1);
+        expect(appearanceRepo.itemPeople("a")).toEqual([]);
+        expect(faceRepo.addedFaces(null)).toEqual([]);
+        expect(facesOf("a")).toHaveLength(2);
+    });
+
+    it("takes it away once untagged too, but not once a later press named it", () => {
+        const first = addNamed("new", "jane");
+
+        db.prepare(
+            `UPDATE "Face" SET "tagId" = NULL, "decisionId" = NULL WHERE "id" = 'new'`
+        ).run();
+        faceDecisionRepo.record(user("is", "kim"), () =>
+            appearanceRepo.confirmPerson(["new"], "new", "kim", "someone")
+        );
+        faceDecisionRepo.undo(first, "someone");
+        expect(faceRepo.addedFaces(null)).toHaveLength(1);
+
+        db.prepare(
+            `UPDATE "Face" SET "tagId" = NULL, "decisionId" = NULL WHERE "id" = 'new'`
+        ).run();
+        faceDecisionRepo.undo(first, "someone");
+        expect(faceRepo.addedFaces(null)).toEqual([]);
+    });
+
     it("brings back faces set aside, or taken out of grouping", () => {
         const later = faceDecisionRepo.record(user("later", null), () =>
             appearanceRepo.setAsidePeople(ids("a"), "someone")

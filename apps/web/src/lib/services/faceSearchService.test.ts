@@ -1,4 +1,24 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    readdirSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+    addedFaceRelPath,
+    decodeVectorFile,
+    encodeVectorFile,
+    faceFrameRelPath,
+    quantize,
+} from "@private-stock/core";
 
 import type { AuthContext } from "../auth/withAuth";
 
@@ -14,6 +34,13 @@ const state = vi.hoisted(() => ({
     self: { vectorIndex: 0, score: 0.6 } as { vectorIndex: number; score: number } | null,
     performers: [] as { tagId: string; score: number }[],
     ownTag: null as string | null,
+    /** The person the stored face is part of: null for one seen only once. */
+    ownPerson: "ownPerson" as string | null,
+    /** The face added from this frame already, if one was. */
+    addedHere: null as { id: string; tagId: string | null } | null,
+    kept: true,
+    failTag: false,
+    dataDir: "",
     confirmed: {} as Record<string, string>,
     tags: {} as Record<string, string[]>,
     matches: [] as { mediaId: string; vectorIndex: number; score: number }[],
@@ -59,6 +86,17 @@ vi.mock("@private-stock/db", async () => {
                                   self: id === "upload" ? null : state.self,
                                   performers: state.performers,
                                   matches: state.matches,
+                                  ...(state.kept
+                                      ? {
+                                            kept: {
+                                                vectorIndex: 1,
+                                                eyes: 40,
+                                                score: 0.9,
+                                                width: 1600,
+                                                height: 900,
+                                            },
+                                        }
+                                      : {}),
                               },
                           ]),
                       }
@@ -72,6 +110,8 @@ vi.mock("@private-stock/db", async () => {
             },
         },
         faceRepo: {
+            addedFaceAt: () => state.addedHere ?? undefined,
+            addFace: (face: { id: string }) => state.calls.push(["add", face]),
             vectorRefs: (faceIds: string[]) =>
                 faceIds.map((id) => ({ mediaId: id.split("-")[0], vectorIndex: 0 })),
             shownFacesAt: (at: { mediaId: string; vectorIndex: number }[]) =>
@@ -79,7 +119,7 @@ vi.mock("@private-stock/db", async () => {
                     ...face,
                     id: "own",
                     kind: "video",
-                    appearanceId: "ownPerson",
+                    appearanceId: face.mediaId === "src" ? state.ownPerson : "ownPerson",
                     tagId:
                         face.mediaId === "src"
                             ? state.ownTag
@@ -98,6 +138,7 @@ vi.mock("@private-stock/db", async () => {
         searchRepo: { requestReindex: () => undefined },
         tagBatchRepo: {
             applyAssignments: (input: { assignments: unknown[]; summary: string }) => {
+                if (state.failTag) throw new Error("disk full");
                 state.calls.push(["tag", input.assignments, input.summary]);
                 return { batchId: "b1", assigned: input.assignments.length };
             },
@@ -137,6 +178,11 @@ vi.mock("@private-stock/db", async () => {
     };
 });
 
+vi.mock("@private-stock/core/server", async (original) => ({
+    ...(await original<typeof import("@private-stock/core/server")>()),
+    loadConfig: () => ({ dataDir: state.dataDir }),
+}));
+
 vi.mock("./ocrMatchHooks", () => ({
     vocabularyChanged: (kind: string) => state.calls.push(["vocabulary", kind]),
 }));
@@ -155,7 +201,7 @@ vi.mock("./mediaService", () => ({
     toListItem: (row: { id: string; kind: string; title: string }) => row,
 }));
 
-const { faceSearchMatches, nameFromSearch, startElsewhere, startFaceSearch } =
+const { faceSearch, faceSearchMatches, nameFromSearch, startElsewhere, startFaceSearch } =
     await import("./faceSearchService");
 
 const admin: AuthContext = {
@@ -175,7 +221,46 @@ const person = (mediaId: string, verdict: "is" | "isNot") => ({
     verdict,
 });
 
+state.dataDir = mkdtempSync(path.join(tmpdir(), "ps-face-search-service-"));
+
+afterAll(() => rmSync(state.dataDir, { recursive: true, force: true }));
+
+const dataFile = (relPath: string): string => path.join(state.dataDir, relPath);
+
+/** What the worker leaves of a search: its frame, and the vectors of the two faces on it. */
+const keepFrame = (): void => {
+    mkdirSync(path.dirname(dataFile(faceFrameRelPath("s1", "vec"))), { recursive: true });
+    writeFileSync(dataFile(faceFrameRelPath("s1", "webp")), "frame");
+    writeFileSync(
+        dataFile(faceFrameRelPath("s1", "vec")),
+        encodeVectorFile({
+            model: "m",
+            stageVersion: 1,
+            dims: 2,
+            vectors: [
+                { atMs: 1000, square: 0, vector: quantize(Float32Array.from([1, 0])) },
+                { atMs: 1000, square: 0, vector: quantize(Float32Array.from([0, 1])) },
+            ],
+            representatives: [],
+        })
+    );
+};
+
+/** Every file of an added face still on disk. */
+const addedFiles = (): string[] =>
+    existsSync(dataFile("addedfaces"))
+        ? readdirSync(dataFile("addedfaces"), { recursive: true, withFileTypes: true })
+              .filter((entry) => entry.isFile())
+              .map((entry) => entry.name)
+        : [];
+
 beforeEach(() => {
+    rmSync(dataFile("addedfaces"), { recursive: true, force: true });
+    keepFrame();
+    state.ownPerson = "ownPerson";
+    state.addedHere = null;
+    state.kept = true;
+    state.failTag = false;
     state.decisions = [];
     state.matches = [];
     state.calls = [];
@@ -275,15 +360,103 @@ describe("naming the face on the frame", () => {
         ]);
     });
 
-    it("tags the video asked from without confirming anyone when its person was not found", () => {
+    const jane = { performer: { by: "id" as const, tagId: "jane" }, people: [] };
+    const did = (what: string) => state.calls.filter((call) => call[0] === what);
+    const addedId = (): string => (did("add")[0]![1] as { id: string }).id;
+
+    it("adds a face the video does not have, with its frame and its own vector, and names it", () => {
         state.self = null;
 
-        nameFromSearch("s1", 0, { performer: { by: "id", tagId: "jane" }, people: [] }, admin);
+        nameFromSearch("s1", 0, jane, admin);
 
-        expect(state.calls.some((call) => call[0] === "confirm")).toBe(false);
-        expect(state.calls.find((call) => call[0] === "tag")?.[1]).toEqual([
-            { mediaId: "src", tagId: "jane" },
-        ]);
+        expect(did("add")[0]![1]).toMatchObject({
+            mediaId: "src",
+            atMs: 1000,
+            x: 0.1,
+            eyes: 40,
+            width: 1600,
+        });
+        expect(did("confirm")).toEqual([["confirm", [addedId()], addedId(), "jane", "u1"]]);
+        expect(did("tag")[0]![1]).toEqual([{ mediaId: "src", tagId: "jane" }]);
+
+        const file = decodeVectorFile(
+            new Uint8Array(readFileSync(dataFile(addedFaceRelPath(addedId(), "vec"))))
+        );
+
+        // The second face's vector, which is where the search said this face's is.
+        expect(file.vectors).toHaveLength(1);
+        expect(file.vectors[0]!.vector.values[1]).toBeGreaterThan(0);
+        expect(readFileSync(dataFile(addedFaceRelPath(addedId(), "webp")), "utf8")).toBe("frame");
+    });
+
+    it("adds a face seen only once there, confirming the one that was stored as well", () => {
+        state.ownPerson = null;
+
+        nameFromSearch("s1", 0, jane, admin);
+
+        expect(did("confirm").map((call) => call[1])).toEqual([[addedId()], ["own"]]);
+    });
+
+    it("adds one said not to be whom it was taken for, and refuses that person for them", () => {
+        state.ownTag = "ann";
+
+        nameFromSearch("s1", 0, { ...jane, notSame: true }, admin);
+
+        expect(did("confirm").map((call) => call[1])).toEqual([[addedId()]]);
+        expect(did("refuse")).toEqual([["refuse", ["own", "own2"], "own", "jane", "u1"]]);
+    });
+
+    it("adds a face once: named again from the same frame, it is the one there", () => {
+        state.self = null;
+        state.addedHere = { id: "before", tagId: "jane" };
+
+        nameFromSearch("s1", 0, { ...jane, notSame: true }, admin);
+
+        expect(did("add")).toEqual([]);
+        expect(did("confirm").map((call) => call[1])).toEqual([["before"]]);
+    });
+
+    it("leaves no files behind when the save fails, or the frame was not kept", () => {
+        state.self = null;
+        state.failTag = true;
+        expect(() => nameFromSearch("s1", 0, jane, admin)).toThrow(/disk full/);
+        expect(addedFiles()).toEqual([]);
+
+        state.failTag = false;
+        rmSync(dataFile(faceFrameRelPath("s1", "webp")));
+        expect(() => nameFromSearch("s1", 0, jane, admin)).toThrow(/again/);
+        expect(addedFiles()).toEqual([]);
+
+        state.kept = false;
+        expect(() => nameFromSearch("s1", 0, jane, admin)).toThrow(/again/);
+        expect(did("tag")).toEqual([]);
+    });
+
+    it("makes no mystery of somebody named there already", () => {
+        state.ownTag = "jane";
+
+        expect(() =>
+            nameFromSearch("s1", 0, { performer: { by: "unnamed" }, people: [] }, admin)
+        ).toThrow(/already/);
+    });
+
+    it("says what the video has each face as", () => {
+        state.ownTag = "jane";
+        expect(faceSearch("s1", admin).faces[0]!.standing).toMatchObject({
+            state: "known",
+            performer: { tagId: "jane", name: "Jane" },
+            added: false,
+        });
+
+        state.self = null;
+        expect(faceSearch("s1", admin).faces[0]!.standing).toEqual({ state: "new" });
+
+        state.addedHere = { id: "before", tagId: null };
+        expect(faceSearch("s1", admin).faces[0]!.standing).toMatchObject({
+            state: "known",
+            performer: null,
+            added: true,
+        });
     });
 
     it("leaves out candidates the asker cannot see, and the video asked from said again", () => {

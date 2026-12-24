@@ -20,6 +20,10 @@ vi.mock("@private-stock/db", () => ({
                 : undefined,
     },
     faceRepo: {
+        addedPicture: (faceId: string) =>
+            faceId === "added"
+                ? { width: 1600, height: 900, createdAt: "2026-12-25 12:00:00" }
+                : undefined,
         everyFaceOf: (_tagId: string, _roots: string[], limit: number, offset: number) => ({
             faces: state.confirmed.slice(offset, offset + limit),
             total: state.confirmed.length,
@@ -110,6 +114,16 @@ describe("cropping a face", () => {
 
         expect(crop?.url).toMatch(/\/cover\?v=/);
         expect(crop?.rect.sheetWidth).toBe(640);
+    });
+});
+
+describe("cropping a face somebody added", () => {
+    it("crops it from its own frame, not a tile", () => {
+        const crop = faceCrop({ ...shown("m1"), id: "added" });
+
+        expect(crop?.url).toMatch(/^\/api\/art\/m1\/face-added\?v=/);
+        expect(crop?.frame).toMatchObject({ x: 0, y: 0, width: 1600, height: 900 });
+        expect(crop?.rect.sheetWidth).toBe(1600);
     });
 });
 

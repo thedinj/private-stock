@@ -143,6 +143,7 @@ export const dataPaths = (config: Config) => ({
     ocrTune: path.join(config.dataDir, "ocr-tune"),
     embed: path.join(config.dataDir, "embed"),
     faces: path.join(config.dataDir, "faces"),
+    addedFaces: path.join(config.dataDir, "addedfaces"),
     tileprints: path.join(config.dataDir, "tileprints"),
     segments: path.join(config.dataDir, "segments"),
     tags: path.join(config.dataDir, "tags"),
@@ -207,6 +208,11 @@ export const DATA_DIR_KIND: Record<DataDirName, "derived" | "irreplaceable"> = {
      * to the faces found again, so nothing here is the only copy of a decision.
      */
     faces: "derived",
+    /**
+     * Faces somebody added from a frame, with the frame and its vector (§5f "A face the scan
+     * missed"). The scan did not find them, so running it again would not bring them back.
+     */
+    addedFaces: "irreplaceable",
     /** Colour grids read from the sprite sheets (§10h). Minutes to rebuild, from /data alone. */
     tileprints: "derived",
     /** Where MPEG-TS files' keyframes are (§8). One read of each file to rebuild. */
@@ -261,7 +267,7 @@ export const countFilesUnder = (dir: string): number => {
 };
 
 /**
- * The directories a reset empties: everything derived, **and the captures**.
+ * The directories a reset empties: everything derived, **the captures, and the faces added by hand**.
  *
  * Deliberately not the same list as `derivedDataDirs`, and the difference is the point. That
  * one answers "what can be rebuilt", which is what decides backups and what the orphan sweep
@@ -270,7 +276,7 @@ export const countFilesUnder = (dir: string): number => {
  *
  * Reset asks a different question: what can the new database account for? A reset destroys
  * every `Media` row, and media ids are fresh UUIDs, so *nothing ever written* can be named
- * again. Captures are not merely unreferenced afterwards, they are unreferenceable -- files
+ * again. Captures (and added faces) are not merely unreferenced afterwards, they are unreferenceable -- files
  * no sweep will reclaim, because the sweep only ever visits items that exist. Keeping them
  * is not caution, it is the litter this command exists to stop producing (§13d).
  *
@@ -280,7 +286,7 @@ export const countFilesUnder = (dir: string): number => {
 export const resetDataDirs = (config: Config): string[] => {
     const paths = dataPaths(config);
 
-    return [...derivedDataDirs(config), paths.captures];
+    return [...derivedDataDirs(config), paths.captures, paths.addedFaces];
 };
 
 /** How many rebuildable files exist under `dataDir` right now. */

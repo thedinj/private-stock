@@ -12,6 +12,7 @@ import {
     type FaceReviewFace,
     type FaceSearch,
     type FaceSearchName,
+    type FaceStanding,
 } from "@private-stock/core";
 
 import { FaceCropView } from "@/components/faces/FaceCropView";
@@ -182,6 +183,14 @@ const keptPicture = (searchId: string): Picture | null => {
     }
 };
 
+/** What a face's box says after its number: who it is known as here, or that it is new. */
+const standingWord = (standing: FaceStanding | null): string | null =>
+    standing === null
+        ? null
+        : standing.state === "new"
+          ? "New"
+          : (standing.performer?.name ?? null);
+
 /** The faces found, boxed and numbered on the frame; each box chooses its face. */
 const FramePicture: React.FC<{
     picture: Picture;
@@ -208,7 +217,9 @@ const FramePicture: React.FC<{
                 key={index}
                 component="button"
                 type="button"
-                aria-label={`Face ${index + 1}`}
+                aria-label={[`Face ${index + 1}`, standingWord(face.standing)]
+                    .filter(Boolean)
+                    .join(", ")}
                 aria-pressed={selected === index}
                 onClick={() => onSelect(index)}
                 style={{
@@ -240,9 +251,10 @@ const FramePicture: React.FC<{
                         borderRadius: 4,
                         background: BOX,
                         color: "#0d0a08",
+                        whiteSpace: "nowrap",
                     }}
                 >
-                    {index + 1}
+                    {[index + 1, standingWord(face.standing)].filter(Boolean).join(" · ")}
                 </Text>
             </Box>
         ))}
@@ -391,6 +403,58 @@ const SourceCard: React.FC<{ crop: FaceCrop | null; atMs: number | null }> = ({ 
     </Paper>
 );
 
+/**
+ * What the item asked from has the face as (§5f "A face the scan missed"): new to it, so that saying
+ * who they are adds it; or the person there it is taken for, shown beside, with a way to say it is
+ * somebody else — faces in one video are matched loosely, and naming confirms that person's.
+ */
+const Standing: React.FC<{
+    standing: FaceStanding;
+    noun: string;
+    notSame: boolean;
+    onNotSame: (notSame: boolean) => void;
+}> = ({ standing, noun, notSame, onNotSame }) => {
+    if (standing.state === "new") {
+        return <Text size="sm">New to this {noun}. Saying who they are adds the face to it.</Text>;
+    }
+
+    const who = standing.performer?.name;
+
+    if (standing.added) {
+        return (
+            <Text size="sm">
+                You added this face to this {noun}
+                {who ? `, as ${who}` : ""}.
+            </Text>
+        );
+    }
+
+    const { shown } = standing;
+    const when =
+        shown?.kind === "video" && shown.atMs !== null ? ` at ${formatTimecode(shown.atMs)}` : "";
+
+    return (
+        <Group gap="sm" wrap="nowrap" align="center">
+            {shown && <FaceCropView crop={shown.crop} size={56} />}
+            <Stack gap={2} align="flex-start" style={{ minWidth: 0 }}>
+                <Text size="sm">
+                    {notSame
+                        ? `Not the person seen${when}. Saying who they are adds a new face to this ${noun}.`
+                        : `Taken for ${who ?? "somebody"} seen${when} in this ${noun}.`}
+                </Text>
+                <Button
+                    size="compact-sm"
+                    variant="default"
+                    h={TOUCH_TARGET}
+                    onClick={() => onNotSame(!notSame)}
+                >
+                    {notSame ? "The same person after all" : "Not the same person"}
+                </Button>
+            </Stack>
+        </Group>
+    );
+};
+
 /** A name that says who the face is, at one press: in the bar, and on each card. */
 const NameButton: React.FC<{
     name: string;
@@ -427,7 +491,8 @@ const Matches: React.FC<{
     index: number;
     sourceCrop: FaceCrop | null;
     atMs: number | null;
-}> = ({ searchId, index, sourceCrop, atMs }) => {
+    standing: FaceStanding | null;
+}> = ({ searchId, index, sourceCrop, atMs, standing }) => {
     const { data, isPending, isError, error } = useFaceSearchMatches(searchId, index);
     const name = useNameFromSearch(searchId, index);
     const [viewing, setViewing] = useState<FaceReviewFace | null>(null);
@@ -436,6 +501,8 @@ const Matches: React.FC<{
     /** What was saved this visit, by face: "not them" is not on the cards when they are read again. */
     const [saved, setSaved] = useState<ReadonlyMap<string, Said>>(new Map());
     const [named, setNamed] = useState(() => keptNamed(searchId, index));
+    /** Said not to be whom the item has the face as. */
+    const [notSame, setNotSame] = useState(false);
 
     if (isPending) {
         return (
@@ -453,10 +520,12 @@ const Matches: React.FC<{
         );
     }
 
+    /** Who the item has the face as, unless that was said to be a mistake. */
+    const knownAs = standing?.state === "known" ? standing.performer : null;
     const offered = offeredNames(
         data.likely,
         data.matches.filter((match) => said.get(match.face.id) === "them")
-    );
+    ).filter((tag) => !(notSame && tag.tagId === knownAs?.tagId));
     const pending = data.matches.filter((match) => (said.get(match.face.id) ?? "open") !== "open");
     const them = pending.filter((match) => said.get(match.face.id) === "them").length;
     const notThem = pending.length - them;
@@ -464,6 +533,7 @@ const Matches: React.FC<{
         name.mutate(
             {
                 performer,
+                notSame,
                 people: pending.map((match) => ({
                     mediaId: match.face.mediaId,
                     faceIds: match.faceIds,
@@ -509,6 +579,14 @@ const Matches: React.FC<{
 
     return (
         <Stack gap="xs">
+            {standing && !named && (
+                <Standing
+                    standing={standing}
+                    noun={sourceNoun(atMs)}
+                    notSame={notSame}
+                    onNotSame={setNotSame}
+                />
+            )}
             <Text size="xs" c="dimmed">
                 The {data.matches.length} most alike, best first. Press a face that is them; press
                 again for not them. Press a name if that is who it is. &ldquo;Look&rdquo; shows
@@ -664,18 +742,31 @@ const Matches: React.FC<{
                                 ))}
                             </Group>
                         )}
-                        <Button
-                            variant="default"
-                            h={44}
-                            loading={name.isPending && name.variables?.performer.by === "unnamed"}
-                            disabled={name.isPending}
-                            onClick={() => save({ by: "unnamed" })}
-                            style={{ alignSelf: "flex-start" }}
-                        >
-                            {them > 0
-                                ? `Tag ${items(them + 1)} without a name`
-                                : "Tag without a name"}
-                        </Button>
+                        {/* Somebody already named here is no mystery, unless it is not them. */}
+                        {(knownAs === null || notSame) && (
+                            <Group gap="xs" wrap="wrap" align="center">
+                                <Button
+                                    variant="default"
+                                    h={44}
+                                    loading={
+                                        name.isPending && name.variables?.performer.by === "unnamed"
+                                    }
+                                    disabled={name.isPending}
+                                    onClick={() => save({ by: "unnamed" })}
+                                    style={{ alignSelf: "flex-start" }}
+                                >
+                                    {them > 0
+                                        ? `Tag ${items(them + 1)} without a name`
+                                        : "Tag without a name"}
+                                </Button>
+                                {them === 0 && (
+                                    <Text size="xs" c="dimmed" style={{ flex: "1 1 14rem" }}>
+                                        Press another item they are in as well, and the app can
+                                        start finding them.
+                                    </Text>
+                                )}
+                            </Group>
+                        )}
                         <NameBox
                             busy={name.isPending}
                             disabled={false}
@@ -884,6 +975,7 @@ export const Asked: React.FC<{
                                     : null
                             }
                             atMs={atMs}
+                            standing={faces[selected]!.standing}
                         />
                     )}
                 </>

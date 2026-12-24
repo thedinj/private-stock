@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
@@ -11,15 +12,20 @@ import {
     LOOKS_LIKE,
     NotFoundError,
     ValidationError,
+    addedFaceRelPath,
+    decodeVectorFile,
+    encodeVectorFile,
     matchStrength,
     normalizeName,
     storedFaceSearchSchema,
     type FaceSearch,
     type FaceSearchMatches,
+    type FaceStanding,
     type FaceSearchName,
     type ElsewhereStart,
     type FaceSearchStart,
     type StoredFaceSearch,
+    faceFrameRelPath,
     faceUploadRelPath,
 } from "@private-stock/core";
 import { loadConfig } from "@private-stock/core/server";
@@ -32,6 +38,8 @@ import {
     read,
     runNow,
     runOffThread,
+    tagRepo,
+    type faceRepo as FaceRepoTypes,
     type ReadPlan,
 } from "@private-stock/db";
 
@@ -176,6 +184,77 @@ export const startUploadedFaceSearch = async (
 const storedOf = (resultJson: string | null): StoredFaceSearch =>
     resultJson ? storedFaceSearchSchema.parse(JSON.parse(resultJson)) : [];
 
+type StoredFace = StoredFaceSearch[number];
+
+/** What the item asked from knows of a face on its frame (§5f "A face the scan missed"). */
+interface Known {
+    /** The person there taken to be the same one; null where the item has no such person. */
+    person: { faceIds: string[]; shownFaceId: string } | null;
+    shown: FaceRepoTypes.ShownFace | null;
+    tagId: string | null;
+    /** Added from this very frame. */
+    added: boolean;
+    /** Whether naming the face adds it: the item has no person to confirm instead. */
+    isNew: boolean;
+}
+
+/**
+ * Whom the item asked from has this face as: the one somebody added from this frame, else the
+ * stored face the search found nearest (`self`). A stored face seen only once is nobody's person
+ * there (`APPEARANCE_MIN_VIDEO_FACES`), so it is confirmed and the face added besides; one read
+ * again since the search is not known at all.
+ */
+const knownAs = (mediaId: string, atMs: number | null, face: StoredFace): Known => {
+    const added = faceRepo.addedFaceAt(mediaId, atMs, face);
+
+    if (added) {
+        return {
+            person: { faceIds: [added.id], shownFaceId: added.id },
+            shown: added,
+            tagId: added.tagId,
+            added: true,
+            isNew: false,
+        };
+    }
+
+    const [shown] = face.self
+        ? faceRepo.shownFacesAt([{ mediaId, vectorIndex: face.self.vectorIndex }])
+        : [];
+
+    if (!shown) {
+        return { person: null, shown: null, tagId: null, added: false, isNew: true };
+    }
+
+    const theirs = shown.appearanceId
+        ? appearanceRepo.appearanceFaces([shown.appearanceId]).map((one) => one.id)
+        : [];
+
+    return {
+        person: { faceIds: theirs.length > 0 ? theirs : [shown.id], shownFaceId: shown.id },
+        shown,
+        tagId: shown.tagId,
+        added: false,
+        isNew: shown.appearanceId === null,
+    };
+};
+
+const standingOf = (known: Known, auth: AuthContext): FaceStanding => {
+    if (known.isNew) return { state: "new" };
+
+    const tag = known.tagId ? tagRepo.findById(known.tagId) : undefined;
+
+    return {
+        state: "known",
+        performer: tag && inRoom(tag, auth) ? { tagId: tag.id, name: tag.name } : null,
+        shown: (known.shown ? reviewFace(known.shown)[0] : undefined) ?? null,
+        added: known.added,
+    };
+};
+
+/** The moment a search was of: a photograph has none, whatever its row says. */
+const momentOf = (row: { mediaId: string; atMs: number }, auth: AuthContext): number | null =>
+    visibleItem(row.mediaId, auth).kind === "video" ? row.atMs : null;
+
 export const startFaceSearch = (input: FaceSearchStart, auth: AuthContext): FaceSearch => {
     requireAdmin(auth);
 
@@ -213,11 +292,27 @@ export const faceSearch = (id: string, auth: AuthContext): FaceSearch => {
 
     faceSearchRepo.requeueIfStranded(row, auth.userId);
 
+    const faces = storedOf(row.resultJson);
+    const { mediaId } = row;
+    // Only a face on an item's frame has an item to stand in: not an uploaded picture's, nor a
+    // person's stored faces asked about elsewhere.
+    const atMs =
+        mediaId !== null && !row.fromFacesJson && faces.length > 0
+            ? { of: momentOf({ mediaId, atMs: row.atMs }, auth) }
+            : null;
+
     return {
         id: row.id,
         state: row.state,
         error: row.error,
-        faces: storedOf(row.resultJson).map(({ x, y, w, h }) => ({ x, y, w, h })),
+        faces: faces.map((face) => ({
+            x: face.x,
+            y: face.y,
+            w: face.w,
+            h: face.h,
+            standing:
+                mediaId !== null && atMs ? standingOf(knownAs(mediaId, atMs.of, face), auth) : null,
+        })),
     };
 };
 
@@ -455,34 +550,59 @@ export const faceSearchMatchesOffThread = (
     auth: AuthContext
 ): Promise<FaceSearchMatches> => runOffThread(faceSearchMatchesReads(id, index, auth));
 
-/**
- * The person on the frame, in the item asked from: the stored face the search found to be them,
- * and every face of their person there. Null when none was near enough, or the faces have been read
- * again since — the item is then tagged and nothing in it confirmed.
- */
-const sourcePerson = (
-    mediaId: string,
-    self: StoredFaceSearch[number]["self"]
-): { faceIds: string[]; shownFaceId: string } | null => {
-    if (!self) return null;
+const addedFile = (faceId: string, extension: "webp" | "vec"): string =>
+    path.resolve(loadConfig().dataDir, addedFaceRelPath(faceId, extension));
 
-    const [shown] = faceRepo.shownFacesAt([{ mediaId, vectorIndex: self.vectorIndex }]);
-
-    if (!shown) return null;
-
-    const faceIds = shown.appearanceId
-        ? appearanceRepo.appearanceFaces([shown.appearanceId]).map((face) => face.id)
-        : [];
-
-    return { faceIds: faceIds.length > 0 ? faceIds : [shown.id], shownFaceId: shown.id };
+const dropAddedFiles = (faceId: string): void => {
+    rmSync(addedFile(faceId, "webp"), { force: true });
+    rmSync(addedFile(faceId, "vec"), { force: true });
 };
 
 /**
+ * The files of a face about to be added, taken from what its search kept: the frame, and the face's
+ * vector by itself. Written before its row, so a row never names a file that is not there; a row
+ * that then fails takes them away (`dropAddedFiles`). Returns the new face's id.
+ */
+const keepAddedFace = (searchId: string, kept: NonNullable<StoredFace["kept"]>): string => {
+    const id = randomUUID();
+    const searched = (extension: "webp" | "vec"): string =>
+        path.resolve(loadConfig().dataDir, faceFrameRelPath(searchId, extension));
+
+    mkdirSync(path.dirname(addedFile(id, "vec")), { recursive: true });
+
+    try {
+        const file = decodeVectorFile(new Uint8Array(readFileSync(searched("vec"))));
+
+        writeFileSync(
+            addedFile(id, "vec"),
+            encodeVectorFile({
+                ...file,
+                vectors: [file.vectors[kept.vectorIndex]!],
+                representatives: [],
+            })
+        );
+        copyFileSync(searched("webp"), addedFile(id, "webp"));
+    } catch (error) {
+        dropAddedFiles(id);
+
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new ConflictError(ASK_AGAIN);
+
+        throw error;
+    }
+
+    return id;
+};
+
+/** A search whose frame was not kept: one from before faces could be added, or swept since. */
+const ASK_AGAIN = "This face is new here, and its frame was not kept. Ask who it is again.";
+
+/**
  * Say who face `index` of the frame is (§5f "Who is this?"): one decision, in History and undone
- * there. The item asked from is always tagged, and the person on its frame confirmed when the
- * search found which of its stored people that is; the candidates said to be them are tagged and
- * their faces confirmed; those said not to be are refused for the performer — the person, not the
- * item. Only candidates this viewer can see, and only faces on their items.
+ * there. The item asked from is always tagged, and the person on its frame confirmed when it has
+ * them already; a face it does not have, or that is said not to be whom it was taken for
+ * (`notSame`), is added to it (§5f "A face the scan missed"). The candidates said to be them are
+ * tagged and their faces confirmed; those said not to be are refused for the performer — the
+ * person, not the item. Only candidates this viewer can see, and only faces on their items.
  */
 export const nameFromSearch = (
     id: string,
@@ -515,34 +635,91 @@ export const nameFromSearch = (
         decision.people.filter((person) => person.mediaId !== row.mediaId),
         auth
     );
-    const source = sourcePerson(row.mediaId, face.self);
+    const atMs = momentOf(row, auth);
+    const known = knownAs(row.mediaId, atMs, face);
+    // A face added from this frame is this face: there is nobody else it was mistaken for.
+    const notSame = decision.notSame === true && !known.added;
+    const adding = notSame || known.isNew;
+
+    if (decision.performer.by === "unnamed" && !adding && known.tagId !== null) {
+        throw new ConflictError("Somebody has said who this is already. Reload the page.");
+    }
+
+    if (adding && !face.kept) {
+        throw new ConflictError(ASK_AGAIN);
+    }
+
+    const addedId = adding && face.kept ? keepAddedFace(row.id, face.kept) : null;
+    const source = known.person && { ...known.person, mediaId: row.mediaId };
     const them = people.filter((person) => person.verdict === "is");
     const notThem = people.filter((person) => person.verdict === "isNot");
 
-    const { result } = faceDecisionRepo.record(
-        {
-            actor: "user",
-            userId: auth.userId,
-            verdict: "is",
-            tagId: decision.performer.by === "id" ? decision.performer.tagId : null,
-            surface: "search",
-        },
-        () =>
-            db.transaction(() => {
-                const tag = performerNamed(decision.performer, auth);
-                const tagged = sayWhoTheyAre({
-                    tag,
-                    them: [...(source ? [{ ...source, mediaId: row.mediaId }] : []), ...them],
-                    notThem,
-                    // The item asked from is tagged whether or not its person was found.
-                    alsoTag: [row.mediaId],
-                    from: "from Who is this?",
-                    userId: auth.userId,
-                });
+    const write = () =>
+        faceDecisionRepo.record(
+            {
+                actor: "user",
+                userId: auth.userId,
+                verdict: "is",
+                tagId: decision.performer.by === "id" ? decision.performer.tagId : null,
+                surface: "search",
+            },
+            () =>
+                db.transaction(() => {
+                    const tag = performerNamed(decision.performer, auth);
 
-                return { tagId: tag.id, name: tag.name, tagged, refused: notThem.length };
-            })()
-    );
+                    if (addedId && face.kept) {
+                        faceRepo.addFace({
+                            id: addedId,
+                            mediaId: row.mediaId,
+                            atMs,
+                            x: face.x,
+                            y: face.y,
+                            w: face.w,
+                            h: face.h,
+                            eyes: face.kept.eyes,
+                            score: face.kept.score,
+                            width: face.kept.width,
+                            height: face.kept.height,
+                        });
+                    }
+
+                    const tagged = sayWhoTheyAre({
+                        tag,
+                        them: [
+                            ...(addedId
+                                ? [
+                                      {
+                                          mediaId: row.mediaId,
+                                          faceIds: [addedId],
+                                          shownFaceId: addedId,
+                                      },
+                                  ]
+                                : []),
+                            ...(source && !notSame ? [source] : []),
+                            ...them,
+                        ],
+                        // Whom it was taken for is not them, unless that is who they are said to be.
+                        notThem: [
+                            ...(source && notSame && known.tagId !== tag.id ? [source] : []),
+                            ...notThem,
+                        ],
+                        // The item asked from is tagged whether or not its person was found.
+                        alsoTag: [row.mediaId],
+                        from: "from Who is this?",
+                        userId: auth.userId,
+                    });
+
+                    return { tagId: tag.id, name: tag.name, tagged, refused: notThem.length };
+                })()
+        );
+    let result: ReturnType<typeof write>["result"];
+
+    try {
+        ({ result } = write());
+    } catch (error) {
+        if (addedId) dropAddedFiles(addedId);
+        throw error;
+    }
 
     confirmationsChanged();
 

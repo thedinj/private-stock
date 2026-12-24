@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { resolveFfmpeg } from "@private-stock/core/server";
 
-import { FACE_DETECTOR, FACE_RECOGNISER } from "../jobs/faces.js";
+import { FACE_DETECTOR, FACE_RECOGNISER } from "../jobs/faceVectorFiles.js";
 import { embedInChild, facesInChild, stopModelChild } from "./embedder.js";
 
 /**

@@ -1,3 +1,11 @@
+CREATE TABLE "AddedFace" (
+            "faceId" TEXT NOT NULL PRIMARY KEY REFERENCES "Face" ("id") ON DELETE CASCADE,
+            "width" INTEGER NOT NULL,
+            "height" INTEGER NOT NULL,
+            "decisionId" TEXT CHECK(length("decisionId") <= 64),
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
 CREATE TABLE "Artifact" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "mediaId" TEXT NOT NULL,

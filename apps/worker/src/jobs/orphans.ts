@@ -6,6 +6,7 @@ import {
     REPRESENTATIVES_LOG_REL_PATH,
     assertSafeRelativePath,
     vectorFileRelPath,
+    addedFaceRelPath,
     faceFileRelPath,
     FACE_ANCHORS_REL_PATH,
     segmentIndexRelPath,
@@ -645,6 +646,19 @@ export const runOrphanSweep = async (): Promise<void> => {
         relPathOf: faceFileRelPath,
         keep: [FACE_ANCHORS_REL_PATH],
     });
+    /**
+     * Faces somebody added, and only theirs: an undone one's files are what is found here. Nothing
+     * makes them again, so a row whose file has gone is left alone, as a capture's is.
+     */
+    const addedFaceFiles = await sweepDirectory({
+        dir: paths.addedFaces,
+        storedPrefix: "addedfaces",
+        referenced: new Set(
+            (db.prepare(`SELECT "faceId" FROM "AddedFace"`).pluck().all() as string[]).flatMap(
+                (id) => [addedFaceRelPath(id, "webp"), addedFaceRelPath(id, "vec")]
+            )
+        ),
+    });
     const tilePrintFiles = await sweepStageFiles(config.dataDir, {
         stage: "tileprint",
         dir: paths.tileprints,
@@ -709,7 +723,7 @@ export const runOrphanSweep = async (): Promise<void> => {
         variants: variantFiles.removed,
         trash: trash.removed,
         embed: vectorFiles.removed,
-        faces: faceFiles.removed,
+        faces: faceFiles.removed + addedFaceFiles.removed,
         tileprints: tilePrintFiles.removed,
         segments: segmentFiles.removed,
         tags: tagPictures.removed,

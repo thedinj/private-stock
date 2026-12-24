@@ -25,6 +25,8 @@ export interface AppearanceSourceFace {
     kind: MediaKind;
     /** Taken out of grouping as "not one person": scored, but nobody's person. */
     scattered: 0 | 1;
+    /** Added by somebody from a frame (§5f "A face the scan missed"): a person by itself. */
+    added: 0 | 1;
     /**
      * Confirmed as somebody: not a new person. One set aside ("Not naming them") still is, and is
      * gathered with the rest — the list and the person's page leave set-aside faces out when they
@@ -46,6 +48,7 @@ export const sourceFaces = (mediaIds: readonly string[] | null): AppearanceSourc
             `SELECT f."id", f."mediaId", f."vectorIndex", f."eyes", f."score", m."kind",
                     f."scatteredAt" IS NOT NULL AS "scattered",
                     f."tagId" IS NOT NULL AS "confirmed",
+                    EXISTS (SELECT 1 FROM "AddedFace" ad WHERE ad."faceId" = f."id") AS "added",
                     r."domain"
                FROM "Face" f JOIN "Media" m ON m."id" = f."mediaId"
                LEFT JOIN "MediaRoot" r ON r."id" = m."listRootId"
@@ -123,18 +126,20 @@ export type AppearanceScore = Pick<
 >;
 
 /**
- * Every appearance as the table has it, with its faces: what a run that starts afresh compares its
- * own to, so that a person gathered the same as before keeps their row.
+ * Every appearance as the table has it, or these items' only, with its faces: what a run that starts
+ * afresh compares its own to, so that a person gathered the same as before keeps their row.
  */
-export const writtenAppearances = (): NewAppearance[] => {
+export const writtenAppearances = (mediaIds: readonly string[] | null): NewAppearance[] => {
     const faces = new Map<string, string[]>();
+    const ofItems = mediaIds === null ? "" : `AND "mediaId" IN (SELECT value FROM json_each(?))`;
+    const params = mediaIds === null ? [] : [JSON.stringify(mediaIds)];
 
     for (const row of db
         .prepare(
-            `SELECT "appearanceId", "id" FROM "Face" WHERE "appearanceId" IS NOT NULL
+            `SELECT "appearanceId", "id" FROM "Face" WHERE "appearanceId" IS NOT NULL ${ofItems}
               ORDER BY "appearanceId", "vectorIndex"`
         )
-        .all() as { appearanceId: string; id: string }[]) {
+        .all(...params) as { appearanceId: string; id: string }[]) {
         const list = faces.get(row.appearanceId) ?? [];
         list.push(row.id);
         faces.set(row.appearanceId, list);
@@ -145,9 +150,11 @@ export const writtenAppearances = (): NewAppearance[] => {
             .prepare(
                 `SELECT "id", "mediaId", "bestFaceId", "legible", "matchTagId", "score", "second",
                         "secondTagId", "bestFaceScore", "newPersonId"
-                   FROM "FaceAppearance"`
+                   FROM "FaceAppearance" WHERE 1 ${ofItems}`
             )
-            .all() as (Omit<NewAppearance, "faceIds" | "legible"> & { legible: 1 | null })[]
+            .all(...params) as (Omit<NewAppearance, "faceIds" | "legible"> & {
+            legible: 1 | null;
+        })[]
     ).map((row) => ({ ...row, legible: row.legible === 1, faceIds: faces.get(row.id) ?? [] }));
 };
 

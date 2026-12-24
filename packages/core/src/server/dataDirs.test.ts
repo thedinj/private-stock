@@ -122,6 +122,7 @@ describe("resetDataDirs", () => {
                 paths.segments,
                 paths.tastes,
                 paths.captures,
+                paths.addedFaces,
             ])
         );
     });

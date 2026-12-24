@@ -120,6 +120,10 @@ export const start = (
     return id;
 };
 
+/** Whether a search is still kept: what its frame on disk waits on. */
+export const exists = (id: string): boolean =>
+    db.prepare(`SELECT 1 FROM "FaceSearch" WHERE "id" = ?`).get(id) !== undefined;
+
 export const find = (id: string): FaceSearchRow | undefined =>
     db.prepare(`SELECT ${SELECT_COLUMNS} FROM "FaceSearch" WHERE "id" = ?`).get(id) as
         FaceSearchRow | undefined;

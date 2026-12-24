@@ -251,7 +251,8 @@ export const batchItems = (batchId: string, limit: number): string[] =>
 /**
  * Take back what a decision wrote and still holds — its confirmations, can't-tells and
  * not-one-persons cleared, its refusals and items refused deleted — and mark it undone. Rows a
- * later decision has since rewritten belong to that one and stay. The tag batch is the caller's:
+ * later decision has since rewritten belong to that one and stay. A face the decision added to its
+ * item (§5f "A face the scan missed") goes, unless a later one has said who it is. The tag batch is the caller's:
  * withdrawing it is a tag change, with its own consequences. Returns what was taken back.
  */
 export const undo = (
@@ -259,6 +260,21 @@ export const undo = (
     userId: string
 ): { faces: number; refusals: number; items: number; scattered: number } =>
     db.transaction(() => {
+        const added = db
+            .prepare(
+                `SELECT f."id", f."appearanceId" FROM "AddedFace" ad JOIN "Face" f ON f."id" = ad."faceId"
+                  WHERE ad."decisionId" = :id AND (f."decisionId" IS NULL OR f."decisionId" = :id)`
+            )
+            .all({ id: decisionId }) as { id: string; appearanceId: string | null }[];
+
+        for (const face of added) {
+            db.prepare(`DELETE FROM "FaceAppearance" WHERE "id" = ? AND "bestFaceId" = ?`).run(
+                face.appearanceId,
+                face.id
+            );
+            db.prepare(`DELETE FROM "Face" WHERE "id" = ?`).run(face.id);
+        }
+
         const faces = db
             .prepare(
                 `UPDATE "Face"
@@ -294,5 +310,5 @@ export const undo = (
               WHERE "id" = ?`
         ).run(userId, decisionId);
 
-        return { faces: faces + later + unsure, refusals, items, scattered };
+        return { faces: added.length + faces + later + unsure, refusals, items, scattered };
     })();

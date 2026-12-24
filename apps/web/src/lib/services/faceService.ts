@@ -16,7 +16,7 @@ import {
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
-import { artifactUrl } from "./artService";
+import { addedFaceUrl, artifactUrl } from "./artService";
 import { inRoom } from "./room";
 import { spriteThumbFor } from "./spriteThumb";
 
@@ -53,7 +53,8 @@ const MARGIN = 1.6;
 /**
  * A square around a face, inside the picture it was found in: a sprite tile for a video, the
  * cover for a photograph. The same crop the browser draws from a sheet it has very likely
- * fetched already for the scrubber (§14d). Null where the picture has gone.
+ * fetched already for the scrubber (§14d). A face somebody added is cropped from the frame they
+ * added it from, which no tile shows. Null where the picture has gone.
  */
 export const faceCrop = (face: ShownFace): FaceCrop | null => {
     let picture: {
@@ -66,7 +67,19 @@ export const faceCrop = (face: ShownFace): FaceCrop | null => {
         sheetHeight: number;
     };
 
-    if (face.kind === "video") {
+    const added = faceRepo.addedPicture(face.id);
+
+    if (added) {
+        picture = {
+            url: addedFaceUrl(face.mediaId, face.id, added.createdAt),
+            x: 0,
+            y: 0,
+            width: added.width,
+            height: added.height,
+            sheetWidth: added.width,
+            sheetHeight: added.height,
+        };
+    } else if (face.kind === "video") {
         const thumb = spriteThumbFor(face.mediaId, face.atMs ?? 0);
 
         if (!thumb) return null;

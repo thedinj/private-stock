@@ -61,6 +61,23 @@ export const FACE_UPLOAD_DIR = "uploads/faces";
 export const faceUploadRelPath = (searchId: string): string => `${FACE_UPLOAD_DIR}/${searchId}.jpg`;
 
 /**
+ * What a "Who is this?" search keeps of the frame it read (§5f "A face the scan missed"): the frame,
+ * and the vectors of the faces on it, for a face named from it to be added to the item. Scratch,
+ * swept once the search has gone.
+ */
+export const FACE_FRAME_DIR = "uploads/frames";
+
+export const faceFrameRelPath = (searchId: string, extension: "webp" | "vec"): string =>
+    `${FACE_FRAME_DIR}/${searchId}.${extension}`;
+
+/**
+ * A face somebody added from a frame (§5f "A face the scan missed"): the frame it is on, and its
+ * vector alone. Apart from `faces`, which re-running the stage rebuilds; nothing rebuilds these.
+ */
+export const addedFaceRelPath = (faceId: string, extension: "webp" | "vec"): string =>
+    `addedfaces/${fanout(faceId)}/${faceId}.${extension}`;
+
+/**
  * Every library performer's face reference, as the `faceAnchors` job last wrote it (§5f "One
  * face, one score"): what a face is scored against, by the review and by tagging that runs by
  * itself.

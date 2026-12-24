@@ -80,6 +80,8 @@ beforeEach(() => {
         DROP TABLE IF EXISTS "TrashEntry";
         DROP TABLE IF EXISTS "MediaStage";
         DROP TABLE IF EXISTS "TagPicture";
+        DROP TABLE IF EXISTS "AddedFace";
+        CREATE TABLE "AddedFace" ("faceId" TEXT NOT NULL PRIMARY KEY);
         CREATE TABLE "TagPicture" (
             "tagId" TEXT NOT NULL,
             "source" TEXT NOT NULL,
@@ -137,6 +139,20 @@ describe("runOrphanSweep", () => {
         await runOrphanSweep();
 
         expect(existsSync(cover)).toBe(true);
+    });
+
+    it("keeps an added face's files while its row stands, and removes an undone one's", async () => {
+        const kept = [
+            givenFile("addedfaces/ne/new-face.webp"),
+            givenFile("addedfaces/ne/new-face.vec"),
+        ];
+        const undone = givenFile("addedfaces/go/gone-face.vec");
+
+        db.prepare(`INSERT INTO "AddedFace" ("faceId") VALUES ('new-face')`).run();
+        await runOrphanSweep();
+
+        expect(kept.map((file) => existsSync(file))).toEqual([true, true]);
+        expect(existsSync(undone)).toBe(false);
     });
 
     /** The other half: with the path spaces misaligned, this is the test that goes red. */

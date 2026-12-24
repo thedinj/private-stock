@@ -167,6 +167,47 @@ describe("replacing an item's faces", () => {
         expect(faces("a").map((f) => f.tagId)).toEqual(["jane", null]);
     });
 
+    it("keeps a face somebody added, with what was said of it, after those found this time", () => {
+        const add = (id: string, atMs: number): void =>
+            faceRepo.addFace({
+                id,
+                mediaId: "a",
+                atMs,
+                x: 0.5,
+                y: 0.5,
+                w: 0.1,
+                h: 0.1,
+                eyes: 40,
+                score: 0.9,
+                width: 1600,
+                height: 900,
+            });
+
+        faceRepo.replaceForMedia("a", [face(0, 0, 0.1)]);
+        add("one", 5000);
+        add("two", 6000);
+        confirm("one", "jane");
+        refuse("two", "jane");
+        faceRepo.replaceForMedia("a", [face(0, 0, 0.1), face(1, 1000, 0.1), face(2, 2000, 0.1)]);
+
+        expect(faceRepo.addedFaces(["a"])).toEqual([
+            { id: "one", mediaId: "a", vectorIndex: 3 },
+            { id: "two", mediaId: "a", vectorIndex: 4 },
+        ]);
+        expect(faces("a").find((row) => row.id === "one")?.tagId).toBe("jane");
+        expect(refusals("a")).toEqual([{ vectorIndex: 4, tagId: "jane" }]);
+
+        // The same frame asked about again finds it; another moment, or beside it, does not.
+        const box = { x: 0.51, y: 0.5, w: 0.1, h: 0.1 };
+        expect(faceRepo.addedFaceAt("a", 5000, box)?.id).toBe("one");
+        expect(faceRepo.addedFaceAt("a", 5001, box)).toBeUndefined();
+        expect(faceRepo.addedFaceAt("a", 5000, { ...box, x: 0.8 })).toBeUndefined();
+
+        // An identical copy has only what the stage found: the added faces' files are not shared.
+        expect(faceRepo.copyFromTwin("a", "b")).toBe(3);
+        expect(faces("b")).toHaveLength(3);
+    });
+
     it("leaves other items alone", () => {
         faceRepo.replaceForMedia("a", [face(0, 2000, 0.1)]);
         faceRepo.replaceForMedia("b", [face(0, 2000, 0.1)]);
@@ -685,7 +726,7 @@ describe('what changed, for the references run (§5f "Only what changed")', () =
         faceRepo.writeAnchors([{ tagId: "jane", items: 3, confirmedItems: 1, sharedItems: 2 }], []);
 
         expect(taken()).toEqual({ tags: [], items: [] });
-        expect(appearanceRepo.writtenAppearances()).toEqual([
+        expect(appearanceRepo.writtenAppearances(null)).toEqual([
             expect.objectContaining({ id: "p1", faceIds: [first.id, second.id], legible: true }),
         ]);
 
@@ -704,7 +745,7 @@ describe('what changed, for the references run (§5f "Only what changed")', () =
                 },
             ],
         });
-        expect(appearanceRepo.writtenAppearances()[0]).toMatchObject({
+        expect(appearanceRepo.writtenAppearances(null)[0]).toMatchObject({
             matchTagId: "kim",
             secondTagId: "jane",
             bestFaceScore: 0.58,
@@ -712,7 +753,7 @@ describe('what changed, for the references run (§5f "Only what changed")', () =
         });
 
         appearanceRepo.writeAppearances({ removed: ["p1"], added: [], rescored: [] });
-        expect(appearanceRepo.writtenAppearances()).toEqual([]);
+        expect(appearanceRepo.writtenAppearances(null)).toEqual([]);
         expect(faces("a").length).toBe(2);
         expect(taken()).toEqual({ tags: [], items: [] });
     });

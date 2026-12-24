@@ -3484,15 +3484,16 @@ lightbox, matched to performers' references — answered a different question:
 - **Kept as scratch.** `FaceSearch`, one row a press — the moment, the faces found, the 150 nearest
   of each — kept a day so an item it found can be come back from, the old going as new ones come.
   The extra fifty cover items in libraries the asker cannot see, which are left out when shown.
-  The frame and its vectors are temporary files outside the data directory. One `faceSearch` job an
+  The frame read is a temporary file outside the data directory; a copy at most 1,600 px wide and
+  the faces' vectors stay in `uploads/frames` until the search goes, for a face to be added from. One `faceSearch` job an
   item runs every search of it waiting, as the OCR bench's trials do; a worker stopped mid-search
   gives it back to the next.
 - **Naming them** (decided with the owner 2026-10-24). The results are the review's person cards
   (`PersonCardView`): a press says them, again not them, again nothing; "Look" says the same.
   **The video asked from is always tagged** — a fixed first card, ticked, taking no press — and
   its person confirmed when the search found which of its stored people the frame's face is
-  (`self`, the nearest of its own faces at `SAME_PERSON_IN_ITEM`; none near enough, and the video
-  is tagged with nothing confirmed). Name them with the coining box and its typo check, or one
+  (`self`, the nearest of its own faces at `SAME_PERSON_IN_ITEM`; none near enough, and the face
+  is added to the video, "A face the scan missed" below). Name them with the coining box and its typo check, or one
   press on who they most likely are ("Most likely"). One save is one
   decision in History, undone there: the video and those said to be them tagged as one batch
   ("Jane on 6 items, from Who is this?"), every face of each one's person confirmed — the face
@@ -3537,6 +3538,37 @@ lightbox, matched to performers' references — answered a different question:
   dialogue rather than the address — the review's own place is what Back returns to — and the
   picture shown while it reads is that moment from the original. The results' cards name their
   files, and after a save the bar links to the performer's page.
+
+### A face the scan missed
+
+Decided with the owner and built 2026-12-24. The `faces` stage reads every second sprite tile, keeps
+twelve faces a video, and drops a person seen on only one of them, so somebody plainly on screen may
+have no face in the video at all. Who is this? finds them, reading the original's frame, and used to
+throw the face away once the item was tagged. Now **naming a face the item does not have adds it**,
+whether the name is a performer's or the next Mystery Performer (§6). There is no adding a face
+without saying who it is: Tag without a name is for that.
+
+- **Each box says what the item has the face as**: its performer's name, or "New". After a save the
+  box carries the name, and the next face on the frame is chosen from the same search.
+- **Not the same person.** The face is taken for the item's nearest stored one at a loose line
+  (`SAME_PERSON_IN_ITEM`), and naming confirms that person's faces. So the stored face is shown
+  beside it, with a button to say it is somebody else: the face is then added as new, and the stored
+  person is refused for the performer named, unless they are already confirmed as them.
+- **`AddedFace` marks the row**; the face is otherwise a `Face` like any other. No sprite tile shows
+  it, so its picture is the frame, in `addedfaces/<xx>/<id>.webp`, served as the item's art under
+  `face-<id>`, and its vector is a file beside it. Its moment is the frame's own, so nothing asks the
+  tile which frame it was (§9). A stored face seen only once counts as new, and is confirmed too.
+- **It is its own person**, gathered with nobody and counted on its own: one sighting is enough when
+  somebody has said it is them, and a likeness must not undo "Not the same person". The web writes
+  its `FaceAppearance` row with it, so the item's page has it at once; the references run takes that
+  row over.
+- **A re-run of the stage keeps it**, moved to follow the faces found. An identical copy does not
+  borrow it. One made by an earlier recognition model is not compared or gathered, though its tag
+  and confirmation stand.
+- **Undo in History takes it away**, the face as well as the name, unless a later decision has named
+  it since. Its files go with the next orphan sweep.
+- **One is not enough to be found by.** A performer's reference wants confirmed faces in two items,
+  so the page says so beside Tag without a name when no other item is ticked.
 
 ### One person, two tags
 
@@ -4583,7 +4615,8 @@ a name**, in New people (§5f), coins one as it would a named one -- items tagge
 decision to undo -- under the room's next label: "Mystery Performer 14", "Mystery Person 14" in the
 Parlour, "Mystery Player 14" in the Game Room. **Tag without a name** (2026-12-24) does the same from
 an item: on a face nobody matched or one set aside (§5f "People in this item"), for that item alone,
-and in the viewer's Who is this?, for it and the matches ticked. The rest of a gathering is not taken
+and in the viewer's Who is this?, for it and the matches ticked, where a face the scan missed is added
+to the video as it is named (§5f "A face the scan missed"). The rest of a gathering is not taken
 along unseen: the face says "Also in 6 other items", which opens them in New people to be looked at.
 
 - **Everything about the person works**: face suggestions and tagging by face, their page, picture,
@@ -10045,6 +10078,7 @@ without deciding which it is fails to compile.
 | ------------ | ------------- | --------------------------------------------------------------- |
 | `art`        | derived       | covers, posters, previews, sprites; excluded from backups (§13) |
 | `captures`   | irreplaceable | stills somebody framed by hand; nothing regenerates one (§13)   |
+| `addedFaces` | irreplaceable | faces added from a frame; the scan did not find them (§5f)      |
 | `variants`   | derived       | web-safe renditions; expensive, still only a copy               |
 | `hls`        | derived       | cached on-demand segments                                       |
 | `sidecars`   | derived       | an export _of_ the database                                     |

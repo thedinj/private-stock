@@ -69,7 +69,7 @@ vi.mock("@private-stock/db", () => ({
                   ]
                 : [],
     },
-    faceRepo: { pictureCandidates: () => state.candidates },
+    faceRepo: { pictureCandidates: () => state.candidates, addedAtMoment: () => false },
     tagPictureRepo: {
         listAuto: () => [...state.rows.values()],
         performersCarried: () => state.carried,

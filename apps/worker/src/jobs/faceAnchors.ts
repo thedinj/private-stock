@@ -339,7 +339,7 @@ interface Person {
 /** What runs keep between them (§5f "Only what changed"); null until the first has run. */
 interface Kept {
     /** Every item's face vectors as stored, by `vectorIndex`; null where unreadable. */
-    faces: Map<string, Quantized[] | null>;
+    faces: Map<string, (Quantized | null)[] | null>;
     /** Every item's people, in the order they were gathered. */
     people: Map<string, Person[]>;
     anchors: Map<string, FaceAnchor>;
@@ -366,7 +366,7 @@ const membersKey = (faceIds: readonly string[]): string => [...faceIds].sort().j
 /** An item's people, gathered from its faces; a person gathered as before keeps their id. */
 const gatherItem = (
     faces: readonly AppearanceSourceFace[],
-    stored: readonly Quantized[] | null,
+    stored: readonly (Quantized | null)[] | null,
     before: readonly { id: string; faceIds: string[] }[]
 ): Person[] => {
     const people = faces.flatMap((face) => {
@@ -378,13 +378,24 @@ const gatherItem = (
     if (people.length === 0) return [];
 
     const ids = new Map(before.map((person) => [membersKey(person.faceIds), person.id]));
+    const gather = (from: typeof people, kind: "video" | "image") =>
+        appearancesInItem(
+            from.map(({ face, vector }) => ({ vector, eyes: face.eyes, score: face.score })),
+            kind
+        ).map((person) => ({ ...person, from }));
 
-    return appearancesInItem(
-        people.map(({ face, vector }) => ({ vector, eyes: face.eyes, score: face.score })),
-        people[0].face.kind
-    ).map((person) => {
-        const best = people[person.best].face;
-        const faceIds = person.members.map((index) => people[index].face.id);
+    return [
+        ...gather(
+            people.filter(({ face }) => face.added === 0),
+            people[0].face.kind
+        ),
+        // A face somebody added (§5f "A face the scan missed") is a person by itself: once is
+        // enough, as in a photograph, and the likeness that would gather it with somebody else
+        // here is the one they may just have said is wrong.
+        ...people.flatMap((person) => (person.face.added === 1 ? gather([person], "image") : [])),
+    ].map(({ from, ...person }) => {
+        const best = from[person.best].face;
+        const faceIds = person.members.map((index) => from[index].face.id);
 
         return {
             id: ids.get(membersKey(faceIds)) ?? randomUUID(),
@@ -397,7 +408,7 @@ const gatherItem = (
             stranger:
                 best.eyes >= NEW_PERSON_EYES &&
                 best.score >= NEW_PERSON_SCORE &&
-                person.members.every((index) => people[index].face.confirmed === 0),
+                person.members.every((index) => from[index].face.confirmed === 0),
             ranked: UNRANKED,
             domain: best.domain,
         };
@@ -568,11 +579,35 @@ const pass = async (): Promise<void> => {
         anchorRooms: new Map(),
         written: {
             anchors: new Map(faceRepo.anchorRows().map((row) => [row.tagId, row])),
-            people: new Map(appearanceRepo.writtenAppearances().map((row) => [row.id, row])),
+            people: new Map(appearanceRepo.writtenAppearances(null).map((row) => [row.id, row])),
         },
     };
-    // The people already written, by item: what a first run's people keep their ids from.
-    const writtenByItem = full ? byItem([...state.written.people.values()]) : null;
+    // The people already written, by item: what an item's people keep their ids from. Read again for
+    // the items that changed, since the web writes some rows itself — a face somebody added is a
+    // person at once, and undoing it takes the row away.
+    const writtenByItem = byItem(
+        full
+            ? [...state.written.people.values()]
+            : stale.items.length === 0
+              ? []
+              : appearanceRepo.writtenAppearances(stale.items)
+    );
+
+    if (!full) {
+        for (const mediaId of stale.items) {
+            for (const person of state.people.get(mediaId) ?? []) {
+                state.written.people.delete(person.id);
+            }
+
+            for (const row of writtenByItem.get(mediaId) ?? []) {
+                state.written.people.set(row.id, row);
+            }
+        }
+    }
+
+    const added = byItem(
+        !full && stale.items.length === 0 ? [] : faceRepo.addedFaces(full ? null : stale.items)
+    );
     let since = Date.now();
 
     kept = state;
@@ -592,8 +627,8 @@ const pass = async (): Promise<void> => {
             continue;
         }
 
-        const stored = await readStoredFaces(mediaId);
-        const before = state.people.get(mediaId) ?? writtenByItem?.get(mediaId) ?? [];
+        const stored = await readStoredFaces(mediaId, added.get(mediaId));
+        const before = writtenByItem.get(mediaId) ?? [];
 
         state.faces.set(mediaId, stored);
         state.people.set(mediaId, gatherItem(faces, stored, before));

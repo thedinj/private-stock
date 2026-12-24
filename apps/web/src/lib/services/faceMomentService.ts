@@ -8,6 +8,8 @@ import {
 } from "@private-stock/core";
 import { dataPaths, loadConfig, readTileMoments } from "@private-stock/core/server";
 
+import { faceRepo } from "@private-stock/db";
+
 import type { AuthContext } from "../auth/withAuth";
 import { inFrameSlot } from "./frameSlot";
 import { spriteTileFile } from "./spriteThumb";
@@ -67,7 +69,9 @@ export const faceMoments = async (
     }
 
     const tile = spriteTileFile(mediaId, atMs);
-    const key = `${mediaId}:${atMs}:${tile?.generatedAt ?? ""}`;
+    // Added from this very frame (§5f "A face the scan missed"): its own moment is the one.
+    const exact = faceRepo.addedAtMoment(mediaId, atMs);
+    const key = `${mediaId}:${atMs}:${exact ? "exact" : (tile?.generatedAt ?? "")}`;
     const known = cache.get(key);
 
     if (known) {
@@ -101,7 +105,7 @@ export const faceMoments = async (
                 atMs: moment.atMs,
                 thumbUrl: `data:image/webp;base64,${moment.thumb.toString("base64")}`,
             })),
-            matched: read.matched,
+            matched: exact ? null : read.matched,
         });
     });
 };

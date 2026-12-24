@@ -285,9 +285,9 @@ export const useNameFromSearch = (id: string, index: number) => {
         onSuccess: () => {
             invalidateVocabulary(queryClient);
             void queryClient.invalidateQueries({ queryKey: queryKeys.faceHistory.all() });
-            void queryClient.invalidateQueries({
-                queryKey: queryKeys.faceSearch.matches(id, index),
-            });
+            // The frame's faces too: one the item did not have is on it now (§5f "A face the scan
+            // missed"). The matches are under the search, so both are read again.
+            void queryClient.invalidateQueries({ queryKey: queryKeys.faceSearch.detail(id) });
         },
     });
 };

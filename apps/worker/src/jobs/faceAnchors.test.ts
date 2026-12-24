@@ -7,6 +7,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     EMBED_DIMS,
     FACE_ANCHORS_REL_PATH,
+    addedFaceRelPath,
     decodeFaceAnchors,
     encodeVectorFile,
     faceFileRelPath,
@@ -48,7 +49,13 @@ const state = vi.hoisted(() => ({
     >(),
     confirmed: [] as { tagId: string; mediaId: string; vectorIndex: number }[],
     tagged: [] as { tagId: string; faceId: string; mediaId: string; vectorIndex: number }[],
-    faces: [] as { id: string; mediaId: string; vectorIndex: number; confirmed?: 0 | 1 }[],
+    faces: [] as {
+        id: string;
+        mediaId: string;
+        vectorIndex: number;
+        confirmed?: 0 | 1;
+        added?: 0 | 1;
+    }[],
     /** Each item's room (§21), and each performer's; the cellar where unsaid. */
     itemRooms: new Map<string, string>(),
     tagRooms: new Map<string, string>(),
@@ -117,10 +124,12 @@ vi.mock("@private-stock/db", () => ({
                     kind: "video",
                     scattered: 0,
                     confirmed: face.confirmed ?? 0,
+                    added: face.added ?? 0,
                     domain: state.itemRooms.get(face.mediaId) ?? "cellar",
                 }));
         },
-        writtenAppearances: () => [...state.appearances.values()].map((row) => ({ ...row })),
+        writtenAppearances: (mediaIds: string[] | null) =>
+            only([...state.appearances.values()], "mediaId", mediaIds).map((row) => ({ ...row })),
         writeAppearances: (changes: {
             removed: string[];
             added: (typeof state.appearances extends Map<string, infer R> ? R : never)[];
@@ -143,6 +152,8 @@ vi.mock("@private-stock/db", () => ({
         replacePairs: (pairs: unknown[]) => state.samePersonWrites.push(pairs),
     },
     faceRepo: {
+        addedFaces: (mediaIds: string[] | null) =>
+            only(state.faces, "mediaId", mediaIds).filter((face) => face.added === 1),
         takeStale: () => {
             const stale = state.stale;
             state.stale = { tags: [], items: [] };
@@ -299,6 +310,71 @@ describe("face references", () => {
         );
 
         expect(file.map((a) => a.tagId)).toEqual(["jane"]);
+    });
+
+    /** A face somebody added to an item, its vector in a file of its own. */
+    const addFace = (mediaId: string, vectorIndex: number, who: number): string => {
+        const id = `${mediaId}-added`;
+        const file = path.join(dataDir, addedFaceRelPath(id, "vec"));
+
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(
+            file,
+            encodeVectorFile({
+                model: "face-rec-arcface-r50",
+                stageVersion: 1,
+                dims: EMBED_DIMS,
+                vectors: [{ atMs: 0, square: 0, vector: quantize(faceOf(who, 3)) }],
+                representatives: [],
+            })
+        );
+        state.faces.push({ id, mediaId, vectorIndex, added: 1 });
+
+        return id;
+    };
+
+    it("keeps an added face a person by itself, even beside the same face", async () => {
+        item("film", [1, 1]);
+        const id = addFace("film", 2, 1);
+
+        await runFaceAnchors();
+
+        expect(peopleOf("film").map((person) => person.faceIds)).toEqual([
+            ["film-0", "film-1"],
+            [id],
+        ]);
+    });
+
+    it("takes over the row the web wrote for an added face, and lets go of one undone", async () => {
+        item("film", [1, 1]);
+        await runFaceAnchors();
+
+        const id = addFace("film", 2, 9);
+        state.appearances.set("web", {
+            id: "web",
+            mediaId: "film",
+            faceIds: [id],
+            bestFaceId: id,
+            legible: true,
+            matchTagId: null,
+            score: null,
+            second: null,
+            secondTagId: null,
+            bestFaceScore: null,
+            newPersonId: null,
+        });
+        state.stale = { tags: [], items: ["film"] };
+        await runFaceAnchors();
+
+        expect(peopleOf("film").map((person) => person.id)).toContain("web");
+        expect(peopleOf("film")).toHaveLength(2);
+
+        state.faces = state.faces.filter((face) => face.id !== id);
+        state.appearances.delete("web");
+        state.stale = { tags: [], items: ["film"] };
+        await runFaceAnchors();
+
+        expect(peopleOf("film").map((person) => person.faceIds)).toEqual([["film-0", "film-1"]]);
     });
 
     it("gathers each item's people, and scores each against the references", async () => {

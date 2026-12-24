@@ -1402,6 +1402,19 @@ export function initializeDatabase(db: Database): void {
 
         CREATE INDEX IF NOT EXISTS "idx_Face_appearance" ON "Face" ("appearanceId") WHERE "appearanceId" IS NOT NULL;
 
+        -- A face somebody added from a frame (§5f "A face the scan missed"): the "Face" row's
+        -- picture and vector are its own files (addedfaces/), since no sprite tile shows it and the
+        -- item's faces file is rewritten by the stage. "width" and "height" are the picture's.
+        -- "decisionId" is the "FaceDecision" that added it, whose undo takes the face away. A re-run
+        -- of the stage leaves these faces, and it is gathered with no others: its own person.
+        CREATE TABLE IF NOT EXISTS "AddedFace" (
+            "faceId" TEXT NOT NULL PRIMARY KEY REFERENCES "Face" ("id") ON DELETE CASCADE,
+            "width" INTEGER NOT NULL,
+            "height" INTEGER NOT NULL,
+            "decisionId" TEXT CHECK(length("decisionId") <= 64),
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
         -- One person in one item (§5f "A person in a video"): what Suggestions shows and asks
         -- about. Kept by the faceAnchors job, which gathers again only the items whose faces
         -- changed and rescores only against the references that moved: the item's faces gathered

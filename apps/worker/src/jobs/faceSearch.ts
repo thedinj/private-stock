@@ -1,12 +1,14 @@
-import { readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 
 import {
+    FACE_FRAME_DIR,
     FACE_SEARCH_PERFORMERS,
     FACE_SEARCH_RESULTS,
     SAME_PERSON_IN_ITEM,
     decodeVectorFile,
+    faceFrameRelPath,
     faceUploadRelPath,
     findStage,
     nearestFaces,
@@ -23,8 +25,7 @@ import { resolveSource } from "../media/sourcePath.js";
 import type { JobRow } from "../queue.js";
 import { threadsPerJob } from "../throttle.js";
 import { libraryFaces } from "./faceAnchors.js";
-import { FACE_DETECTOR, FACE_RECOGNISER } from "./faces.js";
-import { unitFace } from "./faceVectorFiles.js";
+import { FACE_DETECTOR, FACE_RECOGNISER, dataFile, unitFace } from "./faceVectorFiles.js";
 
 /**
  * The `faceSearch` job: who is this? (§5f "Who is this?")
@@ -50,6 +51,40 @@ const FRAME_WIDTH = 2560;
  * asking cannot see, which the web process leaves out.
  */
 const KEPT_PER_FACE = Math.round(FACE_SEARCH_RESULTS * 1.5);
+
+/** As wide as the frame is kept for a face added from it: a face on it is still worth a crop. */
+const KEPT_FRAME_WIDTH = 1600;
+
+/**
+ * The frame and its faces' vectors, kept for as long as the search is, so that naming a face the
+ * item does not have can add it (§5f "A face the scan missed"). Returns the kept frame's size.
+ */
+const keepFrame = async (
+    searchId: string,
+    framePath: string,
+    vectorsPath: string
+): Promise<{ width: number; height: number } | null> => {
+    const kept = dataFile(faceFrameRelPath(searchId, "webp"));
+
+    await mkdir(path.dirname(kept), { recursive: true });
+    await extractFrame(framePath, kept, { width: KEPT_FRAME_WIDTH, quality: 85 });
+    await copyFile(vectorsPath, dataFile(faceFrameRelPath(searchId, "vec")));
+
+    const { width, height } = await imageDimensions(kept);
+
+    return width && height ? { width, height } : null;
+};
+
+/** Kept frames whose search has gone: it was a day old, or its item was deleted. */
+const sweepFrames = async (): Promise<void> => {
+    const dir = dataFile(FACE_FRAME_DIR);
+
+    for (const name of await readdir(dir).catch(() => [] as string[])) {
+        if (!faceSearchRepo.exists(path.parse(name).name)) {
+            await rm(path.join(dir, name), { force: true });
+        }
+    }
+};
 
 const round = (score: number): number => Math.round(score * 1000) / 1000;
 
@@ -121,6 +156,9 @@ export const searchFrame = async (
         const vectors = decodeVectorFile(new Uint8Array(await readFile(vectorsPath))).vectors;
         const { faces: library, rooms } = await libraryFaces();
         const own = search.mediaId !== null ? library.get(search.mediaId) : undefined;
+        // An uploaded picture's faces have no item to be added to.
+        const frame =
+            search.mediaId !== null ? await keepFrame(search.id, framePath, vectorsPath) : null;
 
         return (
             result.faces
@@ -149,6 +187,16 @@ export const searchFrame = async (
                             count: KEPT_PER_FACE,
                             exclude: search.mediaId ?? undefined,
                         }).map((match) => ({ ...match, score: round(match.score) })),
+                        ...(frame
+                            ? {
+                                  kept: {
+                                      vectorIndex: face.vectorIndex,
+                                      eyes: face.eyes,
+                                      score: face.score,
+                                      ...frame,
+                                  },
+                              }
+                            : {}),
                     };
                 })
                 // Left to right, so the numbers on the frame read in order.
@@ -266,6 +314,7 @@ export const runFaceSearch = async (job: JobRow, signal: AbortSignal): Promise<v
     }
 
     faceSearchRepo.resumeInterrupted(job.mediaId);
+    await sweepFrames();
 
     const source = resolveSource(job.fileId);
     // A photograph's searches are of the whole picture; the moment stored for them means nothing.
