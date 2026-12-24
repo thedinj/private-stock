@@ -84,5 +84,6 @@ export * from "./schemas/clearOut.js";
 export * from "./schemas/unreadable.js";
 export * from "./schemas/faces.js";
 export * from "./libraryDomains.js";
+export * from "./mysteryPerformer.js";
 export * from "./tagLink.js";
 export * from "./webSearch.js";

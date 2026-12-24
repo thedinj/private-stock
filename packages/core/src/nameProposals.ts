@@ -226,6 +226,8 @@ export interface ProposalTag {
     tagId: string;
     name: string;
     kind: string;
+    /** Known only by a label (§6 "Mystery performers"). */
+    unnamed?: boolean;
 }
 
 /** One name proposed from handles, with what was read and where. */
@@ -426,12 +428,19 @@ export const groupHandles = (
         });
         const coTags = countBy(
             mediaIds.flatMap((mediaId) =>
-                tagsOn(mediaId).map((tag) => JSON.stringify([tag.tagId, tag.name, tag.kind]))
+                tagsOn(mediaId).map((tag) =>
+                    JSON.stringify([tag.tagId, tag.name, tag.kind, tag.unnamed === true])
+                )
             )
         ).map(([json, itemCount]) => {
-            const [tagId, name, kind] = JSON.parse(json) as [string, string, string];
+            const [tagId, name, kind, unnamed] = JSON.parse(json) as [
+                string,
+                string,
+                string,
+                boolean,
+            ];
 
-            return { tagId, name, kind, itemCount };
+            return { tagId, name, kind, itemCount, ...(unnamed ? { unnamed } : {}) };
         });
         const carried = coTags[0]?.itemCount === mediaIds.length ? coTags[0] : undefined;
         const misreadOfCarried =
@@ -494,10 +503,14 @@ export const likelyTag = (
 /**
  * Whether adding a proposal would tag nothing: every item it is read on carries the performer or
  * source it would go to already. Adding it then gives that tag an alias and no items, which is
- * worth something only for items not read yet, so it waits apart from the ones that tag.
+ * worth something only for items not read yet, so it waits apart from the ones that tag. A mystery
+ * performer's never does: the handle is the name they are missing.
  */
-export const alreadyTagged = (proposal: Pick<HandleProposal, "coTags" | "itemCount">): boolean =>
-    likelyTag(proposal)?.itemCount === proposal.itemCount;
+export const alreadyTagged = (proposal: Pick<HandleProposal, "coTags" | "itemCount">): boolean => {
+    const likely = likelyTag(proposal);
+
+    return likely?.itemCount === proposal.itemCount && !likely.unnamed;
+};
 
 /** The reading with the misread handle replaced by the handle, for correcting it on accept. */
 export const correctHandle = (text: string, misread: string, handle: string): string => {

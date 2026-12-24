@@ -57,7 +57,8 @@ export const tagsOnFindings = (
 
     const rows = db
         .prepare(
-            `SELECT DISTINCT t."mediaId", g."id" AS "tagId", g."name", g."kind"
+            `SELECT DISTINCT t."mediaId", g."id" AS "tagId", g."name", g."kind",
+                    g."unnamed" IS NOT NULL AS "unnamed"
                FROM "MediaText" t
                JOIN "Media" m ON m."id" = t."mediaId"
                JOIN "MediaTag" mt ON mt."mediaId" = t."mediaId" AND mt."userId" IS NULL
@@ -69,10 +70,12 @@ export const tagsOnFindings = (
                 AND g."ownerId" IS NULL AND g."kind" IN ('performer', 'source')
                 AND g."domain" = ?`
         )
-        .all(...rootIds, domain) as Array<ProposalTag & { mediaId: string }>;
+        .all(...rootIds, domain) as Array<
+        Omit<ProposalTag, "unnamed"> & { mediaId: string; unnamed: 0 | 1 }
+    >;
 
-    for (const { mediaId, ...tag } of rows) {
-        byItem.set(mediaId, [...(byItem.get(mediaId) ?? []), tag]);
+    for (const { mediaId, unnamed, ...tag } of rows) {
+        byItem.set(mediaId, [...(byItem.get(mediaId) ?? []), { ...tag, unnamed: unnamed === 1 }]);
     }
 
     return byItem;
@@ -106,12 +109,14 @@ export interface DecisionRow {
     coinedTag: 1 | null;
     addedAliases: string | null;
     renamedFrom: string | null;
+    /** The rename named a mystery performer (§6): its undo makes them one again. */
+    namedMystery: 1 | null;
     decidedAt: string;
 }
 
 const DECISION_COLUMNS = `p."id", p."nameKey", p."state", p."note", p."itemCount", p."tagId",
     g."name" AS "tagName", g."kind" AS "tagKind", p."batchId", p."coinedTag", p."addedAliases",
-    p."renamedFrom", p."decidedAt"`;
+    p."renamedFrom", p."namedMystery", p."decidedAt"`;
 
 /** Every decision in the room, newest first. Tens to hundreds: a person made each one. */
 export const listDecisions = (domain: DomainKind): DecisionRow[] =>
@@ -145,6 +150,7 @@ export interface DecisionInput {
     coinedTag?: boolean;
     addedAliases?: string[];
     renamedFrom?: string | null;
+    namedMystery?: boolean;
 }
 
 /** Records a decision, replacing whatever was decided about the name before. */
@@ -152,13 +158,15 @@ export const record = (input: DecisionInput): void => {
     db.prepare(
         `INSERT INTO "NameProposal"
              ("id", "domain", "nameKey", "state", "note", "itemCount", "tagId", "batchId",
-              "coinedTag", "addedAliases", "renamedFrom", "decidedByUserId", "decidedAt")
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+              "coinedTag", "addedAliases", "renamedFrom", "namedMystery",
+              "decidedByUserId", "decidedAt")
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
          ON CONFLICT ("domain", "nameKey") DO UPDATE SET
              "state" = excluded."state", "note" = excluded."note",
              "itemCount" = excluded."itemCount", "tagId" = excluded."tagId",
              "batchId" = excluded."batchId", "coinedTag" = excluded."coinedTag",
              "addedAliases" = excluded."addedAliases", "renamedFrom" = excluded."renamedFrom",
+             "namedMystery" = excluded."namedMystery",
              "decidedByUserId" = excluded."decidedByUserId", "decidedAt" = CURRENT_TIMESTAMP`
     ).run(
         randomUUID(),
@@ -174,6 +182,7 @@ export const record = (input: DecisionInput): void => {
             ? JSON.stringify(input.addedAliases)
             : null,
         input.renamedFrom ?? null,
+        input.namedMystery ? 1 : null,
         input.userId
     );
 };

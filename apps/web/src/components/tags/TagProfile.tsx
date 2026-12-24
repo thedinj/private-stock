@@ -26,6 +26,7 @@ import { useTagSeed } from "@/lib/useTagSeed";
 import { CompanionsSection } from "./CompanionsSection";
 import { DescribedTagsSection } from "./DescribedTagsSection";
 import { TagClipsShelf } from "./TagClipsShelf";
+import { NameThemDialog } from "./TagDialogs";
 import { TagEditPanel } from "./TagEditPanel";
 import { TagKeywordEditor } from "./TagKeywordEditor";
 import { TagLedger } from "./TagLedger";
@@ -72,11 +73,14 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const [editing, setEditing] = useState(false);
     const [choosingPicture, setChoosingPicture] = useState(false);
     const [searching, setSearching] = useState(false);
+    const [naming, setNaming] = useState(false);
     const [addingKeywords, setAddingKeywords] = useState(false);
     const hasEngines = useWebSearchAvailable(data?.tag.kind);
     const hasLinks = (data?.tag.links?.length ?? 0) > 0;
     /** An administrator keeps the way in when there are no engines: it leads to adding one. */
-    const searchable = data !== undefined && (hasEngines || hasLinks || hasScope("admin"));
+    const searchable =
+        data !== undefined &&
+        (hasLinks || (!data.tag.unnamed && (hasEngines || hasScope("admin"))));
     const [done, setDone] = useState<string | null>(null);
     const playFromTop = usePlayFromTop();
     /** The scss's phone: the actions are equal buttons, each its glyph over its name. */
@@ -245,7 +249,12 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                                 </Text>
                             )}
                             <Group gap="sm" wrap="nowrap" align="center">
-                                <h1 className={classes.title}>{tag.name}</h1>
+                                <h1
+                                    className={classes.title}
+                                    data-unnamed={tag.unnamed || undefined}
+                                >
+                                    {tag.name}
+                                </h1>
                                 <FavoriteToggle
                                     favorite={heart.favorite}
                                     onToggle={toggle}
@@ -282,6 +291,11 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             empty={total === 0}
                         />
                     )}
+                    {tag.unnamed && hasScope("admin") && (
+                        <Button color="brass" onClick={() => setNaming(true)}>
+                            Name them
+                        </Button>
+                    )}
                     <KeyTip label="Picture, name, aliases and links" keys={["e"]}>
                         <Button
                             variant="default"
@@ -294,15 +308,21 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                     {/* Finding more of this tag is its own page: what it asks reads faces across
                         the library, and browsing must never wait on it (§6 "Tags", §5f "Starting
                         from the performer"). */}
-                    <Button
-                        component={Link}
-                        href={organises ? `/tags/${tag.id}/organise` : untaggedMentionsHref(tag.id)}
-                        prefetch={false}
-                        variant="default"
-                        leftSection={<ListGlyph size={16} />}
-                    >
-                        {organises ? "Organise" : touch ? "Untagged" : "Find untagged"}
-                    </Button>
+                    {(organises || !tag.unnamed) && (
+                        <Button
+                            component={Link}
+                            href={
+                                organises
+                                    ? `/tags/${tag.id}/organise`
+                                    : untaggedMentionsHref(tag.id)
+                            }
+                            prefetch={false}
+                            variant="default"
+                            leftSection={<ListGlyph size={16} />}
+                        >
+                            {organises ? "Organise" : touch ? "Untagged" : "Find untagged"}
+                        </Button>
+                    )}
                     {searchable &&
                         (touch ? (
                             <Button
@@ -367,6 +387,16 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 photos={data.imageCount > 0}
                 videos={data.videoCount > 0}
             />
+
+            {tag.unnamed && (
+                <NameThemDialog
+                    tag={{ ...tag, mediaCount: total }}
+                    opened={naming}
+                    onClose={() => setNaming(false)}
+                    onDone={setDone}
+                    onMerged={(id) => router.replace(`/tags/${encodeURIComponent(id)}`)}
+                />
+            )}
 
             <TagEditPanel
                 opened={editing}

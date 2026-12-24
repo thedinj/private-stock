@@ -74,7 +74,11 @@ export const TagTile: React.FC<TagTileProps> = ({ row, sort, scope, curator, see
 
                 <Box className={classes.caption}>
                     <Box className={classes.nameLine}>
-                        <Link href={profileHref} className={classes.name}>
+                        <Link
+                            href={profileHref}
+                            className={classes.name}
+                            data-unnamed={tag.unnamed || undefined}
+                        >
                             {tag.name}
                         </Link>
                         <Box component="span" className={classes.heart}>

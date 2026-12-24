@@ -153,6 +153,11 @@
     &[data-lit] {
         color: var(--mantine-color-brass-4);
     }
+
+    // A label, not a name (§6 "Mystery performers").
+    &[data-unnamed] {
+        font-style: italic;
+    }
 }
 
 .markCell {

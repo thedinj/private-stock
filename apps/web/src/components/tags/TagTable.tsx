@@ -184,7 +184,12 @@ const TableRow: React.FC<{
                 </Link>
             </Table.Td>
             <Table.Td className={classes.nameCell}>
-                <Link href={profileHref} className={classes.name} data-lit={lit("name")}>
+                <Link
+                    href={profileHref}
+                    className={classes.name}
+                    data-lit={lit("name")}
+                    data-unnamed={tag.unnamed || undefined}
+                >
                     {tag.name}
                 </Link>
                 {(tag.aliases?.length ?? 0) > 0 && (

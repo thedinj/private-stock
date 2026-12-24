@@ -9,6 +9,7 @@ import {
     tagBrowseRatingSchema,
     tagBrowseSharpnessSchema,
     tagBrowseSizeSchema,
+    tagBrowseYesNoSchema,
 } from "@private-stock/core";
 
 import { SectionHeading } from "@/components/library/SectionHeading";
@@ -17,6 +18,7 @@ import { TriChip } from "@/components/library/TriChip";
 import { markChipState, nextMark } from "@/lib/markChip";
 import {
     activeTagFilters,
+    NAMED_LABELS,
     NO_TAG_FILTERS,
     PICTURE_LABELS,
     RATING_LABELS,
@@ -151,6 +153,23 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                     }
                     touch={touch}
                 />
+            )}
+
+            {/* Those only their faces group (§6 "Mystery performers"): with the most videos first,
+                the ones most worth finding a name for. */}
+            {kind === "performer" && (
+                <Stack gap="xs">
+                    <SectionHeading label="Their name" count={view.named === "any" ? 0 : 1} />
+                    <Answers
+                        answers={labelled(tagBrowseYesNoSchema.options, NAMED_LABELS)}
+                        chosen={view.named === "any" ? [] : [view.named]}
+                        onToggle={(value) =>
+                            onChange({ named: view.named === value ? "any" : value })
+                        }
+                        count={count("named")}
+                        touch={touch}
+                    />
+                </Stack>
             )}
 
             <Stack gap="xs">

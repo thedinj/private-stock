@@ -2,10 +2,12 @@ import {
     ConflictError,
     NAME_PROPOSAL_PAGE_LIMIT,
     NotFoundError,
+    ValidationError,
     correctHandle,
     groupHandles,
     alreadyTagged,
     handleKnown,
+    isMysteryLabel,
     likelyTag,
     normalizeName,
     normalizeText,
@@ -90,7 +92,12 @@ const toRow = (
         variants: proposal?.variants ?? [],
         misreadings: proposal?.misreadings ?? [],
         coTags: proposal?.coTags.slice(0, 3) ?? [],
-        likely: likely && { tagId: likely.tagId, name: likely.name, kind: likely.kind },
+        likely: likely && {
+            tagId: likely.tagId,
+            name: likely.name,
+            kind: likely.kind,
+            unnamed: likely.unnamed,
+        },
         near: proposal?.near ?? [],
         sample: proposal ? sampleOf(proposal.textNorms[0]) : null,
         decision: decision
@@ -246,6 +253,15 @@ export const addProposal = (input: NameProposalAddInput, auth: AuthContext): Nam
         throw new ConflictError(tagRepo.nameTakenMessage(clash, input.name));
     }
 
+    // A handle on a mystery performer's items is the name they are missing (§6).
+    const namesMystery = existing?.unnamed === 1;
+
+    if (namesMystery && (sameName(input.name, existing.name) || isMysteryLabel(input.name))) {
+        throw new ValidationError(
+            `${existing.name} has no name yet: give them one from the handle.`
+        );
+    }
+
     const aliases = input.aliases.filter((alias) => !sameName(alias, input.name));
     const misread = proposal.misreadings.filter((row) => input.misreadings.includes(row.text));
 
@@ -260,11 +276,18 @@ export const addProposal = (input: NameProposalAddInput, auth: AuthContext): Nam
             const renamed = !sameName(input.name, existing.name);
 
             if (renamed) {
-                tagRepo.updateTag(existing.id, { name: input.name });
+                tagRepo.updateTag(existing.id, {
+                    name: input.name,
+                    unnamed: namesMystery ? false : undefined,
+                });
                 renamedFrom = existing.name;
             }
 
-            const wanted = [...had, ...aliases, ...(renamed ? [existing.name] : [])];
+            const wanted = [
+                ...had,
+                ...aliases,
+                ...(renamed && !namesMystery ? [existing.name] : []),
+            ];
 
             tagRepo.setAliases(existing.id, wanted, auth.userId);
             tagId = existing.id;
@@ -352,6 +375,7 @@ export const addProposal = (input: NameProposalAddInput, auth: AuthContext): Nam
             coinedTag: !existing,
             addedAliases: added,
             renamedFrom,
+            namedMystery: namesMystery,
         });
         searchRepo.requestReindex([
             ...new Set([...mediaIds, ...touched, ...tagRepo.mediaIdsWithTag(tagId)]),
@@ -414,7 +438,10 @@ export const undoProposal = (input: NameProposalKeyInput, auth: AuthContext): vo
                 const back = from !== null && (!holder || holder.tag.id === tag.id);
 
                 if (back) {
-                    tagRepo.updateTag(tag.id, { name: from });
+                    tagRepo.updateTag(tag.id, {
+                        name: from,
+                        unnamed: decision.namedMystery === 1 ? true : undefined,
+                    });
                 }
 
                 const had = tagRepo.aliasesByTag([tag.id]).get(tag.id) ?? [];

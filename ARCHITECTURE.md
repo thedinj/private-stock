@@ -3047,6 +3047,8 @@ on two items. New people asks only of strangers seen often enough to be somebody
   ("Later" until 2026-11-11) sets them aside (`skippedAt`) — every item of theirs as opened, not
   only those ticked, since the rest would be gathered and asked about again (until 2026-12-03 it
   was only the eight shown). Each is one decision in History. The two are under ⋯ on the bar.
+  **Group without a name** (2026-12-24), above the name box, tags and confirms as naming does, under
+  a label (§6 "Mystery performers").
 - **Set aside is a place** (2026-12-03): New people's other view lists who "Not naming them" was
   said of and nobody has named since, a press at a time, those on the most items first as New
   people's own are (until 2026-12-04 the latest press first, which hid who was worth another look),
@@ -4483,6 +4485,37 @@ marked "acquire more". A keyword's page lists the performers and sources it is o
 its items. Suggestions follow the place: a performer's box offers what other performers carry first.
 
 Turned down: notes, dates and done states on an assignment, and keywords on keywords.
+
+### Mystery performers
+
+Designed and built 2026-12-24. Faces can group somebody's items long before anybody knows their name,
+and perhaps nobody ever will. Naming them something made up tagged the items, but the made-up name
+was then a name: "Unknown 14" is a strong full name to "Tagging from a name, by itself" (§5d).
+
+So a library performer can be **unnamed** (`Tag.unnamed`): their name is only a label. **Group without
+a name**, in New people (§5f), coins one as it would a named one -- items tagged, faces confirmed, one
+decision to undo -- under the room's next label: "Mystery Performer 14", "Mystery Person 14" in the
+Parlour, "Mystery Player 14" in the Game Room.
+
+- **Everything about the person works**: face suggestions and tagging by face, their page, picture,
+  ratings, favourites, keywords and Same person?. The header's search and the tag boxes find the label.
+- **Nothing matches the label as text.** It is left out of the three vocabularies names are read from
+  (`mentionRepo.vocabulary`, `ocrTagMatchRepo.matchVocabulary`, `tagRepo.publicNameVocabulary`), so no
+  Find untagged, no tagging by name, no OCR match; it is not written into the search document; and the
+  web searches do not offer it. Its aliases, if it had any, wait with it.
+- **Numbers are never given twice**, so a number always means one person: a counter per room, the
+  `performers.mysteryNumbers` setting, rather than the highest one still there. It records no one.
+- **A label can be changed** and they stay unnamed. **Name them** replaces it, keeps no alias of it, and
+  starts the matching. One of the app's own labels is refused as a name. "This isn't their real name", in
+  Edit, marks a performer who was given a placeholder before this existed.
+- **A name always outlives a label.** A merge keeps the real name whichever way it is made. A handle in New
+  names (§5d) whose items carry a mystery performer offers to name them, and waits in Waiting even when
+  every item is tagged already, since the name is what is missing. Undoing it makes them a mystery again
+  (`NameProposal.namedMystery`).
+- **They are listed with everybody else**, in italics, with a Named / Unnamed filter: with the most videos
+  first, that is who is most worth finding.
+
+Turned down: hiding them unless asked for, and labels that could pass for a real name.
 
 ## 7. Scanning and change detection
 

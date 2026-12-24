@@ -4,6 +4,8 @@ import {
     allowsPrivate,
     ConflictError,
     isTypoOf,
+    mysteryLabel,
+    SETTING_KEYS,
     type MarkFilter,
     mediaKinds,
     normalizeName,
@@ -28,6 +30,7 @@ import {
 import { db } from "../db.js";
 import { tagNameMatchSql } from "../tagNameMatch.js";
 import { notHiddenSql } from "./hiddenSql.js";
+import * as settingRepo from "./settingRepo.js";
 import { type TagFoundBy, foundInTextSql } from "./itemFacts.js";
 import { carryKeywords, dropForKind } from "./tagKeywordRepo.js";
 import { carryLinks } from "./tagLinkRepo.js";
@@ -59,6 +62,8 @@ export interface TagRow {
      * `DomainKind`, and never changed.
      */
     domain: DomainKind;
+    /** 1 for a performer nobody can name yet: `name` is only a label (§6 "Mystery performers"). */
+    unnamed: 1 | null;
 }
 
 export interface TagWithCountRow extends TagRow {
@@ -173,9 +178,11 @@ export interface MediaTagRow {
     addedBy: string | null;
     /** 1 when this is one of the viewer's own tags; null when it is the library's. */
     private: 1 | null;
+    /** 1 when its name is only a label (§6 "Mystery performers"). */
+    unnamed: 1 | null;
 }
 
-const SELECT_COLUMNS = `"id", "kind", "name", "nameNorm", "colorKey", "description", "ownerId", "createdById", "domain"`;
+const SELECT_COLUMNS = `"id", "kind", "name", "nameNorm", "colorKey", "description", "ownerId", "createdById", "domain", "unnamed"`;
 
 /**
  * The vocabulary this viewer can see: the library's, plus their own.
@@ -238,7 +245,7 @@ export const resolveName = (
     const aliased = db
         .prepare(
             `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."createdById", t."domain"
+                    t."ownerId", t."createdById", t."domain", t."unnamed"
                FROM "TagAlias" a
                JOIN "Tag" t ON t."id" = a."tagId"
               WHERE a."nameNorm" = ? AND t."domain" = ? AND t."kind" = ? AND t."ownerId" IS ?
@@ -444,6 +451,39 @@ export const ensureTag = (
     return row.id;
 };
 
+/**
+ * Coins a performer nobody can name yet, under the room's next label (§6 "Mystery performers").
+ *
+ * The number comes from a counter, not from the tags: one named, merged or deleted since must not
+ * hand its number to somebody else. A label somebody typed for themselves is stepped over.
+ */
+export const coinMysteryPerformer = (domain: DomainKind, createdById: string): string =>
+    db.transaction((): string => {
+        const last = settingRepo.get<Partial<Record<DomainKind, number>>>(
+            SETTING_KEYS.mysteryNumbers,
+            {}
+        );
+        let number = (last[domain] ?? 0) + 1;
+
+        while (resolveName(domain, "performer", mysteryLabel(domain, number), null)) {
+            number += 1;
+        }
+
+        settingRepo.set(SETTING_KEYS.mysteryNumbers, { ...last, [domain]: number });
+
+        const tagId = ensureTag(
+            domain,
+            "performer",
+            mysteryLabel(domain, number),
+            null,
+            createdById
+        );
+
+        updateTag(tagId, { unnamed: true });
+
+        return tagId;
+    })();
+
 export const updateTag = (
     tagId: string,
     changes: {
@@ -455,6 +495,8 @@ export const updateTag = (
         kind?: string;
         colorKey?: string | null;
         description?: string | null;
+        /** Whether the name is only a label (§6 "Mystery performers"). Performers only. */
+        unnamed?: boolean;
     }
 ): void => {
     const sets: string[] = [];
@@ -501,6 +543,14 @@ export const updateTag = (
         params.push(changes.description);
     }
 
+    // Only a performer can be unnamed, so a move to another facet clears the mark.
+    if (changes.kind !== undefined && changes.kind !== "performer") {
+        sets.push(`"unnamed" = NULL`);
+    } else if (changes.unnamed !== undefined) {
+        sets.push(`"unnamed" = ?`);
+        params.push(changes.unnamed ? 1 : null);
+    }
+
     if (sets.length === 0) {
         return;
     }
@@ -524,10 +574,10 @@ export const updateTag = (
 export const publicNameVocabulary = (domain: string): Map<string, string> => {
     const rows = db
         .prepare(
-            `SELECT "nameNorm" FROM "Tag" WHERE "ownerId" IS NULL AND "domain" = :domain
+            `SELECT "nameNorm" FROM "Tag" WHERE "ownerId" IS NULL AND "domain" = :domain AND "unnamed" IS NULL
              UNION
              SELECT a."nameNorm" FROM "TagAlias" a JOIN "Tag" t ON t."id" = a."tagId"
-              WHERE t."ownerId" IS NULL AND t."domain" = :domain`
+              WHERE t."ownerId" IS NULL AND t."domain" = :domain AND t."unnamed" IS NULL`
         )
         .pluck()
         .all({ domain }) as string[];
@@ -804,6 +854,13 @@ export const mergeTags = (
 
         assertOneRoom(sourceTagId, targetTagId);
 
+        // A label is never kept beside a name (§6 "Mystery performers"): folded into somebody it
+        // goes, and somebody folded into one gives them their name.
+        const source = findById(sourceTagId);
+        const target = findById(targetTagId);
+        const names = target?.unnamed && source && !source.unnamed ? source.name : null;
+        const keepAlias = options.keepAlias && !source?.unnamed && names === null;
+
         const moved = db
             .prepare(`UPDATE OR IGNORE "MediaTag" SET "tagId" = ? WHERE "tagId" = ?`)
             .run(targetTagId, sourceTagId).changes;
@@ -822,7 +879,7 @@ export const mergeTags = (
             sourceTagId
         );
 
-        if (options.keepAlias) {
+        if (keepAlias) {
             db.prepare(
                 `INSERT INTO "TagAlias" ("id", "tagId", "name", "nameNorm", "createdById")
                  SELECT ?, ?, "name", "nameNorm", ? FROM "Tag" WHERE "id" = ?`
@@ -836,6 +893,11 @@ export const mergeTags = (
         carryFaceDecisions(sourceTagId, targetTagId);
 
         db.prepare(`DELETE FROM "Tag" WHERE "id" = ?`).run(sourceTagId);
+
+        // After the delete, which frees the name.
+        if (names !== null) {
+            updateTag(targetTagId, { name: names, unnamed: false });
+        }
 
         return moved;
     })();
@@ -920,7 +982,7 @@ export const listByKind = (
     db
         .prepare(
             `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."createdById", u."displayName" AS "createdBy",
+                    t."ownerId", t."createdById", t."unnamed", u."displayName" AS "createdBy",
                     count(m."id") AS "mediaCount", ${ALIASES_COLUMN}
                FROM "Tag" t
                LEFT JOIN "MediaTag" mt ON mt."tagId" = t."id"
@@ -963,7 +1025,7 @@ export const searchByKind = (
     const rows = db
         .prepare(
             `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."createdById", u."displayName" AS "createdBy",
+                    t."ownerId", t."createdById", t."unnamed", u."displayName" AS "createdBy",
                     count(m."id") AS "mediaCount", ${ALIASES_COLUMN}
                FROM "Tag" t
                LEFT JOIN "MediaTag" mt ON mt."tagId" = t."id"
@@ -1248,7 +1310,7 @@ export const listVocabulary = (
     const rows = db
         .prepare(
             `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."createdById", u."displayName" AS "createdBy",
+                    t."ownerId", t."createdById", t."unnamed", u."displayName" AS "createdBy",
                     count(m."id") AS "mediaCount", ${ALIASES_COLUMN}
                FROM "Tag" t
                LEFT JOIN "MediaTag" mt ON mt."tagId" = t."id"
@@ -1327,6 +1389,8 @@ export interface BrowseOptions {
     videos?: TagBrowseYesNo;
     photos?: TagBrowseYesNo;
     clips?: TagBrowseYesNo;
+    /** Whether they have a name (§6 "Mystery performers"). */
+    named?: TagBrowseYesNo;
     /** By how many videos carry it, and by the viewer's average rating: any of those named. */
     size?: TagBrowseSize[];
     rating?: TagBrowseRating[];
@@ -1392,6 +1456,7 @@ const BROWSE_CONDITIONS = {
     videos: { yes: `${VIDEOS} > 0`, no: `${VIDEOS} = 0` },
     photos: { yes: `${PHOTOS} > 0`, no: `${PHOTOS} = 0` },
     clips: { yes: `${CLIPS} > 0`, no: `${CLIPS} = 0` },
+    named: { yes: `t."unnamed" IS NULL`, no: `t."unnamed" IS NOT NULL` },
     size: {
         one: `${VIDEOS} = 1`,
         few: `${VIDEOS} BETWEEN 2 AND 9`,
@@ -1429,6 +1494,7 @@ const browseConditions = (options: BrowseFilterOptions): Map<BrowseQuestion, str
         videos: options.videos ? [options.videos] : [],
         photos: options.photos ? [options.photos] : [],
         clips: options.clips ? [options.clips] : [],
+        named: options.named ? [options.named] : [],
         size: options.size ?? [],
         rating: options.rating ?? [],
         picture: options.picture ? [options.picture] : [],
@@ -1685,7 +1751,7 @@ export const browseTags = (
         .prepare(
             `${counted}
              SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."domain", ut."favorite",
+                    t."ownerId", t."domain", t."unnamed", ut."favorite",
                     ${VIDEOS} AS "videoCount",
                     ${PHOTOS} AS "imageCount",
                     ${CLIPS} AS "clipCount",
@@ -2435,7 +2501,8 @@ export const listForMedia = (mediaId: string, userId: string | null): MediaTagRo
                     min(u."displayName") AS "addedBy",
                     -- A property of the tag, not of this assignment of it: the two systems
                     -- are separate, so a tag cannot be carried both ways at once (§6).
-                    CASE WHEN t."ownerId" IS NOT NULL THEN 1 END AS "private"
+                    CASE WHEN t."ownerId" IS NOT NULL THEN 1 END AS "private",
+                    t."unnamed"
                FROM "MediaTag" mt
                JOIN "Tag" t ON t."id" = mt."tagId"
                LEFT JOIN "User" u ON u."id" = mt."createdById"

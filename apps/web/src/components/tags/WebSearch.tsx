@@ -46,7 +46,7 @@ import { today } from "@/lib/useTagSeed";
  * with nothing to hang from, and `WebSearchDialog` is that sheet for a tag known only by its id.
  */
 
-type Subject = Pick<Tag, "name" | "kind" | "aliases" | "links">;
+type Subject = Pick<Tag, "name" | "kind" | "aliases" | "links" | "unnamed">;
 
 /** What the panel is called, and what opens it: a tag with links has more here than searches. */
 export const webSearchTitle = (subject?: Pick<Tag, "links">): string =>
@@ -102,7 +102,8 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
     const own = tagLinksShown(subject.links ?? []);
     const names = [subject.name, ...(subject.aliases ?? [])];
     const several = names.length > 1;
-    const engines = forKind(data, subject.kind);
+    // Nobody finds a mystery performer by their label (§6): only their own links.
+    const engines = subject.unnamed ? [] : forKind(data, subject.kind);
     const asked = choice === ANY ? names : [names[Number(choice)] ?? subject.name];
     const links = engines.flatMap((engine, index) => {
         const url = webSearchUrl(engine, asked);

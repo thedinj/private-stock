@@ -53,10 +53,15 @@ export interface ItemTagChip {
     tagId?: string;
     source?: MediaTag["source"];
     pending: boolean;
+    /** Its name is only a label, not one to look up (§6 "Mystery performers"). */
+    unnamed?: boolean;
 }
 
 /** What a chip needs from a saved tag, on an item or on a clip. */
-type SavedTag = Pick<MediaTag, "name" | "tagId"> & { source?: MediaTag["source"] };
+type SavedTag = Pick<MediaTag, "name" | "tagId"> & {
+    source?: MediaTag["source"];
+    unnamed?: boolean;
+};
 
 /** The saved tags with the edits still in flight applied over them, in the order they were made. */
 const applyEdits = (saved: SavedTag[], edits: PendingEdit[]): ItemTagChip[] =>
@@ -71,6 +76,7 @@ const applyEdits = (saved: SavedTag[], edits: PendingEdit[]): ItemTagChip[] =>
             name: tag.name,
             tagId: tag.tagId,
             source: tag.source,
+            unnamed: tag.unnamed,
             pending: false,
         }))
     );

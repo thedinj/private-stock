@@ -246,6 +246,12 @@ describe("alreadyTagged", () => {
         expect(alreadyTagged({ itemCount: 7, coTags: [{ ...tag, itemCount: 6 }] })).toBe(false);
         expect(alreadyTagged({ itemCount: 7, coTags: [] })).toBe(false);
     });
+
+    it("is never one that would name a mystery performer", () => {
+        const mystery = { ...tag, unnamed: true, itemCount: 7 };
+
+        expect(alreadyTagged({ itemCount: 7, coTags: [mystery] })).toBe(false);
+    });
 });
 
 describe("itemsReadingHandle", () => {

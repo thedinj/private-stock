@@ -9,6 +9,7 @@ import {
     Modal,
     Select,
     Stack,
+    Switch,
     TagsInput,
     Text,
     TextInput,
@@ -16,11 +17,13 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 
 import {
+    isMysteryLabel,
     TAG_LINKS_MAX,
     tagKinds,
     tagLinkSchema,
     tagLinksShown,
     describedKinds,
+    normalizeName,
     type Tag,
     type TagScope,
 } from "@private-stock/core";
@@ -31,6 +34,7 @@ import {
     useDeleteTag,
     useMergeTags,
     useSetTagScope,
+    useTagSearch,
     useUpdateTag,
     useVocabulary,
 } from "@/lib/api/tags";
@@ -120,6 +124,10 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
      * that still resolves is the opposite of what was wanted (§5b "Aliases").
      */
     const [keepOldName, setKeepOldName] = useState(false);
+    /** Whether the name is only a label: a library performer's question (§6 "Mystery performers"). */
+    const [unnamed, setUnnamed] = useState(tag.unnamed === true);
+    const labelled = scope === "public" && kind === "performer" && unnamed;
+    const needsName = tag.unnamed === true && !labelled && isMysteryLabel(name);
     const count = tag.mediaCount ?? 0;
     const renamed = name.trim() !== tag.name;
 
@@ -140,17 +148,27 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
             </Text>
 
             <TextInput
-                label="Name"
+                label={labelled ? "Label" : "Name"}
                 value={name}
                 maxLength={200}
+                error={needsName && "Type their real name"}
                 data-autofocus={focusName || undefined}
                 onChange={(event) => setName(event.currentTarget.value)}
             />
 
+            {scope === "public" && kind === "performer" && (
+                <Switch
+                    label="This isn’t their real name"
+                    description="They are grouped by face, and nothing is matched against the label."
+                    checked={unnamed}
+                    onChange={(event) => setUnnamed(event.currentTarget.checked)}
+                />
+            )}
+
             {/* Only when there is an old name to keep. Renaming onto one of the aliases
                 below with this ticked swaps the two -- the married name becomes the
                 name, and the maiden name still finds the tag. */}
-            {renamed && (
+            {renamed && !tag.unnamed && (
                 <Checkbox
                     label={`Keep "${tag.name}" as an alias`}
                     checked={keepOldName}
@@ -158,15 +176,18 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 />
             )}
 
-            <TagsInput
-                label="Also known as"
-                description={`Typing any of these, anywhere, uses ${name.trim() || tag.name}. Searches find it by them too.`}
-                placeholder="Add a name and press Enter"
-                value={aliases}
-                onChange={setAliases}
-                maxTags={50}
-                clearable
-            />
+            {/* Another name is a name: somebody with one is not a mystery. */}
+            {!labelled && (
+                <TagsInput
+                    label="Also known as"
+                    description={`Typing any of these, anywhere, uses ${name.trim() || tag.name}. Searches find it by them too.`}
+                    placeholder="Add a name and press Enter"
+                    value={aliases}
+                    onChange={setAliases}
+                    maxTags={50}
+                    clearable
+                />
+            )}
 
             <TagsInput
                 label="Links"
@@ -209,7 +230,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 </Button>
                 <Button
                     loading={rename.isPending}
-                    disabled={!name.trim() || badLink !== undefined}
+                    disabled={!name.trim() || needsName || badLink !== undefined}
                     onClick={() =>
                         rename.mutate({
                             id: tag.id,
@@ -217,7 +238,9 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                             kind,
                             aliases,
                             links,
-                            keepOldNameAsAlias: renamed && keepOldName,
+                            keepOldNameAsAlias: renamed && keepOldName && !tag.unnamed,
+                            // Only when it changed: anything else leaves the mark alone.
+                            unnamed: labelled === (tag.unnamed === true) ? undefined : labelled,
                         })
                     }
                 >
@@ -228,12 +251,107 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     );
 };
 
+/**
+ * Giving a mystery performer their name (§6 "Mystery performers"). The label goes, and matching
+ * starts looking for the name. A name somebody already has is a merge, so it offers one.
+ */
+export const NameThemDialog: React.FC<
+    Omit<TagDialogProps, "scope"> & {
+        /** They were somebody already: this tag is gone, and that is the one they are now. */
+        onMerged?: (tagId: string) => void;
+    }
+> = ({ tag, opened, onClose, onDone, onMerged }) => {
+    const [name, setName] = useState("");
+    const typed = name.trim();
+    const [debounced] = useDebouncedValue(typed, 300);
+    const found = useTagSearch("performer", "public", debounced, opened && debounced !== "");
+    const holder = found.data?.tags.find(
+        (other) =>
+            other.id !== tag.id &&
+            [other.name, ...(other.aliases ?? [])].some(
+                (known) => normalizeName(known) === normalizeName(typed)
+            )
+    );
+    const close = () => {
+        setName("");
+        onClose();
+    };
+    const save = useUpdateTag((saved) => {
+        close();
+        onDone(`${tag.name} is ${saved.name}`);
+    });
+    // Into the one with the name, which saved views and links already know.
+    const merge = useMergeTags(() => {
+        close();
+        onDone(`${tag.name} is ${holder?.name ?? typed}`);
+        if (holder) onMerged?.(holder.id);
+    });
+    const failure = reason(save.error) ?? reason(merge.error);
+
+    return (
+        <Modal opened={opened} onClose={close} title="Name them" centered>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (typed && !holder) save.mutate({ id: tag.id, name: typed, unnamed: false });
+                }}
+            >
+                <Stack gap="md">
+                    <TextInput
+                        label="Their name"
+                        description={`Replaces “${tag.name}” on ${items(tag.mediaCount ?? 0)}.`}
+                        value={name}
+                        maxLength={200}
+                        data-autofocus
+                        onChange={(event) => setName(event.currentTarget.value)}
+                    />
+                    {holder && (
+                        <Alert color="brass" variant="light">
+                            {holder.name} is already a {facetLabel("performer").toLowerCase()}. If
+                            this is them, merge the two. This cannot be undone.
+                        </Alert>
+                    )}
+                    {failure && (
+                        <Alert color="oxblood" variant="light">
+                            {failure}
+                        </Alert>
+                    )}
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={close}>
+                            Cancel
+                        </Button>
+                        {holder ? (
+                            <Button
+                                color="oxblood"
+                                loading={merge.isPending}
+                                onClick={() =>
+                                    merge.mutate({
+                                        id: tag.id,
+                                        intoTagId: holder.id,
+                                        keepAlias: false,
+                                    })
+                                }
+                            >
+                                Merge with {holder.name}
+                            </Button>
+                        ) : (
+                            <Button type="submit" loading={save.isPending} disabled={!typed}>
+                                Name them
+                            </Button>
+                        )}
+                    </Group>
+                </Stack>
+            </form>
+        </Modal>
+    );
+};
+
 interface MergeTagDialogProps extends TagGoneProps {
     /**
      * The tag to start on, where whoever opened it already knows: One person, two tags (§5f)
      * opens it on the pair's other half. Read once, when the dialogue is mounted.
      */
-    into?: { id: string; name: string };
+    into?: { id: string; name: string; unnamed?: boolean };
 }
 
 export const MergeTagDialog: React.FC<MergeTagDialogProps> = ({
@@ -274,6 +392,10 @@ export const MergeTagDialog: React.FC<MergeTagDialogProps> = ({
         opened
     );
 
+    const chosen = targets.data?.tags.find((other) => other.id === target);
+    /** A label never outlives a name (§6 "Mystery performers"): the target takes this one. */
+    const names =
+        !tag.unnamed && (chosen?.unnamed ?? (into?.id === target && into?.unnamed)) === true;
     const count = tag.mediaCount ?? 0;
     const merge = useMergeTags((result) => {
         onClose();
@@ -328,12 +450,21 @@ export const MergeTagDialog: React.FC<MergeTagDialogProps> = ({
                 {/* The folded tag's own aliases come along regardless; this is only about
                     its name. Untick it for a stray typo nobody should be able to type
                     their way back to. */}
-                <Checkbox
-                    label={`Keep "${tag.name}" as an alias`}
-                    description={`Typing "${tag.name}" will then use the tag you chose, instead of creating it again.`}
-                    checked={keepAlias}
-                    onChange={(event) => setKeepAlias(event.currentTarget.checked)}
-                />
+                {names ? (
+                    <Text size="sm">
+                        The tag you chose has no name yet, so it becomes <strong>{tag.name}</strong>
+                        .
+                    </Text>
+                ) : (
+                    !tag.unnamed && (
+                        <Checkbox
+                            label={`Keep "${tag.name}" as an alias`}
+                            description={`Typing "${tag.name}" will then use the tag you chose, instead of creating it again.`}
+                            checked={keepAlias}
+                            onChange={(event) => setKeepAlias(event.currentTarget.checked)}
+                        />
+                    )
+                )}
 
                 {reason(merge.error) && (
                     <Alert color="oxblood" variant="light">

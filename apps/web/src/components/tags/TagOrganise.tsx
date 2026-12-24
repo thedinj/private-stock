@@ -63,7 +63,11 @@ const FindUntagged: React.FC<{ tagId: string; name: string }> = ({ tagId, name }
     </Box>
 );
 
-const PerformerOrganise: React.FC<{ tagId: string; name: string }> = ({ tagId, name }) => {
+const PerformerOrganise: React.FC<{ tagId: string; name: string; unnamed: boolean }> = ({
+    tagId,
+    name,
+    unnamed,
+}) => {
     const view = useMemo(
         () =>
             defineView(`/tags/${tagId}/organise`, {
@@ -118,7 +122,8 @@ const PerformerOrganise: React.FC<{ tagId: string; name: string }> = ({ tagId, n
                             />
                         </Stack>
                     </Box>
-                    <FindUntagged tagId={tagId} name={name} />
+                    {/* No file says a mystery performer's label (§6). */}
+                    {!unnamed && <FindUntagged tagId={tagId} name={name} />}
                 </Stack>
             </Tabs.Panel>
 
@@ -165,7 +170,7 @@ export const TagOrganise: React.FC<{ tagId: string }> = ({ tagId }) => {
             />
 
             {reviewsFaces ? (
-                <PerformerOrganise tagId={tag.id} name={tag.name} />
+                <PerformerOrganise tagId={tag.id} name={tag.name} unnamed={tag.unnamed === true} />
             ) : readsSource ? (
                 <Stack gap={40}>
                     <Box>

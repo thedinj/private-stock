@@ -231,6 +231,11 @@
     [data-large] & {
         font-size: 24px;
     }
+
+    // A label, not a name (§6 "Mystery performers").
+    &[data-unnamed] {
+        font-style: italic;
+    }
 }
 
 // Closed at rest; hover, keyboard focus or a long press opens it, its height by the grid-rows trick.

@@ -15,15 +15,16 @@ import { activeDecision } from "./faceDecisionRepo.js";
 /**
  * One room's tag names and aliases, each pointing at its tag: what that room's matcher is built
  * from. An item is matched only against its own room's names (§21), so a Parlour filename never
- * names a Cellar performer.
+ * names a Cellar performer. A mystery performer's label is nobody's name, and matches nothing (§6).
  */
 export const vocabulary = (domain: string): TagNameEntry[] =>
     db
         .prepare(
-            `SELECT "id" AS "tagId", "name" FROM "Tag" WHERE "domain" = :domain
+            `SELECT "id" AS "tagId", "name" FROM "Tag"
+              WHERE "domain" = :domain AND "unnamed" IS NULL
              UNION ALL
              SELECT a."tagId", a."name" FROM "TagAlias" a JOIN "Tag" t ON t."id" = a."tagId"
-              WHERE t."domain" = :domain
+              WHERE t."domain" = :domain AND t."unnamed" IS NULL
               ORDER BY "tagId", "name"`
         )
         .all({ domain }) as TagNameEntry[];

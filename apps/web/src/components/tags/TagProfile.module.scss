@@ -209,4 +209,9 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+
+    // A label, not a name (§6 "Mystery performers").
+    &[data-unnamed] {
+        font-style: italic;
+    }
 }

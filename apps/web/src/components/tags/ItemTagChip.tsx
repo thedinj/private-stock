@@ -107,11 +107,11 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
     picture,
     moment,
 }) => {
-    const { name, tagId, pending, source } = chip;
+    const { name, tagId, pending, source, unnamed } = chip;
     const [framing, setFraming] = useState<number | null | undefined>(undefined);
 
     const [searching, setSearching] = useState(false);
-    const searchable = useWebSearchAvailable(kind);
+    const searchable = useWebSearchAvailable(kind) && !unnamed;
 
     const frameLabel =
         moment?.kind === "video"

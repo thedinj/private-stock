@@ -591,13 +591,16 @@ export type PerformerNamed = z.infer<typeof performerNamedSchema>;
 
 /**
  * What is said of a new person's cards, those ticked: `name` — they are this performer, picked or
- * coined — `notOnePerson` — out of every gathering for good — `later` — set aside, not named — or
+ * coined, or a new one nobody can name (§6 "Mystery performers") — `notOnePerson` — out of every gathering for good — `later` — set aside, not named — or
  * `askAgain`, of people set aside: asked about again.
  */
 export const newPeopleDecisionSchema = z.discriminatedUnion("action", [
     z.object({
         action: z.literal("name"),
-        performer: performerNamedSchema,
+        performer: z.discriminatedUnion("by", [
+            ...performerNamedSchema.options,
+            z.object({ by: z.literal("unnamed") }),
+        ]),
         people: newPeoplePeople,
     }),
     z.object({ action: z.literal("notOnePerson"), people: newPeoplePeople }),

@@ -61,6 +61,10 @@ const addUser = (id: string, name: string): void => {
         .run(id, `${name}@example.test`, name);
 };
 
+const { get: getSetting } = await import("./settingRepo.js");
+const mentionRepo = await import("./mentionRepo.js");
+const ocrTagMatchRepo = await import("./ocrTagMatchRepo.js");
+
 beforeEach(() => {
     db = sharedDb as Database.Database;
     db.pragma("foreign_keys = OFF");
@@ -1321,5 +1325,83 @@ describe("sharingTags", () => {
             .run(USER, MEDIA_B);
 
         expect(tagRepo.sharingTags(MEDIA_A, "video", USER, [ROOT])).toEqual([]);
+    });
+});
+
+describe("mystery performers", () => {
+    it("numbers each room's own, and never gives a number twice", () => {
+        const first = tagRepo.coinMysteryPerformer("cellar", USER);
+
+        expect(tagRepo.findById(first)).toMatchObject({ name: "Mystery Performer 1", unnamed: 1 });
+
+        tagRepo.removeTag(first);
+        // Somebody typed this one for themselves: stepped over, not taken.
+        tagRepo.ensureTag("cellar", "performer", "Mystery Performer 2", null, USER);
+
+        expect(tagRepo.findById(tagRepo.coinMysteryPerformer("cellar", USER))?.name).toBe(
+            "Mystery Performer 3"
+        );
+        expect(tagRepo.findById(tagRepo.coinMysteryPerformer("games", USER))?.name).toBe(
+            "Mystery Player 1"
+        );
+        expect(getSetting("performers.mysteryNumbers", {})).toEqual({ cellar: 3, games: 1 });
+    });
+
+    it("keeps the label out of everything that matches names, until they have one", () => {
+        const id = tagRepo.coinMysteryPerformer("cellar", USER);
+        const names = () => [
+            mentionRepo.vocabulary("cellar").some((entry) => entry.tagId === id),
+            ocrTagMatchRepo.matchVocabulary().some((entry) => entry.tagId === id),
+            tagRepo.publicNameVocabulary("cellar").size > 0,
+        ];
+
+        tagRepo.setAliases(id, ["Rose"], USER);
+        expect(names()).toEqual([false, false, false]);
+
+        tagRepo.updateTag(id, { name: "Jane Doe", unnamed: false });
+        expect(names()).toEqual([true, true, true]);
+    });
+
+    it("keeps the real name whichever way a merge goes, and never the label", () => {
+        const mystery = tagRepo.coinMysteryPerformer("cellar", USER);
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane Doe", null, USER);
+
+        tagRepo.mergeTags(jane, mystery, { keepAlias: true, createdById: USER });
+        expect(tagRepo.findById(mystery)).toMatchObject({ name: "Jane Doe", unnamed: null });
+        expect(tagRepo.aliasesByTag([mystery]).get(mystery)).toEqual([]);
+
+        const another = tagRepo.coinMysteryPerformer("cellar", USER);
+
+        tagRepo.mergeTags(another, mystery, { keepAlias: true, createdById: USER });
+        expect(tagRepo.findById(mystery)?.name).toBe("Jane Doe");
+        expect(tagRepo.aliasesByTag([mystery]).get(mystery)).toEqual([]);
+    });
+
+    it("filters by whether they have a name, and stops being unnamed as another facet", () => {
+        const mystery = tagRepo.coinMysteryPerformer("cellar", USER);
+        const jane = tagRepo.ensureTag("cellar", "performer", "Jane Doe", null, USER);
+
+        for (const tagId of [mystery, jane]) {
+            tagRepo.assign({ mediaId: MEDIA_A, tagId, userId: null, createdById: USER });
+        }
+
+        const browse = (named?: "yes" | "no") =>
+            tagRepo.browseTags("cellar", null, {
+                kind: "performer",
+                sort: "name",
+                shuffle: rowidShuffleParams(1),
+                viewerId: USER,
+                rootIds: [ROOT],
+                named,
+                limit: 10,
+                offset: 0,
+            });
+
+        expect(browse("no").rows.map((row) => row.id)).toEqual([mystery]);
+        expect(browse("yes").rows.map((row) => row.id)).toEqual([jane]);
+        expect(browse().counts).toMatchObject({ "named:yes": 1, "named:no": 1 });
+
+        tagRepo.updateTag(mystery, { kind: "source" });
+        expect(tagRepo.findById(mystery)?.unnamed).toBeNull();
     });
 });

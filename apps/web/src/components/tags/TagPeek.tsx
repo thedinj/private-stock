@@ -305,7 +305,7 @@ const PeekBody: React.FC<{
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, peek.favorite);
     const aliases = tag.aliases ?? [];
     const hasEngines = useWebSearchAvailable(tag.kind);
-    const searchable = hasEngines || (tag.links?.length ?? 0) > 0;
+    const searchable = (hasEngines && !tag.unnamed) || (tag.links?.length ?? 0) > 0;
     const performer = tag.kind === "performer";
     const page = `/tags/${encodeURIComponent(tag.id)}`;
     const { mine, room } = ratings;

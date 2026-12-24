@@ -55,7 +55,8 @@ import {
  * list, the most items first — a row each, with the name their items most carry — and one person
  * opened at a time, as Suggestions opens a performer: a card for each of their items, naming its
  * file; the names those items already carry, a press to choose; and the bar that names them, sets
- * them aside, or says they are not one person. Each is one decision in History.
+ * them aside, groups them without a name (§6 "Mystery performers"), or says they are not one
+ * person. Each is one decision in History.
  *
  * **Set aside** lists who "Not naming them" was said of, to name after all or ask about again.
  *
@@ -509,6 +510,29 @@ const PersonWork: React.FC<{
                                 Tag {items(naming.length)} as {picked.name}
                             </Button>
                         )}
+                        <Button
+                            variant="default"
+                            h={44}
+                            loading={
+                                decide.isPending &&
+                                decide.variables?.action === "name" &&
+                                decide.variables.performer.by === "unnamed"
+                            }
+                            disabled={chosen.length === 0 || decide.isPending}
+                            onClick={() =>
+                                run(
+                                    {
+                                        action: "name",
+                                        performer: { by: "unnamed" },
+                                        people: naming,
+                                    },
+                                    settle
+                                )
+                            }
+                            style={{ alignSelf: "flex-start" }}
+                        >
+                            Group without a name
+                        </Button>
                         <NameBox
                             busy={busy("name")}
                             disabled={chosen.length === 0}

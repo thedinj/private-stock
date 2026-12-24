@@ -52,7 +52,9 @@ const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.tri
 
 const useButtonHeight = (): number => (useMediaQuery("(max-width: 48em)") ? 44 : 32);
 
-type Target = { kind: "performer" | "source" } | { tagId: string; name: string; tagKind: string };
+type Target =
+    | { kind: "performer" | "source" }
+    | { tagId: string; name: string; tagKind: string; unnamed?: boolean };
 
 const Thumb: React.FC<{ row: NameProposal }> = ({ row }) => {
     const isPhone = useMediaQuery("(max-width: 48em)");
@@ -128,7 +130,14 @@ const ExistingPicker: React.FC<{ onPick: (target: Target) => void }> = ({ onPick
                     key={tag.id}
                     className={classes.matchRow}
                     style={{ display: "block", padding: "6px 8px" }}
-                    onClick={() => onPick({ tagId: tag.id, name: tag.name, tagKind: tag.kind })}
+                    onClick={() =>
+                        onPick({
+                            tagId: tag.id,
+                            name: tag.name,
+                            tagKind: tag.kind,
+                            unnamed: tag.unnamed,
+                        })
+                    }
                 >
                     <Text size="sm">
                         {tag.name}{" "}
@@ -152,8 +161,22 @@ const ExistingPicker: React.FC<{ onPick: (target: Target) => void }> = ({ onPick
 const initialTarget = (row: NameProposal): Target => {
     const to = row.likely ?? (row.near.length === 1 ? row.near[0] : null);
 
-    return to ? { tagId: to.tagId, name: to.name, tagKind: to.kind } : { kind: "performer" };
+    return to
+        ? {
+              tagId: to.tagId,
+              name: to.name,
+              tagKind: to.kind,
+              unnamed: "unnamed" in to ? to.unnamed : undefined,
+          }
+        : { kind: "performer" };
 };
+
+/**
+ * The primary name to start from: an existing tag's own, or the handle's for a new one -- and for
+ * a mystery performer (§6), whom the handle would name.
+ */
+const initialPrimary = (row: NameProposal, target: Target): string =>
+    "tagId" in target && !target.unnamed ? target.name : (row.names[0] ?? row.handle);
 
 /**
  * Going to a name the handle may be a misreading of tags its items and makes no alias: the
@@ -170,11 +193,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
     const decide = useDecideNameProposal();
     const [target, setTarget] = useState<Target>(() => initialTarget(row));
     const [picking, setPicking] = useState(false);
-    const [primary, setPrimary] = useState(() => {
-        const first = initialTarget(row);
-
-        return "tagId" in first ? first.name : (row.names[0] ?? row.handle);
-    });
+    const [primary, setPrimary] = useState(() => initialPrimary(row, initialTarget(row)));
     const [typedNames, setTypedNames] = useState<string[]>([]);
     const [off, setOff] = useState<Set<string>>(
         () => new Set(misreads(row, initialTarget(row)) ? row.names : [])
@@ -216,7 +235,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
     const label = !existing
         ? `Create ${kindWord} “${primary.trim()}”${tagging}`
         : renaming
-          ? `Rename ${existing.name} to “${primary.trim()}”${tagging}`
+          ? `${existing.unnamed ? "Name" : "Rename"} ${existing.name}${existing.unnamed ? "" : " to"} “${primary.trim()}”${tagging}`
           : chosen.length === 0
             ? tagsNone
                 ? `Read it as ${existing.name}`
@@ -251,7 +270,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
         setOff(new Set(misreads(row, next) ? row.names : []));
 
         if ("tagId" in next) {
-            setPrimary(next.name);
+            setPrimary(initialPrimary(row, next));
         }
     };
 
@@ -284,6 +303,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                                             tagId: coTag.tagId,
                                             name: coTag.name,
                                             tagKind: coTag.kind,
+                                            unnamed: coTag.unnamed,
                                         })
                                     }
                                 >
@@ -351,9 +371,11 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                         value={primary}
                         onChange={(event) => setPrimary(event.currentTarget.value)}
                         description={
-                            existing
-                                ? `Type over it, or make another name primary, to rename ${existing.name}. Its current name stays as an alias.`
-                                : "Type over it to correct the name. What it said before stays below as an alias, on."
+                            existing?.unnamed
+                                ? `${existing.name} has no name yet. This becomes it.`
+                                : existing
+                                  ? `Type over it, or make another name primary, to rename ${existing.name}. Its current name stays as an alias.`
+                                  : "Type over it to correct the name. What it said before stays below as an alias, on."
                         }
                         maw={420}
                     />
@@ -469,7 +491,12 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                             size="xs"
                             h={height}
                             loading={add.isPending}
-                            disabled={busy || primary.trim() === "" || picking}
+                            disabled={
+                                busy ||
+                                primary.trim() === "" ||
+                                picking ||
+                                (existing?.unnamed === true && !renaming)
+                            }
                             onClick={accept}
                         >
                             {label}

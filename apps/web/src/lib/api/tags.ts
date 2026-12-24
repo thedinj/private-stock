@@ -247,6 +247,7 @@ const filterParams = (filters: TagMapQuery): URLSearchParams => {
     if (filters.videos) params.set("videos", filters.videos);
     if (filters.photos) params.set("photos", filters.photos);
     if (filters.clips) params.set("clips", filters.clips);
+    if (filters.named) params.set("named", filters.named);
     if (filters.size?.length) params.set("size", filters.size.join(","));
     if (filters.rating?.length) params.set("rating", filters.rating.join(","));
     if (filters.keywords?.length) {

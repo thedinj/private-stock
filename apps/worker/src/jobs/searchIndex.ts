@@ -93,9 +93,11 @@ export const filenameSegments = (relPath: string | null): string[] => {
  * A tag's aliases go in beside its name, in the same column (§5b "Aliases"): searching the
  * maiden name finds what was filed under the married one, and ranks it as a performer match
  * rather than as loose text.
+ *
+ * Not a mystery performer's label (§6): it is not text about the item.
  */
 const tagText = (mediaId: string): { performers: string[]; tags: string[] } => {
-    const assigned = tagRepo.listForMedia(mediaId, null);
+    const assigned = tagRepo.listForMedia(mediaId, null).filter((tag) => !tag.unnamed);
     const aliases = tagRepo.aliasesByTag(assigned.map((tag) => tag.tagId));
 
     const names = (include: (kind: string) => boolean): string[] =>

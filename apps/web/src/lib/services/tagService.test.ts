@@ -38,6 +38,7 @@ interface TagFixture {
     createdById: string | null;
     /** The room whose vocabulary it is in (§21). */
     domain: string;
+    unnamed?: 1 | null;
 }
 
 interface AssignmentFixture {
@@ -180,7 +181,7 @@ vi.mock("@private-stock/db", async () => {
             },
             updateTag: (
                 id: string,
-                input: { name?: string; kind?: string; description?: string }
+                input: { name?: string; kind?: string; description?: string; unnamed?: boolean }
             ) => {
                 const row = tags.find((entry) => entry.id === id);
 
@@ -191,6 +192,7 @@ vi.mock("@private-stock/db", async () => {
                     row.nameNorm = norm(input.name);
                 }
                 if (input.description !== undefined) row.description = input.description;
+                if (input.unnamed !== undefined) row.unnamed = input.unnamed ? 1 : null;
             },
             removeTag: (id: string) => {
                 tags = tags.filter((row) => row.id !== id);
@@ -809,6 +811,46 @@ describe("curating the vocabulary", () => {
         mergeTags(a, b, ANNA);
 
         expect(tags.map((tag) => tag.name)).toEqual(["Science fiction"]);
+    });
+});
+
+describe("mystery performers", () => {
+    const mystery = (): string => {
+        const id = createTag({ kind: "performer", name: "Rose", scope: "public" }, ADMIN).id;
+
+        expect(updateTag(id, { unnamed: true }, ADMIN).unnamed).toBe(true);
+
+        return id;
+    };
+
+    it("stay unnamed when their label changes, and are named only on purpose", () => {
+        const id = mystery();
+
+        expect(updateTag(id, { name: "Rose Tattoo" }, ADMIN).unnamed).toBe(true);
+
+        const named = updateTag(
+            id,
+            { name: "Jane Doe", unnamed: false, keepOldNameAsAlias: true },
+            ADMIN
+        );
+
+        expect(named).toMatchObject({ name: "Jane Doe", unnamed: false, aliases: [] });
+    });
+
+    it("cannot be named with one of the app's own labels", () => {
+        const id = mystery();
+
+        updateTag(id, { name: "Mystery Performer 14" }, ADMIN);
+
+        expect(() => updateTag(id, { unnamed: false }, ADMIN)).toThrow("real name");
+    });
+
+    it("are library performers and nothing else", () => {
+        const source = createTag({ kind: "source", name: "Site", scope: "public" }, ADMIN).id;
+        const mine = createTag({ kind: "tag", name: "Mine", scope: "private" }, ANNA).id;
+
+        expect(() => updateTag(source, { unnamed: true }, ADMIN)).toThrow("library performer");
+        expect(() => updateTag(mine, { unnamed: true }, ANNA)).toThrow("library performer");
     });
 });
 

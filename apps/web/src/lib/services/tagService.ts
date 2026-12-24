@@ -2,6 +2,7 @@ import {
     AuthorizationError,
     PRIVATE_FACET_MESSAGE,
     allowsPrivate,
+    isMysteryLabel,
     arrangeTagShelves,
     COMPANION_SHARE_MIN,
     COMPANION_SHARE_POOL,
@@ -193,6 +194,7 @@ const toTag = (row: tagRepo.TagWithCountRow | tagRepo.TagRow): Tag => ({
     colorKey: row.colorKey,
     description: row.description,
     private: row.ownerId !== null,
+    unnamed: row.unnamed === 1,
     ...("mediaCount" in row
         ? { mediaCount: row.mediaCount, createdBy: row.createdBy, aliases: row.aliases }
         : {}),
@@ -235,6 +237,7 @@ const toMediaTag = (row: tagRepo.MediaTagRow): MediaTag => ({
     confidence: row.confidence,
     position: row.position,
     private: row.private === 1,
+    unnamed: row.unnamed === 1,
 });
 
 /**
@@ -659,6 +662,17 @@ export const updateTag = (tagId: string, input: UpdateTagInput, auth: AuthContex
         throw new ValidationError(PRIVATE_FACET_MESSAGE);
     }
 
+    if (input.unnamed && (kind !== "performer" || existing.ownerId !== null)) {
+        throw new ValidationError("Only a library performer can be without a name");
+    }
+
+    // Naming a mystery performer (§6) needs a name: the label they had is not one.
+    const wasUnnamed = existing.unnamed === 1;
+
+    if (wasUnnamed && input.unnamed === false && isMysteryLabel(input.name ?? existing.name)) {
+        throw new ValidationError("Type their real name to name them");
+    }
+
     /**
      * Within the destination vocabulary: the library's "beach" and somebody's private one are
      * not a clash, which is exactly what the two partial uniques say. Renaming onto another
@@ -694,6 +708,7 @@ export const updateTag = (tagId: string, input: UpdateTagInput, auth: AuthContex
             kind: moved ? kind : undefined,
             colorKey: input.colorKey,
             description: input.description,
+            unnamed: input.unnamed,
         });
 
         /**
@@ -708,7 +723,9 @@ export const updateTag = (tagId: string, input: UpdateTagInput, auth: AuthContex
             // `setAliases` drops an alias equal to the new name, which completes the swap.
             tagRepo.setAliases(
                 tagId,
-                renamed && input.keepOldNameAsAlias ? [...aliases, oldName] : aliases,
+                renamed && input.keepOldNameAsAlias && !wasUnnamed
+                    ? [...aliases, oldName]
+                    : aliases,
                 auth.userId
             );
         }
@@ -721,7 +738,10 @@ export const updateTag = (tagId: string, input: UpdateTagInput, auth: AuthContex
     searchRepo.requestReindex(tagRepo.mediaIdsWithTag(tagId));
 
     // Both facets: a performer filed as a plain tag stops being a name OCR text can match.
-    if (renamed || moved || input.aliases !== undefined) {
+    // And a performer named, or found to have only a label, starts or stops being one.
+    const marked = input.unnamed !== undefined && input.unnamed !== wasUnnamed;
+
+    if (renamed || moved || marked || input.aliases !== undefined) {
         vocabularyChanged(existing.kind, existing.ownerId);
         vocabularyChanged(kind, existing.ownerId);
     }
@@ -756,7 +776,8 @@ export const deleteTag = (tagId: string, auth: AuthContext): TagChangeResult => 
  *
  * `keepAlias` keeps the folded tag's name as an alias of the survivor (§5b "Aliases"), and its
  * own aliases come along regardless -- a merge that forgot every name the source answered to
- * would invite each of them back as a fresh duplicate.
+ * would invite each of them back as a fresh duplicate. A mystery performer's label is never kept,
+ * and never outlives a name: whichever way round, the real one stays (§6).
  */
 export const mergeTags = (
     sourceTagId: string,
@@ -1167,6 +1188,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         videos: query.videos,
         photos: query.photos,
         clips: query.clips,
+        named: query.named,
         size: query.size,
         rating: query.rating,
         keywords: query.keywords,
@@ -1252,6 +1274,7 @@ function* mapTagsReads(query: TagMapQuery, auth: AuthContext): ReadPlan<TagMapRe
             videos: query.videos,
             photos: query.photos,
             clips: query.clips,
+            named: query.named,
             size: query.size,
             rating: query.rating,
             keywords: query.keywords,

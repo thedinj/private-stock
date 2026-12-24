@@ -815,6 +815,7 @@ CREATE TABLE "NameProposal" (
             "renamedFrom" TEXT CHECK("renamedFrom" IS NULL OR length("renamedFrom") <= 200),
             "decidedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
             "decidedAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "namedMystery" INTEGER CHECK("namedMystery" IS NULL OR "namedMystery" = 1),
             UNIQUE ("domain", "nameKey")
         );
 
@@ -1137,6 +1138,7 @@ CREATE TABLE "Tag" (
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             "updatedAt" DATETIME NOT NULL,
             "trustReadings" INTEGER CHECK("trustReadings" IS NULL OR "trustReadings" = 1),
+            "unnamed" INTEGER CHECK("unnamed" IS NULL OR "unnamed" = 1),
             -- Their tags go with their account, exactly as their assignments do.
             FOREIGN KEY ("ownerId") REFERENCES "User" ("id") ON DELETE CASCADE,
             FOREIGN KEY ("createdById") REFERENCES "User" ("id") ON DELETE SET NULL

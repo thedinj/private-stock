@@ -18,7 +18,13 @@ import {
 } from "@/components/media/Glyph";
 
 import { TagKeywordDialog } from "./TagKeywordEditor";
-import { DeleteTagDialog, MergeTagDialog, PublishTagDialog, TagEditForm } from "./TagDialogs";
+import {
+    DeleteTagDialog,
+    MergeTagDialog,
+    NameThemDialog,
+    PublishTagDialog,
+    TagEditForm,
+} from "./TagDialogs";
 
 /**
  * The retroactive half of tag management (§6).
@@ -60,7 +66,7 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
     keepPicture,
 }) => {
     const [dialog, setDialog] = useState<
-        "rename" | "merge" | "delete" | "publish" | "keywords" | null
+        "name" | "rename" | "merge" | "delete" | "publish" | "keywords" | null
     >(null);
     const close = () => setDialog(null);
     const shared = { tag, scope, onClose: close, onDone };
@@ -102,6 +108,14 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                                 onClick={keepPicture.onClick}
                             >
                                 {keepPicture.label}
+                            </Menu.Item>
+                        )}
+                        {curator && tag.unnamed && (
+                            <Menu.Item
+                                leftSection={<PeopleGlyph size={16} />}
+                                onClick={() => setDialog("name")}
+                            >
+                                Name them…
                             </Menu.Item>
                         )}
                         {curator && (
@@ -180,6 +194,14 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
             <Modal opened={dialog === "rename"} onClose={close} title="Edit tag" centered>
                 <TagEditForm {...shared} />
             </Modal>
+            {tag.unnamed && (
+                <NameThemDialog
+                    tag={tag}
+                    opened={dialog === "name"}
+                    onClose={close}
+                    onDone={onDone}
+                />
+            )}
             <MergeTagDialog {...shared} opened={dialog === "merge"} />
             <DeleteTagDialog
                 tag={tag}

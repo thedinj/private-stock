@@ -32,7 +32,7 @@ export const candidates = (domain: string | null): NameCandidate[] =>
             `SELECT DISTINCT mm."mediaId", mm."tagId"
                FROM "MediaMention" mm
                JOIN "Tag" t ON t."id" = mm."tagId"
-                AND t."kind" = 'performer' AND t."ownerId" IS NULL
+                AND t."kind" = 'performer' AND t."ownerId" IS NULL AND t."unnamed" IS NULL
                JOIN "Media" m ON m."id" = mm."mediaId" AND m."listable" = 1
                JOIN "MediaRoot" r ON r."id" = m."listRootId" AND r."domain" = t."domain"
               WHERE mm."field" IN (${FIELDS})
@@ -81,6 +81,7 @@ export const performers = (
                              WHERE ir."tagId" = t."id") AS "refused",
                     EXISTS (SELECT 1 FROM "names" n
                               JOIN "Tag" o ON o."domain" = t."domain" AND o."id" <> t."id"
+                               AND o."unnamed" IS NULL
                               LEFT JOIN "TagAlias" oa ON oa."tagId" = o."id"
                              WHERE n."tagId" = t."id"
                                AND (o."nameNorm" = n."nameNorm" OR oa."nameNorm" = n."nameNorm"))

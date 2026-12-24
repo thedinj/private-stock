@@ -94,6 +94,10 @@ vi.mock("@private-stock/db", () => ({
     },
     tagRepo: {
         ensureTag: () => "new",
+        coinMysteryPerformer: (...args: unknown[]) => {
+            state.calls.push(["mystery", ...args]);
+            return "new";
+        },
         resolveName: () => undefined,
         findById: (id: string) => ({
             id,
@@ -178,6 +182,17 @@ describe("new people", () => {
         });
         expect(state.decisions).toEqual([expect.objectContaining({ verdict: "is" })]);
         expect(state.calls.map((call) => call[0])).toEqual(["named", "confirm", "tag"]);
+    });
+
+    it("groups them without a name: a new performer nobody can name yet", () => {
+        const result = decideNewPeople(
+            { action: "name", performer: { by: "unnamed" }, people },
+            admin
+        );
+
+        expect(result).toMatchObject({ changed: 1, tagId: "new" });
+        expect(state.calls[0]).toEqual(["mystery", "cellar", "u1"]);
+        expect(state.calls.map((call) => call[0])).toEqual(["mystery", "named", "confirm", "tag"]);
     });
 
     it("takes them out, or puts them off, and says when nothing is left to decide", () => {

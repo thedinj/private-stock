@@ -25,6 +25,8 @@ const proposalTagSchema = z.object({
     tagId: z.string(),
     name: z.string(),
     kind: z.string(),
+    /** Known only by a label (§6 "Mystery performers"): the handle would name them. */
+    unnamed: z.boolean().optional(),
 });
 
 export const nameProposalSchema = z.object({

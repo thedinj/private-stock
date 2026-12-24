@@ -203,7 +203,13 @@ export const SamePersonList: React.FC<{ list: List; onList: (list: List) => void
                     pair={pair}
                     onMerge={(from, into) => {
                         setMessage(null);
-                        setMerging({ from, into });
+                        // The one with a name stays, whichever way was pressed (§6 "Mystery
+                        // performers"): folding it into a label would only move the name.
+                        setMerging(
+                            into.tag.unnamed && !from.tag.unnamed
+                                ? { from: into, into: from }
+                                : { from, into }
+                        );
                     }}
                 />
             ))}

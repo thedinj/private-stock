@@ -58,6 +58,11 @@ export const SETTING_KEYS = {
      * Made on the OCR tab, shown once; the key itself is never stored.
      */
     desktopKeyHash: "desktop.keyHash",
+    /**
+     * The last mystery performer's number in each room (§6 "Mystery performers"). Kept rather
+     * than read off the tags, so a number is never given twice.
+     */
+    mysteryNumbers: "performers.mysteryNumbers",
 } as const;
 
 /** The rooms that are on, in `domainKinds` order (§21 "Turning a room off"). Anyone may read it. */

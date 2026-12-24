@@ -194,6 +194,11 @@ export const tagSchema = z.object({
      */
     private: z.boolean(),
     /**
+     * A performer nobody can name yet (§6 "Mystery performers"): `name` is only a label, which no
+     * text is matched against.
+     */
+    unnamed: z.boolean().optional(),
+    /**
      * Its picture, where the reader draws one: browse pages, the tag's page, an item's tags and
      * the tag boxes' suggestions. Null when it has none the viewer may see; absent elsewhere.
      */
@@ -281,6 +286,11 @@ export const updateTagSchema = z.object({
      * that changed -- a performer who married -- where the old one is still how people know them.
      */
     keepOldNameAsAlias: z.boolean().optional(),
+    /**
+     * Marks a library performer as unnamed, or names them (§6 "Mystery performers"). Left out, a
+     * rename changes an unnamed performer's label and they stay unnamed.
+     */
+    unnamed: z.boolean().optional(),
 });
 export type UpdateTagInput = z.infer<typeof updateTagSchema>;
 
@@ -371,6 +381,8 @@ export const mediaTagSchema = z.object({
      * about ("false when the library carries it too") can no longer arise (§6).
      */
     private: z.boolean(),
+    /** Its name is only a label (§6 "Mystery performers"). */
+    unnamed: z.boolean().optional(),
     /** The tag's picture, which the item's tags show in place of a chip when there is one. */
     picture: tagPictureSchema.nullable().optional(),
 });

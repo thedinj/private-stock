@@ -176,7 +176,11 @@ const HangFrame: React.FC<{
 
             <Box className={classes.plate}>
                 <Box className={classes.nameLine}>
-                    <Link href={profileHref} className={classes.name}>
+                    <Link
+                        href={profileHref}
+                        className={classes.name}
+                        data-unnamed={tag.unnamed || undefined}
+                    >
                         {tag.name}
                     </Link>
                     <Box component="span" className={classes.heart}>

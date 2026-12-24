@@ -155,6 +155,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         videos: answered(view.videos),
         photos: answered(view.photos),
         clips: answered(view.clips),
+        named: answered(view.named),
         size: view.size,
         rating: view.rating,
         keywords: view.keywords,

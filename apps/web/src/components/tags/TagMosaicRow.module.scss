@@ -78,6 +78,11 @@
         color: var(--mantine-color-brass-3);
         outline: none;
     }
+
+    // A label, not a name (§6 "Mystery performers").
+    &[data-unnamed] {
+        font-style: italic;
+    }
 }
 
 // The figures the counts do not say. The one the list is ordered by is in brass.

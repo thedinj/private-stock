@@ -106,17 +106,19 @@ export const wouldCoin = (name: string, auth: AuthContext): boolean =>
 
 /**
  * The library performer a decision names: one picked by id, or one named — coined when nobody goes
- * by the name. Inside the decision's transaction, so a coined name goes with an undo. Throws for
+ * by the name — or a new one nobody can name (§6 "Mystery performers"). Inside the decision's transaction, so a coined name goes with an undo. Throws for
  * anything but a library performer of the asker's room.
  */
 export const performerNamed = (
-    performer: { by: "id"; tagId: string } | { by: "name"; name: string },
+    performer: { by: "id"; tagId: string } | { by: "name"; name: string } | { by: "unnamed" },
     auth: AuthContext
 ) => {
     const tagId =
         performer.by === "id"
             ? performer.tagId
-            : tagRepo.ensureTag(roomOf(auth), "performer", performer.name, null, auth.userId);
+            : performer.by === "unnamed"
+              ? tagRepo.coinMysteryPerformer(roomOf(auth), auth.userId)
+              : tagRepo.ensureTag(roomOf(auth), "performer", performer.name, null, auth.userId);
     const tag = tagRepo.findById(tagId);
 
     if (!tag || tag.kind !== "performer" || tag.ownerId !== null || !inRoom(tag, auth)) {

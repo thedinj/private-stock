@@ -32,16 +32,16 @@ const MATCHED_KINDS = ["performer", "source"] as const;
 
 const KIND_LIST = MATCHED_KINDS.map((kind) => `'${kind}'`).join(", ");
 
-/** Every public performer and source name and alias, each pointing at its tag. */
+/** Every public performer and source name and alias, each pointing at its tag. No labels (§6). */
 export const matchVocabulary = (): TagNameEntry[] =>
     db
         .prepare(
             `SELECT "id" AS "tagId", "name" FROM "Tag"
-              WHERE "ownerId" IS NULL AND "kind" IN (${KIND_LIST})
+              WHERE "ownerId" IS NULL AND "kind" IN (${KIND_LIST}) AND "unnamed" IS NULL
              UNION ALL
              SELECT t."id" AS "tagId", a."name" FROM "TagAlias" a
                JOIN "Tag" t ON t."id" = a."tagId"
-              WHERE t."ownerId" IS NULL AND t."kind" IN (${KIND_LIST})
+              WHERE t."ownerId" IS NULL AND t."kind" IN (${KIND_LIST}) AND t."unnamed" IS NULL
               ORDER BY "tagId", "name"`
         )
         .all() as TagNameEntry[];

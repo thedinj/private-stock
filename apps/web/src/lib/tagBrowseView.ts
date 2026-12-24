@@ -86,6 +86,8 @@ export const tagBrowseFields = {
     videos: enumField("videos", YES_NO, "any"),
     photos: enumField("photos", YES_NO, "any"),
     clips: enumField("clips", YES_NO, "any"),
+    /** Performers with a name, or without one (§6 "Mystery performers"). */
+    named: enumField("named", YES_NO, "any"),
     size: choicesField("size", tagBrowseSizeSchema.options),
     rating: choicesField("rating", tagBrowseRatingSchema.options),
     /** Which pictures somebody chose, and which still need choosing. */
@@ -121,6 +123,9 @@ export const YES_NO_FILTERS = [
     { key: "photos", label: "Photos", yes: "Has photos", no: "No photos" },
     { key: "clips", label: "Clips", yes: "Has clips", no: "No clips" },
 ] as const;
+
+/** Performers with a name, or known only by a label (§6 "Mystery performers"). */
+export const NAMED_LABELS: Record<TagBrowseYesNo, string> = { yes: "Named", no: "Unnamed" };
 
 export const SIZE_LABELS: Record<TagBrowseSize, string> = {
     one: "1 video",
@@ -182,6 +187,9 @@ export const activeTagFilters = (
         label: `Not tagged ${keywordName(id) ?? "an unavailable keyword"}`,
         clear: { notKeywords: view.notKeywords.filter((other) => other !== id) },
     })),
+    ...(view.named === "any"
+        ? []
+        : [{ id: "named", label: NAMED_LABELS[view.named], clear: { named: "any" as const } }]),
     ...(view.favorite === "any"
         ? []
         : [
@@ -228,6 +236,7 @@ export const NO_TAG_FILTERS = {
     videos: "any",
     photos: "any",
     clips: "any",
+    named: "any",
     size: tagBrowseFields.size.fallback,
     rating: tagBrowseFields.rating.fallback,
     picture: "any",

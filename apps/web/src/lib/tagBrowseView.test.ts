@@ -95,3 +95,14 @@ describe("opening the list as a grid", () => {
         expect(opened("favorite=1&photos=yes", ["a", "b"]).groups[0].rules).toHaveLength(2);
     });
 });
+
+describe("the Named / Unnamed filter", () => {
+    it("is in the address, on a chip that clears it, and off by default", () => {
+        const view = read("named=no");
+
+        expect(activeTagFilters(view)).toEqual([
+            { id: "named", label: "Unnamed", clear: { named: "any" } },
+        ]);
+        expect(definition.href({ ...view, ...NO_TAG_FILTERS })).toBe("/tags/performers");
+    });
+});
