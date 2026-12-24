@@ -4136,6 +4136,8 @@ menu is on the tag's page (`w`, then a digit), its peek card, and the tag's menu
   sites are never sent to a tab in another.
 - **The URL is checked because it becomes everybody's link**: http or https, exactly one
   placeholder, and none in the host, so a tag's name never chooses the site.
+- **Opening a site leaves the panel open** (2026-12-24), so several can be tried in turn. It closes
+  on a click outside it, on the button that opened it, or on Escape.
 - **"Open all" is for a mouse, and opens engines, never engines × aliases.** A browser allows one
   tab per click until pop-ups are allowed for the site; the menu says so when tabs are blocked.
 

@@ -80,9 +80,13 @@ export const openAll = (urls: string[]): number =>
         return false;
     }).length;
 
-const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
+/**
+ * Opening a site leaves the panel up, so several can be tried in turn; it closes when dismissed.
+ * `onLeave` is for the one link that goes to another page of the app.
+ */
+const WebSearchPanel: React.FC<{ subject: Subject; onLeave: () => void }> = ({
     subject,
-    onDone,
+    onLeave,
 }) => {
     const { hasScope } = useAuth();
     const { data = [], isLoading } = useWebSearches();
@@ -130,7 +134,6 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
 
         event.preventDefault();
         window.open(link.url, "_blank", "noopener,noreferrer");
-        onDone();
     };
 
     return (
@@ -156,7 +159,6 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                                     title={url}
                                     data-autofocus={index === 0 || undefined}
                                     rightSection="↗"
-                                    onClick={onDone}
                                 >
                                     <Text span inherit truncate>
                                         {label}
@@ -204,7 +206,6 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                     h={mouse ? undefined : TOUCH_HEIGHT}
                     data-autofocus={(own.length === 0 && index === 0) || undefined}
                     rightSection={mouse && index < 9 ? <Kbd size="xs">{index + 1}</Kbd> : "↗"}
-                    onClick={onDone}
                 >
                     {name}
                 </Button>
@@ -242,11 +243,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                             <Button
                                 size="xs"
                                 variant="default"
-                                onClick={() => {
-                                    const count = openAll(links.map(({ url }) => url));
-                                    setBlocked(count);
-                                    if (count === 0) onDone();
-                                }}
+                                onClick={() => setBlocked(openAll(links.map(({ url }) => url)))}
                             >
                                 Open all {links.length}
                             </Button>
@@ -258,7 +255,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onDone: () => void }> = ({
                                 prefetch={false}
                                 size="xs"
                                 ml="auto"
-                                onClick={onDone}
+                                onClick={onLeave}
                             >
                                 Edit engines…
                             </Anchor>
@@ -309,7 +306,7 @@ export const WebSearchButton: React.FC<{
             </Box>
         </Popover.Target>
         <Popover.Dropdown>
-            <WebSearchPanel subject={subject} onDone={() => onChange(false)} />
+            <WebSearchPanel subject={subject} onLeave={() => onChange(false)} />
         </Popover.Dropdown>
     </Popover>
 );
@@ -350,7 +347,7 @@ export const WebSearchSheet: React.FC<{ subject: Subject; onClose: () => void }>
     onClose,
 }) => (
     <Frame title={webSearchTitle(subject)} onClose={onClose}>
-        <WebSearchPanel subject={subject} onDone={onClose} />
+        <WebSearchPanel subject={subject} onLeave={onClose} />
     </Frame>
 );
 
@@ -364,7 +361,7 @@ export const WebSearchDialog: React.FC<{ tagId: string; onClose: () => void }> =
     return (
         <Frame title={webSearchTitle(data?.tag)} onClose={onClose}>
             {data ? (
-                <WebSearchPanel subject={data.tag} onDone={onClose} />
+                <WebSearchPanel subject={data.tag} onLeave={onClose} />
             ) : isError ? (
                 <Text size="sm" c="dimmed">
                     Couldn&apos;t load this tag.
