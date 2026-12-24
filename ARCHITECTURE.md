@@ -4577,6 +4577,32 @@ its items. Suggestions follow the place: a performer's box offers what other per
 
 Turned down: notes, dates and done states on an assignment, and keywords on keywords.
 
+### A keyword's picture from who it is on
+
+Built 2026-12-24. An automatic picture and a stand-in both come from a tag's items (§6 "A tag's
+picture"), so a keyword only on performers or sources had none anywhere, and nothing to choose from.
+It is now pictured by them: up to four of their pictures as slanted panels, edge to edge with the
+accent's gold between. **Several, never one standing for all**: borrowing one performer's picture was
+designed first and dropped, because it reads as being about that person.
+
+- **Nothing is stored.** The panels are the performers' own pictures, looked up when the tag is read
+  (`tagPictureRepo.carrierPictures`, `shownPicturesReads`) and arranged by the browser
+  (`TagPictureArt`). A performer's new picture is in every keyword of theirs at once, and one whose
+  item is in the trash or out of the viewer's reach drops out by the rule it already has.
+- **Which.** Pictures somebody chose first, then the sharpest; the same ones until something changes,
+  so a tile can be learned. A new mix each day was turned down. Performers or sources, whichever the
+  keyword is on more of, performers on a tie: portraits and frames do not mix.
+- **On items too, it keeps its frame until it is on three** (`TAG_PANELS_OVER_ITEMS`). A description of
+  people then looks like people, whatever videos it is also on. On nothing else, one is enough, as a
+  single panel on lacquer.
+- **A picture somebody chose for the keyword always wins.**
+- **One component.** `ShownTagPicture` is a union, so a reader that draws a tag's picture without
+  allowing for panels does not compile. In the lists' picture filter it counts as Automatic, and it
+  has no sharpness of its own.
+
+Turned down, as pictures: a fanned hand of cards, cameos, arched mirrors, a fanlight and a
+four-color poster.
+
 ### Keywords, on them and on their videos
 
 Built 2026-12-24. A performer or source goes with a keyword two ways: it is **on them**, which

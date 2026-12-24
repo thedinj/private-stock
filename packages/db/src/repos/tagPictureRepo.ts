@@ -154,6 +154,66 @@ export const effectiveFor = (
     return pictures;
 };
 
+export interface CarrierPictureRow extends TagPictureRow {
+    keywordId: string;
+    /** Whose picture it is. */
+    kind: "performer" | "source";
+    /** How many of its kind the keyword is on and have a picture, the same on each of its rows. */
+    total: number;
+    /** Whether the keyword is on any item this viewer can see. */
+    onItems: 1 | 0;
+}
+
+/**
+ * The pictures of the performers and sources each of these keywords is on, as this viewer sees
+ * them (`effectiveFor`): the first few of each kind, those somebody chose first, then the
+ * sharpest. No shuffle, so a keyword's picture stays the same until one of theirs changes. A tag
+ * that is not a keyword, or is on nobody with a picture, has no rows.
+ */
+export const carrierPictures = (
+    tagIds: readonly string[],
+    rootIds: readonly string[],
+    perKind: number
+): CarrierPictureRow[] =>
+    tagIds.length === 0
+        ? []
+        : (db
+              .prepare(
+                  `WITH theirs AS (
+                       SELECT tk."keywordId", t."kind", ${COLUMNS},
+                              row_number() OVER (
+                                  PARTITION BY tk."keywordId", t."id" ORDER BY p."source" = 'auto'
+                              ) AS "choice"
+                         FROM json_each(:tags) asked
+                         JOIN "Tag" kw ON kw."id" = asked.value AND kw."kind" = 'tag'
+                         JOIN "TagKeyword" tk ON tk."keywordId" = kw."id"
+                         JOIN "Tag" t ON t."id" = tk."tagId" AND t."ownerId" IS NULL
+                         JOIN "TagPicture" p ON p."tagId" = t."id"
+                         LEFT JOIN "Media" m ON m."id" = p."mediaId"
+                        WHERE p."mediaId" IS NULL OR (m."listable" = 1
+                              AND m."listRootId" IN (SELECT value FROM json_each(:rootIds)))
+                   ), placed AS (
+                       SELECT *, count(*) OVER (PARTITION BY "keywordId", "kind") AS "total",
+                              row_number() OVER (
+                                  PARTITION BY "keywordId", "kind"
+                                  ORDER BY "source" = 'auto', "sourcePx" DESC, "tagId"
+                              ) AS "place"
+                         FROM theirs WHERE "choice" = 1
+                   )
+                   SELECT placed.*,
+                          EXISTS (SELECT 1 FROM "MediaTag" mt JOIN "Media" i ON i."id" = mt."mediaId"
+                                   WHERE mt."tagId" = placed."keywordId" AND i."listable" = 1
+                                     AND i."listRootId" IN (SELECT value FROM json_each(:rootIds))
+                                 ) AS "onItems"
+                     FROM placed WHERE "place" <= :perKind
+                    ORDER BY "keywordId", "kind", "place"`
+              )
+              .all({
+                  tags: JSON.stringify([...new Set(tagIds)]),
+                  rootIds: JSON.stringify(rootIds),
+                  perKind,
+              }) as CarrierPictureRow[]);
+
 /**
  * The automatic pictures of performers, or of every other facet: two jobs keep them, one from
  * confirmed faces and one from how the tag's items look, and each must see only its own.

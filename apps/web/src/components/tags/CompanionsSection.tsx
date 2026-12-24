@@ -22,6 +22,7 @@ import { CompanionRow } from "./CompanionRow";
 import { dayCompanion } from "./dayCompanion";
 import { TagKindGlyph } from "./TagKindGlyph";
 import { TagPeek } from "./TagPeek";
+import { TagPictureArt } from "./TagPictureArt";
 import classes from "./CompanionsSection.module.scss";
 import rowClasses from "@/components/browse/FilmstripRow.module.scss";
 
@@ -169,13 +170,7 @@ const PortraitRow: React.FC<{
                             >
                                 <Box className={classes.face}>
                                     {companion.picture ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={companion.picture.smallUrl}
-                                            alt=""
-                                            loading="lazy"
-                                            decoding="async"
-                                        />
+                                        <TagPictureArt picture={companion.picture} size="small" />
                                     ) : (
                                         <TagKindGlyph kind={companion.kind} />
                                     )}

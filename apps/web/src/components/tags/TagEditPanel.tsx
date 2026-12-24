@@ -9,9 +9,11 @@ import type { MediaListItem, Tag, TagScope } from "@private-stock/core";
 import { NukeDialog } from "@/components/clearOut/NukeDialog";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
+import { tagPictureOrigin } from "@/lib/tagPictureOrigin";
 import { useCloseOnBack, useStepOnBack } from "@/lib/useCloseOnBack";
 
 import { DeleteTagDialog, MergeTagDialog, PublishTagDialog, TagEditForm } from "./TagDialogs";
+import { TagPictureArt } from "./TagPictureArt";
 import { TagPicturePicker } from "./TagPicturePicker";
 import classes from "./TagEditPanel.module.scss";
 
@@ -49,7 +51,8 @@ type Child = "picture" | "merge" | "delete" | "publish" | "nuke";
 const PictureSection: React.FC<{
     tag: Tag;
     standIn: TagEditPanelProps["standIn"];
-    onChoose: () => void;
+    /** Absent when the picture dialogue would have nothing in it. */
+    onChoose?: () => void;
     onDone: (message: string) => void;
 }> = ({ tag, standIn, onChoose, onDone }) => {
     const { picture } = tag;
@@ -57,35 +60,38 @@ const PictureSection: React.FC<{
         onDone(next ? `${tag.name}'s automatic picture is back` : `${tag.name} has no picture now`)
     );
     const keep = useKeepTagPicture(tag.id, () => onDone(`Kept ${tag.name}'s picture`));
-    const url = picture?.url ?? standIn?.coverUrl;
-    const origin = picture
-        ? picture.source === "user"
-            ? "Chosen picture"
-            : tag.kind === "performer"
-              ? "From their faces"
-              : "Picked from their items"
-        : standIn
-          ? "A stand-in from their items"
-          : "No picture yet";
+    const origin =
+        picture || standIn ? tagPictureOrigin(tag.kind, picture ?? null) : "No picture yet";
 
     return (
         <Group gap="md" wrap="nowrap" align="flex-start">
-            {url && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                    src={url}
-                    alt=""
+            {picture ? (
+                <TagPictureArt
+                    picture={picture}
+                    size="large"
                     className={classes.picture}
-                    data-portrait={tag.kind === "performer" || undefined}
+                    portrait={tag.kind === "performer"}
                 />
+            ) : (
+                standIn && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                        src={standIn.coverUrl}
+                        alt=""
+                        className={classes.picture}
+                        data-portrait={tag.kind === "performer" || undefined}
+                    />
+                )
             )}
             <Stack gap="xs" align="flex-start">
                 <Text size="sm" c="dimmed">
                     {origin}
                 </Text>
-                <Button variant="default" onClick={onChoose}>
-                    {picture ? "Choose another…" : "Choose a picture…"}
-                </Button>
+                {onChoose && (
+                    <Button variant="default" onClick={onChoose}>
+                        {picture ? "Choose another…" : "Choose a picture…"}
+                    </Button>
+                )}
                 {picture?.source === "auto" && (
                     <Button
                         variant="default"
@@ -158,7 +164,7 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                     <PictureSection
                         tag={tag}
                         standIn={standIn}
-                        onChoose={() => setChild("picture")}
+                        onChoose={faces || photos || videos ? () => setChild("picture") : undefined}
                         onDone={onDone}
                     />
 

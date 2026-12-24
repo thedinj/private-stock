@@ -1,0 +1,64 @@
+// Several people's pictures as one: slanted panels with the accent's gold between them.
+
+.art {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    isolation: isolate;
+    // Seen only beside a panel by itself.
+    background: linear-gradient(
+        120deg,
+        var(--mantine-color-oxblood-9),
+        color-mix(in srgb, var(--mantine-color-oxblood-9) 35%, #000)
+    );
+    --panel-rule: 2px;
+
+    &[data-size="small"] {
+        --panel-rule: 1px;
+    }
+}
+
+.fill {
+    width: 100%;
+    height: 100%;
+}
+
+.panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    overflow: hidden;
+    transform: skewX(-9deg);
+    background-color: var(--ps-well);
+
+    & + &,
+    &[data-alone] {
+        border-left: var(--panel-rule) solid var(--mantine-color-brass-5);
+    }
+
+    &[data-alone] {
+        border-right: var(--panel-rule) solid var(--mantine-color-brass-5);
+    }
+}
+
+// Stood upright again inside its panel, and wider than it, so the slant never uncovers a corner.
+// The picture fills this box, not the panel: a rule of the place it is drawn in that moves the
+// `img` (a tile's hover) moves the picture inside its panel and leaves the slant alone.
+.upright {
+    position: absolute;
+    inset: 0 -30%;
+    transform: skewX(9deg);
+
+    .panel[data-wide] & {
+        inset-inline: -16%;
+    }
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        // A portrait's face is in its upper half, and a wide panel cuts from the top and bottom.
+        object-position: 50% 30%;
+    }
+}

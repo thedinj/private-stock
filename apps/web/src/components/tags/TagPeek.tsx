@@ -25,6 +25,7 @@ import { today } from "@/lib/useTagSeed";
 import { TagHeart } from "./TagHeart";
 import { RatingHistogram } from "./RatingHistogram";
 import { TagKindGlyph } from "./TagKindGlyph";
+import { TagPictureArt } from "./TagPictureArt";
 import { useWebSearchAvailable, WebSearchDialog, webSearchTitle } from "./WebSearch";
 import classes from "./TagPeek.module.scss";
 
@@ -323,8 +324,7 @@ const PeekBody: React.FC<{
                     aria-hidden
                 >
                     {tag.picture ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={tag.picture.smallUrl} alt="" decoding="async" />
+                        <TagPictureArt picture={tag.picture} size="small" />
                     ) : (
                         <TagKindGlyph kind={tag.kind} />
                     )}

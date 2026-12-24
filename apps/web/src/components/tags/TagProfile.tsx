@@ -220,7 +220,11 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             <TagPictureInset
                                 tag={tag}
                                 picture={tag.picture}
-                                onChoose={() => setChoosingPicture(true)}
+                                onChoose={
+                                    facesToChoose || total > 0
+                                        ? () => setChoosingPicture(true)
+                                        : undefined
+                                }
                                 onDone={setDone}
                             />
                         ) : (

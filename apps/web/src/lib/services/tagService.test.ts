@@ -125,7 +125,7 @@ vi.mock("@private-stock/db", async () => {
         // The OCR match queue's hooks (§5d): nothing here reads what they do.
         jobRepo: { enqueueKind: () => undefined },
         // Tags' pictures (§6): none here.
-        tagPictureRepo: { effectiveFor: () => new Map() },
+        tagPictureRepo: { effectiveFor: () => new Map(), carrierPictures: () => [] },
         // Keywords on performers and sources (§6): covered in the db package's own tests.
         tagKeywordRepo: {
             carriedBy: () => [],

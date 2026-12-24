@@ -16,6 +16,7 @@ import {
     type DomainKind,
     SHARP_PICTURE_PX,
     SOFT_PICTURE_PX,
+    TAG_PANELS_OVER_ITEMS,
     TAG_RATING_MINIMUM,
     tagBrowseNaturalDirection,
     KEYWORD_SEVERAL,
@@ -1454,20 +1455,39 @@ const chosenPicture = (from?: "video" | "image"): string =>
  * The picture tag `t` shows this viewer has one of its own, chosen or automatic: one taken from
  * an item they can see, or from one since purged (`tagPictureRepo.effectiveFor`).
  */
-const VISIBLE_PICTURE = `EXISTS (SELECT 1 FROM "TagPicture" tp LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
-              WHERE tp."tagId" = t."id"
+const visiblePicture = (tag: string): string =>
+    `EXISTS (SELECT 1 FROM "TagPicture" tp LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
+              WHERE tp."tagId" = ${tag}."id"
                 AND (tp."mediaId" IS NULL OR (pm."listable" = 1
                      AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds)))))`;
 
 /**
+ * Keyword `t` is pictured by who it is on (§6 "A keyword's picture from who it is on"): nobody
+ * chose one for it, and it is on enough performers, or sources, that have one. The rule the
+ * tag picture service applies to `tagPictureRepo.carrierPictures`.
+ */
+const SHOWS_PANELS = `(t."kind" = 'tag' AND NOT ${chosenPicture()} AND EXISTS (
+             SELECT 1 FROM "TagKeyword" ck
+               JOIN "Tag" carrier ON carrier."id" = ck."tagId" AND carrier."ownerId" IS NULL
+              WHERE ck."keywordId" = t."id" AND ${visiblePicture("carrier")}
+              GROUP BY carrier."kind"
+             HAVING count(*) >= iif(EXISTS (
+                        SELECT 1 FROM "MediaTag" cmt JOIN "Media" cm ON cm."id" = cmt."mediaId"
+                         WHERE cmt."tagId" = t."id" AND cm."listable" = 1
+                           AND cm."listRootId" IN (SELECT value FROM json_each(:rootIds))
+                    ), ${TAG_PANELS_OVER_ITEMS}, 1)))`;
+
+/**
  * The source pixels across of the picture tag `t` shows this viewer: the chosen one's where they
- * can see it, else the automatic one's (§6 "How sharp a picture is"). NULL for a stand-in.
+ * can see it, else the automatic one's (§6 "How sharp a picture is"). NULL for a stand-in, and for
+ * a keyword pictured by who it is on, whose panels are other tags' pictures.
  */
 const PICTURE_PX = `(SELECT tp."sourcePx" FROM "TagPicture" tp
                        LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
                       WHERE tp."tagId" = t."id"
                         AND (tp."mediaId" IS NULL OR (pm."listable" = 1
                              AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds))))
+                        AND NOT ${SHOWS_PANELS}
                       ORDER BY tp."source" = 'auto' LIMIT 1)`;
 
 /** The figures a row shows, as SQL: the filters, the order and the row all read these. */
@@ -1505,8 +1525,8 @@ const BROWSE_CONDITIONS = {
     picture: {
         video: chosenPicture("video"),
         photo: chosenPicture("image"),
-        auto: `NOT ${chosenPicture()} AND ${VISIBLE_PICTURE}`,
-        none: `NOT ${VISIBLE_PICTURE}`,
+        auto: `NOT ${chosenPicture()} AND (${visiblePicture("t")} OR ${SHOWS_PANELS})`,
+        none: `NOT ${visiblePicture("t")} AND NOT ${SHOWS_PANELS}`,
     } satisfies Record<TagBrowsePicture, string>,
     // `ifnull`, so a stand-in -- no pixels to count -- fails every band.
     sharpness: {

@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { ActionIcon, Box, Menu } from "@mantine/core";
 
-import type { MediaListItem, Tag, TagPicture } from "@private-stock/core";
+import type { MediaListItem, ShownTagPicture, Tag } from "@private-stock/core";
 
 import { CheckGlyph, MoreGlyph, OpenGlyph, StillGlyph, TrashGlyph } from "@/components/media/Glyph";
 import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
 
+import { tagPictureOrigin } from "@/lib/tagPictureOrigin";
+
+import { TagPictureArt } from "./TagPictureArt";
 import classes from "./TagPictureInset.module.scss";
 
 /**
@@ -29,11 +32,11 @@ import classes from "./TagPictureInset.module.scss";
 
 type TagPictureInsetProps = {
     tag: Tag;
-    /** Opens the page's picture dialogue, which also keeps a stand-in. */
-    onChoose: () => void;
+    /** Opens the page's picture dialogue, which also keeps a stand-in. Absent with nothing in it. */
+    onChoose?: () => void;
     onDone?: (message: string) => void;
 } & (
-    | { picture: TagPicture; standIn?: undefined }
+    | { picture: ShownTagPicture; standIn?: undefined }
     | { picture?: null; standIn: MediaListItem & { coverUrl: string } }
 );
 
@@ -53,12 +56,17 @@ export const TagPictureInset: React.FC<TagPictureInsetProps> = ({
         )
     );
     const keep = useKeepTagPicture(tag.id, () => onDone?.(`Kept ${tag.name}'s picture`));
-    const origin = picture
-        ? originHref(picture.mediaId, picture.atMs)
-        : originHref(standIn.id, null);
-    const image = (
+    // Several people's pictures were not taken in any one place.
+    const origin = !picture
+        ? originHref(standIn.id, null)
+        : picture.source === "carriers"
+          ? null
+          : originHref(picture.mediaId, picture.atMs);
+    const image = picture ? (
+        <TagPictureArt picture={picture} size="large" alt={tag.name} />
+    ) : (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={picture ? picture.url : standIn.coverUrl} alt={tag.name} decoding="async" />
+        <img src={standIn.coverUrl} alt={tag.name} decoding="async" />
     );
 
     return (
@@ -91,15 +99,7 @@ export const TagPictureInset: React.FC<TagPictureInsetProps> = ({
                     </ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
-                    <Menu.Label>
-                        {!picture
-                            ? "A stand-in from their items"
-                            : picture.source === "user"
-                              ? "Chosen picture"
-                              : tag.kind === "performer"
-                                ? "From their faces"
-                                : "Picked from their items"}
-                    </Menu.Label>
+                    <Menu.Label>{tagPictureOrigin(tag.kind, picture ?? null)}</Menu.Label>
                     {origin && (
                         <Menu.Item
                             leftSection={<OpenGlyph size={16} />}
@@ -118,9 +118,11 @@ export const TagPictureInset: React.FC<TagPictureInsetProps> = ({
                             Keep this picture
                         </Menu.Item>
                     )}
-                    <Menu.Item leftSection={<StillGlyph size={16} />} onClick={onChoose}>
-                        {picture ? "Choose another…" : "Keep or choose a picture…"}
-                    </Menu.Item>
+                    {onChoose && (
+                        <Menu.Item leftSection={<StillGlyph size={16} />} onClick={onChoose}>
+                            {picture ? "Choose another…" : "Keep or choose a picture…"}
+                        </Menu.Item>
+                    )}
                     {picture?.source === "user" && (
                         <Menu.Item
                             leftSection={<TrashGlyph size={16} />}

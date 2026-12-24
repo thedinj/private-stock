@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Loader, Menu, Text, UnstyledButton } from "@mantine/core";
 
-import type { TagPicture } from "@private-stock/core";
+import type { ShownTagPicture } from "@private-stock/core";
 
 import type { ItemTagChip as Chip } from "@/lib/api/itemTags";
 import {
@@ -18,6 +18,7 @@ import {
 
 import { TagKindGlyph } from "./TagKindGlyph";
 import { PeekAction, TagPeek } from "./TagPeek";
+import { TagPictureArt } from "./TagPictureArt";
 import { TagPictureDialog } from "./TagPictureDialog";
 import { useWebSearchAvailable, WebSearchDialog } from "./WebSearch";
 import classes from "./ItemTagChip.module.scss";
@@ -90,7 +91,7 @@ interface ItemTagChipProps {
     card?: boolean;
     /** The tag's facet, which decides the picture's shape. */
     kind?: string;
-    picture?: TagPicture | null;
+    picture?: ShownTagPicture | null;
     moment?: ItemMoment;
 }
 
@@ -256,8 +257,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
         const body = (
             <>
                 {picture ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={picture.url} alt="" loading="lazy" decoding="async" />
+                    <TagPictureArt picture={picture} size="large" />
                 ) : (
                     <span className={classes.placeholder}>
                         <TagKindGlyph kind={kind ?? "tag"} />

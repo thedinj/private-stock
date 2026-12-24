@@ -111,4 +111,9 @@
     &[data-portrait] {
         object-position: center 20%;
     }
+
+    // Several faces need the width a single one does not.
+    &[data-panels] {
+        width: 64px;
+    }
 }

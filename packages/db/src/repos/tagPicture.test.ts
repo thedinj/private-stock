@@ -19,6 +19,7 @@ vi.mock("../db", async () => {
 });
 
 const tagRepo = await import("./tagRepo.js");
+const tagKeywordRepo = await import("./tagKeywordRepo.js");
 const tagPictureRepo = await import("./tagPictureRepo.js");
 const { db: sharedDb } = await import("../db.js");
 
@@ -98,6 +99,96 @@ describe("the picture a viewer is shown", () => {
         const second = picture(jane, "user", OTHER).generatedAt;
 
         expect(second > first).toBe(true);
+    });
+});
+
+describe("the pictures of who a keyword is on", () => {
+    const on = (keywordId: string, ...tagIds: string[]) =>
+        tagKeywordRepo.add(tagIds, keywordId, null);
+    const sharpness = (tagId: string, px: number) =>
+        db.prepare(`UPDATE "TagPicture" SET "sourcePx" = ? WHERE "tagId" = ?`).run(px, tagId);
+    const performer = (name: string) => tagRepo.ensureTag("cellar", "performer", name, null);
+    const carriers = (keywordId: string, rootIds = ["root"], perKind = 4) =>
+        tagPictureRepo.carrierPictures([keywordId], rootIds, perKind);
+
+    it("takes the chosen ones first, then the sharpest, a few of each kind", () => {
+        const retired = tagRepo.ensureTag("cellar", "tag", "retired", null);
+        const [soft, sharp, chosen, bare] = ["Ann", "Bea", "Cat", "Dee"].map(performer);
+
+        on(retired, soft!, sharp!, chosen!, bare!);
+        picture(soft!, "auto", SHOWN);
+        sharpness(soft!, 200);
+        picture(sharp!, "auto", SHOWN);
+        sharpness(sharp!, 900);
+        picture(chosen!, "auto", SHOWN);
+        picture(chosen!, "user", OTHER);
+        sharpness(chosen!, 100);
+
+        expect(carriers(retired).map((row) => [row.tagId, row.source, row.total])).toEqual([
+            [chosen, "user", 3],
+            [sharp, "auto", 3],
+            [soft, "auto", 3],
+        ]);
+        expect(carriers(retired, ["root"], 2)).toHaveLength(2);
+    });
+
+    it("leaves out a picture whose item the viewer cannot see", () => {
+        const retired = tagRepo.ensureTag("cellar", "tag", "retired", null);
+        const ann = performer("Ann");
+
+        on(retired, ann);
+        picture(ann, "auto", SHOWN);
+        expect(carriers(retired, ["elsewhere"])).toEqual([]);
+
+        db.prepare(`UPDATE "Media" SET "listable" = NULL WHERE "id" = ?`).run(SHOWN);
+        expect(carriers(retired)).toEqual([]);
+    });
+
+    it("says whether the keyword is on items too, and is empty for anything but a keyword", () => {
+        const retired = tagRepo.ensureTag("cellar", "tag", "retired", null);
+        const ann = performer("Ann");
+
+        on(retired, ann);
+        picture(ann, "auto", SHOWN);
+        expect(carriers(retired)[0]?.onItems).toBe(0);
+
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source") VALUES ('mt', ?, ?, 'user')`
+        ).run(SHOWN, retired);
+        expect(carriers(retired)[0]?.onItems).toBe(1);
+        expect(carriers(ann)).toEqual([]);
+    });
+
+    it("counts as an automatic picture in the lists, by the rule the pictures follow", () => {
+        const retired = tagRepo.ensureTag("cellar", "tag", "retired", null);
+        const people = ["Ann", "Bea", "Cat"].map(performer);
+        const listed = (which: "auto" | "none") =>
+            tagRepo
+                .browseTags("cellar", null, {
+                    kind: "tag",
+                    viewerId: ADA,
+                    hiddenForUserId: null,
+                    rootIds: ["root"],
+                    sort: "name",
+                    picture: which,
+                    limit: 10,
+                    offset: 0,
+                })
+                .rows.map((row) => row.id);
+
+        people.forEach((tagId) => picture(tagId, "auto", SHOWN));
+        on(retired, people[0]!, people[1]!);
+        expect(listed("auto")).toEqual([retired]);
+
+        // On an item too, two are not enough to take over from its frame; three are.
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId", "source") VALUES ('mt', ?, ?, 'user')`
+        ).run(SHOWN, retired);
+        expect(listed("none")).toEqual([retired]);
+
+        on(retired, people[2]!);
+        expect(listed("auto")).toEqual([retired]);
+        expect(listed("none")).toEqual([]);
     });
 });
 

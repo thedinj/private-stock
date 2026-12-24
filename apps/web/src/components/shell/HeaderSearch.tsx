@@ -18,6 +18,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { describedKinds, type Tag } from "@private-stock/core";
 
 import { CloseGlyph, SearchGlyph } from "@/components/media/Glyph";
+import { TagPictureArt } from "@/components/tags/TagPictureArt";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { libraryViewAt, searchHref, searchScope, widerSearchHref } from "@/lib/headerSearch";
@@ -354,17 +355,12 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                             {group.tags.map((tag) => (
                                 <Combobox.Option key={tag.id} value={tag.id}>
                                     <Group gap="sm" wrap="nowrap" miw={0}>
-                                        {tag.picture?.smallUrl && (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img
-                                                src={tag.picture.smallUrl}
-                                                alt=""
+                                        {tag.picture && (
+                                            <TagPictureArt
+                                                picture={tag.picture}
+                                                size="small"
                                                 className={classes.picture}
-                                                data-portrait={
-                                                    tag.kind === "performer" || undefined
-                                                }
-                                                loading="lazy"
-                                                decoding="async"
+                                                portrait={tag.kind === "performer"}
                                             />
                                         )}
                                         <Stack gap={0} miw={0} style={{ flex: 1 }}>

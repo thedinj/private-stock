@@ -46,8 +46,8 @@ export const CompanionRow: React.FC<CompanionRowProps> = ({
             picture={
                 companion.picture &&
                 (companion.kind === "performer"
-                    ? { url: companion.picture.smallUrl, shape: "portrait" }
-                    : { url: companion.picture.url, shape: "frame" })
+                    ? { picture: companion.picture, shape: "portrait" }
+                    : { picture: companion.picture, shape: "frame" })
             }
             pictureSlot={pictureSlot}
             frames={companion.strip.map((item) => ({

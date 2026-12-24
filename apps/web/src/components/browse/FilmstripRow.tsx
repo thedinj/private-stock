@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { Box } from "@mantine/core";
 
+import type { ShownTagPicture } from "@private-stock/core";
+
+import { TagPictureArt } from "@/components/tags/TagPictureArt";
+
 import classes from "./FilmstripRow.module.scss";
 
 /**
@@ -35,7 +39,7 @@ export interface FilmstripFrame {
 
 /** The row's own picture: a portrait beside the name, or a frame leading the strip. */
 export interface FilmstripPicture {
-    url: string;
+    picture: ShownTagPicture;
     shape: "portrait" | "frame";
 }
 
@@ -82,8 +86,7 @@ export const FilmstripRow: React.FC<FilmstripRowProps> = ({
             // A column of its own, so the name keeps the label's whole width beside it. The same
             // destination as the name, so out of the tab order: one link is announced, not two.
             <Link href={href} className={classes.portrait} tabIndex={-1} aria-hidden>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={picture.url} alt="" loading="lazy" decoding="async" />
+                <TagPictureArt picture={picture.picture} size="small" />
             </Link>
         )}
 
@@ -109,8 +112,7 @@ export const FilmstripRow: React.FC<FilmstripRowProps> = ({
                     tabIndex={-1}
                     aria-hidden
                 >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={picture.url} alt="" loading="lazy" decoding="async" />
+                    <TagPictureArt picture={picture.picture} size="large" />
                 </Link>
             )}
             {frames.map((frame) => (

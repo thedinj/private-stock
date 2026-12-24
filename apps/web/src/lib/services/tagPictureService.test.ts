@@ -20,6 +20,7 @@ let tags: TagFixture[] = [];
 let upserted: Record<string, unknown>[] = [];
 let removedRows: string[] = [];
 let effective = new Map<string, Record<string, unknown>>();
+let carriers: Record<string, unknown>[] = [];
 let spawned: string[][] = [];
 let mediaKind = "video";
 let copied: string[][] = [];
@@ -90,6 +91,8 @@ vi.mock("@private-stock/db", async () => {
                 };
             },
             effectiveFor: () => effective,
+            carrierPictures: (ids: string[]) =>
+                carriers.filter((row) => ids.includes(row.keywordId as string)),
         },
     };
 
@@ -103,7 +106,8 @@ vi.mock("@private-stock/db", async () => {
     };
 });
 
-const { clearTagPicture, keepTagPicture, setTagPicture } = await import("./tagPictureService");
+const { clearTagPicture, keepTagPicture, setTagPicture, shownPicturesFor } =
+    await import("./tagPictureService");
 
 const AUTH: AuthContext = {
     userId: "u-ada",
@@ -125,6 +129,7 @@ beforeEach(() => {
     upserted = [];
     removedRows = [];
     effective = new Map();
+    carriers = [];
     spawned = [];
     mediaKind = "video";
     copied = [];
@@ -258,5 +263,57 @@ describe("keepTagPicture", () => {
     it("has nothing to keep where there is no picture, or the tag is not the viewer's to see", async () => {
         await expect(keepTagPicture("jane-tag", AUTH)).rejects.toThrow(NotFoundError);
         await expect(keepTagPicture("bens-tag", AUTH)).rejects.toThrow(NotFoundError);
+    });
+});
+
+describe("shownPicturesFor", () => {
+    const row = (tagId: string, source = "auto") => ({
+        tagId,
+        source,
+        relPath: `tags/${tagId}-large.webp`,
+        smallRelPath: `tags/${tagId}-small.webp`,
+        mediaId: "m1",
+        atMs: 1000,
+        sourcePx: 600,
+        generatedAt: "2026-12-24 12:00:00",
+    });
+    const on = (kind: "performer" | "source", total: number, onItems: 0 | 1 = 0) =>
+        Array.from({ length: Math.min(total, 4) }, (_, index) => ({
+            ...row(`${kind}-${index}`),
+            keywordId: "retired",
+            kind,
+            total,
+            onItems,
+        }));
+    const shown = () => shownPicturesFor(["retired"], AUTH).get("retired");
+
+    it("draws a keyword on nothing else from who it is on, however few", () => {
+        carriers = on("performer", 1);
+
+        expect(shown()).toMatchObject({ source: "carriers", of: "performer" });
+    });
+
+    it("leaves a keyword on items its frame until three people have it", () => {
+        effective = new Map([["retired", row("retired")]]);
+        carriers = on("performer", 2, 1);
+        expect(shown()?.source).toBe("auto");
+
+        carriers = on("performer", 3, 1);
+        expect(shown()?.source).toBe("carriers");
+    });
+
+    it("never replaces a picture somebody chose", () => {
+        effective = new Map([["retired", row("retired", "user")]]);
+        carriers = on("performer", 8);
+
+        expect(shown()?.source).toBe("user");
+    });
+
+    it("shows the kind it is on more of, and performers on a tie", () => {
+        carriers = [...on("performer", 2), ...on("source", 3)];
+        expect(shown()).toMatchObject({ of: "source", panels: { length: 3 } });
+
+        carriers = [...on("performer", 2), ...on("source", 2)];
+        expect(shown()).toMatchObject({ of: "performer", panels: { length: 2 } });
     });
 });

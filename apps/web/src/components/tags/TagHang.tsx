@@ -10,6 +10,7 @@ import { TagRowActions } from "@/components/tags/TagRowActions";
 
 import { TagHeart } from "./TagHeart";
 import classes from "./TagHang.module.scss";
+import { TagPictureArt } from "./TagPictureArt";
 import { tagFigures } from "./tagFigures";
 
 /**
@@ -134,7 +135,7 @@ const HangFrame: React.FC<{
 
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
     // The tag's own picture, else the strip's first, which changes with the seed as a strip does.
-    const cover = tag.picture?.url ?? row.strip.find((item) => item.coverUrl)?.coverUrl;
+    const cover = row.strip.find((item) => item.coverUrl)?.coverUrl;
 
     return (
         <Box
@@ -153,7 +154,9 @@ const HangFrame: React.FC<{
         >
             {/* The name is the link a screen reader announces; the picture is the same place. */}
             <Link href={profileHref} className={classes.picture} tabIndex={-1} aria-hidden>
-                {cover ? (
+                {tag.picture ? (
+                    <TagPictureArt picture={tag.picture} size="large" />
+                ) : cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={cover} alt="" loading="lazy" decoding="async" />
                 ) : (

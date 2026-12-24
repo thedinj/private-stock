@@ -9,7 +9,7 @@ import {
     rowKeywordSchema,
     tagKeywordFilterShape,
 } from "./tagKeywords.js";
-import { facetKindSchema, tagPictureSchema, tagScopeSchema, tagSchema } from "./tags.js";
+import { facetKindSchema, shownTagPictureSchema, tagScopeSchema, tagSchema } from "./tags.js";
 
 /**
  * Looking at a vocabulary rather than curating it (§6 "Tags").
@@ -306,7 +306,7 @@ export const tagCompanionSchema = z.object({
     /** On a keyword's page, whether the keyword is also on this performer or source itself. */
     onThem: z.boolean(),
     /** Their picture: a person's portrait, anything else's frame. */
-    picture: tagPictureSchema.nullable(),
+    picture: shownTagPictureSchema.nullable(),
     /**
      * A few of the items carrying both, in the seed's order. Only the first `COMPANION_STRIPS` of
      * a facet whose plan has strips have one; empty for the rest.

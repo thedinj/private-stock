@@ -112,6 +112,28 @@ export const tagPictureSchema = z.object({
 export type TagPicture = z.infer<typeof tagPictureSchema>;
 
 /**
+ * A keyword pictured by who it is on (§6 "A keyword's picture from who it is on"): several
+ * performers' or sources' own pictures, drawn together so that no one of them stands for it.
+ * Nothing is stored; it is read from their pictures each time.
+ */
+export const tagPicturePanelsSchema = z.object({
+    source: z.literal("carriers"),
+    /** Whose pictures these are. */
+    of: z.enum(["performer", "source"]),
+    panels: z.array(tagPictureSchema.pick({ url: true, smallUrl: true })).min(1),
+});
+export type TagPicturePanels = z.infer<typeof tagPicturePanelsSchema>;
+
+/** The most pictures drawn together. */
+export const TAG_PICTURE_PANELS = 4;
+/** On how many performers, or sources, a keyword that is on items too is pictured by them. */
+export const TAG_PANELS_OVER_ITEMS = 3;
+
+/** What a tag shows: a picture of its own, or those of who it is on. */
+export const shownTagPictureSchema = z.union([tagPictureSchema, tagPicturePanelsSchema]);
+export type ShownTagPicture = z.infer<typeof shownTagPictureSchema>;
+
+/**
  * Source pixels across at or above which a picture is sharp: the tile's own width, so the
  * picture is drawn at least one source pixel to a screen pixel there.
  */
@@ -202,7 +224,7 @@ export const tagSchema = z.object({
      * Its picture, where the reader draws one: browse pages, the tag's page, an item's tags and
      * the tag boxes' suggestions. Null when it has none the viewer may see; absent elsewhere.
      */
-    picture: tagPictureSchema.nullable().optional(),
+    picture: shownTagPictureSchema.nullable().optional(),
     /**
      * For a keyword, how many performers and sources carry it (§6 "Keywords on performers and
      * sources"), where the listing says so: its `mediaCount` is of items alone.
@@ -384,7 +406,7 @@ export const mediaTagSchema = z.object({
     /** Its name is only a label (§6 "Mystery performers"). */
     unnamed: z.boolean().optional(),
     /** The tag's picture, which the item's tags show in place of a chip when there is one. */
-    picture: tagPictureSchema.nullable().optional(),
+    picture: shownTagPictureSchema.nullable().optional(),
 });
 export type MediaTag = z.infer<typeof mediaTagSchema>;
 

@@ -13,6 +13,7 @@ import { KeywordFact } from "./KeywordFact";
 import { KindCounts } from "./KindCounts";
 import { averageText } from "./tagFigures";
 import classes from "./TagMosaicRow.module.scss";
+import { TagPictureArt } from "./TagPictureArt";
 import { tagDay } from "./TagSortFact";
 
 /**
@@ -60,9 +61,13 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
     const performer = tag.kind === "performer";
     // A source's or keyword's own picture leads the mosaic, and the item it was cut from is not
     // shown again beside it. A performer's portrait is a face, and leaves the strip alone.
-    const ownFrom = performer ? null : (tag.picture?.mediaId ?? null);
+    const ownFrom = performer
+        ? null
+        : tag.picture && "mediaId" in tag.picture
+          ? tag.picture.mediaId
+          : null;
     const strip = ownFrom ? row.strip.filter((item) => item.id !== ownFrom) : row.strip;
-    const ownLead = !performer && tag.picture ? tag.picture.url : null;
+    const ownLead = performer ? null : (tag.picture ?? null);
     const lead = ownLead ? null : (strip[0] ?? null);
     const small = strip.slice(ownLead ? 0 : 1).slice(0, SMALL);
     // The strip is videos unless the tag has none; what is beyond it is of the same kind.
@@ -71,7 +76,7 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
     const shown = (lead ? 1 : 0) + small.length + (ownLead && ownFrom ? 1 : 0);
     const more = (stripKind === "video" ? row.videoCount : row.imageCount) - shown;
     const gridHref = `/?view=grid&tags=${encodeURIComponent(tag.id)}&kind=${stripKind}`;
-    const portrait = performer ? tag.picture?.smallUrl : null;
+    const portrait = performer ? tag.picture : null;
     const sortFact = sort === "created" ? `Created ${tagDay(row.createdAt)}` : null;
 
     return (
@@ -79,8 +84,7 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
             {pictureSlot &&
                 (portrait ? (
                     <Link href={profileHref} className={classes.portrait} tabIndex={-1} aria-hidden>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={portrait} alt="" loading="lazy" decoding="async" />
+                        <TagPictureArt picture={portrait} size="small" />
                     </Link>
                 ) : (
                     <Box className={classes.slot} />
@@ -148,8 +152,7 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
                             data-own
                             aria-label={tag.name}
                         >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={ownLead} alt="" loading="lazy" decoding="async" />
+                            <TagPictureArt picture={ownLead} size="large" />
                         </Link>
                     ) : lead ? (
                         <Link

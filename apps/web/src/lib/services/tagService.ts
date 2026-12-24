@@ -97,7 +97,12 @@ import { listMediaReads, listPage } from "./mediaService";
 import { notThem } from "./notThem";
 import { tagsChangedOn, vocabularyChanged } from "./ocrMatchHooks";
 import { inRoom, roomOf } from "./room";
-import { picturesFor, picturesReads, withPicturesReads } from "./tagPictureService";
+import {
+    picturesReads,
+    shownPicturesFor,
+    shownPicturesReads,
+    withPicturesReads,
+} from "./tagPictureService";
 
 /**
  * Tag reads and writes, with the authorization (§5b, §6).
@@ -250,7 +255,7 @@ const toMediaTag = (row: tagRepo.MediaTagRow): MediaTag => ({
  * rather than a chip (§6 "A tag's picture").
  */
 export const toMediaTags = (rows: tagRepo.MediaTagRow[], auth: AuthContext): MediaTag[] => {
-    const pictures = picturesFor(
+    const pictures = shownPicturesFor(
         rows.map((row) => row.tagId),
         auth
     );
@@ -1150,7 +1155,7 @@ const companionsFor = (
         TAG_STRIP_LENGTH,
         auth
     );
-    const pictures = picturesFor(
+    const pictures = shownPicturesFor(
         [
             ...new Set(
                 chosen.flatMap((facet) =>
@@ -1230,7 +1235,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         auth
     );
 
-    const pictures = yield* picturesReads(
+    const pictures = yield* shownPicturesReads(
         rows.map((row) => row.id),
         auth
     );
@@ -1485,7 +1490,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     const kind = tagProfileKind(counts);
     const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
     const links = (yield* read("tagLinks", [tagId])).get(tagId) ?? [];
-    const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
+    const picture = (yield* shownPicturesReads([tagId], auth)).get(tagId) ?? null;
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
     const ratings = yield* ratingsReads(tagId, auth);
     const keywords = isDescribedKind(row.kind)
@@ -1648,7 +1653,7 @@ function* tagPeekReads(tagId: string, seed: number, auth: AuthContext): ReadPlan
     const counts = yield* read("tagCountByKind", tagId, viewerOf(auth));
     const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
     const links = (yield* read("tagLinks", [tagId])).get(tagId) ?? [];
-    const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
+    const picture = (yield* shownPicturesReads([tagId], auth)).get(tagId) ?? null;
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
     const ratings = yield* ratingsReads(tagId, auth);
     const strip =

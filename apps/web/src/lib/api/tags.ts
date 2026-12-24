@@ -24,6 +24,7 @@ import type {
     TagCompanionsResponse,
     TagNamesResponse,
     TagPeek,
+    ShownTagPicture,
     TagPicture,
     TagProfile,
     TagScope,
@@ -464,8 +465,8 @@ export const useTagMarks = (tagId: string, stored: boolean) => {
  * chosen rarely, and a stale one on any of those reads as the choice not having worked.
  */
 const useTagPictureMutation = <V>(
-    request: (variables: V) => Promise<{ picture: TagPicture | null }>,
-    onDone?: (picture: TagPicture | null) => void
+    request: (variables: V) => Promise<{ picture: ShownTagPicture | null }>,
+    onDone?: (picture: ShownTagPicture | null) => void
 ) => {
     const queryClient = useQueryClient();
 
@@ -479,7 +480,10 @@ const useTagPictureMutation = <V>(
     });
 };
 
-export const useSetTagPicture = (tagId: string, onDone?: (picture: TagPicture | null) => void) =>
+export const useSetTagPicture = (
+    tagId: string,
+    onDone?: (picture: ShownTagPicture | null) => void
+) =>
     useTagPictureMutation(
         (input: SetTagPictureInput) =>
             api<{ picture: TagPicture }>(`/api/tags/${encodeURIComponent(tagId)}/picture`, {
@@ -490,7 +494,10 @@ export const useSetTagPicture = (tagId: string, onDone?: (picture: TagPicture | 
     );
 
 /** Keep the automatic picture as though somebody had chosen it, so no job redraws it. */
-export const useKeepTagPicture = (tagId: string, onDone?: (picture: TagPicture | null) => void) =>
+export const useKeepTagPicture = (
+    tagId: string,
+    onDone?: (picture: ShownTagPicture | null) => void
+) =>
     useTagPictureMutation(
         () =>
             api<{ picture: TagPicture }>(`/api/tags/${encodeURIComponent(tagId)}/picture/keep`, {
@@ -499,12 +506,18 @@ export const useKeepTagPicture = (tagId: string, onDone?: (picture: TagPicture |
         onDone
     );
 
-export const useClearTagPicture = (tagId: string, onDone?: (picture: TagPicture | null) => void) =>
+export const useClearTagPicture = (
+    tagId: string,
+    onDone?: (picture: ShownTagPicture | null) => void
+) =>
     useTagPictureMutation(
         () =>
-            api<{ picture: TagPicture | null }>(`/api/tags/${encodeURIComponent(tagId)}/picture`, {
-                method: "DELETE",
-            }),
+            api<{ picture: ShownTagPicture | null }>(
+                `/api/tags/${encodeURIComponent(tagId)}/picture`,
+                {
+                    method: "DELETE",
+                }
+            ),
         onDone
     );
 

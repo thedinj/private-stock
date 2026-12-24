@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Combobox, Group, ScrollArea, Stack, Text, TextInput, useCombobox } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 
-import { normalizeName, type Tag, type TagScope } from "@private-stock/core";
+import { normalizeName, type ShownTagPicture, type Tag, type TagScope } from "@private-stock/core";
 
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 
 import { AlreadyAdded } from "./AlreadyAdded";
 import { TagKindGlyph } from "./TagKindGlyph";
+import { TagPictureArt } from "./TagPictureArt";
 import classes from "./TagNameInput.module.scss";
 
 /**
@@ -127,16 +128,13 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fresh, signature]);
 
-    const picture = (kind: string, url: string | null | undefined) =>
-        url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-                src={url}
-                alt=""
+    const picture = (kind: string, shown: ShownTagPicture | null | undefined) =>
+        shown ? (
+            <TagPictureArt
+                picture={shown}
+                size="small"
                 className={classes.picture}
-                data-portrait={kind === "performer" || undefined}
-                loading="lazy"
-                decoding="async"
+                portrait={kind === "performer"}
             />
         ) : (
             <span
@@ -211,8 +209,7 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                                             })}
                                         >
                                             <Group gap="sm" wrap="nowrap" miw={0}>
-                                                {withPictures &&
-                                                    picture(group.kind, tag.picture?.smallUrl)}
+                                                {withPictures && picture(group.kind, tag.picture)}
                                                 <Stack gap={0} miw={0} style={{ flex: 1 }}>
                                                     <Text
                                                         size="sm"

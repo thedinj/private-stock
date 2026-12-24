@@ -18,11 +18,13 @@ import {
 
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { itemsOf, keywordListHref, SHARPNESS_LABELS, togetherHref } from "@/lib/tagBrowseView";
+import { tagPictureOrigin } from "@/lib/tagPictureOrigin";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
 import { TagHeart } from "./TagHeart";
 import { itemsText } from "./KeywordFact";
 import { averageText } from "./tagFigures";
+import { TagPictureArt } from "./TagPictureArt";
 import { TagSelectionBar } from "./TagSelectionBar";
 import classes from "./TagTable.module.scss";
 import { tagDay } from "./TagSortFact";
@@ -158,6 +160,14 @@ const SharpnessCell: React.FC<{ row: TagBrowseRow }> = ({ row }) => {
         );
     }
 
+    if (picture.source === "carriers") {
+        return (
+            <Text span size="xs" c="dimmed">
+                {tagPictureOrigin(row.tag.kind, picture)}
+            </Text>
+        );
+    }
+
     if (picture.sourcePx === null) {
         return (
             <Text span size="xs" c="dimmed">
@@ -190,7 +200,7 @@ const TableRow: React.FC<{
 }> = ({ row, sort, keywordId, showSharpness, scope, curator, seed, onDone, ticked, onTick }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
-    const thumb = tag.picture?.smallUrl ?? row.strip.find((item) => item.coverUrl)?.coverUrl;
+    const thumb = row.strip.find((item) => item.coverUrl)?.coverUrl;
     const lit = (own: TagBrowseSort) => (sort === own ? true : undefined);
 
     return (
@@ -213,9 +223,13 @@ const TableRow: React.FC<{
                     tabIndex={-1}
                     aria-hidden
                 >
-                    {thumb && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={thumb} alt="" loading="lazy" decoding="async" />
+                    {tag.picture ? (
+                        <TagPictureArt picture={tag.picture} size="small" />
+                    ) : (
+                        thumb && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={thumb} alt="" loading="lazy" decoding="async" />
+                        )
                     )}
                 </Link>
             </Table.Td>

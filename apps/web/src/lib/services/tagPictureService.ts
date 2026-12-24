@@ -11,7 +11,10 @@ import {
     ValidationError,
     assertSafeRelativePath,
     tagPictureRelPath,
+    TAG_PANELS_OVER_ITEMS,
+    TAG_PICTURE_PANELS,
     type SetTagPictureInput,
+    type ShownTagPicture,
     type TagPicture,
     type TagPictureSize,
 } from "@private-stock/core";
@@ -118,7 +121,8 @@ const toPicture = (row: tagPictureRepo.TagPictureRow): TagPicture => ({
 });
 
 /**
- * What each of these tags shows this viewer, by tag id. Tags without one are absent.
+ * The picture each of these tags has of its own, as this viewer sees it, by tag id. Tags without
+ * one are absent. Enough for performers; anything that may list keywords asks `shownPicturesReads`.
  *
  * A plan, so a tag list read off the thread reads its pictures there too (§20); `picturesFor`
  * runs it here.
@@ -137,12 +141,64 @@ export const picturesFor = (
     auth: AuthContext
 ): Map<string, TagPicture> => runNow(picturesReads(tagIds, auth));
 
+/**
+ * What each of these tags shows, by tag id: `picturesReads`, and for a keyword that is on
+ * performers or sources, theirs (§6 "A keyword's picture from who it is on"). A picture somebody
+ * chose for it always wins. One that is on nothing else is pictured by them however few; one that
+ * is on items too keeps its frame until it is on `TAG_PANELS_OVER_ITEMS` of them. Whichever kind
+ * it is on more of is shown, performers on a tie: portraits and frames do not mix.
+ */
+export function* shownPicturesReads(
+    tagIds: readonly string[],
+    auth: AuthContext
+): ReadPlan<Map<string, ShownTagPicture>> {
+    const shown = new Map<string, ShownTagPicture>(yield* picturesReads(tagIds, auth));
+    const rows = yield* read(
+        "tagCarrierPictures",
+        tagIds.filter((id) => shown.get(id)?.source !== "user"),
+        auth.accessibleRootIds,
+        TAG_PICTURE_PANELS
+    );
+    const carried = new Map<string, tagPictureRepo.CarrierPictureRow[]>();
+
+    for (const row of rows) {
+        const theirs = carried.get(row.keywordId);
+
+        // Performers come first, so another kind replaces them only by being on more.
+        if (!theirs || row.total > theirs[0]!.total) carried.set(row.keywordId, [row]);
+        else if (row.kind === theirs[0]!.kind) theirs.push(row);
+    }
+
+    for (const [keywordId, theirs] of carried) {
+        const { kind, total, onItems } = theirs[0]!;
+
+        if (onItems === 1 && total < TAG_PANELS_OVER_ITEMS) continue;
+
+        shown.set(keywordId, {
+            source: "carriers",
+            of: kind,
+            panels: theirs.map((row) => {
+                const { url, smallUrl } = toPicture(row);
+
+                return { url, smallUrl };
+            }),
+        });
+    }
+
+    return shown;
+}
+
+export const shownPicturesFor = (
+    tagIds: readonly string[],
+    auth: AuthContext
+): Map<string, ShownTagPicture> => runNow(shownPicturesReads(tagIds, auth));
+
 /** Each tag with its picture, or null: what every reader that draws one is handed. */
 export function* withPicturesReads<T extends { id: string }>(
     tags: T[],
     auth: AuthContext
-): ReadPlan<(T & { picture: TagPicture | null })[]> {
-    const pictures = yield* picturesReads(
+): ReadPlan<(T & { picture: ShownTagPicture | null })[]> {
+    const pictures = yield* shownPicturesReads(
         tags.map((tag) => tag.id),
         auth
     );
@@ -291,7 +347,7 @@ export const keepTagPicture = async (tagId: string, auth: AuthContext): Promise<
 export const clearTagPicture = async (
     tagId: string,
     auth: AuthContext
-): Promise<TagPicture | null> => {
+): Promise<ShownTagPicture | null> => {
     visibleTag(tagId, auth);
 
     const removed = tagPictureRepo.remove(tagId, "user");
@@ -302,7 +358,7 @@ export const clearTagPicture = async (
         }
     }
 
-    return picturesFor([tagId], auth).get(tagId) ?? null;
+    return shownPicturesFor([tagId], auth).get(tagId) ?? null;
 };
 
 export interface ResolvedTagPicture {

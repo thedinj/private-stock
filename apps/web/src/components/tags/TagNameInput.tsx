@@ -13,7 +13,12 @@ import {
 
 import { useDebouncedValue } from "@mantine/hooks";
 
-import { normalizeName, type DescribedKind, type TagScope } from "@private-stock/core";
+import {
+    normalizeName,
+    type DescribedKind,
+    type ShownTagPicture,
+    type TagScope,
+} from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
@@ -21,6 +26,7 @@ import { readLastTag, saveLastTag } from "@/lib/lastTag";
 
 import { AlreadyAdded } from "./AlreadyAdded";
 import { TagKindGlyph } from "./TagKindGlyph";
+import { TagPictureArt } from "./TagPictureArt";
 import classes from "./TagNameInput.module.scss";
 
 /**
@@ -167,7 +173,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                 ])
             ),
             aliases: new Map(tags.map((tag) => [tag.name, tag.aliases ?? []])),
-            pictures: new Map(tags.map((tag) => [tag.name, tag.picture?.smallUrl ?? null])),
+            pictures: new Map(tags.map((tag) => [tag.name, tag.picture ?? null])),
             near: data?.near ?? false,
         };
     }, [data, on]);
@@ -180,16 +186,13 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
      */
     const withPictures = kind === "performer" || [...pictures.values()].some(Boolean);
 
-    const slot = (picture: string | null | undefined) =>
+    const slot = (picture: ShownTagPicture | null | undefined) =>
         !withPictures ? null : picture ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-                src={picture}
-                alt=""
+            <TagPictureArt
+                picture={picture}
+                size="small"
                 className={classes.picture}
-                data-portrait={kind === "performer" || undefined}
-                loading="lazy"
-                decoding="async"
+                portrait={kind === "performer"}
             />
         ) : (
             <span

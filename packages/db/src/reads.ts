@@ -83,6 +83,7 @@ export const reads = {
     listTagsByKind: tagRepo.listByKind,
     searchTagsByKind: tagRepo.searchByKind,
     tagPictures: tagPictureRepo.effectiveFor,
+    tagCarrierPictures: tagPictureRepo.carrierPictures,
     findTag: tagRepo.findById,
     tagAliases: tagRepo.aliasesByTag,
     tagLinks: tagLinkRepo.linksByTag,

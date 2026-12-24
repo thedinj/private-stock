@@ -9,6 +9,7 @@ import { ViewerKeyTip } from "@/components/KeyTip";
 import { TOUCH_TARGET } from "@/theme";
 
 import { TagKindGlyph } from "./tags/TagKindGlyph";
+import { TagPictureArt } from "@/components/tags/TagPictureArt";
 import { TagPeek } from "./tags/TagPeek";
 
 import classes from "./CastItemRow.module.scss";
@@ -62,8 +63,7 @@ export const CastItemRow: React.FC<CastItemRowProps> = ({ title, judge, performe
                             >
                                 <span className={classes.face}>
                                     {tag.picture ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img src={tag.picture.smallUrl} alt="" decoding="async" />
+                                        <TagPictureArt picture={tag.picture} size="small" />
                                     ) : (
                                         <TagKindGlyph kind="performer" size={18} />
                                     )}
