@@ -7,9 +7,8 @@ import { SETTLED_BY_TAG } from "./appearanceRepo.js";
  * One person, two tags (§5f "One person, two tags"): what the detectors read, the pairs they found
  * at the last references run, and the decisions about them.
  *
- * The pairs are stored -- replaced whole by the worker after each references run -- because the
- * Review link shows how many are waiting, on every page an administrator opens, and a count of a
- * table of a dozen rows costs nothing where running the detectors would not. Decisions are keyed by
+ * The pairs are stored -- replaced whole by the worker after each references run, where
+ * the references are already in memory -- so opening the page does not run the detectors. Decisions are keyed by
  * the pair whichever way round, so a pair found again the other way, or by another detector, is
  * still decided.
  */
@@ -103,16 +102,6 @@ export const pairs = (domain: string): PairRow[] =>
               ORDER BY p."rank"`
         )
         .all(domain) as PairRow[];
-
-/** How many of the room's pairs nobody has decided about: what the Review link says. */
-export const waitingCount = (domain: string): number =>
-    db
-        .prepare(
-            `SELECT count(*) FROM "SamePersonPair" p ${DECISION_JOIN}
-              WHERE p."domain" = ? AND d."state" IS NULL`
-        )
-        .pluck()
-        .get(domain) as number;
 
 /** One stored pair, either way round. */
 export const findPair = (a: string, b: string): PairRow | undefined =>

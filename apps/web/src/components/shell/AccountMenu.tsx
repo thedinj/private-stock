@@ -17,10 +17,8 @@ import {
 import { AboutModal } from "@/components/shell/AboutModal";
 import { UPKEEP_PAGES } from "@/components/shell/appSections";
 import { useScreenLock } from "@/components/shell/ScreenLock";
-import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useProcessingPause } from "@/lib/api/processing";
-import { useSamePersonWaiting } from "@/lib/api/samePerson";
 import { useRememberedSectionHref } from "@/lib/rememberedPages";
 
 import classes from "./AccountMenu.module.scss";
@@ -29,8 +27,7 @@ import classes from "./AccountMenu.module.scss";
  * Behind your initial, at the header's end (§14 "The menu"): the upkeep, then your account.
  *
  * The dot is for one thing, processing left paused: nothing new is being made and nothing else
- * on the page says so. What waits in Review is nearly always something, and a dot that is always
- * lit is not read.
+ * on the page says so.
  */
 export const AccountMenu: React.FC<{
     /** Whether Review is here: a phone's bar has no room for it. */
@@ -43,7 +40,6 @@ export const AccountMenu: React.FC<{
     const reviewHref = useRememberedSectionHref("review");
     const isAdmin = hasScope("admin");
     const { data: pause } = useProcessingPause(isAdmin);
-    const { data: samePerson } = useSamePersonWaiting(isAdmin && withReview && roomRuns("faces"));
     const paused = pause?.paused ?? false;
     const name = user?.displayName ?? "Account";
 
@@ -86,18 +82,7 @@ export const AccountMenu: React.FC<{
                 </Menu.Target>
                 <Menu.Dropdown>
                     {isAdmin && <Menu.Label>Upkeep</Menu.Label>}
-                    {isAdmin &&
-                        withReview &&
-                        go(
-                            "Review",
-                            reviewHref,
-                            ReviewGlyph,
-                            samePerson?.waiting ? (
-                                <Text size="xs" c="brass.4">
-                                    {samePerson.waiting} same?
-                                </Text>
-                            ) : null
-                        )}
+                    {isAdmin && withReview && go("Review", reviewHref, ReviewGlyph)}
                     {isAdmin &&
                         UPKEEP_PAGES.map(({ label, href, Glyph }) =>
                             go(

@@ -7,7 +7,6 @@ import {
     type SamePersonPage,
     type SamePersonPair,
     type SamePersonQuery,
-    type SamePersonWaiting,
 } from "@private-stock/core";
 import { samePersonRepo } from "@private-stock/db";
 
@@ -101,9 +100,3 @@ export const bringBackSamePerson = (input: SamePersonBringBackInput, auth: AuthC
 
     samePersonRepo.bringBack(pair.tagId, pair.otherTagId);
 };
-
-/** What the Review link says. Zero for anybody who could not act on it. */
-export const samePersonWaiting = (auth: AuthContext): SamePersonWaiting => ({
-    waiting:
-        auth.scopes.includes("admin") && auth.domain ? samePersonRepo.waitingCount(auth.domain) : 0,
-});

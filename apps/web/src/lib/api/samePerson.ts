@@ -5,7 +5,6 @@ import type {
     SamePersonDecideInput,
     SamePersonList,
     SamePersonPage,
-    SamePersonWaiting,
 } from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
@@ -18,17 +17,9 @@ export const useSamePerson = (list: SamePersonList) =>
         queryFn: () => api<SamePersonPage>(`/api/same-person?list=${list}`),
     });
 
-/** How many pairs wait, for the Review link. Administrators only. */
-export const useSamePersonWaiting = (enabled: boolean) =>
-    useQuery({
-        queryKey: queryKeys.tags.samePersonWaiting(),
-        queryFn: () => api<SamePersonWaiting>("/api/same-person/waiting"),
-        enabled,
-    });
-
 /**
- * Later, Different people and Bring back move a pair between lists and change the count on the
- * Review link: every list and the count, one prefix. See docs/CACHE_KEYS.md.
+ * Later, Different people and Bring back move a pair between lists, and each list carries the counts
+ * of all of them: every list, one prefix. See docs/CACHE_KEYS.md.
  */
 const usePairMutation = <Input>(path: string) => {
     const queryClient = useQueryClient();

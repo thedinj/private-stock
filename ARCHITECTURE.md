@@ -3589,15 +3589,19 @@ paging. If that ever stops being true, the lines are too low.
   next; Different people stays until somebody brings it back. A Later pair says how many more items
   back it up since it was put off.
 
-**The Review link says how many wait.** "Counts nobody acts on" (§20) took the counts off Review,
-because each was a scan behind every page. This one is different: the queue grows quietly and only
-a merge clears it, so the count is the only thing that brings an administrator to it. It is
-affordable because **the pairs are stored**. The worker runs the detectors at the end of every
-references run (`faceAnchors`), where the references are already in memory, and writes the pairs to
+**Nothing outside the page says how many wait** (2026-12-24). The Review link carried this queue's
+count from 2026-12-18, and it misled: it read as everything waiting in Review and was one queue of
+four, and a mark on this tab alone would have said the others were empty. A dot on every queue was
+measured on the NAS instead. Duplicates, New people and this one are cheap. Suggestions and New
+names are not: about 2 s and 50-75 MB of disk each when cold, and New names 170 ms when warm, before
+matching the vocabulary. Neither gets cheaper by asking only whether there is anything: a queue that
+has been cleared has no first match to stop at, and New names has to group every reading. That is the
+cost "Counts nobody acts on" (§20) took off every page, so there are no marks at all.
+
+**The pairs are stored.** The worker runs the detectors at the end of every references run
+(`faceAnchors`), where the references are already in memory, and writes the pairs to
 `SamePersonPair` only when they changed: about 0.1 s to read the tags and people and 0.3 s to
-compare on the production snapshot. The link reads a count of a dozen rows. Working the pairs out
-when the page is opened was the first plan; it would have put the detectors behind every page the
-count is on. The decisions are `SamePersonDecision`, keyed by the pair. Pairs are within one room,
+compare on the production snapshot. The page reads a dozen rows. The decisions are `SamePersonDecision`, keyed by the pair. Pairs are within one room,
 because `mergeTags` refuses two rooms.
 
 **Run on the production snapshot** (2026-12-18), the three detectors found seven pairs: one by
@@ -10253,9 +10257,8 @@ this document is this menu.
   Review is behind your initial. There is no "More". The bar is not drawn on a page about one picture, and it gives way to anything else that
   stands at the foot of the screen (`HoldBottomBar`: a selection's actions, a review's Save).
 - **Your initial, at the header's end**, opens the upkeep -- Libraries, Processing, Household,
-  Utilities -- and then your account. Its dot means one thing, processing left paused. Review's count
-  is on Review instead: something is nearly always waiting there, and a dot that is always lit is
-  not read.
+  Utilities -- and then your account. Its dot means one thing, processing left paused. Review has
+  no mark, here or on the strip (§5f "One person, two tags").
 - **Review is on the strip**, not with the upkeep: sorting is much of what the app is for.
 - **Every row in a menu has an icon** (2026-12-23), and a hairline where one kind of row gives way
   to another: the libraries under the last search, the pinned under Playlists, Manage tags under the

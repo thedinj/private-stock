@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { initializeDatabase } from "../init.js";
 
 /**
- * One person, two tags (§5f): the pairs a run replaces, decisions held whichever way round, the
- * Review link's count, Bring back, and a pair going with its tag.
+ * One person, two tags (§5f): the pairs a run replaces, decisions held whichever way round,
+ * Bring back, and a pair going with its tag.
  */
 
 let db: Database.Database;
@@ -69,7 +69,6 @@ describe("pairs", () => {
             ["katie", "natty"],
         ]);
         expect(repo.pairs("family")).toHaveLength(1);
-        expect(repo.waitingCount("cellar")).toBe(1);
     });
 
     it("keep a decision whichever way round it was found, until brought back", () => {
@@ -85,7 +84,6 @@ describe("pairs", () => {
         // Found again the other way round, still decided.
         repo.replacePairs([finding("natty", "katie")]);
         expect(repo.pairs("cellar")[0]).toMatchObject({ state: "later", decidedItems: 2 });
-        expect(repo.waitingCount("cellar")).toBe(0);
 
         repo.decide({
             tagId: "katie",
@@ -98,7 +96,6 @@ describe("pairs", () => {
 
         repo.bringBack("katie", "natty");
         expect(repo.findPair("natty", "katie")?.state).toBeNull();
-        expect(repo.waitingCount("cellar")).toBe(1);
     });
 
     it("go with their tag, decision and all", () => {

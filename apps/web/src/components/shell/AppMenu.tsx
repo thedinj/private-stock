@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Box, CloseButton, Divider, NavLink, Popover, Text, VisuallyHidden } from "@mantine/core";
+import { Box, CloseButton, Divider, NavLink, Popover, Text } from "@mantine/core";
 
 import { CaretUpGlyph, HomeGlyph } from "@/components/media/Glyph";
 import { useAppSections, type AppSection } from "@/components/shell/appSections";
@@ -123,14 +123,8 @@ const SectionButton: React.FC<SectionProps> = ({ section, opened, onOpen, place 
                         <CaretUpGlyph size={12} />
                     </span>
                 )}
-                {section.waiting && (
-                    <span className={classes.waiting} title={section.waiting.label}>
-                        {section.waiting.count > 99 ? "99+" : section.waiting.count}
-                    </span>
-                )}
             </span>
             <span className={classes.label}>{section.label}</span>
-            {section.waiting && <VisuallyHidden>{section.waiting.label}</VisuallyHidden>}
         </Link>
     );
 

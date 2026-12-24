@@ -65,7 +65,3 @@ export type SamePersonDecideInput = z.infer<typeof samePersonDecideSchema>;
 
 export const samePersonBringBackSchema = z.object(pairInput);
 export type SamePersonBringBackInput = z.infer<typeof samePersonBringBackSchema>;
-
-/** What the Review link says: pairs in this room nobody has decided about. */
-export const samePersonWaitingSchema = z.object({ waiting: z.number().int() });
-export type SamePersonWaiting = z.infer<typeof samePersonWaitingSchema>;

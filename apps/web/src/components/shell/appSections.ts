@@ -25,12 +25,10 @@ import {
     WrenchGlyph,
     type GlyphProps,
 } from "@/components/media/Glyph";
-import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useLibraries } from "@/lib/api/libraries";
 import { usePlaylists } from "@/lib/api/playlists";
 import { useReviewPasses } from "@/lib/api/reviewPasses";
-import { useSamePersonWaiting } from "@/lib/api/samePerson";
 import { useSavedFilters } from "@/lib/api/savedFilters";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { parseView, savedFilterHref } from "@/lib/libraryQuery";
@@ -79,8 +77,6 @@ export interface AppSection {
     here: boolean;
     /** Offered as a list only when there is more than one. */
     pages: AppPage[];
-    /** Something waiting there, in a figure and in words. */
-    waiting?: { count: number; label: string };
 }
 
 const STUDIO_KINDS = ["capture", "clip"];
@@ -108,7 +104,6 @@ export const useAppSections = (): AppSection[] => {
     const { data: savedFilters } = useSavedFilters();
     const { data: playlists } = usePlaylists();
     const { data: reviewPasses } = useReviewPasses();
-    const { data: samePerson } = useSamePersonWaiting(isAdmin && roomRuns("faces"));
 
     /**
      * `/` is the front door; `/?view=…` or a named root is the library, and the library's Stills
@@ -182,8 +177,6 @@ export const useAppSections = (): AppSection[] => {
         href,
         active,
     });
-
-    const waiting = samePerson?.waiting ?? 0;
 
     const libraryPages: AppPage[] = [
         page(
@@ -330,10 +323,6 @@ export const useAppSections = (): AppSection[] => {
                       active: pathname.startsWith("/review"),
                       here: false,
                       pages: [],
-                      waiting:
-                          waiting > 0
-                              ? { count: waiting, label: "performers who may be one person" }
-                              : undefined,
                   },
               ]
             : []),

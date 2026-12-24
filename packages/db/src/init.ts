@@ -1500,8 +1500,8 @@ export function initializeDatabase(db: Database): void {
         );
 
         -- One person, two tags (§5f): the pairs of performers the detectors took for one person,
-        -- found after each references run and replaced whole. Stored only so the Review link can
-        -- say how many are waiting at the cost of a count of a dozen rows. "tagId" is the one the
+        -- found after each references run and replaced whole. Stored so that opening
+        -- the page does not run the detectors. "tagId" is the one the
         -- evidence is about, "otherTagId" who they may be; "rank" the detectors' order.
         CREATE TABLE IF NOT EXISTS "SamePersonPair" (
             "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
