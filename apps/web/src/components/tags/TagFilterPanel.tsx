@@ -137,22 +137,7 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
     return (
         <Stack gap="lg">
             {isDescribedKind(kind) && (
-                <KeywordPicker
-                    kind={kind}
-                    picks={{
-                        with: view.keywords,
-                        without: view.notKeywords,
-                        match: view.keywordMatch,
-                    }}
-                    onChange={(picks) =>
-                        onChange({
-                            keywords: picks.with,
-                            notKeywords: picks.without,
-                            keywordMatch: picks.match,
-                        })
-                    }
-                    touch={touch}
-                />
+                <KeywordPicker kind={kind} view={view} onChange={onChange} touch={touch} />
             )}
 
             {/* Those only their faces group (§6 "Mystery performers"): with the most videos first,

@@ -82,9 +82,56 @@ export const describedTagsSchema = z.object({
 });
 export type DescribedTags = z.infer<typeof describedTagsSchema>;
 
-/** A Tags list's keyword filter: carrying any or all of some, and carrying none of others. */
+/**
+ * Where a Tags list looks for a keyword (§6 "Keywords, on them and on their videos"): on the
+ * performer or source itself, on the items it is on, or either.
+ */
+export const tagKeywordsOnSchema = z.enum(["anywhere", "them", "videos"]);
+export type TagKeywordsOn = z.infer<typeof tagKeywordsOnSchema>;
+
+/**
+ * How many of their items a keyword must be on to count as theirs: any, `KEYWORD_SEVERAL`, or at
+ * least half. Says nothing about a keyword put on them directly.
+ */
+export const tagKeywordAmountSchema = z.enum(["any", "several", "half"]);
+export type TagKeywordAmount = z.infer<typeof tagKeywordAmountSchema>;
+
+export const KEYWORD_SEVERAL = 3;
+
+/** A Tags list's keyword filter: having any or all of some, and having none of others. */
 export const tagKeywordFilterShape = {
     keywords: tagIdListSchema.optional(),
     keywordMatch: z.enum(["any", "all"]).optional(),
     notKeywords: tagIdListSchema.optional(),
+    /** Left out for anywhere. */
+    keywordsOn: tagKeywordsOnSchema.optional(),
+    /** Left out for any. */
+    keywordAmount: tagKeywordAmountSchema.optional(),
 };
+
+/** The most of a performer's or source's item keywords a table row names, after their own. */
+export const ROW_ITEM_KEYWORDS = 3;
+
+/** A keyword as a table row has it: on them, on some of their items, or both. */
+export const rowKeywordSchema = z.object({
+    tagId: z.string(),
+    name: z.string(),
+    onThem: z.boolean(),
+    /** How many of their items carry it. */
+    items: z.number(),
+});
+export type RowKeyword = z.infer<typeof rowKeywordSchema>;
+
+/** A keyword that some performers, or sources, have either way, for a Tags list to offer. */
+export const reachableKeywordSchema = keywordInUseSchema.omit({ uses: true }).extend({
+    /** How many performers, or sources, have it: by each answer to `tagKeywordsOnSchema`. */
+    anywhere: z.number(),
+    them: z.number(),
+    videos: z.number(),
+});
+export type ReachableKeyword = z.infer<typeof reachableKeywordSchema>;
+
+export const reachableKeywordsResponseSchema = z.object({
+    keywords: z.array(reachableKeywordSchema),
+});
+export type ReachableKeywordsResponse = z.infer<typeof reachableKeywordsResponseSchema>;

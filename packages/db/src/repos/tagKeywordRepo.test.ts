@@ -20,6 +20,7 @@ vi.mock("../db", async () => {
 
 const mediaRepo = await import("./mediaRepo.js");
 const tagKeywordRepo = await import("./tagKeywordRepo.js");
+const keywordReachRepo = await import("./keywordReachRepo.js");
 const searchRepo = await import("./searchRepo.js");
 const tagRepo = await import("./tagRepo.js");
 const { db: sharedDb } = await import("../db.js");
@@ -174,5 +175,155 @@ describe("searching by a performer's keyword (§5c)", () => {
     it("does not give away somebody else's private keyword", () => {
         expect(found({ search: "Quillwort" })).toEqual([]);
         expect(found({ search: "Quillwort" }, OTHER)).toEqual(["s-through"]);
+    });
+});
+
+describe("keywords on them and on their items (§6)", () => {
+    const VIEWER = { userId: USER, rootIds: [ROOT] };
+    let ids: Record<"own" | "often" | "once" | "none", string>;
+    let keyword: string;
+    let secret: string;
+
+    beforeAll(() => {
+        ids = {
+            own: tag("performer"),
+            often: tag("performer"),
+            once: tag("performer"),
+            none: tag("performer"),
+        };
+        // Private, as nearly every real one is.
+        keyword = tag("tag", USER);
+        secret = tag("tag", OTHER);
+        tagKeywordRepo.add([ids.own], keyword, USER);
+
+        const put = (id: string, performer: string, tagged: boolean) => {
+            addItem(id, [performer]);
+            if (tagged) {
+                tagRepo.assign({ mediaId: id, tagId: keyword, userId: USER, createdById: USER });
+            }
+        };
+
+        for (const n of [1, 2, 3]) put(`k-often-${n}`, ids.often, true);
+        put("k-once-1", ids.once, true);
+        for (const n of [2, 3, 4]) put(`k-once-${n}`, ids.once, false);
+        put("k-none", ids.none, false);
+        tagRepo.assign({ mediaId: "k-none", tagId: secret, userId: OTHER, createdById: OTHER });
+    });
+
+    const listed = (options: Partial<Parameters<typeof tagRepo.browseTags>[2]>, viewer = USER) => {
+        const { rows, total } = tagRepo.browseTags("cellar", null, {
+            kind: "performer",
+            sort: "keywordItems",
+            shuffle: { a: 1, b: 0, prime: 101 },
+            viewerId: viewer,
+            rootIds: [ROOT],
+            limit: 100,
+            offset: 0,
+            keywords: [keyword],
+            ...options,
+        });
+
+        expect(rows).toHaveLength(total);
+
+        return rows;
+    };
+    const names = (...args: Parameters<typeof listed>) =>
+        listed(...args).map(
+            (row) => Object.entries(ids).find(([, id]) => id === row.id)?.[0] ?? row.id
+        );
+
+    it("finds them either way by default, and either alone", () => {
+        expect(names({})).toEqual(["often", "once", "own"]);
+        expect(names({ keywordsOn: "them" })).toEqual(["own"]);
+        expect(names({ keywordsOn: "videos" })).toEqual(["often", "once"]);
+    });
+
+    it("asks for more than one item, never of a keyword on them", () => {
+        expect(names({ keywordAmount: "several" })).toEqual(["often", "own"]);
+        expect(names({ keywordsOn: "videos", keywordAmount: "half" })).toEqual(["often"]);
+    });
+
+    it("leaves out by the same rule it lets in by", () => {
+        const without = (options: Parameters<typeof listed>[0]) =>
+            names({ keywords: [], notKeywords: [keyword], sort: "name", ...options });
+
+        expect(without({})).toContain("none");
+        expect(without({})).not.toContain("once");
+        expect(without({ keywordAmount: "half" })).toContain("once");
+        expect(without({ keywordsOn: "them" })).not.toContain("own");
+    });
+
+    it("lets all of several come from different places", () => {
+        const other = tag("tag", USER);
+        tagKeywordRepo.add([ids.often], other, USER);
+        const both = { keywords: [keyword, other], keywordMatch: "all" as const };
+
+        expect(names({ ...both, sort: "count" })).toEqual(["often"]);
+        expect(names({ ...both, sort: "count", keywordsOn: "them" })).toEqual([]);
+        tagKeywordRepo.remove([ids.often], other);
+    });
+
+    it("gives each row its figures for the one keyword", () => {
+        expect(listed({}).map((row) => [row.pickedItems, row.pickedOnThem])).toEqual([
+            [3, 0],
+            [1, 0],
+            [0, 1],
+        ]);
+        expect(names({ sort: "keywordShare", direction: "asc" })[0]).toBe("often");
+    });
+
+    it("says nothing to anybody else of a private keyword", () => {
+        expect(names({}, OTHER)).toEqual([]);
+        expect(keywordReachRepo.reachOf([keyword], { ...VIEWER, userId: OTHER }).size).toBe(0);
+        const offered = keywordReachRepo.reachable("cellar", "performer", VIEWER);
+
+        expect(offered.map((row) => row.tagId)).not.toContain(secret);
+        expect(offered.find((row) => row.tagId === keyword)).toMatchObject({
+            anywhere: 3,
+            them: 1,
+            videos: 2,
+        });
+    });
+
+    it("reaches as many performers as the list it opens", () => {
+        expect(keywordReachRepo.reachOf([keyword], VIEWER).get(keyword)).toEqual({
+            performer: listed({}).length,
+            source: 0,
+        });
+        const [first] = tagRepo.browseTags("cellar", USER, {
+            kind: "tag",
+            sort: "reach",
+            shuffle: { a: 1, b: 0, prime: 101 },
+            viewerId: USER,
+            rootIds: [ROOT],
+            limit: 1,
+            offset: 0,
+        }).rows;
+
+        expect(first?.id).toBe(keyword);
+    });
+
+    it("names a row's own keywords, then the most on its items", () => {
+        const extra = [tag("tag"), tag("tag")];
+
+        for (const id of extra) {
+            tagRepo.assign({
+                mediaId: "k-often-1",
+                tagId: id,
+                userId: null,
+                createdById: USER,
+            });
+        }
+        const rows = keywordReachRepo.keywordsOf("cellar", [ids.own, ids.often], 2, VIEWER);
+        const of = (id: string) =>
+            rows
+                .filter((row) => row.carrierId === id)
+                .map((row) => [row.tagId, row.onThem, row.items]);
+
+        expect(of(ids.own)).toEqual([[keyword, 1, 0]]);
+        expect(of(ids.often)).toEqual([
+            [keyword, 0, 3],
+            [extra[0], 0, 1],
+        ]);
     });
 });

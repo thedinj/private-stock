@@ -22,9 +22,9 @@ import { FilmstripRow } from "@/components/browse/FilmstripRow";
  */
 
 interface CompanionRowProps {
-    /** The tag whose page this is. */
-    tagId: string;
     companion: TagCompanion;
+    /** The grid of every item carrying both. */
+    bothHref: string;
     /** Carried to the companion's profile so its picture comes from the same shuffle. */
     seed: number;
     /** Whether the section keeps a column for portraits, some of its rows having one. */
@@ -32,16 +32,11 @@ interface CompanionRowProps {
 }
 
 export const CompanionRow: React.FC<CompanionRowProps> = ({
-    tagId,
     companion,
+    bothHref,
     seed,
     pictureSlot,
 }) => {
-    const togetherHref = `/?${new URLSearchParams({
-        view: "grid",
-        tags: `${tagId},${companion.tagId}`,
-    }).toString()}`;
-
     return (
         <FilmstripRow
             name={companion.name}
@@ -66,7 +61,7 @@ export const CompanionRow: React.FC<CompanionRowProps> = ({
             actions={
                 <Anchor
                     component={Link}
-                    href={togetherHref}
+                    href={bothHref}
                     size="sm"
                     c="brass.4"
                     underline="never"

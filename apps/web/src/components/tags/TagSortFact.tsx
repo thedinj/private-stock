@@ -27,6 +27,10 @@ const factOf = (row: TagBrowseRow, sort: TagBrowseSort): string | null => {
         case "count":
         case "photos":
         case "clips":
+        // Said by the row's own keyword fact, and by a keyword's counts.
+        case "keywordItems":
+        case "keywordShare":
+        case "reach":
         case "name":
         case "random":
             return null;

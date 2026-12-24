@@ -160,6 +160,30 @@
     }
 }
 
+.keywordsCell {
+    min-width: 180px;
+    font-size: var(--mantine-font-size-xs);
+}
+
+// On them: boxed. On their items: plain, with how many.
+.own,
+.onItems {
+    display: inline-block;
+    padding-block: 2px;
+    white-space: nowrap;
+}
+
+.table td a.own {
+    padding-inline: 8px;
+    border: 1px solid var(--mantine-color-brass-7);
+    border-radius: var(--mantine-radius-xl);
+    color: var(--mantine-color-brass-3);
+}
+
+.onItems span {
+    color: var(--mantine-color-dimmed);
+}
+
 .markCell {
     width: 44px;
     padding-inline: 0;

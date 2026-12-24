@@ -214,7 +214,9 @@ const refreshSuggestions = (
             stale(queryKeys.tags.profileOf(tagId));
             stale(queryKeys.tags.matching(tagId));
         }
-        if (kind === "performer") stale(queryKeys.tags.companionsAll());
+        // Any facet's: a performer's page names keywords and sources, and a keyword's its people.
+        stale(queryKeys.tags.companionsAll());
+        stale(queryKeys.tags.keywordsReachableAll());
         // A removal can retire the facet's last tag (`pruneUnused`).
         if (op === "remove") stale(queryKeys.tags.kinds());
     }

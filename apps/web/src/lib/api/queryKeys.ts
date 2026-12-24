@@ -234,6 +234,10 @@ export const queryKeys = {
          * `tags`, so every vocabulary change reaches them.
          */
         keywordsInUse: (kind: DescribedKind) => ["tags", "keywordsInUse", kind],
+        /** Every reachable list, for the edits to one item that move them. */
+        keywordsReachableAll: () => ["tags", "keywordsReachable"],
+        /** Those any of a kind has on them or on their items, for the Tags lists' filter (§6). */
+        keywordsReachable: (kind: DescribedKind) => ["tags", "keywordsReachable", kind],
         /** The keywords a selection of performers or sources carries; ids sorted and joined. */
         keywordsCarried: (tagIds: string) => ["tags", "keywordsCarried", tagIds],
         /**

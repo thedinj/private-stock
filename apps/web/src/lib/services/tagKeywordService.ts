@@ -7,8 +7,9 @@ import {
     type ChangeTagKeywordsResult,
     type DescribedKind,
     type KeywordsInUseResponse,
+    type ReachableKeywordsResponse,
 } from "@private-stock/core";
-import { db, tagKeywordRepo, tagRepo } from "@private-stock/db";
+import { db, read, runOffThread, tagKeywordRepo, tagRepo, type ReadPlan } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { vocabularyChanged } from "./ocrMatchHooks";
@@ -110,3 +111,35 @@ export const listKeywordsInUse = (
         })),
     };
 };
+
+/**
+ * The keywords any performer, or any source, has on them or on their items (§6 "Keywords, on them
+ * and on their videos"): what a Tags list's filter offers.
+ */
+function* reachableReads(
+    kind: DescribedKind,
+    auth: AuthContext
+): ReadPlan<ReachableKeywordsResponse> {
+    const rows = yield* read("reachableKeywords", roomOf(auth), kind, {
+        userId: auth.userId,
+        rootIds: auth.accessibleRootIds,
+    });
+    const aliases = yield* read(
+        "tagAliases",
+        rows.map((row) => row.tagId)
+    );
+
+    return {
+        keywords: rows.map((row) => ({
+            ...row,
+            private: row.private === 1,
+            aliases: aliases.get(row.tagId) ?? [],
+        })),
+    };
+}
+
+/** On a reader thread: it walks every keyword's items (§20 "Reads off the thread"). */
+export const listReachableKeywords = (
+    kind: DescribedKind,
+    auth: AuthContext
+): Promise<ReachableKeywordsResponse> => runOffThread(reachableReads(kind, auth));

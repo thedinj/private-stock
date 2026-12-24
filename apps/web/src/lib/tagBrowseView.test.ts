@@ -7,6 +7,8 @@ import {
     tagBrowseFields,
     tagGridHref,
     TAG_GRID_LIMIT,
+    tagSortsFor,
+    togetherHref,
 } from "./tagBrowseView";
 import { defineView } from "./urlView";
 
@@ -40,15 +42,15 @@ describe("the chips", () => {
 });
 
 describe("performers by their own keywords (§6)", () => {
-    const view = read("keywords=red,ret&notKeywords=todo");
+    const view = read("keywords=red,ret&notKeywords=todo&keywordsOn=them");
 
     it("says them by name, and each exclusion goes on its own", () => {
         const names: Record<string, string> = { red: "redhead", ret: "retired", todo: "acquire" };
         const chips = activeTagFilters(view, (id) => names[id]);
 
         expect(chips.map((chip) => chip.label)).toEqual([
-            "Tagged redhead and retired",
-            "Not tagged acquire",
+            "Tagged redhead and retired on them",
+            "Not tagged acquire on them",
         ]);
         expect({ ...view, ...chips[1].clear }.notKeywords).toEqual([]);
         expect(read("keywords=red").keywordMatch).toBe("all");
@@ -67,6 +69,54 @@ describe("performers by their own keywords (§6)", () => {
                 rules: [{ t: "described", kind: "performer", ids: ["todo"], match: "any" }],
             },
         ]);
+    });
+});
+
+describe("performers by the keywords on their videos (§6)", () => {
+    const label = (query: string) =>
+        activeTagFilters(read(`keywords=red&${query}`), () => "redhead").map((chip) => chip.label);
+
+    it("looks anywhere unless told, and says where else and how much", () => {
+        expect(label("")).toEqual(["Tagged redhead"]);
+        expect(label("keywordsOn=videos")).toEqual(["Tagged redhead on their videos"]);
+        expect(label("keywordAmount=half")).toEqual([
+            "Tagged redhead on them or at least half their videos",
+        ]);
+        // How much is a question about videos, and there are none to ask about.
+        expect(label("keywordsOn=them&keywordAmount=half")).toEqual(["Tagged redhead on them"]);
+    });
+
+    it("names the tags for a grid, the library having no such filter", () => {
+        const href = tagGridHref("performer", read("keywords=red&keywordsOn=videos"), ["a", "b"]);
+
+        expect(parseView(new URLSearchParams(href.slice(2))).groups[0].rules).toEqual([
+            { t: "tag", id: "a" },
+            { t: "tag", id: "b" },
+        ]);
+    });
+
+    it("opens the items both are on, photos too and clips never", () => {
+        const kindOf = (videos: boolean, photos: boolean) => {
+            const href = togetherHref("a", "b", { videos, photos });
+            const view = parseView(new URLSearchParams(href.slice(2)));
+
+            expect(view.tags).toEqual(["a", "b"]);
+
+            return [view.kind, view.groups.length];
+        };
+
+        expect(kindOf(true, false)).toEqual(["video", 0]);
+        expect(kindOf(false, true)).toEqual(["image", 0]);
+        expect(kindOf(true, true)).toEqual(["all", 1]);
+    });
+
+    it("orders by a keyword's videos only while there is one keyword", () => {
+        const sorts = (kind: string, query: string) => tagSortsFor(kind, read(query));
+
+        expect(sorts("performer", "keywords=red")).toContain("keywordItems");
+        expect(sorts("performer", "keywords=red,ret")).not.toContain("keywordItems");
+        expect(sorts("performer", "")).not.toContain("reach");
+        expect(sorts("tag", "")).toContain("reach");
     });
 });
 

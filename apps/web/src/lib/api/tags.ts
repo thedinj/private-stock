@@ -255,6 +255,10 @@ const filterParams = (filters: TagMapQuery): URLSearchParams => {
         params.set("keywordMatch", filters.keywordMatch ?? "all");
     }
     if (filters.notKeywords?.length) params.set("notKeywords", filters.notKeywords.join(","));
+    if (filters.keywords?.length || filters.notKeywords?.length) {
+        if (filters.keywordsOn) params.set("keywordsOn", filters.keywordsOn);
+        if (filters.keywordAmount) params.set("keywordAmount", filters.keywordAmount);
+    }
 
     return params;
 };
@@ -265,6 +269,7 @@ export const useTagBrowse = (filters: TagBrowseFilters, enabled = true) => {
     params.set("sort", filters.sort);
     params.set("seed", String(filters.seed));
     if (filters.direction) params.set("direction", filters.direction);
+    if (filters.rowKeywords) params.set("rowKeywords", "1");
 
     return useInfiniteQuery({
         enabled,

@@ -9,6 +9,7 @@ import { SectionHead } from "@/components/library/LibraryRoom";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { DEFAULT_VIEW, viewToParams } from "@/lib/libraryQuery";
 import { describedGroups } from "@/lib/keywordPicks";
+import { keywordListHref } from "@/lib/tagBrowseView";
 
 import classes from "./CompanionsSection.module.scss";
 import { TagKindGlyph } from "./TagKindGlyph";
@@ -35,8 +36,9 @@ export const DescribedTagsSection: React.FC<{
     return (
         <Box>
             <SectionHead
-                title={`${total.toLocaleString()} ${(total === 1 ? facetLabel(kind) : many).toLowerCase()}`}
-                href={`/tags/${kind}s?keywords=${encodeURIComponent(keywordId)}`}
+                title={`On ${total === 1 ? "this" : "these"} ${(total === 1 ? facetLabel(kind) : many).toLowerCase()}`}
+                note={total > tags.length ? `${total.toLocaleString()} in all` : undefined}
+                href={keywordListHref(kind, keywordId, "them")}
             />
             <Box className={classes.portraits}>
                 {tags.map((tag) => (

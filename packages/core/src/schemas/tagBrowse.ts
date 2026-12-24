@@ -3,7 +3,12 @@ import { z } from "zod";
 import { sortDirectionSchema, type SortDirection } from "../domain.js";
 import type { FilterGroup } from "./filterLogic.js";
 import { markFilterSchema, mediaListItemSchema } from "./media.js";
-import { carriedKeywordSchema, describedTagsSchema, tagKeywordFilterShape } from "./tagKeywords.js";
+import {
+    carriedKeywordSchema,
+    describedTagsSchema,
+    rowKeywordSchema,
+    tagKeywordFilterShape,
+} from "./tagKeywords.js";
 import { facetKindSchema, tagPictureSchema, tagScopeSchema, tagSchema } from "./tags.js";
 
 /**
@@ -26,6 +31,12 @@ export const tagBrowseSortSchema = z.enum([
     "rating",
     /** The viewer's own clips carrying it. */
     "clips",
+    /** Performers or sources, by how many of their items have the one keyword filtered by. */
+    "keywordItems",
+    /** The same, by how much of theirs that is. */
+    "keywordShare",
+    /** Keywords, by how many performers have them, on them or on their items. */
+    "reach",
     "random",
 ]);
 export type TagBrowseSort = z.infer<typeof tagBrowseSortSchema>;
@@ -123,6 +134,8 @@ export const tagBrowseQuerySchema = z.object({
      * lives in the address so Back from a profile returns to the strips that were there.
      */
     seed: z.coerce.number().int().min(0).max(2_147_483_647),
+    /** Whether each row names its keywords: the table's column, and nobody else's cost. */
+    rowKeywords: z.preprocess((value) => value === "1" || value === true, z.boolean()).optional(),
 });
 export type TagBrowseQuery = z.infer<typeof tagBrowseQuerySchema>;
 
@@ -144,6 +157,15 @@ export const tagBrowseRowSchema = z.object({
     createdAt: z.string(),
     /** A few of its items, in the seed's order, already filtered to what the viewer may see. */
     strip: z.array(mediaListItemSchema),
+    /**
+     * Where exactly one keyword is filtered by: whether it is on this performer or source, and on
+     * how many of their videos and photos. Null otherwise.
+     */
+    picked: z.object({ onThem: z.boolean(), items: z.number() }).nullable(),
+    /** Their keywords: their own, then those most on their items. Null unless asked for. */
+    keywords: z.array(rowKeywordSchema).nullable(),
+    /** A keyword's performers and sources, on them or on their items; null for anything else. */
+    reach: z.object({ performer: z.number(), source: z.number() }).nullable(),
 });
 export type TagBrowseRow = z.infer<typeof tagBrowseRowSchema>;
 
@@ -159,6 +181,7 @@ export const tagMapQuerySchema = tagBrowseQuerySchema.omit({
     direction: true,
     page: true,
     seed: true,
+    rowKeywords: true,
 });
 export type TagMapQuery = z.infer<typeof tagMapQuerySchema>;
 
@@ -222,7 +245,10 @@ export const COMPANIONS_PER_KIND = 6;
  */
 export const COMPANION_SHARE_POOL = 40;
 
-/** Fewer items in common than this and a share says nothing: one of one is not "known for it". */
+/** The people, and the sources, a keyword's page names before "See all". */
+export const KEYWORD_COMPANIONS = 12;
+
+/** Fewer items in common than this and a share says little: one of one is not "mostly". */
 export const COMPANION_SHARE_MIN = 3;
 
 /**
@@ -237,21 +263,29 @@ export const COMPANION_SHARE_MIN = 3;
  *   "With …" shelf is always a person), and keywords on a performer's or a source's page, where
  *   one is shown at a time as a shelf.
  * - `mostOf`: also rank it by how much of the companion's own items this tag is ("9 of 11"):
- *   people on any page but a performer's, and sources on a keyword's (or any other facet's).
+ *   people on a source's page.
+ * - `totals`: the most shared say how many items of their own they have ("3 of 12"): people and
+ *   sources on a keyword's page (or any other facet's).
+ * - `shown`: how many are named. A performer's and a source's keywords are all of those weighed,
+ *   since the page folds the rest away.
  */
 export const companionPlan = (
     pageKind: string,
     companionKind: string
-): { strips: boolean; mostOf: boolean } => {
+): { strips: boolean; mostOf: boolean; totals: boolean; shown: number } => {
     const keywordLike = pageKind !== "performer" && pageKind !== "source";
+    const totals = keywordLike && (companionKind === "performer" || companionKind === "source");
+    const theirKeywords = companionKind === "tag" && !keywordLike;
 
     return {
-        strips:
-            companionKind === "performer" ||
-            (companionKind === "tag" && (pageKind === "performer" || pageKind === "source")),
-        mostOf:
-            (companionKind === "performer" && pageKind !== "performer") ||
-            (companionKind === "source" && keywordLike),
+        strips: companionKind === "performer" || theirKeywords,
+        mostOf: companionKind === "performer" && pageKind === "source",
+        totals,
+        shown: totals
+            ? KEYWORD_COMPANIONS
+            : theirKeywords
+              ? COMPANION_SHARE_POOL
+              : COMPANIONS_PER_KIND,
     };
 };
 
@@ -259,13 +293,16 @@ export const tagCompanionSchema = z.object({
     tagId: z.string(),
     name: z.string(),
     kind: facetKindSchema,
-    /** Items carrying both. */
+    /** Items carrying both, and how many of those are photos. */
     shared: z.number(),
+    photos: z.number(),
     /**
-     * The companion's own items the viewer can see, where it is ranked by how much of them this
-     * tag is ("9 of 11"); null where it is ranked by `shared` alone.
+     * The companion's own items the viewer can see, where the page says how much of them this tag
+     * is ("9 of 11"); null elsewhere.
      */
     total: z.number().nullable(),
+    /** On a keyword's page, whether the keyword is also on this performer or source itself. */
+    onThem: z.boolean(),
     /** Their picture: a person's portrait, anything else's frame. */
     picture: tagPictureSchema.nullable(),
     /**
@@ -279,6 +316,8 @@ export type TagCompanion = z.infer<typeof tagCompanionSchema>;
 /** One facet found on a tag's items, both ways round. */
 export const companionFacetSchema = z.object({
     kind: facetKindSchema,
+    /** How many of the facet share anything with it: more than `mostShared` names, often. */
+    found: z.number(),
     /** The most shared, most first. */
     mostShared: z.array(tagCompanionSchema),
     /**
@@ -294,7 +333,7 @@ export type CompanionFacet = z.infer<typeof companionFacetSchema>;
  *
  * Not part of the profile: the page draws without it, and it is fetched only once the tag's
  * own content is on screen and the sections -- or the day's "With …" shelf -- are near the
- * viewport. Empty for a private tag.
+ * viewport.
  */
 export const tagCompanionsResponseSchema = z.object({
     facets: z.array(companionFacetSchema),

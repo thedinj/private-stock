@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Box, Button, Group, Skeleton, Text } from "@mantine/core";
+import { Anchor, Box, Button, Group, Skeleton, Text } from "@mantine/core";
 
 import {
     COMPANION_STRIPS,
@@ -15,6 +15,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { SectionHead, ShelfTiles } from "@/components/library/LibraryRoom";
 import { useTagCompanions } from "@/lib/api/tags";
 import { facetLabelPlural } from "@/lib/facetLabels";
+import { keywordListHref, togetherHref } from "@/lib/tagBrowseView";
 import { useNearViewport } from "@/lib/useNearViewport";
 
 import { CompanionRow } from "./CompanionRow";
@@ -35,9 +36,9 @@ import rowClasses from "@/components/browse/FilmstripRow.module.scss";
  *   keywords, one shelf at a time of the items carrying both.
  * - **A source's**: "Regulars", the people most often there, as portraits; "Mostly here", the
  *   people most of whose items are from there; "Known for", its keywords as a performer's.
- * - **A keyword's** (and any other facet's): "Most known for it", the people it is the largest
- *   share of; "Where it comes from", sources by the same share; "Goes with", keywords that turn
- *   up with it, each a grid of both.
+ * - **A keyword's** (and any other facet's): "Most known for it", the people with the most items
+ *   tagged with it, out of how many, saying who also carries it themselves; "Where it comes from",
+ *   sources the same way; "Goes with", keywords that turn up with it, each a grid of both.
  *
  * Any other facet found gets a line of names under its own heading. The server ranks and samples
  * (`companionPlan`); this only draws.
@@ -66,17 +67,20 @@ interface CompanionsSectionProps {
     shelved: ReadonlySet<string> | null;
 }
 
-/** The grid of every item carrying both tags. */
-const togetherHref = (tagId: string, otherId: string): string =>
-    `/?${new URLSearchParams({ view: "grid", tags: `${tagId},${otherId}` }).toString()}`;
-
 const number = (value: number): string => value.toLocaleString();
 
-/** "9 of 11", where the companion was ranked by share; else how many in common. */
+/** "9 of 11", where the page says how much of theirs it is; else how many in common. */
 const figure = (companion: TagCompanion): string =>
     companion.total === null
         ? number(companion.shared)
         : `${number(companion.shared)} of ${number(companion.total)}`;
+
+/** The grid of what the two share. */
+const bothHref = (tagId: string, companion: TagCompanion): string =>
+    togetherHref(tagId, companion.tagId, {
+        videos: companion.photos < companion.shared,
+        photos: companion.photos > 0,
+    });
 
 /** A row's shape with nothing in it yet: the name, the strip, the link, at their real sizes. */
 const PlaceholderRow: React.FC = () => (
@@ -106,26 +110,28 @@ const PlaceholderRow: React.FC = () => (
 const NameLine: React.FC<{
     title: string;
     note?: string;
+    href?: string;
     tagId: string;
     companions: TagCompanion[];
-}> = ({ title, note, tagId, companions }) => {
+}> = ({ title, note, href, tagId, companions }) => {
     if (companions.length === 0) return null;
 
     return (
         <Box>
-            <SectionHead title={title} note={note} />
+            <SectionHead title={title} note={note} href={href} />
             <Group gap="xs" wrap="wrap">
                 {companions.map((companion) => (
                     <TagPeek key={companion.tagId} tagId={companion.tagId}>
                         <Button
                             component={Link}
-                            href={togetherHref(tagId, companion.tagId)}
+                            href={bothHref(tagId, companion)}
                             variant="default"
                             radius="xl"
                             size="sm"
                             rightSection={
                                 <Text span size="xs" c="dimmed">
                                     {figure(companion)}
+                                    {companion.onThem && " · on them"}
                                 </Text>
                             }
                         >
@@ -142,42 +148,53 @@ const NameLine: React.FC<{
 const PortraitRow: React.FC<{
     title: string;
     note?: string;
+    href?: string;
     seed: number;
+    /** The tag whose page this is: each figure opens the grid of both. */
+    tagId: string;
     companions: TagCompanion[];
-}> = ({ title, note, seed, companions }) => {
+}> = ({ title, note, href, seed, tagId, companions }) => {
     if (companions.length === 0) return null;
 
     return (
         <Box>
-            <SectionHead title={title} note={note} />
+            <SectionHead title={title} note={note} href={href} />
             <Box className={classes.portraits}>
                 {companions.map((companion) => (
-                    <TagPeek key={companion.tagId} tagId={companion.tagId}>
-                        <Link
-                            href={`/tags/${companion.tagId}?seed=${seed}`}
-                            className={classes.portrait}
+                    <Box key={companion.tagId} miw={0}>
+                        <TagPeek tagId={companion.tagId}>
+                            <Link
+                                href={`/tags/${companion.tagId}?seed=${seed}`}
+                                className={classes.portrait}
+                            >
+                                <Box className={classes.face}>
+                                    {companion.picture ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                            src={companion.picture.smallUrl}
+                                            alt=""
+                                            loading="lazy"
+                                            decoding="async"
+                                        />
+                                    ) : (
+                                        <TagKindGlyph kind={companion.kind} />
+                                    )}
+                                </Box>
+                                <Text className={classes.portraitName} lineClamp={2}>
+                                    {companion.name}
+                                </Text>
+                            </Link>
+                        </TagPeek>
+                        <Anchor
+                            component={Link}
+                            href={bothHref(tagId, companion)}
+                            className={classes.portraitFigure}
+                            aria-label={`See ${number(companion.shared)} with ${companion.name}`}
                         >
-                            <Box className={classes.face}>
-                                {companion.picture ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                        src={companion.picture.smallUrl}
-                                        alt=""
-                                        loading="lazy"
-                                        decoding="async"
-                                    />
-                                ) : (
-                                    <TagKindGlyph kind={companion.kind} />
-                                )}
-                            </Box>
-                            <Text className={classes.portraitName} lineClamp={2}>
-                                {companion.name}
-                            </Text>
-                            <Text size="xs" c="dimmed">
-                                {figure(companion)}
-                            </Text>
-                        </Link>
-                    </TagPeek>
+                            {figure(companion)}
+                            {companion.onThem && " · on them"}
+                        </Anchor>
+                    </Box>
                 ))}
             </Box>
         </Box>
@@ -195,6 +212,9 @@ const KeywordShelf: React.FC<{ title: string; tagId: string; companions: TagComp
     companions,
 }) => {
     const withItems = companions.filter((companion) => companion.strip.length > 0);
+    // Past the few with a strip: folded away, each a grid of both.
+    const rest = companions.filter((companion) => companion.strip.length === 0);
+    const [unfolded, setUnfolded] = useState(false);
     const [chosenId, setChosenId] = useState<string | null>(null);
     const chosen =
         withItems.find((companion) => companion.tagId === chosenId) ?? withItems[0] ?? null;
@@ -206,7 +226,7 @@ const KeywordShelf: React.FC<{ title: string; tagId: string; companions: TagComp
             <SectionHead
                 title={`${title}: ${chosen.name}`}
                 note={`${number(chosen.shared)} together`}
-                href={togetherHref(tagId, chosen.tagId)}
+                href={bothHref(tagId, chosen)}
             />
             <Group gap="xs" wrap="wrap" mb="sm" role="group" aria-label={title}>
                 {withItems.map((companion) => {
@@ -231,6 +251,36 @@ const KeywordShelf: React.FC<{ title: string; tagId: string; companions: TagComp
                         </Button>
                     );
                 })}
+                {rest.length > 0 && !unfolded && (
+                    <Button
+                        variant="subtle"
+                        color="brass"
+                        radius="xl"
+                        size="sm"
+                        onClick={() => setUnfolded(true)}
+                    >
+                        {number(rest.length)} more
+                    </Button>
+                )}
+                {unfolded &&
+                    rest.map((companion) => (
+                        <Button
+                            key={companion.tagId}
+                            component={Link}
+                            href={bothHref(tagId, companion)}
+                            variant="subtle"
+                            color="brass"
+                            radius="xl"
+                            size="sm"
+                            rightSection={
+                                <Text span size="xs" c="dimmed">
+                                    {number(companion.shared)}
+                                </Text>
+                            }
+                        >
+                            {companion.name} →
+                        </Button>
+                    ))}
             </Group>
             {/* Keyed, so a new choice lays its own tiles out rather than animating the last. */}
             <ShelfTiles key={chosen.tagId} items={chosen.strip} />
@@ -258,8 +308,8 @@ const AppearsWith: React.FC<{
             {rows.map((companion) => (
                 <CompanionRow
                     key={companion.tagId}
-                    tagId={tagId}
                     companion={companion}
+                    bothHref={bothHref(tagId, companion)}
                     seed={seed}
                     // Names in line, once any of these has a portrait (§6 "A tag's picture").
                     pictureSlot={pictureSlot}
@@ -301,7 +351,7 @@ const Sections: React.FC<{
     const facet = (facetKind: string): CompanionFacet => {
         const found = data.facets.find((each) => each.kind === facetKind);
 
-        return found ?? { kind: facetKind, mostShared: [], mostOf: [] };
+        return found ?? { kind: facetKind, found: 0, mostShared: [], mostOf: [] };
     };
     const people = facet("performer");
     const sources = facet("source");
@@ -346,11 +396,12 @@ const Sections: React.FC<{
 
         return (
             <>
-                <PortraitRow title="Regulars" seed={seed} companions={regulars} />
+                <PortraitRow title="Regulars" seed={seed} tagId={tagId} companions={regulars} />
                 <PortraitRow
                     title="Mostly here"
                     note="most of their items are from here"
                     seed={seed}
+                    tagId={tagId}
                     companions={mostlyHere}
                 />
                 <KeywordShelf title="Known for" tagId={tagId} companions={keywords.mostShared} />
@@ -359,21 +410,25 @@ const Sections: React.FC<{
         );
     }
 
-    // A keyword's page, and any other facet's: who and where it is most a part of.
+    // A keyword's page, and any other facet's: who and where it is most often found.
+    const listed = (each: CompanionFacet, of: "performer" | "source") => ({
+        note: `tagged on, of all they have${
+            each.found > each.mostShared.length ? ` · ${number(each.found)} in all` : ""
+        }`,
+        // Only a keyword is something their lists can be asked for.
+        href: kind === "tag" ? keywordListHref(of, tagId, "videos") : undefined,
+        companions: each.mostShared,
+    });
+
     return (
         <>
             <PortraitRow
                 title="Most known for it"
-                note="by share of their items"
                 seed={seed}
-                companions={people.mostOf}
-            />
-            <NameLine
-                title="Where it comes from"
-                note="by share of their items"
                 tagId={tagId}
-                companions={sources.mostOf}
+                {...listed(people, "performer")}
             />
+            <NameLine title="Where it comes from" tagId={tagId} {...listed(sources, "source")} />
             <NameLine title="Goes with" tagId={tagId} companions={facet(kind).mostShared} />
             {kind !== "tag" && (
                 <NameLine

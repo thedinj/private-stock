@@ -56,6 +56,18 @@
     }
 }
 
+// Under the portrait and a link of its own: the items both are on.
+.portraitFigure {
+    display: block;
+    padding-block: 4px;
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+
+    @media (pointer: coarse) {
+        min-height: 44px;
+    }
+}
+
 .portraitName {
     font-size: var(--mantine-font-size-sm);
     color: var(--ps-title);

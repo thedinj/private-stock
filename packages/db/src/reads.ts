@@ -21,6 +21,7 @@ import * as reviewPassRepo from "./repos/reviewPassRepo.js";
 import * as scanRepo from "./repos/scanRepo.js";
 import * as stageRepo from "./repos/stageRepo.js";
 import * as tagKeywordRepo from "./repos/tagKeywordRepo.js";
+import * as keywordReachRepo from "./repos/keywordReachRepo.js";
 import * as tagLinkRepo from "./repos/tagLinkRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
@@ -89,6 +90,10 @@ export const reads = {
     keywordsCarriedBy: tagKeywordRepo.carriedBy,
     tagsDescribedBy: tagKeywordRepo.describedBy,
     describedCounts: tagKeywordRepo.describedCounts,
+    // Who has a keyword on them or on their items: the lists' figures, column and filter.
+    keywordReachOf: keywordReachRepo.reachOf,
+    reachableKeywords: keywordReachRepo.reachable,
+    rowKeywords: keywordReachRepo.keywordsOf,
     tagCountByKind: tagRepo.countByKind,
     // A tag's ratings histogram and the room's behind it, on its page and its peek card.
     tagRatingCounts: tagRepo.ratingCounts,

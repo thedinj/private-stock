@@ -10,6 +10,7 @@ import { rememberShelf } from "@/lib/returnTo";
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { KeywordFact } from "./KeywordFact";
 import { KindCounts } from "./KindCounts";
 import { averageText } from "./tagFigures";
 import classes from "./TagMosaicRow.module.scss";
@@ -32,6 +33,8 @@ import { tagDay } from "./TagSortFact";
 interface TagMosaicRowProps {
     row: TagBrowseRow;
     sort: TagBrowseSort;
+    /** The one keyword the list is filtered by, whose figures the row gives. */
+    keywordId: string | null;
     scope: TagScope;
     curator: boolean;
     seed: number;
@@ -46,6 +49,7 @@ const SMALL = 7;
 export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
     row,
     sort,
+    keywordId,
     scope,
     curator,
     seed,
@@ -113,8 +117,9 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
                     videoCount={row.videoCount}
                     imageCount={row.imageCount}
                     clipCount={row.clipCount}
-                    describes={tag.describes}
+                    reach={row.reach}
                 />
+                <KeywordFact row={row} keywordId={keywordId} />
                 <Text size="xs" className={classes.facts}>
                     <span data-lit={sort === "rating" || undefined}>
                         {averageText(row.averageRating)} your average

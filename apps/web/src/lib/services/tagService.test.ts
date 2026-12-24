@@ -61,7 +61,14 @@ let favorites: Set<string> = new Set();
 /** Items the viewer's libraries actually hold. */
 let visibleMedia: Set<string> = new Set();
 /** What `tagRepo.companions` answers, and how often it was asked. */
-let companionRows: { tagId: string; name: string; kind: string; shared: number }[] = [];
+let companionRows: {
+    tagId: string;
+    name: string;
+    kind: string;
+    shared: number;
+    photos?: number;
+    found?: number;
+}[] = [];
 let companionCalls = 0;
 /** Each companion's own visible items, as `visibleItemCounts` would count them. */
 let companionTotals: Map<string, number> = new Map();
@@ -121,9 +128,11 @@ vi.mock("@private-stock/db", async () => {
         // Keywords on performers and sources (§6): covered in the db package's own tests.
         tagKeywordRepo: {
             carriedBy: () => [],
+            carriersAmong: () => new Set(),
             describedBy: () => [],
             describedCounts: () => new Map(),
         },
+        keywordReachRepo: { reachOf: () => new Map(), keywordsOf: () => [] },
         tagLinkRepo: {
             linksByTag: (tagIds: string[]) =>
                 new Map(tagIds.map((id) => [id, links.get(id) ?? []])),
@@ -471,6 +480,7 @@ vi.mock("@private-stock/db", async () => {
             mediaRepo: mocked.mediaRepo,
             tagRepo: mocked.tagRepo,
             tagKeywordRepo: mocked.tagKeywordRepo,
+            keywordReachRepo: mocked.keywordReachRepo,
             tagLinkRepo: mocked.tagLinkRepo,
             tagPictureRepo: mocked.tagPictureRepo,
             userTagRepo: mocked.userTagRepo,
@@ -1330,13 +1340,11 @@ describe("browsing and a tag's page", () => {
         expect(facets.get("tag")?.mostShared[0].strip.map((item) => item.id)).toEqual(["m1"]);
     });
 
-    it("ranks a keyword's people and sources by how much of theirs it is", () => {
+    it("ranks a keyword's people and sources by how many items, one being enough", () => {
         applyTags("m1", { kind: "tag", names: ["outdoor"], scope: "public", mode: "add" }, ANNA);
         companionRows = [
-            // Most shared, but a small part of a large body of work.
             { tagId: "p1", name: "Busy", kind: "performer", shared: 40 },
             { tagId: "p2", name: "Keen", kind: "performer", shared: 10 },
-            // All of theirs, but too few to say anything.
             { tagId: "p3", name: "Once", kind: "performer", shared: 1 },
             { tagId: "s1", name: "Studio", kind: "source", shared: 5 },
             // Keywords are never ranked by share.
@@ -1354,12 +1362,14 @@ describe("browsing and a tag's page", () => {
             getTagCompanions(tags[0].id, 1, BEN).facets.map((facet) => [facet.kind, facet])
         );
 
-        expect(facets.get("performer")?.mostOf.map((row) => [row.tagId, row.total])).toEqual([
-            ["p2", 12],
+        expect(facets.get("performer")?.mostShared.map((row) => [row.tagId, row.total])).toEqual([
             ["p1", 900],
+            ["p2", 12],
+            ["p3", 1],
         ]);
-        expect(facets.get("source")?.mostOf.map((row) => row.tagId)).toEqual(["s1"]);
-        expect(facets.get("tag")?.mostOf).toEqual([]);
+        expect(facets.get("source")?.mostShared.map((row) => row.total)).toEqual([6]);
+        expect(facets.get("performer")?.mostOf).toEqual([]);
+        expect(facets.get("tag")?.mostShared[0].total).toBeNull();
         // Keywords on a keyword's page are names, not strips.
         expect(facets.get("tag")?.mostShared[0].strip).toEqual([]);
     });

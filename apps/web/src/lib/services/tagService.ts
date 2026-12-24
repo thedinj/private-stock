@@ -7,8 +7,9 @@ import {
     COMPANION_SHARE_MIN,
     COMPANION_SHARE_POOL,
     COMPANION_STRIPS,
-    COMPANIONS_PER_KIND,
     companionPlan,
+    ROW_ITEM_KEYWORDS,
+    type RowKeyword,
     ConflictError,
     describedKinds,
     DESCRIBED_TAGS_SHOWN,
@@ -1083,9 +1084,8 @@ const visibleStrips = (
  * tag is the most of, by share of their own items. Strips only for the facets the page draws as
  * strips, sampled in one statement for all of them.
  *
- * The companions are library tags whatever this tag is (`tagRepo.companions`), so a private
- * tag's page -- which only its owner can open -- names only what anybody could see on the
- * owner's own items, and never somebody else's private tag.
+ * The companions are the library's tags and the viewer's own private keywords
+ * (`tagRepo.companions`), never somebody else's private tag.
  */
 const companionsFor = (
     tagId: string,
@@ -1108,9 +1108,13 @@ const companionsFor = (
     }));
 
     // The shares: each candidate's own count, in one statement for every facet that asks.
-    const candidates = facets
-        .filter((facet) => facet.plan.mostOf)
-        .flatMap((facet) => facet.rows.filter((row) => row.shared >= COMPANION_SHARE_MIN));
+    const candidates = facets.flatMap((facet) =>
+        facet.plan.mostOf
+            ? facet.rows.filter((row) => row.shared >= COMPANION_SHARE_MIN)
+            : facet.plan.totals
+              ? facet.rows.slice(0, facet.plan.shown)
+              : []
+    );
     const totals = tagRepo.visibleItemCounts(
         candidates.map((row) => row.tagId),
         viewer
@@ -1119,12 +1123,12 @@ const companionsFor = (
 
     const chosen = facets.map((facet) => ({
         ...facet,
-        mostShared: facet.rows.slice(0, COMPANIONS_PER_KIND),
+        mostShared: facet.rows.slice(0, facet.plan.shown),
         mostOf: facet.plan.mostOf
             ? facet.rows
                   .filter((row) => row.shared >= COMPANION_SHARE_MIN && totals.has(row.tagId))
                   .sort((a, b) => share(b) - share(a) || b.shared - a.shared)
-                  .slice(0, COMPANIONS_PER_KIND)
+                  .slice(0, facet.plan.shown)
             : [],
     }));
 
@@ -1152,8 +1156,20 @@ const companionsFor = (
         ],
         auth
     );
-    const companion = (row: tagRepo.CompanionRow, withTotal: boolean): TagCompanion => ({
+    // On a keyword's page, who also carries the keyword itself.
+    const carriers =
+        pageKind === "tag"
+            ? tagKeywordRepo.carriersAmong(
+                  tagId,
+                  chosen.flatMap((facet) => facet.mostShared.map((row) => row.tagId))
+              )
+            : new Set<string>();
+    const companion = (
+        { found: _found, ...row }: tagRepo.CompanionRow,
+        withTotal: boolean
+    ): TagCompanion => ({
         ...row,
+        onThem: carriers.has(row.tagId),
         total: withTotal ? (totals.get(row.tagId) ?? null) : null,
         picture: pictures.get(row.tagId) ?? null,
         strip: strips.get(row.tagId) ?? [],
@@ -1161,7 +1177,8 @@ const companionsFor = (
 
     return chosen.map((facet) => ({
         kind: facet.kind,
-        mostShared: facet.mostShared.map((row) => companion(row, false)),
+        found: facet.rows[0].found,
+        mostShared: facet.mostShared.map((row) => companion(row, facet.plan.totals)),
         mostOf: facet.mostOf.map((row) => companion(row, true)),
     }));
 };
@@ -1194,6 +1211,8 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         keywords: query.keywords,
         keywordMatch: query.keywordMatch,
         notKeywords: query.notKeywords,
+        keywordsOn: query.keywordsOn,
+        keywordAmount: query.keywordAmount,
         limit: TAG_BROWSE_PAGE_SIZE,
         offset: query.page * TAG_BROWSE_PAGE_SIZE,
     });
@@ -1222,6 +1241,33 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
                   rows.map((row) => row.id)
               )
             : null;
+    const reach =
+        query.kind === "tag"
+            ? yield* read(
+                  "keywordReachOf",
+                  rows.map((row) => row.id),
+                  viewerOf(auth)
+              )
+            : null;
+    const keywords =
+        query.rowKeywords && isDescribedKind(query.kind) ? new Map<string, RowKeyword[]>() : null;
+
+    if (keywords) {
+        const found = yield* read(
+            "rowKeywords",
+            roomOf(auth),
+            rows.map((row) => row.id),
+            ROW_ITEM_KEYWORDS,
+            viewerOf(auth)
+        );
+
+        for (const { carrierId, onThem, ...keyword } of found) {
+            const theirs = keywords.get(carrierId) ?? [];
+
+            theirs.push({ ...keyword, onThem: onThem === 1 });
+            keywords.set(carrierId, theirs);
+        }
+    }
 
     return {
         rows: rows.map((row) => ({
@@ -1242,6 +1288,12 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
             lastTaggedAt: row.lastTaggedAt,
             createdAt: row.createdAt,
             strip: strips.get(row.id) ?? [],
+            picked:
+                row.pickedItems === null
+                    ? null
+                    : { onThem: row.pickedOnThem === 1, items: row.pickedItems },
+            keywords: keywords ? (keywords.get(row.id) ?? []) : null,
+            reach: reach ? (reach.get(row.id) ?? { performer: 0, source: 0 }) : null,
         })),
         total,
         unfiltered,
@@ -1280,6 +1332,8 @@ function* mapTagsReads(query: TagMapQuery, auth: AuthContext): ReadPlan<TagMapRe
             keywords: query.keywords,
             keywordMatch: query.keywordMatch,
             notKeywords: query.notKeywords,
+            keywordsOn: query.keywordsOn,
+            keywordAmount: query.keywordAmount,
             limit: TAG_MAP_LIMIT,
         }
     );
@@ -1637,7 +1691,7 @@ export const getTagProfileOffThread = (
  * The same visibility rule as the page -- a tag this viewer may not open is "not found" here
  * too, so the second request cannot confirm what the first one denies -- and the same seed, so
  * the strips stay put for the visit. A private tag has them as a library one does, since only
- * its owner reaches this far and every companion is a library tag.
+ * its owner reaches this far.
  *
  * One snapshot for the four statements -- who, how many items of their own (for the shares),
  * which of their shared items, and those items as tiles (one `listByIds` for every strip,

@@ -11,6 +11,7 @@ import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
 import { KeepStandInDialog } from "./KeepStandInDialog";
+import { KeywordFact } from "./KeywordFact";
 import { KindCounts } from "./KindCounts";
 import { TagSortFact } from "./TagSortFact";
 import classes from "./TagTile.module.scss";
@@ -35,6 +36,8 @@ interface TagTileProps {
     row: TagBrowseRow;
     /** The list's order, so the row can say what put it here. */
     sort: TagBrowseSort;
+    /** The one keyword the list is filtered by, whose figures the row gives. */
+    keywordId: string | null;
     scope: TagScope;
     curator: boolean;
     /** Carried to the profile so its picture matches the tile it was opened from. */
@@ -42,7 +45,15 @@ interface TagTileProps {
     onDone: (message: string) => void;
 }
 
-export const TagTile: React.FC<TagTileProps> = ({ row, sort, scope, curator, seed, onDone }) => {
+export const TagTile: React.FC<TagTileProps> = ({
+    row,
+    sort,
+    keywordId,
+    scope,
+    curator,
+    seed,
+    onDone,
+}) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
@@ -106,8 +117,9 @@ export const TagTile: React.FC<TagTileProps> = ({ row, sort, scope, curator, see
                         videoCount={row.videoCount}
                         imageCount={row.imageCount}
                         clipCount={row.clipCount}
-                        describes={tag.describes}
+                        reach={row.reach}
                     />
+                    <KeywordFact row={row} keywordId={keywordId} />
                     <TagSortFact row={row} sort={sort} />
                 </Box>
                 <TagRowActions

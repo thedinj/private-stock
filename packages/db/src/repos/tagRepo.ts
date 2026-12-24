@@ -17,8 +17,11 @@ import {
     SOFT_PICTURE_PX,
     TAG_RATING_MINIMUM,
     tagBrowseNaturalDirection,
+    KEYWORD_SEVERAL,
     type ShuffleParams,
     type SortDirection,
+    type TagKeywordAmount,
+    type TagKeywordsOn,
     type TagBrowsePicture,
     type TagBrowseRating,
     type TagBrowseSharpness,
@@ -34,7 +37,6 @@ import * as settingRepo from "./settingRepo.js";
 import { type TagFoundBy, foundInTextSql } from "./itemFacts.js";
 import { carryKeywords, dropForKind } from "./tagKeywordRepo.js";
 import { carryLinks } from "./tagLinkRepo.js";
-import { describedTagsSql } from "./tagSql.js";
 import { WATCHED } from "./userMediaRepo.js";
 
 /**
@@ -1364,6 +1366,9 @@ export interface BrowseTagRow extends TagRow {
     averageRating: number | null;
     lastTaggedAt: string | null;
     createdAt: string;
+    /** With one keyword asked for: whether it is on this tag, and on how many of its items. */
+    pickedOnThem: 0 | 1 | null;
+    pickedItems: number | null;
 }
 
 export interface BrowseOptions {
@@ -1394,10 +1399,13 @@ export interface BrowseOptions {
     /** By how many videos carry it, and by the viewer's average rating: any of those named. */
     size?: TagBrowseSize[];
     rating?: TagBrowseRating[];
-    /** Performers or sources by their keywords (§6): carrying any or all, and carrying none. */
+    /** Performers or sources by their keywords (§6): having any or all, and having none. */
     keywords?: string[];
     keywordMatch?: "any" | "all";
     notKeywords?: string[];
+    /** Where those are looked for (anywhere), and on how many of their items (any). */
+    keywordsOn?: TagKeywordsOn;
+    keywordAmount?: TagKeywordAmount;
     limit: number;
     offset: number;
 }
@@ -1570,6 +1578,54 @@ const viewerParams = (viewer: TagViewer): { viewer: string; rootIds: string } =>
     rootIds: JSON.stringify(viewer.rootIds),
 });
 
+/**
+ * The performers and sources found with some keywords, and on how many items: "tagId",
+ * "keywordId", "kind", "n" (§6 "Keywords, on them and on their videos").
+ *
+ * Always from the keyword's end, as the library asks it (§20 "Keywords on performers, asked of
+ * items"): the cost is the keywords' own assignments, never a performer's thousand videos. The
+ * grid's population, and only the viewer's own private assignments. Binds `viewerParams`.
+ */
+export const keywordItemsSql = (
+    /** The keywords, as a parenthesised list. */
+    keywordsSql: string,
+    /** Narrows the performers and sources, as a condition on `other`. */
+    carriers = "1"
+): string =>
+    `SELECT other."tagId", mine."tagId" AS "keywordId", ck."kind", count(*) AS "n"
+       FROM "MediaTag" mine
+      CROSS JOIN ${MEDIA_VISIBLE} ON m."id" = mine."mediaId" AND ${VISIBLE_TO_VIEWER}
+      CROSS JOIN "MediaTag" other ON other."mediaId" = mine."mediaId" AND other."userId" IS NULL
+                            AND ${carriers}
+       JOIN "Tag" ck ON ck."id" = other."tagId" AND ck."kind" IN ('performer', 'source')
+      WHERE mine."tagId" IN ${keywordsSql}
+        AND (mine."userId" IS NULL OR mine."userId" = :viewer)
+      GROUP BY other."tagId", mine."tagId"`;
+
+/** The performers and sources some keywords are on themselves: "tagId", "keywordId", "kind". */
+export const keywordCarriersSql = (keywordsSql: string): string =>
+    `SELECT tk."tagId", tk."keywordId", ct."kind"
+       FROM "TagKeyword" tk
+       JOIN "Tag" kw ON kw."id" = tk."keywordId"
+            AND (kw."ownerId" IS NULL OR kw."ownerId" = :viewer)
+       JOIN "Tag" ct ON ct."id" = tk."tagId"
+      WHERE tk."keywordId" IN ${keywordsSql}`;
+
+/** How many performers and sources have each keyword, on them or on their items. */
+export const keywordReachSql = (keywordsSql: string): string =>
+    `SELECT "keywordId", sum("kind" = 'performer') AS "performer", sum("kind" = 'source') AS "source"
+       FROM (${keywordCarriersSql(keywordsSql)}
+             UNION
+             SELECT "tagId", "keywordId", "kind" FROM (${keywordItemsSql(keywordsSql)}))
+      GROUP BY "keywordId"`;
+
+/** How many of a performer's items a keyword must be on (`tagKeywordAmountSchema`). */
+const KEYWORD_AMOUNT: Record<TagKeywordAmount, string> = {
+    any: "1",
+    several: `ki."n" >= ${KEYWORD_SEVERAL}`,
+    half: `ki."n" * 2 >= ic."v" + ic."i"`,
+};
+
 const BROWSE_ORDER: Record<TagBrowseSort, (direction: "ASC" | "DESC") => string> = {
     // Videos are what somebody browses a facet for; photos only break a tie.
     // Clips after both: a tag only your clips carry sorts below every tag with an item.
@@ -1581,6 +1637,14 @@ const BROWSE_ORDER: Record<TagBrowseSort, (direction: "ASC" | "DESC") => string>
     // Unrated last both ways: having no average is not a low one.
     rating: (dir) => `"averageRating" ${dir} NULLS LAST, "videoCount" DESC`,
     clips: (dir) => `"clipCount" ${dir}, "videoCount" ${dir}`,
+    keywordItems: (dir) => `"pickedItems" ${dir}, "pickedOnThem" DESC, "videoCount" DESC`,
+    // Those with enough in common first, both ways: one of one is all of theirs, and says little.
+    keywordShare: (dir) =>
+        `ifnull("pickedItems", 0) >= ${KEYWORD_SEVERAL} DESC,
+         "pickedItems" * 1.0 / max(1, ${VIDEOS} + ${PHOTOS}) ${dir}, "pickedItems" DESC`,
+    reach: (dir) =>
+        `ifnull((SELECT "performer" FROM "keywordReach" WHERE "keywordId" = t."id"), 0) ${dir},
+         ifnull((SELECT "source" FROM "keywordReach" WHERE "keywordId" = t."id"), 0) ${dir}`,
     random: () => `(t.rowid * :a + :b) % :prime`,
 };
 
@@ -1634,16 +1698,53 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
     const keywords = [...new Set(options.keywords ?? [])];
     const notKeywords = [...new Set(options.notKeywords ?? [])];
 
+    const asksKeywords = keywords.length + notKeywords.length > 0;
+    const askedKeywords = `(SELECT value FROM json_each(:askedKeywordIds))`;
+    const reach = options.keywordsOn ?? "anywhere";
+    // Gathered once: the conditions below are repeated in every count of the panel's.
+    const onThem = `SELECT "tagId", "keywordId" FROM (${keywordCarriersSql(askedKeywords)})`;
+    const onItems = `SELECT ki."tagId", ki."keywordId" FROM "keywordItems" ki
+                       JOIN "itemCounts" ic ON ic."id" = ki."tagId"
+                      WHERE ${KEYWORD_AMOUNT[options.keywordAmount ?? "any"]}`;
+    const keywordTables = asksKeywords
+        ? `, "keywordItems" AS MATERIALIZED (${keywordItemsSql(askedKeywords)}
+            ), "keywordHits" AS MATERIALIZED (${
+                reach === "them"
+                    ? onThem
+                    : reach === "videos"
+                      ? onItems
+                      : `${onThem} UNION ${onItems}`
+            })`
+        : "";
+
+    if (asksKeywords) params.askedKeywordIds = JSON.stringify([...keywords, ...notKeywords]);
+
     if (keywords.length > 0) {
-        searched += ` AND t."id" IN ${describedTagsSql(":keywordIds", options.keywordMatch === "all" ? ":keywordCount" : null, ":viewer")}`;
+        const all = options.keywordMatch === "all";
+
+        searched += ` AND t."id" IN (SELECT "tagId" FROM "keywordHits"
+             WHERE "keywordId" IN (SELECT value FROM json_each(:keywordIds))
+             GROUP BY "tagId"${all ? ` HAVING count(*) = :keywordCount` : ""})`;
         params.keywordIds = JSON.stringify(keywords);
-        if (options.keywordMatch === "all") params.keywordCount = keywords.length;
+        if (all) params.keywordCount = keywords.length;
     }
 
     if (notKeywords.length > 0) {
-        searched += ` AND t."id" NOT IN ${describedTagsSql(":notKeywordIds", null, ":viewer")}`;
+        searched += ` AND t."id" NOT IN (SELECT "tagId" FROM "keywordHits"
+             WHERE "keywordId" IN (SELECT value FROM json_each(:notKeywordIds)))`;
         params.notKeywordIds = JSON.stringify(notKeywords);
     }
+
+    // What a row says of the one keyword asked for: on them, and on how many of their items.
+    const picked = keywords.length === 1;
+    const pickedColumns = picked
+        ? `ifnull((SELECT "n" FROM "keywordItems"
+                    WHERE "tagId" = t."id" AND "keywordId" = :pickedKeyword), 0) AS "pickedItems",
+           EXISTS (SELECT 1 FROM (${keywordCarriersSql("(:pickedKeyword)")}) own
+                    WHERE own."tagId" = t."id") AS "pickedOnThem"`
+        : `NULL AS "pickedItems", NULL AS "pickedOnThem"`;
+
+    if (picked) params.pickedKeyword = keywords[0];
 
     /**
      * Counted apart, then joined to the tag: what the viewer can see of the library, and their
@@ -1660,7 +1761,7 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
                 SELECT "mediaId", "rating"
                   FROM "UserMedia" INDEXED BY "idx_UserMedia_rating"
                  WHERE "userId" = :viewer AND "rating" IS NOT NULL
-            ), "itemCounts" AS (
+            ), "itemCounts" AS MATERIALIZED (
                 SELECT mt."tagId" AS "id",
                        sum(m."kind" = 'video') AS "v", sum(m."kind" = 'image') AS "i",
                        sum(iif(m."kind" = 'video', r."rating", NULL)) AS "stars",
@@ -1681,7 +1782,7 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
                        AND cm."listRootId" IN (SELECT value FROM json_each(:rootIds))
                  WHERE ct1."domain" = :domain AND ct1."ownerId" IS :owner AND ct1."kind" = :kind
                  GROUP BY ct."tagId"
-            )`;
+            )${keywordTables}`;
     const from = `FROM "Tag" t
                LEFT JOIN "itemCounts" media ON media."id" = t."id"
                LEFT JOIN "clipCounts" clips ON clips."id" = t."id"
@@ -1717,7 +1818,7 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
         return { total: total ?? 0, unfiltered: unfiltered ?? 0, counts };
     };
 
-    return { counted, from, matching, params, tally };
+    return { counted, from, matching, params, pickedColumns, tally };
 };
 
 /**
@@ -1743,15 +1844,26 @@ export const browseTags = (
         return { rows: [], total: 0, unfiltered: 0, counts: {} };
     }
 
-    const { counted, from, matching, params, tally } = browseStatement(domain, owner, options);
+    const { counted, from, matching, params, pickedColumns, tally } = browseStatement(
+        domain,
+        owner,
+        options
+    );
     const direction =
         (options.direction ?? tagBrowseNaturalDirection(options.sort)) === "asc" ? "ASC" : "DESC";
 
     const rows = db
         .prepare(
-            `${counted}
+            `${counted}${
+                options.sort === "reach"
+                    ? `, "keywordReach" AS MATERIALIZED (${keywordReachSql(
+                          `(SELECT "id" FROM "Tag"
+                             WHERE "domain" = :domain AND "ownerId" IS :owner AND "kind" = :kind)`
+                      )})`
+                    : ""
+            }
              SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."domain", t."unnamed", ut."favorite",
+                    t."ownerId", t."domain", t."unnamed", ut."favorite", ${pickedColumns},
                     ${VIDEOS} AS "videoCount",
                     ${PHOTOS} AS "imageCount",
                     ${CLIPS} AS "clipCount",
@@ -2014,14 +2126,18 @@ export interface CompanionRow {
     kind: string;
     /** Items carrying both that the viewer's grid would show. */
     shared: number;
+    /** Of those, the photos: which tab the grid of both opens on. */
+    photos: number;
+    /** How many of its facet share anything at all, the same on every row of a facet. */
+    found: number;
 }
 
 /**
- * What else turns up alongside a tag: the library's tags sharing items with it, the most shared
- * `perKind` of each facet (§6 "Found with").
+ * What else turns up alongside a tag: the tags sharing items with it, the most shared `perKind`
+ * of each facet (§6 "Found with").
  *
- * "Found with" on any tag's page. Public only, whatever `tagId` is -- each is a link to another
- * tag's page, and only the library's tags are ones everybody can see. Capped per facet rather
+ * "Found with" on any tag's page. The library's tags and the viewer's own private keywords, never
+ * anybody else's: each is a link to a page this viewer can open. Capped per facet rather
  * than overall, so a performer's few keywords do not crowd out the people they appear with, nor
  * a keyword's people its places.
  *
@@ -2038,8 +2154,10 @@ export const companions = (tagId: string, perKind: number, viewer: TagViewer): C
 
     return db
         .prepare(
-            `SELECT "tagId", "name", "kind", "shared" FROM (
+            `SELECT "tagId", "name", "kind", "shared", "photos", "found" FROM (
                  SELECT other."tagId", t."name", t."kind", count(*) AS "shared",
+                        sum(m."kind" = 'image') AS "photos",
+                        count(*) OVER (PARTITION BY t."kind") AS "found",
                         row_number() OVER (
                             PARTITION BY t."kind"
                             ORDER BY count(*) DESC, t."name" COLLATE NOCASE
@@ -2048,7 +2166,7 @@ export const companions = (tagId: string, perKind: number, viewer: TagViewer): C
                   CROSS JOIN ${MEDIA_VISIBLE} ON m."id" = mine."mediaId" AND ${VISIBLE_TO_VIEWER}
                   CROSS JOIN "MediaTag" other ON other."mediaId" = mine."mediaId"
                                         AND other."tagId" <> mine."tagId"
-                                        AND other."userId" IS NULL
+                                        AND (other."userId" IS NULL OR other."userId" = :viewer)
                    JOIN "Tag" t ON t."id" = other."tagId"
                                AND t."domain" = (SELECT "domain" FROM "Tag" WHERE "id" = :tagId)
                   WHERE mine."tagId" = :tagId
@@ -2100,7 +2218,7 @@ export const visibleItemCounts = (tagIds: string[], viewer: TagViewer): Map<stri
  * `sampleMediaIdsByTag` for pairs: one statement for every companion on the page and the same
  * rowid permutation, over the population `companions` counted -- so a strip is drawn from the
  * items its count promises, rather than oversampled in the hope of enough. It walks the same
- * rows `companions` just counted -- this tag's items and the library tags on them -- so it
+ * rows `companions` just counted -- this tag's items and the tags on them -- so it
  * costs what that did, not the library.
  */
 export const sampleSharedMediaIds = (
@@ -2128,7 +2246,7 @@ export const sampleSharedMediaIds = (
                    FROM "MediaTag" mine
                   CROSS JOIN ${MEDIA_VISIBLE} ON m."id" = mine."mediaId" AND ${VISIBLE_TO_VIEWER}
                   CROSS JOIN "MediaTag" other ON other."mediaId" = mine."mediaId"
-                                        AND other."userId" IS NULL
+                                        AND (other."userId" IS NULL OR other."userId" = :viewer)
                                         AND other."tagId" IN (SELECT value FROM json_each(:companionIds))
                   WHERE mine."tagId" = :tagId
              )

@@ -1,5 +1,6 @@
 import {
     FILTER_RULE_LIMIT,
+    KEYWORD_SEVERAL,
     isDescribedKind,
     markFilterSchema,
     tagBrowsePictureSchema,
@@ -9,6 +10,10 @@ import {
     tagBrowseSortSchema,
     tagBrowseYesNoSchema,
     tagIdListSchema,
+    tagKeywordAmountSchema,
+    tagKeywordsOnSchema,
+    type DescribedKind,
+    type FilterGroup,
     type MarkFilter,
     type TagBrowsePicture,
     type TagBrowseRating,
@@ -16,8 +21,11 @@ import {
     type TagBrowseSize,
     type TagBrowseSort,
     type TagBrowseYesNo,
+    type TagKeywordAmount,
+    type TagKeywordsOn,
 } from "@private-stock/core";
 
+import { facetLabelPlural } from "./facetLabels";
 import { describedGroups } from "./keywordPicks";
 import { DEFAULT_VIEW, favoriteTagsHref, viewToParams } from "./libraryQuery";
 import { directionField, enumField, textField, type Field, type ViewOf } from "./urlView";
@@ -97,10 +105,13 @@ export const tagBrowseFields = {
      * an evening of tidying, not for every visit (§6 "How sharp a picture is").
      */
     sharpness: choicesField("sharpness", tagBrowseSharpnessSchema.options),
-    /** A performer's or a source's own keywords (§6): with any or all of these, and none of those. */
+    /** A performer's or a source's keywords (§6): with any or all of these, and none of those. */
     keywords: idsField("keywords"),
     keywordMatch: enumField("keywordMatch", ["all", "any"], "all"),
     notKeywords: idsField("notKeywords"),
+    /** Looked for on them, on their items or on either; and on how many of those items. */
+    keywordsOn: enumField("keywordsOn", tagKeywordsOnSchema.options, "anywhere"),
+    keywordAmount: enumField("keywordAmount", tagKeywordAmountSchema.options, "any"),
 };
 
 export type TagBrowseView = ViewOf<typeof tagBrowseFields>;
@@ -114,7 +125,58 @@ export const TAG_SORTS: Record<TagBrowseSort, { label: string; directions?: [str
     created: { label: "Date created", directions: ["Oldest", "Newest"] },
     rating: { label: "Your average rating", directions: ["Lowest", "Highest"] },
     clips: { label: "Your clips", directions: ["Fewest", "Most"] },
+    keywordItems: { label: "Videos with the keyword", directions: ["Fewest", "Most"] },
+    keywordShare: { label: "Share with the keyword", directions: ["Smallest", "Largest"] },
+    reach: { label: "Performers", directions: ["Fewest", "Most"] },
     random: { label: "Shuffle" },
+};
+
+/** A sort's name on screen: who a keyword reaches is called what the room calls them (§21). */
+export const tagSortLabel = (sort: TagBrowseSort): string =>
+    sort === "reach" ? facetLabelPlural("performer") : TAG_SORTS[sort].label;
+
+/** The one keyword a list is filtered by, which its rows then give their figures for. */
+export const pickedKeyword = (keywords: readonly string[] | undefined): string | null =>
+    keywords?.length === 1 ? keywords[0] : null;
+
+/**
+ * The orders a facet's list offers: by a keyword's items only while one keyword is filtered by,
+ * and by how many performers have it only for keywords.
+ */
+export const tagSortsFor = (kind: string, view: TagBrowseView): TagBrowseSort[] =>
+    tagBrowseSortSchema.options.filter((sort) =>
+        sort === "reach"
+            ? kind === "tag"
+            : sort === "keywordItems" || sort === "keywordShare"
+              ? isDescribedKind(kind) && pickedKeyword(view.keywords) !== null
+              : true
+    );
+
+export const KEYWORDS_ON_LABELS: Record<TagKeywordsOn, string> = {
+    anywhere: "Anywhere",
+    them: "On them",
+    videos: "On their videos",
+};
+
+export const KEYWORD_AMOUNT_LABELS: Record<TagKeywordAmount, string> = {
+    any: "Any",
+    several: `${KEYWORD_SEVERAL} or more`,
+    half: "Half or more",
+};
+
+/** Where a keyword was looked for, after "Tagged red"; nothing for anywhere, the usual answer. */
+const keywordPlace = ({ keywordsOn, keywordAmount }: TagBrowseView): string => {
+    if (keywordsOn === "them") return " on them";
+
+    const videos = {
+        any: "their videos",
+        several: `${KEYWORD_SEVERAL} or more of their videos`,
+        half: "at least half their videos",
+    }[keywordAmount];
+
+    if (keywordsOn === "videos") return ` on ${videos}`;
+
+    return keywordAmount === "any" ? "" : ` on them or ${videos}`;
 };
 
 /** The three questions with a yes and a no. */
@@ -178,13 +240,13 @@ export const activeTagFilters = (
                   id: "keywords",
                   label: `Tagged ${view.keywords
                       .map((id) => keywordName(id) ?? "an unavailable keyword")
-                      .join(view.keywordMatch === "all" ? " and " : " or ")}`,
+                      .join(view.keywordMatch === "all" ? " and " : " or ")}${keywordPlace(view)}`,
                   clear: { keywords: NO_TAG_FILTERS.keywords },
               },
           ]),
     ...view.notKeywords.map((id) => ({
         id: `notKeywords:${id}`,
-        label: `Not tagged ${keywordName(id) ?? "an unavailable keyword"}`,
+        label: `Not tagged ${keywordName(id) ?? "an unavailable keyword"}${keywordPlace(view)}`,
         clear: { notKeywords: view.notKeywords.filter((other) => other !== id) },
     })),
     ...(view.named === "any"
@@ -244,10 +306,71 @@ export const NO_TAG_FILTERS = {
     keywords: tagBrowseFields.keywords.fallback,
     keywordMatch: "all",
     notKeywords: tagBrowseFields.notKeywords.fallback,
+    keywordsOn: "anywhere",
+    keywordAmount: "any",
 } satisfies Partial<TagBrowseView>;
 
 /** The most tags "Open as a grid" can hold: what one filter group can. */
 export const TAG_GRID_LIMIT = FILTER_RULE_LIMIT;
+
+/**
+ * Asked by the keywords on them and by nothing else: the library's own filter, live and without a
+ * limit (§6). One that looks at their items too has no such filter -- "everything by whoever has a
+ * beach video" -- so its grid names the tags.
+ */
+export const asksOwnKeywordsOnly = (view: TagBrowseView): boolean =>
+    view.keywordsOn === "them" &&
+    view.keywords.length > 0 &&
+    !view.search.trim() &&
+    activeTagFilters(view).every(({ id }) => id === "keywords" || id.startsWith("notKeywords:"));
+
+/**
+ * A list of the performers, or sources, that have a keyword (§6): those it is on, or those whose
+ * videos it is on, the most first.
+ */
+export const keywordListHref = (
+    kind: DescribedKind,
+    keywordId: string,
+    on: TagKeywordsOn
+): string =>
+    `/tags/${kind}s?${new URLSearchParams({
+        keywords: keywordId,
+        ...(on === "anywhere" ? {} : { keywordsOn: on }),
+        ...(on === "videos" ? { sort: "keywordItems" } : {}),
+    })}`;
+
+/** Videos and photos and nothing else, for the All tab, which also holds clips and stills. */
+const ITEMS_ONLY: FilterGroup = {
+    match: "any",
+    rules: [
+        { t: "kind", value: "video" },
+        { t: "kind", value: "image" },
+    ],
+};
+
+/**
+ * The grid of the items carrying both, on the tab that holds them all: a count of videos and
+ * photos has to open that many, and the grid shows videos alone unless asked (§14e).
+ */
+export const togetherHref = (
+    tagId: string,
+    otherId: string,
+    has: { videos: boolean; photos: boolean }
+): string =>
+    `/?${viewToParams({
+        ...DEFAULT_VIEW,
+        mode: "grid",
+        tags: [tagId, otherId],
+        ...(has.videos && has.photos
+            ? { kind: "all" as const, groups: [ITEMS_ONLY] }
+            : { kind: has.photos ? ("image" as const) : ("video" as const) }),
+    })}`;
+
+/** Which tabs a row's items are on. */
+export const itemsOf = (row: { videoCount: number; imageCount: number }) => ({
+    videos: row.videoCount > 0,
+    photos: row.imageCount > 0,
+});
 
 /**
  * The library showing everything the listed tags are on, any of them (§14e).
@@ -265,14 +388,7 @@ export const tagGridHref = (kind: string, view: TagBrowseView, tagIds: string[])
         return favoriteTagsHref(kind);
     }
 
-    // Keywords alone are the library's own filter, live and without a limit (§6).
-    if (
-        isDescribedKind(kind) &&
-        filters.length > 0 &&
-        filters.every(({ id }) => id === "keywords" || id.startsWith("notKeywords:")) &&
-        view.keywords.length > 0 &&
-        !view.search.trim()
-    ) {
+    if (isDescribedKind(kind) && asksOwnKeywordsOnly(view)) {
         return `/?${viewToParams({
             ...DEFAULT_VIEW,
             mode: "grid",

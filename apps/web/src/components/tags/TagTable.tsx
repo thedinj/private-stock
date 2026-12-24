@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Box, Checkbox, Table, Text, UnstyledButton } from "@mantine/core";
+import { Box, Checkbox, Group, Table, Text, UnstyledButton } from "@mantine/core";
 
 import {
+    describedKinds,
     isDescribedKind,
     pictureSharpness,
     tagBrowseNaturalDirection,
@@ -16,10 +17,12 @@ import {
 } from "@private-stock/core";
 
 import { useTagFavorite } from "@/lib/api/tags";
-import { SHARPNESS_LABELS } from "@/lib/tagBrowseView";
+import { facetLabelPlural } from "@/lib/facetLabels";
+import { itemsOf, keywordListHref, SHARPNESS_LABELS, togetherHref } from "@/lib/tagBrowseView";
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { itemsText } from "./KeywordFact";
 import { averageText } from "./tagFigures";
 import { TagSelectionBar } from "./TagSelectionBar";
 import classes from "./TagTable.module.scss";
@@ -38,7 +41,13 @@ import { tagDay } from "./TagSortFact";
  * everybody in the list filtered by it leaves nobody ticked out of sight.
  *
  * The picture's sharpness has a column only while the Sharpness filter is on: that is when the
- * question is being asked, and the rest of the time it is noise in a column of figures.
+ * question is being asked, and the rest of the time it is noise in a column of figures. So does
+ * the one keyword a list is filtered by: on how many of their items it is, and the list's order by
+ * it.
+ *
+ * Performers and sources have a Keywords column (§6 "Keywords, on them and on their videos"):
+ * their own, boxed, then the few most on their items, plain and with how many. Keywords have how
+ * many performers and sources they reach.
  */
 
 interface TagTableProps {
@@ -46,6 +55,8 @@ interface TagTableProps {
     sort: TagBrowseSort;
     direction: SortDirection;
     onSort: (sort: TagBrowseSort, direction: SortDirection | null) => void;
+    /** The one keyword the list is filtered by. */
+    keywordId: string | null;
     showSharpness: boolean;
     scope: TagScope;
     curator: boolean;
@@ -59,8 +70,9 @@ interface Column {
     numeric?: boolean;
 }
 
+const NAME_COLUMN: Column = { label: "Name", sort: "name" };
+
 const COLUMNS: Column[] = [
-    { label: "Name", sort: "name" },
     { label: "Videos", sort: "count", numeric: true },
     { label: "Photos", sort: "photos", numeric: true },
     { label: "Your clips", sort: "clips", numeric: true },
@@ -111,6 +123,31 @@ const Heading: React.FC<{
     );
 };
 
+/** The items of a row's that carry a keyword. */
+const itemsHref = (row: TagBrowseRow, keywordId: string): string =>
+    togetherHref(row.tag.id, keywordId, itemsOf(row));
+
+const KeywordsCell: React.FC<{ row: TagBrowseRow }> = ({ row }) => (
+    <Group gap={8} wrap="wrap">
+        {row.keywords?.map((keyword) =>
+            keyword.onThem ? (
+                <Link key={keyword.tagId} href={`/tags/${keyword.tagId}`} className={classes.own}>
+                    {keyword.name}
+                </Link>
+            ) : (
+                <Link
+                    key={keyword.tagId}
+                    href={itemsHref(row, keyword.tagId)}
+                    className={classes.onItems}
+                    aria-label={`${keyword.name}, on ${keyword.items.toLocaleString()} of their items`}
+                >
+                    {keyword.name} <span>{keyword.items.toLocaleString()}</span>
+                </Link>
+            )
+        )}
+    </Group>
+);
+
 const SharpnessCell: React.FC<{ row: TagBrowseRow }> = ({ row }) => {
     const picture = row.tag.picture;
 
@@ -142,6 +179,7 @@ const SharpnessCell: React.FC<{ row: TagBrowseRow }> = ({ row }) => {
 const TableRow: React.FC<{
     row: TagBrowseRow;
     sort: TagBrowseSort;
+    keywordId: string | null;
     showSharpness: boolean;
     scope: TagScope;
     curator: boolean;
@@ -150,7 +188,7 @@ const TableRow: React.FC<{
     /** Whether it is ticked, where this facet's tags can be. */
     ticked: boolean | null;
     onTick: () => void;
-}> = ({ row, sort, showSharpness, scope, curator, seed, onDone, ticked, onTick }) => {
+}> = ({ row, sort, keywordId, showSharpness, scope, curator, seed, onDone, ticked, onTick }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
@@ -198,6 +236,38 @@ const TableRow: React.FC<{
                     </Text>
                 )}
             </Table.Td>
+            {isDescribedKind(tag.kind) && (
+                <Table.Td className={classes.keywordsCell}>
+                    <KeywordsCell row={row} />
+                </Table.Td>
+            )}
+            {keywordId && (
+                <Table.Td data-numeric data-lit={lit("keywordItems")}>
+                    {(row.picked?.items ?? 0) > 0 ? (
+                        <Link href={itemsHref(row, keywordId)}>
+                            {itemsText(row, row.picked?.items ?? 0)}
+                        </Link>
+                    ) : (
+                        "0"
+                    )}
+                </Table.Td>
+            )}
+            {row.reach &&
+                describedKinds.map((kind) => (
+                    <Table.Td
+                        key={kind}
+                        data-numeric
+                        data-lit={kind === "performer" ? lit("reach") : undefined}
+                    >
+                        {(row.reach?.[kind] ?? 0) > 0 ? (
+                            <Link href={keywordListHref(kind, tag.id, "anywhere")}>
+                                {row.reach?.[kind].toLocaleString()}
+                            </Link>
+                        ) : (
+                            "0"
+                        )}
+                    </Table.Td>
+                ))}
             <Table.Td data-numeric data-lit={lit("count")}>
                 {row.videoCount > 0 ? (
                     <Link href={`/?view=grid&tags=${encodeURIComponent(tag.id)}&kind=video`}>
@@ -263,6 +333,7 @@ export const TagTable: React.FC<TagTableProps> = ({
     sort,
     direction,
     onSort,
+    keywordId,
     showSharpness,
     scope,
     curator,
@@ -271,6 +342,19 @@ export const TagTable: React.FC<TagTableProps> = ({
 }) => {
     const kind = rows[0]?.tag.kind ?? "";
     const tickable = isDescribedKind(kind);
+    const columns: Column[] = [
+        NAME_COLUMN,
+        ...(tickable ? [{ label: facetLabelPlural("tag") }] : []),
+        ...(keywordId ? [{ label: "With it", sort: "keywordItems" as const, numeric: true }] : []),
+        ...(rows[0]?.reach
+            ? describedKinds.map((each) => ({
+                  label: facetLabelPlural(each),
+                  sort: each === "performer" ? ("reach" as const) : undefined,
+                  numeric: true,
+              }))
+            : []),
+        ...COLUMNS,
+    ];
     const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
     const listed = rows.map((row) => row.tag.id);
     const ticked = listed.filter((id) => picked.has(id));
@@ -309,7 +393,7 @@ export const TagTable: React.FC<TagTableProps> = ({
                             <Table.Th className={classes.heading}>
                                 <span className={classes.hidden}>Picture</span>
                             </Table.Th>
-                            {COLUMNS.map((column) => (
+                            {columns.map((column) => (
                                 <Heading
                                     key={column.label}
                                     column={column}
@@ -335,6 +419,7 @@ export const TagTable: React.FC<TagTableProps> = ({
                                 key={row.tag.id}
                                 row={row}
                                 sort={sort}
+                                keywordId={keywordId}
                                 showSharpness={showSharpness}
                                 scope={scope}
                                 curator={curator}

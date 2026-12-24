@@ -117,6 +117,18 @@ export const describedCounts = (
     return new Map(rows.map(({ id, performer, source }) => [id, { performer, source }]));
 };
 
+/** Which of these performers and sources carry a keyword the caller knows the viewer can see. */
+export const carriersAmong = (keywordId: string, tagIds: string[]): Set<string> =>
+    new Set(
+        db
+            .prepare(
+                `SELECT "tagId" FROM "TagKeyword"
+                  WHERE "keywordId" = ? AND "tagId" IN (SELECT value FROM json_each(?))`
+            )
+            .pluck()
+            .all(keywordId, JSON.stringify(tagIds)) as string[]
+    );
+
 /** Which of these tags are keywords: the only picks that may be found on a performer or source. */
 export const keywordsAmong = (tagIds: string[]): Set<string> =>
     new Set(

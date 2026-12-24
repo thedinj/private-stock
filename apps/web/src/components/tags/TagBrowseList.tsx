@@ -14,7 +14,7 @@ import { BROWSE_TOUCH_HEIGHT, useBrowseWide } from "@/components/browse/BrowseTo
 import { LoadFailed } from "@/components/LoadFailed";
 import { useTagBrowse, type TagBrowseFilters } from "@/lib/api/tags";
 import { settling } from "@/lib/settling";
-import { TAG_GRID_LIMIT } from "@/lib/tagBrowseView";
+import { pickedKeyword, TAG_GRID_LIMIT } from "@/lib/tagBrowseView";
 import type { TagView } from "@/lib/tagView";
 
 import { TagHang } from "./TagHang";
@@ -69,6 +69,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     const { scope, sort, seed, search } = filters;
     const direction = filters.direction ?? tagBrowseNaturalDirection(sort);
     const query = useTagBrowse(filters);
+    const keywordId = pickedKeyword(filters.keywords);
     const wide = useBrowseWide();
     const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
     const sentinel = useRef<HTMLDivElement>(null);
@@ -185,6 +186,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                             key={row.tag.id}
                             row={row}
                             sort={sort}
+                            keywordId={keywordId}
                             scope={scope}
                             curator={curator}
                             seed={seed}
@@ -199,6 +201,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                         sort={sort}
                         direction={direction}
                         onSort={onSort}
+                        keywordId={keywordId}
                         showSharpness={(filters.sharpness?.length ?? 0) > 0}
                         scope={scope}
                         curator={curator}
@@ -213,6 +216,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                             key={row.tag.id}
                             row={row}
                             sort={sort}
+                            keywordId={keywordId}
                             // A performer's portrait has a column of its own; once any row on
                             // the page has one, every row keeps it, so the names start in line.
                             pictureSlot={rows.some(

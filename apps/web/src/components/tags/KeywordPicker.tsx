@@ -1,25 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Group, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Box, Group, SegmentedControl, Stack, Text } from "@mantine/core";
 
-import { normalizeName, type DescribedKind } from "@private-stock/core";
+import {
+    normalizeName,
+    tagKeywordAmountSchema,
+    tagKeywordsOnSchema,
+    type DescribedKind,
+} from "@private-stock/core";
 
 import { SectionHeading } from "@/components/library/SectionHeading";
 import { TriChip } from "@/components/library/TriChip";
 import { SearchInput } from "@/components/SearchInput";
-import { useKeywordsInUse } from "@/lib/api/tagKeywords";
+import { useReachableKeywords } from "@/lib/api/tagKeywords";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { cyclePick, pickState, type KeywordPicks } from "@/lib/keywordPicks";
+import { KEYWORD_AMOUNT_LABELS, KEYWORDS_ON_LABELS, type TagBrowseView } from "@/lib/tagBrowseView";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 
 /**
- * "Performer is tagged" (§6 "Keywords on performers and sources"): the filter section that asks
- * for performers, or sources, by the keywords on them. The library's panel and the Tags pages'
- * both show it, so the same question is asked the same way in either.
+ * The Tags pages' Keywords section (§6 "Keywords, on them and on their videos"): performers, or
+ * sources, by the keywords on them, on their items, or on either. **Look on** says which, as it
+ * does in the library's panel, and **How much** asks for more than one item.
  *
- * Only keywords that are on some performer are offered, the most used first, and with none the
- * section is not there. The counts are of performers, never of items.
+ * Only keywords some performer has are offered, the widest first, and with none the section is
+ * not there. The counts are of performers, never of items; there are none while How much is
+ * asking for more, since they would be of any.
  */
 
 /** Past this many, the rest are found by typing. */
@@ -27,25 +34,40 @@ const CHIPS_SHOWN = 12;
 
 interface KeywordPickerProps {
     kind: DescribedKind;
-    picks: KeywordPicks;
-    onChange: (picks: KeywordPicks) => void;
+    view: TagBrowseView;
+    onChange: (patch: Partial<TagBrowseView>) => void;
     touch?: boolean;
 }
 
 export const KeywordPicker: React.FC<KeywordPickerProps> = ({
     kind,
-    picks,
+    view,
     onChange,
     touch = false,
 }) => {
-    const { data } = useKeywordsInUse(kind);
+    const { data } = useReachableKeywords(kind);
+    const picks: KeywordPicks = {
+        with: view.keywords,
+        without: view.notKeywords,
+        match: view.keywordMatch,
+    };
+    const { keywordsOn: on, keywordAmount: amount } = view;
+    const pick = (next: KeywordPicks) =>
+        onChange({
+            keywords: next.with,
+            notKeywords: next.without,
+            keywordMatch: next.match,
+        });
     const [search, setSearch] = useState("");
-    const keywords = data?.keywords ?? [];
-    const known = new Set(keywords.map((keyword) => keyword.tagId));
+    const all = data?.keywords ?? [];
+    const keywords = all
+        .filter((keyword) => keyword[on] > 0 || pickState(picks, keyword.tagId) !== "off")
+        .sort((a, b) => b[on] - a[on]);
+    const known = new Set(all.map((keyword) => keyword.tagId));
     /** Picked, but gone or somebody else's: still drawn, so it can be taken off. */
     const unknown = data ? [...picks.with, ...picks.without].filter((id) => !known.has(id)) : [];
 
-    if (keywords.length === 0 && unknown.length === 0) return null;
+    if (all.length === 0 && unknown.length === 0) return null;
 
     const typed = normalizeName(search);
     const shown = keywords.filter((keyword, index) =>
@@ -54,19 +76,37 @@ export const KeywordPicker: React.FC<KeywordPickerProps> = ({
             : [keyword.name, ...keyword.aliases].some((name) => normalizeName(name).includes(typed))
     );
     const one = facetLabel(kind);
+    const picked = picks.with.length + picks.without.length;
+    const segments = touch ? TOUCH_SEGMENTS : undefined;
 
     return (
         <Stack gap={6}>
-            <SectionHeading
-                label={`${one} is tagged`}
-                count={picks.with.length + picks.without.length}
-            />
+            <SectionHeading label={facetLabelPlural("tag")} count={picked} />
+
+            <Box>
+                <Text size="xs" c="dimmed" mb={4}>
+                    Look on
+                </Text>
+                <SegmentedControl
+                    size="xs"
+                    color="brass"
+                    fullWidth
+                    value={on}
+                    onChange={(value) => onChange({ keywordsOn: tagKeywordsOnSchema.parse(value) })}
+                    data={tagKeywordsOnSchema.options.map((value) => ({
+                        value,
+                        label: KEYWORDS_ON_LABELS[value],
+                    }))}
+                    styles={segments}
+                    aria-label="Where the keywords are looked for"
+                />
+            </Box>
 
             {keywords.length > CHIPS_SHOWN && (
                 <SearchInput
                     size={touch ? "md" : "xs"}
                     placeholder={`Find among ${keywords.length.toLocaleString()} keywords…`}
-                    aria-label={`Find a keyword on ${facetLabelPlural(kind).toLowerCase()}`}
+                    aria-label={`Find a keyword ${facetLabelPlural(kind).toLowerCase()} have`}
                     value={search}
                     onChange={setSearch}
                 />
@@ -78,9 +118,9 @@ export const KeywordPicker: React.FC<KeywordPickerProps> = ({
                         key={keyword.tagId}
                         // The library may have a keyword of the same name as one of yours.
                         name={keyword.private ? `${keyword.name} · yours` : keyword.name}
-                        count={keyword.uses}
+                        count={on === "them" || amount === "any" ? keyword[on] : undefined}
                         state={pickState(picks, keyword.tagId)}
-                        onCycle={() => onChange(cyclePick(picks, keyword.tagId))}
+                        onCycle={() => pick(cyclePick(picks, keyword.tagId))}
                         or={picks.match === "any" && picks.with.indexOf(keyword.tagId) > 0}
                         touch={touch}
                     />
@@ -91,7 +131,7 @@ export const KeywordPicker: React.FC<KeywordPickerProps> = ({
                         name="An unavailable keyword"
                         state={pickState(picks, id)}
                         onCycle={() =>
-                            onChange({
+                            pick({
                                 ...picks,
                                 with: picks.with.filter((other) => other !== id),
                                 without: picks.without.filter((other) => other !== id),
@@ -118,16 +158,39 @@ export const KeywordPicker: React.FC<KeywordPickerProps> = ({
                         color="brass"
                         value={picks.match}
                         onChange={(match) =>
-                            onChange({ ...picks, match: match === "any" ? "any" : "all" })
+                            pick({ ...picks, match: match === "any" ? "any" : "all" })
                         }
                         data={[
                             { value: "all", label: "all of these" },
                             { value: "any", label: "any of these" },
                         ]}
-                        styles={touch ? TOUCH_SEGMENTS : undefined}
+                        styles={segments}
                         aria-label={`Match all or any of the keywords on one ${one.toLowerCase()}`}
                     />
                 </Group>
+            )}
+
+            {picked > 0 && on !== "them" && (
+                <Box>
+                    <Text size="xs" c="dimmed" mb={4}>
+                        On how many of their videos
+                    </Text>
+                    <SegmentedControl
+                        size="xs"
+                        color="brass"
+                        fullWidth
+                        value={amount}
+                        onChange={(value) =>
+                            onChange({ keywordAmount: tagKeywordAmountSchema.parse(value) })
+                        }
+                        data={tagKeywordAmountSchema.options.map((value) => ({
+                            value,
+                            label: KEYWORD_AMOUNT_LABELS[value],
+                        }))}
+                        styles={segments}
+                        aria-label="On how many of their videos the keywords must be"
+                    />
+                </Box>
             )}
         </Stack>
     );

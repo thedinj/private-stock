@@ -19,6 +19,7 @@ import {
     sortDirectionSchema,
     tagBrowseNaturalDirection,
     tagBrowseSortSchema,
+    isDescribedKind,
     type SortDirection,
     type TagBrowseSort,
     type TagMapQuery,
@@ -30,10 +31,13 @@ import { useKeywordNames, useTagBrowse, useTagMap, type TagBrowseFilters } from 
 import {
     activeTagFilters,
     answered,
+    asksOwnKeywordsOnly,
     NO_TAG_FILTERS,
     TAG_SORTS,
     tagBrowseFields,
     tagGridHref,
+    tagSortLabel,
+    tagSortsFor,
 } from "@/lib/tagBrowseView";
 import { TAG_VIEW_LABELS, TAG_VIEWS, useTagView, type TagView } from "@/lib/tagView";
 import { useTagSeed } from "@/lib/useTagSeed";
@@ -121,7 +125,9 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const pathname = usePathname();
     const browseView = useMemo(() => defineView(pathname, tagBrowseFields), [pathname]);
     const [view, apply] = useUrlView(browseView);
-    const { sort } = view;
+    // An order by a keyword's videos goes when the keyword does.
+    const sorts = tagSortsFor(kind, view);
+    const sort = sorts.includes(view.sort) ? view.sort : "count";
     // The same 300ms the library search and the vocabulary table use.
     const [search, setSearch] = useUrlSearch(
         view.search,
@@ -139,10 +145,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const chips = activeTagFilters(view, useKeywordNames([...view.keywords, ...view.notKeywords]));
     const searchTerm = view.search.trim();
     /** Asked by keywords and nothing else: the grid can hold them all (`tagGridHref`). */
-    const onlyKeywords =
-        view.keywords.length > 0 &&
-        !searchTerm &&
-        chips.every(({ id }) => id === "keywords" || id.startsWith("notKeywords:"));
+    const onlyKeywords = asksOwnKeywordsOnly(view);
     const onlyFavorites = view.favorite === "yes" && chips.length === 1 && !searchTerm;
 
     const mapFiltersFor = (scope: TagScope): TagMapQuery => ({
@@ -161,12 +164,16 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         keywords: view.keywords,
         keywordMatch: view.keywordMatch,
         notKeywords: view.notKeywords,
+        keywordsOn: view.keywordsOn,
+        keywordAmount: view.keywordAmount,
     });
     const filtersFor = (scope: TagScope): TagBrowseFilters => ({
         ...mapFiltersFor(scope),
         sort,
         direction: sort === "random" ? undefined : (view.direction ?? undefined),
         seed,
+        // Only the table has a column for them (§6).
+        rowKeywords: tagView === "table" && isDescribedKind(kind),
     });
     // The lists' own queries, read again for the panel's counts: same keys, so no more requests.
     // The map's, while it is the view: it makes the same pass, and the rows are not asked for.
@@ -199,10 +206,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                 ? "Reshuffle pictures"
                 : null;
 
-    const orders = tagBrowseSortSchema.options.map((value) => ({
-        value,
-        label: TAG_SORTS[value].label,
-    }));
+    const orders = sorts.map((value) => ({ value, label: tagSortLabel(value) }));
     const direction = view.direction ?? tagBrowseNaturalDirection(sort);
     // A new order starts in its own direction: "Fewest" carried over would be "A–Z".
     const changeSort = (next: TagBrowseSort) => sortBy(next, null);
@@ -274,7 +278,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         {searchBox}
                         <OrderMenu
                             sort={sort}
-                            label={TAG_SORTS[sort].label}
+                            label={tagSortLabel(sort)}
                             directions={directions}
                             direction={direction}
                             options={orders}

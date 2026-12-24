@@ -4014,12 +4014,13 @@ item of Recently added, so it costs nothing.
 (2026-12-18, replacing a performer-only "Appears with"). Asking for every facet costs what one
 did: the walk reads every tag on every item either way.
 
-**A private tag has it too** (2026-12-22). It was left out on the grounds that its companions
-would speak for everybody's assignments, but they never could: the companions are library tags
-only (`tagRepo.companions` reads only public assignments on the other side), and only the
-owner can open a private tag's page, so it names nothing the owner could not see in the grid
-of their own items. A private keyword with 95 items in the Cellar showed no people at all,
-which is how this came up. The "With …" shelf follows, as it draws on the same answer.
+**A private tag has it too** (2026-12-22): only its owner can open its page, so it names nothing
+they could not see in the grid of their own items. The "With …" shelf follows, as it draws on the
+same answer.
+
+**And the viewer's own private keywords are companions** (2026-12-24), never anybody else's.
+Until then only the library's were, and every keyword in the Cellar is private (971 assignments,
+none public): "Often tagged", "Known for" and "Goes with" had never shown anything there.
 
 **Laid out by the kind of tag, not as one list** (2026-12-19). One list put a performer's
 studio among the people they appear with, and the relationship is not the same in each
@@ -4029,23 +4030,31 @@ facet, each with its most shared and, where asked, those this tag is the most of
 - **A performer's page**: "Appears with" — people only, as strips. "From" — their sources, one
   quiet line below it, each opening the grid of both (a long press gives the source's card).
   "Often tagged" — their keywords as a row of choices over one shelf of the items carrying both,
-  the first chosen, rather than a strip each.
+  the first chosen, rather than a strip each. Past the first six the rest fold behind "9 more",
+  each a grid of both.
 - **A source's page**: "Regulars" — the people most often there, as portraits. "Mostly here" —
   people at least half of whose items are from it, Regulars left out. "Known for" — its
   keywords, as a performer's. No other sources: an item rarely has two.
-- **A keyword's page** (and any other facet's): "Most known for it" — people by the share of
-  their own items it is ("10 of 12"), so a keen few outrank a prolific many. "Where it comes
-  from" — sources by the same share. "Goes with" — keywords on the same items, each a grid of
+- **A keyword's page** (and any other facet's): "Most known for it" — the twelve people with the
+  most items tagged with it, out of how many ("3 of 12"), and "on them" for whoever also carries
+  it themselves. "Where it comes from" — sources the same way. Both open the full list ("Keywords,
+  on them and on their videos"). By share, with three in common at least, until 2026-12-24: 546 of
+  664 pairs in the Cellar are one video, so most keywords named nobody. Share is a sort of that
+  list instead. "Goes with" — keywords on the same items, each a grid of
   both. "Maybe the same thing?" (flagging near-identical keywords for a merge) was offered and
   turned down.
 - Any facet a page has no place for gets a line of names under its own heading.
 
-A share needs each candidate's own count — a second walk, of their items. It is bounded: the
+"Mostly here" needs each candidate's own count — a second walk, of their items. It is bounded: the
 forty most shared of a facet are weighed (`COMPANION_SHARE_POOL`), and only those with at least
-three in common (`COMPANION_SHARE_MIN`), since one of one says nothing. One statement counts
+three in common (`COMPANION_SHARE_MIN`), since one of one says nothing. A keyword's page counts
+only the twelve it names. One statement counts
 them all (`tagRepo.visibleItemCounts`), over the grid's population as the shared count is.
 Strips are sampled for people on every page (the "With …" shelf draws on them) and keywords on a
 performer's or a source's, still in one statement.
+
+**A figure opens what it counts.** Companions count videos and photos, and a grid shows videos
+unless asked, so a pair with both opens the All tab held to items (`togetherHref`).
 
 ### The tag page's header
 
@@ -4486,11 +4495,38 @@ more", "acquire more"). `TagKeyword(tagId, keywordId)` holds the pairs.
   keyword off the last thing it was on retires it, as for items.
 
 They are added on the performer's or source's own page, from its row's menu, or to up to 200 ticked
-rows of the table. The People and Sources lists filter by them, which is the worklist: everybody
-marked "acquire more". A keyword's page lists the performers and sources it is on, counted apart from
+rows of the table. The People and Sources lists filter by them (next section), which is the
+worklist: everybody marked "acquire more". A keyword's page lists the performers and sources it is on, counted apart from
 its items. Suggestions follow the place: a performer's box offers what other performers carry first.
 
 Turned down: notes, dates and done states on an assignment, and keywords on keywords.
+
+### Keywords, on them and on their videos
+
+Built 2026-12-24. A performer or source goes with a keyword two ways: it is **on them**, which
+somebody said, or **on their videos** (videos and photos), which is counted. The lists ask of both.
+
+- **Look on** — Anywhere, On them, On their videos — heads the lists' Keywords section, as it does
+  the library's (§14e), and Anywhere is the default there too. "All of these" lets each keyword
+  come from a different place; Without follows the same setting. Links that mean "on them" say so.
+- **On how many of their videos** — Any, 3 or more, Half or more. Any is the default: one video is
+  enough, with the count always shown. It says nothing of a keyword on them.
+- **With one keyword picked** each row says "On them · tagged on 3 of 12", opening those items, and
+  the list can be ordered by how many, or by what share (three in common first). "Tagged on",
+  because the rest may never have been keyworded: about one item in sixteen had been.
+- **The table** has a Keywords column: their own, boxed, then the three most on their videos, with
+  counts. Asked for only by the table (`rowKeywords`).
+- **The Keywords list** says how many performers and sources have each one either way, sorts by it,
+  and the figure opens a list of exactly that many.
+- "Open these as a grid" is the live, unlimited library filter only for On them; the library has
+  no rule for "everything by whoever has a beach video", so otherwise it names the tags.
+- **Turned down**: finding gaps — on their videos but not on them, or no keywords at all. This is
+  for seeing what is there, not a worklist. Nothing is copied from one place to the other.
+
+Always from the keyword's end (`keywordItemsSql`), gathered once per statement. Measured read-only
+on the NAS, warm: a filtered list page 47 ms and its counts 57 ms, against 46 and 60 unfiltered;
+the Keywords list by reach 15 ms; the table's column 65 ms. Naming the facet's counts
+`MATERIALIZED` matters: without it the filtered page took 265 ms.
 
 ### Mystery performers
 

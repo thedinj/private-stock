@@ -1123,9 +1123,9 @@ describe("companions", () => {
         const { dad, mum, kid, place } = family();
 
         expect(tagRepo.companions(dad, 10, viewer)).toEqual([
-            { tagId: mum, name: "Mum", kind: "performer", shared: 2 },
-            { tagId: place, name: "beach", kind: "tag", shared: 1 },
-            { tagId: kid, name: "Kid", kind: "performer", shared: 1 },
+            { tagId: mum, name: "Mum", kind: "performer", shared: 2, photos: 0, found: 2 },
+            { tagId: place, name: "beach", kind: "tag", shared: 1, photos: 0, found: 1 },
+            { tagId: kid, name: "Kid", kind: "performer", shared: 1, photos: 0, found: 2 },
         ]);
     });
 
@@ -1133,12 +1133,12 @@ describe("companions", () => {
         const { dad, mum, place } = family();
 
         expect(tagRepo.companions(dad, 1, viewer)).toEqual([
-            { tagId: mum, name: "Mum", kind: "performer", shared: 2 },
-            { tagId: place, name: "beach", kind: "tag", shared: 1 },
+            { tagId: mum, name: "Mum", kind: "performer", shared: 2, photos: 0, found: 2 },
+            { tagId: place, name: "beach", kind: "tag", shared: 1, photos: 0, found: 1 },
         ]);
     });
 
-    it("answers a private tag with library tags only, never anybody's private ones", () => {
+    it("names the viewer's own private keywords, never anybody else's", () => {
         const { dad, mum, kid, place } = family();
         const mine = tagRepo.ensureTag("cellar", "tag", "mine", USER);
         const alsoMine = tagRepo.ensureTag("cellar", "tag", "also mine", USER);
@@ -1158,7 +1158,12 @@ describe("companions", () => {
                 .companions(mine, 10, viewer)
                 .map((row) => row.tagId)
                 .sort()
-        ).toEqual([dad, mum, kid, place].sort());
+        ).toEqual([dad, mum, kid, place, alsoMine].sort());
+        // On a performer's page too, with the items to show for it.
+        expect(tagRepo.companions(dad, 10, viewer).map((row) => row.tagId)).toContain(mine);
+        expect(
+            tagRepo.sampleSharedMediaIds(dad, [mine, theirs], rowidShuffleParams(1), 6, viewer)
+        ).toEqual(new Map([[mine, [MEDIA_A]]]));
     });
 
     it("counts only what the viewer's grid would show", () => {
@@ -1173,7 +1178,7 @@ describe("companions", () => {
             .run(USER, MEDIA_A);
 
         expect(tagRepo.companions(dad, 10, viewer)).toEqual([
-            { tagId: mum, name: "Mum", kind: "performer", shared: 1 },
+            { tagId: mum, name: "Mum", kind: "performer", shared: 1, photos: 0, found: 1 },
         ]);
 
         sharedDb
