@@ -219,6 +219,43 @@ const LIVE_MEMBERS = `JOIN "DupeMember" m ON m."groupId" = g."id"
                    JOIN "MediaFile" f ON f."id" = fl."fileId" AND f."state" = 'active'
                                      AND f."rootId" IN (SELECT value FROM json_each(@roots))`;
 
+/**
+ * What a group needs to be in the list: two live copies, and no place on the other tab (§10b).
+ *
+ * Identical files look alike too, so clustering writes them a group of each kind. An item is shown
+ * under one of them at a time:
+ *
+ * - A look-alike group whose live copies are all the same bytes is only the identical group again.
+ * - One with a copy in an identical group still waiting is held back until that is decided. Then
+ *   it is listed with whichever copies stayed.
+ *
+ * A file with no content hash counts as different from every other: the scanner hashes a file in
+ * full as soon as its cheaper hash matches another's, so an unhashed one has no known twin.
+ *
+ * The identical items are one uncorrelated set, computed once and only when a look-alike group
+ * is reached, not a lookup per group.
+ */
+const LISTED = `count(DISTINCT m."mediaId") >= 2
+                    AND (g."kind" = 'exact' OR (
+                        count(DISTINCT COALESCE(f."contentHash", m."mediaId")) >= 2
+                        AND (@reviewed = 1 OR sum(m."mediaId" IN (
+                            SELECT xm."mediaId" FROM "DupeMember" xm
+                             WHERE xm."groupId" IN (
+                                 SELECT xg."id" FROM "DupeGroup" xg
+                                   JOIN "DupeMember" xl ON xl."groupId" = xg."id"
+                                   JOIN "MediaFileLink" xfl ON xfl."mediaId" = xl."mediaId"
+                                                           AND xfl."role" = 'original'
+                                   JOIN "MediaFile" xf ON xf."id" = xfl."fileId"
+                                                      AND xf."state" = 'active'
+                                                      AND xf."rootId" IN (
+                                                          SELECT value FROM json_each(@roots))
+                                  WHERE xg."kind" = 'exact' AND xg."reviewed" IS NULL
+                                  GROUP BY xg."id"
+                                 HAVING count(DISTINCT xl."mediaId") >= 2
+                             )
+                        )) = 0)
+                    ))`;
+
 const filterParams = (
     filter: DupeGroupFilter
 ): { reviewed: number; kind: string | null; media: string | null; roots: string } => ({
@@ -272,7 +309,7 @@ export const listGroups = (
                     AND (@kind IS NULL OR g."kind" = @kind)
                     AND (@media IS NULL OR mk."kind" = @media)
                   GROUP BY g."id"
-                 HAVING count(DISTINCT m."mediaId") >= 2
+                 HAVING ${LISTED}
                   ORDER BY CASE g."kind" WHEN 'exact' THEN 0 ELSE 1 END,
                            "memberCount" DESC, g."createdAt"
                   LIMIT @limit OFFSET @offset`
@@ -295,7 +332,7 @@ export const countGroups = (filter: DupeGroupFilter): number =>
                         AND (@kind IS NULL OR g."kind" = @kind)
                         AND (@media IS NULL OR mk."kind" = @media)
                       GROUP BY g."id"
-                     HAVING count(DISTINCT m."mediaId") >= 2
+                     HAVING ${LISTED}
                  )`
             )
             .get(filterParams(filter)) as {

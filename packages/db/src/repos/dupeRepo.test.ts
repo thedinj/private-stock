@@ -528,6 +528,70 @@ describe("counting the queue", () => {
         expect(dupeRepo.pendingIdenticalCopies(R, "video")).toEqual([]);
         expect(dupeRepo.pendingIdenticalCopies(R, "image")).toHaveLength(2);
     });
+
+    /** Identical files look alike too, so they have a group of each kind; one tab shows them. */
+    describe("an item under one tab at a time", () => {
+        const group = (kind: "exact" | "near", ids: string[]): string =>
+            dupeRepo.upsertGroup({
+                kind,
+                members: ids.map((mediaId) => ({ mediaId, distance: 0 })),
+            });
+        const listed = (kind: "exact" | "near", reviewed = false): string[] => {
+            const ids = dupeRepo.listGroups({ kind, reviewed, rootIds: R }).map((row) => row.id);
+
+            expect(dupeRepo.countGroups({ kind, reviewed, rootIds: R })).toBe(ids.length);
+
+            return ids;
+        };
+
+        it("never lists identical files as look-alikes, decided or not", () => {
+            givenMedia("a", { contentHash: "same" });
+            givenMedia("b", { contentHash: "same" });
+            const exact = group("exact", ["a", "b"]);
+            const near = group("near", ["a", "b"]);
+
+            expect(listed("exact")).toEqual([exact]);
+            expect(listed("near")).toEqual([]);
+
+            dupeRepo.markReviewed(exact, true);
+            expect(listed("near")).toEqual([]);
+
+            dupeRepo.markReviewed(near, true);
+            expect(listed("near", true)).toEqual([]);
+        });
+
+        it("holds a look-alike group until its identical copies are decided", () => {
+            givenMedia("a", { contentHash: "same" });
+            givenMedia("b", { contentHash: "same" });
+            givenMedia("c", { contentHash: "other" });
+            const exact = group("exact", ["a", "b"]);
+            const near = group("near", ["a", "b", "c"]);
+
+            expect(listed("near")).toEqual([]);
+
+            // Both kept: the look-alike question is still open.
+            dupeRepo.markReviewed(exact, true);
+            expect(listed("near")).toEqual([near]);
+
+            // Or one trashed, which leaves the identical group with nothing to decide.
+            dupeRepo.markReviewed(exact, false);
+            db.prepare(`UPDATE "MediaFile" SET "state" = 'trashed' WHERE "id" = 'f-b'`).run();
+            expect(listed("exact")).toEqual([]);
+            expect(listed("near")).toEqual([near]);
+        });
+
+        it("leaves look-alikes with no identical copy alone, hashed or not", () => {
+            givenMedia("a", { contentHash: "one" });
+            givenMedia("b");
+            givenMedia("c");
+            givenMedia("x", { contentHash: "same" });
+            givenMedia("y", { contentHash: "same" });
+            group("exact", ["x", "y"]);
+            const near = group("near", ["a", "b", "c"]);
+
+            expect(listed("near")).toEqual([near]);
+        });
+    });
 });
 
 describe("tilePrintedVideos", () => {

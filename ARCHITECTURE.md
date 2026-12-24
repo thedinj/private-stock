@@ -6594,6 +6594,19 @@ is not the group they looked at once it has grown.
 Kinds never merge into each other. An exact group and a near group over the same files answer
 different questions (§10), and 251 items on the live library are legitimately in one of each.
 
+**But an item is listed under one of them at a time (2026-12-24).** Identical files look alike too,
+so the Look alike tab repeated what the Identical tab already showed. The rule is applied where the
+queue is read (`LISTED` in `dupeRepo`), for the lists and every count, and the stored groups are left
+as they are:
+
+- A look-alike group whose live copies are all the same bytes is never listed, decided or not.
+- A look-alike group with a copy in an identical group still waiting is held back whole. Once the
+  identical copies are decided it is listed with whichever stayed, so the comparison is made once
+  rather than against each twin.
+
+Not writing the look-alike group was the alternative, and would have lost the second case: trashing
+a twin hashes nothing, so no later pass would have written the group that was then wanted.
+
 ### Belt and braces further down
 
 Two more guards, both cheap, both preventing a group that shows a file against itself:

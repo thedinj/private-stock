@@ -157,7 +157,7 @@ const DuplicatesPage: React.FC = () => {
                         keyFor={queryKeys.dupes.page}
                         canDelete={canDelete}
                         emptyTitle="Nothing to review"
-                        emptyText="No look-alike groups are waiting. Anything already decided is on the Reviewed tab."
+                        emptyText="No look-alike groups are waiting. Any that include identical copies appear here once those are decided on the Identical tab."
                         page={toPager(view.page)}
                         onPage={(page) => apply({ page: fromPager(page) })}
                     />
