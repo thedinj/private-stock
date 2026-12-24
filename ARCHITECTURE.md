@@ -10308,6 +10308,9 @@ this document is this menu.
   points at it. The second press is for fingers, which have no hover, on a press that would
   otherwise go nowhere. The last search and its ×, the libraries, the pinned views and playlists,
   and the pages under Studio and Tags are in these lists.
+- **A section opens on the page that covers all of it, where it has one, and lists that page first**
+  (2026-12-24): Playlists on all views and playlists, Tags on Manage tags rather than Performers.
+  Studio has none, so it opens on its first page, and Review on the queue last used.
 - **On a phone, a bar along the bottom**: Library, Playlists, Studio, Tags, Insights. **A caret
   means a press opens the list, always; no caret means it goes there** (2026-12-23),
   whatever page you are on. There is a caret where there is more than one place to choose from:
@@ -10321,8 +10324,8 @@ this document is this menu.
   no mark, here or on the strip (§5f "One person, two tags").
 - **Review is on the strip**, not with the upkeep: sorting is much of what the app is for.
 - **Every row in a menu has an icon** (2026-12-23), and a hairline where one kind of row gives way
-  to another: the libraries under the last search, the pinned under Playlists, Manage tags under the
-  tag lists. The menu points at what opened it and rises into place in under a fifth of a second.
+  to another: the libraries under the last search, the pinned under Playlists, the tag lists under
+  Manage tags. The menu points at what opened it and rises into place in under a fifth of a second.
   The page menus -- ⋯, Order, Play and the rest -- have the same look: the pointer and the rise
   come from the theme (`MENU_POPOVER`), so a new `Menu` has them already and needs only its rows'
   `leftSection`. In a list with one choice, the tick stands where the icon would. _Turned down with

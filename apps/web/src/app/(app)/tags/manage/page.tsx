@@ -16,9 +16,9 @@ import { PagePlate } from "@/components/shell/PagePlate";
 /**
  * Managing the tag vocabulary (§6).
  *
- * The Tags section's fourth page. Performers, Sources and Keywords are for looking; this is
- * for tidying -- every facet in one searchable table, the unused tags a cleanup is after, and
- * the bulk applies that can still be withdrawn. One-off fixes are also on each browse row's
+ * The Tags section's first page, where the menu's Tags goes. Performers, Sources and Keywords
+ * are for looking; this is for tidying -- every facet in one searchable table, the unused tags a
+ * cleanup is after, and the bulk applies that can still be withdrawn. One-off fixes are also on each browse row's
  * menu, which opens these same dialogues.
  *
  * A page for everybody rather than an admin card, because everybody has private tags. The

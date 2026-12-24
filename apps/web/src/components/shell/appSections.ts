@@ -271,13 +271,24 @@ export const useAppSections = (): AppSection[] => {
         {
             key: "tags",
             label: "Tags",
-            href: performersHref,
+            // The page with every kind on it, rather than one kind's.
+            href: manageHref,
             Glyph: KeywordGlyph,
             active: pathname.startsWith("/tags"),
             here: ["/tags/performers", "/tags/sources", "/tags/keywords", "/tags/manage"].includes(
                 pathname
             ),
             pages: [
+                {
+                    ...page(
+                        "manage",
+                        "Manage tags",
+                        manageHref,
+                        pathname === "/tags/manage",
+                        SlidersGlyph
+                    ),
+                    group: "every",
+                },
                 page(
                     "performers",
                     facetLabelPlural("performer"),
@@ -299,16 +310,6 @@ export const useAppSections = (): AppSection[] => {
                     pathname === "/tags/keywords",
                     KeywordGlyph
                 ),
-                {
-                    ...page(
-                        "manage",
-                        "Manage tags",
-                        manageHref,
-                        pathname === "/tags/manage",
-                        SlidersGlyph
-                    ),
-                    group: "upkeep",
-                },
             ],
         },
         // Sorting is much of the work here, so it stands with the places rather than with the
