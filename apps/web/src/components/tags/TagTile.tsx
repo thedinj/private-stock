@@ -104,7 +104,7 @@ export const TagTile: React.FC<TagTileProps> = ({
                         </Box>
                     </Box>
                     {(tag.aliases?.length ?? 0) > 0 && (
-                        <Text size="xs" className={classes.aliases} lineClamp={1}>
+                        <Text size="xs" className={classes.aliases} truncate>
                             also {tag.aliases?.join(", ")}
                         </Text>
                     )}

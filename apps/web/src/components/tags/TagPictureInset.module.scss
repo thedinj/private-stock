@@ -38,6 +38,17 @@
     right: 6px;
     bottom: 6px;
     opacity: 0.85;
+
+    // Reaches past itself: at a thumb's size it would cover half of a phone's picture.
+    @media (pointer: coarse) {
+        overflow: visible;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: -6px;
+        }
+    }
 }
 
 // A phone: smaller, above the name rather than beside it -- never below 88 pixels across.

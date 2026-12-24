@@ -61,6 +61,15 @@
     font-variant-numeric: tabular-nums;
 }
 
+// A line under a name that can hold another name (an alias, a correction): it wraps, where a
+// date or a count beside something keeps to one line.
+.about {
+    font-size: 12px;
+    color: var(--mantine-color-oak-6);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
 // ─── A matched string (the Matches tab) ─────────────────────────────────────
 
 // The frame decides most of these, so it leads the row instead of a tick.
@@ -164,6 +173,8 @@
 }
 
 .thumb {
+    // No wider than its picture where the row is one column.
+    justify-self: start;
     // Positioned for the light drawn round it while its item opens (`data-open-frame`).
     position: relative;
     display: block;

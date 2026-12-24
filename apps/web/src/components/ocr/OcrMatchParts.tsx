@@ -3,6 +3,7 @@ import { Button, Checkbox, Loader, Popover, SegmentedControl, Stack, Text } from
 
 import type { OcrMatchCandidate, OcrMatchTagKind } from "@private-stock/core";
 
+import reviewClasses from "@/components/review/Review.module.scss";
 import { TagNameInput } from "@/components/tags/TagNameInput";
 import { useOcrMatchItems } from "@/lib/api/ocr";
 import { facetLabel } from "@/lib/facetLabels";
@@ -178,7 +179,7 @@ export const MatchItems: React.FC<{
                                 <Text className={classes.fileName}>{item.title}</Text>
                             )}
                             {has.length > 0 && (
-                                <Text className={classes.stats}>
+                                <Text className={classes.about}>
                                     Has {has.map((candidate) => candidate.tagName).join(", ")}
                                 </Text>
                             )}
@@ -188,6 +189,7 @@ export const MatchItems: React.FC<{
                                 owed.length > 0 && (
                                     <Checkbox
                                         mt={6}
+                                        className={reviewClasses.tick}
                                         size="sm"
                                         color="brass"
                                         label={`Tag ${owed.map((candidate) => candidate.tagName).join(", ")}`}

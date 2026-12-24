@@ -12,6 +12,7 @@ import {
     type RunnerUpGap,
 } from "@private-stock/core";
 
+import classes from "@/components/review/Review.module.scss";
 import { HoldBottomBar } from "@/components/shell/HoldBottomBar";
 import { ROW_MIN } from "./PersonCardView";
 
@@ -51,7 +52,15 @@ export const SaveBar: React.FC<{ failure?: string | null; children: React.ReactN
 }) => (
     <Affix position={{ bottom: 12, left: 12, right: 12 }} zIndex={SAVE_BAR_LAYER}>
         <HoldBottomBar />
-        <Paper withBorder shadow="md" radius="md" p="sm" maw={720} mx="auto">
+        <Paper
+            withBorder
+            shadow="md"
+            radius="md"
+            p="sm"
+            maw={720}
+            mx="auto"
+            className={classes.breakNames}
+        >
             <Stack gap={6}>
                 {failure && (
                     <Text size="xs" c="oxblood.4">

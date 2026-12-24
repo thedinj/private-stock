@@ -8,6 +8,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import type { SamePersonList as List, SamePersonPair, SamePersonSide } from "@private-stock/core";
 
 import { PerformerPicture } from "@/components/faces/PerformerPicture";
+import classes from "@/components/review/Review.module.scss";
 import { MergeTagDialog } from "@/components/tags/TagDialogs";
 import { useBringBackSamePerson, useDecideSamePerson, useSamePerson } from "@/lib/api/samePerson";
 
@@ -55,6 +56,7 @@ const Side: React.FC<{ side: SamePersonSide }> = ({ side }) => (
                 prefetch={false}
                 href={`/tags/${encodeURIComponent(side.tag.id)}`}
                 fw={600}
+                className={classes.nameLink}
             >
                 {side.tag.name}
             </Anchor>
@@ -88,7 +90,7 @@ const PairRow: React.FC<{
             : [pair.other, pair.performer];
 
     return (
-        <Paper withBorder p="md" radius="md">
+        <Paper withBorder p="md" radius="md" className={classes.breakNames}>
             <Stack gap="sm">
                 <Group gap="md" align="flex-start" wrap="wrap">
                     <Side side={pair.performer} />
@@ -106,11 +108,11 @@ const PairRow: React.FC<{
                     </Alert>
                 )}
                 <Group gap="xs" wrap="wrap">
-                    <Button h={height} onClick={() => onMerge(from, into)}>
+                    <Button className={classes.wrapButton} onClick={() => onMerge(from, into)}>
                         Same person: merge into {into.tag.name}
                     </Button>
                     <Button
-                        h={height}
+                        className={classes.wrapButton}
                         variant="subtle"
                         color="gray"
                         onClick={() => onMerge(into, from)}
@@ -175,6 +177,7 @@ export const SamePersonList: React.FC<{ list: List; onList: (list: List) => void
                     { value: "later", label: counted("Later", counts?.later) },
                     { value: "different", label: counted("Different people", counts?.different) },
                 ]}
+                className={classes.wrapChoices}
                 style={{ alignSelf: "flex-start" }}
             />
             {message && (

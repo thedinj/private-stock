@@ -53,6 +53,9 @@ import {
     PencilGlyph,
     TrashGlyph,
 } from "@/components/media/Glyph";
+import touch from "@/components/touchTargets.module.scss";
+
+import { StackedTable } from "./StackedTable";
 
 /**
  * Who can reach the library, and the invitations that let them in (§12c).
@@ -232,6 +235,7 @@ const InvitationRow: React.FC<{ invitation: Invitation }> = ({ invitation }) => 
                                 <Tooltip label={copied ? "Copied" : "Copy"}>
                                     <ActionIcon
                                         size="sm"
+                                        className={touch.icon}
                                         variant="subtle"
                                         color="brass"
                                         onClick={copy}
@@ -260,18 +264,20 @@ const InvitationRow: React.FC<{ invitation: Invitation }> = ({ invitation }) => 
                 </Stack>
             </Table.Td>
 
-            <Table.Td>
-                <Text size="sm" c={invitation.usable ? undefined : "dimmed"}>
-                    {remaining(invitation)}
-                </Text>
-                {invitation.expiresAt && !invitation.revokedAt && (
-                    <Text size="xs" c="dimmed">
-                        until {relative(invitation.expiresAt)}
+            <Table.Td data-label="Used">
+                <div>
+                    <Text size="sm" c={invitation.usable ? undefined : "dimmed"}>
+                        {remaining(invitation)}
                     </Text>
-                )}
+                    {invitation.expiresAt && !invitation.revokedAt && (
+                        <Text size="xs" c="dimmed">
+                            until {relative(invitation.expiresAt)}
+                        </Text>
+                    )}
+                </div>
             </Table.Td>
 
-            <Table.Td>
+            <Table.Td data-label="Created">
                 <Text size="xs" c="dimmed">
                     {invitation.createdByName ?? "someone since removed"}
                     {" · "}
@@ -573,7 +579,7 @@ const UserRow: React.FC<{ user: ManagedUser }> = ({ user }) => {
                     </Stack>
                 </Table.Td>
 
-                <Table.Td>
+                <Table.Td data-label="Administrator">
                     {/*
                      * The administrator switch is absent on your own row rather than disabled.
                      * Removing your own access is refused by the server, and a greyed switch
@@ -594,7 +600,7 @@ const UserRow: React.FC<{ user: ManagedUser }> = ({ user }) => {
                     )}
                 </Table.Td>
 
-                <Table.Td>
+                <Table.Td data-label="May delete">
                     {/* Only somebody holding `delete` may hand it out — the service says so. */}
                     {hasScope("delete") ? (
                         <Switch
@@ -610,13 +616,13 @@ const UserRow: React.FC<{ user: ManagedUser }> = ({ user }) => {
                     )}
                 </Table.Td>
 
-                <Table.Td>
+                <Table.Td data-label="Joined via">
                     <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
                         {user.invitedAs ?? "set up the library"}
                     </Text>
                 </Table.Td>
 
-                <Table.Td>
+                <Table.Td data-corner>
                     <Group gap="xs" justify="flex-end" wrap="nowrap">
                         {/*
                          * A menu rather than a row of buttons, once there are four actions.
@@ -629,6 +635,7 @@ const UserRow: React.FC<{ user: ManagedUser }> = ({ user }) => {
                         <Menu position="bottom-end" withinPortal>
                             <Menu.Target>
                                 <ActionIcon
+                                    className={touch.icon}
                                     variant="subtle"
                                     color="brass"
                                     aria-label={`Manage ${user.displayName}`}
@@ -751,24 +758,22 @@ export const AccessCards: React.FC = () => {
                         </Text>
                     </Stack>
 
-                    <Table.ScrollContainer minWidth={640}>
-                        <Table verticalSpacing="sm">
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Person</Table.Th>
-                                    <Table.Th>Administrator</Table.Th>
-                                    <Table.Th>May delete</Table.Th>
-                                    <Table.Th>Joined via</Table.Th>
-                                    <Table.Th />
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {users.data?.users.map((user) => (
-                                    <UserRow key={user.id} user={user} />
-                                ))}
-                            </Table.Tbody>
-                        </Table>
-                    </Table.ScrollContainer>
+                    <StackedTable minWidth={640}>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Person</Table.Th>
+                                <Table.Th>Administrator</Table.Th>
+                                <Table.Th>May delete</Table.Th>
+                                <Table.Th>Joined via</Table.Th>
+                                <Table.Th />
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {users.data?.users.map((user) => (
+                                <UserRow key={user.id} user={user} />
+                            ))}
+                        </Table.Tbody>
+                    </StackedTable>
                 </Stack>
             </Card>
 
@@ -794,26 +799,21 @@ export const AccessCards: React.FC = () => {
                             No invitations yet. Create one to let somebody else in.
                         </Text>
                     ) : (
-                        <Table.ScrollContainer minWidth={620}>
-                            <Table verticalSpacing="sm">
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Code</Table.Th>
-                                        <Table.Th>Used</Table.Th>
-                                        <Table.Th>Created</Table.Th>
-                                        <Table.Th />
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {invitations.data?.invitations.map((invitation) => (
-                                        <InvitationRow
-                                            key={invitation.id}
-                                            invitation={invitation}
-                                        />
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Table.ScrollContainer>
+                        <StackedTable minWidth={620}>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th>Code</Table.Th>
+                                    <Table.Th>Used</Table.Th>
+                                    <Table.Th>Created</Table.Th>
+                                    <Table.Th />
+                                </Table.Tr>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {invitations.data?.invitations.map((invitation) => (
+                                    <InvitationRow key={invitation.id} invitation={invitation} />
+                                ))}
+                            </Table.Tbody>
+                        </StackedTable>
                     )}
                 </Stack>
             </Card>

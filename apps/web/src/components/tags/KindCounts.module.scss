@@ -1,5 +1,10 @@
 .counts {
     row-gap: 2px;
+
+    @media (pointer: coarse) {
+        row-gap: 0;
+        margin-bottom: -4px;
+    }
 }
 
 // Links that read as figures rather than as blue underlined text, warming to brass on hover.
@@ -11,6 +16,11 @@
     // Tall enough to hit with a thumb without making the row look padded.
     padding-block: 6px;
     transition: color 140ms ease;
+
+    @media (pointer: coarse) {
+        min-width: 44px;
+        padding-block: 12px;
+    }
 
     &[data-size="lg"] {
         font-size: 16px;

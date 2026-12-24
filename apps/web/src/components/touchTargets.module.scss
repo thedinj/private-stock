@@ -1,0 +1,32 @@
+// A thumb's worth for the small icon buttons (CLAUDE.md: 44px on touch). The global rule leaves
+// Mantine's icon buttons at their own size, so each asks for it here; under a mouse nothing changes.
+
+@media (pointer: coarse) {
+    // The box itself. An ActionIcon clips what overflows it, so it cannot have a reach instead.
+    .icon {
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        min-height: 44px;
+    }
+
+    // A cross keeps its size, so a dialog's title bar keeps its height, and reaches past itself.
+    // Not a pill's: pills sit closer together than the reach.
+    .close:not(:global(.mantine-Pill-remove))::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((100% - 44px) / 2));
+    }
+
+    .page {
+        min-width: 44px;
+        height: 44px;
+    }
+}
+
+// Seven of those and their gaps are what a 360px screen holds.
+@media (pointer: coarse) and (max-width: 48em) {
+    .pages > * {
+        gap: 4px;
+    }
+}

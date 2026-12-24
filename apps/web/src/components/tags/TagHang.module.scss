@@ -224,10 +224,7 @@
     text-decoration: none;
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
     overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    min-width: 0;
     transition: color 140ms ease;
 
     &:hover,
@@ -244,6 +241,13 @@
     &[data-unnamed] {
         font-style: italic;
     }
+}
+
+.words {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 // Closed at rest; hover, keyboard focus or a long press opens it, its height by the grid-rows trick.
@@ -303,7 +307,11 @@
         grid-row: span 4;
     }
 
+    // The reach is padding here and the clamp on `.words`, or the padding would show a third line.
     .name {
+        min-width: 44px;
+        padding-block: 16px 10px;
+        margin-block: -16px -10px;
         font-size: 16px;
     }
 

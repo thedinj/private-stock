@@ -22,6 +22,7 @@ import { api, ApiError } from "@/lib/api/client";
 import { invalidateLibraries } from "@/lib/api/libraries";
 
 import { LibraryDialogs } from "./LibraryDialogs";
+import { StackedTable } from "./StackedTable";
 
 /**
  * The libraries: each a directory, switched on or off and allowed or not to delete (§4, §10).
@@ -77,135 +78,125 @@ export const LibrariesCard: React.FC<{
                     </Alert>
                 )}
 
-                <Table.ScrollContainer minWidth={620}>
-                    <Table verticalSpacing="sm">
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Library</Table.Th>
-                                <Table.Th>Enabled</Table.Th>
-                                <Table.Th>
-                                    <Tooltip
-                                        multiline
-                                        w={280}
-                                        label="Deletion is the only write the app ever makes inside a library, and the volume must also be mounted read-write."
-                                    >
-                                        <span>Allow deleting files</span>
-                                    </Tooltip>
-                                </Table.Th>
-                                <Table.Th />
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {roots.map((root) => (
-                                <Table.Tr key={root.id}>
-                                    <Table.Td>
-                                        <Group gap="xs" wrap="nowrap">
-                                            <Text size="sm" fw={500}>
-                                                {root.label}
-                                            </Text>
-                                            {root.verifying > 0 && (
-                                                <Tooltip label="Hidden until a scan confirms they are where the library now points.">
-                                                    <Badge size="xs" color="brass" variant="light">
-                                                        verifying {root.verifying}
-                                                    </Badge>
-                                                </Tooltip>
-                                            )}
-                                            {!root.available && (
-                                                <Tooltip label="This directory cannot be read right now. Nothing catalogued from it has been touched.">
-                                                    <Badge
-                                                        size="xs"
-                                                        color="oxblood"
-                                                        variant="light"
-                                                    >
-                                                        unavailable
-                                                    </Badge>
-                                                </Tooltip>
-                                            )}
-                                        </Group>
-                                        <Text
+                <StackedTable minWidth={620}>
+                    <Table.Thead>
+                        <Table.Tr>
+                            <Table.Th>Library</Table.Th>
+                            <Table.Th>Enabled</Table.Th>
+                            <Table.Th>
+                                <Tooltip
+                                    multiline
+                                    w={280}
+                                    label="Deletion is the only write the app ever makes inside a library, and the volume must also be mounted read-write."
+                                >
+                                    <span>Allow deleting files</span>
+                                </Tooltip>
+                            </Table.Th>
+                            <Table.Th />
+                        </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                        {roots.map((root) => (
+                            <Table.Tr key={root.id}>
+                                <Table.Td>
+                                    <Group gap="xs" wrap="nowrap">
+                                        <Text size="sm" fw={500}>
+                                            {root.label}
+                                        </Text>
+                                        {root.verifying > 0 && (
+                                            <Tooltip label="Hidden until a scan confirms they are where the library now points.">
+                                                <Badge size="xs" color="brass" variant="light">
+                                                    verifying {root.verifying}
+                                                </Badge>
+                                            </Tooltip>
+                                        )}
+                                        {!root.available && (
+                                            <Tooltip label="This directory cannot be read right now. Nothing catalogued from it has been touched.">
+                                                <Badge size="xs" color="oxblood" variant="light">
+                                                    unavailable
+                                                </Badge>
+                                            </Tooltip>
+                                        )}
+                                    </Group>
+                                    <Text size="xs" c="dimmed" style={{ wordBreak: "break-all" }}>
+                                        {root.path}
+                                    </Text>
+                                </Table.Td>
+                                <Table.Td data-label="Enabled">
+                                    <Switch
+                                        aria-label={`${root.label} enabled`}
+                                        checked={root.enabled}
+                                        onChange={(event) =>
+                                            updateRoot.mutate({
+                                                id: root.id,
+                                                enabled: event.currentTarget.checked,
+                                            })
+                                        }
+                                    />
+                                </Table.Td>
+                                <Table.Td data-label="Allow deleting files">
+                                    <Switch
+                                        aria-label={`Allow deleting files in ${root.label}`}
+                                        color="oxblood"
+                                        checked={root.writable}
+                                        onChange={(event) =>
+                                            updateRoot.mutate({
+                                                id: root.id,
+                                                writable: event.currentTarget.checked,
+                                            })
+                                        }
+                                    />
+                                </Table.Td>
+                                <Table.Td>
+                                    <Group gap={4} wrap="nowrap" justify="flex-end">
+                                        <Button
                                             size="xs"
-                                            c="dimmed"
-                                            style={{ wordBreak: "break-all" }}
+                                            variant="subtle"
+                                            disabled={!root.enabled || status?.scanning}
+                                            onClick={() => onScan(root.id)}
                                         >
-                                            {root.path}
-                                        </Text>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Switch
-                                            aria-label={`${root.label} enabled`}
-                                            checked={root.enabled}
-                                            onChange={(event) =>
-                                                updateRoot.mutate({
-                                                    id: root.id,
-                                                    enabled: event.currentTarget.checked,
-                                                })
-                                            }
-                                        />
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Switch
-                                            aria-label={`Allow deleting files in ${root.label}`}
+                                            Scan
+                                        </Button>
+                                        <Button
+                                            size="xs"
+                                            variant="subtle"
+                                            onClick={() => setRenaming(root.id)}
+                                        >
+                                            Rename
+                                        </Button>
+                                        <Button
+                                            size="xs"
+                                            variant="subtle"
+                                            onClick={() => {
+                                                setEditing(root.id);
+                                                setPathDraft(root.path);
+                                            }}
+                                        >
+                                            Move
+                                        </Button>
+                                        <Button
+                                            size="xs"
+                                            variant="subtle"
                                             color="oxblood"
-                                            checked={root.writable}
-                                            onChange={(event) =>
-                                                updateRoot.mutate({
-                                                    id: root.id,
-                                                    writable: event.currentTarget.checked,
-                                                })
-                                            }
-                                        />
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Group gap={4} wrap="nowrap" justify="flex-end">
-                                            <Button
-                                                size="xs"
-                                                variant="subtle"
-                                                disabled={!root.enabled || status?.scanning}
-                                                onClick={() => onScan(root.id)}
-                                            >
-                                                Scan
-                                            </Button>
-                                            <Button
-                                                size="xs"
-                                                variant="subtle"
-                                                onClick={() => setRenaming(root.id)}
-                                            >
-                                                Rename
-                                            </Button>
-                                            <Button
-                                                size="xs"
-                                                variant="subtle"
-                                                onClick={() => {
-                                                    setEditing(root.id);
-                                                    setPathDraft(root.path);
-                                                }}
-                                            >
-                                                Move
-                                            </Button>
-                                            <Button
-                                                size="xs"
-                                                variant="subtle"
-                                                color="oxblood"
-                                                onClick={() => setRemoving(root.id)}
-                                            >
-                                                Forget
-                                            </Button>
-                                        </Group>
-                                    </Table.Td>
-                                </Table.Tr>
-                            ))}
-                            {status && roots.length === 0 && (
-                                <Table.Tr>
-                                    <Table.Td colSpan={5}>
-                                        <Text size="sm" c="dimmed">
-                                            No libraries yet. Add one to start cataloguing.
-                                        </Text>
-                                    </Table.Td>
-                                </Table.Tr>
-                            )}
-                        </Table.Tbody>
-                    </Table>
-                </Table.ScrollContainer>
+                                            onClick={() => setRemoving(root.id)}
+                                        >
+                                            Forget
+                                        </Button>
+                                    </Group>
+                                </Table.Td>
+                            </Table.Tr>
+                        ))}
+                        {status && roots.length === 0 && (
+                            <Table.Tr>
+                                <Table.Td colSpan={5}>
+                                    <Text size="sm" c="dimmed">
+                                        No libraries yet. Add one to start cataloguing.
+                                    </Text>
+                                </Table.Td>
+                            </Table.Tr>
+                        )}
+                    </Table.Tbody>
+                </StackedTable>
 
                 <LibraryDialogs
                     adding={adding}

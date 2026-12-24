@@ -22,7 +22,7 @@
     }
 }
 
-// The tick, in a column of its own so the whole left edge is a 44px target.
+// The tick, in a column of its own: a label, so the whole left edge is a 44px target.
 .tick {
     display: flex;
     align-items: flex-start;
@@ -42,6 +42,7 @@
 .headEnd {
     margin-left: auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--mantine-spacing-xs);
 }
@@ -185,6 +186,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     text-decoration: none;
+
+    // As tall as "Look" beside it.
+    @media (pointer: coarse) {
+        line-height: 44px;
+    }
 
     &:hover {
         color: var(--ps-text-warm);

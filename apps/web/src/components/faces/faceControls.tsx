@@ -7,6 +7,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { normalizeName } from "@private-stock/core";
 
 import { facetLabel } from "@/lib/facetLabels";
+import classes from "@/components/review/Review.module.scss";
 import { TagNameInput } from "@/components/tags/TagNameInput";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
 
@@ -85,7 +86,7 @@ export const NameBox: React.FC<{
     };
 
     return (
-        <Stack gap={6}>
+        <Stack gap={6} className={classes.breakNames}>
             <Group gap="xs" wrap="wrap" align="flex-start">
                 <TagNameInput
                     kind="performer"

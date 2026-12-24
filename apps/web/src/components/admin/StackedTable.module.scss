@@ -1,0 +1,66 @@
+// On a phone each row of the table stands as a block of its own: its first cell across the top,
+// then a line per column with the column's name (`data-label`) at the left.
+
+@media (max-width: 48em) {
+    .inner {
+        min-width: 0;
+    }
+
+    .table {
+        display: block;
+
+        thead {
+            display: none;
+        }
+
+        tbody {
+            display: block;
+        }
+
+        tr {
+            position: relative;
+            display: block;
+            padding-block: var(--mantine-spacing-sm);
+        }
+
+        tr:last-child {
+            padding-block-end: 0;
+        }
+
+        td {
+            display: block;
+            padding: 0;
+        }
+
+        // A row's one button stands beside its first cell rather than on a line of its own.
+        td[data-corner] {
+            position: absolute;
+            inset-block-start: 0;
+            inset-inline-end: 0;
+        }
+
+        tr:has(> [data-corner]) > td:first-child {
+            padding-inline-end: 48px;
+        }
+
+        td[data-label] {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--mantine-spacing-md);
+            min-height: 32px;
+
+            &::before {
+                content: attr(data-label);
+                flex: none;
+                color: var(--mantine-color-dimmed);
+                font-size: var(--mantine-font-size-sm);
+            }
+
+            > * {
+                min-width: 0;
+                text-align: end;
+            }
+        }
+    }
+}

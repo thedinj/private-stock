@@ -26,6 +26,7 @@ import { formatBytes } from "@/lib/dupeTriage";
 import barClasses from "@/components/library/SelectionBar.module.scss";
 import { describeBulkResult } from "@/components/library/describeBulkResult";
 import { VirtualFeed } from "@/components/ocr/VirtualFeed";
+import reviewClasses from "@/components/review/Review.module.scss";
 
 import classes from "./UnreadableSheet.module.scss";
 
@@ -181,6 +182,7 @@ export const UnreadableSheet: React.FC<UnreadableSheetProps> = ({ tab }) => {
                     {selectable.length > 0 && (
                         <div className={classes.tickAll}>
                             <Checkbox
+                                className={reviewClasses.tick}
                                 checked={allTicked}
                                 indeterminate={tickedItems.length > 0 && !allTicked}
                                 onChange={(event) =>
@@ -209,7 +211,7 @@ export const UnreadableSheet: React.FC<UnreadableSheetProps> = ({ tab }) => {
                         onLoadMore={loadMore}
                         render={(item) => (
                             <div className={classes.row}>
-                                <div className={classes.tick}>
+                                <label className={classes.tick}>
                                     {actionable(item) && (
                                         <Checkbox
                                             checked={ticked.has(item.mediaId)}
@@ -220,7 +222,7 @@ export const UnreadableSheet: React.FC<UnreadableSheetProps> = ({ tab }) => {
                                             color="brass"
                                         />
                                     )}
-                                </div>
+                                </label>
 
                                 <div className={classes.body}>
                                     <div className={classes.head}>

@@ -17,6 +17,7 @@ import {
 import type { AutoTagEntry, AutoTagPage, FaceReviewFace } from "@private-stock/core";
 
 import { MediaTile } from "@/components/MediaTile";
+import classes from "@/components/review/Review.module.scss";
 import { useAutoTags, useDecideAutoTag, useSwitchAutoTag } from "@/lib/api/faces";
 import { GRID_GAP, GRID_TRACKS } from "@/lib/gridGeometry";
 
@@ -56,18 +57,12 @@ const AutoTagCard: React.FC<{
     return (
         <Stack gap={6}>
             <MediaTile item={entry.item} />
-            <Group gap="xs" wrap="nowrap" align="center">
+            {/* The words go under the pictures: a card is as narrow as 162px, and beside them a
+                name was left a sliver. */}
+            <Group gap={6} wrap="nowrap" align="center">
                 {/* The face, and beside it who it may be: compared at a glance. */}
                 {entry.face && <FaceCropView crop={entry.face.crop} size={56} />}
                 <PerformerPicture url={entry.pictureUrl} width={45} />
-                <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-                    <Text size="sm" fw={600}>
-                        {entry.name}?
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                        {why(entry)}
-                    </Text>
-                </Stack>
                 {entry.face && (
                     <LookButton
                         face={entry.face}
@@ -77,11 +72,20 @@ const AutoTagCard: React.FC<{
                     />
                 )}
             </Group>
+            <Stack gap={0} className={classes.breakNames}>
+                <Text size="sm" fw={600}>
+                    {entry.name}?
+                </Text>
+                <Text size="xs" c="dimmed">
+                    {why(entry)}
+                </Text>
+            </Stack>
             <Group gap="xs" grow>
                 <Button
                     color="brass"
                     variant="light"
                     h={44}
+                    px="xs"
                     disabled={decide.isPending}
                     loading={pending("right")}
                     onClick={() => send("right")}
@@ -91,6 +95,7 @@ const AutoTagCard: React.FC<{
                 <Button
                     variant="default"
                     h={44}
+                    px="xs"
                     disabled={decide.isPending}
                     loading={pending("wrong")}
                     onClick={() => send("wrong")}

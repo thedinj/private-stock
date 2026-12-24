@@ -70,12 +70,15 @@
     // the eyebrow above it.
     margin-left: -0.02em;
     overflow-wrap: anywhere;
+}
+
+.words {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    // The clamp's overflow cuts a descender on the last line at this leading.
-    padding-bottom: 0.08em;
+    // Room for a descender on the last line, as leading: padding would show the top of a third.
+    line-height: 1.1;
 }
 
 @media (max-width: 36em) {

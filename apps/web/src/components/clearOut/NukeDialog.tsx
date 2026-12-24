@@ -23,6 +23,7 @@ import {
     type NukeVerdict,
 } from "@private-stock/core";
 
+import reviewClasses from "@/components/review/Review.module.scss";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { formatBytes } from "@/lib/dupeTriage";
@@ -301,6 +302,7 @@ export const NukeDialog: React.FC<NukeDialogProps> = ({ tagId, onClose }) => {
                 size="80rem"
                 fullScreen={phone}
                 title={`Nuke ${name}?`}
+                className={reviewClasses.breakNames}
             >
                 {isLoading && <Loader />}
                 {error && (
@@ -326,6 +328,7 @@ export const NukeDialog: React.FC<NukeDialogProps> = ({ tagId, onClose }) => {
                             />
                             {everythingSolo && (
                                 <Checkbox
+                                    className={reviewClasses.tick}
                                     label="Favourites too"
                                     checked={favouritesToo}
                                     onChange={(event) =>

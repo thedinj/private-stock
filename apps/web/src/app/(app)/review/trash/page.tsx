@@ -109,7 +109,9 @@ const TrashRow: React.FC<{
     return (
         <Card withBorder p="sm">
             <Group justify="space-between" wrap="wrap" gap="sm">
-                <Group gap="sm" wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
+                {/* A width to ask for, or the buttons never wrap: with none, this gives up its
+                    own to them until the name has gone. */}
+                <Group gap="sm" wrap="nowrap" style={{ minWidth: 0, flex: "1 1 240px" }}>
                     {entry.coverUrl ? (
                         <Image
                             src={entry.coverUrl}
@@ -149,7 +151,7 @@ const TrashRow: React.FC<{
                     </Stack>
                 </Group>
 
-                <Group gap="xs" wrap="nowrap">
+                <Group gap="xs" wrap="wrap">
                     {/* The palette's own warning colours: oxblood for a clock that is nearly
                         out, oak for one that is not. Mantine's red and grey were the only
                         off-palette hues in the app. */}

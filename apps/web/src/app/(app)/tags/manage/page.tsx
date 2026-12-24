@@ -155,7 +155,11 @@ const ManageTagsPage: React.FC = () => {
                                 {pending.map((batch) => (
                                     <Group key={batch.id} justify="space-between" wrap="nowrap">
                                         <Stack gap={0} style={{ minWidth: 0 }}>
-                                            <Text size="sm" lineClamp={1}>
+                                            <Text
+                                                size="sm"
+                                                lineClamp={2}
+                                                style={{ overflowWrap: "anywhere" }}
+                                            >
                                                 {batch.summary}
                                             </Text>
                                             <Text size="xs" c="dimmed">
@@ -166,6 +170,7 @@ const ManageTagsPage: React.FC = () => {
                                             size="xs"
                                             variant="subtle"
                                             color="oxblood"
+                                            style={{ flexShrink: 0 }}
                                             loading={undo.isPending && undo.variables === batch.id}
                                             onClick={() => undo.mutate(batch.id)}
                                         >

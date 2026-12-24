@@ -24,6 +24,7 @@ import {
 } from "@private-stock/core";
 
 import { LoadFailed } from "@/components/LoadFailed";
+import reviewClasses from "@/components/review/Review.module.scss";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { api } from "@/lib/api/client";
@@ -203,16 +204,19 @@ export const ClearingOutPage: React.FC = () => {
                             Kept anyway when
                         </Text>
                         <Checkbox
+                            className={reviewClasses.tick}
                             checked={switches.favPerformer}
                             onChange={(event) => apply({ favOff: !event.currentTarget.checked })}
                             label={`A favourite performer is in it · ${keep(switches.favPerformer, summary.keptFavPerformer)}`}
                         />
                         <Checkbox
+                            className={reviewClasses.tick}
                             checked={switches.clips}
                             onChange={(event) => apply({ clipsOff: !event.currentTarget.checked })}
                             label={`It has clips · ${keep(switches.clips, summary.keptClips)}`}
                         />
                         <Checkbox
+                            className={reviewClasses.tick}
                             checked={switches.keywords}
                             onChange={(event) =>
                                 apply({ keywordsOff: !event.currentTarget.checked })

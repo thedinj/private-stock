@@ -22,6 +22,7 @@ import type { FaceReviewFace, PerformerPeopleQuery, PersonCard } from "@private-
 import { facetLabel } from "@/lib/facetLabels";
 import { useDecidePerformerPeople, usePerformerPeople, useSetNoSingleFace } from "@/lib/api/faces";
 
+import classes from "@/components/review/Review.module.scss";
 import { HoldBottomBar } from "@/components/shell/HoldBottomBar";
 import { FaceViewDrawer } from "./FaceViewDrawer";
 import { SAVE_BAR_LAYER } from "./ReviewParts";
@@ -118,7 +119,7 @@ const NoSingleFace: React.FC<{
                 </Button>
             </Popover.Target>
             <Popover.Dropdown>
-                <Stack gap="xs" maw={320}>
+                <Stack gap="xs" maw={320} className={classes.breakNames}>
                     <Text size="sm">
                         For a {facetLabel("performer").toLowerCase()} whose face never shows, or a
                         name that is not one person. Face matching then leaves {name} out: no face
@@ -131,6 +132,10 @@ const NoSingleFace: React.FC<{
                         <Button
                             size="compact-sm"
                             color="brass"
+                            h="auto"
+                            py={2}
+                            maw="100%"
+                            styles={{ label: { whiteSpace: "normal" } }}
                             loading={set.isPending}
                             onClick={() =>
                                 set.mutate(
@@ -261,7 +266,7 @@ const SectionView: React.FC<{
     }
 
     return (
-        <Stack gap="md" pb={chosen.length > 0 ? 96 : 0}>
+        <Stack gap="md" pb={chosen.length > 0 ? 96 : 0} className={classes.breakNames}>
             <Text size="sm" c="dimmed">
                 {INTRO[section](name)}
             </Text>
@@ -391,7 +396,7 @@ export const PerformerFacesTab: React.FC<{ tagId: string; name: string }> = ({ t
     const [noSingleFace, setNoSingleFace] = useState<string | null>(null);
 
     return (
-        <Stack gap="md">
+        <Stack gap="md" className={classes.breakNames}>
             <Group gap="sm" justify="space-between" wrap="wrap">
                 <SegmentedControl
                     color="brass"

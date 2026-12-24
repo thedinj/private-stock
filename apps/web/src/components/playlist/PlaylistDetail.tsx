@@ -609,7 +609,9 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
                             total={pageCount}
                             color="brass"
                             siblings={wide ? 2 : 0}
-                            withEdges
+                            // First and last are numbered already, and nine controls would
+                            // take two lines of a phone.
+                            withEdges={wide}
                         />
                     )}
                 </Center>

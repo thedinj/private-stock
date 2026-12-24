@@ -19,6 +19,7 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import type { FaceHistoryEntry } from "@private-stock/core";
 
+import classes from "@/components/review/Review.module.scss";
 import { facetLabel } from "@/lib/facetLabels";
 import { useFaceHistory, useUndoFaceDecision } from "@/lib/api/faces";
 import { itemHref } from "@/lib/lookMoment";
@@ -94,7 +95,7 @@ const UndoControl: React.FC<{ entry: FaceHistoryEntry }> = ({ entry }) => {
                 </Button>
             </Popover.Target>
             <Popover.Dropdown>
-                <Stack gap="xs" maw={300}>
+                <Stack gap="xs" maw={300} className={classes.breakNames}>
                     <Text size="sm">
                         {app
                             ? `Take the tag off ${items(entry.itemCount)} and say it is not ${entry.performer?.name ?? "them"} there, so it is not tagged again.`

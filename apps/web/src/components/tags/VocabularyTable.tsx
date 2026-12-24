@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
     Alert,
     Anchor,
+    Box,
     Center,
     Group,
     Loader,
@@ -21,6 +22,7 @@ import type { TagScope } from "@private-stock/core";
 import { useVocabulary } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { settling } from "@/lib/settling";
+import { StackedTable } from "@/components/admin/StackedTable";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 import {
     defineView,
@@ -186,8 +188,8 @@ export const VocabularyTable: React.FC<VocabularyTableProps> = ({
                 </Text>
             ) : (
                 // The last page stays up and settles while the next one loads.
-                <Table.ScrollContainer minWidth={520} {...settling(isPlaceholderData)}>
-                    <Table verticalSpacing="sm">
+                <Box {...settling(isPlaceholderData)}>
+                    <StackedTable minWidth={520}>
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Name</Table.Th>
@@ -199,7 +201,7 @@ export const VocabularyTable: React.FC<VocabularyTableProps> = ({
                         <Table.Tbody>
                             {tags.map((tag) => (
                                 <Table.Tr key={tag.id}>
-                                    <Table.Td>
+                                    <Table.Td style={{ overflowWrap: "anywhere" }}>
                                         {tag.name}
                                         {/* Beneath the name, because a search here matches
                                             aliases too, and a row that matched on one would
@@ -210,7 +212,7 @@ export const VocabularyTable: React.FC<VocabularyTableProps> = ({
                                             </Text>
                                         )}
                                     </Table.Td>
-                                    <Table.Td>
+                                    <Table.Td data-label="Items">
                                         {/* Through to the library filtered by this tag, which
                                             is the question a count invites. An ordinary
                                             address, so it is shareable like any other. */}
@@ -219,6 +221,13 @@ export const VocabularyTable: React.FC<VocabularyTableProps> = ({
                                                 component={Link}
                                                 href={`/?view=grid&tags=${tag.id}`}
                                                 size="sm"
+                                                // A thumb's worth where the rows are stacked,
+                                                // upwards: the row's buttons are right below.
+                                                miw={44}
+                                                pt={18}
+                                                pb={6}
+                                                mt={-18}
+                                                mb={-6}
                                             >
                                                 {(tag.mediaCount ?? 0).toLocaleString()}
                                             </Anchor>
@@ -229,7 +238,7 @@ export const VocabularyTable: React.FC<VocabularyTableProps> = ({
                                         )}
                                     </Table.Td>
                                     {scope === "public" && (
-                                        <Table.Td>
+                                        <Table.Td data-label="Coined by">
                                             <Text size="xs" c="dimmed">
                                                 {tag.createdBy ?? ""}
                                             </Text>
@@ -246,8 +255,8 @@ export const VocabularyTable: React.FC<VocabularyTableProps> = ({
                                 </Table.Tr>
                             ))}
                         </Table.Tbody>
-                    </Table>
-                </Table.ScrollContainer>
+                    </StackedTable>
+                </Box>
             )}
 
             {pageCount > 1 && (

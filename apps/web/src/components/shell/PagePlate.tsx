@@ -118,7 +118,7 @@ export const PagePlate: React.FC<PagePlateProps> = ({
                     <span className={classes.eyebrow}>{eyebrow}</span>
                     <Box className={classes.titleLine}>
                         <Title order={1} className={classes.title} data-plate-title data-candle>
-                            {title}
+                            <span className={classes.words}>{title}</span>
                         </Title>
                         {aside}
                     </Box>

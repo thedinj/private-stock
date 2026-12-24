@@ -341,7 +341,7 @@ const PeekBody: React.FC<{
                         {tag.name}
                     </Anchor>
                     {aliases.length > 0 && (
-                        <Text size="xs" c="dimmed" lineClamp={1}>
+                        <Text size="xs" c="dimmed" truncate>
                             also {aliases.slice(0, 2).join(", ")}
                             {aliases.length > 2 && ` +${aliases.length - 2}`}
                         </Text>

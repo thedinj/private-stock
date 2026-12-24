@@ -169,6 +169,8 @@ body {
     // halves or a number input's steppers then lost to it.
     button:where(:not(.mantine-ActionIcon-root, .mantine-CloseButton-root)),
     a[role="button"],
+    // A Button that is a link: an anchor with no role either.
+    a.mantine-Button-root,
     nav a,
     [role="slider"] {
         min-height: 44px;

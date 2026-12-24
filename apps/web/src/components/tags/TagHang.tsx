@@ -182,7 +182,7 @@ const HangFrame: React.FC<{
                         className={classes.name}
                         data-unnamed={tag.unnamed || undefined}
                     >
-                        {tag.name}
+                        <span className={classes.words}>{tag.name}</span>
                     </Link>
                     <Box component="span" className={classes.heart}>
                         <TagHeart

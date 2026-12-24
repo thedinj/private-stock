@@ -23,6 +23,8 @@ import { useFailedJobs, useRetryFailedJobs } from "@/lib/api/jobs";
 import { formatBytes } from "@/lib/dupeTriage";
 import { rememberReturn } from "@/lib/returnTo";
 
+import classes from "./FailedJobsCard.module.scss";
+
 const errorText = (error: unknown): string =>
     error instanceof Error ? error.message : "That did not work.";
 
@@ -71,7 +73,7 @@ const FailedRow: React.FC<{ job: FailedJob; onRetry: () => void; busy: boolean }
                         onClick={rememberReturn}
                         size="sm"
                         truncate
-                        style={{ minWidth: 0 }}
+                        className={classes.item}
                     >
                         {job.label ?? job.mediaId}
                     </Anchor>

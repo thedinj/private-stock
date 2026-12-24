@@ -11,6 +11,9 @@ import { ClipTagLine } from "./ClipTagLine";
 import { SectionLabel } from "./SectionLabel";
 import { AddToReel } from "../reel/AddToReel";
 import { MoreGlyph, PlayGlyph } from "@/components/media/Glyph";
+import touch from "@/components/touchTargets.module.scss";
+
+import classes from "./ClipStrip.module.scss";
 
 /**
  * This viewer's spans of one item, under the player (§14d).
@@ -64,7 +67,7 @@ export const ClipStrip: React.FC<ClipStripProps> = ({ clips, coverUrl = null, on
                             </Text>
                             <ClipTagLine tags={clip.tags} />
 
-                            <Group gap={4} justify="space-between" wrap="nowrap">
+                            <div className={classes.foot}>
                                 <Group gap={4} wrap="nowrap">
                                     <Text size="xs" c="dimmed">
                                         {formatTime(clip.runMs)}
@@ -91,9 +94,10 @@ export const ClipStrip: React.FC<ClipStripProps> = ({ clips, coverUrl = null, on
                                     )}
                                 </Group>
 
-                                <Group gap={2} wrap="nowrap">
+                                <div className={classes.actions}>
                                     <ActionIcon
                                         size="sm"
+                                        className={touch.icon}
                                         variant="subtle"
                                         aria-label="Play this clip"
                                         onClick={() => onPlay(clip)}
@@ -108,6 +112,7 @@ export const ClipStrip: React.FC<ClipStripProps> = ({ clips, coverUrl = null, on
                                     {clip.editable && (
                                         <ActionIcon
                                             size="sm"
+                                            className={touch.icon}
                                             variant="subtle"
                                             aria-label="Edit clip"
                                             onClick={() => setEditing(clip)}
@@ -115,8 +120,8 @@ export const ClipStrip: React.FC<ClipStripProps> = ({ clips, coverUrl = null, on
                                             <MoreGlyph size={16} />
                                         </ActionIcon>
                                     )}
-                                </Group>
-                            </Group>
+                                </div>
+                            </div>
                         </Stack>
                     </Paper>
                 ))}

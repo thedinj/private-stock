@@ -29,6 +29,7 @@ import {
 } from "@private-stock/core";
 
 import { facetLabel } from "@/lib/facetLabels";
+import classes from "@/components/review/Review.module.scss";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { useDecideSuggestions, useSuggestionPeople, useSuggestions } from "@/lib/api/faces";
 import { aliasWords } from "@/lib/matchedAlias";
@@ -281,7 +282,7 @@ export const PerformerSuggestions: React.FC<{
         send(toSave.map((card) => ({ card, verdict: VERDICT[stateOf(card.id)] })));
 
     return (
-        <Stack gap="md" pb={SAVE_BAR_ROOM}>
+        <Stack gap="md" pb={SAVE_BAR_ROOM} className={classes.breakNames}>
             <Group gap="sm" justify="space-between" wrap="wrap">
                 {onBack && (
                     <Button variant="subtle" color="gray" h={44} onClick={onBack}>
@@ -410,7 +411,11 @@ export const PerformerSuggestions: React.FC<{
                                 <PerformerLink tagId={performer.id} name={performer.name} />
                             </Text>
                             {next && onNext ? (
-                                <Button color="brass" h={44} onClick={() => onNext(next.tagId)}>
+                                <Button
+                                    color="brass"
+                                    className={classes.wrapButton}
+                                    onClick={() => onNext(next.tagId)}
+                                >
                                     Next: {next.name} ›
                                 </Button>
                             ) : (

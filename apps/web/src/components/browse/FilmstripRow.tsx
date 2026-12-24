@@ -93,7 +93,7 @@ export const FilmstripRow: React.FC<FilmstripRowProps> = ({
         <Box className={classes.label}>
             <Box className={classes.nameLine}>
                 <Link href={href} className={classes.name}>
-                    {name}
+                    <span className={classes.words}>{name}</span>
                 </Link>
                 {adornment && (
                     <Box component="span" className={classes.heart}>

@@ -258,7 +258,7 @@ export const DupeRow = forwardRef<HTMLDivElement, DupeRowProps>(
                     onClick={onFocus}
                     onFocus={onFocus}
                 >
-                    <div className={classes.tick}>
+                    <label className={classes.tick}>
                         {onTick && (
                             <KeyTip
                                 label="Not decided after all: open this group again"
@@ -273,7 +273,7 @@ export const DupeRow = forwardRef<HTMLDivElement, DupeRowProps>(
                                 />
                             </KeyTip>
                         )}
-                    </div>
+                    </label>
 
                     <div className={classes.folded}>
                         <div className={classes.foldedCover}>
@@ -319,7 +319,7 @@ export const DupeRow = forwardRef<HTMLDivElement, DupeRowProps>(
                 // Focusing inside the row — tabbing to a copy — moves the keyboard's row too.
                 onFocus={onFocus}
             >
-                <div className={classes.tick}>
+                <label className={classes.tick}>
                     {/* Absent rather than disabled when nothing here could be removed: a
                         control that cannot apply is gone rather than greyed (§14e). */}
                     {onTick && !sorting && going.length > 0 && (
@@ -340,7 +340,7 @@ export const DupeRow = forwardRef<HTMLDivElement, DupeRowProps>(
                             />
                         </KeyTip>
                     )}
-                </div>
+                </label>
 
                 <div>
                     <div className={classes.head}>

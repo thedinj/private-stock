@@ -6,6 +6,7 @@ import { ActionIcon, Button, Group, Menu, Modal, Stack, Text } from "@mantine/co
 import type { CollectionKind } from "@private-stock/core";
 
 import { PencilGlyph, PinGlyph, TrashGlyph } from "@/components/media/Glyph";
+import touch from "@/components/touchTargets.module.scss";
 import { useDeletePlaylist, useSetPlaylistPin, useUpdatePlaylist } from "@/lib/api/playlists";
 import {
     useDeleteSavedFilter,
@@ -80,6 +81,7 @@ export const CollectionMenu: React.FC<CollectionMenuProps> = ({ kind, collection
                         variant="subtle"
                         color="gray"
                         size="lg"
+                        className={touch.icon}
                         aria-label={`Actions for ${collection.name}`}
                     >
                         <Text span fw={700} lh={1}>

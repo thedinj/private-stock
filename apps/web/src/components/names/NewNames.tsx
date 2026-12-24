@@ -20,6 +20,7 @@ import type { NameProposal, NameProposalList } from "@private-stock/core";
 import { plural } from "@/components/ocr/OcrMatchParts";
 import { OcrThumb } from "@/components/ocr/OcrThumb";
 import classes from "@/components/ocr/OcrReview.module.scss";
+import reviewClasses from "@/components/review/Review.module.scss";
 import { WebSearchButton } from "@/components/tags/WebSearch";
 import {
     useAddNameProposal,
@@ -284,7 +285,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
     return (
         <div className={classes.matchRow}>
             <Thumb row={row} />
-            <Stack gap={8} style={{ minWidth: 0 }}>
+            <Stack gap={8} className={reviewClasses.breakNames} style={{ minWidth: 0 }}>
                 <div>
                     <Text fw={600}>{row.handle}</Text>
                     <Seen row={row} />
@@ -413,6 +414,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                         <Group key={name} gap="xs" wrap="nowrap">
                             <Checkbox
                                 size="sm"
+                                className={reviewClasses.tick}
                                 checked={!off.has(name)}
                                 label={name}
                                 onChange={(event) => {
@@ -463,6 +465,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                                 <Checkbox
                                     key={misread.text}
                                     size="sm"
+                                    className={reviewClasses.tick}
                                     checked={!fixOff.has(misread.text)}
                                     label={`${misread.text} · ${plural(misread.itemCount, "item", "items")}`}
                                     onChange={(event) => {
@@ -493,7 +496,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                         <Button
                             color="brass"
                             size="xs"
-                            h={height}
+                            className={reviewClasses.wrapButton}
                             loading={add.isPending}
                             disabled={
                                 busy ||
@@ -538,7 +541,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                             onChange={(event) => setLaterNote(event.currentTarget.value)}
                             autoFocus
                             maw={360}
-                            style={{ flex: 1 }}
+                            style={{ flex: "1 1 240px" }}
                         />
                         <Button
                             size="xs"
@@ -583,7 +586,7 @@ const DecidedRow: React.FC<{ row: NameProposal }> = ({ row }) => {
     return (
         <div className={classes.matchRow}>
             <Thumb row={row} />
-            <Stack gap={6} style={{ minWidth: 0 }}>
+            <Stack gap={6} className={reviewClasses.breakNames} style={{ minWidth: 0 }}>
                 <Group gap="xs">
                     <Text fw={600}>{row.handle}</Text>
                     {!added && decision.since > 0 && (
@@ -669,6 +672,7 @@ export const NewNames: React.FC<{
                     { value: "notName", label: counted("Skipped", counts?.notName) },
                     { value: "added", label: counted("Added", counts?.added) },
                 ]}
+                className={reviewClasses.wrapChoices}
                 style={{ alignSelf: "flex-start" }}
             />
             {list === "tagged" && (

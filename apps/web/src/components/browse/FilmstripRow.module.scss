@@ -80,12 +80,7 @@
     color: var(--ps-title);
     text-decoration: none;
     overflow-wrap: anywhere;
-    // Names are whatever somebody typed. Two lines, then clipped, so one essay of a tag
-    // cannot make its row three times the height of the others.
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    min-width: 0;
     transition: color 140ms ease;
 
     &:hover,
@@ -93,6 +88,15 @@
         color: var(--mantine-color-brass-3);
         outline: none;
     }
+}
+
+.words {
+    // Names are whatever somebody typed. Two lines, then clipped, so one essay of a tag
+    // cannot make its row three times the height of the others.
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 /**
@@ -208,6 +212,16 @@
         height: 44px;
         min-height: 44px;
         margin-block: -8px;
+    }
+
+    // One line of a name is half a thumb tall. It reaches over the space above it and the words
+    // under it, which are not pressed. The clamp is on `.words`: on this, the padding would show a
+    // third line.
+    .name {
+        position: relative;
+        min-width: 44px;
+        padding-block: 11px;
+        margin-block: -11px;
     }
 
     .strip {

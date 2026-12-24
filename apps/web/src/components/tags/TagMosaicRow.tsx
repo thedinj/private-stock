@@ -97,7 +97,7 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
                         className={classes.name}
                         data-unnamed={tag.unnamed || undefined}
                     >
-                        {tag.name}
+                        <span className={classes.words}>{tag.name}</span>
                     </Link>
                     <Box component="span" className={classes.heart}>
                         <TagHeart
@@ -110,7 +110,7 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
                     </Box>
                 </Box>
                 {(tag.aliases?.length ?? 0) > 0 && (
-                    <Text size="xs" c="dimmed" lineClamp={1}>
+                    <Text size="xs" c="dimmed" truncate>
                         also {tag.aliases?.join(", ")}
                     </Text>
                 )}

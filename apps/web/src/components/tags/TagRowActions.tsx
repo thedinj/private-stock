@@ -16,6 +16,7 @@ import {
     StillGlyph,
     TrashGlyph,
 } from "@/components/media/Glyph";
+import touch from "@/components/touchTargets.module.scss";
 
 import { TagKeywordDialog } from "./TagKeywordEditor";
 import {
@@ -77,6 +78,7 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                 <Menu position="bottom-end" withinPortal>
                     <Menu.Target>
                         <ActionIcon
+                            className={touch.icon}
                             variant="subtle"
                             color="gray"
                             size="lg"

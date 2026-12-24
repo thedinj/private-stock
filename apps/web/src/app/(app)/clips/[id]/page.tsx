@@ -390,7 +390,11 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                                 </Button>
                             </Group>
                         </StageTitle>
-                        <Text size="sm" c="dimmed" style={{ minWidth: 0 }}>
+                        <Text
+                            size="sm"
+                            c="dimmed"
+                            style={{ minWidth: 0, overflowWrap: "anywhere" }}
+                        >
                             {formatTimecode(clip.startMs)}–{formatTimecode(clip.endMs)} of{" "}
                             <Anchor
                                 component={Link}

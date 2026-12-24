@@ -10,6 +10,7 @@ import { shortDay } from "@/components/ocr/OcrMatchParts";
 import classes from "@/components/ocr/OcrReview.module.scss";
 import { OcrThumb } from "@/components/ocr/OcrThumb";
 import { VirtualFeed } from "@/components/ocr/VirtualFeed";
+import reviewClasses from "@/components/review/Review.module.scss";
 import { useFaceHistory } from "@/lib/api/faces";
 import { patchInfinite, useOcrRuleTags, useUndoRuleTag } from "@/lib/api/ocr";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -58,7 +59,7 @@ const ScreenEntry: React.FC<{ row: OcrRuleTag; busy: boolean; onUndo: () => void
                     <Text component="span" fw={500} className={classes.candidateName}>
                         {row.tagName}
                     </Text>{" "}
-                    <Text component="span" className={classes.stats}>
+                    <Text component="span" className={classes.about}>
                         {facetLabel(row.tagKind)}
                         {row.matchedAlias && ` · ${aliasWords(row.matchedAlias)}`}
                     </Text>
@@ -71,6 +72,7 @@ const ScreenEntry: React.FC<{ row: OcrRuleTag; busy: boolean; onUndo: () => void
                 <Button
                     mt="xs"
                     size={isPhone ? "md" : "compact-sm"}
+                    className={isPhone ? reviewClasses.wrapButton : undefined}
                     variant="subtle"
                     color="oxblood"
                     loading={busy}

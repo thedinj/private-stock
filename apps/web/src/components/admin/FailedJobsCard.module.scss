@@ -1,0 +1,14 @@
+.item {
+    min-width: 0;
+}
+
+// The link reaches over the line above and the ones below, which are not pressed, so a list of
+// hundreds stays as tight as it was. Positioned, or the lines below would take the press.
+@media (pointer: coarse) {
+    .item {
+        position: relative;
+        min-width: 44px;
+        padding-block: 12px;
+        margin-block: -12px;
+    }
+}

@@ -29,6 +29,7 @@ import {
     type TagScope,
 } from "@private-stock/core";
 
+import reviewClasses from "@/components/review/Review.module.scss";
 import { ApiError } from "@/lib/api/client";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { aliasWords } from "@/lib/matchedAlias";
@@ -172,6 +173,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 name, and the maiden name still finds the tag. */}
             {renamed && !tag.unnamed && (
                 <Checkbox
+                    className={reviewClasses.tick}
                     label={`Keep "${tag.name}" as an alias`}
                     checked={keepOldName}
                     onChange={(event) => setKeepOldName(event.currentTarget.checked)}
@@ -479,6 +481,7 @@ export const MergeTagDialog: React.FC<MergeTagDialogProps> = ({
                 ) : (
                     !tag.unnamed && (
                         <Checkbox
+                            className={reviewClasses.tick}
                             label={`Keep "${tag.name}" as an alias`}
                             description={`Typing "${tag.name}" will then use the tag you chose, instead of creating it again.`}
                             checked={keepAlias}

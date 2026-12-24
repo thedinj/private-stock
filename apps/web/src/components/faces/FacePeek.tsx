@@ -5,6 +5,7 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import type { FaceReviewFace } from "@private-stock/core";
 
+import classes from "@/components/review/Review.module.scss";
 import { spriteCropStyle } from "@/lib/spriteCrop";
 import { formatTimecode } from "@/lib/timecode";
 
@@ -54,7 +55,7 @@ export const FacePeek: React.FC<{
     const more = others.filter((other) => other.id !== face.id);
 
     return (
-        <Stack gap="xs" w={width}>
+        <Stack gap="xs" w={width} className={classes.breakNames}>
             <Box
                 style={{
                     position: "relative",
@@ -127,16 +128,26 @@ export const FacePeek: React.FC<{
                 />
             )}
             <Group gap="xs" wrap="wrap">
-                <Button size="compact-sm" variant="default" mih={36} onClick={onPlay}>
+                <Button size="compact-sm" variant="default" mih={fill ? 44 : 36} onClick={onPlay}>
                     {face.kind === "video" ? "Play it here" : "See it here"}
                 </Button>
                 {onWhole && (
-                    <Button size="compact-sm" variant="default" mih={36} onClick={onWhole}>
+                    <Button
+                        size="compact-sm"
+                        variant="default"
+                        mih={fill ? 44 : 36}
+                        onClick={onWhole}
+                    >
                         Full frame
                     </Button>
                 )}
                 {onWho && (
-                    <Button size="compact-sm" variant="default" mih={36} onClick={onWho}>
+                    <Button
+                        size="compact-sm"
+                        variant="default"
+                        mih={fill ? 44 : 36}
+                        onClick={onWho}
+                    >
                         Who is this?
                     </Button>
                 )}

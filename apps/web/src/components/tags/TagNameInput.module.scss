@@ -3,6 +3,13 @@
 @media (pointer: coarse) {
     .box {
         scroll-margin-top: calc(var(--app-shell-header-height, 0px) + var(--mantine-spacing-sm));
+
+        // The field fills the box's height. Only while alone: after pills it may be on a second
+        // line, where it would reach over their crosses.
+        :global(.mantine-TagsInput-inputField):first-child {
+            height: 44px;
+            margin-block: -11px;
+        }
     }
 }
 

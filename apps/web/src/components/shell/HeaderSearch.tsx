@@ -19,6 +19,7 @@ import { describedKinds, type Tag } from "@private-stock/core";
 
 import { CloseGlyph, SearchGlyph } from "@/components/media/Glyph";
 import { TagPictureArt } from "@/components/tags/TagPictureArt";
+import touch from "@/components/touchTargets.module.scss";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { libraryViewAt, searchHref, searchScope, widerSearchHref } from "@/lib/headerSearch";
@@ -259,6 +260,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                     rightSection={
                         compact ? (
                             <ActionIcon
+                                className={touch.icon}
                                 variant="subtle"
                                 color="gray"
                                 aria-label="Close search"

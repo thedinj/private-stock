@@ -56,6 +56,21 @@
     }
 }
 
+// A name to press. A long one ends in an ellipsis beside its figure; its card says it whole.
+.pill {
+    @media (pointer: coarse) {
+        height: 44px;
+    }
+}
+
+.pillName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    // The button's own leading cuts descenders once this clips.
+    line-height: 1.4;
+}
+
 // Under the portrait and a link of its own: the items both are on.
 .portraitFigure {
     display: block;

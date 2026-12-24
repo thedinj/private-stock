@@ -9,6 +9,8 @@ import {
 
 import type { DomainKind } from "@private-stock/core";
 
+import touch from "@/components/touchTargets.module.scss";
+
 /**
  * The wine-cellar theme — one source for the whole look (§14).
  *
@@ -385,6 +387,10 @@ export const theme = createTheme({
             },
         },
         Menu: { defaultProps: MENU_POPOVER },
+        // Mantine's small controls, a thumb's worth on touch and their own size under a mouse.
+        CloseButton: { classNames: { root: touch.close } },
+        PasswordInput: { classNames: { visibilityToggle: touch.icon } },
+        Pagination: { classNames: { root: touch.pages, control: touch.page } },
         Card: {
             defaultProps: {
                 radius: "sm",

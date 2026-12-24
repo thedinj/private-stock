@@ -20,6 +20,7 @@ import { FaceViewDrawer } from "@/components/faces/FaceViewDrawer";
 import { MARKS, PersonCardView } from "@/components/faces/PersonCardView";
 import { CardRows, PerformerLink, STRENGTH_LABEL } from "@/components/faces/ReviewParts";
 import { NameBox, type TickState } from "@/components/faces/faceControls";
+import classes from "@/components/review/Review.module.scss";
 import {
     useFaceSearch,
     useFaceSearchMatches,
@@ -471,7 +472,7 @@ const NameButton: React.FC<{
             variant="light"
             color="brass"
             maw="100%"
-            h={coarse ? TOUCH_TARGET : undefined}
+            className={coarse ? classes.wrapButton : undefined}
             disabled={disabled}
             onClick={onName}
             title={`This is ${name}`}
@@ -707,7 +708,7 @@ const Matches: React.FC<{
                 {named ? (
                     <Button
                         color="brass"
-                        h={44}
+                        className={classes.wrapButton}
                         style={{ alignSelf: "flex-start" }}
                         loading={name.isPending}
                         disabled={pending.length === 0}
@@ -905,7 +906,7 @@ export const Asked: React.FC<{
     const failure = failedToStart ?? (search?.state === "failed" ? search.error : null);
 
     return (
-        <Stack gap="md">
+        <Stack gap="md" className={classes.breakNames}>
             {picture && (
                 <Box ta="center">
                     <FramePicture

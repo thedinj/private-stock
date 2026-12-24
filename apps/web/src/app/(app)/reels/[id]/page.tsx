@@ -13,7 +13,9 @@ import { EmptyState } from "@/components/shell/EmptyState";
 import { HeaderPlace } from "@/components/shell/HeaderPlace";
 import { PageLoader } from "@/components/shell/PageLoader";
 import { PagePlate } from "@/components/shell/PagePlate";
+import arrange from "@/components/ArrangeRow.module.scss";
 import { ClipThumb } from "@/components/media/ClipThumb";
+import touch from "@/components/touchTargets.module.scss";
 import {
     useDeleteReel,
     useMoveReelItem,
@@ -279,49 +281,64 @@ const ReelPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
                                     width={96}
                                     fallbackUrl={entry.media.coverUrl}
                                 />
-                                <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-                                    <Text size="sm" fw={600} lineClamp={1}>
-                                        {entry.clip.label ?? entry.media.title}
-                                    </Text>
-                                    <Text size="xs" c="dimmed" lineClamp={1}>
-                                        {entry.media.title} · {formatRun(entry.clip.runMs)}
-                                        {entry.clip.speed !== null && ` · ${entry.clip.speed}×`}
-                                    </Text>
-                                </Stack>
+                                <div className={arrange.entry}>
+                                    <Stack gap={0} className={arrange.words}>
+                                        <Text size="sm" fw={600} lineClamp={1}>
+                                            {entry.clip.label ?? entry.media.title}
+                                        </Text>
+                                        <Text size="xs" c="dimmed" lineClamp={1}>
+                                            {entry.media.title} · {formatRun(entry.clip.runMs)}
+                                            {entry.clip.speed !== null && ` · ${entry.clip.speed}×`}
+                                        </Text>
+                                    </Stack>
 
-                                {/* The pair, deliberately: drag is the natural gesture and is
+                                    <Group gap="sm" wrap="nowrap" className={arrange.moves}>
+                                        {/* The pair, deliberately: drag is the natural gesture and is
                                     unavailable to anyone on a phone. */}
-                                <ActionIcon
-                                    variant="subtle"
-                                    size="sm"
-                                    aria-label="Move up"
-                                    disabled={index === 0}
-                                    onClick={() =>
-                                        move.mutate({ id, itemId: entry.id, toIndex: index - 1 })
-                                    }
-                                >
-                                    <ArrowUpGlyph size={16} />
-                                </ActionIcon>
-                                <ActionIcon
-                                    variant="subtle"
-                                    size="sm"
-                                    aria-label="Move down"
-                                    disabled={index === entries.length - 1}
-                                    onClick={() =>
-                                        move.mutate({ id, itemId: entry.id, toIndex: index + 1 })
-                                    }
-                                >
-                                    <ArrowDownGlyph size={16} />
-                                </ActionIcon>
-                                <ActionIcon
-                                    variant="subtle"
-                                    color="oxblood"
-                                    size="sm"
-                                    aria-label="Remove from reel"
-                                    onClick={() => remove.mutate({ id, itemId: entry.id })}
-                                >
-                                    <CloseGlyph size={14} />
-                                </ActionIcon>
+                                        <ActionIcon
+                                            variant="subtle"
+                                            size="sm"
+                                            className={touch.icon}
+                                            aria-label="Move up"
+                                            disabled={index === 0}
+                                            onClick={() =>
+                                                move.mutate({
+                                                    id,
+                                                    itemId: entry.id,
+                                                    toIndex: index - 1,
+                                                })
+                                            }
+                                        >
+                                            <ArrowUpGlyph size={16} />
+                                        </ActionIcon>
+                                        <ActionIcon
+                                            variant="subtle"
+                                            size="sm"
+                                            className={touch.icon}
+                                            aria-label="Move down"
+                                            disabled={index === entries.length - 1}
+                                            onClick={() =>
+                                                move.mutate({
+                                                    id,
+                                                    itemId: entry.id,
+                                                    toIndex: index + 1,
+                                                })
+                                            }
+                                        >
+                                            <ArrowDownGlyph size={16} />
+                                        </ActionIcon>
+                                        <ActionIcon
+                                            variant="subtle"
+                                            color="oxblood"
+                                            size="sm"
+                                            className={touch.icon}
+                                            aria-label="Remove from reel"
+                                            onClick={() => remove.mutate({ id, itemId: entry.id })}
+                                        >
+                                            <CloseGlyph size={14} />
+                                        </ActionIcon>
+                                    </Group>
+                                </div>
                             </Group>
                         </Paper>
                     ))}

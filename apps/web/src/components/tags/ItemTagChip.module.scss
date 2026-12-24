@@ -256,8 +256,10 @@
  * other.
  */
 @media (pointer: coarse) {
+    // The margin is the halves' reach, so two rows of chips do not reach over each other.
     .chip {
         height: 2rem;
+        margin-block: 3px;
     }
 
     // `min-height: 0` against the global 44px for buttons, which stood each half 44px tall in
@@ -282,10 +284,19 @@
     .end::after {
         content: "";
         position: absolute;
-        inset: -0.375rem 0;
+        inset: -7px 0;
+    }
+
+    .name {
+        min-width: 44px;
+    }
+
+    // Into the gap beside the chip, where nothing else is pressed.
+    .end::after {
+        right: -7px;
     }
 
     .end {
-        width: 2.25rem;
+        width: 37px;
     }
 }

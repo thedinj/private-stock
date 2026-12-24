@@ -18,6 +18,7 @@
 
 .set {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     padding: 4px;
     border: 1px solid var(--mantine-color-brass-8);

@@ -67,10 +67,7 @@
     color: var(--ps-title);
     text-decoration: none;
     overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    min-width: 0;
     transition: color 140ms ease;
 
     &:hover,
@@ -83,6 +80,13 @@
     &[data-unnamed] {
         font-style: italic;
     }
+}
+
+.words {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 // The figures the counts do not say. The one the list is ordered by is in brass.
@@ -208,7 +212,7 @@ a.more {
         grid-template-areas:
             "label actions"
             "mosaic mosaic";
-        row-gap: var(--mantine-spacing-sm);
+        gap: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
     }
 
     .row[data-pictured] {
@@ -222,7 +226,16 @@ a.more {
         width: 72px;
     }
 
+    // Clear of the counts under it: the heart and the name both reach below the line.
+    .nameLine {
+        margin-bottom: 6px;
+    }
+
+    // The reach is padding here and the clamp on `.words`, or the padding would show a third line.
     .name {
+        min-width: 44px;
+        padding-block: 16px 7px;
+        margin-block: -16px -7px;
         font-size: 18px;
     }
 

@@ -5,6 +5,8 @@ import { ActionIcon, Box, Group, Image, Paper, Stack, Text } from "@mantine/core
 
 import type { MediaListItem } from "@private-stock/core";
 import { ArrowDownGlyph, ArrowUpGlyph, CloseGlyph } from "@/components/media/Glyph";
+import classes from "@/components/ArrangeRow.module.scss";
+import touch from "@/components/touchTargets.module.scss";
 
 /**
  * Arranging a playlist, which is the one place its stored order is written (§14b).
@@ -115,43 +117,48 @@ export const PlaylistReorder: React.FC<PlaylistReorderProps> = ({
                             )}
                         </Box>
 
-                        <Text size="sm" lineClamp={1} style={{ flex: 1, minWidth: 0 }}>
-                            {item.title}
-                        </Text>
+                        <div className={classes.entry}>
+                            <Text size="sm" lineClamp={1} className={classes.words}>
+                                {item.title}
+                            </Text>
 
-                        {/* Touch targets, and the only way to reorder without a mouse. */}
-                        <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                size="lg"
-                                aria-label="Move up"
-                                disabled={busy || offset + index === 0}
-                                onClick={() => onMove(item.id, offset + index - 1)}
-                            >
-                                <ArrowUpGlyph size={18} />
-                            </ActionIcon>
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                size="lg"
-                                aria-label="Move down"
-                                disabled={busy}
-                                onClick={() => onMove(item.id, offset + index + 1)}
-                            >
-                                <ArrowDownGlyph size={18} />
-                            </ActionIcon>
-                            <ActionIcon
-                                variant="subtle"
-                                color="oxblood"
-                                size="lg"
-                                aria-label="Remove from playlist"
-                                disabled={busy}
-                                onClick={() => onRemove(item.id)}
-                            >
-                                <CloseGlyph size={16} />
-                            </ActionIcon>
-                        </Group>
+                            {/* Touch targets, and the only way to reorder without a mouse. */}
+                            <Group gap={4} wrap="nowrap" className={classes.moves}>
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="gray"
+                                    size="lg"
+                                    className={touch.icon}
+                                    aria-label="Move up"
+                                    disabled={busy || offset + index === 0}
+                                    onClick={() => onMove(item.id, offset + index - 1)}
+                                >
+                                    <ArrowUpGlyph size={18} />
+                                </ActionIcon>
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="gray"
+                                    size="lg"
+                                    className={touch.icon}
+                                    aria-label="Move down"
+                                    disabled={busy}
+                                    onClick={() => onMove(item.id, offset + index + 1)}
+                                >
+                                    <ArrowDownGlyph size={18} />
+                                </ActionIcon>
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="oxblood"
+                                    size="lg"
+                                    className={touch.icon}
+                                    aria-label="Remove from playlist"
+                                    disabled={busy}
+                                    onClick={() => onRemove(item.id)}
+                                >
+                                    <CloseGlyph size={16} />
+                                </ActionIcon>
+                            </Group>
+                        </div>
                     </Group>
                 </Paper>
             ))}

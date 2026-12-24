@@ -129,6 +129,7 @@ const NameLine: React.FC<{
                             variant="default"
                             radius="xl"
                             size="sm"
+                            className={classes.pill}
                             rightSection={
                                 <Text span size="xs" c="dimmed">
                                     {figure(companion)}
@@ -136,7 +137,7 @@ const NameLine: React.FC<{
                                 </Text>
                             }
                         >
-                            {companion.name}
+                            <span className={classes.pillName}>{companion.name}</span>
                         </Button>
                     </TagPeek>
                 ))}
@@ -234,6 +235,7 @@ const KeywordShelf: React.FC<{ title: string; tagId: string; companions: TagComp
                             color="brass"
                             radius="xl"
                             size="sm"
+                            className={classes.pill}
                             aria-pressed={pressed}
                             onClick={() => setChosenId(companion.tagId)}
                             rightSection={
@@ -242,7 +244,7 @@ const KeywordShelf: React.FC<{ title: string; tagId: string; companions: TagComp
                                 </Text>
                             }
                         >
-                            {companion.name}
+                            <span className={classes.pillName}>{companion.name}</span>
                         </Button>
                     );
                 })}
@@ -267,13 +269,15 @@ const KeywordShelf: React.FC<{ title: string; tagId: string; companions: TagComp
                             color="brass"
                             radius="xl"
                             size="sm"
+                            className={classes.pill}
                             rightSection={
                                 <Text span size="xs" c="dimmed">
                                     {number(companion.shared)}
                                 </Text>
                             }
                         >
-                            {companion.name} →
+                            <span className={classes.pillName}>{companion.name}</span>
+                            {"\u00a0→"}
                         </Button>
                     ))}
             </Group>
@@ -320,13 +324,14 @@ const AppearsWith: React.FC<{
                             variant="default"
                             radius="xl"
                             size="sm"
+                            className={classes.pill}
                             rightSection={
                                 <Text span size="xs" c="dimmed">
                                     {number(companion.shared)}
                                 </Text>
                             }
                         >
-                            {companion.name}
+                            <span className={classes.pillName}>{companion.name}</span>
                         </Button>
                     ))}
                 </Group>

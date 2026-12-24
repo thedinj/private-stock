@@ -148,7 +148,7 @@ export const OcrQueueRow: React.FC<OcrQueueRowProps> = ({
                                             >
                                                 {candidate.tagName}
                                             </Text>
-                                            <Text className={classes.stats}>
+                                            <Text className={classes.about}>
                                                 {facetLabel(candidate.tagKind)}
                                                 {candidate.matchedAlias &&
                                                     ` · ${aliasWords(candidate.matchedAlias)}`}
@@ -157,7 +157,7 @@ export const OcrQueueRow: React.FC<OcrQueueRowProps> = ({
                                                 {candidate.kind === "manual" && " · chosen by hand"}
                                             </Text>
                                             {candidate.correctedText && (
-                                                <Text className={classes.stats}>
+                                                <Text className={classes.about}>
                                                     Misread · corrects to “{candidate.correctedText}
                                                     ”
                                                 </Text>

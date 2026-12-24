@@ -25,6 +25,7 @@ import {
 } from "@private-stock/core";
 
 import { NobodyGlyph, PeopleGlyph, UndoGlyph } from "@/components/media/Glyph";
+import classes from "@/components/review/Review.module.scss";
 import {
     useDecideNewPeople,
     useElsewhere,
@@ -293,7 +294,7 @@ const PersonWork: React.FC<{
         decide.isPending && decide.variables?.action === action;
 
     return (
-        <Stack gap="md" pb={SAVE_BAR_ROOM}>
+        <Stack gap="md" pb={SAVE_BAR_ROOM} className={classes.breakNames}>
             <Group gap="sm" justify="space-between" wrap="wrap">
                 <Button variant="subtle" color="gray" h={44} onClick={() => onPerson(null)}>
                     ← {view === "setAside" ? "Set aside" : "Everyone"}
