@@ -10,6 +10,9 @@
     "scripts": {
         "dev": "turbo run dev",
         "dev:test-account": "pnpm --filter @private-stock/web dev:test-account",
+        "audit:seed": "pnpm --filter @private-stock/web audit:seed",
+        "audit:serve": "pnpm --filter @private-stock/web audit:serve",
+        "audit:sweep": "pnpm --filter @private-stock/web audit:sweep",
         "build": "turbo run build",
         "test": "turbo run test",
         "test:integration": "turbo run test:integration",

@@ -5,6 +5,9 @@
     "description": "Next.js UI, API routes, and media serving",
     "scripts": {
         "dev:test-account": "tsx scripts/devTestAccount.mts",
+        "audit:seed": "tsx scripts/auditSeed.mts",
+        "audit:serve": "node scripts/auditServe.mjs",
+        "audit:sweep": "node scripts/auditSweep.mjs",
         "dev": "node ../../scripts/dev-web.mjs",
         "build": "next build",
         "start": "next start --port 8842",

@@ -35,6 +35,9 @@ pnpm db:migrate:rollback     # roll back the last one (development only)
 pnpm db:diagnose             # row counts, sizes, and what the slow queries actually cost
 
 pnpm dev:test-account        # sign-in + test-pattern library for checking work on `pnpm dev` (below)
+pnpm audit:seed              # an awkward throwaway library, for layout checks (below)
+pnpm audit:serve             # the web dev server on it, instead of `pnpm dev`
+pnpm audit:sweep             # every page at phone and tablet widths: what does not fit
 pnpm models:fetch            # download + verify the §5e models (once; needed by smoke and integration)
 pnpm bench:embed             # what the models cost on this machine; --smoke checks they answer
 pnpm helper -- --minutes 10  # desktop OCR helper, a short run now (§5d; apps/helper/run.ps1 nightly)
@@ -68,6 +71,27 @@ Work in the **Parlour** room: set `localStorage`/`sessionStorage` `ps:domain` to
 signing in if the browser opens elsewhere. Per-library access is not built yet, so the account
 can still reach the Cellar's libraries — don't go there; the library content is explicit. The
 script refuses under `NODE_ENV=production` and against a database outside this checkout.
+
+### Checking that pages fit
+
+The test account's library is too tidy to show a layout breaking. `pnpm audit:seed` builds one that
+is not, in `.dev/audit` with its own database: 12,000 items, long unbroken names, tags with one fact
+and with six, something in every Review queue, and an administrator to see it all. It borrows the
+test patterns' artwork, so `pnpm dev:test-account` has to have run once. `pnpm audit:serve` serves it
+on `pnpm dev`'s port, so stop that first, and run no worker against it.
+
+`pnpm audit:sweep` then opens every page in headless Chrome at 360, 412, 443 and 820px and names the
+component behind each thing that scrolls the page sideways, runs out of its box, is cut off without
+an ellipsis or is under 44px to press. It exits 1 when a page scrolls sideways.
+
+- `-- --only=review/,tags/manage` for some pages, with no leading `/` (Git Bash rewrites it). The
+  whole set takes minutes: run halves side by side, each with its own `--out=<file>`.
+- `-- --press` also opens menus, drawers and dialogs. It saves nothing (writes are refused), stops
+  at `--budget=<seconds>` and lists what it did not reach.
+- `-- --shots` leaves pictures in `.dev/audit/shots`. Look at them: text squeezed into a sliver, or
+  a name that has vanished, fits its box and is not reported.
+
+A new page goes in the script's `ROUTES`; a new kind of data worth breaking a layout goes in the seed.
 
 Don't run `pnpm build` while `pnpm dev` is serving: it broke the dev server's page compiler once
 (every page a 500, "Jest worker encountered 2 child process exceptions") until it was restarted.
