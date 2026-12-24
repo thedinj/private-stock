@@ -2,6 +2,7 @@ import {
     ConflictError,
     NotFoundError,
     ValidationError,
+    matchedAlias,
     matchTagNames,
     normalizeText,
     type OcrChangeResult,
@@ -90,6 +91,7 @@ export const readOn = (tagId: string, auth: AuthContext): OcrReadOn => {
     const tag = tagInRoom(tagId, auth);
     const strings = ocrTagMatchRepo.readOnTag(tagId, READ_ON_LIMIT);
     const corrections = ocrTagMatchRepo.correctionsOf(strings.map((row) => row.textNorm));
+    const aliases = tagRepo.aliasesByTag([tagId]).get(tagId) ?? [];
 
     const rows = strings.map((row): OcrReadOnRow => ({
         textNorm: row.textNorm,
@@ -98,6 +100,7 @@ export const readOn = (tagId: string, auth: AuthContext): OcrReadOn => {
         taggedCount: row.taggedCount,
         matchId: row.matchId,
         kind: row.kind as OcrReadOnRow["kind"],
+        matchedAlias: matchedAlias([row.matchedText], tag.name, aliases),
         state: row.state,
         sample: sampleOf(row.textNorm),
         corrections: corrections
@@ -310,7 +313,18 @@ export const listRechecks = (auth: AuthContext): OcrRechecks => {
                 const tag = tagOf(match.tagId);
 
                 return tag && tag.domain === roomOf(auth)
-                    ? [{ tagId: tag.id, tagName: tag.name, tagKind: tag.kind }]
+                    ? [
+                          {
+                              tagId: tag.id,
+                              tagName: tag.name,
+                              tagKind: tag.kind,
+                              matchedAlias: matchedAlias(
+                                  [match.matchedText],
+                                  tag.name,
+                                  tagRepo.aliasesByTag([tag.id]).get(tag.id) ?? []
+                              ),
+                          },
+                      ]
                     : [];
             });
 

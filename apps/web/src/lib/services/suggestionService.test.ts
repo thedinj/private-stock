@@ -53,7 +53,18 @@ vi.mock("@private-stock/db", () => ({
             return { batchId: "b1", assigned: input.assignments.length };
         },
     },
+    // Jane's file names her by an alias only.
+    mentionRepo: {
+        textsOf: (ids: string[]) =>
+            new Map(
+                ids.map((id) => [
+                    id,
+                    { filename: "janey.mp4", title: "", screen: "", metadata: "" },
+                ])
+            ),
+    },
     tagRepo: {
+        aliasesByTag: (ids: string[]) => new Map(ids.map((id) => [id, ["Janey"]])),
         findById: (id: string) =>
             id === "jane"
                 ? { id, kind: "performer", name: "Jane", ownerId: null, domain: "cellar" }
@@ -140,7 +151,14 @@ describe("a performer's suggestions", () => {
             faceIds: ["m1-a", "m1-b", "m1-c"],
             named: false,
             // What the item already names, and how: its file, and a tag.
-            itemNames: [{ tagId: "jane", name: "Jane", sources: ["tagged", "filename"] }],
+            itemNames: [
+                {
+                    tagId: "jane",
+                    name: "Jane",
+                    sources: ["tagged", "filename"],
+                    matchedAlias: "Janey",
+                },
+            ],
         });
         expect(page.suggestions[0].face.id).toBe("m1-b");
         expect(page.suggestions[0].others.map((face) => face.id)).toEqual(["m1-a", "m1-c"]);

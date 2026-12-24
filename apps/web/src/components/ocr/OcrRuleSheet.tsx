@@ -7,6 +7,7 @@ import type { OcrMatchCandidate, OcrMatchRow, OcrMatchStatus } from "@private-st
 
 import { ocrMatchesKey, useOcrMatches, useUndoOcrMatch, type OcrMatchFilters } from "@/lib/api/ocr";
 import { facetLabel } from "@/lib/facetLabels";
+import { aliasWords } from "@/lib/matchedAlias";
 import { settling } from "@/lib/settling";
 import { SearchInput } from "@/components/SearchInput";
 
@@ -73,6 +74,8 @@ const RuleRow: React.FC<{
                                 </Text>
                                 <Text className={classes.stats}>
                                     {facetLabel(candidate.tagKind)}
+                                    {candidate.matchedAlias &&
+                                        ` · ${aliasWords(candidate.matchedAlias)}`}
                                 </Text>
                             </div>
                             <Group gap={4} wrap="nowrap">

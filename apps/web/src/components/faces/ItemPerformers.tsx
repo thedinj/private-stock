@@ -29,6 +29,7 @@ import { FacetBox } from "@/components/TagEditor";
 import type { ItemMoment } from "@/components/tags/ItemTagChip";
 import { useDecideItemPeople, useItemPeople, useSeekToFace } from "@/lib/api/faces";
 import { facesOf, type ItemPerson } from "@/lib/faces/itemPerson";
+import { aliasWords } from "@/lib/matchedAlias";
 import { formatTimecode } from "@/lib/timecode";
 
 import { FaceCropView } from "./FaceCropView";
@@ -302,7 +303,7 @@ const NamedCard: React.FC<{ mediaId: string; named: ItemPeople["named"][number] 
                 <Text size="xs" c={decide.error ? "oxblood.4" : "dimmed"}>
                     {decide.error
                         ? decide.error.message
-                        : `Named in the ${named.fields.map((field) => FIELD_WORDS[field]).join(", ")}`}
+                        : `Named in the ${named.fields.map((field) => FIELD_WORDS[field]).join(", ")}${named.matchedAlias ? ` · ${aliasWords(named.matchedAlias)}` : ""}`}
                 </Text>
                 <Group gap="xs" wrap="nowrap">
                     <Button

@@ -34,6 +34,7 @@ import {
     useNewPerson,
     useSetAside,
 } from "@/lib/api/faces";
+import { aliasWords } from "@/lib/matchedAlias";
 import { useKeptState, useReviewVisit } from "@/lib/useKeptState";
 
 import { NameBox } from "./faceControls";
@@ -71,7 +72,7 @@ const items = (n: number): string => `${n.toLocaleString()} ${n === 1 ? "item" :
 
 /** "Jane · 3 of 5 · tagged, file name": a name their items carry, how often and how. */
 const clueText = (clue: NameClue, of: number): string =>
-    `${clue.name} · ${clue.items} of ${of} · ${clue.sources.map((source) => SOURCE_WORD[source]).join(", ")}`;
+    `${clue.name}${clue.matchedAlias ? ` (${aliasWords(clue.matchedAlias)})` : ""} · ${clue.items} of ${of} · ${clue.sources.map((source) => SOURCE_WORD[source]).join(", ")}`;
 
 /** What was said of a person this visit: what their row and page say instead of asking. */
 interface Done {

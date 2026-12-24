@@ -307,7 +307,13 @@ export const suggestionSchema = personCardSchema.extend({
      * suggestion; another performer tagged there may be who this is instead.
      */
     itemNames: z.array(
-        z.object({ tagId: z.string(), name: z.string(), sources: z.array(nameClueSourceSchema) })
+        z.object({
+            tagId: z.string(),
+            name: z.string(),
+            sources: z.array(nameClueSourceSchema),
+            /** The alias that matched, when it was not the tag's own name (§5b "Aliases"). */
+            matchedAlias: z.string().nullable(),
+        })
     ),
 });
 export type Suggestion = z.infer<typeof suggestionSchema>;
@@ -453,6 +459,8 @@ export const itemPeopleSchema = z.object({
             tagId: z.string(),
             name: z.string(),
             fields: z.array(z.enum(mentionFields)),
+            /** The alias that matched, when it was not the tag's own name (§5b "Aliases"). */
+            matchedAlias: z.string().nullable(),
         })
     ),
 });
@@ -504,6 +512,8 @@ export const nameClueSchema = z.object({
     /** Of the person's items, how many name them. */
     items: z.number(),
     sources: z.array(nameClueSourceSchema),
+    /** The alias they are named by, from the first item whose text names them (§5b "Aliases"). */
+    matchedAlias: z.string().nullable(),
 });
 export type NameClue = z.infer<typeof nameClueSchema>;
 

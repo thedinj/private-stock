@@ -25,6 +25,7 @@ import type { AuthContext } from "../auth/withAuth";
 import { askAgain, cardFiles } from "./facePeople";
 import { confirmationsChanged, reviewFace } from "./faceService";
 import { lookupMedia } from "./mediaService";
+import { aliasesNaming, pairKey } from "./namedByAlias";
 import { notThem } from "./notThem";
 import { vocabularyChanged } from "./ocrMatchHooks";
 import { inRoom, roomOf } from "./room";
@@ -262,13 +263,19 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
         }
     }
 
+    const namedHere = [...fields].flatMap(([tagId, set]) => {
+        const performer = nameOf(tagId);
+
+        return performer ? [{ tagId, name: performer.name, fields: [...set] }] : [];
+    });
+    const aliases = aliasesNaming(namedHere.map(({ tagId, name }) => ({ mediaId, tagId, name })));
+
     return {
         people,
-        named: [...fields].flatMap(([tagId, set]) => {
-            const performer = nameOf(tagId);
-
-            return performer ? [{ tagId, name: performer.name, fields: [...set] }] : [];
-        }),
+        named: namedHere.map((row) => ({
+            ...row,
+            matchedAlias: aliases.get(pairKey(mediaId, row.tagId)) ?? null,
+        })),
     };
 };
 

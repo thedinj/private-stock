@@ -394,7 +394,16 @@ swaps the two, which is the whole of "make primary" and needs no separate action
 
 Aliases are searched: the public ones are written into the search document beside their tag's
 name, in the same column, and a private tag's are matched by its owner's tag search. The
-vocabulary, facet and merge-picker boxes match them as prefixes, like names. Adding the column
+vocabulary, facet and merge-picker boxes match them as prefixes, like names.
+
+**A match made by an alias says which** (2026-12-24). A row reading "Pyra Fae" beside the text
+`ursecretgirlfriend` does not explain itself, so To tag, Rules, Read on screen, Tagged for you, New
+names, the names on face cards and the facet and merge boxes show the alias beside the name. It is
+shown only when the tag's own name did not match too. Nothing is stored: the match keeps the tag,
+and `matchedAlias` asks the matcher again with that one tag's names, so an edited alias is never
+shown stale. An item's text is read again only for tags that have aliases.
+
+Adding the column
 needed **no index-stage version bump**. No aliases existed when the table was created, so every
 document was already right, and each alias edit or merge reindexes the tag's items as a rename
 does.

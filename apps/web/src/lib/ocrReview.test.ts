@@ -16,6 +16,7 @@ const candidate = (matchId: string, tagId: string, untagged: number): OcrMatchCa
     tagKind: "performer",
     kind: "exact",
     matchedText: tagId,
+    matchedAlias: null,
     state: null,
     untagged,
     correctedText: null,

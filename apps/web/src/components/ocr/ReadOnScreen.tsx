@@ -28,6 +28,7 @@ import {
     useUntagOcrString,
 } from "@/lib/api/ocr";
 import { useUndoBatch } from "@/lib/api/tags";
+import { aliasWords } from "@/lib/matchedAlias";
 
 import { plural } from "./OcrMatchParts";
 import { OcrThumb } from "./OcrThumb";
@@ -187,6 +188,7 @@ const ReadOnRowView: React.FC<{ row: OcrReadOnRow; tagId: string; tagName: strin
                 <Text className={classes.stats}>
                     Read on {plural(row.itemCount, "item", "items")} · {row.taggedCount} tagged{" "}
                     {tagName}
+                    {row.matchedAlias && ` · ${aliasWords(row.matchedAlias)}`}
                     {row.kind === "near" ? " · a misreading" : ""}
                 </Text>
 

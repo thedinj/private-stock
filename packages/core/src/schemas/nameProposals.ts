@@ -52,6 +52,8 @@ export const nameProposalSchema = z.object({
             name: z.string(),
             kind: z.string(),
             how: z.enum(["letter", "cut"]),
+            /** The alias that matched, when it was not the tag's own name (§5b "Aliases"). */
+            matchedAlias: z.string().nullable(),
         })
     ),
     sample: ocrMatchRowSchema.shape.sample,

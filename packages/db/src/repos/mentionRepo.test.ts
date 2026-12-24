@@ -216,3 +216,24 @@ describe("mentionRepo", () => {
         ]);
     });
 });
+
+describe("textsOf", () => {
+    it("reads the items asked for, by the fields mentions are matched on", () => {
+        addMedia("text1");
+        db.prepare(
+            `INSERT INTO "MediaSearchDoc" ("mediaId", "filename", "title", "ocr")
+             VALUES ('text1', 'janey.mp4', 'A title', 'READ')`
+        ).run();
+        db.prepare(
+            `INSERT INTO "MediaAttribute" ("id", "mediaId", "key", "value")
+             VALUES ('a1', 'text1', 'artist', 'Someone')`
+        ).run();
+
+        expect([...mentionRepo.textsOf(["text1", "absent"])]).toEqual([
+            [
+                "text1",
+                { filename: "janey.mp4", title: "A title", screen: "READ", metadata: "Someone" },
+            ],
+        ]);
+    });
+});

@@ -7,6 +7,7 @@ import {
     normalizeName,
     tagKeywordAmountSchema,
     tagKeywordsOnSchema,
+    typedAlias,
     type DescribedKind,
 } from "@private-stock/core";
 
@@ -15,6 +16,7 @@ import { TriChip } from "@/components/library/TriChip";
 import { SearchInput } from "@/components/SearchInput";
 import { useReachableKeywords } from "@/lib/api/tagKeywords";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { aliasWords } from "@/lib/matchedAlias";
 import { cyclePick, pickState, type KeywordPicks } from "@/lib/keywordPicks";
 import { KEYWORD_AMOUNT_LABELS, KEYWORDS_ON_LABELS, type TagBrowseView } from "@/lib/tagBrowseView";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
@@ -119,6 +121,8 @@ export const KeywordPicker: React.FC<KeywordPickerProps> = ({
                         // The library may have a keyword of the same name as one of yours.
                         name={keyword.private ? `${keyword.name} · yours` : keyword.name}
                         count={on === "them" || amount === "any" ? keyword[on] : undefined}
+                        // Found by an alias: say which. Empty, and so nothing, otherwise.
+                        note={aliasWords(typedAlias(search, keyword.name, keyword.aliases))}
                         state={pickState(picks, keyword.tagId)}
                         onCycle={() => pick(cyclePick(picks, keyword.tagId))}
                         or={picks.match === "any" && picks.with.indexOf(keyword.tagId) > 0}

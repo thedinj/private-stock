@@ -6,6 +6,7 @@ import type { OcrRecheck } from "@private-stock/core";
 
 import { SectionHead } from "@/components/library/LibraryRoom";
 import { useKeepOcrCorrection, useOcrRechecks, useRestoreOcrCorrection } from "@/lib/api/ocr";
+import { aliasWords } from "@/lib/matchedAlias";
 
 import { plural } from "./OcrMatchParts";
 import { OcrThumb } from "./OcrThumb";
@@ -32,7 +33,11 @@ const RecheckRow: React.FC<{ row: OcrRecheck }> = ({ row }) => {
     const [error, setError] = useState<string | null>(null);
     const target = { textNorm: row.textNorm, originalText: row.originalText };
     const busy = restore.isPending || keep.isPending;
-    const names = row.namedNow.map((tag) => tag.tagName).join(", ");
+    const names = row.namedNow
+        .map((tag) =>
+            tag.matchedAlias ? `${tag.tagName} (${aliasWords(tag.matchedAlias)})` : tag.tagName
+        )
+        .join(", ");
 
     return (
         <div className={classes.matchRow}>

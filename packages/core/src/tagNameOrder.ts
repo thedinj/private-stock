@@ -53,6 +53,28 @@ const matchLevel = (text: string, needle: string): number | null => {
 };
 
 /**
+ * The alias that made a tag match what was typed, best first, or null when its own name matches
+ * too. For a list that shows only names, so a row found by an alias says which.
+ */
+export const typedAlias = (
+    typed: string,
+    name: string,
+    aliases: readonly string[]
+): string | null => {
+    const needle = normalizeName(typed);
+
+    if (needle === "" || matchLevel(name, needle) !== null) return null;
+
+    const ranked = aliases.flatMap((alias) => {
+        const level = matchLevel(alias, needle);
+
+        return level === null ? [] : [{ alias, level }];
+    });
+
+    return ranked.sort((a, b) => a.level - b.level)[0]?.alias ?? null;
+};
+
+/**
  * Names matching `typed`, best match first.
  *
  * `names` arrives most used first, and that order survives as the tie-break. An empty `typed`

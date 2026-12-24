@@ -24,12 +24,14 @@ import {
     tagLinksShown,
     describedKinds,
     normalizeName,
+    typedAlias,
     type Tag,
     type TagScope,
 } from "@private-stock/core";
 
 import { ApiError } from "@/lib/api/client";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { aliasWords } from "@/lib/matchedAlias";
 import {
     useDeleteTag,
     useMergeTags,
@@ -272,6 +274,7 @@ export const NameThemDialog: React.FC<
                 (known) => normalizeName(known) === normalizeName(typed)
             )
     );
+    const holderAlias = holder ? typedAlias(typed, holder.name, holder.aliases ?? []) : null;
     const close = () => {
         setName("");
         onClose();
@@ -307,8 +310,10 @@ export const NameThemDialog: React.FC<
                     />
                     {holder && (
                         <Alert color="brass" variant="light">
-                            {holder.name} is already a {facetLabel("performer").toLowerCase()}. If
-                            this is them, merge the two. This cannot be undone.
+                            {holder.name}
+                            {holderAlias && ` (${aliasWords(holderAlias)})`} is already a{" "}
+                            {facetLabel("performer").toLowerCase()}. If this is them, merge the two.
+                            This cannot be undone.
                         </Alert>
                     )}
                     {failure && (
@@ -439,6 +444,22 @@ export const MergeTagDialog: React.FC<MergeTagDialogProps> = ({
                             value: other.id,
                             label: `${other.name} (${other.mediaCount ?? 0})`,
                         }))}
+                    // Found by an alias: say which, or the name looks unrelated to what was typed.
+                    renderOption={({ option }) => {
+                        const other = targets.data?.tags.find(({ id }) => id === option.value);
+                        const alias = other && typedAlias(search, other.name, other.aliases ?? []);
+
+                        return (
+                            <Text size="sm">
+                                {option.label}
+                                {alias && (
+                                    <Text span size="xs" c="dimmed">
+                                        {` · ${aliasWords(alias)}`}
+                                    </Text>
+                                )}
+                            </Text>
+                        );
+                    }}
                     value={target}
                     onChange={setTarget}
                     // Opened on a tag already chosen, the list would cover the alias box, and a

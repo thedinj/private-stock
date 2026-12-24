@@ -7,6 +7,7 @@ import {
     groupHandles,
     alreadyTagged,
     handleKnown,
+    nearAlias,
     isMysteryLabel,
     likelyTag,
     normalizeName,
@@ -82,6 +83,8 @@ const toRow = (
 ): NameProposal => {
     const itemCount = proposal?.itemCount ?? 0;
     const likely = proposal ? likelyTag(proposal) : null;
+    const near = proposal?.near ?? [];
+    const aliases = tagRepo.aliasesByTag(near.map((tag) => tag.tagId));
 
     return {
         key,
@@ -98,7 +101,10 @@ const toRow = (
             kind: likely.kind,
             unnamed: likely.unnamed,
         },
-        near: proposal?.near ?? [],
+        near: near.map((tag) => ({
+            ...tag,
+            matchedAlias: nearAlias(proposal?.handle ?? key, tag, aliases.get(tag.tagId) ?? []),
+        })),
         sample: proposal ? sampleOf(proposal.textNorms[0]) : null,
         decision: decision
             ? {

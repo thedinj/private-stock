@@ -5,11 +5,12 @@ import { Combobox, Group, ScrollArea, Text, useCombobox } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { normalizeName, type FacetsResponse } from "@private-stock/core";
+import { normalizeName, typedAlias, type FacetsResponse } from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { KeywordOnCarriers } from "@/lib/keywordChips";
+import { aliasWords } from "@/lib/matchedAlias";
 import type { LibraryView } from "@/lib/libraryQuery";
 import { chipState } from "@/lib/tagLogic";
 import { SearchInput } from "@/components/SearchInput";
@@ -96,6 +97,7 @@ export const FacetFind: React.FC<FacetFindProps> = ({
                 facet.values.map((value) => ({
                     tagId: value.tagId,
                     name: value.name,
+                    alias: typedAlias(typed, value.name, value.aliases ?? []),
                     private: facet.scope === "private",
                     figures: [
                         ...(onlyAlso ? [] : [value.uses.toLocaleString()]),
@@ -115,9 +117,10 @@ export const FacetFind: React.FC<FacetFindProps> = ({
                         !known.has(tagId) &&
                         [name, ...aliases].some((each) => normalizeName(each).includes(wanted))
                 )
-                .map(({ tagId, name, note, private: own }) => ({
+                .map(({ tagId, name, aliases, note, private: own }) => ({
                     tagId,
                     name,
+                    alias: typedAlias(typed, name, aliases),
                     private: own,
                     figures: note,
                 })),
@@ -184,6 +187,11 @@ export const FacetFind: React.FC<FacetFindProps> = ({
                                             td={state === "without" ? "line-through" : undefined}
                                         >
                                             {value.name}
+                                            {value.alias && (
+                                                <Text span size="xs" c="dimmed">
+                                                    {` · ${aliasWords(value.alias)}`}
+                                                </Text>
+                                            )}
                                         </Text>
                                         {value.private && (
                                             <Text size="xs" c="dimmed" style={{ flex: "none" }}>

@@ -4,6 +4,7 @@ import {
     pickNameAutoTags,
     screenNameTags,
     SETTING_KEYS,
+    squashName,
 } from "@private-stock/core";
 import {
     changeLogRepo,
@@ -72,10 +73,18 @@ const acceptScreenNames = async (byUserId: string): Promise<number> => {
             // Nobody left to tag: not worth making a rule of.
             if (mediaIds.length === 0) return;
 
+            const own = squashName(pair.matchedText) === squashName(pair.tagName);
+            const from =
+                pair.kind === "near"
+                    ? `"${pair.matchedText}", a misreading of their name on screen`
+                    : own
+                      ? "their name on screen"
+                      : `"${pair.matchedText}" on screen, a name of theirs`;
+
             const { batchId, assigned } = tagBatchRepo.applyAssignments({
                 userId: byUserId,
                 scope: null,
-                summary: `${pair.tagName} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from ${pair.kind === "near" ? `"${pair.matchedText}", a misreading of ` : ""}their name on screen`,
+                summary: `${pair.tagName} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from ${from}`,
                 assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: pair.tagId })),
                 source: "ocr",
             });

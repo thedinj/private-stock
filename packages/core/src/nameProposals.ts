@@ -1,5 +1,5 @@
 import { foldForComparison } from "./ocr.js";
-import { matchTagNames, type TagMatcher } from "./ocrTagMatch.js";
+import { matchedAlias, matchTagNames, type TagMatcher } from "./ocrTagMatch.js";
 
 /**
  * New names (§5d "New names"): people and studios proposed from what is read on screen, before
@@ -220,6 +220,27 @@ export const handleKnown = (
         known: false,
         near: [...near].map(([tagId, how]) => ({ tagId, ...tagOf(tagId), how })),
     };
+};
+
+/**
+ * The alias a handle is near to, or null when it is the tag's own name: "one letter from Pyra
+ * Fae" makes no sense of `lyrafae` when the name one letter away is an alias.
+ */
+export const nearAlias = (
+    handle: string,
+    near: Pick<NearName, "name" | "how">,
+    aliases: readonly string[]
+): string | null => {
+    const key = handleKey(handle);
+
+    if (near.how === "letter") {
+        return matchedAlias([handle, key], near.name, aliases);
+    }
+
+    const fold = (text: string): string => foldForComparison(text).replace(/ /g, "");
+    const begins = (name: string): boolean => fold(name).startsWith(fold(key));
+
+    return begins(near.name) ? null : (aliases.find(begins) ?? null);
 };
 
 export interface ProposalTag {

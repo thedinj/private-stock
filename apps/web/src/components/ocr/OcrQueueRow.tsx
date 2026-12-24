@@ -4,6 +4,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import type { OcrMatchCandidate, OcrMatchTagKind, OcrQueueItem } from "@private-stock/core";
 
 import { facetLabel } from "@/lib/facetLabels";
+import { aliasWords } from "@/lib/matchedAlias";
 import { formatTimecode } from "@/lib/timecode";
 
 import { Highlighted, MatchItems, OtherTag, plural, shortDay } from "./OcrMatchParts";
@@ -149,6 +150,8 @@ export const OcrQueueRow: React.FC<OcrQueueRowProps> = ({
                                             </Text>
                                             <Text className={classes.stats}>
                                                 {facetLabel(candidate.tagKind)}
+                                                {candidate.matchedAlias &&
+                                                    ` · ${aliasWords(candidate.matchedAlias)}`}
                                                 {candidate.untagged > 1 &&
                                                     ` · this + ${plural(candidate.untagged - 1, "other", "others")}`}
                                                 {candidate.kind === "manual" && " · chosen by hand"}

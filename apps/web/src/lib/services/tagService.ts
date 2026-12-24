@@ -1931,6 +1931,17 @@ function* facetsReads(
         facet.favorites = yield* read("favoriteTagCount", roomOf(auth), auth.userId, facet.kind);
     }
 
+    // Searched for by name: the match may be on an alias, which the box then says (§5b "Aliases").
+    if (search) {
+        const values = facets.flatMap((facet) => facet.values);
+        const aliases = yield* read(
+            "tagAliases",
+            values.map((value) => value.tagId)
+        );
+
+        for (const value of values) value.aliases = aliases.get(value.tagId) ?? [];
+    }
+
     return { facets };
 }
 

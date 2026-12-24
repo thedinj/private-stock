@@ -663,10 +663,13 @@ export const findRuleTag = (id: string): RuleTagRow | undefined =>
         .get(id) as RuleTagRow | undefined;
 
 /** One finding on the item that a rule for this tag was applied from, for the log's frame. */
-export const ruleFinding = (mediaId: string, tagId: string): SampleFinding | undefined =>
+export const ruleFinding = (
+    mediaId: string,
+    tagId: string
+): (SampleFinding & { matchedText: string }) | undefined =>
     db
         .prepare(
-            `SELECT t."mediaId", m."kind", t."text", t."firstAtMs",
+            `SELECT t."mediaId", m."kind", t."text", t."firstAtMs", o."matchedText",
                     t."boxX", t."boxY", t."boxW", t."boxH"
                FROM "MediaText" t
                JOIN "Media" m ON m."id" = t."mediaId"
@@ -675,7 +678,7 @@ export const ruleFinding = (mediaId: string, tagId: string): SampleFinding | und
               ORDER BY t."firstAtMs"
               LIMIT 1`
         )
-        .get(mediaId, tagId) as SampleFinding | undefined;
+        .get(mediaId, tagId) as (SampleFinding & { matchedText: string }) | undefined;
 
 /**
  * Every string still worth matching, with its text, a page at a time by `textNorm`: what a full
@@ -1271,6 +1274,7 @@ export interface ReadOnRow {
     textNorm: string;
     text: string;
     kind: string;
+    matchedText: string;
     state: "accepted" | "rejected" | null;
     itemCount: number;
     taggedCount: number;
@@ -1285,7 +1289,7 @@ export const readOnTag = (tagId: string, limit: number): ReadOnRow[] =>
     db
         .prepare(
             `SELECT o."id" AS "matchId", o."textNorm", COALESCE(s."text", o."textNorm") AS "text",
-                    o."kind", o."state",
+                    o."kind", o."matchedText", o."state",
                     (SELECT COUNT(DISTINCT t."mediaId") FROM "MediaText" t
                       WHERE t."textNorm" = o."textNorm"
                         AND t."reviewState" IS NOT 'dismissed') AS "itemCount",

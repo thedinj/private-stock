@@ -62,6 +62,7 @@ const MASKED_KEYS = new Set([
     "label",
     "lastError",
     "likeTitle",
+    "matchedAlias",
     "matchedText",
     "mediaTitle",
     "misses",

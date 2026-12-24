@@ -9,6 +9,7 @@ import {
     handleOf,
     itemsReadingHandle,
     likelyTag,
+    nearAlias,
     proposalNames,
     splitHandle,
     undressHandle,
@@ -235,6 +236,18 @@ describe("handleKnown", () => {
 
     it("leaves out names of another room", () => {
         expect(known("coconeyx")).toEqual({ known: false, near: [] });
+    });
+});
+
+describe("nearAlias", () => {
+    it("says the alias a handle is near to, and nothing for the tag's own name", () => {
+        const letter = { name: "Pyra Fae", how: "letter" as const };
+        const cut = { name: "Pyra Fae", how: "cut" as const };
+
+        expect(nearAlias("lunacorvit", letter, ["lunacorvid"])).toBe("lunacorvid");
+        expect(nearAlias("pyrafaa", letter, ["lunacorvid"])).toBeNull();
+        expect(nearAlias("lunaco", cut, ["lunacorvid"])).toBe("lunacorvid");
+        expect(nearAlias("pyraf", cut, ["lunacorvid"])).toBeNull();
     });
 });
 

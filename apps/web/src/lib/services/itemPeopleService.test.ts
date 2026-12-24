@@ -63,6 +63,7 @@ vi.mock("@private-stock/db", () => ({
         },
     },
     tagRepo: {
+        aliasesByTag: () => new Map(),
         findById: (id: string) =>
             ({ jane: "Jane", kim: "Kim", new: "New" })[id]
                 ? { id, kind: "performer", name: id, ownerId: null, domain: "cellar" }

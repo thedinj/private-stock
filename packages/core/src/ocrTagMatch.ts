@@ -452,6 +452,32 @@ export const correctionName = (matchedText: string, names: string[]): string | n
 };
 
 /**
+ * The alias a tag was matched by, to show beside its name (§5b "Aliases"), or null when its own
+ * name says it too: a row reading "Pyra Fae" under `ursecretgirlfriend` does not say why.
+ *
+ * The matcher keeps only the tag, so this asks it again with that one tag's names. `near` as the
+ * match was made: on for text read off a picture, off for a filename or a title.
+ */
+export const matchedAlias = (
+    texts: readonly string[],
+    name: string,
+    aliases: readonly string[],
+    { near = true }: MatchTagNamesOptions = {}
+): string | null => {
+    const others = aliases.filter((alias) => alias !== name);
+
+    if (others.length === 0) {
+        return null;
+    }
+
+    // Each name standing for itself: which of them matched is the question.
+    const matcher = buildTagMatcher([name, ...others].map((each) => ({ tagId: each, name: each })));
+    const said = texts.flatMap((text) => matchTagNames(text, matcher, { near }));
+
+    return said.some((match) => match.tagId === name) ? null : (said[0]?.tagId ?? null);
+};
+
+/**
  * Where on an item a tag's name was found (§5b "One rule for names").
  *
  * `metadata` is the file's own tags — a title, a comment, an artist — values only, so a tag

@@ -315,11 +315,15 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
                     {row.near.length > 0 && (
                         <Text size="sm" c="dimmed" mt={4}>
                             {row.near
-                                .map((tag) =>
-                                    tag.how === "cut"
-                                        ? `${tag.name} cut short`
-                                        : `one letter from ${tag.name}`
-                                )
+                                .map((tag) => {
+                                    const name = tag.matchedAlias
+                                        ? `${tag.matchedAlias} (alias of ${tag.name})`
+                                        : tag.name;
+
+                                    return tag.how === "cut"
+                                        ? `${name} cut short`
+                                        : `one letter from ${name}`;
+                                })
                                 .join("; ")
                                 .replace(/^./, (first) => first.toUpperCase())}
                             : a misreading of theirs, or a different name.

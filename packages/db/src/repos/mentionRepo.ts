@@ -38,6 +38,43 @@ export interface DocumentTexts {
     texts: Record<MentionField, string>;
 }
 
+/** The columns of an item's text by field, for a document in scope as `d`. */
+const TEXT_COLUMNS = `d."filename", d."title", d."ocr",
+                        COALESCE((SELECT group_concat("value", ' ') FROM (
+                            SELECT a."value" FROM "MediaAttribute" a
+                             WHERE a."mediaId" = d."mediaId" ORDER BY a."key"
+                        )), '') AS "metadata"`;
+
+interface TextRow {
+    filename: string;
+    title: string;
+    ocr: string;
+    metadata: string;
+}
+
+const textsOfRow = (row: TextRow): Record<MentionField, string> => ({
+    filename: row.filename,
+    title: row.title,
+    screen: row.ocr,
+    metadata: row.metadata,
+});
+
+/** These items' text by field, as their mentions were matched on it. */
+export const textsOf = (mediaIds: readonly string[]): Map<string, Record<MentionField, string>> =>
+    mediaIds.length === 0
+        ? new Map()
+        : new Map(
+              (
+                  db
+                      .prepare(
+                          `SELECT d."mediaId", ${TEXT_COLUMNS}
+                             FROM "MediaSearchDoc" d
+                            WHERE d."mediaId" IN (SELECT value FROM json_each(?))`
+                      )
+                      .all(JSON.stringify(mediaIds)) as (TextRow & { mediaId: string })[]
+              ).map((row) => [row.mediaId, textsOfRow(row)])
+          );
+
 /**
  * Search documents in rowid order, after `cursor`: the text a library-wide rematch reads.
  *
@@ -54,36 +91,22 @@ export const documentsAfter = (cursor: number, limit: number): DocumentTexts[] =
     (
         db
             .prepare(
-                `SELECT d."rowid" AS "cursor", d."mediaId", r."domain", d."filename", d."title",
-                        d."ocr",
-                        COALESCE((SELECT group_concat("value", ' ') FROM (
-                            SELECT a."value" FROM "MediaAttribute" a
-                             WHERE a."mediaId" = d."mediaId" ORDER BY a."key"
-                        )), '') AS "metadata"
+                `SELECT d."rowid" AS "cursor", d."mediaId", r."domain", ${TEXT_COLUMNS}
                    FROM "MediaSearchDoc" d
                    LEFT JOIN "Media" m ON m."id" = d."mediaId"
                    LEFT JOIN "MediaRoot" r ON r."id" = m."listRootId"
                   WHERE d."rowid" > ? ORDER BY d."rowid" LIMIT ?`
             )
-            .all(cursor, limit) as {
+            .all(cursor, limit) as (TextRow & {
             cursor: number;
             mediaId: string;
             domain: string | null;
-            filename: string;
-            title: string;
-            ocr: string;
-            metadata: string;
-        }[]
+        })[]
     ).map((row) => ({
         cursor: row.cursor,
         mediaId: row.mediaId,
         domain: row.domain,
-        texts: {
-            filename: row.filename,
-            title: row.title,
-            screen: row.ocr,
-            metadata: row.metadata,
-        },
+        texts: textsOfRow(row),
     }));
 
 const keyOf = (mention: Mention): string => `${mention.tagId}\t${mention.field}`;

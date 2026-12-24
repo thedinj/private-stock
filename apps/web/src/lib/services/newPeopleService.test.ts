@@ -93,6 +93,7 @@ vi.mock("@private-stock/db", () => ({
         },
     },
     tagRepo: {
+        aliasesByTag: () => new Map(),
         ensureTag: () => "new",
         coinMysteryPerformer: (...args: unknown[]) => {
             state.calls.push(["mystery", ...args]);
@@ -228,8 +229,14 @@ describe("new people", () => {
         ];
 
         expect(newPerson("np", admin).clues).toEqual([
-            { tagId: "jane", name: "Jane", items: 1, sources: ["tagged", "filename"] },
-            { tagId: "kim", name: "Kim", items: 1, sources: ["screen"] },
+            {
+                tagId: "jane",
+                name: "Jane",
+                items: 1,
+                sources: ["tagged", "filename"],
+                matchedAlias: null,
+            },
+            { tagId: "kim", name: "Kim", items: 1, sources: ["screen"], matchedAlias: null },
         ]);
         expect(newPeople({ page: 0, limit: 20 }, admin).people[0]).toMatchObject({
             id: "np",

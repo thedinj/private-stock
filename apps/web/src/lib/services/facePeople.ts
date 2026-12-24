@@ -19,6 +19,7 @@ import {
 
 import type { AuthContext } from "../auth/withAuth";
 import { lookupMedia } from "./mediaService";
+import { aliasesNaming, pairKey, type NamedPair } from "./namedByAlias";
 import { inRoom, roomOf } from "./room";
 
 /**
@@ -205,15 +206,15 @@ export interface ItemName {
     sources: NameClueSource[];
 }
 
+/** Whether an item's own text names them, rather than only its tags. */
+const inText = (named: ItemName): boolean => named.sources.some((source) => source !== "tagged");
+
 /**
  * The library performers each of these items already names (§5f "Names on their items"): carried
  * as a tag, or in its own text. Only this room's; leaves out a performer confirmed on another face
  * there, and a name refused for the item.
  */
-export const itemNames = (
-    mediaIds: readonly string[],
-    auth: AuthContext
-): Map<string, ItemName[]> => {
+const namesByItem = (mediaIds: readonly string[], auth: AuthContext): Map<string, ItemName[]> => {
     const sources = new Map<string, Map<string, Set<NameClueSource>>>();
 
     for (const row of appearanceRepo.namesOnItems(mediaIds)) {
@@ -248,14 +249,39 @@ export const itemNames = (
     );
 };
 
+/** `namesByItem`, each with the alias the item's text names them by (§5b "Aliases"). */
+export const itemNames = (
+    mediaIds: readonly string[],
+    auth: AuthContext
+): Map<string, (ItemName & { matchedAlias: string | null })[]> => {
+    const byItem = namesByItem(mediaIds, auth);
+    const aliases = aliasesNaming(
+        [...byItem].flatMap(([mediaId, names]) =>
+            names.filter(inText).map(({ tagId, name }) => ({ mediaId, tagId, name }))
+        )
+    );
+
+    return new Map(
+        [...byItem].map(([mediaId, names]) => [
+            mediaId,
+            names.map((named) => ({
+                ...named,
+                matchedAlias: aliases.get(pairKey(mediaId, named.tagId)) ?? null,
+            })),
+        ])
+    );
+};
+
 /**
  * The performers some of a person's items name, the most items first (§5f "Names on their
  * items"): each with how many and every way they are named — a name to offer.
  */
 export const cluesFor = (mediaIds: readonly string[], auth: AuthContext): NameClue[] => {
     const byTag = new Map<string, { name: string; items: number; sources: Set<NameClueSource> }>();
+    /** One item each is named on in words: reading every item's text would be too many reads. */
+    const worded = new Map<string, NamedPair>();
 
-    for (const names of itemNames(mediaIds, auth).values()) {
+    for (const [mediaId, names] of namesByItem(mediaIds, auth)) {
         for (const named of names) {
             const clue = byTag.get(named.tagId) ?? {
                 name: named.name,
@@ -266,8 +292,19 @@ export const cluesFor = (mediaIds: readonly string[], auth: AuthContext): NameCl
             clue.items += 1;
             for (const source of named.sources) clue.sources.add(source);
             byTag.set(named.tagId, clue);
+
+            if (inText(named) && !worded.has(named.tagId)) {
+                worded.set(named.tagId, { mediaId, tagId: named.tagId, name: named.name });
+            }
         }
     }
+
+    const aliases = aliasesNaming([...worded.values()]);
+    const aliasFor = (tagId: string): string | null => {
+        const pair = worded.get(tagId);
+
+        return pair ? (aliases.get(pairKey(pair.mediaId, tagId)) ?? null) : null;
+    };
 
     return [...byTag]
         .map(([tagId, clue]) => ({
@@ -275,6 +312,7 @@ export const cluesFor = (mediaIds: readonly string[], auth: AuthContext): NameCl
             name: clue.name,
             items: clue.items,
             sources: SOURCE_ORDER.filter((source) => clue.sources.has(source)),
+            matchedAlias: aliasFor(tagId),
         }))
         .sort((a, b) => b.items - a.items || a.name.localeCompare(b.name));
 };

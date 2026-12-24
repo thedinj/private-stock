@@ -31,6 +31,7 @@ import {
 import { facetLabel } from "@/lib/facetLabels";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { useDecideSuggestions, useSuggestionPeople, useSuggestions } from "@/lib/api/faces";
+import { aliasWords } from "@/lib/matchedAlias";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 import { forgetReviewVisit, useKeptState, useReviewVisit } from "@/lib/useKeptState";
 
@@ -162,7 +163,7 @@ const SuggestionCard: React.FC<{
                             {suggestion.itemNames
                                 .map(
                                     (named) =>
-                                        `${named.tagId === compare?.tagId ? "✓ " : ""}${named.name}: ${named.sources
+                                        `${named.tagId === compare?.tagId ? "✓ " : ""}${named.name}${named.matchedAlias ? ` (${aliasWords(named.matchedAlias)})` : ""}: ${named.sources
                                             .map((source) => SOURCE_WORD[source])
                                             .join(", ")}`
                                 )

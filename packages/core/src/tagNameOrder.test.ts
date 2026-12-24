@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { orderTagMatches } from "./tagNameOrder.js";
+import { orderTagMatches, typedAlias } from "./tagNameOrder.js";
 
 /** The vocabulary as the server sends it: most used first. */
 const byCount = ["beachfront", "Offshore", "selfie", "fall-guys", "Fiona", "crown"];
@@ -101,5 +101,14 @@ describe("one rule for names", () => {
             "Mary-Kate",
         ]);
         expect(orderTagMatches(["Mary-Kate"], none, "mary_kate")).toEqual(["Mary-Kate"]);
+    });
+});
+
+describe("typedAlias", () => {
+    it("says the alias that matched best, and nothing when the name matches", () => {
+        expect(typedAlias("smi", "Jane Doe", ["Ann Smith", "Smithy"])).toBe("Smithy");
+        expect(typedAlias("jan", "Jane Doe", ["Janey"])).toBeNull();
+        expect(typedAlias("zz", "Jane Doe", ["Janey"])).toBeNull();
+        expect(typedAlias("", "Jane Doe", ["Janey"])).toBeNull();
     });
 });

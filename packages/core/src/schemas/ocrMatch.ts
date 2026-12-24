@@ -45,6 +45,8 @@ export const ocrMatchCandidateSchema = z.object({
     kind: ocrMatchKindSchema,
     /** The part of the string that named the tag, as it was read. */
     matchedText: z.string(),
+    /** The alias that matched, when it was not the tag's own name (§5b "Aliases"). */
+    matchedAlias: z.string().nullable(),
     state: ocrMatchStateSchema.nullable(),
     /** Items carrying the string and not the tag, counted when the page was read. */
     untagged: z.number(),
@@ -234,6 +236,8 @@ export const ocrRuleTagSchema = z.object({
     tagId: z.string(),
     tagName: z.string(),
     tagKind: z.string(),
+    /** The alias that matched, when it was not the tag's own name (§5b "Aliases"). */
+    matchedAlias: z.string().nullable(),
     createdAt: z.string(),
 });
 export type OcrRuleTag = z.infer<typeof ocrRuleTagSchema>;
@@ -280,6 +284,8 @@ export const ocrReadOnRowSchema = z.object({
     taggedCount: z.number(),
     matchId: z.string(),
     kind: ocrMatchKindSchema,
+    /** The alias that matched, when it was not the tag's own name (§5b "Aliases"). */
+    matchedAlias: z.string().nullable(),
     state: ocrMatchStateSchema.nullable(),
     sample: ocrSampleSchema,
     corrections: z.array(ocrCorrectionGroupSchema),
@@ -345,6 +351,8 @@ export const ocrNamedTagSchema = z.object({
     tagId: z.string(),
     tagName: z.string(),
     tagKind: z.string(),
+    /** The alias that matched, when it was not the tag's own name (§5b "Aliases"). */
+    matchedAlias: z.string().nullable(),
 });
 
 /**

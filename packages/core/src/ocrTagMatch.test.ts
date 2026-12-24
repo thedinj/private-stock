@@ -4,6 +4,7 @@ import {
     buildTagMatcher,
     correctedText,
     correctionName,
+    matchedAlias,
     matchTagNames,
     mentionsIn,
     type TagNameEntry,
@@ -242,5 +243,30 @@ describe("mentionsIn", () => {
         expect(
             mentionsIn({ filename: "", title: "", screen: "AUNT MARGARE7", metadata: "" }, names)
         ).toEqual([]);
+    });
+});
+
+describe("matchedAlias", () => {
+    const aliases = ["ursecretgirlfriend", "Fae"];
+
+    it("says the alias a reading matched, misread or not", () => {
+        expect(matchedAlias(["URSECRETGIRLFRIEND"], "Pyra Fae", aliases)).toBe(
+            "ursecretgirlfriend"
+        );
+        expect(matchedAlias(["ursecretgirlfrient"], "Pyra Fae", aliases)).toBe(
+            "ursecretgirlfriend"
+        );
+    });
+
+    it("says nothing when the tag's own name is there", () => {
+        expect(matchedAlias(["PYRA FAE"], "Pyra Fae", aliases)).toBeNull();
+        expect(matchedAlias(["ursecretgirlfriend", "pyrafae"], "Pyra Fae", aliases)).toBeNull();
+        expect(matchedAlias(["Pyra Fae"], "Pyra Fae", [])).toBeNull();
+    });
+
+    it("takes no misreading from text that was typed", () => {
+        expect(
+            matchedAlias(["ursecretgirlfrient.mp4"], "Pyra Fae", aliases, { near: false })
+        ).toBeNull();
     });
 });

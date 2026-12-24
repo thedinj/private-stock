@@ -466,6 +466,8 @@ export const facetValueSchema = z.object({
      * (`FACET_VALUES_TTL_MS`), and it is the number the chips were already ordered by.
      */
     uses: z.number(),
+    /** Its other names, when the values were searched for by name: a match may be on one. */
+    aliases: z.array(z.string()).optional(),
 });
 
 /**

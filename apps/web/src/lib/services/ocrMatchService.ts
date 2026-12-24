@@ -3,6 +3,7 @@ import {
     NotFoundError,
     correctedText,
     correctionName,
+    matchedAlias,
     normalizeText,
     type OcrChangeResult,
     type OcrCounts,
@@ -97,8 +98,14 @@ const correctionOf = (
         correctionName(pair.matchedText, names.get(pair.tagId) ?? []) ?? pair.tagName
     );
 
-const namesFor = (pairs: Array<{ kind: string; tagId: string }>): Map<string, string[]> =>
-    ocrTagMatchRepo.namesOf(pairs.filter((pair) => pair.kind === "near").map((pair) => pair.tagId));
+const namesFor = (pairs: Array<{ tagId: string }>): Map<string, string[]> =>
+    ocrTagMatchRepo.namesOf(pairs.map((pair) => pair.tagId));
+
+/** The alias a pair was matched by, to show beside the tag's name (§5b "Aliases"). */
+const aliasOf = (
+    pair: { matchedText: string; tagId: string; tagName: string },
+    names: Map<string, string[]>
+): string | null => matchedAlias([pair.matchedText], pair.tagName, names.get(pair.tagId) ?? []);
 
 const toCandidate =
     (text: string, names: Map<string, string[]>) =>
@@ -109,6 +116,7 @@ const toCandidate =
         tagKind: row.tagKind,
         kind: row.kind,
         matchedText: row.matchedText,
+        matchedAlias: aliasOf(row, names),
         state: row.state,
         untagged: row.untagged,
         correctedText: row.kind === "near" ? correctionOf(text, row, names) : null,
@@ -198,6 +206,7 @@ export const listQueue = (query: OcrQueueQuery, auth: AuthContext): OcrQueuePage
                 tagKind: candidate.tagKind,
                 kind: candidate.kind,
                 matchedText: candidate.matchedText,
+                matchedAlias: aliasOf(candidate, names),
                 state: null,
                 untagged: candidate.untagged,
                 correctedText:
@@ -667,6 +676,7 @@ export const listRuleTags = (query: OcrRuleTagQuery, auth: AuthContext): OcrRule
             .listItemHeads([...new Set(page.rows.map((row) => row.mediaId))])
             .map((head) => [head.id, head])
     );
+    const names = namesFor(page.rows);
 
     const rows = page.rows.flatMap((row): OcrRuleTag[] => {
         const head = heads.get(row.mediaId);
@@ -694,6 +704,9 @@ export const listRuleTags = (query: OcrRuleTagQuery, auth: AuthContext): OcrRule
                 tagId: row.tagId,
                 tagName: row.tagName,
                 tagKind: row.tagKind,
+                matchedAlias: found
+                    ? aliasOf({ ...row, matchedText: found.matchedText }, names)
+                    : null,
                 createdAt: row.createdAt,
             },
         ];

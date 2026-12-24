@@ -14,6 +14,7 @@ import { useFaceHistory } from "@/lib/api/faces";
 import { patchInfinite, useOcrRuleTags, useUndoRuleTag } from "@/lib/api/ocr";
 import { queryKeys } from "@/lib/api/queryKeys";
 import { facetLabel } from "@/lib/facetLabels";
+import { aliasWords } from "@/lib/matchedAlias";
 
 const errorText = (error: unknown): string =>
     error instanceof Error ? error.message : "That change could not be saved.";
@@ -59,6 +60,7 @@ const ScreenEntry: React.FC<{ row: OcrRuleTag; busy: boolean; onUndo: () => void
                     </Text>{" "}
                     <Text component="span" className={classes.stats}>
                         {facetLabel(row.tagKind)}
+                        {row.matchedAlias && ` · ${aliasWords(row.matchedAlias)}`}
                     </Text>
                 </Text>
                 {row.text && (
