@@ -109,6 +109,16 @@ export const allowsPrivate = (kind: string): boolean =>
     (privateFacets as readonly string[]).includes(kind);
 
 /**
+ * Facets whose tags can carry keywords of their own (§6 "Keywords on performers and sources").
+ * Not `tag`: a keyword on a keyword would be the start of a hierarchy.
+ */
+export const describedKinds = ["performer", "source"] as const;
+export type DescribedKind = (typeof describedKinds)[number];
+
+export const isDescribedKind = (kind: string): kind is DescribedKind =>
+    (describedKinds as readonly string[]).includes(kind);
+
+/**
  * Where a tag assignment came from. Lets re-parsing replace only its own work (§18.6).
  *
  * `ocr` is listed before anything reads it, deliberately. The values are enforced by a CHECK

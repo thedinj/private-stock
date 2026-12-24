@@ -13,7 +13,7 @@ import {
 
 import { useDebouncedValue } from "@mantine/hooks";
 
-import { normalizeName, type TagScope } from "@private-stock/core";
+import { normalizeName, type DescribedKind, type TagScope } from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
@@ -69,6 +69,11 @@ interface TagNameInputProps extends Omit<TagsInputProps, "data" | "renderOption"
     /** Which of the two systems the name resolves in (§6). */
     scope: TagScope;
     /**
+     * What the keyword will describe, in a performer's or a source's box (§6): those already on
+     * performers come first, and each count is of performers rather than of items.
+     */
+    on?: DescribedKind;
+    /**
      * Names already on whatever is being tagged: their rows say so (`AlreadyAdded`).
      *
      * They used to be left out of the list, and a performer already on the item then looked like
@@ -119,6 +124,7 @@ const liftAboveKeyboard = (box: HTMLElement | null): void => {
 export const TagNameInput: React.FC<TagNameInputProps> = ({
     kind,
     scope,
+    on,
     present,
     onPick,
     onFocus,
@@ -145,7 +151,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
      */
     const [focused, setFocused] = useState(false);
     const [debounced] = useDebouncedValue(typed, TAG_SEARCH_DEBOUNCE_MS);
-    const { data } = useTagSearch(kind, scope, debounced, focused);
+    const { data } = useTagSearch(kind, scope, debounced, focused, on);
 
     const { names, counts, aliases, pictures, near } = useMemo(() => {
         const tags = data?.tags ?? [];
@@ -154,12 +160,17 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
             names: tags.map((tag) => tag.name),
             // `renderOption` for a TagsInput is handed `{ value }` and nothing else, so the
             // count cannot ride along on the option and has to be looked up by name.
-            counts: new Map(tags.map((tag) => [tag.name, tag.mediaCount ?? 0])),
+            counts: new Map(
+                tags.map((tag) => [
+                    tag.name,
+                    on ? (tag.describes?.[on] ?? 0) : (tag.mediaCount ?? 0),
+                ])
+            ),
             aliases: new Map(tags.map((tag) => [tag.name, tag.aliases ?? []])),
             pictures: new Map(tags.map((tag) => [tag.name, tag.picture?.smallUrl ?? null])),
             near: data?.near ?? false,
         };
-    }, [data]);
+    }, [data, on]);
 
     /**
      * Every row holds a picture's place, or none does: a performer's list always, any other

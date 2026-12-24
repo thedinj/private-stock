@@ -182,10 +182,29 @@ export const markFilterSchema = z.preprocess(
 );
 export type MarkFilter = NonNullable<z.infer<typeof markFilterSchema>>;
 
+/**
+ * Where a search may find its words (§5c "Found through a performer"): on the item itself, or on
+ * a performer or source it carries, by their keywords. Absent, either will do.
+ */
+export const searchInSchema = z.enum(["items", "keywords"]);
+export type SearchIn = z.infer<typeof searchInSchema>;
+
+/**
+ * Where the Keywords section's picks may be found (§6 "Keywords on performers and sources"):
+ * `anywhere` is on the item, or on a performer or source it carries; `carriers` is only on one of
+ * those. Absent is the item itself, which is what a filter saved before this could say means.
+ *
+ * It covers the flat `tags` and `notTags` and the Keywords section's own group, never the Advanced
+ * editor's groups, which have a rule of their own for it (`described`).
+ */
+export const keywordsOnSchema = z.enum(["anywhere", "carriers"]);
+export type KeywordsOn = z.infer<typeof keywordsOnSchema>;
+
 export const mediaQuerySchema = z.object({
     kind: mediaKindSchema.optional(),
     rootId: z.string().optional(),
     search: z.string().trim().max(200).optional(),
+    searchIn: searchInSchema.optional(),
     /**
      * Tag ids, ANDed together: "with all of".
      *
@@ -204,6 +223,7 @@ export const mediaQuerySchema = z.object({
      * same spelling.
      */
     notTags: tagIdListSchema.optional(),
+    keywordsOn: keywordsOnSchema.optional(),
     /**
      * A tag id: items whose text names it -- its name or an alias, in a filename, title or any
      * other indexed text (§5d "Find untagged").

@@ -1,4 +1,5 @@
 import type {
+    DescribedKind,
     NameProposalList,
     PerformerPeopleQuery,
     ReviewMedia,
@@ -218,14 +219,23 @@ export const queryKeys = {
          * Under `byKind`'s key, so everything that refreshes a facet's suggestions -- a removal
          * that may retire a tag, a vocabulary change -- reaches what was typed into its box too.
          */
-        search: (kind: string, scope: string, typed: string) => [
+        search: (kind: string, scope: string, typed: string, on?: DescribedKind) => [
             "tags",
             "facet",
             kind,
             scope,
             "search",
             typed,
+            // Which kind of tag is being described: its own keywords come first (§6).
+            on ?? null,
         ],
+        /**
+         * Keywords on performers and sources (§6): those on any of a kind, for the filters. Under
+         * `tags`, so every vocabulary change reaches them.
+         */
+        keywordsInUse: (kind: DescribedKind) => ["tags", "keywordsInUse", kind],
+        /** The keywords a selection of performers or sources carries; ids sorted and joined. */
+        keywordsCarried: (tagIds: string) => ["tags", "keywordsCarried", tagIds],
         /**
          * What the any-tag box is offered for what was typed (§14 "Hotkeys", `e`): every facet's
          * box searched at once. Under `tags.all()`, so whatever refreshes the vocabulary reaches it.

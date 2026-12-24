@@ -198,6 +198,11 @@ export const tagSchema = z.object({
      * the tag boxes' suggestions. Null when it has none the viewer may see; absent elsewhere.
      */
     picture: tagPictureSchema.nullable().optional(),
+    /**
+     * For a keyword, how many performers and sources carry it (§6 "Keywords on performers and
+     * sources"), where the listing says so: its `mediaCount` is of items alone.
+     */
+    describes: z.object({ performer: z.number(), source: z.number() }).optional(),
 });
 export type Tag = z.infer<typeof tagSchema>;
 

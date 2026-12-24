@@ -1816,6 +1816,17 @@ same search box finds your clips by name and your stills by caption or title the
 over your own few hundred rows, never in the shared FTS document, which still cannot hold one
 person's text.
 
+### Found through a performer
+
+A search also finds an item by the keywords on the performers and sources it carries (§6 "Keywords on
+performers and sources"): "redhead" finds the videos tagged so and those of a performer tagged so.
+Each word may be found either way, so "beach redhead" is a redhead's videos on a beach. By relevance
+the item's own matches come first.
+
+Both is the default and narrowing is the exception, so the choice — anywhere, on the item itself, on
+its performer or source (`searchIn`) — is a small menu beside the search's chip, there only when the
+words match a keyword that is on somebody.
+
 ### When to revisit
 
 Concrete triggers, not vibes. Any of these makes the decision worth reopening:
@@ -4445,6 +4456,33 @@ and the framing dialog, where a meter marked at 300 and 600 and a word under the
 as the box is sized or another source is picked. The dialog says it and never enforces it: a
 grainy picture of the right face beats a sharp one of the wrong moment. The faces list is ordered
 by the face's height in its source's pixels (× its score), so the sharpest come first.
+
+### Keywords on performers and sources
+
+Designed and built 2026-12-24. A performer or a source can carry the ordinary keywords, public and
+private: what they are ("redhead", "retired") and what somebody means to do about them ("research
+more", "acquire more"). `TagKeyword(tagId, keywordId)` holds the pairs.
+
+- **One level, one direction.** Keywords go on performers and sources, never on keywords, so there is
+  no hierarchy to explain or to walk.
+- **The same vocabulary.** A separate list of "marks" was designed first and dropped: public and
+  private already say which are descriptions and which are one person's notes.
+- **Private follows the keyword.** There is no scope column: an assignment is private when its keyword
+  has an owner, so publishing a keyword publishes what it describes. Every read takes the viewer, and
+  a shared filter naming somebody's private keyword matches nothing for anybody else.
+- **It never tags the videos.** Nothing is copied onto items, whose counts, Found with and Clearing
+  out are as they were. The library looks the pairs up when it asks, so it is right the moment a
+  performer changes.
+- **Upkeep counts them.** Merging carries them over in both directions; a tag refiled as another kind
+  drops what the new kind cannot have; a keyword that is only on a performer is not unused. Taking a
+  keyword off the last thing it was on retires it, as for items.
+
+They are added on the performer's or source's own page, from its row's menu, or to up to 200 ticked
+rows of the table. The People and Sources lists filter by them, which is the worklist: everybody
+marked "acquire more". A keyword's page lists the performers and sources it is on, counted apart from
+its items. Suggestions follow the place: a performer's box offers what other performers carry first.
+
+Turned down: notes, dates and done states on an assignment, and keywords on keywords.
 
 ## 7. Scanning and change detection
 
@@ -12900,6 +12938,25 @@ works for everything else is one level of groups behind a door.
   `NOT (rating >= 4)`, which is NULL for an unrated item, and NULL is not true — so without the
   coalesce every unrated item vanished from a filter that, read aloud, plainly includes them.
 
+### Look on
+
+The Keywords section also finds a keyword on a performer or source the item carries (§6). **Look on**
+says where: **Anywhere**, **Item**, or **Performer or source**. It replaced a design with two sections
+of their own, "Performer is tagged" and "Source is tagged", which were two more lists to read and
+could not say "beach, and a redhead" in one.
+
+- **Anywhere is the default for a new pick**, as it is for the search. An address or saved filter from
+  before says nothing (`keywordsOn` absent) and keeps meaning the item, so none of them grew.
+- **"All of these" depends on the place.** Anywhere, each keyword may come from a different one. On
+  performers and sources alone it is one of them carrying every keyword: somebody who is both.
+- **Without follows the same setting**: "without redhead", anywhere, leaves out a redhead's videos.
+- The switch is one for the section, and is not there until a keyword is on somebody. Chips say whom:
+  "redhead (340 · 12 performers)". Those only on performers are the twelve most used; the find box
+  reaches the rest.
+
+Asking of performers apart from sources, or of the item and the performer differently, is the Advanced
+editor's: "Performer is tagged" and "Source is tagged" are rows there (the `described` rule).
+
 ### Deliberately not built
 
 Proposed and left alone, with the reason:
@@ -15231,6 +15288,24 @@ the web's one thread. What changed:
   its next keystroke replaces, and `runOffThread` takes the request's `signal`: asked before
   waiting for a reader and again once one is free, so four prefixes typed in a row no longer
   queue four searches behind each other. The abort answers 499 and is not logged.
+
+### Keywords on performers, asked of items
+
+Always from the keyword's end: its performers, then their items, as one list the item is tested
+against (`describedItemsSql`, `keywordedItemsSql`). Asked item by item, a count was 0.9–8 s on the NAS.
+
+Measured there 2026-12-24 on the finished statements, read-only, over 12,923 items, with made-up
+assignments in a temporary table and an idle machine:
+
+|                                      | keyword on ~27 | on ~130 tags, 5,851 videos |
+| ------------------------------------ | -------------- | -------------------------- |
+| Look on Anywhere, count / page       | 3 / 1 ms       | 12 / 9 ms                  |
+| Two keywords, Anywhere, count / page | 3 / 3 ms       | 20 / 14 ms                 |
+| Without, count / page                | 3 / 1 ms       | 13 / 9 ms                  |
+| Search both ways, count / page       | 10 / 4 ms      | 17 / 9 ms                  |
+
+The first search of the run took 193 ms, reading the index from disk. The cost follows how much is
+tagged, not the size of the library.
 
 ### A shuffle walks the table in file order (2026-11-28)
 

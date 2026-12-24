@@ -41,7 +41,9 @@ interface TagBrowseListProps {
     onDone: (message: string) => void;
     /** Whether any filter is on, which is what an empty list has to answer for. */
     filtered: boolean;
-    /** Favourites is all that is asked, which the grid can show without a limit. */
+    /** What is asked is one the grid can show without a limit: favourites, or keywords. */
+    unlimited: boolean;
+    /** Favourites is all that is asked. */
     onlyFavorites: boolean;
     /** The library holding everything these tags are on. */
     gridHref: (tagIds: string[]) => string;
@@ -58,6 +60,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     curator,
     onDone,
     filtered,
+    unlimited,
     onlyFavorites,
     gridHref,
     heading,
@@ -137,7 +140,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                             size="sm"
                             mih={wide ? undefined : BROWSE_TOUCH_HEIGHT}
                         >
-                            {total <= TAG_GRID_LIMIT || onlyFavorites
+                            {total <= TAG_GRID_LIMIT || unlimited
                                 ? "Open these as a grid"
                                 : `Open the first ${TAG_GRID_LIMIT} as a grid`}
                         </Button>

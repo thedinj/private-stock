@@ -4,9 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { ActionIcon, Button, Group, Menu, Modal } from "@mantine/core";
 
-import { type Tag, type TagScope } from "@private-stock/core";
+import { isDescribedKind, type Tag, type TagScope } from "@private-stock/core";
 
 import {
+    KeywordGlyph,
     LibraryGlyph,
     MergeGlyph,
     MoreGlyph,
@@ -16,6 +17,7 @@ import {
     TrashGlyph,
 } from "@/components/media/Glyph";
 
+import { TagKeywordDialog } from "./TagKeywordEditor";
 import { DeleteTagDialog, MergeTagDialog, PublishTagDialog, TagEditForm } from "./TagDialogs";
 
 /**
@@ -57,7 +59,9 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
     variant = "buttons",
     keepPicture,
 }) => {
-    const [dialog, setDialog] = useState<"rename" | "merge" | "delete" | "publish" | null>(null);
+    const [dialog, setDialog] = useState<
+        "rename" | "merge" | "delete" | "publish" | "keywords" | null
+    >(null);
     const close = () => setDialog(null);
     const shared = { tag, scope, onClose: close, onDone };
 
@@ -83,6 +87,15 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                         >
                             Open in library
                         </Menu.Item>
+                        {/* Anybody's to do, as tagging an item is. */}
+                        {isDescribedKind(tag.kind) && (
+                            <Menu.Item
+                                leftSection={<KeywordGlyph size={16} />}
+                                onClick={() => setDialog("keywords")}
+                            >
+                                Keywords…
+                            </Menu.Item>
+                        )}
                         {keepPicture && (
                             <Menu.Item
                                 leftSection={<StillGlyph size={16} />}
@@ -175,6 +188,15 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                 opened={dialog === "delete"}
             />
             <PublishTagDialog {...shared} opened={dialog === "publish"} />
+            {isDescribedKind(tag.kind) && dialog === "keywords" && (
+                <TagKeywordDialog
+                    kind={tag.kind}
+                    tagIds={[tag.id]}
+                    name={tag.name}
+                    opened
+                    onClose={close}
+                />
+            )}
         </>
     );
 };

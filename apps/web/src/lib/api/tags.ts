@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 
 import type {
+    DescribedKind,
     FacetKindsResponse,
     SetTagPictureInput,
     TagBrowseQuery,
@@ -20,6 +21,7 @@ import type {
     TagMapResponse,
     TagChangeResult,
     TagCompanionsResponse,
+    TagNamesResponse,
     TagPeek,
     TagPicture,
     TagProfile,
@@ -118,14 +120,20 @@ export const useTagSuggestions = (kind: string, scope: TagScope, enabled: boolea
  */
 export const TAG_SEARCH_DEBOUNCE_MS = 300;
 
-export const useTagSearch = (kind: string, scope: TagScope, typed: string, enabled: boolean) =>
+export const useTagSearch = (
+    kind: string,
+    scope: TagScope,
+    typed: string,
+    enabled: boolean,
+    on?: DescribedKind
+) =>
     useQuery({
-        queryKey: queryKeys.tags.search(kind, scope, typed),
+        queryKey: queryKeys.tags.search(kind, scope, typed, on),
         // Cancelled when the next keystroke replaces it, so the server can give up its turn for a
         // reader rather than search for a prefix nobody is looking at (`runOffThread`).
         queryFn: ({ signal }) =>
             api<TagSearchResponse>(
-                `/api/tags?kind=${encodeURIComponent(kind)}&scope=${scope}&q=${encodeURIComponent(typed)}&limit=50`,
+                `/api/tags?kind=${encodeURIComponent(kind)}&scope=${scope}&q=${encodeURIComponent(typed)}&limit=50${on ? `&on=${on}` : ""}`,
                 { signal }
             ),
         enabled: enabled && typed !== "",
@@ -205,6 +213,20 @@ export const useVocabulary = (filters: VocabularyFilters, enabled = true) => {
     });
 };
 
+/** What some tags are called, by id, for a Tags page's keyword chips (§6). */
+export const useKeywordNames = (tagIds: string[]): ((id: string) => string | undefined) => {
+    const ids = [...new Set(tagIds)].sort().join(",");
+    const { data } = useQuery({
+        queryKey: queryKeys.tags.names(ids),
+        queryFn: () => api<TagNamesResponse>(`/api/tags/names?ids=${ids}`),
+        enabled: ids !== "",
+        staleTime: 5 * 60_000,
+        placeholderData: keepPreviousData,
+    });
+
+    return (id) => data?.referencedTags[id]?.name;
+};
+
 /** What a browse list asks: the route's query, but for the page. */
 export type TagBrowseFilters = Omit<TagBrowseQuery, "page">;
 
@@ -227,6 +249,11 @@ const filterParams = (filters: TagMapQuery): URLSearchParams => {
     if (filters.clips) params.set("clips", filters.clips);
     if (filters.size?.length) params.set("size", filters.size.join(","));
     if (filters.rating?.length) params.set("rating", filters.rating.join(","));
+    if (filters.keywords?.length) {
+        params.set("keywords", filters.keywords.join(","));
+        params.set("keywordMatch", filters.keywordMatch ?? "all");
+    }
+    if (filters.notKeywords?.length) params.set("notKeywords", filters.notKeywords.join(","));
 
     return params;
 };

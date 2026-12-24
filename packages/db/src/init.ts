@@ -906,6 +906,23 @@ export function initializeDatabase(db: Database): void {
             PRIMARY KEY ("tagId", "url")
         ) WITHOUT ROWID;
 
+        -- Keywords on performers and sources (§6): "tagId" is the performer or source, "keywordId"
+        -- the keyword on it. One level: never a keyword on a keyword. Whose it is follows from the
+        -- keyword's "ownerId", so there is no scope column. The kinds and the shared room span
+        -- two rows, so tagKeywordRepo keeps them rather than a constraint.
+        CREATE TABLE IF NOT EXISTS "TagKeyword" (
+            "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "keywordId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "createdById" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK("tagId" <> "keywordId"),
+            PRIMARY KEY ("tagId", "keywordId")
+        ) WITHOUT ROWID;
+
+        -- From the keyword's end: the filters, and the keyword's own page.
+        CREATE INDEX IF NOT EXISTS "idx_TagKeyword_keywordId"
+            ON "TagKeyword" ("keywordId", "tagId");
+
         -- A tag's picture (§6 "A tag's picture"): at most one somebody chose and one the
         -- "tagPictures" job read from a performer's confirmed faces. The chosen one wins; the
         -- automatic one is what shows until somebody chooses, and again if they take theirs back.

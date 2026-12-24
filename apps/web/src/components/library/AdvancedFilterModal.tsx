@@ -26,6 +26,7 @@ import {
     FILTER_RULE_LIMIT,
     allowsPrivate,
     bandFor,
+    type DescribedKind,
     type FilterMatch,
     type FilterRule,
     type NameOrigin,
@@ -52,6 +53,7 @@ import {
 } from "@/lib/advancedDraft";
 import { useTagNames } from "@/lib/api/facets";
 import { useLibraries } from "@/lib/api/libraries";
+import { useKeywordsInUse } from "@/lib/api/tagKeywords";
 import { useTagSuggestions } from "@/lib/api/tags";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import {
@@ -477,6 +479,15 @@ const RowValue: React.FC<RowValueProps> = ({ row, names, onChange, onPicked }) =
             return rule?.t === "tagCount" ? (
                 <CountValue rule={rule} onChange={(next) => onChange(withRule(row, next))} />
             ) : null;
+        case "described":
+            return (
+                <DescribedValue
+                    kind={subject.kind}
+                    rule={rule?.t === "described" ? rule : null}
+                    names={names}
+                    onChange={(next) => onChange(withRule(row, next))}
+                />
+            );
         case "favorite":
             return (
                 <Text size="sm" c="dimmed">
@@ -713,6 +724,67 @@ const FacetValueInput: React.FC<{
                     aria-label={`Which ${plural}`}
                 />
             )}
+        </Group>
+    );
+};
+
+/** The keywords a performer or a source must have (§6): any of them, or all on the same one. */
+const DescribedValue: React.FC<{
+    kind: DescribedKind;
+    rule: Extract<FilterRule, { t: "described" }> | null;
+    names: FilterNames;
+    onChange: (rule: FilterRule | null) => void;
+}> = ({ kind, rule, names, onChange }) => {
+    const { data } = useKeywordsInUse(kind);
+    const keywords = data?.keywords ?? [];
+    const ids = rule?.ids ?? [];
+    const match = rule?.match ?? "all";
+    const set = (nextIds: string[], nextMatch: "any" | "all") =>
+        onChange(
+            nextIds.length > 0 ? { t: "described", kind, ids: nextIds, match: nextMatch } : null
+        );
+
+    return (
+        <Group gap="xs" wrap="nowrap" align="flex-start" style={{ flex: 1, minWidth: 220 }}>
+            {ids.length >= 2 && (
+                <Select
+                    size="sm"
+                    w={100}
+                    data={[
+                        { value: "all", label: "all of" },
+                        { value: "any", label: "any of" },
+                    ]}
+                    value={match}
+                    onChange={(next) => set(ids, next === "any" ? "any" : "all")}
+                    allowDeselect={false}
+                    aria-label="All of these keywords, or any"
+                />
+            )}
+            <MultiSelect
+                size="sm"
+                style={{ flex: 1, minWidth: 140 }}
+                placeholder={ids.length > 0 ? undefined : "Choose…"}
+                searchable
+                data={[
+                    ...keywords.map((keyword) => ({
+                        value: keyword.tagId,
+                        label: keyword.private ? `${keyword.name} (private)` : keyword.name,
+                    })),
+                    ...ids
+                        .filter((id) => !keywords.some((keyword) => keyword.tagId === id))
+                        .map((id) => ({
+                            value: id,
+                            label: names.tag(id) ?? "An unavailable keyword",
+                        })),
+                ]}
+                value={ids}
+                maxValues={20}
+                onChange={(next) => set(next, match)}
+                nothingFoundMessage="No keyword by that name"
+                maxDropdownHeight={280}
+                comboboxProps={{ withinPortal: true }}
+                aria-label="Which keywords"
+            />
         </Group>
     );
 };

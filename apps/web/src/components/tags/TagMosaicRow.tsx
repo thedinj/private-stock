@@ -109,6 +109,7 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
                     videoCount={row.videoCount}
                     imageCount={row.imageCount}
                     clipCount={row.clipCount}
+                    describes={tag.describes}
                 />
                 <Text size="xs" className={classes.facts}>
                     <span data-lit={sort === "rating" || undefined}>

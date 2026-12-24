@@ -20,6 +20,7 @@ import * as reelRepo from "./repos/reelRepo.js";
 import * as reviewPassRepo from "./repos/reviewPassRepo.js";
 import * as scanRepo from "./repos/scanRepo.js";
 import * as stageRepo from "./repos/stageRepo.js";
+import * as tagKeywordRepo from "./repos/tagKeywordRepo.js";
 import * as tagLinkRepo from "./repos/tagLinkRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
@@ -84,6 +85,10 @@ export const reads = {
     findTag: tagRepo.findById,
     tagAliases: tagRepo.aliasesByTag,
     tagLinks: tagLinkRepo.linksByTag,
+    // Keywords on performers and sources (§6): a page's own, and who a keyword is on.
+    keywordsCarriedBy: tagKeywordRepo.carriedBy,
+    tagsDescribedBy: tagKeywordRepo.describedBy,
+    describedCounts: tagKeywordRepo.describedCounts,
     tagCountByKind: tagRepo.countByKind,
     // A tag's ratings histogram and the room's behind it, on its page and its peek card.
     tagRatingCounts: tagRepo.ratingCounts,

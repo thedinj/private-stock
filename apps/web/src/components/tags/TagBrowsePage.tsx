@@ -26,7 +26,7 @@ import {
 } from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
-import { useTagBrowse, useTagMap, type TagBrowseFilters } from "@/lib/api/tags";
+import { useKeywordNames, useTagBrowse, useTagMap, type TagBrowseFilters } from "@/lib/api/tags";
 import {
     activeTagFilters,
     answered,
@@ -136,8 +136,13 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     /** Room for the five views side by side in the working row; below it they are a menu. */
     const roomy = useMediaQuery(ROOMY);
     const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
-    const chips = activeTagFilters(view);
+    const chips = activeTagFilters(view, useKeywordNames([...view.keywords, ...view.notKeywords]));
     const searchTerm = view.search.trim();
+    /** Asked by keywords and nothing else: the grid can hold them all (`tagGridHref`). */
+    const onlyKeywords =
+        view.keywords.length > 0 &&
+        !searchTerm &&
+        chips.every(({ id }) => id === "keywords" || id.startsWith("notKeywords:"));
     const onlyFavorites = view.favorite === "yes" && chips.length === 1 && !searchTerm;
 
     const mapFiltersFor = (scope: TagScope): TagMapQuery => ({
@@ -152,6 +157,9 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         clips: answered(view.clips),
         size: view.size,
         rating: view.rating,
+        keywords: view.keywords,
+        keywordMatch: view.keywordMatch,
+        notKeywords: view.notKeywords,
     });
     const filtersFor = (scope: TagScope): TagBrowseFilters => ({
         ...mapFiltersFor(scope),
@@ -250,7 +258,9 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         />
     );
 
-    const panel = <TagFilterPanel view={view} onChange={apply} counts={counts} touch={!wide} />;
+    const panel = (
+        <TagFilterPanel kind={kind} view={view} onChange={apply} counts={counts} touch={!wide} />
+    );
 
     return (
         <Stack gap="lg">
@@ -365,6 +375,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                                 curator={section.scope === "private" || hasScope("admin")}
                                 onDone={setDone}
                                 filtered={chips.length > 0}
+                                unlimited={onlyFavorites || onlyKeywords}
                                 onlyFavorites={onlyFavorites}
                                 gridHref={(tagIds) => tagGridHref(kind, view, tagIds)}
                                 heading={section.heading}

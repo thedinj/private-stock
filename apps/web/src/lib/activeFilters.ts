@@ -14,10 +14,13 @@ import {
     MEASURES,
     NO_DATES,
     WATCHED_LABELS,
+    hasPicks,
     notSeenForLabel,
     type LibraryView,
     type Measure,
 } from "./libraryQuery";
+import { carrierWords } from "./facetLabels";
+import { searchInWords } from "./searchScope";
 import { normalizeTagLogic } from "./tagLogic";
 import { formatTimecode } from "./timecode";
 
@@ -120,8 +123,8 @@ export const activeFilters = (
     if (view.search) {
         filters.push({
             id: "search",
-            label: `“${view.search}”`,
-            clear: (current) => ({ ...current, search: "", page: 0 }),
+            label: `“${view.search}”${searchInWords(view.searchIn)}`,
+            clear: (current) => ({ ...current, search: "", searchIn: null, page: 0 }),
         });
     }
 
@@ -304,6 +307,15 @@ export const activeFilters = (
             id: "tags",
             label: `With ${view.tags.map((id) => describeRule({ t: "tag", id }, names)).join(", ")}`,
             clear: (current) => ({ ...normalizeTagLogic({ ...current, tags: [] }), page: 0 }),
+        });
+    }
+
+    // Said only when it leaves the items out: anywhere is where a keyword is expected to be found.
+    if (view.keywordsOn === "carriers" && hasPicks(view)) {
+        filters.push({
+            id: "keywordsOn",
+            label: `Keywords on its ${carrierWords()}`,
+            clear: (current) => ({ ...current, keywordsOn: "anywhere", page: 0 }),
         });
     }
 

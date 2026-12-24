@@ -1,6 +1,8 @@
 // A facet as a ledger: ruled lines, figures in tabular columns, the ordered one in brass.
 
 .scroller {
+    // Holds the headings' hidden labels, which otherwise widen a phone's page past the screen.
+    position: relative;
     overflow-x: auto;
     // Room for a row's hover without a scrollbar flickering in.
     padding-bottom: 2px;
@@ -88,6 +90,28 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+}
+
+// The tick's target is the whole cell, a thumb wide.
+.tickCell {
+    width: 44px;
+    padding: 0;
+}
+
+.tick {
+    display: flex;
+    justify-content: center;
+}
+
+.tickBody {
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+}
+
+.table tbody tr[data-ticked] {
+    background-color: rgba(var(--ps-accent-rgb), 0.08);
 }
 
 .thumbCell {

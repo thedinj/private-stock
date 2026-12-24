@@ -9,6 +9,9 @@ import {
     COMPANIONS_PER_KIND,
     companionPlan,
     ConflictError,
+    describedKinds,
+    DESCRIBED_TAGS_SHOWN,
+    isDescribedKind,
     NotFoundError,
     ValidationError,
     FACET_EXPANDED_LIMIT,
@@ -31,7 +34,10 @@ import {
     tagProfileKind,
     TAG_PEEK_STRIP,
     type ApplyTagsInput,
+    type CarriedKeyword,
     type CreateTagInput,
+    type DescribedKind,
+    type DescribedTags,
     type Facet,
     type MediaListItem,
     type MediaQuery,
@@ -69,6 +75,7 @@ import {
     runNow,
     runOffThread,
     searchRepo,
+    tagKeywordRepo,
     tagLinkRepo,
     tagRepo,
     userTagRepo,
@@ -287,7 +294,8 @@ function* searchTagsReads(
     scope: TagScope,
     typed: string,
     auth: AuthContext,
-    limit: number
+    limit: number,
+    on?: DescribedKind
 ): ReadPlan<TagSearchResponse> {
     const { rows, near } = yield* read(
         "searchTagsByKind",
@@ -299,9 +307,36 @@ function* searchTagsReads(
     );
     const tags = rows.map(toTag);
 
+    /**
+     * The names offered, a keyword with how many performers and sources carry it: its count is of
+     * items alone. A name typed in full stays first; then the keywords already used where this
+     * box puts them -- on performers in a performer's box (`on`), on items in an item's -- so
+     * "beach" does not lead a list about a person, nor "research more" one about a video.
+     */
+    function* offered(matches: Tag[]): ReadPlan<Tag[]> {
+        if (kind !== "tag") return yield* withPicturesReads(matches.slice(0, limit), auth);
+
+        const counts = yield* read(
+            "describedCounts",
+            matches.map((tag) => tag.id)
+        );
+        const wanted = normalizeName(typed);
+        const used = (tag: Tag): boolean =>
+            normalizeName(tag.name) === wanted ||
+            (on === undefined
+                ? (tag.mediaCount ?? 0) > 0 || !counts.has(tag.id)
+                : (counts.get(tag.id)?.[on] ?? 0) > 0);
+        const ordered = [...matches.filter(used), ...matches.filter((tag) => !used(tag))];
+
+        return yield* withPicturesReads(
+            ordered.slice(0, limit).map((tag) => ({ ...tag, describes: counts.get(tag.id) })),
+            auth
+        );
+    }
+
     if (near) {
         // Close spellings: nothing matched as typed, so there is no better match to order by.
-        return { tags: yield* withPicturesReads(tags.slice(0, limit), auth), near };
+        return { tags: yield* offered(tags), near };
     }
 
     const byName = new Map(tags.map((tag) => [tag.name, tag]));
@@ -312,10 +347,7 @@ function* searchTagsReads(
     );
 
     return {
-        tags: yield* withPicturesReads(
-            ordered.slice(0, limit).flatMap((name) => byName.get(name) ?? []),
-            auth
-        ),
+        tags: yield* offered(ordered.flatMap((name) => byName.get(name) ?? [])),
         near,
     };
 }
@@ -943,9 +975,14 @@ export const listVocabulary = (query: VocabularyQuery, auth: AuthContext): Vocab
 
     // Its rows open the edit form, which would otherwise save a tag's links as none.
     const links = tagLinkRepo.linksByTag(rows.map((row) => row.id));
+    const describes = tagKeywordRepo.describedCounts(rows.map((row) => row.id));
 
     return {
-        tags: rows.map((row) => ({ ...toTag(row), links: links.get(row.id) ?? [] })),
+        tags: rows.map((row) => ({
+            ...toTag(row),
+            links: links.get(row.id) ?? [],
+            describes: describes.get(row.id),
+        })),
         total,
     };
 };
@@ -1132,6 +1169,9 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         clips: query.clips,
         size: query.size,
         rating: query.rating,
+        keywords: query.keywords,
+        keywordMatch: query.keywordMatch,
+        notKeywords: query.notKeywords,
         limit: TAG_BROWSE_PAGE_SIZE,
         offset: query.page * TAG_BROWSE_PAGE_SIZE,
     });
@@ -1153,6 +1193,13 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         "tagLinks",
         rows.map((row) => row.id)
     );
+    const describes =
+        query.kind === "tag"
+            ? yield* read(
+                  "describedCounts",
+                  rows.map((row) => row.id)
+              )
+            : null;
 
     return {
         rows: rows.map((row) => ({
@@ -1163,6 +1210,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
                 aliases: row.aliases,
                 links: links.get(row.id) ?? [],
                 picture: pictures.get(row.id) ?? null,
+                describes: describes?.get(row.id),
             },
             favorite: row.favorite === 1,
             videoCount: row.videoCount,
@@ -1206,6 +1254,9 @@ function* mapTagsReads(query: TagMapQuery, auth: AuthContext): ReadPlan<TagMapRe
             clips: query.clips,
             size: query.size,
             rating: query.rating,
+            keywords: query.keywords,
+            keywordMatch: query.keywordMatch,
+            notKeywords: query.notKeywords,
             limit: TAG_MAP_LIMIT,
         }
     );
@@ -1336,6 +1387,10 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     const picture = (yield* picturesReads([tagId], auth)).get(tagId) ?? null;
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
     const ratings = yield* ratingsReads(tagId, auth);
+    const keywords = isDescribedKind(row.kind)
+        ? (yield* read("keywordsCarriedBy", [tagId], auth.userId)).map(toCarried)
+        : [];
+    const describes = row.kind === "tag" ? yield* describesReads(tagId, auth) : [];
     const taken = new Set<string>();
 
     /** A shelf of what no earlier shelf took, or null for one with nothing left on it. */
@@ -1404,6 +1459,8 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         ...counts,
         hero,
         ratings,
+        keywords,
+        describes,
         // The newest of what it shows heads Recently added, which no shelf precedes.
         latestAddedAt: recent?.items[0]?.addedAt ?? null,
         shelves: [
@@ -1414,6 +1471,40 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
             ...(photos.length > 0 ? [{ id: "photos" as const, items: photos }] : []),
         ],
     };
+}
+
+const toCarried = (row: tagKeywordRepo.CarriedKeywordRow): CarriedKeyword => ({
+    tagId: row.tagId,
+    name: row.name,
+    private: row.private === 1,
+    count: row.count,
+});
+
+/** The performers and sources a keyword is on, a page's worth of each with their pictures. */
+function* describesReads(keywordId: string, auth: AuthContext): ReadPlan<DescribedTags[]> {
+    const rows = yield* read("tagsDescribedBy", keywordId, DESCRIBED_TAGS_SHOWN);
+    const pictures = yield* picturesReads(
+        rows.map((row) => row.id),
+        auth
+    );
+
+    return describedKinds.flatMap((kind) => {
+        const mine = rows.filter((row) => row.kind === kind);
+
+        return mine.length === 0
+            ? []
+            : [
+                  {
+                      kind,
+                      total: mine[0]!.total,
+                      tags: mine.map((row) => ({
+                          tagId: row.id,
+                          name: row.name,
+                          picture: pictures.get(row.id) ?? null,
+                      })),
+                  },
+              ];
+    });
 }
 
 /** A histogram's columns, how many they hold and their mean, from one row of counts. */

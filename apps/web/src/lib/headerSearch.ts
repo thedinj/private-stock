@@ -50,13 +50,15 @@ const hrefOf = (view: LibraryView): string => {
  * Where Enter goes, or null when it has nowhere to go.
  *
  * In the library the words replace the ones the view had, and its tab, filters and order stay;
- * no words end the search. From elsewhere it is a new question of a clean library, best match
+ * no words end the search. A new search looks everywhere again: narrowing where was about the
+ * last words (§5c "Found through a performer"). From elsewhere it is a new question of a clean library, best match
  * first: newest first put a word glimpsed in a picture above the item with that name.
  */
 export const searchHref = (view: LibraryView | null, typed: string): string | null => {
     const search = cleaned(typed);
 
-    if (view !== null) return hrefOf(leaveViewIfEmpty({ ...view, search, page: 0 }));
+    if (view !== null)
+        return hrefOf(leaveViewIfEmpty({ ...view, search, searchIn: null, page: 0 }));
     if (search === "") return null;
 
     return hrefOf({ ...DEFAULT_VIEW, mode: "grid", sort: "relevance", search });

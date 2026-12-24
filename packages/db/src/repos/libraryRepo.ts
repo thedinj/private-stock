@@ -1,14 +1,22 @@
-import type {
-    FilterGroup,
-    FilterMeasure,
-    FilterRule,
-    LibraryQuery,
-    MediaSort,
+import {
+    searchTerms,
+    type FilterGroup,
+    type FilterMeasure,
+    type FilterRule,
+    type LibraryQuery,
+    type MediaSort,
 } from "@private-stock/core";
 
 import { db } from "../db.js";
+import { keywordsAmong } from "./tagKeywordRepo.js";
 import { notHiddenSql } from "./hiddenSql.js";
-import { anyTagSql } from "./tagSql.js";
+import {
+    anyTagSql,
+    describedItemsSql,
+    describedTagsSql,
+    itemsCarryingSql,
+    tagsKeywordedSql,
+} from "./tagSql.js";
 
 /**
  * Your clips and captures, filtered by the library's own query (§14e "What a kind is").
@@ -58,12 +66,21 @@ interface KindSql {
     tagCount: (kindParam: string) => string;
     /** Any of the viewer's favourite tags of a facet. */
     favTags: (kindParam: string) => string;
+    /** Carries a performer or source that carries keywords (§6): a clip's own, a still's video's. */
+    described: (
+        /** Performers or sources, or null for either. */
+        kindParam: string | null,
+        idsParam: string,
+        allCountParam: string | null
+    ) => string;
     rating: string | null;
     favorite: string | null;
     runMs: string | null;
     added: string;
     name: string;
     search: (param: string) => string;
+    /** Carries one of a list of performers or sources (§5c "Found through a performer"). */
+    carrying: (tags: string) => string;
     /** The picture's own sides, for orientation; the video's for a clip. */
     width: string;
     height: string;
@@ -120,11 +137,18 @@ const CLIP: KindSql = {
             JOIN "Tag" ct ON ct."id" = cct."tagId" AND ct."kind" = :${kindParam}
            WHERE cct."clipId" = c."id")`,
     favTags: (kindParam) => favoriteOn(`"ClipTag" fct`, "fct", kindParam, `fct."clipId" = c."id"`),
+    described: (kindParam, idsParam, allCountParam) =>
+        `c."id" IN (SELECT dct."clipId" FROM ${describedTagsSql(idsParam, allCountParam, ":userId")} d
+                      ${kindParam === null ? "" : `CROSS JOIN "Tag" dt ON dt."id" = d."tagId" AND dt."kind" = ${kindParam}`}
+                      CROSS JOIN "ClipTag" dct ON dct."tagId" = d."tagId")`,
     rating: `c."rating"`,
     favorite: `c."favorite"`,
     runMs: RUN_MS,
     added: `c."createdAt"`,
     name: `COALESCE(c."label", m."title")`,
+    carrying: (tags) =>
+        `c."id" IN (SELECT cct."clipId" FROM ${tags} k
+                      CROSS JOIN "ClipTag" cct ON cct."tagId" = k."tagId")`,
     // By the video's title too, as a still is: an unnamed clip shows that title and nothing else.
     search: (param) =>
         `(c."label" LIKE :${param} ESCAPE '\\' OR m."title" LIKE :${param} ESCAPE '\\')`,
@@ -150,11 +174,14 @@ const CAPTURE: KindSql = {
             kindParam,
             `fmt."mediaId" = a."mediaId" AND (fmt."userId" IS NULL OR fmt."userId" = :userId)`
         ),
+    described: (kindParam, idsParam, allCountParam) =>
+        `a."mediaId" IN ${describedItemsSql(kindParam, idsParam, allCountParam)}`,
     rating: null,
     favorite: null,
     runMs: null,
     added: `a."generatedAt"`,
     name: `COALESCE(a."label", m."title")`,
+    carrying: (tags) => `a."mediaId" IN ${itemsCarryingSql(tags)}`,
     search: (param) =>
         `(a."label" LIKE :${param} ESCAPE '\\' OR m."title" LIKE :${param} ESCAPE '\\')`,
     width: `a."width"`,
@@ -195,7 +222,37 @@ class Builder {
     readonly params: Record<string, unknown> = {};
     private next = 0;
 
-    constructor(readonly kind: KindSql) {}
+    constructor(
+        readonly kind: KindSql,
+        private readonly keywordsOn?: LibraryQuery["keywordsOn"]
+    ) {}
+
+    /**
+     * Keywords found where the query looks for them, as an item's are (`keywordsFoundSql`): any of
+     * them or all, and all on performers and sources alone is all on one. `orVideo` names those a
+     * clip may take from its video, whose performers then count as well.
+     */
+    keywords(ids: string[], match: "any" | "all", orVideo: ReadonlySet<string>): string {
+        const anywhere = this.keywordsOn === "anywhere";
+
+        if (match === "all" && anywhere) {
+            return ids.map((id) => this.keywords([id], "any", orVideo)).join(" AND ");
+        }
+
+        const idsParam = `:${this.bind(JSON.stringify(ids))}`;
+        const count = match === "all" ? `:${this.bind(new Set(ids).size)}` : null;
+        const found = [this.kind.described(null, idsParam, count)];
+
+        if (this.kind.type === "clip" && ids.some((id) => orVideo.has(id))) {
+            found.push(`${this.kind.mediaId} IN ${describedItemsSql(null, idsParam, count)}`);
+        }
+
+        if (anywhere) {
+            found.push(...ids.map((id) => this.kind.tagPick(`:${this.bind(id)}`, orVideo.has(id))));
+        }
+
+        return `(${found.join(" OR ")})`;
+    }
 
     bind(value: unknown): string {
         const name = `p${this.next++}`;
@@ -263,6 +320,14 @@ class Builder {
                     ? `${count} >= ${min}`
                     : `${count} BETWEEN ${min} AND :${this.bind(rule.max)}`;
             }
+            case "described": {
+                const ids = [...new Set(rule.ids)];
+                const kindParam = `:${this.bind(rule.kind)}`;
+                const idsParam = `:${this.bind(JSON.stringify(ids))}`;
+                const countParam = rule.match === "all" ? `:${this.bind(ids.length)}` : null;
+
+                return this.kind.described(kindParam, idsParam, countParam);
+            }
             case "favorite":
                 return this.kind.favorite === null ? NEVER : `${this.kind.favorite} = 1`;
             case "unrated":
@@ -288,7 +353,12 @@ class Builder {
     }
 
     group(group: FilterGroup): string {
-        const conditions = group.rules.map((rule) => `(${this.rule(rule)})`);
+        const widened = group.facet === "tag" && this.keywordsOn !== undefined;
+        const conditions = group.rules.map((rule) =>
+            widened && rule.t === "tag"
+                ? this.keywords([rule.id], "any", new Set())
+                : `(${this.rule(rule)})`
+        );
 
         if (group.match === "all") return `(${conditions.join(" AND ")})`;
         if (group.match === "any") return `(${conditions.join(" OR ")})`;
@@ -298,6 +368,29 @@ class Builder {
 }
 
 const likeTerm = (text: string): string => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+
+/**
+ * What was searched, in the clip's or the still's own name, or word by word among the keywords of
+ * the performers and sources it carries (§5c "Found through a performer"), as an item's is.
+ */
+const searchSql = (
+    kind: KindSql,
+    search: string,
+    searchIn: LibraryQuery["searchIn"],
+    b: Builder
+): string => {
+    const words =
+        searchIn === "items"
+            ? []
+            : searchTerms(search).included.map(({ patterns }) =>
+                  kind.carrying(tagsKeywordedSql(b.bind(patterns.words), b.bind(patterns.squashed)))
+              );
+    const through = words.length > 0 ? `(${words.join(" AND ")})` : "1 = 0";
+
+    if (searchIn === "keywords") return through;
+
+    return `(${kind.search(b.bind(likeTerm(search)))} OR ${through})`;
+};
 
 /** The WHERE for one kind, or null when the query asks something it cannot answer at all. */
 const whereFor = (kind: KindSql, query: LibraryQuery, scope: Scope): Builder | null => {
@@ -320,7 +413,7 @@ const whereFor = (kind: KindSql, query: LibraryQuery, scope: Scope): Builder | n
         return null;
     }
 
-    const b = new Builder(kind);
+    const b = new Builder(kind, query.keywordsOn);
     const { clauses } = b;
 
     b.params.userId = scope.userId;
@@ -339,15 +432,25 @@ const whereFor = (kind: KindSql, query: LibraryQuery, scope: Scope): Builder | n
     }
 
     if (query.rootId) clauses.push(`m."listRootId" = :${b.bind(query.rootId)}`);
-    if (query.search) clauses.push(kind.search(b.bind(likeTerm(query.search))));
+    if (query.search) clauses.push(searchSql(kind, query.search, query.searchIn, b));
 
     const orVideo = new Set(query.orVideo ?? []);
 
-    for (const id of query.tags ?? []) {
+    const keywords = query.keywordsOn
+        ? keywordsAmong([...(query.tags ?? []), ...(query.notTags ?? [])])
+        : new Set<string>();
+    const found = (query.tags ?? []).filter((id) => keywords.has(id));
+    const notFound = (query.notTags ?? []).filter((id) => keywords.has(id));
+
+    if (found.length > 0) clauses.push(b.keywords(found, "all", orVideo));
+
+    for (const id of notFound) clauses.push(`NOT ${b.keywords([id], "any", orVideo)}`);
+
+    for (const id of (query.tags ?? []).filter((tag) => !keywords.has(tag))) {
         clauses.push(kind.tagPick(`:${b.bind(id)}`, orVideo.has(id)));
     }
 
-    for (const id of query.notTags ?? []) {
+    for (const id of (query.notTags ?? []).filter((tag) => !keywords.has(tag))) {
         clauses.push(`NOT ${kind.tagPick(`:${b.bind(id)}`, orVideo.has(id))}`);
     }
 

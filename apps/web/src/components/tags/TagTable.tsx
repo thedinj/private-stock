@@ -1,15 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Box, Table, Text, UnstyledButton } from "@mantine/core";
+import { Box, Checkbox, Table, Text, UnstyledButton } from "@mantine/core";
 
 import {
+    isDescribedKind,
     pictureSharpness,
     tagBrowseNaturalDirection,
     type SortDirection,
     type TagBrowseRow,
     type TagBrowseSort,
     type TagScope,
+    TAG_KEYWORD_SELECTION_LIMIT,
 } from "@private-stock/core";
 
 import { useTagFavorite } from "@/lib/api/tags";
@@ -18,6 +21,7 @@ import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
 import { averageText } from "./tagFigures";
+import { TagSelectionBar } from "./TagSelectionBar";
 import classes from "./TagTable.module.scss";
 import { tagDay } from "./TagSortFact";
 
@@ -28,6 +32,10 @@ import { tagDay } from "./TagSortFact";
  * A column's heading is a second handle on the page's one order: pressing it sets the order the
  * menu shows, and pressing it again reverses it. Columns with no order of their own -- the
  * picture, the heart -- have plain headings.
+ *
+ * Performers and sources can be ticked, to put keywords on several at once (§6 "Keywords on
+ * performers and sources"). A tick lasts while its row is listed: taking "acquire more" off
+ * everybody in the list filtered by it leaves nobody ticked out of sight.
  *
  * The picture's sharpness has a column only while the Sharpness filter is on: that is when the
  * question is being asked, and the rest of the time it is noise in a column of figures.
@@ -139,7 +147,10 @@ const TableRow: React.FC<{
     curator: boolean;
     seed: number;
     onDone: (message: string) => void;
-}> = ({ row, sort, showSharpness, scope, curator, seed, onDone }) => {
+    /** Whether it is ticked, where this facet's tags can be. */
+    ticked: boolean | null;
+    onTick: () => void;
+}> = ({ row, sort, showSharpness, scope, curator, seed, onDone, ticked, onTick }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
     const { favorite, toggle, burstKey } = useTagFavorite(tag.id, row.favorite);
@@ -147,7 +158,17 @@ const TableRow: React.FC<{
     const lit = (own: TagBrowseSort) => (sort === own ? true : undefined);
 
     return (
-        <Table.Tr>
+        <Table.Tr data-ticked={ticked || undefined}>
+            {ticked !== null && (
+                <Table.Td className={classes.tickCell}>
+                    <Checkbox
+                        checked={ticked}
+                        onChange={onTick}
+                        aria-label={`Select ${tag.name}`}
+                        classNames={{ root: classes.tick, body: classes.tickBody }}
+                    />
+                </Table.Td>
+            )}
             <Table.Td className={classes.thumbCell}>
                 <Link
                     href={profileHref}
@@ -242,47 +263,88 @@ export const TagTable: React.FC<TagTableProps> = ({
     curator,
     seed,
     onDone,
-}) => (
-    // Sideways on a phone rather than squeezed: a ledger's columns are the point of it.
-    <Box className={classes.scroller}>
-        <Table className={classes.table} verticalSpacing={6} horizontalSpacing="sm">
-            <Table.Thead>
-                <Table.Tr>
-                    <Table.Th className={classes.heading}>
-                        <span className={classes.hidden}>Picture</span>
-                    </Table.Th>
-                    {COLUMNS.map((column) => (
-                        <Heading
-                            key={column.label}
-                            column={column}
-                            sort={sort}
-                            direction={direction}
-                            onSort={onSort}
-                        />
-                    ))}
-                    {showSharpness && <Table.Th className={classes.heading}>Picture</Table.Th>}
-                    <Table.Th className={classes.heading}>
-                        <span className={classes.hidden}>Favourite</span>
-                    </Table.Th>
-                    <Table.Th className={classes.heading}>
-                        <span className={classes.hidden}>Actions</span>
-                    </Table.Th>
-                </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-                {rows.map((row) => (
-                    <TableRow
-                        key={row.tag.id}
-                        row={row}
-                        sort={sort}
-                        showSharpness={showSharpness}
-                        scope={scope}
-                        curator={curator}
-                        seed={seed}
-                        onDone={onDone}
-                    />
-                ))}
-            </Table.Tbody>
-        </Table>
-    </Box>
-);
+}) => {
+    const kind = rows[0]?.tag.kind ?? "";
+    const tickable = isDescribedKind(kind);
+    const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+    const listed = rows.map((row) => row.tag.id);
+    const ticked = listed.filter((id) => picked.has(id));
+    // One change covers so many; "all" ticks that many from the top.
+    const most = listed.slice(0, TAG_KEYWORD_SELECTION_LIMIT);
+
+    const toggle = (id: string) => {
+        const next = new Set(ticked);
+
+        if (!next.delete(id) && next.size < TAG_KEYWORD_SELECTION_LIMIT) next.add(id);
+        setPicked(next);
+    };
+
+    return (
+        <>
+            {/* Sideways on a phone rather than squeezed: a ledger's columns are the point of it. */}
+            <Box className={classes.scroller}>
+                <Table className={classes.table} verticalSpacing={6} horizontalSpacing="sm">
+                    <Table.Thead>
+                        <Table.Tr>
+                            {tickable && (
+                                <Table.Th className={classes.tickCell}>
+                                    <Checkbox
+                                        checked={ticked.length >= most.length}
+                                        indeterminate={
+                                            ticked.length > 0 && ticked.length < most.length
+                                        }
+                                        onChange={() =>
+                                            setPicked(new Set(ticked.length > 0 ? [] : most))
+                                        }
+                                        aria-label="Select every row listed"
+                                        classNames={{ root: classes.tick, body: classes.tickBody }}
+                                    />
+                                </Table.Th>
+                            )}
+                            <Table.Th className={classes.heading}>
+                                <span className={classes.hidden}>Picture</span>
+                            </Table.Th>
+                            {COLUMNS.map((column) => (
+                                <Heading
+                                    key={column.label}
+                                    column={column}
+                                    sort={sort}
+                                    direction={direction}
+                                    onSort={onSort}
+                                />
+                            ))}
+                            {showSharpness && (
+                                <Table.Th className={classes.heading}>Picture</Table.Th>
+                            )}
+                            <Table.Th className={classes.heading}>
+                                <span className={classes.hidden}>Favourite</span>
+                            </Table.Th>
+                            <Table.Th className={classes.heading}>
+                                <span className={classes.hidden}>Actions</span>
+                            </Table.Th>
+                        </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                        {rows.map((row) => (
+                            <TableRow
+                                key={row.tag.id}
+                                row={row}
+                                sort={sort}
+                                showSharpness={showSharpness}
+                                scope={scope}
+                                curator={curator}
+                                seed={seed}
+                                onDone={onDone}
+                                ticked={tickable ? picked.has(row.tag.id) : null}
+                                onTick={() => toggle(row.tag.id)}
+                            />
+                        ))}
+                    </Table.Tbody>
+                </Table>
+            </Box>
+            {tickable && ticked.length > 0 && (
+                <TagSelectionBar kind={kind} tagIds={ticked} onClear={() => setPicked(new Set())} />
+            )}
+        </>
+    );
+};

@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { Group, Text } from "@mantine/core";
 
+import { describedKinds, type Tag } from "@private-stock/core";
+
+import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+
 import classes from "./KindCounts.module.scss";
 
 /**
@@ -18,6 +22,8 @@ interface KindCountsProps {
     imageCount: number;
     /** Your clips carrying it (§14e): a way into the Clips tab, after the items. */
     clipCount?: number;
+    /** For a keyword, the performers and sources it is on (§6): a way to that list. */
+    describes?: Tag["describes"];
     size?: "sm" | "lg";
 }
 
@@ -29,6 +35,7 @@ export const KindCounts: React.FC<KindCountsProps> = ({
     videoCount,
     imageCount,
     clipCount = 0,
+    describes,
     size = "sm",
 }) => {
     const href = (kind: "video" | "image" | "clip") =>
@@ -49,6 +56,23 @@ export const KindCounts: React.FC<KindCountsProps> = ({
             <Link key="clip" href={href("clip")} className={classes.count} data-size={size}>
                 {plural(clipCount, "clip", "clips")}
             </Link>
+        ),
+        ...describedKinds.map(
+            (kind) =>
+                (describes?.[kind] ?? 0) > 0 && (
+                    <Link
+                        key={kind}
+                        href={`/tags/${kind}s?keywords=${encodeURIComponent(tagId)}`}
+                        className={classes.count}
+                        data-size={size}
+                    >
+                        {plural(
+                            describes?.[kind] ?? 0,
+                            facetLabel(kind).toLowerCase(),
+                            facetLabelPlural(kind).toLowerCase()
+                        )}
+                    </Link>
+                )
         ),
     ].filter(Boolean);
 

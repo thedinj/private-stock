@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import { Alert, Anchor, Box, Button, Center, Group, Loader, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
-import { tagProfileKind } from "@private-stock/core";
+import { isDescribedKind, tagProfileKind } from "@private-stock/core";
 
 import { FavoriteToggle } from "@/components/FavoriteToggle";
 import { KeyTip } from "@/components/KeyTip";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PlayMenu } from "@/components/PlayMenu";
-import { GlobeGlyph, ListGlyph, PencilGlyph } from "@/components/media/Glyph";
+import { GlobeGlyph, ListGlyph, PencilGlyph, PlusGlyph } from "@/components/media/Glyph";
 import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useTagFavorite, useTagProfile } from "@/lib/api/tags";
@@ -24,8 +24,10 @@ import { isTypingTarget } from "@/lib/typingTarget";
 import { useTagSeed } from "@/lib/useTagSeed";
 
 import { CompanionsSection } from "./CompanionsSection";
+import { DescribedTagsSection } from "./DescribedTagsSection";
 import { TagClipsShelf } from "./TagClipsShelf";
 import { TagEditPanel } from "./TagEditPanel";
+import { TagKeywordEditor } from "./TagKeywordEditor";
 import { TagLedger } from "./TagLedger";
 import { TagPictureInset } from "./TagPictureInset";
 import { TagPicturePicker } from "./TagPicturePicker";
@@ -70,6 +72,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const [editing, setEditing] = useState(false);
     const [choosingPicture, setChoosingPicture] = useState(false);
     const [searching, setSearching] = useState(false);
+    const [addingKeywords, setAddingKeywords] = useState(false);
     const hasEngines = useWebSearchAvailable(data?.tag.kind);
     const hasLinks = (data?.tag.links?.length ?? 0) > 0;
     /** An administrator keeps the way in when there are no engines: it leads to adding one. */
@@ -167,6 +170,12 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
         ? new Set(shelves.flatMap((shelf) => shelf.items.map((item) => item.id)))
         : null;
     const back = browseHref[tag.kind] ?? manageHref;
+    const onKind = (of: "performer" | "source"): number =>
+        data.describes.find((each) => each.kind === of)?.total ?? 0;
+    const describes =
+        data.describes.length > 0
+            ? { performer: onKind("performer"), source: onKind("source") }
+            : undefined;
     /**
      * Their confirmed faces are offered as pictures to an administrator, for a library performer:
      * faces are confirmed for the library, and only administrators confirm them (§5f).
@@ -319,6 +328,31 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 <TagLedger profile={data} />
             </Box>
 
+            {/* What they are, and your notes to yourself about them (§6 "Keywords on performers
+                and sources"): the names, and the boxes to add with once asked for. */}
+            {isDescribedKind(tag.kind) && (
+                <Stack gap="xs" mt="md" align="flex-start">
+                    <Box w="100%">
+                        <TagKeywordEditor
+                            kind={tag.kind}
+                            tagIds={[tag.id]}
+                            keywords={data.keywords}
+                            adding={addingKeywords}
+                        />
+                    </Box>
+                    <Button
+                        variant="subtle"
+                        color="brass"
+                        size={touch ? "md" : "xs"}
+                        px="xs"
+                        leftSection={addingKeywords ? undefined : <PlusGlyph size={14} />}
+                        onClick={() => setAddingKeywords((open) => !open)}
+                    >
+                        {addingKeywords ? "Done" : "Add keywords"}
+                    </Button>
+                </Stack>
+            )}
+
             {touch && searching && (
                 <WebSearchSheet subject={tag} onClose={() => setSearching(false)} />
             )}
@@ -337,7 +371,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
             <TagEditPanel
                 opened={editing}
                 onClose={() => setEditing(false)}
-                tag={{ ...tag, mediaCount: total }}
+                tag={{ ...tag, mediaCount: total, describes }}
                 scope={scope}
                 curator={tag.private || hasScope("admin")}
                 standIn={standIn}
@@ -368,6 +402,16 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 {/* Your own clips, after the items and in a lane of their own (§14e). */}
                 {data.clipCount > 0 && <TagClipsShelf tagId={tag.id} />}
 
+                {/* Who a keyword is on, apart from the items it is on (§6). */}
+                {data.describes.map((described) => (
+                    <DescribedTagsSection
+                        key={described.kind}
+                        keywordId={tag.id}
+                        described={described}
+                        seed={seed}
+                    />
+                ))}
+
                 {/* Last, and asked for only once it is nearly in view: the tag's own items
                     are what the page is for, and the page no longer waits on this (§20). */}
                 {total > 0 && (
@@ -379,7 +423,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                     />
                 )}
 
-                {total === 0 && data.clipCount === 0 && (
+                {total === 0 && data.clipCount === 0 && data.describes.length === 0 && (
                     <Text size="sm" c="dimmed">
                         Nothing you can see carries this tag right now.
                     </Text>

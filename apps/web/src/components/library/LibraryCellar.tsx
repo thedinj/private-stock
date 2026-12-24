@@ -496,9 +496,8 @@ export const LibraryCellar: React.FC = () => {
 
     // The chips' own words, for the Filters button's count and for an empty grid to name.
     const lookSource = useLookSource(view.like);
-    const asked = activeFilters(view, useFilterNames(view), lookSource.item?.title).map(
-        (filter) => filter.label
-    );
+    const inForce = activeFilters(view, useFilterNames(view), lookSource.item?.title);
+    const asked = inForce.map((filter) => filter.label);
 
     /**
      * The last page turn, so that a page number typed past the end has a way back. Turning from a
@@ -765,7 +764,8 @@ export const LibraryCellar: React.FC = () => {
     const filtersButton = (
         <FiltersButton
             ref={filterButtonRef}
-            count={asked.length}
+            // Where the keywords are looked for is part of asking for them, not one more filter.
+            count={inForce.filter((filter) => filter.id !== "keywordsOn").length}
             opened={filtersOpen}
             onClick={filters.toggle}
             height={touchHeight}

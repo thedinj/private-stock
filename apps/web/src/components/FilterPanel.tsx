@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Badge, Button, Group, Rating, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
+import { useMemo, useState } from "react";
+import { Button, Group, Rating, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 
 import {
     BITRATE_BANDS,
@@ -36,6 +36,7 @@ import {
     isDateSet,
     reviewFilterState,
     withDateRange,
+    keywordReach,
     withMeasure,
     withReviewFilter,
     type FileFilterRow,
@@ -44,7 +45,13 @@ import {
     type OrientationFilter,
 } from "@/lib/libraryQuery";
 import { roomRuns } from "@/lib/activeDomain";
-import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { carrierWords, facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import {
+    CARRIED_CHIPS,
+    keywordChips,
+    keywordsOnCarriers,
+    type KeywordChip,
+} from "@/lib/keywordChips";
 import { markChipState, nextMark } from "@/lib/markChip";
 import {
     advancedGroups,
@@ -63,7 +70,6 @@ import {
     type FacetMode,
 } from "@/lib/tagLogic";
 import { NobodyGlyph, SomebodyGlyph } from "@/components/media/Glyph";
-import { SectionLabel } from "@/components/media/SectionLabel";
 import { LookSection } from "@/components/library/LookSection";
 import { FacetFind } from "@/components/library/FacetFind";
 import { ScopeLabel } from "@/components/tags/ScopeLabel";
@@ -72,7 +78,9 @@ import { FilterRow } from "@/components/library/FilterRow";
 import { RangeFilter } from "@/components/library/RangeFilter";
 import { TagCountFilter } from "@/components/library/TagCountFilter";
 import { DateFilter } from "@/components/library/DateFilter";
+import { SectionHeading } from "@/components/library/SectionHeading";
 import { TriChip } from "@/components/library/TriChip";
+import { useKeywordsInUse } from "@/lib/api/tagKeywords";
 import { AdvancedFilterModal } from "@/components/library/AdvancedFilterModal";
 
 import classes from "./FilterPanel.module.scss";
@@ -123,26 +131,6 @@ interface FilterPanelProps {
      */
     clearAll?: boolean;
 }
-
-/**
- * A section's name, and how many of its filters are on.
- *
- * The count is what a collapsed-by-default panel owes the reader. Every measurement row says
- * its own value, but they are eight rows in a scrolling column -- the badge answers "is
- * anything on down there" without a scroll, which is the question the panel got worse at the
- * moment it grew (§14e).
- */
-export const SectionHeading: React.FC<{ label: string; count: number }> = ({ label, count }) => (
-    <Group gap={6} align="center">
-        {/* The house label for a group inside a panel, as the viewer's strips use (§14). */}
-        <SectionLabel>{label}</SectionLabel>
-        {count > 0 && (
-            <Badge size="xs" circle variant="light" color="brass">
-                {count}
-            </Badge>
-        )}
-    </Group>
-);
 
 /**
  * A heading and what it heads, close together; the panel's own gap is what parts one section
@@ -247,14 +235,14 @@ const LEAD_NONE = "none";
 const leadPick = (
     view: LibraryView,
     kind: string,
-    boxes: { facet?: { values: { tagId: string }[] } }[]
+    boxes: { chips: { tagId: string }[] }[]
 ): string | null => {
     if (facetMode(view, kind) !== "any") return null;
     if (favoritesState(view, kind) === "with") return LEAD_FAVORITES;
     if (noneState(view, kind) === "with") return LEAD_NONE;
 
-    for (const { facet } of boxes) {
-        const first = facet?.values.find(({ tagId }) => chipState(view, tagId) === "with");
+    for (const { chips } of boxes) {
+        const first = chips.find(({ tagId }) => chipState(view, tagId) === "with");
 
         if (first) return first.tagId;
     }
@@ -322,6 +310,14 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
 
     const facets = data?.facets ?? [];
 
+    /** The keywords on performers and sources, which the Keywords section offers too (§14e). */
+    const onPerformers = useKeywordsInUse("performer").data?.keywords;
+    const onSources = useKeywordsInUse("source").data?.keywords;
+    const carried = useMemo(
+        () => keywordsOnCarriers({ performer: onPerformers ?? [], source: onSources ?? [] }),
+        [onPerformers, onSources]
+    );
+
     /**
      * Which facet a tag id belongs to, from what the panel has just been sent.
      *
@@ -331,7 +327,13 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
      */
     const kindOf = (tagId: string): string | undefined =>
         tagNames?.referencedTags[tagId]?.kind ??
-        facets.find((facet) => facet.values.some((value) => value.tagId === tagId))?.kind;
+        facets.find((facet) => facet.values.some((value) => value.tagId === tagId))?.kind ??
+        (carried.some((keyword) => keyword.tagId === tagId) ? "tag" : undefined);
+
+    /** Whether the Keywords section has a pick, with or without, and so where it looks. */
+    const keywordPicked =
+        withPicks(view, "tag", kindOf) > 0 || view.notTags.some((tagId) => kindOf(tagId) === "tag");
+    const reach = keywordReach(view, keywordPicked);
 
     const [advancedOpen, setAdvancedOpen] = useState(false);
     const { data: stats } = useLibraryStats();
@@ -381,16 +383,39 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                 facet: facets.find((facet) => facet.kind === kind && facet.scope === scope),
             }));
             const picks = withPicks(view, kind, kindOf);
-            const boxes = allBoxes.filter(({ facet }) => (facet?.values.length ?? 0) > 0);
+            const also = kind === "tag" && reach !== "items" ? carried : [];
+            const boxes = allBoxes
+                .map(({ scope, facet }) => ({
+                    scope,
+                    chips: ((): KeywordChip[] =>
+                        kind === "tag"
+                            ? keywordChips(
+                                  facet?.values ?? [],
+                                  also.filter((each) => each.private === (scope === "private")),
+                                  reach,
+                                  (tagId) => chipState(view, tagId) !== "off"
+                              )
+                            : (facet?.values ?? []))(),
+                }))
+                .filter(({ chips }) => chips.length > 0);
+            const listed = new Set(
+                allBoxes.flatMap(({ facet }) => facet?.values.map((value) => value.tagId) ?? [])
+            );
+            const unlisted = also.filter(({ tagId }) => !listed.has(tagId)).length;
 
             return {
                 kind,
                 boxes,
                 picks,
                 // Offered once the chips cannot show every value: then a name is a search away.
-                findAmong: allBoxes.some(({ facet }) => facet?.truncated)
-                    ? allBoxes.reduce((sum, { facet }) => sum + (facet?.total ?? 0), 0)
-                    : null,
+                findAmong:
+                    allBoxes.some(({ facet }) => facet?.truncated) || unlisted > CARRIED_CHIPS
+                        ? kind === "tag" && reach === "carriers"
+                            ? also.length
+                            : allBoxes.reduce((sum, { facet }) => sum + (facet?.total ?? 0), 0) +
+                              unlisted
+                        : null,
+                also,
                 lead: leadPick(view, kind, boxes),
                 // The ♥ chip lives on whichever box the server attached it to: one per facet.
                 favorites: allBoxes.find((box) => box.facet?.favorites)?.facet?.favorites ?? null,
@@ -418,7 +443,9 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
      * pick, so the facet offers it first next time (§14e "Which chips a facet shows").
      */
     const cycleTag = (tagId: string, kind: string) => {
-        const next = cycleChip(view, tagId, kind);
+        const moved = cycleChip(view, tagId, kind);
+        // The section's first keyword says where it looks; picks from before keep what they meant.
+        const next = kind === "tag" && !keywordPicked ? { ...moved, keywordsOn: reach } : moved;
 
         if (chipState(next, tagId) !== "off") recordPick(tagId);
         onChange(next);
@@ -859,6 +886,37 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                         {...rowProps(`count:${section.kind}`)}
                     />
 
+                    {/* Look on (§14e): the items, whoever they are of or from, or either.
+                        Only once a keyword is on a performer or a source, when it can differ. */}
+                    {section.kind === "tag" && (carried.length > 0 || view.keywordsOn) && (
+                        <Group gap={6} align="center" wrap="nowrap">
+                            <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                Look on
+                            </Text>
+                            <SegmentedControl
+                                size="xs"
+                                color="brass"
+                                value={reach}
+                                onChange={(value) =>
+                                    onChange({
+                                        ...view,
+                                        keywordsOn: value as typeof reach,
+                                        page: 0,
+                                    })
+                                }
+                                data={[
+                                    { value: "anywhere", label: "Anywhere" },
+                                    { value: "items", label: "Item" },
+                                    {
+                                        value: "carriers",
+                                        label: `${facetLabel("performer")} or ${facetLabel("source").toLowerCase()}`,
+                                    },
+                                ]}
+                                aria-label="Where the keywords are looked for"
+                            />
+                        </Group>
+                    )}
+
                     {/* Past what the chips can show, a name is found by typing it (§14e
                         "Which chips a facet shows"): every value of the facet, both systems. */}
                     {section.findAmong !== null && (
@@ -869,10 +927,12 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                             filterParams={facetParams(view)}
                             view={view}
                             onPick={(tagId) => pickFound(tagId, section.kind)}
+                            also={section.also}
+                            onlyAlso={section.kind === "tag" && reach === "carriers"}
                         />
                     )}
 
-                    {section.boxes.map(({ scope, facet }) => (
+                    {section.boxes.map(({ scope, chips }) => (
                         <Stack key={scope} gap={4}>
                             {/* The item page's line, where it has anything to say: Shared
                                 or Private on Keywords, the only facet that can be either
@@ -884,11 +944,12 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                             )}
 
                             <Group gap={6}>
-                                {facet?.values.map((value) => (
+                                {chips.map((value) => (
                                     <TriChip
                                         key={value.tagId}
                                         name={value.name}
                                         count={value.uses}
+                                        note={value.note}
                                         state={chipState(view, value.tagId)}
                                         onCycle={() => cycleTag(value.tagId, section.kind)}
                                         or={isAlternative(section.lead, value.tagId)}
@@ -906,7 +967,10 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                     {section.picks >= 2 && (
                         <Group gap={6} align="center" wrap="nowrap">
                             <Text size="xs" c="dimmed">
-                                Items with
+                                {/* All, there, is all on the same one (§6). */}
+                                {section.kind === "tag" && reach === "carriers"
+                                    ? `One ${carrierWords()} with`
+                                    : "Items with"}
                             </Text>
                             <SegmentedControl
                                 size="xs"

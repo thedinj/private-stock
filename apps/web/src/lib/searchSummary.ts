@@ -18,6 +18,8 @@ import {
     notSeenForLabel,
     type LibraryView,
 } from "./libraryQuery";
+import { carrierWords } from "./facetLabels";
+import { searchInWords } from "./searchScope";
 import { DIRECTION_LABELS, SORT_LABELS } from "./sortWords";
 
 /**
@@ -62,8 +64,9 @@ const searchTerms = (view: LibraryView, names: SummaryNames): string[] => {
 
     if (view.lookText) terms.push(`≈ “${view.lookText}”`);
     if (view.like) terms.push("More like this");
-    if (view.search) terms.push(`“${view.search}”`);
+    if (view.search) terms.push(`“${view.search}”${searchInWords(view.searchIn)}`);
     terms.push(...view.tags.map(tag));
+    if (view.keywordsOn === "carriers") terms.push(`keywords on its ${carrierWords()}`);
     if (view.mentions) terms.push(`mentions ${tag(view.mentions)}`);
     terms.push(...view.notTags.map((id) => `not ${tag(id)}`));
     terms.push(...view.groups.map((group) => describeGroup(group, { ...names, tag })));

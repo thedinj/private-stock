@@ -10,13 +10,17 @@ import {
     mediaSortSchema,
     naturalDirection,
     savedQuerySchema,
+    keywordsOnSchema,
+    searchInSchema,
     sortHasDirection,
     watchedFilterSchema,
     type ClearOutFilter,
     type FilterGroup,
     type MarkFilter,
     type MediaSort,
+    type KeywordsOn,
     type SavedQuery,
+    type SearchIn,
     type SortDirection,
     type WatchedFilter,
 } from "@private-stock/core";
@@ -74,6 +78,15 @@ export interface LibraryView {
      */
     root: string | null;
     search: string;
+    /** Where the search looks, or null for everywhere (§5c "Found through a performer"). */
+    searchIn: SearchIn | null;
+    /**
+     * Where the Keywords section looks (§6 "Keywords on performers and sources"), or null when
+     * nothing has said: anywhere for the next pick, and the item itself for picks already here,
+     * which is what an address or a saved filter from before this could be said means
+     * (`keywordReach`).
+     */
+    keywordsOn: KeywordsOn | "items" | null;
     /**
      * Which shelf (§14e "What a kind is"): videos, photos, your clips, your stills, or all four.
      * The last three are `/api/library`; the address spells a still `capture`, its name in code.
@@ -317,6 +330,10 @@ const parseBound = (params: URLSearchParams, measure: Measure, end: "min" | "max
     return Number.isFinite(value) && value >= 0 ? value : null;
 };
 
+/** `items` is an address's own: said when chosen before anything is picked. */
+const parseKeywordsOn = (raw: string | null): LibraryView["keywordsOn"] =>
+    raw === "items" ? raw : (keywordsOnSchema.safeParse(raw).data ?? null);
+
 /** The address's `like`, checked as the server will check it, so a bad one is dropped here. */
 const LIKE_PARAM = mediaQuerySchema.shape.like.unwrap();
 
@@ -351,8 +368,10 @@ const NOT_SEEN_FOR = mediaQuerySchema.shape.notSeenFor.unwrap();
 const POUR_ID = mediaQuerySchema.shape.pour.unwrap();
 
 export const DEFAULT_VIEW: LibraryView = {
+    keywordsOn: null,
     root: null,
     search: "",
+    searchIn: null,
     // Videos unless photos were asked for (§14e "Videos unless you ask"). An address with no
     // `kind` is the videos, so every link built without one -- a shelf's "see all", a tag's
     // shelves, a closed view -- lands where the household expects instead of on everything.
@@ -441,6 +460,7 @@ export const parseView = (params: URLSearchParams): LibraryView => {
     return {
         root,
         search: params.get("search") ?? "",
+        searchIn: searchInSchema.safeParse(params.get("searchIn")).data ?? null,
         kind:
             kind === "all" || kind === "image" || kind === "clip" || kind === "capture"
                 ? kind
@@ -449,6 +469,7 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         direction: direction,
         tags: idList(params.get("tags")),
         notTags: idList(params.get("notTags")),
+        keywordsOn: parseKeywordsOn(params.get("keywordsOn")),
         // Words or a moment, never both: a hand-edited address carrying the two keeps the moment,
         // which is the more specific thing to have asked for.
         lookText: params.get("like") ? "" : (params.get("lookText") ?? "").trim().slice(0, 200),
@@ -511,6 +532,14 @@ export const parseView = (params: URLSearchParams): LibraryView => {
     };
 };
 
+/** Whether the view holds a pick `keywordsOn` could be about: a chip's, not the Advanced editor's. */
+export const hasPicks = (view: LibraryView): boolean =>
+    view.tags.length > 0 ||
+    view.notTags.length > 0 ||
+    view.groups.some(
+        (group) => group.facet === "tag" && group.rules.some((rule) => rule.t === "tag")
+    );
+
 /**
  * The view as URL parameters, with defaults omitted.
  *
@@ -524,6 +553,7 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
 
     if (view.root) params.set("root", view.root);
     if (view.search) params.set("search", view.search);
+    if (view.search && view.searchIn) params.set("searchIn", view.searchIn);
     if (view.kind !== DEFAULT_VIEW.kind) params.set("kind", view.kind);
     if (view.sort !== "addedAt") params.set("sort", view.sort);
     // Omitted when it is the direction this sort would have taken anyway, so `?sort=title`
@@ -540,6 +570,7 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     }
     if (view.tags.length > 0) params.set("tags", view.tags.join(","));
     if (view.notTags.length > 0) params.set("notTags", view.notTags.join(","));
+    if (view.keywordsOn) params.set("keywordsOn", view.keywordsOn);
     if (view.lookText) params.set("lookText", view.lookText);
     if (view.like) params.set("like", view.like);
     if (view.mentions) params.set("mentions", view.mentions);
@@ -605,6 +636,9 @@ export const viewToRequestParams = (view: LibraryView): URLSearchParams => {
     const params = viewToParams(view);
 
     params.delete("view");
+
+    // Asked only of picks, and the item itself is what the query means unsaid.
+    if (view.keywordsOn === "items" || !hasPicks(view)) params.delete("keywordsOn");
 
     // The address and the query spell the kind oppositely: an address leaves out the videos,
     // its default, and a query leaves out "all", which is what no kind means to the server.
@@ -871,6 +905,8 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     // the URL.
     filterId: null,
     search: "",
+    searchIn: null,
+    keywordsOn: null,
     tags: [],
     notTags: [],
     lookText: "",
@@ -945,6 +981,10 @@ export const effectiveSort = (view: LibraryView): MediaSort => {
 
     return view.sort === "relevance" && !view.search ? "addedAt" : view.sort;
 };
+
+/** Where the view's keyword picks are looked for, given whether it has any. */
+export const keywordReach = (view: LibraryView, picked: boolean): KeywordsOn | "items" =>
+    view.keywordsOn ?? (picked ? "items" : "anywhere");
 
 /** Whether the view asks for a look, in words or from a moment (§5e). */
 export const hasLook = (view: Pick<LibraryView, "lookText" | "like">): boolean =>
@@ -1049,6 +1089,7 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
 
     if (query.rootId) params.set("root", query.rootId);
     if (query.search) params.set("search", query.search);
+    if (query.search && query.searchIn) params.set("searchIn", query.searchIn);
     // A stored query with no kind asks for both, as it did when it was saved; in an address
     // that has to be said, because an address with no kind is the videos.
     params.set("kind", query.kind ?? "all");
@@ -1056,6 +1097,7 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     if (query.direction) params.set("direction", query.direction);
     if (query.tags && query.tags.length > 0) params.set("tags", query.tags.join(","));
     if (query.notTags && query.notTags.length > 0) params.set("notTags", query.notTags.join(","));
+    if (query.keywordsOn) params.set("keywordsOn", query.keywordsOn);
     if (query.mentions) params.set("mentions", query.mentions);
     if (query.handle) params.set("handle", query.handle);
     if (query.groups && query.groups.length > 0) {
@@ -1138,6 +1180,8 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
     return {
         root: parsed.root,
         search: parsed.search,
+        searchIn: parsed.searchIn,
+        keywordsOn: parsed.keywordsOn,
         kind: parsed.kind,
         sort: parsed.sort,
         direction: parsed.direction,

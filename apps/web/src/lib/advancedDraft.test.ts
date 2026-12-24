@@ -121,6 +121,26 @@ describe("rows and rules", () => {
     });
 });
 
+describe("a performer's own keywords (§6)", () => {
+    it("is a row of its own, kept whole through the editor", () => {
+        const groups: FilterGroup[] = [
+            {
+                match: "any",
+                rules: [
+                    { t: "described", kind: "performer", ids: ["beach", "red"], match: "all" },
+                    { t: "tag", id: "beach" },
+                ],
+            },
+        ];
+
+        expect(draftToGroups(groupsToDraft(groups, kindOf))).toEqual(groups);
+        expect(subjectFromKey(subjectKey({ type: "described", kind: "source" }))).toEqual({
+            type: "described",
+            kind: "source",
+        });
+    });
+});
+
 describe("the subject picker", () => {
     it("round-trips its option values", () => {
         for (const section of subjectOptions("all")) {

@@ -15,6 +15,7 @@ import {
     type FilterGroup,
     type FilterMeasure,
     type FilterRule,
+    type KeywordsOn,
     type MediaKind,
     type MediaQuery,
     clearOutSwitchesOf,
@@ -28,7 +29,8 @@ import * as nameProposalRepo from "./nameProposalRepo.js";
 import * as searchRepo from "./searchRepo.js";
 import * as tagRepo from "./tagRepo.js";
 import { SAVED_AT_MS, nameOriginRuleSql } from "./itemFacts.js";
-import { allTagsSql, anyTagSql } from "./tagSql.js";
+import { keywordsAmong } from "./tagKeywordRepo.js";
+import { allTagsSql, anyTagSql, describedItemsSql, keywordedItemsSql } from "./tagSql.js";
 import { NEVER_OPENED, STARTED, WATCHED } from "./userMediaRepo.js";
 
 /**
@@ -589,7 +591,38 @@ interface GroupContext {
     favUser: string;
     /** The statement reads its whole matching set (`buildFilters`' `driveGroups`). */
     whole: boolean;
+    /** Where the Keywords section's picks are looked for (`keywordsOnSchema`). */
+    keywordsOn: MediaQuery["keywordsOn"];
 }
+
+/** The Keywords section's own group, whose picks `keywordsOn` widens. */
+const isKeywordSection = (group: FilterGroup): boolean => group.facet === "tag";
+
+/**
+ * Keywords found where `keywordsOn` says (§6 "Keywords on performers and sources"): any of them,
+ * or all. Looked for on carriers alone, "all" is one performer or source carrying every one;
+ * anywhere, each may be found in a different place.
+ */
+const keywordsFoundSql = (
+    ids: string[],
+    match: "any" | "all",
+    keywordsOn: KeywordsOn,
+    name: string,
+    params: Record<string, unknown>
+): string => {
+    if (keywordsOn === "anywhere" && match === "all") {
+        return ids
+            .map((id, i) => keywordsFoundSql([id], "any", keywordsOn, `${name}k${i}`, params))
+            .join(" AND ");
+    }
+
+    params[`${name}ids`] = JSON.stringify(ids);
+
+    if (keywordsOn === "anywhere") return `m."id" IN ${keywordedItemsSql(`:${name}ids`)}`;
+    if (match === "all") params[`${name}n`] = new Set(ids).size;
+
+    return `m."id" IN ${describedItemsSql(null, `:${name}ids`, match === "all" ? `:${name}n` : null)}`;
+};
 
 /**
  * Any of somebody's favourite tags of one facet, on the item (§6 "Favourite tags").
@@ -687,6 +720,16 @@ const ruleSql = (
 
             return inRange(`(SELECT ${count} ${assignments} AND cmt."mediaId" = m."id")`);
         }
+        case "described": {
+            const ids = [...new Set(rule.ids)];
+            const all = rule.match === "all";
+
+            params[`${name}kind`] = rule.kind;
+            params[`${name}ids`] = JSON.stringify(ids);
+            if (all) params[`${name}count`] = ids.length;
+
+            return `m."id" IN ${describedItemsSql(`:${name}kind`, `:${name}ids`, all ? `:${name}count` : null)}`;
+        }
         case "favorite":
             return `${context.ratingAlias}."favorite" = 1`;
         case "unrated":
@@ -766,9 +809,13 @@ const groupSql = (
 ): string => {
     const conditions: string[] = [];
     const tagPlaceholders: string[] = [];
+    const widened = isKeywordSection(group) ? context.keywordsOn : undefined;
+    const keywords: string[] = [];
 
     group.rules.forEach((rule, index) => {
-        if (rule.t === "tag") {
+        if (rule.t === "tag" && widened) {
+            keywords.push(rule.id);
+        } else if (rule.t === "tag") {
             const placeholder = `${name}t${index}`;
 
             params[placeholder] = rule.id;
@@ -777,6 +824,12 @@ const groupSql = (
             conditions.push(`(${ruleSql(rule, `${name}r${index}`, params, context)})`);
         }
     });
+
+    if (keywords.length > 0 && widened) {
+        const match = group.match === "all" ? "all" : "any";
+
+        conditions.unshift(`(${keywordsFoundSql(keywords, match, widened, name, params)})`);
+    }
 
     if (tagPlaceholders.length > 0) {
         if (group.match === "all") {
@@ -862,7 +915,7 @@ const groupSourceSql = (
     rules: SourceRule[],
     name: string,
     params: Record<string, unknown>,
-    context: { favUser: string; rater: string }
+    context: { favUser: string; rater: string; keywordsOn: MediaQuery["keywordsOn"] }
 ): string => {
     const sources: string[] = [];
     const tagPlaceholders: string[] = [];
@@ -919,7 +972,15 @@ const groupSourceSql = (
         }
     });
 
-    if (tagPlaceholders.length > 0) {
+    // The Keywords section's picks, looked for on performers and sources as well, or only there.
+    if (tagPlaceholders.length > 0 && context.keywordsOn) {
+        params[`${name}ids`] = JSON.stringify(
+            rules.flatMap((rule) => (rule.t === "tag" ? [rule.id] : []))
+        );
+        sources.push(`"mediaId" AS "mediaId" FROM ${describedItemsSql(null, `:${name}ids`, null)}`);
+    }
+
+    if (tagPlaceholders.length > 0 && context.keywordsOn !== "carriers") {
         sources.unshift(
             `"mediaId" AS "mediaId" FROM "MediaTag"
               WHERE "tagId" IN (${tagPlaceholders.join(", ")})
@@ -1237,7 +1298,9 @@ const buildFilters = (
          * relevance-sorted results alone -- so the WHERE is what narrows, in one place, for
          * every order.
          */
-        where.push(searchRepo.matchFilterSql(terms.included.length, terms.excluded.length));
+        where.push(
+            searchRepo.matchFilterSql(terms.included.length, terms.excluded.length, query.searchIn)
+        );
     } else if (query.search) {
         // The search was all punctuation, so it has no tokens to match. Returning the
         // unfiltered library would look like the search box had been ignored.
@@ -1284,18 +1347,30 @@ const buildFilters = (
      * every extra selection *widen* the results, which reads as the filter being broken --
      * and it is the wrong question anyway: nobody narrows a library by adding alternatives.
      */
-    if (query.tags && query.tags.length > 0) {
+    const { keywordsOn } = query;
+    // The flat lists hold every facet's picks, and only a keyword can be on a performer.
+    const keywords = keywordsOn
+        ? keywordsAmong([...(query.tags ?? []), ...(query.notTags ?? [])])
+        : new Set<string>();
+    const ownTags = (query.tags ?? []).filter((id) => !keywords.has(id));
+    const foundTags = (query.tags ?? []).filter((id) => keywords.has(id));
+
+    if (ownTags.length > 0) {
         where.push(
             allTagsSql(
-                query.tags.map((_, i) => `:tag${i}`),
+                ownTags.map((_, i) => `:tag${i}`),
                 "tagCount"
             )
         );
 
-        query.tags.forEach((tagId, i) => {
+        ownTags.forEach((tagId, i) => {
             params[`tag${i}`] = tagId;
         });
-        params.tagCount = query.tags.length;
+        params.tagCount = ownTags.length;
+    }
+
+    if (keywordsOn && foundTags.length > 0) {
+        where.push(keywordsFoundSql(foundTags, "all", keywordsOn, "with", params));
     }
 
     /**
@@ -1305,8 +1380,15 @@ const buildFilters = (
      * exclusion of a private tag of theirs works, and somebody else's private tag can exclude
      * nothing because none of its assignments are visible here.
      */
-    if (query.notTags && query.notTags.length > 0) {
-        const placeholders = query.notTags.map((id, i) => {
+    const ownNotTags = (query.notTags ?? []).filter((id) => !keywords.has(id));
+    const foundNotTags = (query.notTags ?? []).filter((id) => keywords.has(id));
+
+    if (keywordsOn && foundNotTags.length > 0) {
+        where.push(`NOT (${keywordsFoundSql(foundNotTags, "any", keywordsOn, "without", params)})`);
+    }
+
+    if (ownNotTags.length > 0) {
+        const placeholders = ownNotTags.map((id, i) => {
             params[`notTag${i}`] = id;
 
             return `:notTag${i}`;
@@ -1336,6 +1418,7 @@ const buildFilters = (
                     ratingAlias,
                     favUser,
                     whole: options.driveGroups === true,
+                    keywordsOn,
                 })
             );
             return;
@@ -1347,6 +1430,7 @@ const buildFilters = (
         source = groupSourceSql(sources, `g${index}`, params, {
             favUser,
             rater: overlay ?? userId,
+            keywordsOn: isKeywordSection(group) ? keywordsOn : undefined,
         });
         where.push(`m."kind" IN ('image', 'video')`);
     });

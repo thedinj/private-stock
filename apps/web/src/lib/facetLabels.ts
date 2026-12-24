@@ -1,4 +1,4 @@
-import { domainProfiles, type FacetLabel } from "@private-stock/core";
+import { describedKinds, domainProfiles, type FacetLabel } from "@private-stock/core";
 
 import { getActiveDomain } from "./activeDomain";
 
@@ -33,3 +33,7 @@ export const facetLabel = (kind: string): string => labels()[kind]?.one ?? capit
 
 /** A heading over the set of them. */
 export const facetLabelPlural = (kind: string): string => labels()[kind]?.many ?? capitalize(kind);
+
+/** "performer or source": whatever can carry keywords (§6), in the room's own words. */
+export const carrierWords = (): string =>
+    describedKinds.map((kind) => facetLabel(kind).toLowerCase()).join(" or ");

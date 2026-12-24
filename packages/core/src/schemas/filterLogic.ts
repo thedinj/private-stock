@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { mediaKindSchema } from "../domain.js";
+import { describedKinds, mediaKindSchema } from "../domain.js";
 
 /**
  * The boolean half of a library filter (§14e "Any, all and without").
@@ -69,6 +69,18 @@ const ruleShapes = z.discriminatedUnion("t", [
         kind: facetKind,
         min: z.number().int().min(0).max(999).optional(),
         max: z.number().int().min(0).max(999).optional(),
+    }),
+    /**
+     * Carries a performer, or a source, that itself carries these keywords (§6 "Keywords on
+     * performers and sources"). One rule for all of them rather than a rule each, because "all"
+     * is asked of one performer: "redhead and retired" is somebody who is both, not a redhead
+     * beside somebody retired. Resolved when the query runs, so a saved filter keeps up.
+     */
+    z.object({
+        t: z.literal("described"),
+        kind: z.enum(describedKinds),
+        ids: z.array(z.string().min(1).max(64)).min(1).max(20),
+        match: z.enum(["any", "all"]),
     }),
     z.object({ t: z.literal("favorite") }),
     z.object({ t: z.literal("unrated") }),
@@ -184,7 +196,11 @@ export const groupsReadUserMedia = (groups: readonly FilterGroup[] | undefined):
             rule.t === "watched"
     );
 
-/** Every tag id a set of groups names, for resolving names and for counting. */
+/** The keywords a set of groups asks of performers and sources, for resolving their names. */
+export const describingIdsInGroups = (groups: readonly FilterGroup[] | undefined): string[] =>
+    rulesIn(groups).flatMap((rule) => (rule.t === "described" ? rule.ids : []));
+
+/** Every tag id a set of groups asks an item to carry, for resolving names and for counting. */
 export const tagIdsInGroups = (groups: readonly FilterGroup[] | undefined): string[] =>
     rulesIn(groups).flatMap((rule) => (rule.t === "tag" ? [rule.id] : []));
 

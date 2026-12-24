@@ -4,13 +4,14 @@ import { useState } from "react";
 import { Anchor, Chip, Group, Stack, Text } from "@mantine/core";
 
 import {
+    isDescribedKind,
     tagBrowsePictureSchema,
     tagBrowseRatingSchema,
     tagBrowseSharpnessSchema,
     tagBrowseSizeSchema,
 } from "@private-stock/core";
 
-import { SectionHeading } from "@/components/FilterPanel";
+import { SectionHeading } from "@/components/library/SectionHeading";
 import { FilterRow } from "@/components/library/FilterRow";
 import { TriChip } from "@/components/library/TriChip";
 import { markChipState, nextMark } from "@/lib/markChip";
@@ -24,6 +25,8 @@ import {
     YES_NO_FILTERS,
     type TagBrowseView,
 } from "@/lib/tagBrowseView";
+
+import { KeywordPicker } from "./KeywordPicker";
 
 /**
  * A Tags page's filters (§6 "Tags: one filter column"), built from the library panel's own
@@ -40,6 +43,8 @@ import {
  */
 
 interface TagFilterPanelProps {
+    /** The facet listed: performers and sources are also asked for by their keywords (§6). */
+    kind: string;
     view: TagBrowseView;
     onChange: (patch: Partial<TagBrowseView>) => void;
     /** Tags per answer, keyed `question:answer`; undefined until the list has answered. */
@@ -111,6 +116,7 @@ const SIZE_SHORT: Record<keyof typeof SIZE_LABELS, string> = {
 };
 
 export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
+    kind,
     view,
     onChange,
     counts,
@@ -128,6 +134,25 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
 
     return (
         <Stack gap="lg">
+            {isDescribedKind(kind) && (
+                <KeywordPicker
+                    kind={kind}
+                    picks={{
+                        with: view.keywords,
+                        without: view.notKeywords,
+                        match: view.keywordMatch,
+                    }}
+                    onChange={(picks) =>
+                        onChange({
+                            keywords: picks.with,
+                            notKeywords: picks.without,
+                            keywordMatch: picks.match,
+                        })
+                    }
+                    touch={touch}
+                />
+            )}
+
             <Stack gap="xs">
                 <SectionHeading
                     label="Your marks"

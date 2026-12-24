@@ -1168,6 +1168,15 @@ CREATE TABLE "TagBatch" (
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
+CREATE TABLE "TagKeyword" (
+            "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "keywordId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
+            "createdById" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK("tagId" <> "keywordId"),
+            PRIMARY KEY ("tagId", "keywordId")
+        ) WITHOUT ROWID;
+
 CREATE TABLE "TagLink" (
             "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
             "url" TEXT NOT NULL CHECK(length("url") BETWEEN 1 AND 500),
@@ -1624,6 +1633,9 @@ CREATE UNIQUE INDEX "idx_TagAlias_unique"
 
 CREATE INDEX "idx_TagBatch_user"
             ON "TagBatch" ("userId", "createdAt" DESC);
+
+CREATE INDEX "idx_TagKeyword_keywordId"
+            ON "TagKeyword" ("keywordId", "tagId");
 
 CREATE INDEX "idx_TagPicture_media"
             ON "TagPicture" ("mediaId") WHERE "mediaId" IS NOT NULL;

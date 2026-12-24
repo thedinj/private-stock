@@ -9,6 +9,7 @@ import classes from "./ActiveFilterBar.module.scss";
 import { MiddleEllipsis } from "@/components/MiddleEllipsis";
 
 import { FilterChips } from "./FilterChips";
+import { SearchInMenu } from "./SearchInMenu";
 
 /**
  * What is currently hiding things, above the grid (§14e).
@@ -62,6 +63,7 @@ export const ActiveFilterBar: React.FC<ActiveFilterBarProps> = ({ view, onChange
                 onRemove: () => onChange(filter.clear(view)),
             }))}
             onClearAll={() => onChange(clearFilters(view))}
+            beside={<SearchInMenu view={view} onChange={onChange} />}
         />
     );
 };

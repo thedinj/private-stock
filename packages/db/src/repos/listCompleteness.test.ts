@@ -41,6 +41,7 @@ vi.mock("../db", async () => {
 });
 
 const mediaRepo = await import("./mediaRepo.js");
+const tagKeywordRepo = await import("./tagKeywordRepo.js");
 const tagRepo = await import("./tagRepo.js");
 const userMediaRepo = await import("./userMediaRepo.js");
 const userTagRepo = await import("./userTagRepo.js");
@@ -81,6 +82,8 @@ const models: Model[] = [];
 const tags: Record<string, string> = {};
 /** Facet of each tag key, for `favTags` and `untagged`. */
 const kindOf: Record<string, string> = {};
+/** What each performer and source is tagged, as this viewer sees it (§6). */
+const describedBy: Record<string, Set<string>> = {};
 /** Each account's favourite tag ids (§6 "Favourite tags"). */
 const favorites: Record<string, Set<string>> = {};
 
@@ -200,7 +203,36 @@ beforeAll(() => {
     tags.mine = tagRepo.ensureTag("cellar", "tag", "Mine", USER, USER);
     tags.theirs = tagRepo.ensureTag("cellar", "tag", "Theirs", OWNER, OWNER);
 
+    tags.ada = tagRepo.ensureTag("cellar", "performer", "Ada", null, USER);
+    tags.bea = tagRepo.ensureTag("cellar", "performer", "Bea", null, USER);
+    tags.site = tagRepo.ensureTag("cellar", "source", "Site", null, USER);
+    tags.red = tagRepo.ensureTag("cellar", "tag", "Redhead", null, USER);
+    tags.retired = tagRepo.ensureTag("cellar", "tag", "Retired", null, USER);
+
+    for (const [carrier, keyword] of [
+        ["ada", "red"],
+        ["ada", "retired"],
+        ["bea", "red"],
+        ["bea", "mine"],
+        ["bea", "theirs"],
+        ["site", "retired"],
+        ["site", "red"],
+    ] as const) {
+        const carrierId = tags[carrier] as string;
+
+        tagKeywordRepo.add([carrierId], tags[keyword] as string, USER);
+        // Somebody else's private keyword describes nobody, to this viewer.
+        if (keyword !== "theirs") {
+            (describedBy[carrierId] ??= new Set()).add(tags[keyword] as string);
+        }
+    }
+
     for (const [key, kind] of [
+        ["ada", "performer"],
+        ["bea", "performer"],
+        ["site", "source"],
+        ["red", "tag"],
+        ["retired", "tag"],
         ["drama", "genre"],
         ["noir", "genre"],
         ["mine", "tag"],
@@ -235,6 +267,11 @@ beforeAll(() => {
             if (userId === null || userId === USER) model.tags.add(tags[key] as string);
         };
 
+        assign("ada", null, n % 9 === 0);
+        assign("bea", null, n % 8 === 0);
+        assign("site", null, n % 10 === 0);
+        assign("red", null, n % 11 === 0);
+        assign("retired", null, n % 13 === 0);
         assign("drama", null, n % 2 === 0);
         assign("noir", null, n % 3 === 0);
         assign("mine", USER, n % 5 === 0);
@@ -289,6 +326,37 @@ const MEASURE_OF: Record<string, [(model: Model) => number | null, number]> = {
     sizeMb: [(model) => model.size, 1_024 * 1_024],
 };
 
+/** Whether one performer or source on the item carries all of these keywords, or any. */
+const described = (
+    model: Model,
+    ids: string[],
+    match: "any" | "all",
+    kind?: "performer" | "source"
+): boolean =>
+    [...model.tags].some((tagId) => {
+        if (kind && kindOf[tagId] !== kind) return false;
+
+        const on = ids.map((keyword) => describedBy[tagId]?.has(keyword) ?? false);
+
+        return match === "all" ? on.every(Boolean) : on.some(Boolean);
+    });
+
+/** Whether a pick is on the item, where the Keywords section says to look (§6). */
+const carries = (model: Model, tagId: string, on: MediaQuery["keywordsOn"]): boolean =>
+    kindOf[tagId] !== "tag" || on === undefined
+        ? model.tags.has(tagId)
+        : (on === "anywhere" && model.tags.has(tagId)) || described(model, [tagId], "any");
+
+/** The flat picks: all of them, and on carriers alone every keyword on the same one. */
+const carriesAll = (model: Model, ids: string[], on: MediaQuery["keywordsOn"]): boolean => {
+    const keywords = ids.filter((tagId) => kindOf[tagId] === "tag");
+
+    return (
+        ids.every((tagId) => carries(model, tagId, on)) &&
+        (on !== "carriers" || keywords.length === 0 || described(model, keywords, "all"))
+    );
+};
+
 /** One group rule, answered from the fixture. */
 const ruleHolds = (rule: FilterRule, model: Model, rated: Overlay, favUser: string): boolean => {
     const mine = model.overlays[USER] as Overlay;
@@ -296,6 +364,8 @@ const ruleHolds = (rule: FilterRule, model: Model, rated: Overlay, favUser: stri
     switch (rule.t) {
         case "tag":
             return model.tags.has(rule.id);
+        case "described":
+            return described(model, rule.ids, rule.match, rule.kind);
         case "favTags":
             return [...model.tags].some(
                 (tagId) => kindOf[tagId] === rule.kind && favorites[favUser]?.has(tagId)
@@ -338,8 +408,18 @@ const ruleHolds = (rule: FilterRule, model: Model, rated: Overlay, favUser: stri
     }
 };
 
-const groupHolds = (group: FilterGroup, model: Model, rated: Overlay, favUser: string) => {
-    const results = group.rules.map((rule) => ruleHolds(rule, model, rated, favUser));
+const groupHolds = (
+    group: FilterGroup,
+    model: Model,
+    rated: Overlay,
+    favUser: string,
+    keywordsOn: MediaQuery["keywordsOn"]
+) => {
+    const results = group.rules.map((rule) =>
+        rule.t === "tag" && group.facet === "tag"
+            ? carries(model, rule.id, keywordsOn)
+            : ruleHolds(rule, model, rated, favUser)
+    );
 
     if (group.match === "all") return results.every(Boolean);
     if (group.match === "any") return results.some(Boolean);
@@ -357,12 +437,12 @@ const expected = (filter: Filter, overlayUserId?: string): string[] =>
 
             if (!model.listable || mine.hidden) return false;
             if (filter.kind && model.kind !== filter.kind) return false;
-            if (filter.tags && !filter.tags.every((tag) => model.tags.has(tag))) return false;
-            if (filter.notTags && filter.notTags.some((tag) => model.tags.has(tag))) return false;
+            if (filter.tags && !carriesAll(model, filter.tags, filter.keywordsOn)) return false;
+            if (filter.notTags?.some((tag) => carries(model, tag, filter.keywordsOn))) return false;
             if (
                 filter.groups &&
                 !filter.groups.every((group) =>
-                    groupHolds(group, model, rated, overlayUserId ?? USER)
+                    groupHolds(group, model, rated, overlayUserId ?? USER, filter.keywordsOn)
                 )
             )
                 return false;
@@ -430,6 +510,105 @@ const FILTERS: [string, () => Filter][] = [
     [
         "favourite and unwatched, tagged",
         () => ({ favorite: "yes", watched: "no", tags: [tags.drama as string] }),
+    ],
+
+    // Keywords on performers and sources (§6), wherever the Keywords section looks.
+    ...([undefined, "anywhere", "carriers"] as const).flatMap(
+        (keywordsOn): [string, () => Filter][] => {
+            const where = keywordsOn ?? "the item";
+            const [red, retired, mine, theirs, ada] = [
+                () => tags.red as string,
+                () => tags.retired as string,
+                () => tags.mine as string,
+                () => tags.theirs as string,
+                () => tags.ada as string,
+            ];
+
+            return [
+                [`a keyword on ${where}`, () => ({ keywordsOn, tags: [red()] })],
+                [`two keywords on ${where}`, () => ({ keywordsOn, tags: [red(), retired()] })],
+                [
+                    `a keyword and a performer on ${where}`,
+                    () => ({ keywordsOn, tags: [retired(), ada()] }),
+                ],
+                [`my private keyword on ${where}`, () => ({ keywordsOn, tags: [mine()] })],
+                [`somebody else's keyword on ${where}`, () => ({ keywordsOn, tags: [theirs()] })],
+                [
+                    `without a keyword or a performer on ${where}`,
+                    () => ({ keywordsOn, notTags: [red(), ada()] }),
+                ],
+                [
+                    `any of two keywords on ${where}`,
+                    () => ({
+                        keywordsOn,
+                        groups: [
+                            {
+                                match: "any",
+                                facet: "tag",
+                                rules: [
+                                    { t: "tag", id: red() },
+                                    { t: "tag", id: mine() },
+                                ],
+                            },
+                        ],
+                    }),
+                ],
+                [
+                    `a keyword on ${where} or no keyword`,
+                    () => ({
+                        keywordsOn,
+                        groups: [
+                            {
+                                match: "any",
+                                facet: "tag",
+                                rules: [
+                                    { t: "tag", id: retired() },
+                                    { t: "untagged", kind: "tag" },
+                                ],
+                            },
+                        ],
+                    }),
+                ],
+            ];
+        }
+    ),
+    ...(["any", "all"] as const).flatMap((match): [string, () => Filter][] =>
+        (["performer", "source"] as const).map((kind) => [
+            `a ${kind} with ${match} of two keywords`,
+            () => ({
+                groups: [
+                    {
+                        match: "all",
+                        rules: [
+                            {
+                                t: "described",
+                                kind,
+                                ids: [tags.red as string, tags.retired as string],
+                                match,
+                            },
+                        ],
+                    },
+                ],
+            }),
+        ])
+    ),
+    [
+        "no performer with a keyword, and none of somebody else's",
+        () => ({
+            groups: [
+                {
+                    match: "none",
+                    rules: [
+                        {
+                            t: "described",
+                            kind: "performer",
+                            ids: [tags.mine as string, tags.theirs as string],
+                            match: "any",
+                        },
+                    ],
+                },
+            ],
+        }),
     ],
 
     // The boolean half (§14e).

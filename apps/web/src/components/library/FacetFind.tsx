@@ -5,10 +5,11 @@ import { Combobox, Group, ScrollArea, Text, useCombobox } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import type { FacetsResponse } from "@private-stock/core";
+import { normalizeName, type FacetsResponse } from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
+import type { KeywordOnCarriers } from "@/lib/keywordChips";
 import type { LibraryView } from "@/lib/libraryQuery";
 import { chipState } from "@/lib/tagLogic";
 import { SearchInput } from "@/components/SearchInput";
@@ -38,6 +39,10 @@ interface FacetFindProps {
     filterParams: string;
     view: LibraryView;
     onPick: (tagId: string) => void;
+    /** Values the facet does not list itself: keywords on performers and sources (§14e "Look on"). */
+    also?: readonly KeywordOnCarriers[];
+    /** Offer only those: the facet's own are on items, which are not being looked at. */
+    onlyAlso?: boolean;
 }
 
 /** Most rows the list draws. A name narrows to a few; one letter could match hundreds. */
@@ -56,6 +61,8 @@ export const FacetFind: React.FC<FacetFindProps> = ({
     filterParams,
     view,
     onPick,
+    also,
+    onlyAlso = false,
 }) => {
     const combobox = useCombobox();
     const [search, setSearch] = useState("");
@@ -78,19 +85,44 @@ export const FacetFind: React.FC<FacetFindProps> = ({
     });
 
     /** Both systems' matches, the library's first, as the section draws its boxes. */
-    const matches = useMemo(
-        () =>
-            typed === ""
-                ? []
-                : (data?.facets ?? [])
-                      .filter((facet) => facet.kind === kind)
-                      .sort((a, b) => Number(a.scope === "private") - Number(b.scope === "private"))
-                      .flatMap((facet) =>
-                          facet.values.map((value) => ({ ...value, scope: facet.scope }))
-                      )
-                      .slice(0, MAX_ROWS),
-        [data, kind, typed]
-    );
+    const matches = useMemo(() => {
+        if (typed === "") return [];
+
+        const notes = new Map((also ?? []).map(({ tagId, note }) => [tagId, note]));
+        const listed = (data?.facets ?? [])
+            .filter((facet) => facet.kind === kind)
+            .sort((a, b) => Number(a.scope === "private") - Number(b.scope === "private"))
+            .flatMap((facet) =>
+                facet.values.map((value) => ({
+                    tagId: value.tagId,
+                    name: value.name,
+                    private: facet.scope === "private",
+                    figures: [
+                        ...(onlyAlso ? [] : [value.uses.toLocaleString()]),
+                        ...(notes.has(value.tagId) ? [notes.get(value.tagId)] : []),
+                    ].join(" · "),
+                }))
+            )
+            .filter(({ tagId }) => !onlyAlso || notes.has(tagId));
+        const known = new Set(listed.map(({ tagId }) => tagId));
+        const wanted = normalizeName(typed);
+
+        return [
+            ...listed,
+            ...(also ?? [])
+                .filter(
+                    ({ tagId, name, aliases }) =>
+                        !known.has(tagId) &&
+                        [name, ...aliases].some((each) => normalizeName(each).includes(wanted))
+                )
+                .map(({ tagId, name, note, private: own }) => ({
+                    tagId,
+                    name,
+                    private: own,
+                    figures: note,
+                })),
+        ].slice(0, MAX_ROWS);
+    }, [also, data, kind, onlyAlso, typed]);
 
     /** The list is the answer to what is in the box, not to a prefix of it. */
     const fresh = typed !== "" && debounced === typed && Boolean(data) && !isPlaceholderData;
@@ -153,14 +185,14 @@ export const FacetFind: React.FC<FacetFindProps> = ({
                                         >
                                             {value.name}
                                         </Text>
-                                        {value.scope === "private" && (
+                                        {value.private && (
                                             <Text size="xs" c="dimmed" style={{ flex: "none" }}>
                                                 private
                                             </Text>
                                         )}
                                         <Text size="xs" c="dimmed" style={{ flex: "none" }}>
                                             {state === "off"
-                                                ? value.uses.toLocaleString()
+                                                ? value.figures
                                                 : state === "with"
                                                   ? "picked"
                                                   : "left out"}

@@ -14,9 +14,11 @@ import classes from "./ActiveFilterBar.module.scss";
 interface FilterChipsProps {
     filters: { id: string; label: string; content?: React.ReactNode; onRemove: () => void }[];
     onClearAll: () => void;
+    /** A control about the chips, after them: where the library's search looks. */
+    beside?: React.ReactNode;
 }
 
-export const FilterChips: React.FC<FilterChipsProps> = ({ filters, onClearAll }) => {
+export const FilterChips: React.FC<FilterChipsProps> = ({ filters, onClearAll, beside }) => {
     if (filters.length === 0) {
         return null;
     }
@@ -42,6 +44,8 @@ export const FilterChips: React.FC<FilterChipsProps> = ({ filters, onClearAll })
                     {filter.content ?? filter.label}
                 </Badge>
             ))}
+
+            {beside}
 
             {/* Offered only once there are several. With one chip on screen the × beside it
                 is already the shortest way to clear everything, and a second control saying

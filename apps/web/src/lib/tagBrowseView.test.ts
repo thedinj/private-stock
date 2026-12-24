@@ -39,6 +39,37 @@ describe("the chips", () => {
     });
 });
 
+describe("performers by their own keywords (§6)", () => {
+    const view = read("keywords=red,ret&notKeywords=todo");
+
+    it("says them by name, and each exclusion goes on its own", () => {
+        const names: Record<string, string> = { red: "redhead", ret: "retired", todo: "acquire" };
+        const chips = activeTagFilters(view, (id) => names[id]);
+
+        expect(chips.map((chip) => chip.label)).toEqual([
+            "Tagged redhead and retired",
+            "Not tagged acquire",
+        ]);
+        expect({ ...view, ...chips[1].clear }.notKeywords).toEqual([]);
+        expect(read("keywords=red").keywordMatch).toBe("all");
+    });
+
+    it("opens the library's live filter rather than a list of the tags", () => {
+        const href = tagGridHref("performer", view, ["a", "b"]);
+
+        expect(parseView(new URLSearchParams(href.slice(2))).groups).toEqual([
+            {
+                match: "all",
+                rules: [{ t: "described", kind: "performer", ids: ["red", "ret"], match: "all" }],
+            },
+            {
+                match: "none",
+                rules: [{ t: "described", kind: "performer", ids: ["todo"], match: "any" }],
+            },
+        ]);
+    });
+});
+
 describe("opening the list as a grid", () => {
     const opened = (query: string, ids: string[]) =>
         parseView(new URLSearchParams(tagGridHref("performer", read(query), ids).split("?")[1]));

@@ -3,7 +3,12 @@
 import { useMemo } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { tagIdsInGroups, type FacetsResponse, type TagNamesResponse } from "@private-stock/core";
+import {
+    describingIdsInGroups,
+    tagIdsInGroups,
+    type FacetsResponse,
+    type TagNamesResponse,
+} from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
 import { useLibraries } from "@/lib/api/libraries";
@@ -91,7 +96,15 @@ export const useRecordTagPick = () => {
  * The tag the filter looks for mentions of is named too.
  */
 export const useTagNames = (view: LibraryView) => {
-    const ids = [...new Set([...selectedTagIds(view), ...(view.mentions ? [view.mentions] : [])])]
+    const ids = [
+        ...new Set([
+            ...selectedTagIds(view),
+            // Asked of performers rather than of items, so named here and not in the panel's own
+            // selection, whose sections would offer them as an item's keywords.
+            ...describingIdsInGroups(view.groups),
+            ...(view.mentions ? [view.mentions] : []),
+        ]),
+    ]
         .sort()
         .join(",");
 

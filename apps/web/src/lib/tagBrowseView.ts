@@ -1,5 +1,6 @@
 import {
     FILTER_RULE_LIMIT,
+    isDescribedKind,
     markFilterSchema,
     tagBrowsePictureSchema,
     tagBrowseRatingSchema,
@@ -7,6 +8,7 @@ import {
     tagBrowseSizeSchema,
     tagBrowseSortSchema,
     tagBrowseYesNoSchema,
+    tagIdListSchema,
     type MarkFilter,
     type TagBrowsePicture,
     type TagBrowseRating,
@@ -16,6 +18,7 @@ import {
     type TagBrowseYesNo,
 } from "@private-stock/core";
 
+import { describedGroups } from "./keywordPicks";
 import { DEFAULT_VIEW, favoriteTagsHref, viewToParams } from "./libraryQuery";
 import { directionField, enumField, textField, type Field, type ViewOf } from "./urlView";
 
@@ -36,6 +39,22 @@ const choicesField = <T extends string>(param: string, values: readonly T[]): Fi
             const chosen = values.filter((value) => named.includes(value));
 
             return chosen.length > 0 ? chosen : none;
+        },
+        format: (value) => value.join(","),
+    };
+};
+
+/** Tag ids, comma-separated, as many as the request takes. */
+const idsField = (param: string): Field<string[]> => {
+    const none: string[] = [];
+
+    return {
+        param,
+        fallback: none,
+        parse: (raw) => {
+            const ids = tagIdListSchema.safeParse(raw ?? "");
+
+            return ids.success && ids.data.length > 0 ? ids.data : none;
         },
         format: (value) => value.join(","),
     };
@@ -76,6 +95,10 @@ export const tagBrowseFields = {
      * an evening of tidying, not for every visit (§6 "How sharp a picture is").
      */
     sharpness: choicesField("sharpness", tagBrowseSharpnessSchema.options),
+    /** A performer's or a source's own keywords (§6): with any or all of these, and none of those. */
+    keywords: idsField("keywords"),
+    keywordMatch: enumField("keywordMatch", ["all", "any"], "all"),
+    notKeywords: idsField("notKeywords"),
 };
 
 export type TagBrowseView = ViewOf<typeof tagBrowseFields>;
@@ -138,7 +161,27 @@ export interface TagFilterChip {
 }
 
 /** Every filter in force, in the panel's order. The search is in its own box. */
-export const activeTagFilters = (view: TagBrowseView): TagFilterChip[] => [
+export const activeTagFilters = (
+    view: TagBrowseView,
+    /** What the keywords are called, for whoever shows the chips. */
+    keywordName: (id: string) => string | undefined = () => undefined
+): TagFilterChip[] => [
+    ...(view.keywords.length === 0
+        ? []
+        : [
+              {
+                  id: "keywords",
+                  label: `Tagged ${view.keywords
+                      .map((id) => keywordName(id) ?? "an unavailable keyword")
+                      .join(view.keywordMatch === "all" ? " and " : " or ")}`,
+                  clear: { keywords: NO_TAG_FILTERS.keywords },
+              },
+          ]),
+    ...view.notKeywords.map((id) => ({
+        id: `notKeywords:${id}`,
+        label: `Not tagged ${keywordName(id) ?? "an unavailable keyword"}`,
+        clear: { notKeywords: view.notKeywords.filter((other) => other !== id) },
+    })),
     ...(view.favorite === "any"
         ? []
         : [
@@ -189,6 +232,9 @@ export const NO_TAG_FILTERS = {
     rating: tagBrowseFields.rating.fallback,
     picture: "any",
     sharpness: tagBrowseFields.sharpness.fallback,
+    keywords: tagBrowseFields.keywords.fallback,
+    keywordMatch: "all",
+    notKeywords: tagBrowseFields.notKeywords.fallback,
 } satisfies Partial<TagBrowseView>;
 
 /** The most tags "Open as a grid" can hold: what one filter group can. */
@@ -208,6 +254,25 @@ export const tagGridHref = (kind: string, view: TagBrowseView, tagIds: string[])
 
     if (view.favorite === "yes" && filters.length === 1 && !view.search.trim()) {
         return favoriteTagsHref(kind);
+    }
+
+    // Keywords alone are the library's own filter, live and without a limit (§6).
+    if (
+        isDescribedKind(kind) &&
+        filters.length > 0 &&
+        filters.every(({ id }) => id === "keywords" || id.startsWith("notKeywords:")) &&
+        view.keywords.length > 0 &&
+        !view.search.trim()
+    ) {
+        return `/?${viewToParams({
+            ...DEFAULT_VIEW,
+            mode: "grid",
+            groups: describedGroups(kind, {
+                with: view.keywords,
+                without: view.notKeywords,
+                match: view.keywordMatch,
+            }),
+        })}`;
     }
 
     const ids = tagIds.slice(0, TAG_GRID_LIMIT);

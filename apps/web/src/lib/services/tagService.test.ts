@@ -117,6 +117,12 @@ vi.mock("@private-stock/db", async () => {
         jobRepo: { enqueueKind: () => undefined },
         // Tags' pictures (§6): none here.
         tagPictureRepo: { effectiveFor: () => new Map() },
+        // Keywords on performers and sources (§6): covered in the db package's own tests.
+        tagKeywordRepo: {
+            carriedBy: () => [],
+            describedBy: () => [],
+            describedCounts: () => new Map(),
+        },
         tagLinkRepo: {
             linksByTag: (tagIds: string[]) =>
                 new Map(tagIds.map((id) => [id, links.get(id) ?? []])),
@@ -462,6 +468,7 @@ vi.mock("@private-stock/db", async () => {
         ...(await readPlanMock({
             mediaRepo: mocked.mediaRepo,
             tagRepo: mocked.tagRepo,
+            tagKeywordRepo: mocked.tagKeywordRepo,
             tagLinkRepo: mocked.tagLinkRepo,
             tagPictureRepo: mocked.tagPictureRepo,
             userTagRepo: mocked.userTagRepo,

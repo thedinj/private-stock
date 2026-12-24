@@ -26,6 +26,7 @@ vi.mock("../db", async () => {
 
 const clipRepo = await import("./clipRepo.js");
 const clipTagRepo = await import("./clipTagRepo.js");
+const tagKeywordRepo = await import("./tagKeywordRepo.js");
 const tagRepo = await import("./tagRepo.js");
 const libraryRepo = await import("./libraryRepo.js");
 const { db: sharedDb } = await import("../db.js");
@@ -171,6 +172,50 @@ describe("the library's query, read by clips and stills", () => {
         expect(listed({ tags: [mia], orVideo: [mia] }, ["clip"])).toEqual(
             [tagged, untagged].sort()
         );
+    });
+
+    it("finds a keyword on the performer a clip carries, and on a still's video's", () => {
+        addMedia("a");
+        const mia = publicTag("Mia", "performer");
+        const red = publicTag("Redhead");
+        const retired = publicTag("Retired");
+        const ofMia = newClip("a");
+        const other = newClip("a");
+        const own = newClip("a");
+        const still = newStill("a");
+        clipTagRepo.assign({ clipId: ofMia, tagId: mia });
+        clipTagRepo.assign({ clipId: own, tagId: red });
+        tagMedia("a", mia);
+        tagKeywordRepo.add([mia], red, USER);
+
+        expect(listed({ tags: [red] })).toEqual([own]);
+        expect(listed({ tags: [red], keywordsOn: "anywhere" })).toEqual([ofMia, own, still].sort());
+        expect(listed({ tags: [red], keywordsOn: "carriers" })).toEqual([ofMia, still].sort());
+        expect(listed({ tags: [red, retired], keywordsOn: "carriers" })).toEqual([]);
+        expect(listed({ notTags: [red], keywordsOn: "anywhere" })).toEqual([other]);
+        // "Or its video" takes the video's performers as well.
+        expect(listed({ tags: [red], keywordsOn: "carriers", orVideo: [red] }, ["clip"])).toEqual(
+            [ofMia, other, own].sort()
+        );
+        expect(
+            listed({
+                keywordsOn: "carriers",
+                groups: [{ match: "any", facet: "tag", rules: [{ t: "tag", id: red }] }],
+            })
+        ).toEqual([ofMia, still].sort());
+        expect(
+            listed({
+                groups: [
+                    {
+                        match: "all",
+                        rules: [{ t: "described", kind: "performer", ids: [red], match: "all" }],
+                    },
+                ],
+            })
+        ).toEqual([ofMia, still].sort());
+        // By name, in the search box: the clip and the still of a performer so tagged.
+        expect(listed({ search: "redhead" })).toEqual([ofMia, still].sort());
+        expect(listed({ search: "redhead", searchIn: "items" })).toEqual([]);
     });
 
     it("counts a clip's own tags of a facet and a still's video's", () => {

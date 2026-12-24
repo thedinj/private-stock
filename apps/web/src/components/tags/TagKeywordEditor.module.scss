@@ -1,0 +1,64 @@
+// Keywords on a performer or a source: names to follow, each with its own way off.
+
+.boxes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mantine-spacing-md);
+
+    @media (max-width: 48em) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.chip {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+    min-height: 30px;
+    border: 1px solid var(--ps-hairline);
+    border-radius: 999px;
+    background-color: var(--ps-surface);
+
+    // Yours alone, as a private tag is marked elsewhere: a broken edge, not another colour.
+    &[data-private] {
+        border-style: dashed;
+    }
+
+    @media (pointer: coarse) {
+        min-height: 44px;
+    }
+}
+
+.name {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    padding-left: 12px;
+    font-size: var(--mantine-font-size-sm);
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--mantine-color-brass-3);
+    }
+}
+
+.remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    flex: none;
+    color: var(--mantine-color-dimmed);
+
+    &:hover,
+    &:focus-visible {
+        color: var(--mantine-color-oxblood-3);
+    }
+
+    @media (pointer: coarse) {
+        width: 44px;
+    }
+}

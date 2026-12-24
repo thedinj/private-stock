@@ -29,7 +29,9 @@ import { db } from "../db.js";
 import { tagNameMatchSql } from "../tagNameMatch.js";
 import { notHiddenSql } from "./hiddenSql.js";
 import { type TagFoundBy, foundInTextSql } from "./itemFacts.js";
+import { carryKeywords, dropForKind } from "./tagKeywordRepo.js";
 import { carryLinks } from "./tagLinkRepo.js";
+import { describedTagsSql } from "./tagSql.js";
 import { WATCHED } from "./userMediaRepo.js";
 
 /**
@@ -469,6 +471,8 @@ export const updateTag = (
         // the same hole `setScope` closes from the other side (§6).
         assertPrivatable(changes.kind, tag.ownerId);
 
+        dropForKind(tagId, changes.kind);
+
         sets.push(`"kind" = ?`);
         params.push(changes.kind);
     }
@@ -828,6 +832,7 @@ export const mergeTags = (
         carryUserMarks(sourceTagId, targetTagId);
         carryPicture(sourceTagId, targetTagId);
         carryLinks(sourceTagId, targetTagId);
+        carryKeywords(sourceTagId, targetTagId);
         carryFaceDecisions(sourceTagId, targetTagId);
 
         db.prepare(`DELETE FROM "Tag" WHERE "id" = ?`).run(sourceTagId);
@@ -1233,10 +1238,11 @@ export const listVocabulary = (
     }
 
     // A tag only clips carry is not unused: offering it for deletion would quietly strip it from
-    // somebody's clips (§14d).
+    // somebody's clips (§14d). Nor is a keyword on a performer or a source (§6).
     const having = options.unusedOnly
         ? `HAVING count(m."id") = 0
-              AND NOT EXISTS (SELECT 1 FROM "ClipTag" ct WHERE ct."tagId" = t."id")`
+              AND NOT EXISTS (SELECT 1 FROM "ClipTag" ct WHERE ct."tagId" = t."id")
+              AND NOT EXISTS (SELECT 1 FROM "TagKeyword" tk WHERE tk."keywordId" = t."id")`
         : "";
 
     const rows = db
@@ -1324,6 +1330,10 @@ export interface BrowseOptions {
     /** By how many videos carry it, and by the viewer's average rating: any of those named. */
     size?: TagBrowseSize[];
     rating?: TagBrowseRating[];
+    /** Performers or sources by their keywords (§6): carrying any or all, and carrying none. */
+    keywords?: string[];
+    keywordMatch?: "any" | "all";
+    notKeywords?: string[];
     limit: number;
     offset: number;
 }
@@ -1508,6 +1518,17 @@ const BROWSE_ORDER: Record<TagBrowseSort, (direction: "ASC" | "DESC") => string>
     random: () => `(t.rowid * :a + :b) % :prime`,
 };
 
+/**
+ * On no item, but listed all the same (§6 "Keywords on performers and sources"): a keyword that
+ * is only on performers or sources, and a performer or source that carries one -- somebody to
+ * find more of, whom the library may have nothing of yet.
+ */
+const DESCRIPTIVE = `EXISTS (SELECT 1 FROM "TagKeyword" tk WHERE tk."keywordId" = t."id")
+                OR EXISTS (SELECT 1 FROM "TagKeyword" tk
+                             JOIN "Tag" kw ON kw."id" = tk."keywordId"
+                              AND (kw."ownerId" IS NULL OR kw."ownerId" = :viewer)
+                            WHERE tk."tagId" = t."id")`;
+
 /** A browse's filters with nothing about the page: what the map asks. */
 export type BrowseFilterOptions = Omit<
     BrowseOptions,
@@ -1540,6 +1561,22 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
             searched = condition.sql;
             Object.assign(params, condition.params);
         }
+    }
+
+    // Apart from the panel's questions, as the search is: every count beside an answer is of what
+    // the keywords leave.
+    const keywords = [...new Set(options.keywords ?? [])];
+    const notKeywords = [...new Set(options.notKeywords ?? [])];
+
+    if (keywords.length > 0) {
+        searched += ` AND t."id" IN ${describedTagsSql(":keywordIds", options.keywordMatch === "all" ? ":keywordCount" : null, ":viewer")}`;
+        params.keywordIds = JSON.stringify(keywords);
+        if (options.keywordMatch === "all") params.keywordCount = keywords.length;
+    }
+
+    if (notKeywords.length > 0) {
+        searched += ` AND t."id" NOT IN ${describedTagsSql(":notKeywordIds", null, ":viewer")}`;
+        params.notKeywordIds = JSON.stringify(notKeywords);
     }
 
     /**
@@ -1584,7 +1621,7 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
                LEFT JOIN "clipCounts" clips ON clips."id" = t."id"
                LEFT JOIN "UserTag" ut ON ut."tagId" = t."id" AND ut."userId" = :viewer
               WHERE t."domain" = :domain AND t."ownerId" IS :owner AND t."kind" = :kind
-                AND (media."id" IS NOT NULL OR clips."id" IS NOT NULL)`;
+                AND (media."id" IS NOT NULL OR clips."id" IS NOT NULL OR ${DESCRIPTIVE})`;
 
     /** Everything asked, except by one question: what the count beside its answers is of. */
     const matching = (except?: BrowseQuestion): string =>
@@ -2080,6 +2117,10 @@ export const hasAssignmentsByOthers = (tagId: string, userId: string): boolean =
              UNION ALL
              SELECT 1 FROM "ClipTag" ct JOIN "Clip" c ON c."id" = ct."clipId"
               WHERE ct."tagId" = :tagId AND (c."userId" IS NULL OR c."userId" <> :userId)
+             UNION ALL
+             SELECT 1 FROM "TagKeyword"
+              WHERE "keywordId" = :tagId
+                AND ("createdById" IS NULL OR "createdById" <> :userId)
               LIMIT 1`
         )
         .get({ tagId, userId }) !== undefined;
@@ -2228,6 +2269,7 @@ export const moveAssignments = (fromTagId: string, toTagId: string, owner: TagOw
         carryUserMarks(fromTagId, toTagId);
         carryPicture(fromTagId, toTagId);
         carryLinks(fromTagId, toTagId);
+        carryKeywords(fromTagId, toTagId);
 
         db.prepare(`DELETE FROM "Tag" WHERE "id" = ?`).run(fromTagId);
 
@@ -2528,7 +2570,8 @@ export const unassign = (mediaId: string, tagId: string, userId: string | null):
  * **Only tags an assignment was just taken from**, never a sweep. A tag coined on the Tags
  * page has no items yet on purpose, and deleting it the moment it was made would be deleting
  * what somebody had just asked for. A tag with aliases is kept too: somebody curated its other
- * names, which is not what a mistyped one looks like. So is one with links, for the same reason,
+ * names, which is not what a mistyped one looks like. So is one with links or keywords, for the
+ * same reason, a keyword that is on a performer or a source,
  * and anybody's favourite -- a performer whose last video went to the trash is still somebody's
  * favourite performer.
  */
@@ -2545,6 +2588,8 @@ export const pruneUnused = (tagIds: string[]): number => {
                 AND NOT EXISTS (SELECT 1 FROM "ClipTag" WHERE "tagId" = "Tag"."id")
                 AND NOT EXISTS (SELECT 1 FROM "TagAlias" WHERE "tagId" = "Tag"."id")
                 AND NOT EXISTS (SELECT 1 FROM "TagLink" WHERE "tagId" = "Tag"."id")
+                AND NOT EXISTS (SELECT 1 FROM "TagKeyword" WHERE "tagId" = "Tag"."id")
+                AND NOT EXISTS (SELECT 1 FROM "TagKeyword" WHERE "keywordId" = "Tag"."id")
                 AND NOT EXISTS (SELECT 1 FROM "UserTag"
                                  WHERE "tagId" = "Tag"."id" AND "favorite" IS NOT NULL)`
         )

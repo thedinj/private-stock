@@ -164,6 +164,19 @@ const describeSaved = (from: string | undefined, to: string | undefined): string
     return from ? `saved from ${from}` : `saved until ${to ?? ""}`;
 };
 
+/**
+ * The keywords asked of a performer or a source (§6): "redhead and retired" is one performer who
+ * is both, "redhead or retired" either. A name the viewer may not see is said as unavailable.
+ */
+const describeKeywords = (
+    rule: Extract<FilterRule, { t: "described" }>,
+    names: FilterNames
+): string =>
+    listOf(
+        rule.ids.map((id) => names.tag(id) ?? "an unavailable keyword"),
+        rule.match === "all" ? "and" : "or"
+    );
+
 export const describeRule = (rule: FilterRule, names: FilterNames): string => {
     switch (rule.t) {
         case "tag":
@@ -174,6 +187,8 @@ export const describeRule = (rule: FilterRule, names: FilterNames): string => {
             return `no ${facetLabel(rule.kind).toLowerCase()} yet`;
         case "tagCount":
             return describeTagCount(rule.kind, rule.min ?? null, rule.max ?? null);
+        case "described":
+            return `${facetLabel(rule.kind).toLowerCase()} tagged ${describeKeywords(rule, names)}`;
         case "favorite":
             return "favourites";
         case "unrated":
@@ -217,6 +232,8 @@ const listOf = (parts: string[], last: "or" | "and"): string =>
  */
 const negated = (rule: FilterRule, names: FilterNames): string => {
     if (rule.t === "untagged") return `with any ${facetLabel(rule.kind).toLowerCase()}`;
+
+    if (rule.t === "described") return `without a ${describeRule(rule, names)}`;
 
     const has = rule.t === "tag" || rule.t === "favTags";
 

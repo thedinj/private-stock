@@ -57,6 +57,7 @@ export * from "./schemas/bulkActions.js";
 export * from "./schemas/bookmarks.js";
 export * from "./schemas/bulkTags.js";
 export * from "./schemas/filterLogic.js";
+export * from "./schemas/tagKeywords.js";
 export * from "./schemas/filters.js";
 export * from "./schemas/home.js";
 export * from "./schemas/pour.js";

@@ -20,12 +20,13 @@ import {
     tagKinds,
     tagLinkSchema,
     tagLinksShown,
+    describedKinds,
     type Tag,
     type TagScope,
 } from "@private-stock/core";
 
 import { ApiError } from "@/lib/api/client";
-import { facetLabel } from "@/lib/facetLabels";
+import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import {
     useDeleteTag,
     useMergeTags,
@@ -65,6 +66,21 @@ interface TagGoneProps extends TagDialogProps {
 const FACETS = tagKinds.map((kind) => ({ value: kind, label: facetLabel(kind) }));
 
 const items = (count: number): string => `${count} item${count === 1 ? "" : "s"}`;
+
+/** "340 items", and for a keyword " and 12 performers" beside them (§6). */
+const carriers = (tag: Tag): string =>
+    [
+        items(tag.mediaCount ?? 0),
+        ...describedKinds.flatMap((kind) => {
+            const count = tag.describes?.[kind] ?? 0;
+
+            return count === 0
+                ? []
+                : [
+                      `${count} ${(count === 1 ? facetLabel(kind) : facetLabelPlural(kind)).toLowerCase()}`,
+                  ];
+        }),
+    ].join(" and ");
 
 /** Links as they will be stored, one of each; what is not an address stays as typed, to be fixed. */
 const tidyLinks = (typed: string[]): string[] => [
@@ -352,7 +368,6 @@ export const DeleteTagDialog: React.FC<Omit<TagGoneProps, "scope">> = ({
     onDone,
     onGone,
 }) => {
-    const count = tag.mediaCount ?? 0;
     const remove = useDeleteTag((result) => {
         onClose();
         onDone(`Deleted — removed from ${items(result.affected)}`);
@@ -363,7 +378,7 @@ export const DeleteTagDialog: React.FC<Omit<TagGoneProps, "scope">> = ({
         <Modal opened={opened} onClose={onClose} title="Delete tag?" centered>
             <Stack gap="md">
                 <Text size="sm">
-                    <strong>{tag.name}</strong> is removed from {items(count)}.
+                    <strong>{tag.name}</strong> is removed from {carriers(tag)}.
                 </Text>
 
                 {/* Said plainly, because "delete" next to a count of items reads as though
@@ -402,7 +417,6 @@ export const PublishTagDialog: React.FC<TagDialogProps> = ({
     onClose,
     onDone,
 }) => {
-    const count = tag.mediaCount ?? 0;
     const setScope = useSetTagScope((result) => {
         onClose();
 
@@ -430,8 +444,8 @@ export const PublishTagDialog: React.FC<TagDialogProps> = ({
                 {scope === "private" ? (
                     <>
                         <Text size="sm">
-                            Everyone will see <strong>{tag.name}</strong> and the {items(count)} you
-                            have put it on.
+                            Everyone will see <strong>{tag.name}</strong> and the {carriers(tag)}{" "}
+                            you have put it on.
                         </Text>
                         <Alert variant="light" color="brass">
                             Public tags are searchable by everybody, so those items become findable
@@ -441,7 +455,7 @@ export const PublishTagDialog: React.FC<TagDialogProps> = ({
                 ) : (
                     <Text size="sm">
                         <strong>{tag.name}</strong> becomes yours alone, along with the{" "}
-                        {items(count)} carrying it. Only possible while nobody else has used it.
+                        {carriers(tag)} carrying it. Only possible while nobody else has used it.
                     </Text>
                 )}
 

@@ -102,6 +102,7 @@ export const TagTile: React.FC<TagTileProps> = ({ row, sort, scope, curator, see
                         videoCount={row.videoCount}
                         imageCount={row.imageCount}
                         clipCount={row.clipCount}
+                        describes={tag.describes}
                     />
                     <TagSortFact row={row} sort={sort} />
                 </Box>

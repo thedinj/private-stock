@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { SEARCH_COLUMN_WEIGHTS, buildMatchExpression } from "@private-stock/core";
+import { SEARCH_COLUMN_WEIGHTS, buildMatchExpression, type SearchIn } from "@private-stock/core";
 
 import { db } from "../db.js";
 import { tagNameMatchSql } from "../tagNameMatch.js";
+import { itemsCarryingSql, tagsKeywordedSql } from "./tagSql.js";
 
 /**
  * The only place FTS5 is spoken (§5c).
@@ -190,31 +191,46 @@ const privateWordSql = (alias: string, words: string, squashed: string): string 
  *   side's exclusions were already in `:match`; the per-word path and the viewer's own tags need
  *   them stated, or `beach -funny` would show the item you tagged funny.
  *
+ * - **Or on a performer or source the item carries**, by their keywords ("Found through a
+ *   performer"): "redhead" finds the videos of a performer tagged redhead, and "beach redhead"
+ *   their videos on a beach. `searchIn` narrows to one half or the other; an excluded word is
+ *   looked for where the included ones are.
+ *
  * Counts come from `searchTerms`, which built every bound value from one tokenisation. Zero
  * included words is the plain document match — a query of nothing but punctuation or exclusions.
  */
-export const matchFilterSql = (included: number, excluded: number): string => {
+export const matchFilterSql = (included: number, excluded: number, searchIn?: SearchIn): string => {
     const shared = `m."id" IN (${matchedIdsSql("match")})`;
 
     if (included === 0) {
-        return shared;
+        return searchIn === "keywords" ? "1 = 0" : shared;
     }
 
-    const eachWord = Array.from(
-        { length: included },
-        (_, i) =>
-            `(m."id" IN (${matchedIdsSql(`mw${i}`)}) OR ${privateWordSql(`w${i}`, `pt${i}`, `ps${i}`)})`
+    /** One word, in each place this search looks. The per-item probe last: it is the dear one. */
+    const wordSql = (fts: string, alias: string, words: string, squashed: string): string => {
+        const through = `m."id" IN ${itemsCarryingSql(tagsKeywordedSql(words, squashed))}`;
+        const direct = [
+            `m."id" IN (${matchedIdsSql(fts)})`,
+            privateWordSql(alias, words, squashed),
+        ];
+
+        if (searchIn === "keywords") return through;
+        if (searchIn === "items") return `(${direct.join(" OR ")})`;
+
+        return `(${direct[0]} OR ${through} OR ${direct[1]})`;
+    };
+
+    const eachWord = Array.from({ length: included }, (_, i) =>
+        wordSql(`mw${i}`, `w${i}`, `pt${i}`, `ps${i}`)
     ).join(" AND ");
-    const found = `(${shared} OR (${eachWord}))`;
+    const found = searchIn === "keywords" ? `(${eachWord})` : `(${shared} OR (${eachWord}))`;
 
     if (excluded === 0) {
         return found;
     }
 
-    const anyExcluded = Array.from(
-        { length: excluded },
-        (_, j) =>
-            `m."id" IN (${matchedIdsSql(`mx${j}`)}) OR ${privateWordSql(`x${j}`, `px${j}`, `pxs${j}`)}`
+    const anyExcluded = Array.from({ length: excluded }, (_, j) =>
+        wordSql(`mx${j}`, `x${j}`, `px${j}`, `pxs${j}`)
     ).join(" OR ");
 
     return `(${found} AND NOT (${anyExcluded}))`;

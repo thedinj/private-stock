@@ -33,6 +33,8 @@ interface TriChipProps {
      * cost the panel's numbers are built to avoid (§20 "Facets without counts").
      */
     count?: number;
+    /** What else it is on, after the count: "12 performers" on a keyword. */
+    note?: string;
     state: ChipState;
     onCycle: () => void;
     /** What it shows, when the name would not say it -- the ♥ and None chips. */
@@ -68,6 +70,7 @@ const STATE_WORDS: Record<ChipState, string> = {
 export const TriChip: React.FC<TriChipProps> = ({
     name,
     count,
+    note,
     state,
     onCycle,
     display,
@@ -102,6 +105,11 @@ export const TriChip: React.FC<TriChipProps> = ({
         : state === "off"
           ? "click to show only items with it"
           : `click for ${opposite.name.toLowerCase()} instead`;
+    // Nought is worth saying only when there is nothing else to say.
+    const figures = [
+        ...(count === undefined || (count === 0 && note) ? [] : [count.toLocaleString()]),
+        ...(note ? [note] : []),
+    ];
     const marker =
         state === "without" ? (
             <span className={classes.minus}>−</span>
@@ -127,14 +135,14 @@ export const TriChip: React.FC<TriChipProps> = ({
             /* Dimmed rather than hidden when it would match nothing here: the numbers are the
            filter, and a tag that vanished whenever another choice excluded it would make the
            list reshuffle under the pointer. Never dimmed once it is doing something. */
-            opacity={count === 0 && state === "off" ? 0.45 : undefined}
+            opacity={count === 0 && !note && state === "off" ? 0.45 : undefined}
             classNames={{
                 label: state === "without" ? `${classes.label} ${classes.without}` : classes.label,
                 iconWrapper: or && state === "with" ? classes.orWrapper : undefined,
             }}
         >
             {display ?? name}
-            {count !== undefined && ` (${count.toLocaleString()})`}
+            {figures.length > 0 && ` (${figures.join(" · ")})`}
         </Chip>
     );
 };

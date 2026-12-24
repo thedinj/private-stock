@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sortDirectionSchema, type SortDirection } from "../domain.js";
 import type { FilterGroup } from "./filterLogic.js";
 import { markFilterSchema, mediaListItemSchema } from "./media.js";
+import { carriedKeywordSchema, describedTagsSchema, tagKeywordFilterShape } from "./tagKeywords.js";
 import { facetKindSchema, tagPictureSchema, tagScopeSchema, tagSchema } from "./tags.js";
 
 /**
@@ -111,6 +112,8 @@ export const tagBrowseQuerySchema = z.object({
     size: listOf(tagBrowseSizeSchema),
     /** By the viewer's average rating of its videos. */
     rating: listOf(tagBrowseRatingSchema),
+    /** By the keywords on them, for performers and sources (§6). */
+    ...tagKeywordFilterShape,
     /**
      * Which thumbnails each row shows.
      *
@@ -383,6 +386,10 @@ export const tagProfileSchema = z.object({
     latestAddedAt: z.string().nullable(),
     /** In page order: Recently added, the day's mix (`tagShelfMix`), then its photos. */
     shelves: z.array(tagShelfSchema),
+    /** The keywords on this performer or source; empty for any other tag. */
+    keywords: z.array(carriedKeywordSchema),
+    /** The performers and sources this keyword is on; empty for any other tag. */
+    describes: z.array(describedTagsSchema),
 });
 export type TagProfile = z.infer<typeof tagProfileSchema>;
 
