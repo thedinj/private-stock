@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
     Anchor,
@@ -362,6 +363,40 @@ const NotNaming: React.FC<{ mediaId: string; person: Person; compact?: boolean }
 };
 
 /**
+ * "Tag without a name": somebody worth keeping track of whom nobody can name yet, tagged on this
+ * item alone as the room's next mystery performer (§6 "Mystery performers"). Held from the press
+ * until the people are read again, so a second press cannot make a second one.
+ */
+const WithoutName: React.FC<{ mediaId: string; person: Person }> = ({ mediaId, person }) => {
+    const decide = useDecideItemPeople(mediaId);
+
+    return (
+        <>
+            <Button
+                size="compact-md"
+                variant="default"
+                // Wraps on a set-aside face's narrow card.
+                mih={44}
+                h="auto"
+                maw="100%"
+                styles={{ label: { whiteSpace: "normal" } }}
+                disabled={decide.isPending || decide.isSuccess}
+                loading={decide.isPending}
+                onClick={() => decide.mutate({ action: "unnamed", person: facesOf(person) })}
+                style={{ alignSelf: "flex-start" }}
+            >
+                Tag without a name
+            </Button>
+            {decide.error && (
+                <Text size="xs" c="oxblood.4">
+                    {decide.error.message}
+                </Text>
+            )}
+        </>
+    );
+};
+
+/**
  * Who is already in the item, one press each: a face nobody matched is most often one of them,
  * the same person split in two. Their own closest match first.
  */
@@ -452,6 +487,18 @@ const UnknownRow: React.FC<{
                     <Text size="xs" c={decide.error ? "oxblood.4" : "dimmed"}>
                         {decide.error ? decide.error.message : "Nobody matched yet"}
                     </Text>
+                    {person.newPerson && (
+                        <Anchor
+                            component={Link}
+                            href={`/review/faces?tab=newPeople&person=${encodeURIComponent(person.newPerson.id)}`}
+                            size="sm"
+                            style={{ display: "inline-flex", alignItems: "center", minHeight: 44 }}
+                        >
+                            Also in {person.newPerson.items} other{" "}
+                            {person.newPerson.items === 1 ? "item" : "items"} ›
+                        </Anchor>
+                    )}
+                    <WithoutName mediaId={mediaId} person={person} />
                     <NotNaming mediaId={mediaId} person={person} />
                 </Stack>
             </Group>
@@ -505,6 +552,7 @@ const SetAsideCard: React.FC<{
             >
                 Ask again
             </Button>
+            <WithoutName mediaId={mediaId} person={person} />
             {decide.error && (
                 <Text size="xs" c="oxblood.4">
                     Not saved

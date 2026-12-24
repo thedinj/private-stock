@@ -664,6 +664,18 @@ const Matches: React.FC<{
                                 ))}
                             </Group>
                         )}
+                        <Button
+                            variant="default"
+                            h={44}
+                            loading={name.isPending && name.variables?.performer.by === "unnamed"}
+                            disabled={name.isPending}
+                            onClick={() => save({ by: "unnamed" })}
+                            style={{ alignSelf: "flex-start" }}
+                        >
+                            {them > 0
+                                ? `Tag ${items(them + 1)} without a name`
+                                : "Tag without a name"}
+                        </Button>
                         <NameBox
                             busy={name.isPending}
                             disabled={false}

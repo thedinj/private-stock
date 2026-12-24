@@ -137,6 +137,7 @@ export const reads = {
     mediaText: mediaTextRepo.listForMedia,
     clipsForMedia: clipRepo.listForMedia,
     itemPeople: appearanceRepo.itemPeople,
+    newPeopleOnItem: appearanceRepo.newPeopleOnItem,
     artifactsForMedia: artifactRepo.listForMedia,
     activeCopies: dupeRepo.activeCopies,
     reviewMarks: reviewPassRepo.marksFor,

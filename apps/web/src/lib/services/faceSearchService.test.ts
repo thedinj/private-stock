@@ -104,6 +104,7 @@ vi.mock("@private-stock/db", async () => {
         },
         tagRepo: {
             ensureTag: () => "coined",
+            coinMysteryPerformer: () => "coined",
             resolveName: (_kind: string, name: string) =>
                 Object.entries(NAMES).some(([id, known]) => id !== "coined" && known === name)
                     ? { via: "name" }
@@ -311,6 +312,13 @@ describe("naming the face on the frame", () => {
         expect(() =>
             nameFromSearch("s1", 0, { performer: { by: "name", name: "!!" }, people: [] }, admin)
         ).toThrow(/letter or digit/);
+    });
+
+    it("tags somebody nobody can name, with no rematch: nothing matches a label", () => {
+        nameFromSearch("s1", 0, { performer: { by: "unnamed" }, people: [] }, admin);
+
+        expect(state.calls).toContainEqual(["named", "coined"]);
+        expect(state.calls).not.toContainEqual(["vocabulary", "performer"]);
     });
 
     it("offers who the face most likely is: confirmed in the video first, then by reference", () => {

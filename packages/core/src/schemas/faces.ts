@@ -452,6 +452,11 @@ export const itemPeopleSchema = z.object({
                     closest: z.boolean(),
                 })
             ),
+            /**
+             * For somebody nobody matched: the new person they are part of (§5f "New people"), and
+             * how many other items have them. Null where they were seen nowhere else.
+             */
+            newPerson: z.object({ id: z.string(), items: z.number() }).nullable(),
         })
     ),
     named: z.array(
@@ -475,6 +480,7 @@ const itemPerson = z.object({
  * What the item's page says of a person in it, or of a performer its text names: one decision.
  * `is` tags the item if it does not carry them and confirms the person's faces; `isNot` refuses
  * the person for them, taking back a confirmation; `name` is `is` for a name typed, coined if new;
+ * `unnamed` is `is` for a new performer nobody can name yet (§6 "Mystery performers");
  * `addNamed` tags a performer the text names; `refuseNamed` is "not them" on the item. `setAside`
  * is "Not naming them" (the set-aside of New people's same button); `askAgain` takes it back.
  */
@@ -484,6 +490,7 @@ export const itemPeopleDecisionSchema = z.discriminatedUnion("action", [
     z.object({ action: z.literal("is"), tagId: z.string().min(1).max(64), person: itemPerson }),
     z.object({ action: z.literal("isNot"), tagId: z.string().min(1).max(64), person: itemPerson }),
     z.object({ action: z.literal("name"), name: tagNameSchema, person: itemPerson }),
+    z.object({ action: z.literal("unnamed"), person: itemPerson }),
     z.object({ action: z.literal("addNamed"), tagId: z.string().min(1).max(64) }),
     z.object({ action: z.literal("refuseNamed"), tagId: z.string().min(1).max(64) }),
 ]);
@@ -599,6 +606,12 @@ export const performerNamedSchema = z.discriminatedUnion("by", [
 ]);
 export type PerformerNamed = z.infer<typeof performerNamedSchema>;
 
+/** The same, or a new one nobody can name yet (§6 "Mystery performers"). */
+const performerOrUnnamedSchema = z.discriminatedUnion("by", [
+    ...performerNamedSchema.options,
+    z.object({ by: z.literal("unnamed") }),
+]);
+
 /**
  * What is said of a new person's cards, those ticked: `name` — they are this performer, picked or
  * coined, or a new one nobody can name (§6 "Mystery performers") — `notOnePerson` — out of every gathering for good — `later` — set aside, not named — or
@@ -607,10 +620,7 @@ export type PerformerNamed = z.infer<typeof performerNamedSchema>;
 export const newPeopleDecisionSchema = z.discriminatedUnion("action", [
     z.object({
         action: z.literal("name"),
-        performer: z.discriminatedUnion("by", [
-            ...performerNamedSchema.options,
-            z.object({ by: z.literal("unnamed") }),
-        ]),
+        performer: performerOrUnnamedSchema,
         people: newPeoplePeople,
     }),
     z.object({ action: z.literal("notOnePerson"), people: newPeoplePeople }),
@@ -707,12 +717,12 @@ export const faceSearchMatchesSchema = z.object({
 export type FaceSearchMatches = z.infer<typeof faceSearchMatchesSchema>;
 
 /**
- * Who is this?, named (§5f): the person on the frame is this performer — picked, or coined with the
- * typo check — and so is each candidate said to be them; those said not to be them are refused for
+ * Who is this?, named (§5f): the person on the frame is this performer — picked, coined with the
+ * typo check, or a new one nobody can name — and so is each candidate said to be them; those said not to be them are refused for
  * the performer. The video asked from is always tagged.
  */
 export const faceSearchNameSchema = z.object({
-    performer: performerNamedSchema,
+    performer: performerOrUnnamedSchema,
     people: z
         .array(
             z.object({

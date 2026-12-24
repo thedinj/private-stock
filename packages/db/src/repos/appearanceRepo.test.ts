@@ -550,6 +550,20 @@ describe("new people", () => {
         ).toEqual(["np-a", "np-a"]);
     });
 
+    it("says how many other items somebody in an item is in, leaving out those decided", () => {
+        for (const id of ["a1", "a2", "a3"]) stranger(id, "np-a");
+        const named = stranger("a4", "np-a");
+        stranger("b1", "np-b");
+
+        appearanceRepo.confirmPerson(named, named[0], "kim", "someone");
+
+        expect(appearanceRepo.newPeopleOnItem("a1", ["root"])).toMatchObject([
+            { newPersonId: "np-a", items: 2 },
+        ]);
+        expect(appearanceRepo.newPeopleOnItem("b1", ["root"])).toEqual([]);
+        expect(appearanceRepo.newPeopleOnItem("a1", ["elsewhere"])).toEqual([]);
+    });
+
     it("leaves out people somebody named, put off, or took out", () => {
         const named = stranger("a1", "np-a");
         const later = stranger("a2", "np-a");

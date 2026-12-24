@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
     named: [] as { tagId: string; field: string }[],
     carried: [] as { tagId: string; kind: string; source: string; private: null }[],
     refused: [] as string[],
+    newPeople: [] as { id: string; newPersonId: string; items: number }[],
+    confirms: 1,
     setAsideDecisions: [] as { decisionId: string; elsewhere: number }[],
     decisions: [] as Record<string, unknown>[],
     calls: [] as unknown[][],
@@ -44,7 +46,11 @@ vi.mock("@private-stock/db", () => ({
             { appearanceId: "p3", id: "h1", mediaId: "m1" },
         ],
         facesOnItem: (_mediaId: string, faceIds: string[]) => faceIds,
-        confirmPerson: (...args: unknown[]) => state.calls.push(["confirm", ...args]),
+        newPeopleOnItem: () => state.newPeople,
+        confirmPerson: (...args: unknown[]) => {
+            state.calls.push(["confirm", ...args]);
+            return state.confirms;
+        },
         takeBackPerson: (...args: unknown[]) => state.calls.push(["takeBack", ...args]),
         refusedTagsOf: () => state.refused,
         setAsidePeople: (...args: unknown[]) => state.calls.push(["setAside", ...args]),
@@ -65,11 +71,12 @@ vi.mock("@private-stock/db", () => ({
     tagRepo: {
         aliasesByTag: () => new Map(),
         findById: (id: string) =>
-            ({ jane: "Jane", kim: "Kim", new: "New" })[id]
+            ({ jane: "Jane", kim: "Kim", new: "New", mystery: "Mystery Performer 1" })[id]
                 ? { id, kind: "performer", name: id, ownerId: null, domain: "cellar" }
                 : undefined,
         listForMedia: () => state.carried,
         ensureTag: () => "new",
+        coinMysteryPerformer: () => "mystery",
         resolveName: () => undefined,
     },
 }));
@@ -126,6 +133,8 @@ beforeEach(() => {
     state.calls = [];
     state.notThem = [];
     state.refused = [];
+    state.newPeople = [];
+    state.confirms = 1;
     state.setAsideDecisions = [];
 });
 
@@ -243,6 +252,35 @@ describe("saying who", () => {
             "takeBack",
             "confirm",
             "tag",
+        ]);
+    });
+
+    it("tags this item alone with a new performer nobody can name", () => {
+        decideItemPeople("m1", { action: "unnamed", person }, admin);
+
+        expect(state.decisions).toMatchObject([{ verdict: "is", surface: "item" }]);
+        expect(state.calls).toEqual([
+            ["confirm", ["g1"], "g1", "mystery", "u1"],
+            ["tag", [{ mediaId: "m1", tagId: "mystery" }]],
+        ]);
+    });
+
+    it("makes no mystery performer of somebody named since the page was read", () => {
+        state.confirms = 0;
+
+        expect(() => decideItemPeople("m1", { action: "unnamed", person }, admin)).toThrow(
+            /already/
+        );
+        expect(state.calls.map((call) => call[0])).toEqual(["confirm"]);
+    });
+
+    it("says how many other items somebody nobody matched is in", () => {
+        state.rows = [row("p1", "f1", {}), row("p2", "g1", {})];
+        state.newPeople = [{ id: "p1", newPersonId: "np", items: 6 }];
+
+        expect(itemPeople("m1", admin).people.map((p) => p.newPerson)).toEqual([
+            { id: "np", items: 6 },
+            null,
         ]);
     });
 

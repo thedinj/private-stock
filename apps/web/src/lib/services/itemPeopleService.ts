@@ -1,5 +1,6 @@
 import {
     AuthorizationError,
+    ConflictError,
     NotFoundError,
     SUGGEST_LINE,
     SUGGEST_MARGIN,
@@ -74,13 +75,14 @@ const libraryPerformer = (tagId: string, auth: AuthContext) => {
  * them in memory (§20 "An item reads ahead"). Its people were up to 0.6 s of the web's thread on
  * a cold NAS each time the panel opened (2026-12-01, `[stall]`).
  */
-function* peopleReadAhead(mediaId: string): ReadPlan<void> {
+function* peopleReadAhead(mediaId: string, rootIds: readonly string[]): ReadPlan<void> {
     const people = yield* read("itemPeople", mediaId);
 
     yield* read(
         "appearanceFaces",
         people.map((row) => row.id)
     );
+    yield* read("newPeopleOnItem", mediaId, rootIds);
 }
 
 /** `itemPeople` after its rows have been read ahead: what the route asks for. */
@@ -90,7 +92,7 @@ export const loadItemPeople = async (
     signal?: AbortSignal
 ): Promise<ItemPeople> => {
     requireAdmin(auth);
-    await runOffThread(peopleReadAhead(mediaId), signal);
+    await runOffThread(peopleReadAhead(mediaId, auth.accessibleRootIds), signal);
 
     return itemPeople(mediaId, auth);
 };
@@ -102,6 +104,11 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
     const rows = appearanceRepo.itemPeople(mediaId);
     const faces = appearanceRepo.appearanceFaces(rows.map((row) => row.id));
     const crops = new Map(faces.flatMap(reviewFace).map((face) => [face.id, face]));
+    const newPeople = new Map(
+        appearanceRepo
+            .newPeopleOnItem(mediaId, auth.accessibleRootIds)
+            .map((row) => [row.id, { id: row.newPersonId, items: row.items }])
+    );
     const named = mentionRepo.untaggedPerformersNamedOn(mediaId);
     // The library's tags on it: who it carries, and whether the app put them there.
     const carried = new Map(
@@ -188,6 +195,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                     byApp: tag?.source === "ai",
                     tagged: tag !== undefined,
                     inItem: [],
+                    newPerson: null,
                 },
             ];
         }
@@ -206,6 +214,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                     byApp: carried.get(settled.id)?.source === "ai",
                     tagged: true,
                     inItem: [],
+                    newPerson: null,
                 },
             ];
         }
@@ -230,6 +239,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                     byApp: false,
                     tagged: false,
                     inItem: [],
+                    newPerson: null,
                 },
             ];
         }
@@ -251,6 +261,7 @@ export const itemPeople = (mediaId: string, auth: AuthContext): ItemPeople => {
                 byApp: false,
                 tagged: performer ? carried.has(performer.id) : false,
                 inItem: performer ? [] : inItemFor(row, card.faceIds),
+                newPerson: performer ? null : (newPeople.get(row.id) ?? null),
             },
         ];
     });
@@ -391,7 +402,12 @@ export const decideItemPeople = (
                               ),
                               auth
                           )
-                        : libraryPerformer(decision.tagId, auth);
+                        : decision.action === "unnamed"
+                          ? libraryPerformer(
+                                tagRepo.coinMysteryPerformer(roomOf(auth), auth.userId),
+                                auth
+                            )
+                          : libraryPerformer(decision.tagId, auth);
 
                 faceDecisionRepo.nameActive(tag.id);
 
@@ -404,14 +420,20 @@ export const decideItemPeople = (
                     );
                 }
 
-                return (
-                    appearanceRepo.confirmPerson(
-                        person!.faceIds,
-                        person!.shownFaceId,
-                        tag.id,
-                        auth.userId
-                    ) + tagItem(mediaId, tag.id, tag.name, auth.userId, "face")
+                const confirmed = appearanceRepo.confirmPerson(
+                    person!.faceIds,
+                    person!.shownFaceId,
+                    tag.id,
+                    auth.userId
                 );
+
+                // Said to be somebody since the page was read: a second mystery performer would be
+                // tagged on the item with no face of their own.
+                if (decision.action === "unnamed" && confirmed === 0) {
+                    throw new ConflictError("Somebody has said who this is already. Reload it.");
+                }
+
+                return confirmed + tagItem(mediaId, tag.id, tag.name, auth.userId, "face");
             })()
     );
 

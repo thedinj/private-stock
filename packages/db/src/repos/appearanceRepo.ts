@@ -842,6 +842,37 @@ export const personOf = (faceId: string): string[] => {
     return faces.length > 0 ? faces : [faceId];
 };
 
+/** Nobody has said who appearance `a`, gathered as a new person, is: not named, put off or taken out. */
+const STILL_NEW = `NOT ${SETTLED_BY_TAG}
+           AND NOT EXISTS (SELECT 1 FROM "Face" f
+                            WHERE f."appearanceId" = a."id"
+                              AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL
+                                   OR f."scatteredAt" IS NOT NULL))`;
+
+/**
+ * The people in an item who are part of a new person (§5f "New people"), by appearance: which, and
+ * how many *other* items this viewer can see have them. None for somebody seen nowhere else.
+ */
+export const newPeopleOnItem = (
+    mediaId: string,
+    rootIds: readonly string[]
+): { id: string; newPersonId: string; items: number }[] => {
+    const params: Record<string, unknown> = { mediaId };
+    const where = visible(rootIds, params);
+
+    return db
+        .prepare(
+            `SELECT h."id", h."newPersonId", count(DISTINCT a."mediaId") AS "items"
+               FROM "FaceAppearance" h
+               JOIN "FaceAppearance" a ON a."newPersonId" = h."newPersonId"
+                                      AND a."mediaId" <> h."mediaId"
+               JOIN "Media" m ON m."id" = a."mediaId"
+              WHERE h."mediaId" = :mediaId AND ${where} AND ${STILL_NEW}
+              GROUP BY h."id"`
+        )
+        .all(params) as { id: string; newPersonId: string; items: number }[];
+};
+
 /**
  * New people worth asking about (§5f "New people"): gatherings on enough items this viewer can
  * see, the most items first, a page at a time, with how many there are.
@@ -857,11 +888,7 @@ export const newPeople = (
     const gathered = `
         SELECT a."newPersonId", count(DISTINCT a."mediaId") AS "items"
           FROM "FaceAppearance" a JOIN "Media" m ON m."id" = a."mediaId"
-         WHERE a."newPersonId" IS NOT NULL AND ${where} AND NOT ${SETTLED_BY_TAG}
-           AND NOT EXISTS (SELECT 1 FROM "Face" f
-                            WHERE f."appearanceId" = a."id"
-                              AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL
-                                   OR f."scatteredAt" IS NOT NULL))
+         WHERE a."newPersonId" IS NOT NULL AND ${where} AND ${STILL_NEW}
          GROUP BY a."newPersonId" HAVING "items" >= :minItems`;
 
     return {
@@ -913,11 +940,7 @@ export const newPersonPeople = (
                    FROM "FaceAppearance" a JOIN "Media" m ON m."id" = a."mediaId"
                    LEFT JOIN "Tag" t ON t."id" = a."matchTagId"
                   WHERE a."newPersonId" IN (SELECT value FROM json_each(:ids)) AND ${where}
-                    AND NOT ${SETTLED_BY_TAG}
-                    AND NOT EXISTS (SELECT 1 FROM "Face" f
-                                     WHERE f."appearanceId" = a."id"
-                                       AND (f."tagId" IS NOT NULL OR f."skippedAt" IS NOT NULL
-                                            OR f."scatteredAt" IS NOT NULL))
+                    AND ${STILL_NEW}
              ) WHERE "perItem" = 1 AND "n" <= :each
              ORDER BY "newPersonId", "n"`
         )

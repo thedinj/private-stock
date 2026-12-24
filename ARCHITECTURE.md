@@ -4547,7 +4547,10 @@ was then a name: "Unknown 14" is a strong full name to "Tagging from a name, by 
 So a library performer can be **unnamed** (`Tag.unnamed`): their name is only a label. **Group without
 a name**, in New people (§5f), coins one as it would a named one -- items tagged, faces confirmed, one
 decision to undo -- under the room's next label: "Mystery Performer 14", "Mystery Person 14" in the
-Parlour, "Mystery Player 14" in the Game Room.
+Parlour, "Mystery Player 14" in the Game Room. **Tag without a name** (2026-12-24) does the same from
+an item: on a face nobody matched or one set aside (§5f "People in this item"), for that item alone,
+and in the viewer's Who is this?, for it and the matches ticked. The rest of a gathering is not taken
+along unseen: the face says "Also in 6 other items", which opens them in New people to be looked at.
 
 - **Everything about the person works**: face suggestions and tagging by face, their page, picture,
   ratings, favourites, keywords and Same person?. The header's search and the tag boxes find the label.
