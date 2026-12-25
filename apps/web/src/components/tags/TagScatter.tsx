@@ -4,8 +4,10 @@ import { useMemo } from "react";
 import { Box } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 
+import { useHonoredTags } from "@/lib/api/tags";
 import { nudge, videosAxis } from "@/lib/tagScatter";
 
+import { HonoredPoint } from "./TagMark";
 import classes from "./TagScatter.module.scss";
 
 /**
@@ -16,7 +18,8 @@ import classes from "./TagScatter.module.scss";
  *
  * Every dot is a button with a finger-sized target, nudged a little by its id so equal figures
  * are a cloud rather than one dot. Points with no value yet wait in the tray beneath, when the
- * caller asks for one.
+ * caller asks for one. An honored tag is a crowned heart instead of a dot (§6 "Honors"), drawn
+ * after the rest so no dot covers it.
  */
 
 export interface ScatterPoint {
@@ -95,9 +98,17 @@ export const TagScatter = <P extends ScatterPoint>({
             ),
         [points, across]
     );
+    const honored = useHonoredTags();
     const placed = useMemo(
-        () => points.map((point) => ({ point, offset: nudge(point.id) })),
-        [points]
+        () =>
+            points
+                .map((point) => ({
+                    point,
+                    offset: nudge(point.id),
+                    crowned: honored.has(point.id),
+                }))
+                .sort((a, b) => Number(a.crowned) - Number(b.crowned)),
+        [points, honored]
     );
 
     const right = Math.max(PAD.left, width - PAD.right);
@@ -185,7 +196,7 @@ export const TagScatter = <P extends ScatterPoint>({
 
                     {underlay?.(frame)}
 
-                    {shown.map(({ point, offset: [dx, dy] }) => {
+                    {shown.map(({ point, offset: [dx, dy], crowned }) => {
                         const [cx, cy] = at(point);
 
                         return (
@@ -193,11 +204,12 @@ export const TagScatter = <P extends ScatterPoint>({
                                 key={point.id}
                                 className={classes.dot}
                                 data-favorite={point.favorite || undefined}
+                                data-honored={crowned || undefined}
                                 data-active={point.id === active || undefined}
                                 data-dim={dim?.(point) || undefined}
                                 role="button"
                                 tabIndex={0}
-                                aria-label={describe(point)}
+                                aria-label={`${describe(point)}${crowned ? ", honoured" : ""}`}
                                 onClick={() => onPick(point)}
                                 onKeyDown={(event) => {
                                     if (event.key === "Enter" || event.key === " ") {
@@ -214,9 +226,16 @@ export const TagScatter = <P extends ScatterPoint>({
                                 <circle
                                     cx={cx + dx}
                                     cy={cy + dy}
-                                    r={point.favorite ? 5 : 4}
+                                    r={crowned ? 10 : point.favorite ? 5 : 4}
                                     className={classes.mark}
                                 />
+                                {crowned && (
+                                    <HonoredPoint
+                                        x={cx + dx}
+                                        y={cy + dy}
+                                        size={point.id === active ? 22 : 18}
+                                    />
+                                )}
                             </g>
                         );
                     })}

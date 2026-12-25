@@ -356,6 +356,23 @@
     white-space: nowrap;
 }
 
+.tileHeart,
+.tileCrown {
+    display: inline-grid;
+    place-items: center;
+    margin-right: 4px;
+    vertical-align: -0.15em;
+}
+
+.tileCrown {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    vertical-align: -0.35em;
+    color: var(--mantine-color-oxblood-5);
+    background: var(--ps-surface);
+}
+
 .tileCount {
     font-size: var(--mantine-font-size-xs);
     font-variant-numeric: tabular-nums;

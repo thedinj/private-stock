@@ -11,6 +11,7 @@ import type { TagBrowseView } from "@/lib/tagBrowseView";
 
 import classes from "./TagMap.module.scss";
 import { averageText } from "./tagFigures";
+import { TagMark } from "./TagMark";
 import { type ScatterPoint, TagScatter } from "./TagScatter";
 
 /**
@@ -114,7 +115,7 @@ export const TagMap: React.FC<TagMapProps> = ({ points, total, seed, onChange })
                 callout={(dot) => (
                     <>
                         <Text size="sm" className={classes.calloutName}>
-                            {dot.name}
+                            <TagMark tagId={dot.id} favorite={dot.favorite} /> {dot.name}
                         </Text>
                         <Text size="xs" c="dimmed">
                             {dot.videos.toLocaleString()} videos · {averageText(dot.average)}

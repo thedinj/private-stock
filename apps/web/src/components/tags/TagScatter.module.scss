@@ -58,6 +58,18 @@
         fill: var(--mantine-color-brass-3);
     }
 
+    // Honored: the crowned heart is the mark, and this only the disc that sets it off its
+    // neighbours and rings it when focused.
+    .dot[data-honored] & {
+        r: 10px;
+        fill: rgba(var(--ps-scrim-rgb), 0.45);
+        stroke: none;
+    }
+
+    .dot[data-honored][data-active] & {
+        r: 12px;
+    }
+
     .dot:focus-visible & {
         stroke: var(--mantine-color-text);
         stroke-width: 2px;

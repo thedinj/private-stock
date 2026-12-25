@@ -4037,6 +4037,12 @@ keeps that job; honors are for finding the top ten or so. The app says **Honours
 - **One drawn heart everywhere** (`HeartGlyph`): outline, filled, crowned. The ♥ character differs
   by font and none has a crowned one. The crown is gold in every room (`honorGold`), not the
   room's accent. Picked from thirteen over a gold rim, laurels, a medal and an ace of hearts.
+- **Charts crown them too** (2026-12-24). On the map and the taste quadrant (`TagScatter`) the
+  crowned heart takes the dot's place, over the others; on the co-star network it sits on the
+  circle's edge, since the circle's size is their videos; on the treemap it is on a small plate,
+  because red and gold are lost on the tiles' red and brass. The Insights cards that leave the
+  heart off, everyone on them being a favourite, still show the crowned one: it does tell them
+  apart.
 - **It follows the tag** as the heart does, through a merge or a publish, and ends when the tag is
   moved to a kind that cannot be honored.
 - **Rejected**: levels of heart or a rating of performers (a second scale to agonise over beside

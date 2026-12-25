@@ -71,6 +71,7 @@ import {
     useInsights,
     useRefreshInsights,
 } from "@/lib/api/insights";
+import { useHonoredTags } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { untaggedMentionsHref } from "@/lib/libraryQuery";
@@ -344,6 +345,8 @@ const ITEM_ORDER: InsightItemListKind[] = [
  * A performer's round picture, with a small heart on its lower edge when the person favourites
  * them -- the performer as a whole, not anything about the list they are on. Read as the page
  * was last fetched; a heart pressed on the page reaches it with the refetch that follows.
+ * An honored one is always crowned, and larger, since the crown is lost at the heart's size: even
+ * where `plainHeart` is off, because every row there has a heart but few have honors.
  * `side` puts the heart on the left, for the first of a pair, whose right edge the second covers.
  *
  * Takes a ref and passes on what it is given, so a `TagPeek` can open over it.
@@ -354,24 +357,34 @@ const Face = forwardRef<
         tagId: string;
         src: string | null;
         favorite: boolean;
+        /** Whether a heart without honors is worth drawing on this list. */
+        plainHeart?: boolean;
         side?: "left" | "right";
     }
->(({ tagId, src, favorite, side = "right", className, ...rest }, ref) => (
-    <span ref={ref} className={`${classes.face} ${className ?? ""}`} {...rest}>
-        <Avatar src={src} alt="" radius="xl" size={32} className={classes.faceAvatar} />
-        {favorite && (
-            <span className={classes.faceHeart} data-side={side}>
-                <TagMark tagId={tagId} favorite={favorite} size={10} />
-            </span>
-        )}
-    </span>
-));
+>(({ tagId, src, favorite, plainHeart = true, side = "right", className, ...rest }, ref) => {
+    const honored = useHonoredTags().has(tagId);
+
+    return (
+        <span ref={ref} className={`${classes.face} ${className ?? ""}`} {...rest}>
+            <Avatar src={src} alt="" radius="xl" size={32} className={classes.faceAvatar} />
+            {(honored || (favorite && plainHeart)) && (
+                <span
+                    className={classes.faceHeart}
+                    data-side={side}
+                    data-honored={honored || undefined}
+                >
+                    <TagMark tagId={tagId} favorite={favorite} size={honored ? 14 : 10} />
+                </span>
+            )}
+        </span>
+    );
+});
 Face.displayName = "Face";
 
 /**
  * The cards whose rows the heart would say nothing on: every entry on the three Favourites
  * cards is a favourite by definition, and "Rated highly, not a favourite" carries the heart
- * button itself, which already says it.
+ * button itself, which already says it. Honors are still shown on them.
  */
 const HEART_SAYS_NOTHING: ReadonlySet<InsightListKind> = new Set([
     "ratedNotFavorite",
@@ -391,7 +404,8 @@ const TagRow: React.FC<{ row: InsightTagRow; list: InsightListKind }> = ({ row, 
                 <Face
                     tagId={row.tagId}
                     src={row.pictureUrl}
-                    favorite={row.favorite && !HEART_SAYS_NOTHING.has(list)}
+                    favorite={row.favorite}
+                    plainHeart={!HEART_SAYS_NOTHING.has(list)}
                 />
             </TagPeek>
             <TagPeek tagId={row.tagId}>

@@ -24,8 +24,10 @@ import {
     tasteBand,
 } from "@private-stock/core";
 
-import { TagMark } from "@/components/tags/TagMark";
+import { HeartGlyph } from "@/components/media/Glyph";
+import { HonoredPoint, TagMark } from "@/components/tags/TagMark";
 import { TagScatter } from "@/components/tags/TagScatter";
+import { useHonoredTags } from "@/lib/api/tags";
 import { formatBytes } from "@/lib/dupeTriage";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { NAME_ORIGIN_LABELS } from "@/lib/filterWords";
@@ -740,7 +742,7 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
         <Card
             eyebrow={facetLabelPlural("performer")}
             title="Taste quadrant"
-            rule={`Each dot is one with ${INSIGHT_QUADRANT_MIN_VIDEOS}+ videos, ${INSIGHT_MIN_RATED}+ rated 3★ or more: across, how many videos (log scale); up, how many of those 3★+ you rated 4–5★. The lines are the middle count and your own share, ${percent(split.share, 1)}. 1–2★ count for nobody, so clearing them out moves no one. Favourites in red`}
+            rule={`Each dot is one with ${INSIGHT_QUADRANT_MIN_VIDEOS}+ videos, ${INSIGHT_MIN_RATED}+ rated 3★ or more: across, how many videos (log scale); up, how many of those 3★+ you rated 4–5★. The lines are the middle count and your own share, ${percent(split.share, 1)}. 1–2★ count for nobody, so clearing them out moves no one. Favourites in red, honours crowned`}
         >
             <TagScatter
                 points={points}
@@ -799,7 +801,9 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
                 )}
                 callout={(point) => (
                     <>
-                        <Text size="sm">{point.name}</Text>
+                        <Text size="sm">
+                            <TagMark tagId={point.tagId} favorite={point.favorite} /> {point.name}
+                        </Text>
                         <Text size="xs" c="dimmed">
                             {number(point.videos)} videos · {percent(point.high, point.rated)} at
                             4–5★
@@ -811,6 +815,7 @@ const TasteQuadrant: React.FC<{ view: InsightsView }> = ({ view }) => {
                 {chosen ? (
                     <>
                         <Anchor component={Link} prefetch={false} href={`/tags/${chosen.tagId}`}>
+                            <TagMark tagId={chosen.tagId} favorite={chosen.favorite} />{" "}
                             {chosen.name}
                         </Anchor>{" "}
                         <Text span c="dimmed" size="sm">
@@ -1067,6 +1072,7 @@ const BAND_HUES = {
 
 const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
     const { ref, width } = useElementSize();
+    const honoredTags = useHonoredTags();
     // Taste from what is kept (§14i): a clear-out recolours nobody.
     const mean = keptMean(view.inventory.ratings);
     const top = view.performerFigures.top.slice(0, INSIGHT_TREEMAP_TILES);
@@ -1074,7 +1080,9 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
     const tiles = [
         ...top.map((figure) => ({
             key: figure.tagId,
-            label: `${figure.favorite ? "♥ " : ""}${figure.name}`,
+            label: figure.name,
+            favorite: figure.favorite,
+            honored: honoredTags.has(figure.tagId),
             value: figure.videos,
             color: BAND_HUES[tasteBand(figure.ratings, mean) ?? "none"],
             href: `/tags/${figure.tagId}` as string | null,
@@ -1083,6 +1091,8 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
         {
             key: "others",
             label: "Everyone else",
+            favorite: false,
+            honored: false,
             value: Math.max(0, view.performerFigures.totalVideos - shownVideos),
             color: HUE.well,
             href: null,
@@ -1091,6 +1101,8 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
         {
             key: "untagged",
             label: `No ${PERFORMER()}`,
+            favorite: false,
+            honored: false,
             value: view.backlog.noPerformer,
             color: "var(--mantine-color-dark-4)",
             href: videos({ groups: groups(NO_PERFORMER) }),
@@ -1115,7 +1127,7 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
         <Card
             eyebrow={facetLabelPlural("performer")}
             title="Your library as a treemap"
-            rule={`Area is videos. Colour is their 3★+ ratings against yours${mean === null ? "" : ` (${stars(mean)})`}: only what you keep counts, so clearing out recolours nobody. ♥ is a favourite. A video with two counts for both`}
+            rule={`Area is videos. Colour is their 3★+ ratings against yours${mean === null ? "" : ` (${stars(mean)})`}: only what you keep counts, so clearing out recolours nobody. A heart is a favourite, a crowned one your honours. A video with two counts for both`}
         >
             <div ref={ref} className={classes.treemap} style={{ height }}>
                 {rects.map((rect, index) => {
@@ -1133,13 +1145,31 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
                         // Text that reads on the tile: light on the two dark ones.
                         color: tile.dark ? "var(--mantine-color-text)" : undefined,
                     };
-                    const body = label && (
+                    // On a plate, since red and gold are lost on the tiles' own red and brass.
+                    const crown = tile.honored && (
+                        <span className={classes.tileCrown}>
+                            <HeartGlyph size={14} mark="honored" />
+                        </span>
+                    );
+                    const body = label ? (
                         <>
-                            <span className={classes.tileName}>{tile.label}</span>
+                            <span className={classes.tileName}>
+                                {crown ||
+                                    (tile.favorite && (
+                                        <span className={classes.tileHeart}>
+                                            <HeartGlyph size={12} />
+                                        </span>
+                                    ))}
+                                {tile.label}
+                            </span>
                             <span className={classes.tileCount}>{number(tile.value)}</span>
                         </>
+                    ) : (
+                        // Too small for a name, but not for who it is.
+                        rect.w > 38 && rect.h > 34 && crown
                     );
-                    const title = `${tile.label}: ${number(tile.value)} videos`;
+                    const mark = tile.honored ? ", honoured" : tile.favorite ? ", a favourite" : "";
+                    const title = `${tile.label}${mark}: ${number(tile.value)} videos`;
 
                     return tile.href ? (
                         <Link
@@ -1186,6 +1216,7 @@ const Treemap: React.FC<{ view: InsightsView }> = ({ view }) => {
 const CoStarNetwork: React.FC<{ view: InsightsView }> = ({ view }) => {
     const { ref, width } = useElementSize();
     const [picked, setPicked] = useState<string | null>(null);
+    const honored = useHonoredTags();
     const { nodes, edges } = view.network;
 
     if (nodes.length < 3) return null;
@@ -1224,7 +1255,7 @@ const CoStarNetwork: React.FC<{ view: InsightsView }> = ({ view }) => {
         <Card
             eyebrow={facetLabelPlural("performer")}
             title="Co-star network"
-            rule={`Who appears with whom: a line is ${INSIGHT_NETWORK_MIN_SHARED}+ shared videos, thicker for more. Favourites red, stars brass; tap one to see their pairs`}
+            rule={`Who appears with whom: a line is ${INSIGHT_NETWORK_MIN_SHARED}+ shared videos, thicker for more. Favourites red, honours crowned, stars brass; tap one to see their pairs`}
             className={classes.wideOnly}
         >
             <div ref={ref} className={classes.plot}>
@@ -1262,7 +1293,7 @@ const CoStarNetwork: React.FC<{ view: InsightsView }> = ({ view }) => {
                                 }
                                 role="button"
                                 tabIndex={0}
-                                aria-label={`${node.name}, ${node.videos} videos`}
+                                aria-label={`${node.name}, ${node.videos} videos${honored.has(node.tagId) ? ", honoured" : ""}`}
                                 onClick={() => setPicked(picked === node.tagId ? null : node.tagId)}
                                 onKeyDown={(event) => {
                                     if (event.key === "Enter" || event.key === " ") {
@@ -1283,6 +1314,15 @@ const CoStarNetwork: React.FC<{ view: InsightsView }> = ({ view }) => {
                                     }
                                     className={classes.dotMark}
                                 />
+                                {/* On the circle's edge, not in its place: its size is their videos. */}
+                                {honored.has(node.tagId) && (
+                                    <HonoredPoint
+                                        x={px(node) + radius(node.videos) * 0.7 + 4}
+                                        y={py(node) + radius(node.videos) * 0.7 + 4}
+                                        size={14}
+                                        plate
+                                    />
+                                )}
                                 {(labelled.has(node.tagId) || picked === node.tagId) && (
                                     <text
                                         x={px(node)}
@@ -1307,7 +1347,7 @@ const CoStarNetwork: React.FC<{ view: InsightsView }> = ({ view }) => {
                         size="sm"
                         fw={600}
                     >
-                        {chosen.name}
+                        <TagMark tagId={chosen.tagId} favorite={chosen.favorite} /> {chosen.name}
                     </Anchor>
                     {partners.map(({ other, videos: shared }) =>
                         other ? (
@@ -1318,7 +1358,8 @@ const CoStarNetwork: React.FC<{ view: InsightsView }> = ({ view }) => {
                                 href={videos({ tags: `${chosen.tagId},${other.tagId}` })}
                                 size="sm"
                             >
-                                with {other.name} · {number(shared)} together
+                                with <TagMark tagId={other.tagId} favorite={other.favorite} />{" "}
+                                {other.name} · {number(shared)} together
                             </Anchor>
                         ) : null
                     )}
