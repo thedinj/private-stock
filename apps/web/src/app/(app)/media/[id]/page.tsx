@@ -12,7 +12,6 @@ import {
     Loader,
     Kbd,
     Menu,
-    SimpleGrid,
     Stack,
     Text,
 } from "@mantine/core";
@@ -1600,7 +1599,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                 onSeek={seekAndShow}
             />
 
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="lg" verticalSpacing="lg">
+            <div className={classes.writing}>
                 <TagEditor
                     mediaId={data.id}
                     tags={data.tags}
@@ -1611,7 +1610,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                     <SectionLabel>Note</SectionLabel>
                     <MediaNote key={data.id} mediaId={data.id} note={data.note} />
                 </Stack>
-            </SimpleGrid>
+            </div>
 
             {/* What is coming, and whether to go there by itself (§14b).
 

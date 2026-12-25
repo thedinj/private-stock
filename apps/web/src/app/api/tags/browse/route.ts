@@ -13,11 +13,12 @@ export const runtime = "nodejs";
 export const fetchCache = "force-no-store";
 
 /**
- * One facet of one tagging system, a page of tags at a time, each with a filmstrip (§6 "Tags").
+ * One facet, a page of tags at a time, each with a filmstrip (§6 "Tags").
  *
  * The browsing counterpart of `/api/tags/vocabulary`, which is the management table: that one
  * keeps unused tags and has no pictures, this one has only tags that carry something and shows
- * a few of the things. Any signed-in user; `scope: "private"` resolves to the caller.
+ * a few of the things. Any signed-in user: the library's tags and the caller's own, or one of
+ * the two by `scope`.
  */
 export async function GET(request: Request) {
     try {

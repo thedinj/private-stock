@@ -65,7 +65,7 @@ export const NameBox: React.FC<{
         names.length === 0 ? typed.trim() : "",
         TAG_SEARCH_DEBOUNCE_MS
     );
-    const search = useTagSearch("performer", "public", debounced, debounced !== "");
+    const search = useTagSearch("performer", debounced, debounced !== "");
     const typedNorm = normalizeName(name);
     const near =
         names.length === 0 && debounced !== "" && debounced === typed.trim()
@@ -90,7 +90,6 @@ export const NameBox: React.FC<{
             <Group gap="xs" wrap="wrap" align="flex-start">
                 <TagNameInput
                     kind="performer"
-                    scope="public"
                     value={names}
                     onChange={(next) => setNames(next.slice(-1))}
                     searchValue={typed}

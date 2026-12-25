@@ -3759,22 +3759,32 @@ Everything a person _decides_ is theirs alone.
 - **Private tags** are one person's. Invisible to everyone else **including an administrator**,
   and searchable only by their owner.
 
-Which system a write addresses comes from the **request**, never from the role. This replaced a
-split on _who you are_ — an administrator's tagging was the library's, everybody else's was
-silently private — which made a second household member unable to contribute to the shared
-vocabulary at all, and an administrator unable to keep a note to themselves. Neither was chosen;
-both fell out of one expression, `writesTo`.
+**One keyword box** (2026-12-24). Which of the two a keyword is in rarely matters to whoever is
+typing it, so no box asks. A write carries a facet and a name; the server gives the name its meaning
+(`tagsForNames`), in this order:
 
-**Two boxes, not one control with a toggle.** A toggle's failure mode is publishing something
-you meant to keep: a wrong default, a sticky preference, a switch nobody noticed. Separate boxes
-make publishing a different gesture rather than the same gesture in a different mode — and there
-is no default to get wrong, because `scope` is required on every write and omitting it does not
-compile.
+1. the writer's own keyword of that name, or with it as an alias;
+2. the library's;
+3. a new one, **private** to the writer. For a performer or a source, which cannot be private, a
+   new one is the library's.
 
-**The two vocabularies do not fall back into each other.** Typing "beach" privately makes _your_
-"beach", separate from the library's. Resolution used to go private-then-library, so one chip
-meant "the library's tag, applied privately" in one place and "my own tag" in another. The price
-is that a curated name cannot be reused privately; the gain is that a chip has one meaning.
+Nothing is published by being typed. Publishing is an act of its own on a keyword that exists
+("Publish", in its menu and in Manage), and "Make private" is the way back.
+
+It replaced two boxes, Shared and Private, with `scope` required on every write. That was chosen
+over one control with a toggle, whose failure is publishing something you meant to keep; coining
+privately removes that failure without the second box. Two consequences were accepted:
+
+- **Using a shared keyword is public.** Putting the library's "beach" on an item shows everybody the
+  item is tagged beach. The alternative, a private twin of every shared word somebody uses, is the
+  duplicate vocabulary nobody wants. So a shared keyword carries a small mark (`SharedMark`)
+  everywhere, in the suggestions above all, where it is seen before it is picked. Private ones are
+  plain: they are most of them, and a mark on nearly every row says nothing.
+- **A name can be both.** The library's "beach" and somebody's own are two tags, and both appear in
+  lists, one marked. A box offers one of each name (`oneOfEachName`), theirs, since that is what
+  typing it means. A chip is taken off by its id, never its name, so the right one goes.
+
+Nothing about storage changed: the two systems are as separate as they were, below.
 
 `Tag.ownerId` carries the name's system and `MediaTag.userId` the assignment's, and **the pairing
 is exact in both directions** — a tag with an owner is only ever assigned to that owner, a tag
@@ -3796,11 +3806,10 @@ the library, not other people's collections, and forbidden would confirm the tag
 half of what was being kept private. Merging across the two is refused, which is now simply the
 two systems not touching.
 
-**Facet counts are each system's own.** A public count is library assignments only, so the number
-against a shared chip is the same for everybody; a private count is the viewer's. They used to be
-ORed together, which made a public tag's count the viewer's own total — two people seeing
-different numbers against one chip, with no number that was simply correct. The panel renders the
-two as separate groups.
+**Facet counts are each tag's own.** A shared keyword's count is library assignments only, so the
+number against it is the same for everybody; a private one's is the viewer's. They were once ORed
+together, which made a public tag's count the viewer's own total. One pass answers both, each row
+saying which it is, and the panel lists them together.
 
 **Private tags are searchable, to their owner alone.** They are still absent from the FTS
 document: `MediaSearchDoc.mediaId` is UNIQUE, so there is exactly one document per item, and one
@@ -3820,17 +3829,16 @@ where it came from — and those are true whoever is looking. A private one is e
 library ought to know and does not, or a fact somebody has got wrong on their own. The catch-all
 facet is where personal annotation belongs, and it is the only one that gets a private half.
 
-It also removes a question with one right answer: with three private boxes, filing "to cut"
-means first deciding whether it is a tag, a performer or a source — the faceting tax §5b already
-charges, paid twice.
+It also settles where "to cut" goes without deciding whether it is a tag, a performer or a
+source — the faceting tax §5b already charges, paid twice.
 
 Enforced in `tagRepo.ensureTag` and `setScope`, not merely left unoffered. "Not offered" is not
 a rule: a bulk apply, a hand-written request or a future scraper all arrive with a `kind` of
-their own choosing. The schemas refine the same check so the refusal reads as a 400 naming the
-facet rather than as whatever the repo throws — the message and the guarantee, in that order.
+their own choosing. Coining never asks for one: `ensureForViewer` gives an owner only where the
+facet allows it.
 
-**Anyone coins, an administrator curates.** Creating a public tag is open to everybody — typed
-in the box, applied in bulk — while renaming, merging and deleting one that exists is not. The
+**Anyone adds, an administrator curates.** Adding to the library's vocabulary is open to everybody
+— a performer typed in the box, a keyword published — while renaming, merging and deleting one that exists is not. The
 two halves look like one permission and are not, which is why the management screen says so:
 without the first nobody contributes to a shared vocabulary, and without the second nobody can
 clean up after them. `requireCurator` is the whole of it.
@@ -3870,7 +3878,9 @@ people's searches return and must reindex every affected item.
 **An administrator can withdraw anybody's public bulk apply**, and only their own private ones.
 While a non-admin's batch was necessarily private, an owner-only undo was sufficient; once anyone
 can publish `BULK_SELECTION_LIMIT` assignments in one gesture, an administrator who cannot
-withdraw them is the one accident in the app with no remedy.
+withdraw them is the one accident in the app with no remedy. One bulk apply may hold keywords of
+both kinds, each applied to its own audience. A batch with anything private in it is its writer's
+alone, since its summary names every keyword in it.
 
 **Looking at the vocabulary is a different screen from tidying it.** The Tags section is four
 pages: Performers, Sources and Keywords to browse, and Manage for the table, the unused tags and
@@ -3959,8 +3969,9 @@ the first one a table of names with a count column.
       are read once off `idx_UserMedia_rating` rather than per item. Sorts that read each item's own
       row -- newest item, running time -- were left out for that reason.
 - **Only tags that carry something.** An unused tag has nothing to show and belongs to Manage.
-- **Keywords lists yours, then the library's.** It is the one facet that can be private; the
-  other two pages have one list.
+- **Keywords is one list** (2026-12-24), yours and the library's, sorted and paged together by one
+  query: two lists joined in the browser could be neither. The shared ones carry the mark, and
+  "Who sees it" in its filters narrows to Shared or Private. It was two lists, yours first.
 - **Each row's ⋯ menu opens Manage's own dialogues** — edit, merge, delete, publish — so a
   one-off fix does not mean leaving the page, and there is one set of dialogues rather than two.
 - **A tag has its own page** (`/tags/<id>`): a picture window like the room's, a ledger of its
@@ -9332,7 +9343,7 @@ clip's owner, and a column restating that would be a copy free to drift. The §6
 against the clip instead — a tag with an owner goes only on that owner's clips — in
 `clipTagRepo.assertFits`, for the reason the item pairing is in `tagRepo`: it spans tables. A
 public tag on a clip is still seen by the owner alone; "shared" there says whose word it is, and
-the UI says so once, where the choice is made.
+the mark on it is the one keywords carry everywhere.
 
 **Seen by the owner, never through a reel.** `clipsByIds`, the reel's door, returns no tags: a
 shared reel grants the span, not its owner's filing of it. Only the owner writes them —
@@ -9365,10 +9376,10 @@ had Tag… and nothing to take a name off. The popover, the viewer and the dialo
 of a round of clickable mockups, chosen over a card that turns over, a wall-wide editing mode, a
 docked panel, a keyboard pass with numbered tags, one sheet for adding and removing, quick chips on
 the selection bar and a tag "brush". The popover is one compact editor
-(`ClipQuickTags`): the clip bar's destination switch and box, with every facet's chips in one row.
-The viewer has the room and the keyboard for more, so it has a box per facet and audience
-(`ClipTagFields`), each labelled with — and jumped into by — the item page's key for that field: w,
-t, Shift+T (`viewerKeys.ts`). A switch is something to tab to and arrow through before every name.
+(`ClipQuickTags`): the clip bar's facet switch and box, with every facet's chips in one row.
+The viewer has the room and the keyboard for more, so it has a box per facet
+(`ClipTagFields`), each labelled with — and jumped into by — the item page's key for that field: w
+and t (`viewerKeys.ts`). A switch is something to tab to and arrow through before every name.
 
 **Untagging a selection** is the item untag's dialogue pointed at clips: what the ticked clips carry
 (`POST /api/clips/bulk/carried`), counted per clip, then removal by id
@@ -10248,10 +10259,10 @@ handler goes through `useStageKeys` (§14b "One player"); they had each grown th
 | Through the set  | `n` next · `p` previous                                                                                                                                                                                                               |
 | Marking a clip   | `[` in · `]` out, and the clip bar's Name field takes the keys (§14d)                                                                                                                                                                 |
 | Judging it       | `d` in review mode: reviewed for the pass, and next · shift `d` review mode on or off · numpad `1`–`5` rating, numpad `0` clears it · `h` favourite · `Delete` (or `Backspace`) trash, `Enter` to confirm                             |
-| Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · shift `t` the private keyword box · `r` the note · `e` any tag, of any kind · `Esc` leaves a field                                                                 |
+| Writing about it | `w` the performer box · `o` the source box · `t` the keyword box · `r` the note · `e` any tag, of any kind · `Esc` leaves a field                                                                                                     |
 | Anywhere         | `/` search · `?` these keys · shift `s` Private screening (§14h) · `Esc`, with nothing else to leave, back to where you came from                                                                                                     |
 
-**Tagging without leaving the picture** (2026-12-10). The boxes `w` `o` `t` and shift `t` jump to
+**Tagging without leaving the picture** (2026-12-10). The boxes `w` `o` `t` jump to
 are under the stage, which a full screen does not draw, so there the keys used to leave full screen
 first. Now, in full screen -- and while casting (§11) -- they open that box over the picture instead (`QuickTag`): the film
 pauses (a picture's hold stops) while it is up and carries on when it closes; **Enter adds the name
@@ -10261,7 +10272,7 @@ is locked to the page while the box is up, since a full screen otherwise takes i
 still leaves. The lock is Chromium's and needs HTTPS; elsewhere the press also leaves the full screen.
 `r` still leaves for the note. **`e` opens one box for any kind**, full screen or not (`AnyTagInput`,
 `GET /api/tags/search`): what is typed is searched in every box at once -- performers, sources,
-keywords, your private keywords -- each answered by the server's rule exactly as that box would,
+keywords -- each answered by the server's rule exactly as that box would,
 in one trip to a reader, and shown under the box it is in. The best match is chosen for Enter only
 once the list answers what is in the box, so a fast Enter never adds the match for a prefix, and a new name is never chosen for Enter -- coining one is an arrow and Enter, or a click. A name
 nothing answers to is offered once per kind ("Add "x" as a performer"), since a name alone cannot
@@ -10317,7 +10328,8 @@ Every viewer key stands aside for typing (`isTypingTarget`, below), for Ctrl, Al
 while a dialog over the page has the keys: the trash confirmation, "Who is this?", the enlarged
 frame view and the help itself. The player was the one handler without the modifier guard, so
 Ctrl+F (find) also went full screen and Alt+← (back) also seeked; it has it now. Shift is not a
-modifier for this purpose -- it is the long seek, and the private keyword box.
+modifier for this purpose -- it is the long seek. (Shift+T was the private keyword box until the two
+became one, 2026-12-24; it does nothing now.)
 
 **Nothing was re-keyed**, on purpose. Each existing key was checked against the rest and none
 clashed: `n`/`p`, `[` `]`, `d`, `space` and the YouTube transport (`j` `k` `l`, arrows, `f`,
@@ -11264,14 +11276,17 @@ you read: facts, provenance, the delete.
 **Each facet is its own section.** Performers, Sources and Keywords each get a heading at the
 same tier as Frames, not one "Tags" heading over three boxes. They are one mechanism underneath,
 but the navigation gives each its own page, and the item should present them the same way.
-Keywords alone has two boxes, Shared and Private, because it is the only facet that can be
-private (§6). The note is its own section beside them. Four columns on a wide screen, two on a
-tablet, one on a phone.
+Keywords is one box, whoever its keywords belong to (§6 "One keyword box"). The note is its own
+section beside them.
+
+**Keywords are slips, and have twice the room** (2026-12-24). An item has one or two sources and any
+number of keywords. A tile each put one on every row of its column, so eight keywords were eight
+rows; a slip is one line high, a small picture before the name and no frame at all where there is no
+picture. On a wide screen the row is sources, keywords at double width, note; on a tablet sources and
+the note share a row and keywords have the next to themselves; on a phone they stack.
 
 **Every field has the same line above it**, holding a line's height even when empty, and nothing
-on it that can wrap. On Keywords it says whose the box is — Shared or Private, as one word. On
-Performers and Sources it says nothing of the kind: they are always the library's, and a word
-true of every box it appears on distinguishes nothing. The line was once drawn only where it had
+on it that can wrap. It says who tagged the item, of the library's tags alone. The line was once drawn only where it had
 something to say, and then the first box of each section started at a different height: down a line under Keywords, down a line under
 Performers only once somebody had tagged it (the contributor names), level under Sources. The
 contributors share that line and truncate, and the save spinner is inside the box.
@@ -11604,32 +11619,22 @@ reaching two of three would be worse than no rename at all. The fallback still c
 facet it has never heard of, because `kind` is an open string and a tag that cannot be seen is
 a tag nobody can remove (§5b).
 
-**A tag section is named for whose it is, never for what is in it.** Sections say **Shared**
-and **Private** rather than "Tags" and "My tags" — the distinction that actually separates the
-two systems (§6), and the one thing the word "tag" could never carry, since everything in both
-is a tag. The scope control on the two write dialogues says the same two words, so the heading
-you read and the button you press are the same vocabulary.
+**A tag section is named for its facet, and a shared keyword is marked** (2026-12-24). Sections used
+to be headed Shared and Private inside Keywords, with the same two words on every write dialogue.
+There is one list and one box now (§6 "One keyword box"), and `SharedMark` is the one component that
+says whose a keyword is: a small two-people glyph, "Shared: everyone sees this keyword" on hover. Performers
+and sources can never be private, so nothing marks them. The two words survive as answers to a
+filter and in the sentence before something is removed from everybody.
 
-**And the word stands alone.** Each heading used to carry a badge restating it — "Shared ·
-everyone", "Private · private to you", and on the vocabulary screen "anyone can add" and "only
-you" — so one distinction had three vocabularies and every box said it twice. The word is the
-label everywhere; what it means in practice ("Everyone sees these…") is its tooltip.
-
-**And it is said of keywords only.** Performers and sources share the table with keywords but
-can never be private (§6), so nothing calls them shared: not the item editor, the filter panel,
-the Tag or Untag dialogue, or the vocabulary screen. Wherever public and private keywords meet,
-the distinction is drawn; wherever it could only ever have one answer, it is left unsaid.
-`ScopeLabel` is the one component that says it, and its callers ask `allowsPrivate(kind)`
-first. The Keywords page's private list is headed Private rather than Yours.
-
-**Tags › Manage is split the same way.** It was two cards, one per system, each a table with a
+**Tags › Manage is split by facet.** It was two cards, one per system, each a table with a
 facet filter over it — so the first put every performer under "Shared". Now it is a card per
 facet in `tagKinds` order, each a `VocabularyTable` fixed to that facet (no facet filter, no
-Facet column), and Keywords holds two, Shared then Private. The known facets are drawn empty too.
+Facet column). Keywords is one table (2026-12-24; it was two, Shared then Private), each row offering
+what its reader may do to it. The known facets are drawn empty too.
 A facet a scraper invented gets a card after them, found through `GET /api/tags` with no kind
 (`tags.kinds()`), because this is the screen where a stray facet gets tidied and one with no
 card could not be. The administrator-only note sits on the card for Performers and Sources and
-on the Shared half of Keywords: your private keywords are always yours to rename. Each table
+on Keywords for the shared ones: your private keywords are always yours to rename. Each table
 sorts by Count or A–Z, A–Z by default, and the sort is the query's (`sort` on the vocabulary
 request) rather than the component's: a table paged fifty at a time and sorted in the browser
 would show the busiest of the first fifty names, not the busiest tags.
@@ -11637,10 +11642,9 @@ would show the busiest of the first fifty names, not the busiest tags.
 **The filter panel's tags are laid out exactly as the item page's.** It used to have a Shared
 section holding Keywords, Performers and Sources as dividers, then a Private one: one list that
 happened to change subject partway down, and grouped differently from where the tags were
-written. Now each facet is a section, in `tagKinds` order, and inside it the same boxes the
-editor has — Shared, then Private, for Keywords alone (§6) — under the same line, which is one
-component (`ScopeLabel`) used by both so the words cannot drift. Every known
-facet and box is drawn even when empty ("No performers yet"), as the editor draws them, so the
+written. Now each facet is a section, in `tagKinds` order, one list of chips each, a shared keyword
+marked as it is everywhere (§6 "One keyword box"). Every known facet is drawn even when empty ("No
+performers yet"), as the editor draws them, so the
 panel does not rearrange itself the first time somebody tags a source. The filter's only
 additions are the count badge on each heading and, where the chips cannot show every value, the
 find box at the top (§14e "Which chips a facet shows").
@@ -11748,8 +11752,8 @@ tagged". Enter in the any-tag box still takes the best match even when it is one
 to the next would tag Annabel for somebody who typed Anna.
 
 **`=` in an empty box adds the last name** entered in a box of its kind (2026-12-07), at once: the
-same person or keyword across a run of items, one press each. Each facet keeps its own, shared and
-private keywords apart, in the browser (`lib/lastTag.ts`) -- per room and per account, since a
+same person or keyword across a run of items, one press each. Each facet keeps its own, in the
+browser (`lib/lastTag.ts`) -- per room and per account, since a
 private keyword is nobody else's. It was filled in for Enter to add at first, so it could be seen
 before it went on; that second press was the one everybody made without looking (2026-12-16).
 
@@ -11763,10 +11767,9 @@ selection carries, with how many of it carries each, because nothing could: `get
 a `MediaQuery` and a selection is a list of ids, while the grid's tiles hold a truncated two
 names and a `+3`.
 
-It is also **the one tag dialogue with no facet control and no scope control**. Both are
-properties of a tag that already exists, so they are reported rather than chosen — which is
-what lets it show both systems at once. It is laid out as the item editor is — a section per
-facet, Shared and Private boxes inside Keywords only. There is no switch to be wrong about
+It is also **the one tag dialogue with no facet control**: a facet is a property of a tag that
+already exists, so it is reported rather than chosen. It is laid out as the item editor is — a
+section per facet, shared keywords marked. There is no switch to be wrong about
 before removing something from everybody, and the audience is stated in a sentence instead,
 naming what is ticked ("Shared keywords and performers are removed for everyone."), because no
 single word is true of a mixed set.
@@ -11781,13 +11784,12 @@ it is for. They were two copies of one layout that had already started to drift.
 the preview count, the refusal above the limit and the withdraw note; a selection gets none of
 those, because it is on screen and was ticked by hand.
 
-**Where the names go is one four-way control:** Keyword (shared), Keyword (private),
-Performer or Source — the two keyword segments together, and only they saying whose. It used to be a Shared/Private switch plus a facet dropdown. On a phone the
-dropdown cost two taps and a full-screen list before anything could be typed, which made adding
-a performer the slowest thing in the dialogue. Only `tag` can be private (§6), so the
-combinations number four and fit on one row. Each keyword segment names its audience under it,
-so the audience is still chosen in front of the confirmation, and for keywords the Apply button
-still says "for everyone" or "privately". The name suggestions open **above** the box, sized to
+**What the names are is one control of three:** Performer, Source or Keyword. It used to be a
+Shared/Private switch plus a facet dropdown, which on a phone cost two taps and a full-screen list
+before anything could be typed; then four segments, two of them keywords, until the box stopped
+asking whose (§6 "One keyword box"). There is no "for everyone" to choose: to share a keyword,
+publish it. The Apply button still says "for everyone" when any name chosen is the library's.
+The name suggestions open **above** the box, sized to
 the room there: below, they covered Apply for as long as the box had focus. They also wait for the first
 letter. The box is focused when the dialogue opens, so a list shown on focus alone covered the
 facet control at the moment somebody reached for it. By the first letter the facet has already
@@ -12873,7 +12875,7 @@ the clip's name, stars, heart, **Whole video** and tag boxes under it (below).
 - **A short video that goes into reels** (2026-12-18). The owner's rule: a clip is treated as a
   short video everywhere it can be, and differs only where a clip has a real reason to. So the
   page answers the viewer's keys as they mean on the item page (§14 "Hotkeys"): the numpad rates
-  and `h` hearts it, `w` / `t` / Shift+T and `e` go into its tag boxes, `s` captures the frame
+  and `h` hearts it, `w` / `t` and `e` go into its tag boxes, `s` captures the frame
   (onto its video, which is where a still lives), Delete opens its editor (whose Discard is the
   confirmation), `?` the map, Escape back to the set, and `g` its contact sheet. The player's own
   keys -- the arrows, `j` / `l`, the number row, a double-tap -- move in **the clip's** time, as the

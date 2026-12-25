@@ -1,4 +1,4 @@
-import { allowsPrivate, tagKinds, type SelectionTag, type TagScope } from "@private-stock/core";
+import { allowsPrivate, tagKinds, type SelectionTag } from "@private-stock/core";
 
 import { facetLabelPlural } from "@/lib/facetLabels";
 
@@ -10,38 +10,21 @@ import { facetLabelPlural } from "@/lib/facetLabels";
  * a removal reaches — are all decided here.
  */
 
-export interface TagBox {
-    scope: TagScope;
+export interface TagSection {
+    kind: string;
     tags: SelectionTag[];
 }
 
-export interface TagSection {
-    kind: string;
-    /** Public first, then private; only the ones with something in them. */
-    boxes: TagBox[];
-}
-
 /**
- * Split by facet, then by system — the item editor's layout (§14b).
- *
- * Performers, Sources and Keywords each get a section, in `tagKinds` order, then any facet a
- * scraper invented. Only Keywords can be private, so only Keywords can have two boxes; a
- * performer or a source is always the library's and is not labelled as such anywhere.
+ * Split by facet — the item editor's layout (§14b): Performers, Sources and Keywords each get a
+ * section, in `tagKinds` order, then any facet a scraper invented.
  */
 export const groupByFacet = (tags: SelectionTag[]): TagSection[] => {
     const extra = tags.map((tag) => tag.kind).filter((kind) => !tagKinds.includes(kind as never));
 
     return [...tagKinds, ...new Set(extra)]
-        .map((kind) => ({
-            kind,
-            boxes: (["public", "private"] as const)
-                .map((scope) => ({
-                    scope,
-                    tags: tags.filter((tag) => tag.kind === kind && tag.scope === scope),
-                }))
-                .filter((box) => box.tags.length > 0),
-        }))
-        .filter((section) => section.boxes.length > 0);
+        .map((kind) => ({ kind, tags: tags.filter((tag) => tag.kind === kind) }))
+        .filter((section) => section.tags.length > 0);
 };
 
 /**

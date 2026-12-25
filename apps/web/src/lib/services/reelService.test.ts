@@ -213,6 +213,11 @@ vi.mock("@private-stock/db", async () => {
         tagRepo: {
             ensureTag: (_domain: string, _kind: string, name: string) => name,
             resolveName: () => undefined,
+            resolveForViewer: () => undefined,
+            ensureForViewer: (_domain: string, _kind: string, name: string, userId: string) => ({
+                id: name,
+                ownerId: userId,
+            }),
         },
         tagBatchRepo: {
             applyToClips,
@@ -580,7 +585,7 @@ describe("a clip's tags", () => {
             {
                 startMs: 0,
                 endMs: 10_000,
-                tags: [{ kind: "tag", name: "jumping", scope: "public" }],
+                tags: [{ kind: "tag", name: "jumping" }],
             } as never,
             auth(OWNER)
         );
@@ -594,7 +599,7 @@ describe("a clip's tags", () => {
         expect(() =>
             editClipTags(
                 "c1",
-                { kind: "tag", names: ["mine now"], scope: "public", mode: "add" },
+                { kind: "tag", names: ["mine now"], mode: "add" },
                 auth(OTHER, ["admin"])
             )
         ).toThrow(NotFoundError);
@@ -613,10 +618,7 @@ describe("a clip's tags", () => {
         });
 
         expect(() =>
-            bulkTagClips(
-                { clipIds: ["c1", "c2"], kind: "tag", names: ["jumping"], scope: "public" },
-                auth(OWNER)
-            )
+            bulkTagClips({ clipIds: ["c1", "c2"], kind: "tag", names: ["jumping"] }, auth(OWNER))
         ).toThrow(NotFoundError);
         expect(applyToClips).not.toHaveBeenCalled();
     });
@@ -625,7 +627,7 @@ describe("a clip's tags", () => {
         ownClip();
 
         const result = bulkTagClips(
-            { clipIds: ["c1"], kind: "tag", names: ["jumping"], scope: "public" },
+            { clipIds: ["c1"], kind: "tag", names: ["jumping"] },
             auth(OWNER)
         );
 

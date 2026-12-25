@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Box } from "@mantine/core";
 
-import { TAG_BROWSE_PAGE_SIZE, type TagBrowseRow, type TagScope } from "@private-stock/core";
+import { TAG_BROWSE_PAGE_SIZE, type TagBrowseRow } from "@private-stock/core";
 
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { SharedMark } from "./SharedMark";
 import { TagHeart } from "./TagHeart";
 import classes from "./TagHang.module.scss";
 import { TagPictureArt } from "./TagPictureArt";
@@ -30,8 +31,6 @@ import { tagFigures } from "./tagFigures";
 
 interface TagHangProps {
     rows: TagBrowseRow[];
-    scope: TagScope;
-    curator: boolean;
     seed: number;
     onDone: (message: string) => void;
 }
@@ -70,14 +69,12 @@ export const hangLarge = (rows: TagBrowseRow[]): Set<string> => {
 const HangFrame: React.FC<{
     row: TagBrowseRow;
     large: boolean;
-    scope: TagScope;
-    curator: boolean;
     seed: number;
     onDone: (message: string) => void;
     /** Its ledger lifted by a long press. */
     lifted: boolean;
     onLift: (lifted: boolean) => void;
-}> = ({ row, large, scope, curator, seed, onDone, lifted, onLift }) => {
+}> = ({ row, large, seed, onDone, lifted, onLift }) => {
     const { tag } = row;
     const pressTimer = useRef<number | undefined>(undefined);
     const pressStart = useRef<{ x: number; y: number } | null>(null);
@@ -168,8 +165,6 @@ const HangFrame: React.FC<{
             <Box className={classes.menu}>
                 <TagRowActions
                     tag={{ ...tag, mediaCount: row.videoCount + row.imageCount }}
-                    scope={scope}
-                    curator={curator}
                     onDone={onDone}
                     variant="menu"
                 />
@@ -185,6 +180,7 @@ const HangFrame: React.FC<{
                         <span className={classes.words}>{tag.name}</span>
                     </Link>
                     <Box component="span" className={classes.heart}>
+                        <SharedMark kind={tag.kind} isPrivate={tag.private} />
                         <TagHeart
                             tagId={tag.id}
                             kind={tag.kind}
@@ -211,7 +207,7 @@ const HangFrame: React.FC<{
     );
 };
 
-export const TagHang: React.FC<TagHangProps> = ({ rows, scope, curator, seed, onDone }) => {
+export const TagHang: React.FC<TagHangProps> = ({ rows, seed, onDone }) => {
     const large = hangLarge(rows);
     const portraits = rows[0]?.tag.kind === "performer";
     const [liftedId, setLiftedId] = useState<string | null>(null);
@@ -238,8 +234,6 @@ export const TagHang: React.FC<TagHangProps> = ({ rows, scope, curator, seed, on
                     key={row.tag.id}
                     row={row}
                     large={large.has(row.tag.id)}
-                    scope={scope}
-                    curator={curator}
                     seed={seed}
                     onDone={onDone}
                     lifted={liftedId === row.tag.id}

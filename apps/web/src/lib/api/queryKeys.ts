@@ -209,21 +209,18 @@ export const queryKeys = {
          * know about.
          */
         all: () => ["tags"],
-        // Scoped as well as keyed by facet: the two tag boxes suggest from different
-        // vocabularies, and one entry for both would offer public names in the private box
-        // (§6).
-        byKind: (kind: string, scope: string) => ["tags", "facet", kind, scope],
+        // A facet's names, yours and the library's together (§6 "One keyword box").
+        byKind: (kind: string) => ["tags", "facet", kind],
         /**
          * What a tag box is offered for what was typed (§5b "One rule for names").
          *
          * Under `byKind`'s key, so everything that refreshes a facet's suggestions -- a removal
          * that may retire a tag, a vocabulary change -- reaches what was typed into its box too.
          */
-        search: (kind: string, scope: string, typed: string, on?: DescribedKind) => [
+        search: (kind: string, typed: string, on?: DescribedKind) => [
             "tags",
             "facet",
             kind,
-            scope,
             "search",
             typed,
             // Which kind of tag is being described: its own keywords come first (§6).
@@ -280,8 +277,8 @@ export const queryKeys = {
          * asks again through `invalidateVocabulary`.
          */
         matching: (tagId: string) => ["tags", "matching", tagId],
-        /** The management table: one facet of one system, paged, searched, filtered. */
-        list: (scope: string, params: string) => ["tags", "list", scope, params],
+        /** The management table: one facet, paged, searched, filtered. */
+        list: (params: string) => ["tags", "list", params],
         /** Every page of the management table, whose counts one item's tag edit moves. */
         listAll: () => ["tags", "list"],
         /**
@@ -294,29 +291,16 @@ export const queryKeys = {
         /** Every browse list at once: a favourite moves a row in and out of the filtered ones. */
         browseAll: () => ["tags", "browse"],
         /**
-         * A browse page's infinite list: one facet, one system, searched and sorted, with the
+         * A browse page's infinite list: one facet, searched, filtered and sorted, with the
          * seed that picked its filmstrips. Under `tags` so every vocabulary change and every
          * tagging reaches it -- a count or a strip moves with either.
          */
-        browse: (kind: string, scope: string, params: string) => [
-            "tags",
-            "browse",
-            kind,
-            scope,
-            params,
-        ],
+        browse: (kind: string, params: string) => ["tags", "browse", kind, params],
         /**
          * A browse page's map (§6 "The map"): every tag the filters leave, as figures. Under
          * `browseAll`, so whatever moves a row moves a dot.
          */
-        browseMap: (kind: string, scope: string, params: string) => [
-            "tags",
-            "browse",
-            "map",
-            kind,
-            scope,
-            params,
-        ],
+        browseMap: (kind: string, params: string) => ["tags", "browse", "map", kind, params],
         /** One tag's page. The seed is part of it: it chose the picture and the shuffled shelf. */
         profile: (tagId: string, seed: number) => ["tags", "profile", tagId, seed],
         /** One tag's page under every seed, for a change that does not depend on the picture. */

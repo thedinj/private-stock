@@ -90,7 +90,7 @@ const PerformerPicker: React.FC<{ onPick: (tagId: string) => void }> = ({ onPick
     const combobox = useCombobox();
     const [typed, setTyped] = useState("");
     const [debounced] = useDebouncedValue(typed.trim(), TAG_SEARCH_DEBOUNCE_MS);
-    const { data } = useTagSearch("performer", "public", debounced, true);
+    const { data } = useTagSearch("performer", debounced, true);
     const tags = debounced ? (data?.tags ?? []) : [];
 
     return (

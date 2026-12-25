@@ -706,7 +706,6 @@ export const LibraryCellar: React.FC = () => {
         ? {
               name: mentioned.name,
               kind: mentioned.kind,
-              scope: mentioned.private ? "private" : "public",
           }
         : null;
     // Saying the items found are somebody else: the owner's for a private tag, an

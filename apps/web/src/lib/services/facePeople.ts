@@ -163,7 +163,6 @@ export const sayWhoTheyAre = (input: {
 
     const { assigned } = tagBatchRepo.applyAssignments({
         userId,
-        scope: null,
         summary: `${tag.name} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, ${from}`,
         assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: tag.id })),
         foundBy: "face",

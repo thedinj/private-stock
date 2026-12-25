@@ -23,10 +23,8 @@ import {
     type SortDirection,
     type TagBrowseSort,
     type TagMapQuery,
-    type TagScope,
 } from "@private-stock/core";
 
-import { useAuth } from "@/lib/api/AuthProvider";
 import { useKeywordNames, useTagBrowse, useTagMap, type TagBrowseFilters } from "@/lib/api/tags";
 import {
     activeTagFilters,
@@ -64,26 +62,15 @@ import { TagMapSection } from "./TagMapSection";
 /**
  * A facet to look through: Performers, Sources or Keywords (§6 "Tags").
  *
- * One component for the three pages because they differ only in the facet and in how many
- * systems they show. The same five views for each -- hang, tiles, rows, table, map -- and each
+ * One component for the three pages because they differ only in the facet. The same five views for each -- hang, tiles, rows, table, map -- and each
  * facet remembers its own on this device (`useTagView`); the filters and the order carry across
- * all five. Keywords is the one facet that can be private, so it lists yours first --
- * the ones you made for yourself are the ones you came for -- and then the library's.
+ * all five. Keywords, the one facet that can be private, is one list like the others: the library's are
+ * marked, and a filter asks for either (§6 "One keyword box").
  *
  * The library's frame: the order in a pinned row, the filters behind a button there, opening over
  * the list -- in a drawer on a phone -- and a chip for each one on. All of it is in the address (§14b), so opening
  * somebody and coming back keeps it.
- *
- * Search, order and filters are shared across both lists on that page: two search boxes one above the
- * other would each look like the one that searches everything.
  */
-
-export interface TagBrowseSection {
-    scope: TagScope;
-    heading?: string;
-    /** Said when the list is empty; null leaves the section out entirely. */
-    empty: string | null;
-}
 
 /** The width the working row was measured at with everything on it, on one line. */
 const ROOMY = "(min-width: 80em)";
@@ -93,34 +80,17 @@ interface TagBrowsePageProps {
     title: string;
     eyebrow: string;
     lede?: string;
-    sections: TagBrowseSection[];
+    /** Said when there are none at all. */
+    empty: string;
 }
-
-/** The private list's counts added to the shared one's: the panel is over both. */
-const addCounts = (
-    lists: (Record<string, number> | undefined)[]
-): Record<string, number> | undefined => {
-    const loaded = lists.filter((list) => list !== undefined);
-
-    if (loaded.length === 0) return undefined;
-
-    const sum: Record<string, number> = {};
-
-    for (const list of loaded) {
-        for (const [key, count] of Object.entries(list)) sum[key] = (sum[key] ?? 0) + count;
-    }
-
-    return sum;
-};
 
 export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     kind,
     title,
     eyebrow,
     lede,
-    sections,
+    empty,
 }) => {
-    const { hasScope } = useAuth();
     const { seed, reshuffle } = useTagSeed();
     // Three pages share this component, so the view is bound to whichever one this is.
     const pathname = usePathname();
@@ -150,9 +120,9 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     /** Asked by one of the viewer's own marks and nothing else, which the grid holds whole too. */
     const askedByMark = onlyMark(view);
 
-    const mapFiltersFor = (scope: TagScope): TagMapQuery => ({
+    const mapFilters: TagMapQuery = {
         kind,
-        scope,
+        scope: view.scope === "any" ? undefined : view.scope,
         search: searchTerm || undefined,
         favorite: answered(view.favorite),
         honored: answered(view.honored),
@@ -169,27 +139,21 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         notKeywords: view.notKeywords,
         keywordsOn: view.keywordsOn,
         keywordAmount: view.keywordAmount,
-    });
-    const filtersFor = (scope: TagScope): TagBrowseFilters => ({
-        ...mapFiltersFor(scope),
+    };
+    const filters: TagBrowseFilters = {
+        ...mapFilters,
         sort,
         direction: sort === "random" ? undefined : (view.direction ?? undefined),
         seed,
         // Only the table has a column for them (§6).
         rowKeywords: tagView === "table" && isDescribedKind(kind),
-    });
-    // The lists' own queries, read again for the panel's counts: same keys, so no more requests.
+    };
+    // The list's own query, read again for the panel's counts: same key, so no more requests.
     // The map's, while it is the view: it makes the same pass, and the rows are not asked for.
-    const has = (scope: TagScope) => sections.some((section) => section.scope === scope);
     const mapping = tagView === "map";
-    const listing = tagView !== null && !mapping;
-    const shared = useTagBrowse(filtersFor("public"), listing && has("public"));
-    const own = useTagBrowse(filtersFor("private"), listing && has("private"));
-    const sharedMap = useTagMap(mapFiltersFor("public"), mapping && has("public"));
-    const ownMap = useTagMap(mapFiltersFor("private"), mapping && has("private"));
-    const counts = mapping
-        ? addCounts([sharedMap.data?.counts, ownMap.data?.counts])
-        : addCounts([shared.data?.pages[0]?.counts, own.data?.pages[0]?.counts]);
+    const listed = useTagBrowse(filters, tagView !== null && !mapping);
+    const mapped = useTagMap(mapFilters, mapping);
+    const counts = mapping ? mapped.data?.counts : listed.data?.pages[0]?.counts;
     const sortBy = (next: TagBrowseSort, direction: SortDirection | null) =>
         apply({ sort: next, direction });
 
@@ -360,36 +324,25 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                             <Loader size="sm" color="brass" />
                         </Center>
                     ) : tagView === "map" ? (
-                        sections.map((section) => (
-                            <TagMapSection
-                                key={section.scope}
-                                filters={mapFiltersFor(section.scope)}
-                                seed={seed}
-                                onChange={apply}
-                                filtered={chips.length > 0}
-                                heading={section.heading}
-                                empty={section.empty}
-                            />
-                        ))
+                        <TagMapSection
+                            filters={mapFilters}
+                            seed={seed}
+                            onChange={apply}
+                            filtered={chips.length > 0}
+                            empty={empty}
+                        />
                     ) : (
-                        sections.map((section) => (
-                            <TagBrowseList
-                                key={section.scope}
-                                filters={filtersFor(section.scope)}
-                                view={tagView satisfies Exclude<TagView, "map">}
-                                onSort={sortBy}
-                                // Your own vocabulary is always yours to curate; the library's is the
-                                // administrator's (§6).
-                                curator={section.scope === "private" || hasScope("admin")}
-                                onDone={setDone}
-                                filtered={chips.length > 0}
-                                unlimited={askedByMark !== null || onlyKeywords}
-                                onlyMark={askedByMark}
-                                gridHref={(tagIds) => tagGridHref(kind, view, tagIds)}
-                                heading={section.heading}
-                                empty={section.empty}
-                            />
-                        ))
+                        <TagBrowseList
+                            filters={filters}
+                            view={tagView satisfies Exclude<TagView, "map">}
+                            onSort={sortBy}
+                            onDone={setDone}
+                            filtered={chips.length > 0}
+                            unlimited={askedByMark !== null || onlyKeywords}
+                            onlyMark={askedByMark}
+                            gridHref={(tagIds) => tagGridHref(kind, view, tagIds)}
+                            empty={empty}
+                        />
                     )}
                 </Stack>
             </FilterOverlay>

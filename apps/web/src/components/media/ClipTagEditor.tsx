@@ -2,12 +2,11 @@
 
 import { Group, Stack, Text } from "@mantine/core";
 
-import { allowsPrivate, clipTagKinds, type ClipTag, type TagScope } from "@private-stock/core";
+import { clipTagKinds, type ClipTag } from "@private-stock/core";
 
 import { useClipFacetTags } from "@/lib/api/itemTags";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { ItemTagChip } from "@/components/tags/ItemTagChip";
-import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { TagNameInput } from "@/components/tags/TagNameInput";
 
 /**
@@ -22,30 +21,32 @@ interface ClipFacetBoxProps {
     clipId: string;
     mediaId: string;
     kind: string;
-    scope: TagScope;
     values: ClipTag[];
 }
 
-const ClipFacetBox: React.FC<ClipFacetBoxProps> = ({ clipId, mediaId, kind, scope, values }) => {
-    const { chips, add, remove, error } = useClipFacetTags(clipId, mediaId, kind, scope, values);
+const ClipFacetBox: React.FC<ClipFacetBoxProps> = ({ clipId, mediaId, kind, values }) => {
+    const { chips, add, remove, error } = useClipFacetTags(clipId, mediaId, kind, values);
     const plural = facetLabelPlural(kind).toLowerCase();
 
     return (
         <Stack gap={4}>
-            {allowsPrivate(kind) && <ScopeLabel scope={scope} />}
             <TagNameInput
                 kind={kind}
-                scope={scope}
                 value={[]}
                 present={chips.map((chip) => chip.name)}
-                placeholder={scope === "public" ? `Add ${plural}…` : `Add private ${plural}…`}
+                placeholder={`Add ${plural}…`}
                 onChange={(next) => next.forEach(add)}
                 error={error ?? undefined}
             />
             {chips.length > 0 && (
                 <Group gap={6} wrap="wrap" mt={4}>
                     {chips.map((chip) => (
-                        <ItemTagChip key={chip.name} chip={chip} onRemove={remove} />
+                        <ItemTagChip
+                            key={chip.tagId ?? chip.name}
+                            chip={chip}
+                            kind={kind}
+                            onRemove={remove}
+                        />
                     ))}
                 </Group>
             )}
@@ -61,37 +62,21 @@ interface ClipTagEditorProps {
 
 export const ClipTagEditor: React.FC<ClipTagEditorProps> = ({ clipId, mediaId, tags }) => (
     <Stack gap="sm">
-        {clipTagKinds.map((kind) => {
-            const ofKind = tags.filter((tag) => tag.kind === kind);
-
-            return (
-                <Stack key={kind} gap={4}>
-                    <Text size="sm" fw={500}>
-                        {facetLabelPlural(kind)}
-                    </Text>
-                    <ClipFacetBox
-                        clipId={clipId}
-                        mediaId={mediaId}
-                        kind={kind}
-                        scope="public"
-                        values={ofKind.filter((tag) => !tag.private)}
-                    />
-                    {allowsPrivate(kind) && (
-                        <ClipFacetBox
-                            clipId={clipId}
-                            mediaId={mediaId}
-                            kind={kind}
-                            scope="private"
-                            values={ofKind.filter((tag) => tag.private)}
-                        />
-                    )}
-                </Stack>
-            );
-        })}
-        {/* Said once, here, rather than on each box (§14d): "Shared" names whose word it is. */}
+        {clipTagKinds.map((kind) => (
+            <Stack key={kind} gap={4}>
+                <Text size="sm" fw={500}>
+                    {facetLabelPlural(kind)}
+                </Text>
+                <ClipFacetBox
+                    clipId={clipId}
+                    mediaId={mediaId}
+                    kind={kind}
+                    values={tags.filter((tag) => tag.kind === kind)}
+                />
+            </Stack>
+        ))}
         <Text size="xs" c="dimmed">
-            Clip tags are only visible to you. Shared means the library&rsquo;s word; private means
-            your own.
+            Clip tags are only visible to you.
         </Text>
     </Stack>
 );

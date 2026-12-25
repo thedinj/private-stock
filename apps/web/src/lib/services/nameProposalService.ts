@@ -353,7 +353,6 @@ export const addProposal = (input: NameProposalAddInput, auth: AuthContext): Nam
         const name = existing && !renamedFrom ? existing.name : input.name;
         const { batchId, assigned } = tagBatchRepo.applyAssignments({
             userId: auth.userId,
-            scope: null,
             summary:
                 `Tagged ${mediaIds.length} item(s) ${name} (${kind}) from the handle "${proposal.handle}" read on screen`.slice(
                     0,

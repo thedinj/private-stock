@@ -38,8 +38,8 @@ describe("a clip's facets", () => {
             startMs: 0,
             endMs: 5_000,
             tags: [
-                { kind: "performer", name: "Mia", scope: "public" },
-                { kind: "tag", name: "funny", scope: "private" },
+                { kind: "performer", name: "Mia" },
+                { kind: "tag", name: "funny" },
             ],
         });
 
@@ -52,17 +52,6 @@ describe("a clip's facets", () => {
                 clipIds: ["c1"],
                 kind: "source",
                 names: ["Camcorder"],
-                scope: "public",
-            }).success
-        ).toBe(false);
-    });
-
-    it("refuses a private performer, as on an item", () => {
-        expect(
-            createClipSchema.safeParse({
-                startMs: 0,
-                endMs: 5_000,
-                tags: [{ kind: "performer", name: "Mia", scope: "private" }],
             }).success
         ).toBe(false);
     });

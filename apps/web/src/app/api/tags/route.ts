@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { createTagSchema, describedKindSchema, tagScopeSchema } from "@private-stock/core";
+import { createTagSchema, describedKindSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
@@ -21,14 +21,6 @@ export const fetchCache = "force-no-store";
 const listQuerySchema = z.object({
     /** Omit to get the list of facets instead of one facet's tags. */
     kind: z.string().trim().min(1).max(40).optional(),
-    /**
-     * Which vocabulary to list (§6).
-     *
-     * Defaulted here, unlike every *write*, and the asymmetry is deliberate: a default on a
-     * read shows the wrong list, a default on a write publishes the wrong thing. Public is the
-     * right default for a reader that did not say, because it is the one anybody can see.
-     */
-    scope: tagScopeSchema.default("public"),
     limit: z.coerce.number().int().min(1).max(2_000).default(500),
     /**
      * What somebody is typing into a tag box (§5b "One rule for names"). With it, the facet's
@@ -61,14 +53,14 @@ export async function GET(request: Request) {
         if (query.q) {
             return NextResponse.json(
                 await searchTagsOffThread(
-                    [query.kind, query.scope, query.q, auth, Math.min(query.limit, 50), query.on],
+                    [query.kind, query.q, auth, Math.min(query.limit, 50), query.on],
                     request.signal
                 )
             );
         }
 
         return NextResponse.json({
-            tags: await listTagsOffThread(query.kind, query.scope, auth, query.limit),
+            tags: await listTagsOffThread(query.kind, auth, query.limit),
         });
     } catch (error) {
         return toErrorResponse(error, request);
@@ -82,8 +74,7 @@ export async function GET(request: Request) {
  * while leaving that open would be a rule that stops nothing. The separate endpoint exists so
  * a facet can be seeded before anything is tagged with it.
  *
- * *Which* vocabulary it lands in is the service's call: an administrator's goes into the
- * library's, anybody else's is their own (§6).
+ * A keyword is the caller's own until they publish it; any other facet is the library's (§6).
  */
 export async function POST(request: Request) {
     try {

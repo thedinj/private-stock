@@ -14,7 +14,8 @@ import { db, read, runOffThread, tagKeywordRepo, tagRepo, type ReadPlan } from "
 import type { AuthContext } from "../auth/withAuth";
 import { vocabularyChanged } from "./ocrMatchHooks";
 import { roomOf } from "./room";
-import { visibleTo, writesTo } from "./tagService";
+import { visibleTo } from "./tagService";
+import { tagsForNames } from "./typedTags";
 
 /**
  * Keywords on performers and sources (§6 "Keywords on performers and sources").
@@ -45,36 +46,34 @@ export const changeTagKeywords = (
     auth: AuthContext
 ): ChangeTagKeywordsResult => {
     const tagIds = [...new Set(input.tagIds)];
-    const owner = writesTo(input.scope, auth);
 
     return db.transaction((): ChangeTagKeywordsResult => {
         assertDescribed(tagIds, auth);
 
         let changed = 0;
-        let coined = false;
 
-        for (const name of input.names) {
-            const known = tagRepo.resolveName(roomOf(auth), "tag", name, owner);
+        if (input.mode === "remove") {
+            for (const keywordId of new Set(input.keywordIds)) {
+                const keyword = tagRepo.findById(keywordId);
 
-            if (input.mode === "remove") {
-                // Resolved, never created: taking off a name nobody has used does nothing.
-                if (!known) continue;
+                // Somebody else's private keyword is not there to take off, as on every read.
+                if (!keyword || !visibleTo(keyword, auth)) continue;
 
-                changed += tagKeywordRepo.remove(tagIds, known.tag.id);
+                changed += tagKeywordRepo.remove(tagIds, keywordId);
                 // The last use taken off retires it, as on an item (§14 "Taking off the last use").
-                tagRepo.pruneUnused([known.tag.id]);
-                continue;
+                tagRepo.pruneUnused([keywordId]);
             }
 
-            coined ||= !known;
-            changed += tagKeywordRepo.add(
-                tagIds,
-                tagRepo.ensureTag(roomOf(auth), "tag", name, owner, auth.userId),
-                auth.userId
-            );
+            return { changed };
         }
 
-        if (coined) vocabularyChanged("tag", owner);
+        const { tags, coined } = tagsForNames("tag", input.names, auth);
+
+        for (const { id } of tags) {
+            changed += tagKeywordRepo.add(tagIds, id, auth.userId);
+        }
+
+        if (coined) vocabularyChanged("tag", auth.userId);
 
         return { changed };
     })();

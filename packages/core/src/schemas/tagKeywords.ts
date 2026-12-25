@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { describedKinds } from "../domain.js";
-import { tagIdListSchema, tagNameSchema, tagPictureSchema, tagScopeSchema } from "./tags.js";
+import { tagIdListSchema, tagNameSchema, tagPictureSchema } from "./tags.js";
 
 /**
  * Keywords on performers and sources (§6 "Keywords on performers and sources").
@@ -37,13 +37,22 @@ export const carriedKeywordsResponseSchema = z.object({
 });
 export type CarriedKeywordsResponse = z.infer<typeof carriedKeywordsResponseSchema>;
 
-/** Adds or removes keywords on some performers or sources. The scope is required, as on items. */
-export const changeTagKeywordsSchema = z.object({
-    tagIds: z.array(z.string().min(1).max(64)).min(1).max(TAG_KEYWORD_SELECTION_LIMIT),
-    names: z.array(tagNameSchema).min(1).max(50),
-    scope: tagScopeSchema,
-    mode: z.enum(["add", "remove"]),
-});
+/**
+ * Adds keywords to some performers or sources by name, which the server resolves as on items, or
+ * takes them off by id, since a name may be both the library's and the viewer's own.
+ */
+export const changeTagKeywordsSchema = z.discriminatedUnion("mode", [
+    z.object({
+        mode: z.literal("add"),
+        tagIds: z.array(z.string().min(1).max(64)).min(1).max(TAG_KEYWORD_SELECTION_LIMIT),
+        names: z.array(tagNameSchema).min(1).max(50),
+    }),
+    z.object({
+        mode: z.literal("remove"),
+        tagIds: z.array(z.string().min(1).max(64)).min(1).max(TAG_KEYWORD_SELECTION_LIMIT),
+        keywordIds: z.array(z.string().min(1).max(64)).min(1).max(50),
+    }),
+]);
 export type ChangeTagKeywordsInput = z.infer<typeof changeTagKeywordsSchema>;
 
 export const changeTagKeywordsResultSchema = z.object({

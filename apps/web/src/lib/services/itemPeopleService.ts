@@ -303,7 +303,6 @@ const tagItem = (
 ): number => {
     const { assigned } = tagBatchRepo.applyAssignments({
         userId,
-        scope: null,
         summary: `${name} on 1 item, from "People in this item"`,
         assignments: [{ mediaId, tagId }],
         foundBy,

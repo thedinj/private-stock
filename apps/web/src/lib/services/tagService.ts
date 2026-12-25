@@ -85,7 +85,6 @@ import {
     tagLinkRepo,
     tagRepo,
     userTagRepo,
-    type FacetScope,
     type FacetValueRow,
     type ReadPlan,
 } from "@private-stock/db";
@@ -103,25 +102,25 @@ import {
     shownPicturesReads,
     withPicturesReads,
 } from "./tagPictureService";
+import { tagsForNames, tagsNamed } from "./typedTags";
 
 /**
  * Tag reads and writes, with the authorization (§5b, §6).
  *
  * **Two separate systems, not one with a flag.** Public tags are the library's: everybody
  * sees them and anybody may set or remove one. Private tags are one person's, invisible to
- * everyone else including an administrator. Which one a write addresses comes from the
- * request, not from the caller's role.
+ * everyone else including an administrator. Which one a write addresses is the tag's own, found
+ * by name (`typedTags`), never the caller's role.
  *
  * This replaced a split on *who you are*: an administrator's tagging was the library's and
  * everybody else's was silently private. That made a second household member unable to
  * contribute to the shared vocabulary at all, and an administrator unable to keep a note to
  * themselves — neither of which anybody chose, both of which fell out of one expression.
  *
- * **The two vocabularies do not fall back into each other.** Typing "beach" privately makes
- * *your* "beach", separate from the library's. The old behaviour resolved private-then-library,
- * so the same chip meant "the library's tag, applied privately" in one place and "my own tag"
- * in another — which is also why a public tag's count used to differ per viewer. Separate
- * systems, separate counts, one meaning per chip.
+ * **Two systems, one box** (§6 "One keyword box"). A typed name is the writer's own tag, else the
+ * library's, else a new private one; every list is of both, each row saying which it is. What
+ * stays apart is the assignment: a library tag is only ever applied for everybody and a private
+ * one for its owner, so a chip has one meaning and a library tag's count is the same for all.
  *
  * Renaming, merging and deleting stay with whoever owns the vocabulary: `admin` for the
  * public one, the owner for their own. Those are retroactive — every item carrying the tag
@@ -156,17 +155,21 @@ export const visibleTo = (
 ): boolean => (tag.ownerId === null || tag.ownerId === auth.userId) && inRoom(tag, auth);
 
 /**
- * The owner column for the system a write names: null for public, the viewer for private.
+ * The vocabulary a list reads: everything this viewer can see, or the one system it was filtered
+ * to. "Private" is only ever the caller's own, since the id comes from nowhere but `auth`.
  *
- * The single place the two systems are told apart, and it reads the *request* rather than the
- * role. Exported because every bulk path asks the identical question, and two copies of the
- * rule that decides what everybody else sees is one copy too many.
- *
- * `auth` is still required and is not ceremony: a private write is private to *this* viewer,
- * and taking the id from anywhere else is how one account writes into another's.
+ * A facet that cannot be private is the library's alone, asked for as such, so its statements
+ * keep the plans they had.
  */
-export const writesTo = (scope: TagScope, auth: AuthContext): string | null =>
-    scope === "public" ? null : auth.userId;
+const vocabularyOf = (
+    auth: AuthContext,
+    kind?: string,
+    scope?: TagScope
+): tagRepo.TagVocabulary => {
+    if (scope !== undefined) return scope === "public" ? null : auth.userId;
+
+    return kind !== undefined && !allowsPrivate(kind) ? null : { viewer: auth.userId };
+};
 
 /**
  * Guards a rename, merge or delete. Call *after* `visibleTo`.
@@ -263,26 +266,15 @@ export const toMediaTags = (rows: tagRepo.MediaTagRow[], auth: AuthContext): Med
     return rows.map((row) => ({ ...toMediaTag(row), picture: pictures.get(row.tagId) ?? null }));
 };
 
-/**
- * One system's vocabulary for one facet, for the box that writes into it (§6).
- *
- * Scoped rather than merged: the two boxes suggest into different systems, and offering a
- * public name in the private box would suggest reuse that cannot happen -- typing it there
- * coins a private tag of the same name.
- */
-function* listTagsReads(
-    kind: string,
-    scope: TagScope,
-    auth: AuthContext,
-    limit?: number
-): ReadPlan<Tag[]> {
-    return (yield* read("listTagsByKind", roomOf(auth), kind, writesTo(scope, auth), limit)).map(
+/** One facet's vocabulary, the library's and the viewer's own, for the box that writes into it. */
+function* listTagsReads(kind: string, auth: AuthContext, limit?: number): ReadPlan<Tag[]> {
+    return (yield* read("listTagsByKind", roomOf(auth), kind, vocabularyOf(auth, kind), limit)).map(
         toTag
     );
 }
 
-export const listTags = (kind: string, scope: TagScope, auth: AuthContext, limit?: number): Tag[] =>
-    runNow(listTagsReads(kind, scope, auth, limit));
+export const listTags = (kind: string, auth: AuthContext, limit?: number): Tag[] =>
+    runNow(listTagsReads(kind, auth, limit));
 
 /**
  * `listTags` on a reader thread, for the route (§20 "Reads off the thread"). It counts every
@@ -298,13 +290,13 @@ export const listTagsOffThread = (...args: Parameters<typeof listTagsReads>): Pr
 const SEARCH_CANDIDATES = 2_000;
 
 /**
- * One system's names in a facet matching what somebody typed, best match first (§5b "One rule
- * for names"): the whole vocabulary searched by the server's rule, then ordered by how well each
- * name or alias matches, the count breaking ties.
+ * The names in a facet matching what somebody typed, best match first (§5b "One rule for
+ * names"): the whole vocabulary searched by the server's rule, then ordered by how well each name
+ * or alias matches, the count breaking ties. The viewer's own and the library's tag of one name
+ * are both here; a box that takes a name shows one (`lib/typedNames`).
  */
 function* searchTagsReads(
     kind: string,
-    scope: TagScope,
     typed: string,
     auth: AuthContext,
     limit: number,
@@ -314,7 +306,7 @@ function* searchTagsReads(
         "searchTagsByKind",
         roomOf(auth),
         kind,
-        writesTo(scope, auth),
+        vocabularyOf(auth, kind),
         typed,
         SEARCH_CANDIDATES
     );
@@ -352,12 +344,16 @@ function* searchTagsReads(
         return { tags: yield* offered(tags), near };
     }
 
-    const byName = new Map(tags.map((tag) => [tag.name, tag]));
-    const ordered = orderTagMatches(
-        tags.map((tag) => tag.name),
-        new Map(tags.map((tag) => [tag.name, tag.aliases ?? []])),
-        typed
-    );
+    // Two tags may share a name, one in each system: ordered as one, then both offered.
+    const byName = new Map<string, Tag[]>();
+    const aliases = new Map<string, string[]>();
+
+    for (const tag of tags) {
+        byName.set(tag.name, [...(byName.get(tag.name) ?? []), tag]);
+        aliases.set(tag.name, [...(aliases.get(tag.name) ?? []), ...(tag.aliases ?? [])]);
+    }
+
+    const ordered = orderTagMatches([...byName.keys()], aliases, typed);
 
     return {
         tags: yield* offered(ordered.flatMap((name) => byName.get(name) ?? [])),
@@ -377,19 +373,9 @@ export const searchTagsOffThread = (
     signal?: AbortSignal
 ): Promise<TagSearchResponse> => runOffThread(searchTagsReads(...args), signal);
 
-/** Every box the item page draws, in its order: each facet's public box, then its private one. */
-const EVERY_BOX: readonly { kind: string; scope: TagScope }[] = tagKinds.flatMap((kind) =>
-    allowsPrivate(kind)
-        ? [
-              { kind, scope: "public" as const },
-              { kind, scope: "private" as const },
-          ]
-        : [{ kind, scope: "public" as const }]
-);
-
 /**
- * What was typed, searched in every box at once (§14 "Hotkeys", `e`): each box's answer, as that
- * box would give it, in one trip to a reader rather than one request per box.
+ * What was typed, searched in every box the item page draws, in its order (§14 "Hotkeys", `e`):
+ * each box's answer, as that box would give it, in one trip to a reader rather than one request per box.
  */
 function* searchAllTagsReads(
     typed: string,
@@ -398,8 +384,8 @@ function* searchAllTagsReads(
 ): ReadPlan<TagSearchAllResponse> {
     const groups: TagSearchAllResponse["groups"] = [];
 
-    for (const { kind, scope } of EVERY_BOX) {
-        groups.push({ kind, scope, ...(yield* searchTagsReads(kind, scope, typed, auth, limit)) });
+    for (const kind of tagKinds) {
+        groups.push({ kind, ...(yield* searchTagsReads(kind, typed, auth, limit)) });
     }
 
     return { groups };
@@ -486,42 +472,29 @@ export const applyTags = (
 ): MediaTag[] => {
     assertVisible(mediaId, auth);
 
-    const scope = writesTo(input.scope, auth);
     /** What this save took off the item, for the OCR rules (`tagsChangedOn`). */
     const takenOff: string[] = [];
 
     const tags = db.transaction((): MediaTag[] => {
-        /**
-         * A name resolves in the system it was typed into, and nowhere else.
-         *
-         * No fallback between the two: typing "beach" privately makes your own "beach" even
-         * when the library has one. That is what keeps the systems separate — with a fallback
-         * the same chip means "the library's tag, applied privately" in one place and "my own
-         * tag" in another, and a public tag's count stops being the same for everybody.
-         */
-        // Read before `ensureTag` makes it true: a name coined here is a new performer or
-        // source for OCR text to name (§5d).
-        const coins =
-            input.mode !== "remove" &&
-            input.names.some((name) => !tagRepo.resolveName(roomOf(auth), input.kind, name, scope));
-        const tagIds =
+        const { tags: typed, coined } =
             input.mode === "remove"
-                ? []
-                : input.names.map((name) =>
-                      tagRepo.ensureTag(roomOf(auth), input.kind, name, scope, auth.userId)
-                  );
+                ? { tags: [], coined: false }
+                : tagsForNames(input.kind, input.names, auth);
+        const systems = allowsPrivate(input.kind) ? [null, auth.userId] : [null];
 
         /**
-         * `replaceFacet` deletes within one system only, which is what makes this safe in
-         * both directions: re-doing an item's public performers cannot wipe anybody's private
-         * additions, and editing your own cannot touch the library's.
+         * The whole of what this viewer sees of the facet. `replaceFacet` deletes within one
+         * system at a time, so nobody else's private tags on the item are ever touched.
          */
         if (input.mode === "replace") {
-            const removed = tagRepo.replaceFacet(mediaId, input.kind, tagIds, {
-                userId: scope,
-                createdById: auth.userId,
-                source: "user",
-            });
+            const removed = systems.flatMap((ownerId) =>
+                tagRepo.replaceFacet(
+                    mediaId,
+                    input.kind,
+                    typed.filter((tag) => tag.ownerId === ownerId).map((tag) => tag.id),
+                    { userId: ownerId, createdById: auth.userId, source: "user" }
+                )
+            );
 
             takenOff.push(...removed);
 
@@ -531,30 +504,32 @@ export const applyTags = (
             }
         } else if (input.mode === "remove") {
             /**
-             * Resolved, never created: removing a name nobody has used is a no-op, not a
-             * coinage. Every source of the assignment goes, not only `user` -- somebody taking
-             * a suggestion off is rejecting it, and `replace`, which leaves other sources
-             * alone, used to put a removed suggestion straight back on the chip.
+             * Every source of the assignment goes, not only `user` -- somebody taking a
+             * suggestion off is rejecting it, and `replace`, which leaves other sources alone,
+             * used to put a removed suggestion straight back on the chip.
              */
-            for (const name of input.names) {
-                const resolved = tagRepo.resolveName(roomOf(auth), input.kind, name, scope);
+            for (const candidates of tagsNamed(input.kind, input, auth)) {
+                const gone = candidates.find(
+                    (tag) => tagRepo.unassign(mediaId, tag.id, tag.ownerId) > 0
+                );
 
-                if (resolved && tagRepo.unassign(mediaId, resolved.tag.id, scope) > 0) {
-                    takenOff.push(resolved.tag.id);
+                if (gone) {
+                    takenOff.push(gone.id);
 
-                    if (input.notThem !== false) {
-                        notThem([mediaId], resolved.tag.id, auth.userId);
-                    }
+                    if (input.notThem !== false) notThem([mediaId], gone.id, auth.userId);
                 }
             }
         } else {
-            const first = tagRepo.nextPosition(mediaId, input.kind, scope);
+            // After the last of either system's: the two are one row of chips.
+            const first = Math.max(
+                ...systems.map((ownerId) => tagRepo.nextPosition(mediaId, input.kind, ownerId))
+            );
 
-            tagIds.forEach((tagId, index) => {
+            typed.forEach((tag, index) => {
                 tagRepo.assign({
                     mediaId,
-                    tagId,
-                    userId: scope,
+                    tagId: tag.id,
+                    userId: tag.ownerId,
                     createdById: auth.userId,
                     source: "user",
                     position: first + index,
@@ -577,8 +552,9 @@ export const applyTags = (
         // worked would answer as a failure. The route retries the whole thing on busy (§20).
         searchRepo.requestReindex([mediaId]);
 
-        if (coins) {
-            vocabularyChanged(input.kind, scope);
+        // A name coined here is a new performer or source for OCR text to name (§5d).
+        if (coined) {
+            vocabularyChanged(input.kind, allowsPrivate(input.kind) ? auth.userId : null);
         }
 
         return toMediaTags(tagRepo.listForMedia(mediaId, auth.userId), auth);
@@ -587,11 +563,12 @@ export const applyTags = (
     // After the commit: the OCR queue's recount reads outside the write lock (§5d "Counts"). Every
     // pair of the item's strings rather than the tags named, because a replace does not say which
     // tags it moved; one item's strings are a few pairs. Only what it took off is declined.
-    tagsChangedOn([mediaId], input.kind, scope, null, takenOff);
+    // Only performers and sources are matched, and those are always the library's.
+    tagsChangedOn([mediaId], input.kind, null, null, takenOff);
 
     // A performer new to an item may be one with no picture yet: the pass gives them one, a
     // stand-in at least, so they are a card like every other (§6 "A tag's picture").
-    if (input.kind === "performer" && input.mode !== "remove" && scope === null) {
+    if (input.kind === "performer" && input.mode !== "remove") {
         jobRepo.enqueueKind("tagPictures", 200, 120);
     }
 
@@ -607,8 +584,8 @@ export const applyTags = (
  * point of the two partial uniques rather than one.
  */
 export const createTag = (input: CreateTagInput, auth: AuthContext): Tag => {
-    const owner = writesTo(input.scope, auth);
-    const existing = tagRepo.resolveName(roomOf(auth), input.kind, input.name, owner);
+    const owner = allowsPrivate(input.kind) ? auth.userId : null;
+    const existing = tagRepo.resolveForViewer(roomOf(auth), input.kind, input.name, auth.userId);
 
     if (existing) {
         // A 409 rather than silently returning the existing tag: the caller asked to create
@@ -989,20 +966,22 @@ export const unpublishTag = (tagId: string, auth: AuthContext): TagChangeResult 
 };
 
 /**
- * One system's vocabulary, paged (§6).
- *
- * The public one is readable by anybody — you cannot use a shared vocabulary you cannot see —
- * and the private one resolves through `writesTo`, so it can only ever be the caller's own.
+ * The vocabulary, paged (§6): the library's, which anybody may read -- you cannot use a shared
+ * vocabulary you cannot see -- and the caller's own, or either alone when `scope` asks for it.
  */
 export const listVocabulary = (query: VocabularyQuery, auth: AuthContext): VocabularyResponse => {
-    const { rows, total } = tagRepo.listVocabulary(roomOf(auth), writesTo(query.scope, auth), {
-        kind: query.kind,
-        search: query.search,
-        unusedOnly: query.unusedOnly,
-        sort: query.sort,
-        limit: query.limit,
-        offset: query.offset,
-    });
+    const { rows, total } = tagRepo.listVocabulary(
+        roomOf(auth),
+        vocabularyOf(auth, query.kind, query.scope),
+        {
+            kind: query.kind,
+            search: query.search,
+            unusedOnly: query.unusedOnly,
+            sort: query.sort,
+            limit: query.limit,
+            offset: query.offset,
+        }
+    );
 
     // Its rows open the edit form, which would otherwise save a tag's links as none.
     const links = tagLinkRepo.linksByTag(rows.map((row) => row.id));
@@ -1035,7 +1014,7 @@ const SAMPLE_OVERSAMPLE = 2;
  */
 function* stripsReads(
     tagIds: string[],
-    owner: string | null,
+    owner: tagRepo.TagVocabulary,
     seed: number,
     length: number,
     auth: AuthContext
@@ -1193,13 +1172,11 @@ const companionsFor = (
 };
 
 /**
- * One facet of one system, a page at a time, each tag with a filmstrip (§6 "Tags").
- *
- * The private side is only ever the caller's own, through `writesTo`, exactly as the
- * management table resolves it.
+ * One facet, a page at a time, each tag with a filmstrip (§6 "Tags"): the library's and the
+ * caller's own in one order, or either alone when `scope` asks for it.
  */
 function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<TagBrowseResponse> {
-    const owner = writesTo(query.scope, auth);
+    const owner = vocabularyOf(auth, query.kind);
     const { rows, total, unfiltered, counts } = yield* read("browseTags", roomOf(auth), owner, {
         kind: query.kind,
         search: query.search,
@@ -1208,6 +1185,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         shuffle: rowidShuffleParams(query.seed),
         viewerId: auth.userId,
         rootIds: auth.accessibleRootIds,
+        scope: query.scope,
         favorite: query.favorite,
         honored: query.honored,
         picture: query.picture,
@@ -1324,12 +1302,13 @@ function* mapTagsReads(query: TagMapQuery, auth: AuthContext): ReadPlan<TagMapRe
     const { points, total, unfiltered, counts } = yield* read(
         "mapTags",
         roomOf(auth),
-        writesTo(query.scope, auth),
+        vocabularyOf(auth, query.kind),
         {
             kind: query.kind,
             search: query.search,
             viewerId: auth.userId,
             rootIds: auth.accessibleRootIds,
+            scope: query.scope,
             favorite: query.favorite,
             honored: query.honored,
             picture: query.picture,
@@ -1866,97 +1845,83 @@ function* facetsReads(
         }
     }
 
-    function* facetsFor(scope: FacetScope): ReadPlan<Facet[]> {
-        const owner = writesTo(scope, auth);
-        const options = {
-            // In the cache key too: one room's values are never served to another (§21).
-            domain: roomOf(auth),
-            owner,
-            search,
-            limit: expanded.length > 0 ? FACET_EXPANDED_LIMIT : perFacetLimit,
-        };
-        const key = JSON.stringify(options);
+    const owner: tagRepo.TagVocabulary = { viewer: auth.userId };
+    const options = {
+        // In the cache key too: one room's values are never served to another (§21).
+        domain: roomOf(auth),
+        owner,
+        search,
+        limit: expanded.length > 0 ? FACET_EXPANDED_LIMIT : perFacetLimit,
+    };
+    const key = JSON.stringify(options);
 
-        /**
-         * One read at the largest limit any facet needs, trimmed per kind afterwards.
-         *
-         * Two reads to fetch two depths would pay for the vocabulary scan twice to save a few
-         * hundred rows inside one process.
-         */
-        let values: FacetValueRow[] = [];
-        const totals = new Map<string, number>();
+    /**
+     * One read at the largest limit any facet needs, trimmed per kind afterwards.
+     *
+     * Two reads to fetch two depths would pay for the vocabulary scan twice to save a few
+     * hundred rows inside one process.
+     */
+    let values: FacetValueRow[] = [];
+    const totals = new Map<string, number>();
 
-        if (tab.kind !== "clip") {
-            const cached = facetValuesCache.peek(key);
+    if (tab.kind !== "clip") {
+        const cached = facetValuesCache.peek(key);
 
-            values = cached ?? (yield* read("listFacetValues", options));
-            if (!cached) facetValuesCache.set(key, values);
-            for (const row of values) totals.set(row.kind, row.total);
-        }
-
-        if (tab.kind === "clip" || tab.kind === "all") {
-            const clipValues = yield* read("listClipFacetValues", {
-                domain: options.domain,
-                owner,
-                search,
-                userId: auth.userId,
-                accessibleRootIds: auth.accessibleRootIds,
-                orVideo: tab.kind === "clip" && tab.orVideo,
-            });
-
-            values = mergeClipValues(values, clipValues, totals);
-        }
-
-        /**
-         * Selections, and preferred tags, the vocabulary page did not reach, counted on their own.
-         *
-         * Library-wide like the rest, so with no filter: per tag, the cost is that tag's
-         * assignments. Scoped to the tag rather than to its assignments, so a private selection
-         * cannot arrive in the public pass (§6).
-         */
-        const listed = new Set(values.map((row) => row.tagId));
-        const unlisted = [...new Set([...selectedTagIds, ...preferred])].filter(
-            (tagId) => !listed.has(tagId)
-        );
-        const selected =
-            unlisted.length === 0
-                ? []
-                : (yield* read(
-                      "facetCountsForTags",
-                      mediaQuerySchema.parse({}),
-                      auth.userId,
-                      auth.accessibleRootIds,
-                      unlisted,
-                      scope
-                  )).map((row) =>
-                      // Every tag your clips carry is listed, so on Clips one picked that is
-                      // not finds none; its item count would promise what the grid cannot show.
-                      tab.kind === "clip" ? { ...row, count: 0 } : row
-                  );
-
-        return buildFacets({
-            limitFor,
-            scope,
-            values,
-            selected: selected.map((row) => ({ ...row, uses: row.count })),
-            totals,
-            selectedTagIds,
-            preferred,
-            order: listFacetKinds(auth),
-        });
+        values = cached ?? (yield* read("listFacetValues", options));
+        if (!cached) facetValuesCache.set(key, values);
+        for (const row of values) totals.set(row.kind, row.total);
     }
 
-    // Public first. The shared vocabulary is what most filtering is done with, and the order
-    // of the two groups is the only ranking a panel of sections has.
-    const facets = [...(yield* facetsFor("public")), ...(yield* facetsFor("private"))];
+    if (tab.kind === "clip" || tab.kind === "all") {
+        const clipValues = yield* read("listClipFacetValues", {
+            domain: options.domain,
+            owner,
+            search,
+            userId: auth.userId,
+            accessibleRootIds: auth.accessibleRootIds,
+            orVideo: tab.kind === "clip" && tab.orVideo,
+        });
 
-    /** The Favourites ♥ chip, once per kind, on the first section of it drawn (§14e). */
-    const placed = new Set<string>();
+        values = mergeClipValues(values, clipValues, totals);
+    }
 
+    /**
+     * Selections, and preferred tags, the vocabulary page did not reach, counted on their own.
+     *
+     * Library-wide like the rest, so with no filter: per tag, the cost is that tag's
+     * assignments. Somebody else's private tag is not counted, but absent (§6).
+     */
+    const listed = new Set(values.map((row) => row.tagId));
+    const unlisted = [...new Set([...selectedTagIds, ...preferred])].filter(
+        (tagId) => !listed.has(tagId)
+    );
+    const selected =
+        unlisted.length === 0
+            ? []
+            : (yield* read(
+                  "facetCountsForTags",
+                  mediaQuerySchema.parse({}),
+                  auth.userId,
+                  auth.accessibleRootIds,
+                  unlisted
+              )).map((row) =>
+                  // Every tag your clips carry is listed, so on Clips one picked that is
+                  // not finds none; its item count would promise what the grid cannot show.
+                  tab.kind === "clip" ? { ...row, count: 0 } : row
+              );
+
+    const facets = buildFacets({
+        limitFor,
+        values,
+        selected: selected.map((row) => ({ ...row, uses: row.count })),
+        totals,
+        selectedTagIds,
+        preferred,
+        order: listFacetKinds(auth),
+    });
+
+    // The Favourites ♥ chip (§14e): how many of each facet's tags the viewer has marked.
     for (const facet of facets) {
-        if (placed.has(facet.kind)) continue;
-
-        placed.add(facet.kind);
         facet.favorites = yield* read("favoriteTagCount", roomOf(auth), auth.userId, facet.kind);
     }
 

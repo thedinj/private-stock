@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { Box, Text } from "@mantine/core";
 
-import type { TagBrowseRow, TagBrowseSort, TagScope } from "@private-stock/core";
+import type { TagBrowseRow, TagBrowseSort } from "@private-stock/core";
 
 import { useKeepTagPicture } from "@/lib/api/tags";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { SharedMark } from "./SharedMark";
 import { TagHeart } from "./TagHeart";
 import { KeepStandInDialog } from "./KeepStandInDialog";
 import { KeywordFact } from "./KeywordFact";
@@ -39,22 +40,12 @@ interface TagTileProps {
     sort: TagBrowseSort;
     /** The one keyword the list is filtered by, whose figures the row gives. */
     keywordId: string | null;
-    scope: TagScope;
-    curator: boolean;
     /** Carried to the profile so its picture matches the tile it was opened from. */
     seed: number;
     onDone: (message: string) => void;
 }
 
-export const TagTile: React.FC<TagTileProps> = ({
-    row,
-    sort,
-    keywordId,
-    scope,
-    curator,
-    seed,
-    onDone,
-}) => {
+export const TagTile: React.FC<TagTileProps> = ({ row, sort, keywordId, seed, onDone }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
     const standIn = tag.picture ? null : (row.strip.find((item) => item.coverUrl) ?? null);
@@ -94,6 +85,7 @@ export const TagTile: React.FC<TagTileProps> = ({
                             {tag.name}
                         </Link>
                         <Box component="span" className={classes.heart}>
+                            <SharedMark kind={tag.kind} isPrivate={tag.private} />
                             <TagHeart
                                 tagId={tag.id}
                                 kind={tag.kind}
@@ -125,8 +117,6 @@ export const TagTile: React.FC<TagTileProps> = ({
                 </Box>
                 <TagRowActions
                     tag={{ ...tag, mediaCount: row.videoCount + row.imageCount }}
-                    scope={scope}
-                    curator={curator}
                     onDone={onDone}
                     variant="menu"
                     keepPicture={keepPicture}

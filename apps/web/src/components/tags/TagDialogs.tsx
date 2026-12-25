@@ -268,7 +268,7 @@ export const NameThemDialog: React.FC<
     const [name, setName] = useState("");
     const typed = name.trim();
     const [debounced] = useDebouncedValue(typed, 300);
-    const found = useTagSearch("performer", "public", debounced, opened && debounced !== "");
+    const found = useTagSearch("performer", debounced, opened && debounced !== "");
     const holder = found.data?.tags.find(
         (other) =>
             other.id !== tag.id &&

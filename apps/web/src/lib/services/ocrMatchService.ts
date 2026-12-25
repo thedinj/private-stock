@@ -441,7 +441,6 @@ const acceptString = (
             const mediaIds = [...new Set(assignments.map(({ mediaId }) => mediaId))];
             const { batchId, assigned } = tagBatchRepo.applyAssignments({
                 userId: auth.userId,
-                scope: null,
                 summary: describe(corrected, pairs, mediaIds.length),
                 assignments,
                 // A person agreeing with what was read on screen (§14i).

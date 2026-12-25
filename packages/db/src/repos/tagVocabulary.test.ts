@@ -61,10 +61,56 @@ const tagIt = (mediaId: string, tagId: string, owner: string | null, by: string)
 
 const names = (result: { rows: { name: string }[] }): string[] => result.rows.map((r) => r.name);
 
-const page = (owner: string | null, options = {}) =>
+const page = (owner: tagRepo.TagVocabulary, options = {}) =>
     tagRepo.listVocabulary("cellar", owner, { limit: 50, offset: 0, ...options });
 
+/** What a typed name means to the person typing it (§6 "One keyword box"). */
+describe("resolving a typed name", () => {
+    const type = (kind: string, name: string, who = ADA) =>
+        tagRepo.ensureForViewer("cellar", kind, name, who);
+
+    it("is their own tag, before the library's of the same name", () => {
+        tagRepo.ensureTag("cellar", "tag", "beach", null, BEN);
+        const mine = tagRepo.ensureTag("cellar", "tag", "Beach", ADA, ADA);
+
+        expect(type("tag", "beach")).toEqual({ id: mine, ownerId: ADA });
+    });
+
+    it("is their own by an alias too", () => {
+        tagRepo.ensureTag("cellar", "tag", "seaside", null, BEN);
+        const mine = tagRepo.ensureTag("cellar", "tag", "beach", ADA, ADA);
+        tagRepo.setAliases(mine, ["seaside"]);
+
+        expect(type("tag", "seaside").id).toBe(mine);
+    });
+
+    it("is the library's when they have none, and never anybody else's", () => {
+        const shared = tagRepo.ensureTag("cellar", "tag", "beach", null, BEN);
+        const bens = tagRepo.ensureTag("cellar", "tag", "gifts", BEN, BEN);
+
+        expect(type("tag", "BEACH")).toEqual({ id: shared, ownerId: null });
+        expect(tagRepo.resolveForViewer("cellar", "tag", "gifts", ADA)).toBeUndefined();
+        expect(type("tag", "gifts").id).not.toBe(bens);
+    });
+
+    it("is a new one of their own when nobody has it, and the library's for a performer", () => {
+        expect(type("tag", "to cut").ownerId).toBe(ADA);
+        expect(type("performer", "Jane").ownerId).toBeNull();
+    });
+});
+
 describe("listing a vocabulary", () => {
+    it("gives one person the library's and their own together", () => {
+        tagRepo.ensureTag("cellar", "tag", "beach", null, ADA);
+        tagRepo.ensureTag("cellar", "tag", "beach", ADA, ADA);
+        tagRepo.ensureTag("cellar", "tag", "gifts", BEN, BEN);
+
+        const both = page({ viewer: ADA });
+
+        expect(names(both)).toEqual(["beach", "beach"]);
+        expect(both.total).toBe(2);
+    });
+
     it("returns one system's tags and never the other's", () => {
         tagRepo.ensureTag("cellar", "tag", "beach", null, ADA);
         tagRepo.ensureTag("cellar", "tag", "therapy", ADA, ADA);

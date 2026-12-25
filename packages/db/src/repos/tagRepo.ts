@@ -28,6 +28,7 @@ import {
     type TagBrowseRating,
     type TagBrowseSharpness,
     type TagBrowseSize,
+    type TagScope,
     type TagBrowseSort,
     type TagBrowseYesNo,
 } from "@private-stock/core";
@@ -126,7 +127,7 @@ const NAME_OR_ALIAS_MATCH = `(${tagNameMatchSql("t", "search", "searchSquashed")
  */
 const tagSearchCondition = (
     search: string,
-    scope: { domain: DomainKind; owner: TagOwner; kind?: string }
+    scope: { domain: DomainKind; owner: TagVocabulary; kind?: string }
 ): { sql: string; params: Record<string, unknown> } | null => {
     const patterns = tagNamePatterns(search);
 
@@ -134,8 +135,11 @@ const tagSearchCondition = (
         return null;
     }
 
-    const scopeSql = `t."domain" = :domain AND t."ownerId" IS :owner${scope.kind ? ` AND t."kind" = :kind` : ""}`;
-    const scopeParams: Record<string, unknown> = { domain: scope.domain, owner: scope.owner };
+    const scopeSql = `t."domain" = :domain AND ${inVocabulary('t."ownerId"', scope.owner)}${scope.kind ? ` AND t."kind" = :kind` : ""}`;
+    const scopeParams: Record<string, unknown> = {
+        domain: scope.domain,
+        owner: vocabularyOwner(scope.owner),
+    };
 
     if (scope.kind) {
         scopeParams.kind = scope.kind;
@@ -261,6 +265,42 @@ export const resolveName = (
 };
 
 /**
+ * The tag a typed name means to one person (§6 "One keyword box"): their own, else the library's.
+ *
+ * Their own first, because it is the one they made; somebody with a private "beach" beside the
+ * library's means theirs until they say otherwise.
+ */
+export const resolveForViewer = (
+    domain: DomainKind,
+    kind: string,
+    name: string,
+    userId: string
+): ResolvedName | undefined =>
+    (allowsPrivate(kind) ? resolveName(domain, kind, name, userId) : undefined) ??
+    resolveName(domain, kind, name, null);
+
+/**
+ * `resolveForViewer`, coining the tag when nobody has it: privately where the facet allows it, so
+ * that nothing is published by being typed. Sharing it is `publishTag`, on its own.
+ */
+export const ensureForViewer = (
+    domain: DomainKind,
+    kind: string,
+    name: string,
+    userId: string
+): { id: string; ownerId: TagOwner } => {
+    const known = resolveForViewer(domain, kind, name, userId);
+
+    if (known) {
+        return { id: known.tag.id, ownerId: known.tag.ownerId };
+    }
+
+    const ownerId = allowsPrivate(kind) ? userId : null;
+
+    return { id: ensureTag(domain, kind, name, ownerId, userId), ownerId };
+};
+
+/**
  * Why a name cannot be given to a tag: somebody else in its vocabulary already answers to it.
  *
  * Shared by every write that introduces a name, so the refusal reads the same whichever box it
@@ -280,6 +320,25 @@ export const nameTakenMessage = (clash: ResolvedName, typed: string): string =>
  * library" and "nobody in particular" -- look identical at a call site otherwise.
  */
 export type TagOwner = string | null;
+
+/**
+ * Which vocabulary a list reads: one system's, or everything one person can see (§6 "One keyword
+ * box") -- the library's and their own, each row saying which by its `ownerId`.
+ */
+export type TagVocabulary = TagOwner | { viewer: string };
+
+/** What a vocabulary binds as `:owner` for `inVocabulary`. */
+const vocabularyOwner = (vocabulary: TagVocabulary): TagOwner =>
+    vocabulary !== null && typeof vocabulary === "object" ? vocabulary.viewer : vocabulary;
+
+/**
+ * That an owner column is in a vocabulary, bound as `:owner`. The column is a tag's `ownerId` or
+ * an assignment's `userId`: the two always agree (`assertScopeMatches`).
+ */
+const inVocabulary = (column: string, vocabulary: TagVocabulary): string =>
+    vocabulary !== null && typeof vocabulary === "object"
+        ? `(${column} IS NULL OR ${column} = :owner)`
+        : `${column} IS :owner`;
 
 /**
  * Refuses an assignment that would cross the two systems (§6).
@@ -993,14 +1052,10 @@ export const listByKind = (
     domain: DomainKind,
     kind: string,
     /**
-     * Which vocabulary to list (§6).
-     *
-     * `null` is the public one, the viewer's id their own. Both are offered separately rather
-     * than merged, because the two boxes that consume this suggest into different systems --
-     * a merged list would offer a public name in the private box, where typing it would coin
-     * a private tag of the same name rather than reuse the one suggested.
+     * Which vocabulary to list (§6): for a tag box, `{ viewer }`, since what is typed there
+     * resolves in both.
      */
-    owner: TagOwner,
+    owner: TagVocabulary,
     limit = 500
 ): TagWithCountRow[] =>
     db
@@ -1015,16 +1070,17 @@ export const listByKind = (
                -- of 380 and the panel looks broken rather than stale.
                LEFT JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1
                LEFT JOIN "User" u ON u."id" = t."createdById"
-              WHERE t."domain" = ? AND t."kind" = ? AND t."ownerId" IS ?
+              WHERE t."domain" = :domain AND t."kind" = :kind
+                AND ${inVocabulary('t."ownerId"', owner)}
               GROUP BY t."id"
-              ORDER BY "mediaCount" DESC, t."name" COLLATE NOCASE
-              LIMIT ?`
+              ORDER BY "mediaCount" DESC, t."name" COLLATE NOCASE, t."ownerId"
+              LIMIT :limit`
         )
-        .all(domain, kind, owner, limit)
+        .all({ domain, kind, owner: vocabularyOwner(owner), limit })
         .map((row) => parseAliases(row as WithAliasesJson<TagWithCountRow>));
 
 /**
- * One system's names in a facet that match what somebody is typing (§5b "One rule for names").
+ * A vocabulary's names in a facet that match what somebody is typing (§5b "One rule for names").
  *
  * The whole vocabulary is searched, by the server's rule (`tagSearchCondition`): the tag box used
  * to filter the 500 most-used names in the browser, so a rare name — the kind somebody types in
@@ -1036,7 +1092,7 @@ export const listByKind = (
 export const searchByKind = (
     domain: DomainKind,
     kind: string,
-    owner: TagOwner,
+    owner: TagVocabulary,
     search: string,
     limit: number
 ): { rows: TagWithCountRow[]; near: boolean } => {
@@ -1055,13 +1111,14 @@ export const searchByKind = (
                LEFT JOIN "MediaTag" mt ON mt."tagId" = t."id"
                LEFT JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1
                LEFT JOIN "User" u ON u."id" = t."createdById"
-              WHERE t."domain" = :domain AND t."kind" = :kind AND t."ownerId" IS :owner
+              WHERE t."domain" = :domain AND t."kind" = :kind
+                AND ${inVocabulary('t."ownerId"', owner)}
                 AND ${condition.sql}
               GROUP BY t."id"
-              ORDER BY "mediaCount" DESC, t."name" COLLATE NOCASE
+              ORDER BY "mediaCount" DESC, t."name" COLLATE NOCASE, t."ownerId"
               LIMIT :limit`
         )
-        .all({ domain, kind, owner, limit, ...condition.params })
+        .all({ domain, kind, owner: vocabularyOwner(owner), limit, ...condition.params })
         .map((row) => parseAliases(row as WithAliasesJson<TagWithCountRow>));
 
     return { rows, near: "typoIds" in condition.params };
@@ -1076,8 +1133,11 @@ export const searchByKind = (
 const facetValueFilters = (
     options: Omit<FacetValueOptions, "limit">
 ): { where: string[]; params: Record<string, unknown> } => {
-    const where = [`t."domain" = :domain`, `t."ownerId" IS :owner`];
-    const params: Record<string, unknown> = { domain: options.domain, owner: options.owner };
+    const where = [`t."domain" = :domain`, inVocabulary('t."ownerId"', options.owner)];
+    const params: Record<string, unknown> = {
+        domain: options.domain,
+        owner: vocabularyOwner(options.owner),
+    };
 
     if (options.kind) {
         where.push(`t."kind" = :kind`);
@@ -1105,6 +1165,8 @@ export interface FacetValueRow {
     kind: string;
     name: string;
     colorKey: string | null;
+    /** Somebody's own tag rather than the library's (§6), 1 or null like every flag. */
+    private: 1 | null;
     /**
      * How many listable items carry this tag across the library.
      *
@@ -1129,8 +1191,8 @@ export interface FacetValueRow {
 export interface FacetValueOptions {
     /** The room whose vocabulary to read (§21). */
     domain: DomainKind;
-    /** Which vocabulary to read: `null` the library's, a user id their own (§6). */
-    owner: TagOwner;
+    /** Which vocabulary to read (§6). */
+    owner: TagVocabulary;
     /** One facet only, for the expanded view. Every facet when absent. */
     kind?: string;
     /** Matched against the name or an alias, by `tagSearchCondition`. */
@@ -1167,17 +1229,19 @@ export const listFacetValues = (options: FacetValueOptions): FacetValueRow[] => 
 
     return db
         .prepare(
-            `SELECT "tagId", "kind", "name", "colorKey", "uses", "total" FROM (
+            `SELECT "tagId", "kind", "name", "colorKey", "private", "uses", "total" FROM (
                  SELECT t."id" AS "tagId", t."kind", t."name", t."colorKey",
+                        CASE WHEN t."ownerId" IS NOT NULL THEN 1 END AS "private",
                         count(m."id") AS "uses",
                         row_number() OVER (
                             PARTITION BY t."kind"
-                            ORDER BY count(m."id") DESC, t."name" COLLATE NOCASE
+                            ORDER BY count(m."id") DESC, t."name" COLLATE NOCASE, t."ownerId"
                         ) AS "rank",
                         -- Counted over the grouped rows, before the cap below removes any.
                         count(*) OVER (PARTITION BY t."kind") AS "total"
                    FROM "Tag" t
-                   JOIN "MediaTag" mt ON mt."tagId" = t."id" AND mt."userId" IS :owner
+                   JOIN "MediaTag" mt ON mt."tagId" = t."id"
+                        AND ${inVocabulary('mt."userId"', options.owner)}
                    -- Only items the library would actually show. Counting raw assignments
                    -- includes trashed and archived ones, so a tag advertising 412 orders
                    -- itself above one with 380 that the grid would actually fill.
@@ -1186,7 +1250,7 @@ export const listFacetValues = (options: FacetValueOptions): FacetValueRow[] => 
                   GROUP BY t."id"
              )
              WHERE "rank" <= :limit
-             ORDER BY "kind", "uses" DESC, "name" COLLATE NOCASE`
+             ORDER BY "kind", "uses" DESC, "name" COLLATE NOCASE, "private"`
         )
         .all({ ...params, limit: options.limit }) as FacetValueRow[];
 };
@@ -1239,20 +1303,22 @@ export const listClipFacetValues = (options: ClipFacetOptions): FacetValueRow[] 
                  SELECT mt."tagId", c."id"
                    FROM "Clip" c
                    JOIN "Media" m ON m."id" = c."mediaId"
-                   JOIN "MediaTag" mt ON mt."mediaId" = c."mediaId" AND mt."userId" IS :owner
+                   JOIN "MediaTag" mt ON mt."mediaId" = c."mediaId"
+                        AND ${inVocabulary('mt."userId"', options.owner)}
                   WHERE :orVideo = 1 AND ${visible}
              )
-             SELECT "tagId", "kind", "name", "colorKey", "uses",
+             SELECT "tagId", "kind", "name", "colorKey", "private", "uses",
                     count(*) OVER (PARTITION BY "kind") AS "total"
                FROM (
                  SELECT t."id" AS "tagId", t."kind", t."name", t."colorKey",
+                        CASE WHEN t."ownerId" IS NOT NULL THEN 1 END AS "private",
                         count(DISTINCT ca."clipId") AS "uses"
                    FROM "carried" ca
                    JOIN "Tag" t ON t."id" = ca."tagId"
                   WHERE ${where.join(" AND ")}
                   GROUP BY t."id"
                )
-              ORDER BY "kind", "uses" DESC, "name" COLLATE NOCASE`
+              ORDER BY "kind", "uses" DESC, "name" COLLATE NOCASE, "private"`
         )
         .all({
             ...params,
@@ -1277,7 +1343,7 @@ export interface VocabularyOptions {
 }
 
 /**
- * One system's whole vocabulary, for the management screen (§6).
+ * A whole vocabulary, for the management screen (§6).
  *
  * `listByKind` cannot back that screen and it is worth saying why rather than quietly adding a
  * second function: it pins **one** kind, has no search, no offset and no total, and its
@@ -1294,13 +1360,13 @@ export interface VocabularyOptions {
  */
 export const listVocabulary = (
     domain: DomainKind,
-    owner: TagOwner,
+    owner: TagVocabulary,
     options: VocabularyOptions
 ): { rows: TagWithCountRow[]; total: number } => {
-    const where = [`t."domain" = :domain`, `t."ownerId" IS :owner`];
+    const where = [`t."domain" = :domain`, inVocabulary('t."ownerId"', owner)];
     const params: Record<string, unknown> = {
         domain,
-        owner,
+        owner: vocabularyOwner(owner),
         limit: options.limit,
         offset: options.offset,
     };
@@ -1343,7 +1409,7 @@ export const listVocabulary = (
               WHERE ${where.join(" AND ")}
               GROUP BY t."id"
               ${having}
-              ORDER BY t."kind", ${options.sort === "count" ? `"mediaCount" DESC, ` : ""}t."name" COLLATE NOCASE
+              ORDER BY t."kind", ${options.sort === "count" ? `"mediaCount" DESC, ` : ""}t."name" COLLATE NOCASE, t."ownerId"
               LIMIT :limit OFFSET :offset`
         )
         .all(params)
@@ -1406,6 +1472,8 @@ export interface BrowseOptions {
     viewerId: string;
     /** The viewer's libraries, so a count matches the grid it opens. */
     rootIds: string[];
+    /** Only the library's, or only the viewer's own (§6). */
+    scope?: TagScope;
     /** The viewer's favourites, or everything but them. */
     favorite?: MarkFilter;
     /** Those they honored, or everything but them (§6 "Honors"). */
@@ -1503,6 +1571,11 @@ const AVERAGE = `iif(media."rated" >= ${TAG_RATING_MINIMUM}, media."stars" * 1.0
  * disagree.
  */
 const BROWSE_CONDITIONS = {
+    /** The library's, or the viewer's own: a list holds nobody else's (`inVocabulary`). */
+    scope: { public: `t."ownerId" IS NULL`, private: `t."ownerId" IS NOT NULL` } satisfies Record<
+        TagScope,
+        string
+    >,
     favorite: { yes: `ut."favorite" IS NOT NULL`, no: `ut."favorite" IS NULL` },
     honored: { yes: `ut."honored" IS NOT NULL`, no: `ut."honored" IS NULL` },
     videos: { yes: `${VIDEOS} > 0`, no: `${VIDEOS} = 0` },
@@ -1542,6 +1615,7 @@ type BrowseQuestion = keyof typeof BROWSE_CONDITIONS;
 const browseConditions = (options: BrowseFilterOptions): Map<BrowseQuestion, string> => {
     const asked = new Map<BrowseQuestion, string>();
     const answers: Record<BrowseQuestion, readonly string[]> = {
+        scope: options.scope ? [options.scope] : [],
         favorite: options.favorite ? [options.favorite] : [],
         honored: options.honored ? [options.honored] : [],
         videos: options.videos ? [options.videos] : [],
@@ -1715,12 +1789,16 @@ export type BrowseFilterOptions = Omit<
  * filters asked as conditions. The page, the panel's counts and the map share it, so a dot, a row
  * and the number beside an answer are the same figures.
  */
-const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFilterOptions) => {
+const browseStatement = (
+    domain: DomainKind,
+    owner: TagVocabulary,
+    options: BrowseFilterOptions
+) => {
     const asked = browseConditions(options);
     let searched = "1";
     const params: Record<string, unknown> = {
         domain,
-        owner,
+        owner: vocabularyOwner(owner),
         kind: options.kind,
         ...viewerParams({ userId: options.viewerId, rootIds: options.rootIds }),
     };
@@ -1813,10 +1891,12 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
                        count(iif(m."kind" = 'video', r."rating", NULL)) AS "rated",
                        max(mt."createdAt") AS "recent"
                   FROM "Tag" ct0
-                  JOIN "MediaTag" mt ON mt."tagId" = ct0."id" AND mt."userId" IS :owner
+                  JOIN "MediaTag" mt ON mt."tagId" = ct0."id"
+                       AND ${inVocabulary('mt."userId"', owner)}
                   JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
                   LEFT JOIN "ratings" r ON r."mediaId" = m."id"
-                 WHERE ct0."domain" = :domain AND ct0."ownerId" IS :owner AND ct0."kind" = :kind
+                 WHERE ct0."domain" = :domain AND ${inVocabulary('ct0."ownerId"', owner)}
+                   AND ct0."kind" = :kind
                  GROUP BY mt."tagId"
             ), "clipCounts" AS (
                 SELECT ct."tagId" AS "id", count(*) AS "c", max(ct."createdAt") AS "recent"
@@ -1825,14 +1905,16 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
                   JOIN "Clip" c ON c."id" = ct."clipId" AND c."userId" = :viewer
                   JOIN "Media" cm ON cm."id" = c."mediaId" AND cm."listable" = 1
                        AND cm."listRootId" IN (SELECT value FROM json_each(:rootIds))
-                 WHERE ct1."domain" = :domain AND ct1."ownerId" IS :owner AND ct1."kind" = :kind
+                 WHERE ct1."domain" = :domain AND ${inVocabulary('ct1."ownerId"', owner)}
+                   AND ct1."kind" = :kind
                  GROUP BY ct."tagId"
             )${keywordTables}`;
     const from = `FROM "Tag" t
                LEFT JOIN "itemCounts" media ON media."id" = t."id"
                LEFT JOIN "clipCounts" clips ON clips."id" = t."id"
                LEFT JOIN "UserTag" ut ON ut."tagId" = t."id" AND ut."userId" = :viewer
-              WHERE t."domain" = :domain AND t."ownerId" IS :owner AND t."kind" = :kind
+              WHERE t."domain" = :domain AND ${inVocabulary('t."ownerId"', owner)}
+                AND t."kind" = :kind
                 AND (media."id" IS NOT NULL OR clips."id" IS NOT NULL OR ${DESCRIPTIVE})`;
 
     /** Everything asked, except by one question: what the count beside its answers is of. */
@@ -1867,7 +1949,7 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
 };
 
 /**
- * One facet of one system, as somebody *looking* at it rather than tidying it (§6 "Tags").
+ * One facet of a vocabulary, as somebody *looking* at it rather than tidying it (§6 "Tags").
  *
  * Not `listVocabulary`, which answers the management question: that one keeps unused tags
  * (they are what a cleanup is looking for) and orders by name only. Here the join is inner --
@@ -1877,7 +1959,7 @@ const browseStatement = (domain: DomainKind, owner: TagOwner, options: BrowseFil
  */
 export const browseTags = (
     domain: DomainKind,
-    owner: TagOwner,
+    owner: TagVocabulary,
     options: BrowseOptions
 ): {
     rows: BrowseTagRow[];
@@ -1903,7 +1985,8 @@ export const browseTags = (
                 options.sort === "reach"
                     ? `, "keywordReach" AS MATERIALIZED (${keywordReachSql(
                           `(SELECT "id" FROM "Tag"
-                             WHERE "domain" = :domain AND "ownerId" IS :owner AND "kind" = :kind)`
+                             WHERE "domain" = :domain AND ${inVocabulary('"ownerId"', owner)}
+                               AND "kind" = :kind)`
                       )})`
                     : ""
             }
@@ -1945,7 +2028,7 @@ export interface MapTagRow {
  */
 export const mapTags = (
     domain: DomainKind,
-    owner: TagOwner,
+    owner: TagVocabulary,
     options: BrowseFilterOptions & { limit: number }
 ): { points: MapTagRow[]; total: number; unfiltered: number; counts: Record<string, number> } => {
     if (options.rootIds.length === 0) {
@@ -1992,7 +2075,7 @@ const VIDEO_OR_NONE = `("kind" = 'video' OR "hasVideo" = 0)`;
 
 export const sampleMediaIdsByTag = (
     tagIds: string[],
-    owner: TagOwner,
+    owner: TagVocabulary,
     shuffle: { a: number; b: number; prime: number },
     perTag: number
 ): Map<string, string[]> => {
@@ -2014,14 +2097,14 @@ export const sampleMediaIdsByTag = (
                    FROM "MediaTag" mt
                    JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1
                   WHERE mt."tagId" IN (SELECT value FROM json_each(:tagIds))
-                    AND mt."userId" IS :owner
+                    AND ${inVocabulary('mt."userId"', owner)}
              )
              WHERE "rank" <= :perTag AND ${VIDEO_OR_NONE}
              ORDER BY "tagId", "rank"`
         )
         .all({
             tagIds: JSON.stringify(tagIds),
-            owner,
+            owner: vocabularyOwner(owner),
             a: shuffle.a,
             b: shuffle.b,
             prime: shuffle.prime,

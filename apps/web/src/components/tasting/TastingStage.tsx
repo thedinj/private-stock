@@ -835,7 +835,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
         []
     );
 
-    const onTagAdded = ({ kind, scope, name }: AnyTagChoice) => {
+    const onTagAdded = ({ kind, name }: AnyTagChoice) => {
         if (!tagging) return;
 
         const { id } = tagging.item;
@@ -843,7 +843,7 @@ export const TastingStage: React.FC<TastingStageProps> = ({ set, onExit, onShowc
             new Map(names).set(id, [...(names.get(id) ?? []), name]);
 
         if (kind === "performer") setTagged(addName);
-        else if (scope === "public") setKeyworded(addName);
+        else setKeyworded(addName);
 
         // Tagging is judging, as the performer's yes is. A TV may have moved on from the item, and
         // then there is no arrival to wait out.

@@ -8,14 +8,15 @@ import {
     Group,
     Loader,
     Modal,
+    SegmentedControl,
     Stack,
     Text,
     type ComboboxProps,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-    allowsPrivate,
     clipTagKinds,
     tagKinds,
     type BulkActionResult,
@@ -23,15 +24,13 @@ import {
     type BulkTagResult,
     type SavedQuery,
     type TagBatch,
-    type TagScope,
 } from "@private-stock/core";
 
 import { api, ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
-import { invalidateVocabulary } from "@/lib/api/tags";
-import { destinationsFor, type TagDestination } from "@/lib/tagDestinations";
+import { invalidateVocabulary, TAG_SEARCH_DEBOUNCE_MS, useSharedKeywords } from "@/lib/api/tags";
+import { facetLabel } from "@/lib/facetLabels";
 import { useTagNames } from "@/lib/useTagNames";
-import { DestinationControl } from "@/components/tags/DestinationControl";
 import { TagNameInput } from "@/components/tags/TagNameInput";
 import { describeBulkResult } from "./describeBulkResult";
 
@@ -39,7 +38,7 @@ import { describeBulkResult } from "./describeBulkResult";
  * Tagging many items at once — the ticked ones, or everything a filter matches (§5d, §14b).
  *
  * **One dialogue for both.** They were two, laid out identically and already drifting: the
- * same scope switch, the same facet dropdown, the same box, maintained twice. What differs is
+ * same facet switch, the same box, maintained twice. What differs is
  * the set and what the server can promise about it, and that is all `target` carries.
  *
  * For a filter, three things make an action that can be wrong about thousands of items safe to
@@ -76,7 +75,7 @@ export type BulkTagTarget =
     | { type: "mixed"; mediaIds: string[]; clipIds: string[] };
 
 /**
- * A tag to open holding, already in its facet and audience (§5d "Find untagged").
+ * A tag to open holding, already in its facet (§5d "Find untagged").
  *
  * The library offers the tag a "Find untagged" came from, so applying it to what was found is
  * a confirmation rather than a spelling test. Only a starting point: the box can still be
@@ -85,7 +84,6 @@ export type BulkTagTarget =
 export interface SuggestedTag {
     name: string;
     kind: string;
-    scope: TagScope;
 }
 
 interface BulkTagDialogProps {
@@ -96,13 +94,6 @@ interface BulkTagDialogProps {
     onApplied: (message: string, batch?: TagBatch) => void;
     suggested?: SuggestedTag | null;
 }
-
-/**
- * Where the names can go: a facet, and for keywords an audience (`lib/tagDestinations.ts`).
- * Every facet for items; performer and keyword for clips (§14d "Tagging clips").
- */
-const ITEM_DESTINATIONS = destinationsFor(tagKinds);
-const CLIP_DESTINATIONS = destinationsFor(clipTagKinds);
 
 /**
  * Suggestions open upward, and only as tall as the room above the box.
@@ -139,22 +130,21 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
 }) => {
     const queryClient = useQueryClient();
     const clips = target.type === "clips" || target.type === "mixed";
-    const DESTINATIONS = clips ? CLIP_DESTINATIONS : ITEM_DESTINATIONS;
+    /** Every facet for items; performer and keyword for clips (§14d "Tagging clips"). */
+    const kinds: readonly string[] = clips ? clipTagKinds : tagKinds;
     const noun = target.type === "clips" ? "clip" : "item";
     /**
-     * The first facet in `tagKinds` order — Performer, the one most bulk edits want.
-     *
-     * The audience is never remembered: this reaches every item at once, so it has to be a
-     * decision made in front of the confirmation rather than one carried in from last time.
+     * The first facet in `tagKinds` order — Performer, the one most bulk edits want. Who sees a
+     * keyword is not asked: it is whatever the keyword already is, and a new one is private
+     * until it is published (§6 "One keyword box").
      */
-    const [destination, setDestination] = useState<TagDestination>(
-        () =>
-            DESTINATIONS.find(
-                (option) => option.kind === suggested?.kind && option.scope === suggested.scope
-            ) ?? DESTINATIONS[0]
+    const [kind, setKind] = useState(
+        () => kinds.find((option) => option === suggested?.kind) ?? kinds[0]
     );
-    const { kind, scope } = destination;
     const tags = useTagNames(suggested ? [suggested.name] : []);
+    /** The names as they will be sent, for whether any is shared: a clip's is nobody else's. */
+    const [entered] = useDebouncedValue(tags.collect(), TAG_SEARCH_DEBOUNCE_MS);
+    const shared = useSharedKeywords(entered, opened && kind === "tag" && !clips);
     /** Holds the names box, so picking a facet can put the caret back in it. */
     const namesBox = useRef<HTMLDivElement>(null);
 
@@ -208,7 +198,6 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                             mediaIds: target.mediaIds,
                             kind,
                             names,
-                            scope,
                             fromText,
                         }),
                     });
@@ -219,7 +208,7 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                 if (target.clipIds.length > 0) {
                     const result = await api<BulkTagResult>("/api/clips/bulk/tags", {
                         method: "POST",
-                        body: JSON.stringify({ clipIds: target.clipIds, kind, names, scope }),
+                        body: JSON.stringify({ clipIds: target.clipIds, kind, names }),
                     });
                     const count = result.batch.clipCount ?? 0;
 
@@ -232,7 +221,7 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
             if (target.type === "clips") {
                 const result = await api<BulkTagResult>("/api/clips/bulk/tags", {
                     method: "POST",
-                    body: JSON.stringify({ clipIds: target.clipIds, kind, names, scope }),
+                    body: JSON.stringify({ clipIds: target.clipIds, kind, names }),
                 });
                 const count = result.batch.clipCount ?? 0;
 
@@ -250,7 +239,6 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                         mediaIds: target.mediaIds,
                         kind,
                         names,
-                        scope,
                         fromText,
                     }),
                 });
@@ -266,7 +254,6 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                     excludeIds: [],
                     kind,
                     names,
-                    scope,
                     // Sent back so the server can refuse if the library moved since the
                     // preview. Refusing is the feature, not an inconvenience.
                     expectedCount: affected,
@@ -321,36 +308,32 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                     </Text>
                 )}
 
-                {/* First, above the names, because it decides what the next thing typed is and
-                    who it is for. Each segment says its audience under its facet, so the
-                    choice of who sees it is never a separate control somebody can miss. */}
-                {/* Picking a facet is the step before typing, so it hands focus straight to the
+                {/* First, above the names, because it decides what the next thing typed is.
+                    Picking a facet is the step before typing, so it hands focus straight to the
                     box -- otherwise every switch costs a second tap to start typing. After the
                     frame, so the segment's own click has finished taking focus first. */}
-                <DestinationControl
-                    options={DESTINATIONS}
-                    value={destination}
+                <SegmentedControl
+                    fullWidth
+                    color="brass"
+                    data={kinds.map((option) => ({ value: option, label: facetLabel(option) }))}
+                    value={kind}
                     onChange={(next) => {
-                        setDestination(next);
+                        setKind(next);
                         requestAnimationFrame(() =>
                             namesBox.current?.querySelector("input")?.focus()
                         );
                     }}
                 />
 
-                {/* A clip is seen by its owner alone, so "shared" says whose word it is, not who
-                    will see the clip (§14d "Tagging clips"). */}
-                {clips && allowsPrivate(kind) && (
+                {clips && (
                     <Text size="xs" c="dimmed">
-                        Clip tags are only visible to you. Shared means the library&rsquo;s word;
-                        private means your own.
+                        Clip tags are only visible to you.
                     </Text>
                 )}
 
                 <Box ref={namesBox}>
                     <TagNameInput
                         kind={kind}
-                        scope={scope}
                         label="Names"
                         placeholder="Type a name and press Enter"
                         {...tags.inputProps}
@@ -381,10 +364,9 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                     <Button variant="default" onClick={onClose}>
                         Cancel
                     </Button>
-                    {/* For keywords the button spells out the audience, like every other bulk
-                        write: "Apply to 412 items" does not say who will see them (§6). A
-                        performer or a source has only one audience, so there is nothing to
-                        spell out. */}
+                    {/* Says so when a keyword chosen is the library's: that one everybody will
+                        see on these items (§6). A performer or a source has only one audience,
+                        so there is nothing to spell out. */}
                     <Button
                         color="brass"
                         loading={apply.isPending}
@@ -393,11 +375,7 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                     >
                         Apply to {affected.toLocaleString()} {noun}
                         {affected === 1 ? "" : "s"}
-                        {/* On clips nobody else sees them either way, so "for everyone" would be
-                            untrue; the note above says what the choice means instead. */}
-                        {allowsPrivate(kind) &&
-                            !clips &&
-                            (scope === "public" ? " for everyone" : " privately")}
+                        {shared.length > 0 && " for everyone"}
                     </Button>
                 </Group>
             </Stack>

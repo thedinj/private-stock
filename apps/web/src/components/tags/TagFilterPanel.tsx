@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Anchor, Chip, Group, Stack, Text } from "@mantine/core";
 
 import {
+    allowsPrivate,
     canHonor,
     isDescribedKind,
     tagBrowsePictureSchema,
@@ -11,6 +12,7 @@ import {
     tagBrowseSharpnessSchema,
     tagBrowseSizeSchema,
     tagBrowseYesNoSchema,
+    tagScopeSchema,
 } from "@private-stock/core";
 
 import { SectionHeading } from "@/components/library/SectionHeading";
@@ -24,6 +26,7 @@ import {
     NO_TAG_FILTERS,
     PICTURE_LABELS,
     RATING_LABELS,
+    SCOPE_LABELS,
     SHARPNESS_LABELS,
     SIZE_LABELS,
     YES_NO_FILTERS,
@@ -155,6 +158,21 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                             onChange({ named: view.named === value ? "any" : value })
                         }
                         count={count("named")}
+                        touch={touch}
+                    />
+                </Stack>
+            )}
+
+            {allowsPrivate(kind) && (
+                <Stack gap="xs">
+                    <SectionHeading label="Who sees it" count={view.scope === "any" ? 0 : 1} />
+                    <Answers
+                        answers={labelled(tagScopeSchema.options, SCOPE_LABELS)}
+                        chosen={view.scope === "any" ? [] : [view.scope]}
+                        onToggle={(value) =>
+                            onChange({ scope: view.scope === value ? "any" : value })
+                        }
+                        count={count("scope")}
                         touch={touch}
                     />
                 </Stack>

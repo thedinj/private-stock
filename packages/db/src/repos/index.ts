@@ -94,9 +94,10 @@ export type {
     MediaTagRow,
     AssignInput,
     FacetValueRow,
+    TagVocabulary,
 } from "./tagRepo.js";
 export type { SearchDocument } from "./searchRepo.js";
-export type { FacetCountRow, FacetScope } from "./mediaRepo.js";
+export type { FacetCountRow } from "./mediaRepo.js";
 export type { PhashRow, VideoFrameRow, VideoFrameInput } from "./phashRepo.js";
 export type { DupeKind, DupeGroupRow, DupeMemberRow, DupeGroupSummary } from "./dupeRepo.js";
 export type { RecordStageInput, PendingItem, StageSummaryRow } from "./stageRepo.js";

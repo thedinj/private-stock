@@ -18,6 +18,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { describedKinds, type Tag } from "@private-stock/core";
 
 import { CloseGlyph, SearchGlyph } from "@/components/media/Glyph";
+import { SharedMark } from "@/components/tags/SharedMark";
 import { TagPictureArt } from "@/components/tags/TagPictureArt";
 import touch from "@/components/touchTargets.module.scss";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
@@ -142,15 +143,13 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
     }, [answered, typed]);
 
     /**
-     * Close spellings only when nothing of any kind matched as typed. Keywords are two systems in
-     * one list, yours first, as their page has them.
+     * Close spellings only when nothing of any kind matched as typed.
      */
     const answers = typed !== "" && (live || answered) ? (data?.groups ?? []) : [];
     const near = !answers.some((group) => !group.near && group.tags.length > 0);
     const names = NAME_KINDS.map(({ kind, href }) => {
         const tags: Tag[] = answers
             .filter((group) => group.kind === kind && Boolean(group.near) === near)
-            .sort((a, b) => Number(b.scope === "private") - Number(a.scope === "private"))
             .flatMap((group) => group.tags);
 
         return {
@@ -375,11 +374,7 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                                                 </Text>
                                             )}
                                         </Stack>
-                                        {tag.private && (
-                                            <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                                                yours
-                                            </Text>
-                                        )}
+                                        <SharedMark kind={tag.kind} isPrivate={tag.private} />
                                         <Text size="xs" c="dimmed" style={{ flex: "none" }}>
                                             {reachOf(tag)}
                                         </Text>

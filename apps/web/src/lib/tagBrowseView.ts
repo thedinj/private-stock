@@ -12,6 +12,7 @@ import {
     tagIdListSchema,
     tagKeywordAmountSchema,
     tagKeywordsOnSchema,
+    tagScopeSchema,
     type DescribedKind,
     type FilterGroup,
     type MarkFilter,
@@ -23,6 +24,7 @@ import {
     type TagBrowseYesNo,
     type TagKeywordAmount,
     type TagKeywordsOn,
+    type TagScope,
 } from "@private-stock/core";
 
 import { facetLabelPlural } from "./facetLabels";
@@ -100,6 +102,8 @@ export const tagBrowseFields = {
     named: enumField("named", YES_NO, "any"),
     size: choicesField("size", tagBrowseSizeSchema.options),
     rating: choicesField("rating", tagBrowseRatingSchema.options),
+    /** The library's keywords, or your own (§6 "One keyword box"). */
+    scope: enumField("scope", ["any", ...tagScopeSchema.options], "any"),
     /** Which pictures somebody chose, and which still need choosing. */
     picture: enumField("picture", ["any", ...tagBrowsePictureSchema.options], "any"),
     /**
@@ -191,6 +195,9 @@ export const YES_NO_FILTERS = [
 /** Performers with a name, or known only by a label (§6 "Mystery performers"). */
 export const NAMED_LABELS: Record<TagBrowseYesNo, string> = { yes: "Named", no: "Unnamed" };
 
+/** Whose a keyword is. */
+export const SCOPE_LABELS: Record<TagScope, string> = { public: "Shared", private: "Private" };
+
 export const SIZE_LABELS: Record<TagBrowseSize, string> = {
     one: "1 video",
     few: "2–9 videos",
@@ -254,6 +261,9 @@ export const activeTagFilters = (
     ...(view.named === "any"
         ? []
         : [{ id: "named", label: NAMED_LABELS[view.named], clear: { named: "any" as const } }]),
+    ...(view.scope === "any"
+        ? []
+        : [{ id: "scope", label: SCOPE_LABELS[view.scope], clear: { scope: "any" as const } }]),
     ...(view.favorite === "any"
         ? []
         : [
@@ -324,6 +334,7 @@ export const NO_TAG_FILTERS = {
     photos: "any",
     clips: "any",
     named: "any",
+    scope: "any",
     size: tagBrowseFields.size.fallback,
     rating: tagBrowseFields.rating.fallback,
     picture: "any",

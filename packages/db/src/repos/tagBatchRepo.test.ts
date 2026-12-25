@@ -137,7 +137,6 @@ describe("what found the names (§14i)", () => {
 
         tagBatchRepo.apply({
             userId: USER,
-            scope: null,
             summary: "Tagged 4 items",
             mediaIds: ids,
             tagIds: [jane],
@@ -157,7 +156,6 @@ describe("what found the names (§14i)", () => {
         const one = (mediaId: string, extra: object): void => {
             tagBatchRepo.applyAssignments({
                 userId: USER,
-                scope: null,
                 summary: "s",
                 assignments: [{ mediaId, tagId: jane }],
                 ...extra,
@@ -348,6 +346,48 @@ describe("ownership", () => {
     });
 });
 
+/**
+ * One batch may hold the library's tags and the writer's own (§6 "One keyword box"), its summary
+ * naming both, so an administrator is shown only those with nothing private in them.
+ */
+describe("a batch of both kinds", () => {
+    const batchOf = (tagIds: string[]) =>
+        tagBatchRepo.apply({ userId: USER, summary: "Tagged", mediaIds: ["a"], tagIds }).batchId;
+
+    it("applies each tag to its own audience, and never somebody else's", () => {
+        addMedia("a");
+        const shared = tagRepo.ensureTag("cellar", "tag", "beach", null, USER);
+        const mine = tagRepo.ensureTag("cellar", "tag", "to cut", USER, USER);
+
+        db.prepare(
+            `INSERT INTO "User" ("id", "email", "displayName", "password", "scopes", "updatedAt")
+             VALUES ('other', 'o@b.c', 'Other', 'x', '', CURRENT_TIMESTAMP)`
+        ).run();
+        const theirs = tagRepo.ensureTag("cellar", "tag", "gifts", "other", "other");
+
+        batchOf([shared, mine, theirs]);
+
+        expect(
+            db.prepare(`SELECT "tagId", "userId" FROM "MediaTag" ORDER BY "userId"`).all()
+        ).toEqual([
+            { tagId: shared, userId: null },
+            { tagId: mine, userId: USER },
+        ]);
+    });
+
+    it("is its writer's alone once it holds a private tag", () => {
+        addMedia("a");
+        const shared = tagRepo.ensureTag("cellar", "tag", "beach", null, USER);
+        const mine = tagRepo.ensureTag("cellar", "tag", "to cut", USER, USER);
+        const mixed = batchOf([shared, mine]);
+
+        expect(tagBatchRepo.listForUser("someone-else", "cellar", 10, true)).toEqual([]);
+        expect(tagBatchRepo.listForUser(USER, "cellar", 10).map((batch) => batch.id)).toEqual([
+            mixed,
+        ]);
+    });
+});
+
 /** A batch is of the room its tags are in (§21), and only that room's undo list offers it. */
 describe("rooms", () => {
     it("files a batch in its tags' room, even one that wrote nothing", () => {
@@ -356,14 +396,12 @@ describe("rooms", () => {
 
         const { batchId } = tagBatchRepo.apply({
             userId: USER,
-            scope: null,
             summary: "Tagged 1 item",
             mediaIds: ["a"],
             tagIds: [games],
         });
         const { batchId: empty } = tagBatchRepo.apply({
             userId: USER,
-            scope: null,
             summary: "Tagged 0 items",
             mediaIds: [],
             tagIds: [games],

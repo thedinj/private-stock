@@ -213,7 +213,6 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
                                     action: "tag",
                                     kind: suggestedTag.kind,
                                     names: [suggestedTag.name],
-                                    scope: suggestedTag.scope,
                                 })
                             }
                         >

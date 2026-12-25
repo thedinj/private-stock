@@ -583,7 +583,7 @@ describe("browsing a facet", () => {
     const tag = (tagId: string, mediaId: string, owner: string | null = null) =>
         tagRepo.assign({ mediaId, tagId, userId: owner, createdById: USER });
 
-    const browse = (owner: string | null, options: Partial<tagRepo.BrowseOptions> = {}) =>
+    const browse = (owner: tagRepo.TagVocabulary, options: Partial<tagRepo.BrowseOptions> = {}) =>
         tagRepo.browseTags("cellar", owner, {
             kind: "performer",
             sort: "count",
@@ -609,6 +609,35 @@ describe("browsing a facet", () => {
                  VALUES (?, 'video', 'Gone', NULL, CURRENT_TIMESTAMP)`
             )
             .run(TRASHED);
+    });
+
+    /** One Keywords page (§6): the library's and the reader's own, and a filter between them. */
+    it("lists both systems for one reader, and counts and filters by which", () => {
+        sharedDb
+            .prepare(
+                `INSERT OR IGNORE INTO "User" ("id", "email", "displayName", "password", "updatedAt")
+                 VALUES ('somebody-else', 'else@example.test', 'Else', 'x', CURRENT_TIMESTAMP)`
+            )
+            .run();
+        const shared = tagRepo.ensureTag("cellar", "tag", "beach", null);
+        const twin = tagRepo.ensureTag("cellar", "tag", "beach", USER);
+        const theirs = tagRepo.ensureTag("cellar", "tag", "gifts", "somebody-else");
+
+        tag(shared, MEDIA_A);
+        tag(twin, MEDIA_A, USER);
+        tag(theirs, MEDIA_A, "somebody-else");
+
+        const read = (options: Partial<tagRepo.BrowseOptions> = {}) =>
+            browse({ viewer: USER }, { kind: "tag", ...options });
+        const ids = (scope?: "public" | "private") => read({ scope }).rows.map((row) => row.id);
+
+        expect(ids().sort()).toEqual([shared, twin].sort());
+        expect(ids("public")).toEqual([shared]);
+        expect(ids("private")).toEqual([twin]);
+        expect(read({ scope: "public" })).toMatchObject({
+            total: 1,
+            counts: { "scope:public": 1, "scope:private": 1 },
+        });
     });
 
     it("maps every tag the filters leave, with the figures and counts a page has", () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { allowsPrivate, tagKinds, tagSourceSchema } from "../domain.js";
+import { tagKinds, tagSourceSchema } from "../domain.js";
 import { TAG_LINKS_MAX, tagLinkSchema } from "../tagLink.js";
 
 /**
@@ -34,33 +34,20 @@ export const facetKindSchema = z
 export const tagNameSchema = z.string().trim().min(1).max(200);
 
 /**
- * Which of the two tagging systems a write addresses (§6).
+ * Which of the two tagging systems a tag is in (§6).
  *
  * Public tags are the library's: everybody sees them and anybody may set or remove one.
  * Private tags are one person's, invisible to everyone else including an administrator.
  *
- * **Required, with no default.** A default is the failure this shape exists to prevent --
- * publishing something somebody meant to keep. Two separate systems means two separate
- * gestures, so every write says which one it is, and a caller that forgets does not compile.
+ * **No write that applies or coins a tag asks for one.** The server resolves the name -- the
+ * writer's own tag, else the library's, else a new one that is private where the facet allows --
+ * so a new keyword cannot be published by typing it. Lists take it as an optional filter, and
+ * publishing or making private names the system the tag is to move to.
  */
 export const tagScopeSchema = z.enum(["public", "private"]);
 export type TagScope = z.infer<typeof tagScopeSchema>;
 
-/**
- * Only `tag` can be private (§6).
- *
- * A predicate and a message rather than a wrapper function, and that is not style: a generic
- * helper taking `z.ZodType<T>` collapses zod's input and output types into one, so every schema
- * it wrapped started inferring its *input* — `sort` and `limit` optional, their defaults not yet
- * applied. `.refine` called on the object itself keeps both.
- *
- * Applied to every input carrying a facet and a scope together, so the refusal arrives as a
- * readable 400 naming the facet. The repo enforces the same rule, which is not redundant: this
- * is the message, that is the guarantee.
- */
-export const scopeFitsFacet = (value: { kind: string; scope: TagScope }): boolean =>
-    value.scope === "public" || allowsPrivate(value.kind);
-
+/** Only `tag` can be private (§6): what making any other facet's tag private is refused with. */
 export const PRIVATE_FACET_MESSAGE =
     "Only tags can be private — a performer or a source is a fact about the item";
 
@@ -80,11 +67,6 @@ export const tagIdListSchema = z.preprocess(
             : value,
     z.array(z.string()).max(20)
 );
-
-export const privateFacetRefinement = {
-    message: PRIVATE_FACET_MESSAGE,
-    path: ["scope"],
-};
 
 /**
  * A tag's picture, as the client draws it (§6 "A tag's picture").
@@ -255,27 +237,23 @@ export type TagSearchResponse = z.infer<typeof tagSearchResponseSchema>;
 
 /**
  * What was typed, searched in every facet's box at once (§14 "Hotkeys", `e`): one group per
- * facet and system, in the order the item page draws its boxes, each as one box would answer.
+ * facet, in the order the item page draws its boxes, each as one box would answer.
  */
 export const tagSearchAllResponseSchema = z.object({
     groups: z.array(
         tagSearchResponseSchema.extend({
             kind: facetKindSchema,
-            scope: tagScopeSchema,
         })
     ),
 });
 export type TagSearchAllResponse = z.infer<typeof tagSearchAllResponseSchema>;
 
-export const createTagSchema = z
-    .object({
-        kind: facetKindSchema,
-        name: tagNameSchema,
-        scope: tagScopeSchema,
-        colorKey: z.string().trim().max(40).optional(),
-        description: z.string().trim().max(1000).optional(),
-    })
-    .refine(scopeFitsFacet, privateFacetRefinement);
+export const createTagSchema = z.object({
+    kind: facetKindSchema,
+    name: tagNameSchema,
+    colorKey: z.string().trim().max(40).optional(),
+    description: z.string().trim().max(1000).optional(),
+});
 export type CreateTagInput = z.infer<typeof createTagSchema>;
 
 export const updateTagSchema = z.object({
@@ -342,16 +320,16 @@ export type MergeTagsInput = z.infer<typeof mergeTagsSchema>;
 export const applyTagsSchema = z
     .object({
         kind: facetKindSchema,
-        names: z.array(tagNameSchema).max(50),
         /**
-         * Which system these names belong to.
-         *
-         * The names resolve in that system's vocabulary and nowhere else. Typing "beach"
-         * privately makes *your* "beach", separate from the library's, rather than borrowing the
-         * curated name -- which is what keeps the two systems from entangling, and the price of
-         * not having to explain why one chip means two different things (§6).
+         * Resolved by the server: the writer's own tag of that name, else the library's, else a
+         * new one (§6 "One keyword box").
          */
-        scope: tagScopeSchema,
+        names: z.array(tagNameSchema).max(50).default([]),
+        /**
+         * The tags to take off, for "remove" alone. A chip knows which tag it is, and a name may
+         * be two: somebody's own "beach" and the library's.
+         */
+        tagIds: z.array(z.string().min(1).max(64)).max(50).optional(),
         /**
          * Whether these names become the complete set for this facet, or are added to or
          * taken from it.
@@ -370,7 +348,10 @@ export const applyTagsSchema = z
          */
         notThem: z.boolean().optional(),
     })
-    .refine(scopeFitsFacet, privateFacetRefinement);
+    .refine((value) => value.tagIds === undefined || value.mode === "remove", {
+        message: "Tags are added by name",
+        path: ["tagIds"],
+    });
 export type ApplyTagsInput = z.infer<typeof applyTagsSchema>;
 
 /**
@@ -424,14 +405,15 @@ export type MediaTag = z.infer<typeof mediaTagSchema>;
  * nothing on screen to say a value had been left out.
  */
 /**
- * Reading one system's whole vocabulary, for the management screen (§6).
+ * Reading the whole vocabulary a viewer can see, for the management screen (§6).
  *
  * Paged, searched and filtered on the server. The alternative — fetch every tag and filter in
  * the browser — is fine at fifty tags and not at the several thousand a performer facet reaches
  * on a real library, which is the size this screen exists to make manageable.
  */
 export const vocabularyQuerySchema = z.object({
-    scope: tagScopeSchema,
+    /** Only the library's, or only the viewer's own. Left out for both. */
+    scope: tagScopeSchema.optional(),
     kind: facetKindSchema.optional(),
     search: z.string().trim().max(200).optional(),
     /** Only tags nothing carries. The cleanup case, and the one a count-ordered list hides. */
@@ -476,6 +458,8 @@ export type TagChangeResult = z.infer<typeof tagChangeResultSchema>;
 export const facetValueSchema = z.object({
     tagId: z.string(),
     name: z.string(),
+    /** The viewer's own tag rather than the library's (§6). */
+    private: z.boolean(),
     colorKey: z.string().nullable(),
     /**
      * How many listable items carry this value across the library -- not under the current
@@ -506,14 +490,9 @@ export const FACET_EXPANDED_LIMIT = 500;
 export const facetSchema = z.object({
     kind: z.string(),
     /**
-     * Which system this facet's values were counted in (§6).
-     *
-     * On the facet rather than on each value, because a facet is counted within one system:
-     * a public count is library assignments only, so it is the same number for everybody,
-     * and a private count is the viewer's own. Mixing them is what used to make one chip
-     * mean two things and one number differ per viewer.
+     * The library's values and the viewer's own together, the most used first (§6). Each says
+     * which it is, and a tag is only ever carried in its own system, so a count means one thing.
      */
-    scope: tagScopeSchema,
     values: z.array(facetValueSchema),
     /**
      * Whether values were cut off by the response limit.
@@ -541,9 +520,6 @@ export const facetSchema = z.object({
      * How many favourite tags of this facet the viewer has, for the chip's name ("Your 2
      * favourite performers"). The chip once counted the items under the filter carrying any of
      * them as well; that went with the rest of the filter counts (§20 "Facets without counts").
-     *
-     * Set on one facet per kind, the first drawn (the public one where both exist), because
-     * the chip means every favourite of the kind whichever system it is in.
      */
     favorites: z
         .object({

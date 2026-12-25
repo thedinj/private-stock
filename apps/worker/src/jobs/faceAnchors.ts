@@ -151,7 +151,6 @@ const applyAutoTags = (proposals: readonly { mediaId: string; tagId: string }[])
             () => {
                 tagged += tagBatchRepo.applyAssignments({
                     userId: byUserId,
-                    scope: null,
                     summary: `${tag.name} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from their face`,
                     assignments: mediaIds.map((mediaId) => ({ mediaId, tagId })),
                     source: "ai",

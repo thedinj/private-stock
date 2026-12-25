@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const fetchCache = "force-no-store";
 
 /**
- * One tagging system's whole vocabulary, paged (§6).
+ * The whole vocabulary one person sees, paged (§6).
  *
  * Separate from `GET /api/tags?kind=`, which answers a different question: that one feeds
  * autocomplete in a box that has already picked a facet, so it is one facet, count-ordered and
@@ -21,8 +21,8 @@ export const fetchCache = "force-no-store";
  * and then truncates.
  *
  * Any signed-in user. The public vocabulary is readable by everybody — you cannot use a shared
- * vocabulary you cannot see — and `scope: "private"` resolves to the caller and can never
- * name anybody else.
+ * vocabulary you cannot see — and the private keywords in it are the caller's and can never be
+ * anybody else's.
  */
 export async function GET(request: Request) {
     try {

@@ -157,7 +157,6 @@ describe("recording a press", () => {
             appearanceRepo.confirmPerson(ids("a"), ids("a")[0], "jane", "someone");
             tagBatchRepo.applyAssignments({
                 userId: "someone",
-                scope: null,
                 summary: "jane on 1 item",
                 assignments: [{ mediaId: "a", tagId: "jane" }],
             });
@@ -266,7 +265,6 @@ describe("undoing a press", () => {
 
         tagBatchRepo.applyAssignments({
             userId: "someone",
-            scope: null,
             summary: "jane on 1 item",
             assignments: [{ mediaId: "a", tagId: "jane" }],
         });

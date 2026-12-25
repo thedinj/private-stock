@@ -2729,39 +2729,10 @@ export interface FacetCountRow {
     kind: string;
     name: string;
     colorKey: string | null;
+    /** Somebody's own tag rather than the library's (§6), 1 or null like every flag. */
+    private: 1 | null;
     count: number;
 }
-
-/**
- * Which of the two tagging systems a facet query counts in (§6).
- *
- * Public counts library assignments only, so the number against a shared chip is the same for
- * everybody. Private counts the viewer's own. They used to be ORed together, which made a
- * public tag's count the viewer's own total — two people seeing different numbers against one
- * chip, and no way to say which was right.
- *
- * Written once and passed in, because the same predicate appears in three queries that have to
- * agree: the counts, the counts for already-selected tags, and the totals behind "show all".
- */
-export type FacetScope = "public" | "private";
-
-const SCOPE_PREDICATE: Record<FacetScope, string> = {
-    public: `mt."userId" IS NULL`,
-    private: `mt."userId" = :userId`,
-};
-
-/**
- * The same question asked of the **tag** rather than of an assignment of it.
- *
- * Needed wherever a query starts from `Tag` instead of `MediaTag`. The two systems pair
- * exactly — a tag with an owner is only ever assigned to that owner (§6) — so the two
- * predicates select the same tags by two different routes, and mixing them up is how a
- * selected private tag ends up listed in the public pass with a count of zero.
- */
-const OWNER_PREDICATE: Record<FacetScope, string> = {
-    public: `t."ownerId" IS NULL`,
-    private: `t."ownerId" = :userId`,
-};
 
 /**
  * Counts for a named set of tags under the current filter (§5c, §20).
@@ -2793,7 +2764,6 @@ export const facetCountsForTags = (
     userId: string,
     rootIds: string[],
     tagIds: string[],
-    scope: FacetScope,
     /** Whose ratings the query asks about, exactly as for `listMedia` (§6). */
     overlayUserId?: string
 ): FacetCountRow[] => {
@@ -2811,21 +2781,25 @@ export const facetCountsForTags = (
 
     return db
         .prepare(
+            // The two systems pair exactly -- a tag with an owner is only ever assigned to that
+            // owner (§6) -- so a visible tag's visible assignments are one system's, and a
+            // library tag's count is the same for everybody.
             `SELECT t."id" AS "tagId", t."kind", t."name", t."colorKey",
+                    CASE WHEN t."ownerId" IS NOT NULL THEN 1 END AS "private",
                     (
                         SELECT count(*) FROM "MediaTag" mt
                          WHERE mt."tagId" = t."id"
-                           AND ${SCOPE_PREDICATE[scope]}
+                           AND (mt."userId" IS NULL OR mt."userId" = :userId)
                            AND EXISTS (
                                SELECT 1 ${FROM}
                                 WHERE ${where.join(" AND ")} AND m."id" = mt."mediaId"
                            )
                     ) AS "count"
                FROM "Tag" t
-              -- Scoped on the *tag*, not only on its assignments. Filtering the count alone
-              -- returned every selected id in both passes, differing only by a zero -- which
-              -- is how a private tag appeared under the public heading (§6).
-              WHERE t."id" IN (${placeholders}) AND ${OWNER_PREDICATE[scope]}`
+              -- On the *tag*, not only on its assignments: somebody else's private tag is not
+              -- there at all, rather than there with a count of nought (§6).
+              WHERE t."id" IN (${placeholders})
+                AND (t."ownerId" IS NULL OR t."ownerId" = :userId)`
         )
         .all(params) as FacetCountRow[];
 };

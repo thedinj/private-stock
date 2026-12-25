@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Box, Modal } from "@mantine/core";
 
-import type { MediaTag, TagScope } from "@private-stock/core";
+import type { MediaTag } from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useItemFacetTags } from "@/lib/api/itemTags";
@@ -18,7 +18,7 @@ import { TagNameInput } from "@/components/tags/TagNameInput";
 /**
  * A tag added without leaving the picture (§14 "Hotkeys").
  *
- * `w`, `o`, `t` and Shift+`t` go to the boxes under the stage -- which a full screen does not
+ * `w`, `o` and `t` go to the boxes under the stage -- which a full screen does not
  * draw, so there they used to leave it first. Over a full screen they open this instead: the one
  * box, over the picture, with the film paused while it is up (the page's part). `e` opens the box
  * for any kind (`AnyTagInput`), on a full screen or not, since the page has no box like it.
@@ -48,15 +48,8 @@ interface QuickTagProps {
     onAdded?: (choice: AnyTagChoice) => void;
 }
 
-const BOX_OF: Record<Exclude<QuickTagField, "any">, { kind: string; scope: TagScope }> = {
-    performer: { kind: "performer", scope: "public" },
-    source: { kind: "source", scope: "public" },
-    tag: { kind: "tag", scope: "public" },
-    privateTag: { kind: "tag", scope: "private" },
-};
-
-const savedIn = (tags: MediaTag[], kind: string, scope: TagScope): MediaTag[] =>
-    tags.filter((tag) => tag.kind === kind && tag.private === (scope === "private"));
+const savedIn = (tags: MediaTag[], kind: string): MediaTag[] =>
+    tags.filter((tag) => tag.kind === kind);
 
 export const QuickTag: React.FC<QuickTagProps> = ({
     mediaId,
@@ -72,28 +65,16 @@ export const QuickTag: React.FC<QuickTagProps> = ({
     useKeepEscape(field !== null);
 
     // One writer per box, by name: a hook cannot be called in a loop.
-    const performer = useItemFacetTags(
-        mediaId,
-        "performer",
-        "public",
-        savedIn(tags, "performer", "public")
-    );
-    const source = useItemFacetTags(mediaId, "source", "public", savedIn(tags, "source", "public"));
-    const tag = useItemFacetTags(mediaId, "tag", "public", savedIn(tags, "tag", "public"));
-    const privateTag = useItemFacetTags(mediaId, "tag", "private", savedIn(tags, "tag", "private"));
+    const performer = useItemFacetTags(mediaId, "performer", savedIn(tags, "performer"));
+    const source = useItemFacetTags(mediaId, "source", savedIn(tags, "source"));
+    const tag = useItemFacetTags(mediaId, "tag", savedIn(tags, "tag"));
 
-    const writers = { performer, source, tag, privateTag };
-    const writerFor = (kind: string, scope: TagScope) =>
-        kind === "performer"
-            ? performer
-            : kind === "source"
-              ? source
-              : scope === "private"
-                ? privateTag
-                : tag;
+    const writers = { performer, source, tag };
+    const writerFor = (kind: string) =>
+        kind === "performer" ? performer : kind === "source" ? source : tag;
 
     // A failure comes back after the box has closed: it is said over the picture.
-    const failed = performer.error ?? source.error ?? tag.error ?? privateTag.error;
+    const failed = performer.error ?? source.error ?? tag.error;
 
     useEffect(() => {
         if (failed) onSaid("failed", failed);
@@ -104,26 +85,22 @@ export const QuickTag: React.FC<QuickTagProps> = ({
     const present = useMemo(
         () =>
             new Set([
-                ...performer.chips.map((chip) => choiceKey("performer", "public", chip.name)),
-                ...source.chips.map((chip) => choiceKey("source", "public", chip.name)),
-                ...tag.chips.map((chip) => choiceKey("tag", "public", chip.name)),
-                ...privateTag.chips.map((chip) => choiceKey("tag", "private", chip.name)),
+                ...performer.chips.map((chip) => choiceKey("performer", chip.name)),
+                ...source.chips.map((chip) => choiceKey("source", chip.name)),
+                ...tag.chips.map((chip) => choiceKey("tag", chip.name)),
             ]),
-        [performer.chips, source.chips, tag.chips, privateTag.chips]
+        [performer.chips, source.chips, tag.chips]
     );
 
-    const add = ({ kind, scope, name }: AnyTagChoice) => {
+    const add = ({ kind, name }: AnyTagChoice) => {
         // Already on it: nothing is sent, and "Tagged" would say otherwise.
-        const had = present.has(choiceKey(kind, scope, name));
+        const had = present.has(choiceKey(kind, name));
         const said = had ? "Already tagged" : "Tagged";
 
-        writerFor(kind, scope).add(name);
-        saveLastTag(kind, scope, userId, name);
-        if (!had) onAdded?.({ kind, scope, name });
-        onSaid(
-            "saved",
-            `${said} ${name} (${scope === "private" ? "private " : ""}${facetLabel(kind).toLowerCase()})`
-        );
+        writerFor(kind).add(name);
+        saveLastTag(kind, userId, name);
+        if (!had) onAdded?.({ kind, name });
+        onSaid("saved", `${said} ${name} (${facetLabel(kind).toLowerCase()})`);
         onClose();
     };
 
@@ -136,8 +113,6 @@ export const QuickTag: React.FC<QuickTagProps> = ({
 
     const title =
         field === null ? "" : field === "any" ? "Any tag" : fieldTitle(field, facetLabelPlural);
-
-    const box = field && field !== "any" ? BOX_OF[field] : null;
 
     return (
         <Modal
@@ -164,7 +139,7 @@ export const QuickTag: React.FC<QuickTagProps> = ({
                     <AnyTagInput present={present} onChoose={add} onEmptyEnter={onClose} />
                 )}
 
-                {box && field && field !== "any" && (
+                {field && field !== "any" && (
                     <Box
                         onKeyDownCapture={(event) => {
                             if (event.key === "Enter" && search.trim() === "") {
@@ -175,15 +150,10 @@ export const QuickTag: React.FC<QuickTagProps> = ({
                     >
                         <TagNameInput
                             data-autofocus
-                            kind={box.kind}
-                            scope={box.scope}
+                            kind={field}
                             value={[]}
                             present={writers[field].chips.map((chip) => chip.name)}
-                            placeholder={
-                                box.scope === "private"
-                                    ? `Add a private ${facetLabel(box.kind).toLowerCase()}…`
-                                    : `Add a ${facetLabel(box.kind).toLowerCase()}…`
-                            }
+                            placeholder={`Add a ${facetLabel(field).toLowerCase()}…`}
                             // Escape or a click away must not add what was half typed.
                             acceptValueOnBlur={false}
                             searchValue={search}
@@ -191,7 +161,7 @@ export const QuickTag: React.FC<QuickTagProps> = ({
                             onChange={(next) => {
                                 const name = next.at(-1);
 
-                                if (name) add({ ...box, name });
+                                if (name) add({ kind: field, name });
                             }}
                         />
                     </Box>

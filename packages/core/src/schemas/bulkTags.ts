@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PRIVATE_FACET_MESSAGE, facetKindSchema, scopeFitsFacet, tagScopeSchema } from "./tags.js";
+import { facetKindSchema } from "./tags.js";
 
 import { BULK_SELECTION_LIMIT, savedQuerySchema } from "./filters.js";
 
@@ -38,38 +38,28 @@ export const bulkTagPreviewResultSchema = z.object({
 });
 export type BulkTagPreviewResult = z.infer<typeof bulkTagPreviewResultSchema>;
 
-export const bulkTagApplySchema = bulkTagPreviewSchema
-    .extend({
-        // The same facet rule `createTagSchema` applies. It was a bare string, so this route could
-        // coin a facet the tag editor would reject -- one that never appears in a box again.
-        kind: facetKindSchema,
-        names: z.array(z.string().trim().min(1).max(200)).min(1).max(20),
-        /**
-         * Which tagging system this apply writes into (§6).
-         *
-         * The highest-stakes place this field appears: an apply reaches `BULK_SELECTION_LIMIT`
-         * items, so getting it wrong publishes ten thousand assignments in one gesture. Required
-         * like everywhere else, and the confirmation says which system it names.
-         */
-        scope: tagScopeSchema,
-        /**
-         * What the caller believed it was about to affect.
-         *
-         * Sent back so the server can refuse if the library moved under the preview — a filter on
-         * "added this week" means something different ten minutes later, and an apply that
-         * silently tagged more than the number the person agreed to is precisely the accident
-         * this feature has to make impossible.
-         */
-        expectedCount: z.number().int().min(0),
-        /**
-         * Whether the names are the one a "Find untagged" offered (§5b): confirming a name the
-         * items' own text gives, which Insights counts for where it was found rather than for
-         * the person's hand (§14i). Each item is checked against its own text; one that does not
-         * name them counts as typed.
-         */
-        fromText: z.boolean().optional(),
-    })
-    .refine(scopeFitsFacet, { message: PRIVATE_FACET_MESSAGE, path: ["scope"] });
+export const bulkTagApplySchema = bulkTagPreviewSchema.extend({
+    // The same facet rule `createTagSchema` applies. It was a bare string, so this route could
+    // coin a facet the tag editor would reject -- one that never appears in a box again.
+    kind: facetKindSchema,
+    names: z.array(z.string().trim().min(1).max(200)).min(1).max(20),
+    /**
+     * What the caller believed it was about to affect.
+     *
+     * Sent back so the server can refuse if the library moved under the preview — a filter on
+     * "added this week" means something different ten minutes later, and an apply that
+     * silently tagged more than the number the person agreed to is precisely the accident
+     * this feature has to make impossible.
+     */
+    expectedCount: z.number().int().min(0),
+    /**
+     * Whether the names are the one a "Find untagged" offered (§5b): confirming a name the
+     * items' own text gives, which Insights counts for where it was found rather than for
+     * the person's hand (§14i). Each item is checked against its own text; one that does not
+     * name them counts as typed.
+     */
+    fromText: z.boolean().optional(),
+});
 export type BulkTagApplyInput = z.infer<typeof bulkTagApplySchema>;
 
 export const tagBatchSchema = z.object({

@@ -27,23 +27,21 @@ describe("groupByFacet", () => {
         expect(sections.map((section) => section.kind)).toEqual(["performer", "source", "tag"]);
     });
 
-    it("splits keywords by whose they are, shared first", () => {
+    it("keeps keywords in one list, whoever they belong to", () => {
         const [keywords] = groupByFacet([
             tag("To cut", "private"),
             tag("Beach", "public"),
-            tag("Sunset", "public"),
+            tag("Sunset", "private"),
         ]);
 
-        expect(keywords.boxes.map((box) => box.scope)).toEqual(["public", "private"]);
-        expect(keywords.boxes[0].tags.map((row) => row.name)).toEqual(["Beach", "Sunset"]);
-        expect(keywords.boxes[1].tags.map((row) => row.name)).toEqual(["To cut"]);
+        expect(keywords.tags.map((row) => row.name)).toEqual(["To cut", "Beach", "Sunset"]);
     });
 
-    it("leaves out facets and boxes the selection does not carry", () => {
+    it("leaves out facets the selection does not carry", () => {
         const sections = groupByFacet([tag("Ana", "public", "performer")]);
 
         expect(sections).toHaveLength(1);
-        expect(sections[0].boxes).toHaveLength(1);
+        expect(sections[0].tags).toHaveLength(1);
     });
 
     it("keeps a facet it has never heard of, after the known ones", () => {
@@ -57,7 +55,7 @@ describe("groupByFacet", () => {
         // tag on two items above the one on thirty, and the list is read top-down.
         const [keywords] = groupByFacet([tag("Second", "public"), tag("First", "public")]);
 
-        expect(keywords.boxes[0].tags.map((row) => row.name)).toEqual(["Second", "First"]);
+        expect(keywords.tags.map((row) => row.name)).toEqual(["Second", "First"]);
     });
 });
 

@@ -19,8 +19,6 @@ import { KeyTip, ViewerKeyTip } from "@/components/KeyTip";
 import { roomKey } from "@/lib/activeDomain";
 import { useClipLabels, useOwnReels } from "@/lib/api/reels";
 import { facetLabelPlural } from "@/lib/facetLabels";
-import { destinationKey, destinationsFor, type TagDestination } from "@/lib/tagDestinations";
-import { facetField, fieldTitle } from "@/lib/viewerKeys";
 import { TagNameInput } from "@/components/tags/TagNameInput";
 
 /**
@@ -38,12 +36,10 @@ import { TagNameInput } from "@/components/tags/TagNameInput";
  * new span: carried over from the last one, they would be wrong as often as right and silently so.
  */
 
-const DESTINATIONS = destinationsFor(clipTagKinds);
-
 type PendingTag = NonNullable<CreateClipInput["tags"]>[number];
 
 const sameTag = (a: PendingTag, b: PendingTag): boolean =>
-    a.kind === b.kind && a.scope === b.scope && a.name.toLowerCase() === b.name.toLowerCase();
+    a.kind === b.kind && a.name.toLowerCase() === b.name.toLowerCase();
 
 const SPEEDS = [
     { value: "", label: "Normal speed" },
@@ -92,23 +88,21 @@ const formatTime = (ms: number): string => {
 /**
  * One facet's tags for the clip being marked: a small box whose chips sit inside it.
  *
- * Three of these side by side replaced one box and a facet switch (2026-11-09). The switch was a
- * thing to set before every name, and its chips needed a row of their own; three boxes the height
+ * One a facet, side by side, replaced one box and a facet switch (2026-11-09). The switch was a
+ * thing to set before every name, and its chips needed a row of their own; boxes the height
  * of one input say where a name goes before it is typed, and hold what was added.
  *
  * Escape clears a half-typed name, then leaves the box -- the player gets the keys back without
  * losing the span, and one more Escape drops it. Enter on an empty box saves the clip.
  */
 const PendingTagBox: React.FC<{
-    destination: TagDestination;
+    kind: PendingTag["kind"];
     names: string[];
     onNames: (names: string[]) => void;
     onSave: () => void;
     hint: string | undefined;
-}> = ({ destination, names, onNames, onSave, hint }) => {
+}> = ({ kind, names, onNames, onSave, hint }) => {
     const [typed, setTyped] = useState("");
-    const field = facetField(destination.kind, destination.scope);
-    const title = field ? fieldTitle(field, facetLabelPlural) : facetLabelPlural(destination.kind);
 
     const onKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
         const input = event.target;
@@ -133,10 +127,9 @@ const PendingTagBox: React.FC<{
     return (
         <Box onKeyDownCapture={onKeys} miw={0}>
             <TagNameInput
-                kind={destination.kind}
-                scope={destination.scope}
+                kind={kind}
                 size="xs"
-                label={title}
+                label={facetLabelPlural(kind)}
                 value={names}
                 onChange={onNames}
                 present={names}
@@ -179,23 +172,16 @@ export const ClipBar: React.FC<ClipBarProps> = ({
     // A remembered reel that has since been deleted, or belongs to another room, is no target.
     const target = reels.data?.items.some((reel) => reel.id === reelTarget) ? reelTarget : null;
 
-    const inBox = (tag: PendingTag, destination: TagDestination): boolean =>
-        tag.kind === destination.kind && tag.scope === destination.scope;
-
     /** One box's names, replacing what it held: its own pills add and remove. */
-    const setNames = (destination: TagDestination, names: string[]) =>
+    const setNames = (kind: PendingTag["kind"], names: string[]) =>
         setTags((current) => {
             const added = names
-                .map((name) => ({
-                    ...destination,
-                    kind: destination.kind as PendingTag["kind"],
-                    name,
-                }))
+                .map((name) => ({ kind, name }))
                 .filter(
                     (tag, index, all) => all.findIndex((other) => sameTag(other, tag)) === index
                 );
 
-            return [...current.filter((tag) => !inBox(tag, destination)), ...added];
+            return [...current.filter((tag) => tag.kind !== kind), ...added];
         });
 
     const { startMs, endMs } = selection;
@@ -371,15 +357,15 @@ export const ClipBar: React.FC<ClipBarProps> = ({
                 {/* Tags, under the controls rather than among them: one small box per facet,
                     side by side in one input's height from a tablet's width up. */}
                 <Box ref={tagsBox}>
-                    <SimpleGrid cols={{ base: 1, sm: DESTINATIONS.length }} spacing="xs">
-                        {DESTINATIONS.map((destination, index) => (
+                    <SimpleGrid cols={{ base: 1, sm: clipTagKinds.length }} spacing="xs">
+                        {clipTagKinds.map((kind, index) => (
                             <PendingTagBox
-                                key={destinationKey(destination)}
-                                destination={destination}
+                                key={kind}
+                                kind={kind}
                                 names={tags
-                                    .filter((tag) => inBox(tag, destination))
+                                    .filter((tag) => tag.kind === kind)
                                     .map((tag) => tag.name)}
-                                onNames={(names) => setNames(destination, names)}
+                                onNames={(names) => setNames(kind, names)}
                                 onSave={save}
                                 hint={
                                     index === 0
@@ -393,8 +379,7 @@ export const ClipBar: React.FC<ClipBarProps> = ({
                     </SimpleGrid>
                 </Box>
                 <Text size="xs" c="dimmed">
-                    Clip tags are only visible to you. Keywords are the library&rsquo;s words;
-                    private keywords are your own.
+                    Clip tags are only visible to you.
                 </Text>
             </Stack>
         </Paper>

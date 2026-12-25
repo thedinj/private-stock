@@ -154,8 +154,7 @@ export const MediaNote: React.FC<MediaNoteProps> = ({ mediaId, note }) => {
             {/* The section's heading says "Note"; this line says whose, in the words and at
                 the height of the tag boxes beside it, so the fields start on one line. */}
             <Group gap={6} align="center" wrap="nowrap">
-                {/* One word, as `ScopeLabel` has it on the keyword boxes, with the meaning in
-                    the tooltip. A "private to you" badge after "Private" said it twice, and was
+                {/* One word, with the meaning in the tooltip. A "private to you" badge after "Private" said it twice, and was
                     the only line of the row dressed differently from the rest. */}
                 <Tooltip
                     label="Only you can see this, and it is not searchable."

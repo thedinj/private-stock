@@ -174,3 +174,29 @@
     object-fit: contain;
     display: block;
 }
+
+/**
+ * What you write about an item: sources, keywords, the note (§14b).
+ *
+ * Keywords take twice the room, since an item has one or two sources and any number of them. On a
+ * tablet that is a row of their own; `dense` puts the note up beside the sources, which would
+ * otherwise have an empty column next to them.
+ */
+.writing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: dense;
+    gap: var(--mantine-spacing-lg);
+
+    @media (min-width: 48em) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        > [data-facet="tag"] {
+            grid-column: span 2;
+        }
+    }
+
+    @media (min-width: 75em) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}

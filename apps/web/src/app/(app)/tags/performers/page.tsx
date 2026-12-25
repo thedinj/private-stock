@@ -12,12 +12,7 @@ const PerformersPage: React.FC = () => (
             kind="performer"
             eyebrow="Tags"
             title={facetLabelPlural("performer")}
-            sections={[
-                {
-                    scope: "public",
-                    empty: `Nobody has been tagged yet. Add a ${facetLabel("performer").toLowerCase()} on any item's page.`,
-                },
-            ]}
+            empty={`Nobody has been tagged yet. Add a ${facetLabel("performer").toLowerCase()} on any item's page.`}
         />
     </Suspense>
 );

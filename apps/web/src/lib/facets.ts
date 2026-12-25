@@ -19,6 +19,8 @@ export interface FacetValue {
     kind: string;
     name: string;
     colorKey: string | null;
+    /** Somebody's own tag rather than the library's (§6), 1 or null as the database says it. */
+    private: 1 | null;
     /**
      * How many items carry this value across the library.
      *
@@ -63,14 +65,6 @@ export interface BuildFacetsInput {
      * would answer a question nobody asked with a slower page.
      */
     limitFor: (kind: string) => number;
-    /**
-     * Which system these values came from (§6).
-     *
-     * Carried through rather than derived, because a facet belongs to one system and the
-     * panel renders the two as separate groups. Nothing here can tell them apart from the
-     * rows alone -- a public "beach" and a private "beach" are two tag ids and two names.
-     */
-    scope: Facet["scope"];
 }
 
 export const buildFacets = (input: BuildFacetsInput): Facet[] => {
@@ -85,11 +79,10 @@ export const buildFacets = (input: BuildFacetsInput): Facet[] => {
         if (!facet) {
             facet = {
                 kind: row.kind,
-                scope: input.scope,
                 values: [],
                 truncated: false,
                 total: 0,
-                // Filled in by the service, which knows whose favourites and in which pass.
+                // Filled in by the service, which knows whose favourites.
                 favorites: null,
             };
             byKind.set(row.kind, facet);
@@ -98,6 +91,7 @@ export const buildFacets = (input: BuildFacetsInput): Facet[] => {
         facet.values.push({
             tagId: row.tagId,
             name: row.name,
+            private: row.private === 1,
             colorKey: row.colorKey,
             uses: row.uses,
         });

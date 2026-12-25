@@ -31,8 +31,8 @@ const carried = keywordsOnCarriers({
 
 describe("the Keywords section's chips (§14e)", () => {
     const values = [
-        { tagId: "beach", name: "beach", colorKey: null, uses: 95 },
-        { tagId: "red", name: "red", colorKey: null, uses: 340 },
+        { tagId: "beach", name: "beach", colorKey: null, private: false, uses: 95 },
+        { tagId: "red", name: "red", colorKey: null, private: false, uses: 340 },
     ];
     const ids = (reach: "anywhere" | "items" | "carriers", picked: string[] = []) =>
         keywordChips(values, carried, reach, (id) => picked.includes(id)).map((chip) => chip.tagId);

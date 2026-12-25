@@ -12,12 +12,7 @@ const SourcesPage: React.FC = () => (
             kind="source"
             eyebrow="Tags"
             title={facetLabelPlural("source")}
-            sections={[
-                {
-                    scope: "public",
-                    empty: `No ${facetLabelPlural("source").toLowerCase()} yet. Add one on any item's page.`,
-                },
-            ]}
+            empty={`No ${facetLabelPlural("source").toLowerCase()} yet. Add one on any item's page.`}
         />
     </Suspense>
 );

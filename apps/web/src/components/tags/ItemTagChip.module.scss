@@ -85,6 +85,77 @@
 }
 
 /**
+ * A keyword on the item page (§14b): a line high, its picture at the front. As many to a row as
+ * fit, where a tile each was one to a row.
+ */
+.slip {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+    height: 2.25rem;
+    overflow: hidden;
+    border: 1px solid var(--ps-hairline);
+    border-radius: var(--mantine-radius-sm);
+    background: var(--ps-surface);
+    font-size: var(--mantine-font-size-sm);
+    line-height: 1.2;
+    transition:
+        border-color 140ms ease,
+        opacity 140ms ease;
+
+    &:hover,
+    &:focus-within {
+        border-color: rgba(var(--ps-accent-rgb), 0.45);
+    }
+
+    &[data-pending] {
+        opacity: 0.6;
+    }
+
+    // A suggestion has to look like one (see `.chip`).
+    &[data-source="ai"] {
+        border: 1px dashed var(--mantine-color-brass-6);
+    }
+}
+
+.slipName {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding-inline: 0.625rem 0.25rem;
+    color: inherit;
+    text-decoration: none;
+
+    &:is(a):hover,
+    &:focus-visible {
+        color: var(--mantine-color-brass-2);
+    }
+
+    &:focus-visible {
+        outline: none;
+        box-shadow: inset 0 0 0 2px var(--mantine-color-brass-5);
+    }
+}
+
+.slipPicture {
+    position: relative;
+    flex: none;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    margin-left: -0.625rem;
+    overflow: hidden;
+    background: var(--ps-well);
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+/**
  * A tag with a picture (§6 "A tag's picture", 2026-12-10): the browse tile at item scale.
  *
  * The picture is the card. A performer is a 4:5 portrait 176 pixels across (148 on a phone);
@@ -289,6 +360,16 @@
 
     .name {
         min-width: 44px;
+    }
+
+    // 44px inside its border.
+    .slip {
+        height: calc(2.75rem + 2px);
+    }
+
+    // Square, or a slip as tall as a thumb is one to a row on a phone.
+    .slipPicture {
+        aspect-ratio: 1;
     }
 
     // Into the gap beside the chip, where nothing else is pressed.

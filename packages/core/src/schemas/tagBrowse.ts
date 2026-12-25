@@ -100,7 +100,8 @@ export const TAG_STRIP_LENGTH = 8;
 
 export const tagBrowseQuerySchema = z.object({
     kind: facetKindSchema,
-    scope: tagScopeSchema,
+    /** Only the library's, or only the viewer's own (§6). Left out for both. */
+    scope: tagScopeSchema.optional(),
     search: z.string().trim().max(200).optional(),
     sort: tagBrowseSortSchema.default("count"),
     /** Left out for the sort's own (`tagBrowseNaturalDirection`). */

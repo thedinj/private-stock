@@ -12,7 +12,6 @@ import {
     type SortDirection,
     type TagBrowseRow,
     type TagBrowseSort,
-    type TagScope,
     TAG_KEYWORD_SELECTION_LIMIT,
 } from "@private-stock/core";
 
@@ -21,6 +20,7 @@ import { itemsOf, keywordListHref, SHARPNESS_LABELS, togetherHref } from "@/lib/
 import { tagPictureOrigin } from "@/lib/tagPictureOrigin";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { SharedMark } from "./SharedMark";
 import { TagHeart } from "./TagHeart";
 import { itemsText } from "./KeywordFact";
 import { averageText } from "./tagFigures";
@@ -59,8 +59,6 @@ interface TagTableProps {
     /** The one keyword the list is filtered by. */
     keywordId: string | null;
     showSharpness: boolean;
-    scope: TagScope;
-    curator: boolean;
     seed: number;
     onDone: (message: string) => void;
 }
@@ -190,14 +188,12 @@ const TableRow: React.FC<{
     sort: TagBrowseSort;
     keywordId: string | null;
     showSharpness: boolean;
-    scope: TagScope;
-    curator: boolean;
     seed: number;
     onDone: (message: string) => void;
     /** Whether it is ticked, where this facet's tags can be. */
     ticked: boolean | null;
     onTick: () => void;
-}> = ({ row, sort, keywordId, showSharpness, scope, curator, seed, onDone, ticked, onTick }) => {
+}> = ({ row, sort, keywordId, showSharpness, seed, onDone, ticked, onTick }) => {
     const { tag } = row;
     const profileHref = `/tags/${tag.id}?seed=${seed}`;
     const thumb = row.strip.find((item) => item.coverUrl)?.coverUrl;
@@ -241,7 +237,8 @@ const TableRow: React.FC<{
                     data-unnamed={tag.unnamed || undefined}
                 >
                     {tag.name}
-                </Link>
+                </Link>{" "}
+                <SharedMark kind={tag.kind} isPrivate={tag.private} />
                 {(tag.aliases?.length ?? 0) > 0 && (
                     <Text size="xs" c="dimmed" lineClamp={1}>
                         also {tag.aliases?.join(", ")}
@@ -330,8 +327,6 @@ const TableRow: React.FC<{
             <Table.Td className={classes.markCell}>
                 <TagRowActions
                     tag={{ ...tag, mediaCount: row.videoCount + row.imageCount }}
-                    scope={scope}
-                    curator={curator}
                     onDone={onDone}
                     variant="menu"
                 />
@@ -347,8 +342,6 @@ export const TagTable: React.FC<TagTableProps> = ({
     onSort,
     keywordId,
     showSharpness,
-    scope,
-    curator,
     seed,
     onDone,
 }) => {
@@ -433,8 +426,6 @@ export const TagTable: React.FC<TagTableProps> = ({
                                 sort={sort}
                                 keywordId={keywordId}
                                 showSharpness={showSharpness}
-                                scope={scope}
-                                curator={curator}
                                 seed={seed}
                                 onDone={onDone}
                                 ticked={tickable ? picked.has(row.tag.id) : null}

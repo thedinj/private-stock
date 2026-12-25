@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { Box, Text } from "@mantine/core";
 
-import type { TagBrowseRow, TagBrowseSort, TagScope } from "@private-stock/core";
+import type { TagBrowseRow, TagBrowseSort } from "@private-stock/core";
 
 import { rememberShelf } from "@/lib/returnTo";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
+import { SharedMark } from "./SharedMark";
 import { TagHeart } from "./TagHeart";
 import { KeywordFact } from "./KeywordFact";
 import { KindCounts } from "./KindCounts";
@@ -35,8 +36,6 @@ interface TagMosaicRowProps {
     sort: TagBrowseSort;
     /** The one keyword the list is filtered by, whose figures the row gives. */
     keywordId: string | null;
-    scope: TagScope;
-    curator: boolean;
     seed: number;
     onDone: (message: string) => void;
     /** Whether the list keeps a column for portraits, some of its rows having one. */
@@ -50,8 +49,6 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
     row,
     sort,
     keywordId,
-    scope,
-    curator,
     seed,
     onDone,
     pictureSlot,
@@ -100,6 +97,7 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
                         <span className={classes.words}>{tag.name}</span>
                     </Link>
                     <Box component="span" className={classes.heart}>
+                        <SharedMark kind={tag.kind} isPrivate={tag.private} />
                         <TagHeart
                             tagId={tag.id}
                             kind={tag.kind}
@@ -208,8 +206,6 @@ export const TagMosaicRow: React.FC<TagMosaicRowProps> = ({
             <Box className={classes.actions}>
                 <TagRowActions
                     tag={{ ...tag, mediaCount: row.videoCount + row.imageCount }}
-                    scope={scope}
-                    curator={curator}
                     onDone={onDone}
                     variant="menu"
                 />

@@ -1,13 +1,7 @@
 // Keywords on a performer or a source: names to follow, each with its own way off.
 
-.boxes {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--mantine-spacing-md);
-
-    @media (max-width: 48em) {
-        grid-template-columns: minmax(0, 1fr);
-    }
+.box {
+    max-width: 28rem;
 }
 
 .chip {
@@ -19,11 +13,6 @@
     border-radius: 999px;
     background-color: var(--ps-surface);
 
-    // Yours alone, as a private tag is marked elsewhere: a broken edge, not another colour.
-    &[data-private] {
-        border-style: dashed;
-    }
-
     @media (pointer: coarse) {
         min-height: 44px;
     }
@@ -32,6 +21,7 @@
 .name {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     min-width: 0;
     padding-left: 12px;
     font-size: var(--mantine-font-size-sm);

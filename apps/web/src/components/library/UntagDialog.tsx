@@ -4,11 +4,7 @@ import { useMemo, useState } from "react";
 import { Alert, Button, Checkbox, Group, Loader, Modal, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 
-import {
-    SELECTION_TAG_LIMIT,
-    allowsPrivate,
-    type SelectionTagsResponse,
-} from "@private-stock/core";
+import { SELECTION_TAG_LIMIT, type SelectionTagsResponse } from "@private-stock/core";
 
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -20,7 +16,7 @@ import {
     type TagSection,
 } from "@/lib/selectionTags";
 import { SectionLabel } from "@/components/media/SectionLabel";
-import { ScopeLabel } from "@/components/tags/ScopeLabel";
+import { SharedMark } from "@/components/tags/SharedMark";
 
 /**
  * Taking tags off a selection (§14b).
@@ -35,8 +31,7 @@ import { ScopeLabel } from "@/components/tags/ScopeLabel";
  * carries each, and ticking is the whole gesture.
  *
  * **No facet control and no scope control**, unlike every other tag dialogue. Both are
- * properties of a tag that already exists, so they are reported here rather than chosen —
- * which is what makes it safe to show both systems at once. There is no switch to be wrong
+ * properties of a tag that already exists, so they are reported here rather than chosen. There is no switch to be wrong
  * about before removing something from everybody (§6).
  */
 
@@ -61,39 +56,30 @@ interface SectionProps {
     onChange: (ticked: string[]) => void;
 }
 
-/**
- * One facet, laid out as the item editor lays it out (§14b): its name, then a box per system,
- * with Shared and Private said only where the facet can be either -- a performer or a source
- * is always the library's, and is never labelled as such.
- */
+/** One facet's tags under its name, a shared keyword marked as everywhere else (§6). */
 const Section: React.FC<SectionProps> = ({ section, selectedCount, ticked, onChange }) => (
     <Stack gap={6}>
         <SectionLabel>{facetLabelPlural(section.kind)}</SectionLabel>
 
-        {section.boxes.map((box) => (
-            <Stack key={box.scope} gap={4}>
-                {allowsPrivate(section.kind) && <ScopeLabel scope={box.scope} />}
-
-                <Checkbox.Group value={ticked} onChange={onChange}>
-                    <Stack gap={4}>
-                        {box.tags.map((tag) => (
-                            <Checkbox
-                                key={tag.tagId}
-                                value={tag.tagId}
-                                label={
-                                    <Group gap={8} align="baseline" wrap="nowrap">
-                                        <Text size="sm">{tag.name}</Text>
-                                        <Text size="xs" c="dimmed">
-                                            {describeCoverage(tag.count, selectedCount)}
-                                        </Text>
-                                    </Group>
-                                }
-                            />
-                        ))}
-                    </Stack>
-                </Checkbox.Group>
+        <Checkbox.Group value={ticked} onChange={onChange}>
+            <Stack gap={4}>
+                {section.tags.map((tag) => (
+                    <Checkbox
+                        key={tag.tagId}
+                        value={tag.tagId}
+                        label={
+                            <Group gap={8} align="baseline" wrap="nowrap">
+                                <Text size="sm">{tag.name}</Text>
+                                <SharedMark kind={tag.kind} isPrivate={tag.scope === "private"} />
+                                <Text size="xs" c="dimmed">
+                                    {describeCoverage(tag.count, selectedCount)}
+                                </Text>
+                            </Group>
+                        }
+                    />
+                ))}
             </Stack>
-        ))}
+        </Checkbox.Group>
     </Stack>
 );
 

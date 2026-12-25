@@ -101,12 +101,12 @@ describe("the query key factory", () => {
         expect(startsWith(queryKeys.ocr.tuneEstimates(), queryKeys.ocr.all())).toBe(true);
         // The vocabulary: one stroke has to reach the suggestion lists, the management table
         // and the batch history, because a rename moves all three (§6).
-        expect(startsWith(queryKeys.tags.byKind("tag", "public"), queryKeys.tags.all())).toBe(true);
-        expect(startsWith(queryKeys.tags.list("public", "p"), queryKeys.tags.all())).toBe(true);
+        expect(startsWith(queryKeys.tags.byKind("tag"), queryKeys.tags.all())).toBe(true);
+        expect(startsWith(queryKeys.tags.list("p"), queryKeys.tags.all())).toBe(true);
         expect(startsWith(queryKeys.tags.batches(), queryKeys.tags.all())).toBe(true);
-        expect(
-            startsWith(queryKeys.tags.browse("performer", "public", "p"), queryKeys.tags.all())
-        ).toBe(true);
+        expect(startsWith(queryKeys.tags.browse("performer", "p"), queryKeys.tags.all())).toBe(
+            true
+        );
         expect(startsWith(queryKeys.tags.profile("t", 1), queryKeys.tags.all())).toBe(true);
         // "Appears with" is fetched on its own: reached by the vocabulary stroke and by the
         // listable one, and kept out of `profileOf`, whose entries the favourite write-in

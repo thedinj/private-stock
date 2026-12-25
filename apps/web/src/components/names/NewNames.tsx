@@ -113,8 +113,8 @@ const Seen: React.FC<{ row: NameProposal }> = ({ row }) => {
 const ExistingPicker: React.FC<{ onPick: (target: Target) => void }> = ({ onPick }) => {
     const [typed, setTyped] = useState("");
     const [debounced] = useDebouncedValue(typed.trim(), TAG_SEARCH_DEBOUNCE_MS);
-    const performers = useTagSearch("performer", "public", debounced, debounced.length >= 2);
-    const sources = useTagSearch("source", "public", debounced, debounced.length >= 2);
+    const performers = useTagSearch("performer", debounced, debounced.length >= 2);
+    const sources = useTagSearch("source", debounced, debounced.length >= 2);
     const found = [...(performers.data?.tags ?? []), ...(sources.data?.tags ?? [])].slice(0, 8);
 
     return (
@@ -221,7 +221,7 @@ const WaitingRow: React.FC<{ row: NameProposal }> = ({ row }) => {
 
     // A new name that is already somebody's: say so, and offer to add to them instead.
     const [debouncedPrimary] = useDebouncedValue(primary.trim(), TAG_SEARCH_DEBOUNCE_MS);
-    const clashSearch = useTagSearch(kindWord, "public", debouncedPrimary, !existing);
+    const clashSearch = useTagSearch(kindWord, debouncedPrimary, !existing);
     const clash = !existing
         ? clashSearch.data?.tags.find((tag) => same(tag.name, debouncedPrimary))
         : undefined;

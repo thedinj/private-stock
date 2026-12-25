@@ -41,6 +41,18 @@ describe("the chips", () => {
     });
 });
 
+describe("who sees a keyword (§6)", () => {
+    it("filters by it, says it, and lets it go", () => {
+        const view = read("scope=public");
+        const [chip] = activeTagFilters(view);
+
+        expect(view.scope).toBe("public");
+        expect(chip.label).toBe("Shared");
+        expect({ ...view, ...chip.clear }.scope).toBe(read("").scope);
+        expect(definition.href({ ...view, ...NO_TAG_FILTERS })).toBe("/tags/performers");
+    });
+});
+
 describe("performers by their own keywords (§6)", () => {
     const view = read("keywords=red,ret&notKeywords=todo&keywordsOn=them");
 

@@ -14,6 +14,7 @@ import { aliasWords } from "@/lib/matchedAlias";
 import type { LibraryView } from "@/lib/libraryQuery";
 import { chipState } from "@/lib/tagLogic";
 import { SearchInput } from "@/components/SearchInput";
+import { SharedMark } from "@/components/tags/SharedMark";
 
 /**
  * A box for finding one value of a facet by name, at the top of its section (§14e "Which chips a
@@ -34,7 +35,7 @@ interface FacetFindProps {
     kind: string;
     /** The facet's plural label, as the section heading says it. */
     label: string;
-    /** How many values the facet has, across both systems: the placeholder says it. */
+    /** How many values the facet has: the placeholder says it. */
     total: number;
     /** The panel's tag selection, as `facetParams` serialises it. */
     filterParams: string;
@@ -85,20 +86,18 @@ export const FacetFind: React.FC<FacetFindProps> = ({
         placeholderData: keepPreviousData,
     });
 
-    /** Both systems' matches, the library's first, as the section draws its boxes. */
     const matches = useMemo(() => {
         if (typed === "") return [];
 
         const notes = new Map((also ?? []).map(({ tagId, note }) => [tagId, note]));
         const listed = (data?.facets ?? [])
             .filter((facet) => facet.kind === kind)
-            .sort((a, b) => Number(a.scope === "private") - Number(b.scope === "private"))
             .flatMap((facet) =>
                 facet.values.map((value) => ({
                     tagId: value.tagId,
                     name: value.name,
                     alias: typedAlias(typed, value.name, value.aliases ?? []),
-                    private: facet.scope === "private",
+                    private: value.private,
                     figures: [
                         ...(onlyAlso ? [] : [value.uses.toLocaleString()]),
                         ...(notes.has(value.tagId) ? [notes.get(value.tagId)] : []),
@@ -193,11 +192,7 @@ export const FacetFind: React.FC<FacetFindProps> = ({
                                                 </Text>
                                             )}
                                         </Text>
-                                        {value.private && (
-                                            <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                                                private
-                                            </Text>
-                                        )}
+                                        <SharedMark kind={kind} isPrivate={value.private} />
                                         <Text size="xs" c="dimmed" style={{ flex: "none" }}>
                                             {state === "off"
                                                 ? value.figures

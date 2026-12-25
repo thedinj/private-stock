@@ -5,42 +5,45 @@ import {
     keepPreviousData,
     useInfiniteQuery,
     useMutation,
+    useQueries,
     useQuery,
     useQueryClient,
     type InfiniteData,
     type QueryClient,
 } from "@tanstack/react-query";
 
-import type {
-    DescribedKind,
-    FacetKindsResponse,
-    HonoredTagsResponse,
-    SetTagPictureInput,
-    TagBrowseQuery,
-    TagBrowseResponse,
-    TagMapQuery,
-    TagMapResponse,
-    TagChangeResult,
-    TagCompanionsResponse,
-    TagNamesResponse,
-    TagPeek,
-    ShownTagPicture,
-    TagPicture,
-    TagProfile,
-    TagScope,
-    TagSearchAllResponse,
-    TagSearchResponse,
-    VocabularyResponse,
-    Tag,
-    TagBatch,
-    UpdateTagInput,
-    UserTagMarks,
-    UserTagPatch,
+import {
+    normalizeName,
+    type DescribedKind,
+    type FacetKindsResponse,
+    type HonoredTagsResponse,
+    type SetTagPictureInput,
+    type TagBrowseQuery,
+    type TagBrowseResponse,
+    type TagMapQuery,
+    type TagMapResponse,
+    type TagChangeResult,
+    type TagCompanionsResponse,
+    type TagNamesResponse,
+    type TagPeek,
+    type ShownTagPicture,
+    type TagPicture,
+    type TagProfile,
+    type TagScope,
+    type TagSearchAllResponse,
+    type TagSearchResponse,
+    type VocabularyResponse,
+    type Tag,
+    type TagBatch,
+    type UpdateTagInput,
+    type UserTagMarks,
+    type UserTagPatch,
 } from "@private-stock/core";
 
 import type { HeartBurst } from "@/components/FavoriteToggle";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
+import { answersTo, oneOfEachName } from "@/lib/typedNames";
 
 /**
  * Reading and changing the tag vocabulary (§6).
@@ -85,15 +88,12 @@ export const invalidateVocabulary = (queryClient: QueryClient): void => {
  * the detail drawer draws a box per facet and would otherwise fire five requests for
  * autocomplete nobody has asked for, on a NAS, on a page whose real job is playing a video.
  *
- * Keyed by scope as well as facet. One entry for both would offer a public name in the private
- * box, where typing it coins a private tag of that name rather than reusing the one suggested
- * (§6).
+ * Your own keywords and the library's together, each saying which it is (§6 "One keyword box").
  */
-export const useTagSuggestions = (kind: string, scope: TagScope, enabled: boolean) =>
+export const useTagSuggestions = (kind: string, enabled: boolean) =>
     useQuery({
-        queryKey: queryKeys.tags.byKind(kind, scope),
-        queryFn: () =>
-            api<{ tags: Tag[] }>(`/api/tags?kind=${encodeURIComponent(kind)}&scope=${scope}`),
+        queryKey: queryKeys.tags.byKind(kind),
+        queryFn: () => api<{ tags: Tag[] }>(`/api/tags?kind=${encodeURIComponent(kind)}`),
         enabled,
         /**
          * Fresh for a minute, and revalidated whenever the window comes back, fresh or not.
@@ -125,26 +125,48 @@ export const useTagSuggestions = (kind: string, scope: TagScope, enabled: boolea
  */
 export const TAG_SEARCH_DEBOUNCE_MS = 300;
 
-export const useTagSearch = (
-    kind: string,
-    scope: TagScope,
-    typed: string,
-    enabled: boolean,
-    on?: DescribedKind
-) =>
+const searchTags = (kind: string, typed: string, signal: AbortSignal, on?: DescribedKind) =>
+    api<TagSearchResponse>(
+        `/api/tags?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(typed)}&limit=50${on ? `&on=${on}` : ""}`,
+        { signal }
+    );
+
+export const useTagSearch = (kind: string, typed: string, enabled: boolean, on?: DescribedKind) =>
     useQuery({
-        queryKey: queryKeys.tags.search(kind, scope, typed, on),
+        queryKey: queryKeys.tags.search(kind, typed, on),
         // Cancelled when the next keystroke replaces it, so the server can give up its turn for a
         // reader rather than search for a prefix nobody is looking at (`runOffThread`).
-        queryFn: ({ signal }) =>
-            api<TagSearchResponse>(
-                `/api/tags?kind=${encodeURIComponent(kind)}&scope=${scope}&q=${encodeURIComponent(typed)}&limit=50${on ? `&on=${on}` : ""}`,
-                { signal }
-            ),
+        queryFn: ({ signal }) => searchTags(kind, typed, signal, on),
         enabled: enabled && typed !== "",
         placeholderData: keepPreviousData,
         // A name coined in another tab or by somebody else has nothing to invalidate here.
         staleTime: 0,
+    });
+
+/**
+ * Which of some typed keywords are the library's, so that a bulk apply can say it is for everyone
+ * before it is pressed (§6 "One keyword box"). The box's own searches, answered from its cache.
+ */
+export const useSharedKeywords = (names: string[], enabled: boolean): string[] =>
+    useQueries({
+        queries: names.map((name) => ({
+            queryKey: queryKeys.tags.search("tag", name),
+            queryFn: ({ signal }: { signal: AbortSignal }) => searchTags("tag", name, signal),
+            enabled,
+            staleTime: 60_000,
+        })),
+        combine: (answers) =>
+            names.filter((name, index) => {
+                const found = answers[index]?.data;
+                const tag =
+                    found && !found.near
+                        ? oneOfEachName(found.tags).find((each) =>
+                              answersTo(each, normalizeName(name))
+                          )
+                        : undefined;
+
+                return tag?.private === false;
+            }),
     });
 
 /**
@@ -177,7 +199,8 @@ export const useFacetKinds = () =>
     });
 
 export interface VocabularyFilters {
-    scope: TagScope;
+    /** One system alone, the library's or yours; both when left out (§6). */
+    scope?: TagScope;
     kind: string;
     search?: string;
     unusedOnly?: boolean;
@@ -188,12 +211,12 @@ export interface VocabularyFilters {
 
 const vocabularyParams = (filters: VocabularyFilters): URLSearchParams => {
     const params = new URLSearchParams({
-        scope: filters.scope,
         limit: String(filters.pageSize),
         offset: String(filters.page * filters.pageSize),
     });
 
     params.set("kind", filters.kind);
+    if (filters.scope) params.set("scope", filters.scope);
     if (filters.search) params.set("search", filters.search);
     if (filters.unusedOnly) params.set("unusedOnly", "true");
     if (filters.sort) params.set("sort", filters.sort);
@@ -209,7 +232,7 @@ export const useVocabulary = (filters: VocabularyFilters, enabled = true) => {
     const params = vocabularyParams(filters);
 
     return useQuery({
-        queryKey: queryKeys.tags.list(filters.scope, params.toString()),
+        queryKey: queryKeys.tags.list(params.toString()),
         queryFn: () => api<VocabularyResponse>(`/api/tags/vocabulary?${params.toString()}`),
         enabled,
         // Paging a long vocabulary should not flash an empty table between pages, the same
@@ -243,8 +266,9 @@ export type TagBrowseFilters = Omit<TagBrowseQuery, "page">;
  */
 /** A browse's filters as the address carries them, the page's and the map's alike. */
 const filterParams = (filters: TagMapQuery): URLSearchParams => {
-    const params = new URLSearchParams({ kind: filters.kind, scope: filters.scope });
+    const params = new URLSearchParams({ kind: filters.kind });
 
+    if (filters.scope) params.set("scope", filters.scope);
     if (filters.search) params.set("search", filters.search);
     if (filters.favorite) params.set("favorite", filters.favorite);
     if (filters.honored) params.set("honored", filters.honored);
@@ -279,7 +303,7 @@ export const useTagBrowse = (filters: TagBrowseFilters, enabled = true) => {
 
     return useInfiniteQuery({
         enabled,
-        queryKey: queryKeys.tags.browse(filters.kind, filters.scope, params.toString()),
+        queryKey: queryKeys.tags.browse(filters.kind, params.toString()),
         queryFn: ({ pageParam }) =>
             api<TagBrowseResponse>(`/api/tags/browse?${params.toString()}&page=${pageParam}`),
         initialPageParam: 0,
@@ -298,7 +322,7 @@ export const useTagMap = (filters: TagMapQuery, enabled = true) => {
 
     return useQuery({
         enabled,
-        queryKey: queryKeys.tags.browseMap(filters.kind, filters.scope, params),
+        queryKey: queryKeys.tags.browseMap(filters.kind, params),
         queryFn: () => api<TagMapResponse>(`/api/tags/browse/map?${params}`),
         placeholderData: (previous) => previous,
     });

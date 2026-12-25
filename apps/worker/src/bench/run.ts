@@ -183,10 +183,10 @@ time(`listFacetValues top 20`, 200, () =>
     tagRepo.listFacetValues({ domain: "cellar", owner: null, limit: 20 })
 );
 time(`facetCountsForTags unfiltered`, 200, () =>
-    mediaRepo.facetCountsForTags(q(), userId, [rootId], facetIds, "public")
+    mediaRepo.facetCountsForTags(q(), userId, [rootId], facetIds)
 );
 time(`facetCountsForTags search="summer"`, 200, () =>
-    mediaRepo.facetCountsForTags(q({ search: "summer" }), userId, [rootId], facetIds, "public")
+    mediaRepo.facetCountsForTags(q({ search: "summer" }), userId, [rootId], facetIds)
 );
 
 console.log();

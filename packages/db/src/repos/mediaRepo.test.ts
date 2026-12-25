@@ -1167,18 +1167,12 @@ describe("facetCountsForTags", () => {
         tagRepo.assign({ mediaId: video, tagId: drama, userId: null, createdById: USER });
         tagRepo.assign({ mediaId: image, tagId: drama, userId: null, createdById: USER });
 
-        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [drama], "public")).toEqual([
+        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [drama])).toEqual([
             expect.objectContaining({ name: "Drama", count: 2 }),
         ]);
 
         expect(
-            mediaRepo.facetCountsForTags(
-                { ...baseQuery, kind: "video" },
-                USER,
-                [ROOT],
-                [drama],
-                "public"
-            )
+            mediaRepo.facetCountsForTags({ ...baseQuery, kind: "video" }, USER, [ROOT], [drama])
         ).toEqual([expect.objectContaining({ name: "Drama", count: 1 })]);
     });
 
@@ -1198,13 +1192,7 @@ describe("facetCountsForTags", () => {
         tagRepo.assign({ mediaId: image, tagId: drama, userId: null, createdById: USER });
 
         expect(
-            mediaRepo.facetCountsForTags(
-                { ...baseQuery, kind: "video" },
-                USER,
-                [ROOT],
-                [drama],
-                "public"
-            )
+            mediaRepo.facetCountsForTags({ ...baseQuery, kind: "video" }, USER, [ROOT], [drama])
         ).toEqual([expect.objectContaining({ name: "Drama", count: 0 })]);
     });
 
@@ -1214,70 +1202,47 @@ describe("facetCountsForTags", () => {
 
         tagRepo.assign({ mediaId: video, tagId: shared, userId: null, createdById: USER });
 
-        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [shared], "public")).toEqual(
-            mediaRepo.facetCountsForTags(baseQuery, OWNER, [ROOT], [shared], "public")
+        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [shared])).toEqual(
+            mediaRepo.facetCountsForTags(baseQuery, OWNER, [ROOT], [shared])
         );
     });
 
-    it("counts the viewer own assignments in the private pass", () => {
+    it("counts the viewer's own assignments of a private tag", () => {
         const video = addItem(1, { title: "A Video", durationMs: 1, size: 1 });
         const mine = tagRepo.ensureTag("cellar", "tag", "Mine", USER);
 
         tagRepo.assign({ mediaId: video, tagId: mine, userId: USER, createdById: USER });
 
         expect(
-            mediaRepo
-                .facetCountsForTags(baseQuery, USER, [ROOT], [mine], "private")
-                .map((row) => row.count)
+            mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [mine]).map((row) => row.count)
         ).toEqual([1]);
     });
 
-    /**
-     * A selected tag is counted by id so it cannot fall out of the panel while it is the
-     * thing doing the filtering — and that query used to ignore scope entirely. It reads
-     * `FROM "Tag" WHERE "id" IN (...)`, so every selected id came back in *both* passes, with
-     * the scope predicate only zeroing the count. A private tag you had selected therefore
-     * appeared in the public Tags section, where removing it was the only way to find out
-     * which one it was.
-     */
-    it("keeps a selected private tag out of the public pass", () => {
+    /** One list of keywords (§6), so each has to say whose it is. */
+    it("answers the library's tags and the viewer's own together, saying which is which", () => {
         const video = addItem(1, { title: "A Video", durationMs: 1, size: 1 });
         const mine = tagRepo.ensureTag("cellar", "tag", "Mine", USER);
-
-        tagRepo.assign({ mediaId: video, tagId: mine, userId: USER, createdById: USER });
-
-        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [mine], "public")).toEqual([]);
-        expect(
-            mediaRepo
-                .facetCountsForTags(baseQuery, USER, [ROOT], [mine], "private")
-                .map((row) => row.name)
-        ).toEqual(["Mine"]);
-    });
-
-    it("keeps a selected public tag out of the private pass", () => {
-        const video = addItem(1, { title: "A Video", durationMs: 1, size: 1 });
         const shared = tagRepo.ensureTag("cellar", "tag", "Drama", null);
 
+        tagRepo.assign({ mediaId: video, tagId: mine, userId: USER, createdById: USER });
         tagRepo.assign({ mediaId: video, tagId: shared, userId: null, createdById: USER });
 
-        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [shared], "private")).toEqual(
-            []
-        );
+        const rows = mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [mine, shared]);
+
+        expect(rows.map((row) => [row.name, Boolean(row.private), row.count]).sort()).toEqual([
+            ["Drama", false, 1],
+            ["Mine", true, 1],
+        ]);
     });
 
-    /** And never another person tag, selected or not. */
-    it("keeps a selected tag belonging to somebody else out of both", () => {
+    /** And never another person's tag, selected or not. */
+    it("keeps a selected tag belonging to somebody else out", () => {
         const video = addItem(1, { title: "A Video", durationMs: 1, size: 1 });
         const theirs = tagRepo.ensureTag("cellar", "tag", "Theirs", OWNER);
 
         tagRepo.assign({ mediaId: video, tagId: theirs, userId: OWNER, createdById: OWNER });
 
-        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [theirs], "public")).toEqual(
-            []
-        );
-        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [theirs], "private")).toEqual(
-            []
-        );
+        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [ROOT], [theirs])).toEqual([]);
     });
 });
 
@@ -1299,7 +1264,7 @@ describe("access control", () => {
 
         // A count is enough to reveal that something exists in a root the viewer cannot see,
         // so the answer is a zero rather than the number the library would give.
-        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [], [drama], "public")).toEqual([
+        expect(mediaRepo.facetCountsForTags(baseQuery, USER, [], [drama])).toEqual([
             expect.objectContaining({ count: 0 }),
         ]);
     });

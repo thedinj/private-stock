@@ -83,7 +83,6 @@ const acceptScreenNames = async (byUserId: string): Promise<number> => {
 
             const { batchId, assigned } = tagBatchRepo.applyAssignments({
                 userId: byUserId,
-                scope: null,
                 summary: `${pair.tagName} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from ${from}`,
                 assignments: mediaIds.map((mediaId) => ({ mediaId, tagId: pair.tagId })),
                 source: "ocr",
@@ -149,7 +148,6 @@ export const runNameAutoTag = async (): Promise<void> => {
             () => {
                 tagged += tagBatchRepo.applyAssignments({
                     userId: byUserId,
-                    scope: null,
                     summary: `${name} on ${mediaIds.length} ${mediaIds.length === 1 ? "item" : "items"}, tagged from their name`,
                     assignments: mediaIds.map((mediaId) => ({ mediaId, tagId })),
                     source: "filename",

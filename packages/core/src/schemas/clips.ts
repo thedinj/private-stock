@@ -2,14 +2,7 @@ import { z } from "zod";
 
 import { MAX_CLIP_SPEED, MIN_CLIP_MS, MIN_CLIP_SPEED } from "../clips.js";
 import { clipTagKinds, sortDirectionSchema, type SortDirection } from "../domain.js";
-import {
-    mediaTagSchema,
-    privateFacetRefinement,
-    scopeFitsFacet,
-    tagIdListSchema,
-    tagNameSchema,
-    tagScopeSchema,
-} from "./tags.js";
+import { mediaTagSchema, tagIdListSchema, tagNameSchema } from "./tags.js";
 
 /**
  * Clip contracts (§14d).
@@ -43,9 +36,7 @@ const nullableSpeedSchema = speedSchema.nullish();
 export const clipFacetSchema = z.enum(clipTagKinds);
 
 /** One name typed while marking a span, with the system it belongs to. */
-const clipTagNameSchema = z
-    .object({ kind: clipFacetSchema, name: tagNameSchema, scope: tagScopeSchema })
-    .refine(scopeFitsFacet, privateFacetRefinement);
+const clipTagNameSchema = z.object({ kind: clipFacetSchema, name: tagNameSchema });
 
 export const createClipSchema = z
     .object({
@@ -101,11 +92,15 @@ export type UpdateClipInput = z.infer<typeof updateClipSchema>;
 export const editClipTagsSchema = z
     .object({
         kind: clipFacetSchema,
-        names: z.array(tagNameSchema).max(50),
-        scope: tagScopeSchema,
+        names: z.array(tagNameSchema).max(50).default([]),
+        /** The tags to take off, for "remove" alone, as on items (`applyTagsSchema`). */
+        tagIds: z.array(z.string().min(1).max(64)).max(50).optional(),
         mode: z.enum(["add", "remove"]),
     })
-    .refine(scopeFitsFacet, privateFacetRefinement);
+    .refine((value) => value.tagIds === undefined || value.mode === "remove", {
+        message: "Tags are added by name",
+        path: ["tagIds"],
+    });
 export type EditClipTagsInput = z.infer<typeof editClipTagsSchema>;
 
 /** How many clips one bulk tagging may touch -- more than anybody holds (§14d: hundreds). */
@@ -116,14 +111,11 @@ export const CLIP_BULK_LIMIT = 500;
  *
  * A selection rather than a filter, so no preview: the person ticked exactly these.
  */
-export const bulkClipTagSchema = z
-    .object({
-        clipIds: z.array(z.string()).min(1).max(CLIP_BULK_LIMIT),
-        kind: clipFacetSchema,
-        names: z.array(tagNameSchema).min(1).max(20),
-        scope: tagScopeSchema,
-    })
-    .refine(scopeFitsFacet, privateFacetRefinement);
+export const bulkClipTagSchema = z.object({
+    clipIds: z.array(z.string()).min(1).max(CLIP_BULK_LIMIT),
+    kind: clipFacetSchema,
+    names: z.array(tagNameSchema).min(1).max(20),
+});
 export type BulkClipTagInput = z.infer<typeof bulkClipTagSchema>;
 
 /**

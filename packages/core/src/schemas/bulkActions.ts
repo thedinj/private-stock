@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { facetKindSchema, tagNameSchema, tagScopeSchema } from "./tags.js";
-import { allowsPrivate } from "../domain.js";
 
 /**
  * Acting on a selection (§14b).
@@ -38,83 +37,67 @@ const mediaIds = z.array(z.string()).min(1).max(BULK_ACTION_LIMIT);
  */
 export const SELECTION_TAG_LIMIT = 200;
 
-export const bulkActionSchema = z
-    .discriminatedUnion("action", [
-        /**
-         * Add one facet's tags across the selection.
-         *
-         * Which vocabulary it writes to is not the client's to say: an administrator's tagging
-         * is the library's and anybody else's is their own (§6), decided by the service.
-         */
-        z.object({
-            action: z.literal("tag"),
-            mediaIds,
-            kind: facetKindSchema,
-            names: z.array(tagNameSchema).min(1).max(20),
-            /** Which tagging system these names are coined and applied in (§6). */
-            scope: tagScopeSchema,
-            /**
-             * Whether the names are the one a "Find untagged" offered (§5b): confirming a name the
-             * items' own text gives, which Insights counts for where it was found rather than for
-             * the person's hand (§14i). Each item is checked against its own text; one that does not
-             * name them counts as typed.
-             */
-            fromText: z.boolean().optional(),
-        }),
-        /**
-         * Take tags off the selection.
-         *
-         * **Ids, not names**, and that is the whole difference. The dialogue lists what the
-         * selection actually carries, so the tag is already identified — and an id carries its
-         * own facet and its own owner, which is why this arm needs neither `kind` nor `scope`.
-         * Asking for a typed name was the shape that let somebody remove nothing: a name that
-         * matched no tag was *coined* on the way past, so a misspelt untag added vocabulary
-         * instead of taking any away.
-         */
-        z.object({
-            action: z.literal("untag"),
-            mediaIds,
-            tagIds: z.array(z.string()).min(1).max(SELECTION_TAG_LIMIT),
-        }),
-        /** `null` clears the rating, which is the only way back to unrated. */
-        z.object({
-            action: z.literal("rate"),
-            mediaIds,
-            rating: z.number().int().min(1).max(5).nullable(),
-        }),
-        z.object({ action: z.literal("favorite"), mediaIds, favorite: z.boolean() }),
-        /**
-         * Mark the selection reviewed for one of the viewer's passes, or clear it (§14d). The
-         * pass must be theirs and of the items' room, which the service decides.
-         */
-        z.object({
-            action: z.literal("review"),
-            mediaIds,
-            passId: z.string().min(1).max(64),
-            reviewed: z.boolean(),
-        }),
-        /**
-         * Move the originals to the bin.
-         *
-         * The one destructive verb, and the one whose failures are ordinary rather than
-         * exceptional: a selection can span a writable root and a read-only one, and the honest
-         * answer is per item rather than an all-or-nothing refusal.
-         */
-        z.object({ action: z.literal("trash"), mediaIds }),
-    ])
+export const bulkActionSchema = z.discriminatedUnion("action", [
     /**
-     * Only `tag` can be private (§6).
+     * Add one facet's tags across the selection.
      *
-     * On the union rather than the arm, because `discriminatedUnion` takes objects and a
-     * refined arm is no longer one. The other arms pass through untouched.
+     * Names, resolved by the server as in every other tag box: the writer's own tag, else
+     * the library's, else a new one (§6 "One keyword box").
      */
-    .refine(
-        (value) => value.action !== "tag" || value.scope === "public" || allowsPrivate(value.kind),
-        {
-            message: "Only tags can be private — a performer or a source is a fact about the item",
-            path: ["scope"],
-        }
-    );
+    z.object({
+        action: z.literal("tag"),
+        mediaIds,
+        kind: facetKindSchema,
+        names: z.array(tagNameSchema).min(1).max(20),
+        /**
+         * Whether the names are the one a "Find untagged" offered (§5b): confirming a name the
+         * items' own text gives, which Insights counts for where it was found rather than for
+         * the person's hand (§14i). Each item is checked against its own text; one that does not
+         * name them counts as typed.
+         */
+        fromText: z.boolean().optional(),
+    }),
+    /**
+     * Take tags off the selection.
+     *
+     * **Ids, not names**, and that is the whole difference. The dialogue lists what the
+     * selection actually carries, so the tag is already identified — and an id carries its
+     * own facet and its own owner, which is why this arm needs no `kind`.
+     * Asking for a typed name was the shape that let somebody remove nothing: a name that
+     * matched no tag was *coined* on the way past, so a misspelt untag added vocabulary
+     * instead of taking any away.
+     */
+    z.object({
+        action: z.literal("untag"),
+        mediaIds,
+        tagIds: z.array(z.string()).min(1).max(SELECTION_TAG_LIMIT),
+    }),
+    /** `null` clears the rating, which is the only way back to unrated. */
+    z.object({
+        action: z.literal("rate"),
+        mediaIds,
+        rating: z.number().int().min(1).max(5).nullable(),
+    }),
+    z.object({ action: z.literal("favorite"), mediaIds, favorite: z.boolean() }),
+    /**
+     * Mark the selection reviewed for one of the viewer's passes, or clear it (§14d). The
+     * pass must be theirs and of the items' room, which the service decides.
+     */
+    z.object({
+        action: z.literal("review"),
+        mediaIds,
+        passId: z.string().min(1).max(64),
+        reviewed: z.boolean(),
+    }),
+    /**
+     * Move the originals to the bin.
+     *
+     * The one destructive verb, and the one whose failures are ordinary rather than
+     * exceptional: a selection can span a writable root and a read-only one, and the honest
+     * answer is per item rather than an all-or-nothing refusal.
+     */
+    z.object({ action: z.literal("trash"), mediaIds }),
+]);
 export type BulkActionInput = z.infer<typeof bulkActionSchema>;
 
 export const bulkActionFailureSchema = z.object({

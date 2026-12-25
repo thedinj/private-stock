@@ -13,18 +13,15 @@ import {
 
 import { useDebouncedValue } from "@mantine/hooks";
 
-import {
-    normalizeName,
-    type DescribedKind,
-    type ShownTagPicture,
-    type TagScope,
-} from "@private-stock/core";
+import { normalizeName, type DescribedKind, type ShownTagPicture } from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
 import { readLastTag, saveLastTag } from "@/lib/lastTag";
+import { oneOfEachName } from "@/lib/typedNames";
 
 import { AlreadyAdded } from "./AlreadyAdded";
+import { SharedMark } from "./SharedMark";
 import { TagKindGlyph } from "./TagKindGlyph";
 import { TagPictureArt } from "./TagPictureArt";
 import classes from "./TagNameInput.module.scss";
@@ -63,6 +60,10 @@ import classes from "./TagNameInput.module.scss";
  * long by the time anybody reads it, so the height costs little. Where one row has a picture
  * every row keeps the slot, a glyph standing in, so all the rows are one size.
  *
+ * **Keywords are one list, yours and the library's** (§6 "One keyword box"). The library's carry
+ * the shared mark, before one is picked: putting it on an item is seen by everybody. A name that is
+ * both is offered once, as yours, which is what typing it means.
+ *
  * **`=` in an empty box adds the last name entered in a box of its kind** (`lastTag.ts`) at once,
  * as if it had been typed and entered: the same name across a run of items is one press each.
  * Caught as what was typed rather than as a key, because a phone's keyboard does not say which
@@ -72,8 +73,6 @@ import classes from "./TagNameInput.module.scss";
 interface TagNameInputProps extends Omit<TagsInputProps, "data" | "renderOption"> {
     /** The facet being named. Suggestions are that facet's, and nothing else's. */
     kind: string;
-    /** Which of the two systems the name resolves in (§6). */
-    scope: TagScope;
     /**
      * What the keyword will describe, in a performer's or a source's box (§6): those already on
      * performers come first, and each count is of performers rather than of items.
@@ -129,7 +128,6 @@ const liftAboveKeyboard = (box: HTMLElement | null): void => {
 
 export const TagNameInput: React.FC<TagNameInputProps> = ({
     kind,
-    scope,
     on,
     present,
     onPick,
@@ -157,10 +155,10 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
      */
     const [focused, setFocused] = useState(false);
     const [debounced] = useDebouncedValue(typed, TAG_SEARCH_DEBOUNCE_MS);
-    const { data } = useTagSearch(kind, scope, debounced, focused, on);
+    const { data } = useTagSearch(kind, debounced, focused, on);
 
-    const { names, counts, aliases, pictures, near } = useMemo(() => {
-        const tags = data?.tags ?? [];
+    const { names, counts, aliases, pictures, owned, near } = useMemo(() => {
+        const tags = oneOfEachName(data?.tags ?? []);
 
         return {
             names: tags.map((tag) => tag.name),
@@ -174,6 +172,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
             ),
             aliases: new Map(tags.map((tag) => [tag.name, tag.aliases ?? []])),
             pictures: new Map(tags.map((tag) => [tag.name, tag.picture ?? null])),
+            owned: new Map(tags.map((tag) => [tag.name, tag.private])),
             near: data?.near ?? false,
         };
     }, [data, on]);
@@ -270,7 +269,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
         const added = next.filter((name) => !(value ?? []).includes(name));
         const last = added.at(-1);
 
-        if (last) saveLastTag(kind, scope, userId, knownAs(last) ?? last);
+        if (last) saveLastTag(kind, userId, knownAs(last) ?? last);
 
         onChange?.(next);
 
@@ -304,7 +303,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                 // types nothing: left there, leaving the box would add a tag called "=".
                 setSearch("");
 
-                const recalled = readLastTag(kind, scope, userId);
+                const recalled = readLastTag(kind, userId);
                 const current = value ?? [];
 
                 if (recalled && !current.includes(recalled)) {
@@ -358,6 +357,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                                 </Text>
                             )}
                         </Stack>
+                        <SharedMark kind={kind} isPrivate={owned.get(option.value)} />
                         {isOn ? (
                             <AlreadyAdded />
                         ) : (

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Badge, Box, Group, Stack, Text } from "@mantine/core";
 
-import { allowsPrivate, tagKinds, type MediaTag, type TagScope } from "@private-stock/core";
+import { tagKinds, type MediaTag } from "@private-stock/core";
 
 import { useItemFacetTags } from "@/lib/api/itemTags";
 import { facetLabelPlural } from "@/lib/facetLabels";
@@ -11,7 +11,6 @@ import { facetField, fieldKey, fieldTitle } from "@/lib/viewerKeys";
 import { KeyTip } from "@/components/KeyTip";
 import { SectionLabel } from "@/components/media/SectionLabel";
 import { ItemTagChip, type ItemMoment, type TileFace } from "@/components/tags/ItemTagChip";
-import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { TagNameInput } from "@/components/tags/TagNameInput";
 
 /**
@@ -30,11 +29,9 @@ import { TagNameInput } from "@/components/tags/TagNameInput";
  * Performers, Sources and Keywords each have a page of their own. Grouping them under one
  * "Tags" heading on the item was the only place the plumbing showed through.
  *
- * **Two boxes where a facet has two systems (§6).** Public tags are the library's, private
- * ones are yours. Two places rather than one control with a toggle, because a toggle's failure
- * is publishing something you meant to keep — a wrong default, a sticky preference, a switch
- * nobody noticed — and separate boxes make publishing a different gesture rather than the same
- * gesture in a different mode.
+ * **One box a facet, keywords included (§6 "One keyword box").** A new keyword is yours alone
+ * until you publish it, from its own menu, so nothing typed here can publish one by accident. A
+ * shared keyword is marked, in the suggestions and on the item.
  */
 
 interface TagEditorProps {
@@ -59,7 +56,7 @@ const editableFacets = (tags: MediaTag[]): string[] => {
     return [...tagKinds, ...new Set(extra)];
 };
 
-/** Distinct names of whoever applied these, for the line over a public box. */
+/** Distinct names of whoever applied these, for the line over a box. */
 const contributors = (values: MediaTag[]): string[] => [
     ...new Set(values.map((tag) => tag.addedBy).filter((name): name is string => Boolean(name))),
 ];
@@ -67,7 +64,6 @@ const contributors = (values: MediaTag[]): string[] => [
 interface FacetBoxProps {
     mediaId: string;
     kind: string;
-    scope: TagScope;
     values: MediaTag[];
     moment?: ItemMoment;
     /** Ask "Remove tag" or "Not them" on ×: a performer's. */
@@ -83,19 +79,14 @@ interface FacetBoxProps {
 /**
  * One box, under a line.
  *
- * The line says Shared or Private on Keywords only -- the one facet that can be either (§6). A
- * performer or a source is always the library's, so it is never called shared: a word that is
- * true of every box it appears on distinguishes nothing.
- *
- * The line itself is on every box, empty or not, and holds a line's height when it is empty.
+ * The line says who tagged it and whether any are suggestions. It is on every box, empty or not, and holds a line's height when it is empty.
  * It was drawn only where it had something in it, and then the first box of each section
- * started at a different height -- one line down under Keywords, one down under Performers only
- * when somebody had tagged it, none under Sources.
+ * started at a different height -- one line down where
+ * somebody had tagged it, none where nobody had.
  */
 export const FacetBox: React.FC<FacetBoxProps> = ({
     mediaId,
     kind,
-    scope,
     values,
     moment,
     removeChoice,
@@ -103,7 +94,7 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
     lead,
     children,
 }) => {
-    const { chips, add, remove, error } = useItemFacetTags(mediaId, kind, scope, values);
+    const { chips, add, remove, error } = useItemFacetTags(mediaId, kind, values);
     const pictures = new Map(values.map((tag) => [tag.tagId, tag.picture ?? null]));
     const pictureOf = (chip: (typeof chips)[number]) =>
         chip.tagId ? (pictures.get(chip.tagId) ?? null) : null;
@@ -113,10 +104,12 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
     // (§6 "A tag's picture"); a chip otherwise. Once one tag in the box is a tile, all of them
     // are -- a tag added a moment ago has no picture yet, and drawing it as a chip under the
     // tiles made it a different size from its neighbours until one arrived. The glyph holds the
-    // picture's place meanwhile.
+    // picture's place meanwhile. Keywords are neither: slips a line high, since an item has any
+    // number of them (`ItemTagChip`).
+    const slips = kind === "tag";
     const hasCard = (chip: (typeof chips)[number]) =>
         kind === "performer" || pictureOf(chip) !== null || Boolean(faceOf(chip));
-    const allCards = chips.some(hasCard);
+    const allCards = !slips && chips.some(hasCard);
     const cards = allCards ? chips : [];
     const plain = allCards ? [] : chips;
 
@@ -124,10 +117,10 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
     // its author's name over an empty box until the page was reloaded.
     const shown = values.filter((tag) => chips.some((chip) => chip.tagId === tag.tagId));
     const suggested = chips.some((chip) => chip.source === "ai");
-    // Who applied them, on the public boxes only. A private tag has one possible author and
+    // Who applied them, of the library's tags only. A private tag has one possible author and
     // naming them would be telling somebody their own name (§6). Shown for a single author
     // rather than a list: the useful question is "who has been tagging this", not a census.
-    const who = scope === "public" ? contributors(shown) : [];
+    const who = contributors(shown.filter((tag) => !tag.private));
     const plural = facetLabelPlural(kind).toLowerCase();
 
     /**
@@ -139,7 +132,7 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
      * which hands the keys back to the player: they listen on the document, so nothing has to
      * take focus for `d` to work again.
      */
-    const field = facetField(kind, scope);
+    const field = facetField(kind);
     const [search, setSearch] = useState("");
 
     const onEscape = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -154,10 +147,9 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
     const input = (
         <TagNameInput
             kind={kind}
-            scope={scope}
             value={[]}
             present={chips.map((chip) => chip.name)}
-            placeholder={scope === "public" ? `Add ${plural}…` : `Add private ${plural}…`}
+            placeholder={`Add ${plural}…`}
             onChange={(next) => next.forEach(add)}
             searchValue={search}
             onSearchChange={setSearch}
@@ -174,7 +166,6 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
                 wrap="nowrap"
                 mih="calc(var(--mantine-font-size-sm) * var(--mantine-line-height-sm))"
             >
-                {allowsPrivate(kind) && <ScopeLabel scope={scope} />}
                 {suggested && (
                     // A suggestion has to be visibly a suggestion, or phase 10 quietly
                     // becomes indistinguishable from what a person actually asserted.
@@ -218,7 +209,7 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
                 <Group gap={12} wrap="wrap" mt={4} align="flex-start">
                     {cards.map((chip) => (
                         <ItemTagChip
-                            key={chip.name}
+                            key={chip.tagId ?? chip.name}
                             chip={chip}
                             onRemove={remove}
                             removeChoice={removeChoice}
@@ -236,11 +227,13 @@ export const FacetBox: React.FC<FacetBoxProps> = ({
                 <Group gap={6} wrap="wrap" mt={4}>
                     {plain.map((chip) => (
                         <ItemTagChip
-                            key={chip.name}
+                            key={chip.tagId ?? chip.name}
                             chip={chip}
                             onRemove={remove}
                             removeChoice={removeChoice}
                             kind={kind}
+                            picture={slips ? pictureOf(chip) : null}
+                            slip={slips}
                             moment={moment}
                         />
                     ))}
@@ -259,40 +252,19 @@ interface FacetSectionProps {
     moment?: ItemMoment;
 }
 
-/**
- * One facet, under its own heading.
- *
- * Public first: the shared vocabulary is what most tagging is, and the order of two boxes is
- * the only ranking they have.
- */
-const FacetSection: React.FC<FacetSectionProps> = ({ mediaId, kind, tags, moment }) => {
-    const ofKind = tags.filter((tag) => tag.kind === kind);
-    // Only `tag` can be private (§6). A performer is a fact about the item and a source is
-    // where it came from; both are true whoever is looking.
-    const both = allowsPrivate(kind);
-
-    return (
-        <Stack gap="xs">
-            <SectionLabel>{facetLabelPlural(kind)}</SectionLabel>
-            <FacetBox
-                mediaId={mediaId}
-                kind={kind}
-                scope="public"
-                values={ofKind.filter((tag) => !tag.private)}
-                moment={moment}
-            />
-            {both && (
-                <FacetBox
-                    mediaId={mediaId}
-                    kind={kind}
-                    scope="private"
-                    values={ofKind.filter((tag) => tag.private)}
-                    moment={moment}
-                />
-            )}
-        </Stack>
-    );
-};
+/** One facet, under its own heading. */
+const FacetSection: React.FC<FacetSectionProps> = ({ mediaId, kind, tags, moment }) => (
+    // Named for the page's grid, which gives keywords more room than the rest.
+    <Stack gap="xs" data-facet={kind}>
+        <SectionLabel>{facetLabelPlural(kind)}</SectionLabel>
+        <FacetBox
+            mediaId={mediaId}
+            kind={kind}
+            values={tags.filter((tag) => tag.kind === kind)}
+            moment={moment}
+        />
+    </Stack>
+);
 
 /**
  * Every facet's section, as siblings rather than wrapped in one.

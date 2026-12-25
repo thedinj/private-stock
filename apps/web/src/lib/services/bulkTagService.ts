@@ -1,4 +1,5 @@
 import {
+    allowsPrivate,
     BULK_SELECTION_LIMIT,
     ConflictError,
     NotFoundError,
@@ -16,14 +17,13 @@ import {
     ocrTagMatchRepo,
     searchRepo,
     tagBatchRepo,
-    tagRepo,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { batchUndone, tagsChangedOn, vocabularyChanged } from "./ocrMatchHooks";
 import { roomOf } from "./room";
 import { overlayForRequest } from "./savedFilterService";
-import { writesTo } from "./tagService";
+import { tagsForNames } from "./typedTags";
 
 /**
  * Tagging a filtered set, and taking it back (§5d).
@@ -136,24 +136,13 @@ export const applyBulkTag = (input: BulkTagApplyInput, auth: AuthContext): BulkT
         throw new ValidationError("Nothing to tag");
     }
 
-    /**
-     * Same rule as tagging one item: an administrator writes the library's vocabulary, and
-     * anybody else's bulk apply is theirs alone (§6). A bulk operation is the one where
-     * getting this wrong is worst -- it is thousands of rows, and the undo is the only way
-     * back.
-     */
-    const scope = writesTo(input.scope, auth);
-    const coins = input.names.some(
-        (name) => !tagRepo.resolveName(roomOf(auth), input.kind, name, scope)
-    );
-
-    const tagIds = input.names.map((name) =>
-        tagRepo.ensureTag(roomOf(auth), input.kind, name, scope, auth.userId)
-    );
+    // The names mean here what they mean on one item (§6): each tag is applied for whoever it
+    // belongs to, so a new keyword over ten thousand items is still the writer's own.
+    const { tags, coined } = tagsForNames(input.kind, input.names, auth);
+    const tagIds = tags.map((tag) => tag.id);
 
     const { batchId, assigned } = tagBatchRepo.apply({
         userId: auth.userId,
-        scope,
         summary: describe(input.kind, input.names, kept.length),
         mediaIds: kept,
         tagIds,
@@ -161,10 +150,11 @@ export const applyBulkTag = (input: BulkTagApplyInput, auth: AuthContext): BulkT
     });
 
     searchRepo.requestReindex(kept);
-    tagsChangedOn(kept, input.kind, scope, tagIds);
+    // Only performers and sources are matched, and those are always the library's.
+    tagsChangedOn(kept, input.kind, null, tagIds);
 
-    if (coins) {
-        vocabularyChanged(input.kind, scope);
+    if (coined) {
+        vocabularyChanged(input.kind, allowsPrivate(input.kind) ? auth.userId : null);
     }
 
     const batch = tagBatchRepo.findById(batchId, auth.userId, roomOf(auth));

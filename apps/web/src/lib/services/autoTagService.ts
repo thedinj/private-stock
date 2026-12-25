@@ -208,7 +208,6 @@ export const decideAutoTag = (decision: AutoTagDecision, auth: AuthContext): { t
 
         const { assigned } = tagBatchRepo.applyAssignments({
             userId: auth.userId,
-            scope: null,
             summary: `${tag.name} on 1 item, checked in "Would tag"`,
             assignments: [{ mediaId: decision.mediaId, tagId: tag.id }],
             foundBy: "face",

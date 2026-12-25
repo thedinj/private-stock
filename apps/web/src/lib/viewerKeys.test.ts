@@ -20,7 +20,7 @@ import {
  * clash can be seen before somebody presses the key is here.
  */
 
-const FIELDS: ViewerField[] = ["performer", "source", "tag", "privateTag", "note"];
+const FIELDS: ViewerField[] = ["performer", "source", "tag", "note"];
 
 const MODES: StageMode[] = ["viewer", "clip", "reel", "tasting", "showcase"];
 
@@ -112,25 +112,26 @@ describe("naming a keystroke", () => {
 describe("jumping to a field", () => {
     it("finds the field a press belongs to", () => {
         expect(fieldForPress("w")).toBe("performer");
-        expect(fieldForPress("T")).toBe("privateTag");
+        expect(fieldForPress("t")).toBe("tag");
+        // One keyword box, so Shift with its key is no field of its own (§6).
+        expect(fieldForPress("T")).toBeNull();
         expect(fieldForPress("n")).toBeNull();
     });
 
     it("opens the tag boxes in the tasting, which has no note", () => {
         expect(fieldForPress("w", "tasting")).toBe("performer");
-        expect(fieldForPress("T", "tasting")).toBe("privateTag");
+        expect(fieldForPress("t", "tasting")).toBe("tag");
         expect(fieldForPress("r", "tasting")).toBeNull();
         expect(stageAction("tasting", "e")).toBe("anyTag");
         expect(fieldForPress("w", "showcase")).toBeNull();
     });
 
     it("knows each facet box's field", () => {
-        expect(facetField("performer", "public")).toBe("performer");
-        expect(facetField("source", "public")).toBe("source");
-        expect(facetField("tag", "public")).toBe("tag");
-        expect(facetField("tag", "private")).toBe("privateTag");
-        expect(facetField("studio", "public")).toBeNull();
-        expect(fieldKey("privateTag")).toEqual(["Shift", "T"]);
+        expect(facetField("performer")).toBe("performer");
+        expect(facetField("source")).toBe("source");
+        expect(facetField("tag")).toBe("tag");
+        expect(facetField("studio")).toBeNull();
+        expect(fieldKey("tag")).toEqual(["t"]);
         expect(fieldKey("note")).toEqual(["r"]);
     });
 
@@ -140,7 +141,7 @@ describe("jumping to a field", () => {
 
         expect(fieldTitle("performer", gameRoom)).toBe("Players");
         expect(fieldTitle("source", gameRoom)).toBe("Games");
-        expect(fieldTitle("privateTag", gameRoom)).toBe("Private keywords");
+        expect(fieldTitle("tag", gameRoom)).toBe("Keywords");
         expect(fieldTitle("note", gameRoom)).toBe("Note");
     });
 });

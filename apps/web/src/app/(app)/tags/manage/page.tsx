@@ -8,7 +8,6 @@ import { allowsPrivate, isKnownFacet, tagKinds } from "@private-stock/core";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useFacetKinds, useTagBatches, useUndoBatch } from "@/lib/api/tags";
 import { facetLabelPlural } from "@/lib/facetLabels";
-import { ScopeLabel } from "@/components/tags/ScopeLabel";
 import { VocabularyTable } from "@/components/tags/VocabularyTable";
 import { WebSearchesCard } from "@/components/tags/WebSearchesCard";
 import { PagePlate } from "@/components/shell/PagePlate";
@@ -27,10 +26,10 @@ import { PagePlate } from "@/components/shell/PagePlate";
  * does not belong in that block.
  *
  * **A card per facet, laid out as the item editor lays them out (§14b).** Performers, Sources
- * and Keywords, in `tagKinds` order, then any facet a scraper invented. Keywords holds two tables,
- * Shared then Private, because it is the only facet that can be private (§6); Performers and
- * Sources hold one and are never called shared. It was two cards, one per system, and the first
- * put every performer under a heading reading "Shared".
+ * and Keywords, in `tagKinds` order, then any facet a scraper invented. Keywords is one
+ * table like the others, yours and the library's, with the library's marked (§6 "One keyword
+ * box"). It was two cards, one per system, and the first put every performer under a heading
+ * reading "Shared"; then two tables on the Keywords card.
  *
  * The known facets are drawn empty too, as the editor draws them, so the page does not
  * rearrange itself the first time somebody tags a source.
@@ -60,11 +59,14 @@ const ManageTagsPage: React.FC = () => {
     ];
 
     const curator = hasScope("admin");
-    const readOnlyNote = !curator && (
-        <Text size="xs" c="dimmed">
-            read-only — an administrator curates these
-        </Text>
-    );
+    const readOnlyNote = (kind: string) =>
+        !curator && (
+            <Text size="xs" c="dimmed">
+                {allowsPrivate(kind)
+                    ? "an administrator curates the shared ones"
+                    : "read-only — an administrator curates these"}
+            </Text>
+        );
 
     return (
         <Stack gap="lg">
@@ -98,38 +100,10 @@ const ManageTagsPage: React.FC = () => {
                         <Stack gap="md">
                             <Group gap={6} align="baseline">
                                 <Title order={4}>{facetLabelPlural(kind)}</Title>
-                                {/* On the card for a facet that is only ever the library's; on
-                                    Keywords it belongs to the Shared half alone, since your
-                                    private ones are always yours to tidy. */}
-                                {!allowsPrivate(kind) && readOnlyNote}
+                                {readOnlyNote(kind)}
                             </Group>
 
-                            {allowsPrivate(kind) ? (
-                                (["public", "private"] as const).map((scope) => (
-                                    <Stack key={scope} gap="xs">
-                                        <Group gap={6} align="baseline">
-                                            <ScopeLabel scope={scope} />
-                                            {scope === "public" && readOnlyNote}
-                                        </Group>
-                                        <VocabularyTable
-                                            kind={kind}
-                                            scope={scope}
-                                            // Always the curator of your own, administrator or
-                                            // not: a private tag has exactly one person who
-                                            // could be asked about it (§6).
-                                            curator={scope === "private" || curator}
-                                            onDone={setDone}
-                                        />
-                                    </Stack>
-                                ))
-                            ) : (
-                                <VocabularyTable
-                                    kind={kind}
-                                    scope="public"
-                                    curator={curator}
-                                    onDone={setDone}
-                                />
-                            )}
+                            <VocabularyTable kind={kind} onDone={setDone} />
                         </Stack>
                     </Card>
                 ))}

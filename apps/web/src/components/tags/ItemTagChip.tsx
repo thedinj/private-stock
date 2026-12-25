@@ -16,6 +16,7 @@ import {
     StillGlyph,
 } from "@/components/media/Glyph";
 
+import { SharedMark } from "./SharedMark";
 import { TagKindGlyph } from "./TagKindGlyph";
 import { PeekAction, TagPeek } from "./TagPeek";
 import { TagPictureArt } from "./TagPictureArt";
@@ -50,6 +51,10 @@ import classes from "./ItemTagChip.module.scss";
  * has no tag id yet and so goes nowhere -- a link to a tag that may yet fail to be created would
  * be a link to a 404.
  *
+ * **A keyword on the item page is a slip** (`slip`, §14b): its picture small, its name beside it,
+ * at the height of a line. An item has one or two sources and any number of keywords, and a tile
+ * each put one on every row of its column.
+ *
  * **A performer's × asks how** (§5f "People in this item"): "Remove tag" only takes it off, and
  * the faces may suggest them again; "Not them" also says they are not in it, so nothing puts them
  * back.
@@ -78,7 +83,7 @@ export interface TileFace {
 interface ItemTagChipProps {
     chip: Chip;
     /** `notThem` is the choice `removeChoice` offers; absent, the server's default. */
-    onRemove: (name: string, notThem?: boolean) => void;
+    onRemove: (chip: Chip, notThem?: boolean) => void;
     /** Ask "Remove tag" or "Not them" rather than taking it off at once: a performer's. */
     removeChoice?: boolean;
     /** Their face in the item; a chip with one is drawn as a tile. */
@@ -89,8 +94,10 @@ interface ItemTagChipProps {
      * pass that draws one is minutes behind a new performer -- the facet's glyph holds its place.
      */
     card?: boolean;
+    /** One line high, its picture small beside its name: a keyword on the item page. */
+    slip?: boolean;
     /** The tag's facet, which decides the picture's shape. */
-    kind?: string;
+    kind: string;
     picture?: ShownTagPicture | null;
     moment?: ItemMoment;
 }
@@ -104,6 +111,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
     removeChoice,
     face,
     card,
+    slip,
     kind,
     picture,
     moment,
@@ -148,7 +156,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                         Search the web…
                     </Menu.Item>
                 )}
-                {moment && kind && (
+                {moment && (
                     <Menu.Item
                         leftSection={<StillGlyph size={16} />}
                         onClick={() => setFraming(moment.atMs())}
@@ -176,7 +184,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                     <Menu.Label>{name}</Menu.Label>
                     <Menu.Item
                         leftSection={<CloseGlyph size={16} />}
-                        onClick={() => onRemove(name, false)}
+                        onClick={() => onRemove(chip, false)}
                     >
                         Remove tag
                         <Text size="xs" c="dimmed">
@@ -185,7 +193,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                     </Menu.Item>
                     <Menu.Item
                         leftSection={<NobodyGlyph size={16} />}
-                        onClick={() => onRemove(name, true)}
+                        onClick={() => onRemove(chip, true)}
                     >
                         Not them
                         <Text size="xs" c="dimmed">
@@ -198,7 +206,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
             <UnstyledButton
                 className={className}
                 aria-label={`Remove ${name}`}
-                onClick={() => onRemove(name)}
+                onClick={() => onRemove(chip)}
             >
                 <CloseGlyph size={glyph} />
             </UnstyledButton>
@@ -210,29 +218,27 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
             {face?.seek && (
                 <PeekAction label="Go to their face" hint={face.at} onClick={face.seek} />
             )}
-            {moment && kind && (
-                <PeekAction label={frameLabel} onClick={() => setFraming(moment.atMs())} />
-            )}
+            {moment && <PeekAction label={frameLabel} onClick={() => setFraming(moment.atMs())} />}
             {removeChoice ? (
                 <>
                     <PeekAction
                         label="Remove tag"
                         detail={REMOVE_HINT}
-                        onClick={() => onRemove(name, false)}
+                        onClick={() => onRemove(chip, false)}
                     />
                     <PeekAction
                         label="Not them"
                         detail={NOT_THEM_HINT}
-                        onClick={() => onRemove(name, true)}
+                        onClick={() => onRemove(chip, true)}
                     />
                 </>
             ) : (
-                <PeekAction label="Remove tag" onClick={() => onRemove(name)} />
+                <PeekAction label="Remove tag" onClick={() => onRemove(chip)} />
             )}
         </>
     );
 
-    const framer = moment && kind && tagId && framing !== undefined && (
+    const framer = moment && tagId && framing !== undefined && (
         <TagPictureDialog
             opened
             onClose={() => setFraming(undefined)}
@@ -251,6 +257,44 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
         </>
     );
 
+    if (slip) {
+        const body = (
+            <>
+                {/* No glyph where there is no picture: a frame around nothing, on every one. */}
+                {picture && (
+                    <span className={classes.slipPicture}>
+                        <TagPictureArt picture={picture} size="small" />
+                    </span>
+                )}
+                <span className={classes.label}>{name}</span>
+                <SharedMark kind={kind} isPrivate={chip.private} />
+            </>
+        );
+
+        return (
+            <span className={classes.slip} data-pending={pending || undefined} data-source={source}>
+                {tagId ? (
+                    <TagPeek tagId={tagId} actions={actions} position="bottom-start">
+                        <Link
+                            href={`/tags/${encodeURIComponent(tagId)}`}
+                            prefetch={false}
+                            className={classes.slipName}
+                            title={name}
+                        >
+                            {body}
+                        </Link>
+                    </TagPeek>
+                ) : (
+                    <span className={classes.slipName} title={name}>
+                        {body}
+                    </span>
+                )}
+                {removeControl(classes.end, 10)}
+                {dialog}
+            </span>
+        );
+    }
+
     if (picture || face || card) {
         // The picture drawn at 148-176 CSS pixels: the 600-pixel rendering, since the 240 is a
         // blur at that size on any screen denser than 1x.
@@ -260,7 +304,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                     <TagPictureArt picture={picture} size="large" />
                 ) : (
                     <span className={classes.placeholder}>
-                        <TagKindGlyph kind={kind ?? "tag"} />
+                        <TagKindGlyph kind={kind} />
                     </span>
                 )}
                 <span className={classes.scrim}>
@@ -307,6 +351,7 @@ export const ItemTagChip: React.FC<ItemTagChipProps> = ({
                 menu(
                     <UnstyledButton className={classes.name} title={name}>
                         <span className={classes.label}>{name}</span>
+                        <SharedMark kind={kind} isPrivate={chip.private} />
                     </UnstyledButton>
                 )
             ) : (

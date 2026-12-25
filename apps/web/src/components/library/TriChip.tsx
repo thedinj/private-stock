@@ -37,6 +37,8 @@ interface TriChipProps {
     note?: string;
     state: ChipState;
     onCycle: () => void;
+    /** Drawn after the name, and said with it: the mark on a shared keyword (§6). */
+    mark?: { said: string; display: React.ReactNode };
     /** What it shows, when the name would not say it -- the ♥ and None chips. */
     display?: React.ReactNode;
     /** The "with" colour: brass for a tag, oxblood for the heart, as everywhere else. */
@@ -73,6 +75,7 @@ export const TriChip: React.FC<TriChipProps> = ({
     note,
     state,
     onCycle,
+    mark,
     display,
     accent = "brass",
     or = false,
@@ -130,8 +133,8 @@ export const TriChip: React.FC<TriChipProps> = ({
             // Mantine's tick is right for "with"; "without" puts a minus where the tick goes, and an
             // alternative under "any of" says "or".
             icon={marker}
-            aria-label={`${name}: ${or && state === "with" ? "or" : STATE_WORDS[state]}, ${next}`}
-            title={`${name} — ${next}`}
+            aria-label={`${name}${mark ? `, ${mark.said}` : ""}: ${or && state === "with" ? "or" : STATE_WORDS[state]}, ${next}`}
+            title={`${name}${mark ? ` (${mark.said})` : ""} — ${next}`}
             /* Dimmed rather than hidden when it would match nothing here: the numbers are the
            filter, and a tag that vanished whenever another choice excluded it would make the
            list reshuffle under the pointer. Never dimmed once it is doing something. */
@@ -142,6 +145,7 @@ export const TriChip: React.FC<TriChipProps> = ({
             }}
         >
             {display ?? name}
+            {mark && <> {mark.display}</>}
             {figures.length > 0 && ` (${figures.join(" · ")})`}
         </Chip>
     );

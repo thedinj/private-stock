@@ -1,6 +1,6 @@
 "use client";
 
-import { Center, Loader, Stack, Text, Title } from "@mantine/core";
+import { Center, Loader, Stack, Text } from "@mantine/core";
 
 import type { TagMapQuery } from "@private-stock/core";
 
@@ -12,8 +12,8 @@ import type { TagBrowseView } from "@/lib/tagBrowseView";
 import { TagMap } from "./TagMap";
 
 /**
- * One system's tags of one facet as a map (§6 "Tags: five views"), the map view's counterpart of
- * `TagBrowseList`: the same heading and count, and the same words for an empty answer.
+ * One facet's tags as a map (§6 "Tags: five views"), the map view's counterpart of
+ * `TagBrowseList`: the same count, and the same words for an empty answer.
  */
 
 interface TagMapSectionProps {
@@ -21,8 +21,7 @@ interface TagMapSectionProps {
     seed: number;
     onChange: (patch: Partial<TagBrowseView>) => void;
     filtered: boolean;
-    heading?: string;
-    empty: string | null;
+    empty: string;
 }
 
 export const TagMapSection: React.FC<TagMapSectionProps> = ({
@@ -30,7 +29,6 @@ export const TagMapSection: React.FC<TagMapSectionProps> = ({
     seed,
     onChange,
     filtered,
-    heading,
     empty,
 }) => {
     const query = useTagMap(filters);
@@ -41,19 +39,10 @@ export const TagMapSection: React.FC<TagMapSectionProps> = ({
 
     const data = query.data;
 
-    if (!query.isLoading && data?.unfiltered === 0 && empty === null) {
-        return null;
-    }
-
     const settled = settling(query.isPlaceholderData);
 
     return (
         <Stack gap={0}>
-            {heading && (
-                <Title order={3} mb={4} data-beside-filters>
-                    {heading}
-                </Title>
-            )}
             {data && data.unfiltered > 0 && (
                 <Text size="sm" c="dimmed" mb="xs" data-beside-filters>
                     {data.total === data.unfiltered

@@ -4,12 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Combobox, Group, ScrollArea, Stack, Text, TextInput, useCombobox } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 
-import { normalizeName, type ShownTagPicture, type Tag, type TagScope } from "@private-stock/core";
+import { normalizeName, tagKinds, type ShownTagPicture, type Tag } from "@private-stock/core";
 
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { answersTo, oneOfEachName } from "@/lib/typedNames";
 
 import { AlreadyAdded } from "./AlreadyAdded";
+import { SharedMark } from "./SharedMark";
 import { TagKindGlyph } from "./TagKindGlyph";
 import { TagPictureArt } from "./TagPictureArt";
 import classes from "./TagNameInput.module.scss";
@@ -18,7 +20,7 @@ import classes from "./TagNameInput.module.scss";
  * One box for a tag of any kind (§14 "Hotkeys", `e`).
  *
  * For a name somebody knows but whose kind they would have to stop and think about: is it a
- * performer or a source, a keyword or a private one. What is typed is searched in every facet's
+ * performer, a source or a keyword. What is typed is searched in every facet's
  * box at once, each answered by the server's rule exactly as that box would answer it
  * (`TagNameInput`), and the matches come back under the facet they are in.
  *
@@ -39,10 +41,9 @@ import classes from "./TagNameInput.module.scss";
  * there is nothing better, not a second list under every answer.
  */
 
-/** A tag of one kind, in one of the two systems. */
+/** A tag of one kind, by name: which keyword that is, yours or the library's, is the server's (§6). */
 export interface AnyTagChoice {
     kind: string;
-    scope: TagScope;
     name: string;
 }
 
@@ -54,30 +55,12 @@ interface AnyTagInputProps {
     onEmptyEnter: () => void;
 }
 
-/** Each box, in the item page's order. */
-const BOXES: readonly { kind: string; scope: TagScope }[] = [
-    { kind: "performer", scope: "public" },
-    { kind: "source", scope: "public" },
-    { kind: "tag", scope: "public" },
-    { kind: "tag", scope: "private" },
-];
-
-/** A box's heading, in the room's words. */
-const boxTitle = (kind: string, scope: TagScope): string =>
-    scope === "private"
-        ? `Private ${facetLabelPlural(kind).toLowerCase()}`
-        : facetLabelPlural(kind);
-
 /** A name in a box, normalised: two spellings of one tag are one key. */
-export const choiceKey = (kind: string, scope: TagScope, name: string): string =>
-    `${kind}\u0000${scope}\u0000${normalizeName(name)}`;
+export const choiceKey = (kind: string, name: string): string =>
+    `${kind}\u0000${normalizeName(name)}`;
 
 const encode = (choice: AnyTagChoice): string => JSON.stringify(choice);
 const decode = (value: string): AnyTagChoice => JSON.parse(value) as AnyTagChoice;
-
-/** Whether a tag answers to a name: by its own, or by an alias. */
-const answersTo = (tag: Tag, typed: string): boolean =>
-    [tag.name, ...(tag.aliases ?? [])].some((name) => normalizeName(name) === typed);
 
 export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onEmptyEnter }) => {
     const combobox = useCombobox();
@@ -98,11 +81,10 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
             .filter((group) => group.tags.length > 0 && (!group.near || !real))
             .map((group) => ({
                 title: group.near
-                    ? `${boxTitle(group.kind, group.scope)}, spelled like it`
-                    : boxTitle(group.kind, group.scope),
+                    ? `${facetLabelPlural(group.kind)}, spelled like it`
+                    : facetLabelPlural(group.kind),
                 kind: group.kind,
-                scope: group.scope,
-                tags: group.tags,
+                tags: oneOfEachName(group.tags),
             }));
     }, [data, typed]);
 
@@ -116,7 +98,7 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
             (group) => !group.near && group.tags.some((tag) => answersTo(tag, norm))
         );
 
-        return known ? [] : BOXES;
+        return known ? [] : tagKinds;
     }, [data, debounced]);
 
     const signature = `${debounced}|${groups.map((group) => group.tags.length).join(",")}|${coined.length}`;
@@ -191,20 +173,15 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                         {groups.map((group) => {
                             const withPictures =
                                 group.kind === "performer" || group.tags.some((tag) => tag.picture);
-                            const isOn = (tag: Tag) =>
-                                present.has(choiceKey(group.kind, group.scope, tag.name));
+                            const isOn = (tag: Tag) => present.has(choiceKey(group.kind, tag.name));
 
                             return (
-                                <Combobox.Group
-                                    key={`${group.kind}:${group.scope}`}
-                                    label={group.title}
-                                >
+                                <Combobox.Group key={group.kind} label={group.title}>
                                     {group.tags.map((tag) => (
                                         <Combobox.Option
                                             key={tag.id}
                                             value={encode({
                                                 kind: group.kind,
-                                                scope: group.scope,
                                                 name: tag.name,
                                             })}
                                         >
@@ -224,6 +201,10 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                                                         </Text>
                                                     )}
                                                 </Stack>
+                                                <SharedMark
+                                                    kind={group.kind}
+                                                    isPrivate={tag.private}
+                                                />
                                                 {isOn(tag) ? (
                                                     <AlreadyAdded />
                                                 ) : (
@@ -244,16 +225,15 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
 
                         {coined.length > 0 && (
                             <Combobox.Group label="New">
-                                {coined.map(({ kind, scope }) => (
+                                {coined.map((kind) => (
                                     <Combobox.Option
-                                        key={`${kind}:${scope}`}
-                                        value={encode({ kind, scope, name: debounced })}
+                                        key={kind}
+                                        value={encode({ kind, name: debounced })}
                                     >
                                         <Group gap="sm" wrap="nowrap" miw={0}>
                                             <TagKindGlyph kind={kind} />
                                             <Text size="sm" truncate miw={0} style={{ flex: 1 }}>
-                                                Add “{debounced}” as{" "}
-                                                {scope === "private" ? "a private " : "a "}
+                                                Add “{debounced}” as a{" "}
                                                 {facetLabel(kind).toLowerCase()}
                                             </Text>
                                         </Group>

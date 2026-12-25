@@ -24,7 +24,6 @@ import { useMediaQuery } from "@mantine/hooks";
 import {
     FILTER_GROUP_LIMIT,
     FILTER_RULE_LIMIT,
-    allowsPrivate,
     bandFor,
     canHonor,
     type DescribedKind,
@@ -56,6 +55,7 @@ import { useTagNames } from "@/lib/api/facets";
 import { useLibraries } from "@/lib/api/libraries";
 import { useKeywordsInUse } from "@/lib/api/tagKeywords";
 import { useTagSuggestions } from "@/lib/api/tags";
+import { isSharedKeyword } from "@/components/tags/SharedMark";
 import { facetLabelPlural } from "@/lib/facetLabels";
 import {
     MEASURE_LABELS,
@@ -657,8 +657,8 @@ const HONORED = "__honored";
  * A facet row: "is" some tags -- your favourites among the choices -- or "has none".
  *
  * Several tags in one row rather than a row each: "Performer is chris, brian" is one thought,
- * and the group's any/all/none already says how they combine. Keywords offer both systems,
- * the viewer's own marked, because a private keyword is as good to filter by as a shared one.
+ * and the group's any/all/none already says how they combine. Keywords are one
+ * list, the shared ones said to be (§6 "One keyword box").
  */
 const FacetValueInput: React.FC<{
     kind: string;
@@ -667,9 +667,8 @@ const FacetValueInput: React.FC<{
     onChange: (value: FacetValue) => void;
     onPicked: (tag: Tag) => void;
 }> = ({ kind, value, names, onChange, onPicked }) => {
-    const shared = useTagSuggestions(kind, "public", true);
-    const mine = useTagSuggestions(kind, "private", allowsPrivate(kind));
-    const tags = [...(mine.data?.tags ?? []), ...(shared.data?.tags ?? [])];
+    const { data } = useTagSuggestions(kind, true);
+    const tags = data?.tags ?? [];
     const plural = facetLabelPlural(kind).toLowerCase();
 
     const options = [
@@ -679,7 +678,7 @@ const FacetValueInput: React.FC<{
             : []),
         ...tags.map((tag) => ({
             value: tag.id,
-            label: tag.private ? `${tag.name} (private)` : tag.name,
+            label: isSharedKeyword(kind, tag.private) ? `${tag.name} (shared)` : tag.name,
         })),
         // Selections the suggestion list did not include still need a label to be drawn with.
         ...value.tagIds
@@ -778,7 +777,7 @@ const DescribedValue: React.FC<{
                 data={[
                     ...keywords.map((keyword) => ({
                         value: keyword.tagId,
-                        label: keyword.private ? `${keyword.name} (private)` : keyword.name,
+                        label: keyword.private ? keyword.name : `${keyword.name} (shared)`,
                     })),
                     ...ids
                         .filter((id) => !keywords.some((keyword) => keyword.tagId === id))

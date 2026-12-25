@@ -16,6 +16,7 @@ import {
     StillGlyph,
     TrashGlyph,
 } from "@/components/media/Glyph";
+import { useAuth } from "@/lib/api/AuthProvider";
 import touch from "@/components/touchTargets.module.scss";
 
 import { TagKeywordDialog } from "./TagKeywordEditor";
@@ -41,9 +42,6 @@ import {
 
 interface TagRowActionsProps {
     tag: Tag;
-    scope: TagScope;
-    /** Whether this viewer may change the vocabulary this tag is in. */
-    curator: boolean;
     onDone: (message: string) => void;
     /**
      * Buttons in a table row, or one ⋯ menu where the row is a picture rather than a line of
@@ -60,12 +58,14 @@ interface TagRowActionsProps {
 
 export const TagRowActions: React.FC<TagRowActionsProps> = ({
     tag,
-    scope,
-    curator,
     onDone,
     variant = "buttons",
     keepPicture,
 }) => {
+    const { hasScope } = useAuth();
+    const scope: TagScope = tag.private ? "private" : "public";
+    /** Your own tag is yours to change; the library's, an administrator's (§6). */
+    const curator = tag.private || hasScope("admin");
     const [dialog, setDialog] = useState<
         "name" | "rename" | "merge" | "delete" | "publish" | "keywords" | null
     >(null);

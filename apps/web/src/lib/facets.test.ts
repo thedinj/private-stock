@@ -8,6 +8,7 @@ const count = (tagId: string, kind: string, name: string, n: number): FacetValue
     kind,
     name,
     colorKey: null,
+    private: null,
     uses: n,
 });
 
@@ -21,7 +22,6 @@ const build = (
         order?: string[];
         /** The per-facet cap. Effectively off unless a test is about the cap. */
         limitFor?: (kind: string) => number;
-        scope?: "public" | "private";
     } = {}
 ) => {
     return buildFacets({
@@ -32,9 +32,6 @@ const build = (
         preferred: options.preferred ?? [],
         order: options.order ?? ["tag", "performer", "source"],
         limitFor: options.limitFor ?? (() => Number.MAX_SAFE_INTEGER),
-        // Public unless a test says otherwise: `buildFacets` carries the scope through rather
-        // than deciding anything with it, so it is a passenger in every case here (§6).
-        scope: options.scope ?? "public",
     });
 };
 

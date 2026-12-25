@@ -108,6 +108,54 @@ const resolve = (domain: string, kind: string, name: string, ownerId: string | n
     return tag ? { tag, via: "alias" as const } : undefined;
 };
 
+/** The repo's `resolveForViewer`: one person's own tag of a name, else the library's. */
+const resolveForViewer = (domain: string, kind: string, name: string, userId: string) =>
+    (kind === "tag" ? resolve(domain, kind, name, userId) : undefined) ??
+    resolve(domain, kind, name, null);
+
+type Vocabulary = string | null | { viewer: string };
+
+/** Whether a tag is in what the repo was asked to read: one system, or all one person sees. */
+const within = (row: TagFixture, vocabulary: Vocabulary): boolean =>
+    vocabulary !== null && typeof vocabulary === "object"
+        ? row.ownerId === null || row.ownerId === vocabulary.viewer
+        : row.ownerId === vocabulary;
+
+/** Coins a tag in one system: what `ensureTag` does, for the mock and for a test's fixture. */
+const ensure = (
+    domain: string,
+    kind: string,
+    name: string,
+    ownerId: string | null = null,
+    createdById: string | null = null,
+    colorKey: string | null = null
+): string => {
+    const existing = tags.find(
+        (row) =>
+            row.domain === domain &&
+            row.kind === kind &&
+            row.nameNorm === norm(name) &&
+            row.ownerId === ownerId
+    );
+
+    if (existing) return existing.id;
+
+    const row: TagFixture = {
+        id: `t${tags.length + 1}`,
+        kind,
+        name: name.trim(),
+        nameNorm: norm(name),
+        colorKey,
+        description: null,
+        ownerId,
+        createdById,
+        domain,
+    };
+    tags.push(row);
+
+    return row.id;
+};
+
 const takenMessage = (clash: { tag: TagFixture; via: "name" | "alias" }, typed: string) =>
     clash.via === "alias"
         ? `"${typed}" is already an alias of ${clash.tag.name}`
@@ -167,38 +215,16 @@ vi.mock("@private-stock/db", async () => {
             findById: (id: string) => tags.find((row) => row.id === id),
             listForSelection: (mediaIds: string[], _userId: string, limit: number) =>
                 mediaIds.length === 0 ? [] : selectionRows.slice(0, limit),
-            ensureTag: (
-                domain: string,
-                kind: string,
-                name: string,
-                ownerId: string | null = null,
-                createdById: string | null = null,
-                colorKey: string | null = null
-            ) => {
-                const existing = tags.find(
-                    (row) =>
-                        row.domain === domain &&
-                        row.kind === kind &&
-                        row.nameNorm === norm(name) &&
-                        row.ownerId === ownerId
-                );
+            ensureTag: ensure,
+            resolveForViewer,
+            ensureForViewer: (domain: string, kind: string, name: string, userId: string) => {
+                const known = resolveForViewer(domain, kind, name, userId);
 
-                if (existing) return existing.id;
+                if (known) return { id: known.tag.id, ownerId: known.tag.ownerId };
 
-                const row: TagFixture = {
-                    id: `t${tags.length + 1}`,
-                    kind,
-                    name: name.trim(),
-                    nameNorm: norm(name),
-                    colorKey,
-                    description: null,
-                    ownerId,
-                    createdById,
-                    domain,
-                };
-                tags.push(row);
+                const ownerId = kind === "tag" ? userId : null;
 
-                return row.id;
+                return { id: ensure(domain, kind, name, ownerId, userId), ownerId };
             },
             updateTag: (
                 id: string,
@@ -274,11 +300,11 @@ vi.mock("@private-stock/db", async () => {
                 ];
             },
             dropClashingAliases: () => 0,
-            // One vocabulary at a time, matching the repo: the two boxes suggest separately.
-            listByKind: (domain: string, kind: string, owner: string | null) =>
+            listByKind: (domain: string, kind: string, vocabulary: Vocabulary) =>
                 tags
                     .filter(
-                        (row) => row.domain === domain && row.kind === kind && row.ownerId === owner
+                        (row) =>
+                            row.domain === domain && row.kind === kind && within(row, vocabulary)
                     )
                     .map((row) => ({ ...row, mediaCount: 0 })),
             listKinds: (domain: string, userId: string) =>
@@ -376,10 +402,10 @@ vi.mock("@private-stock/db", async () => {
              * database, where an in-memory stub would only restate the fixture back at itself.
              */
             listFacetValues: () => [],
-            /** Every tag of the owner's vocabulary with an assignment, as the browse query would. */
-            browseTags: (domain: string, owner: string | null) => {
+            /** Every tag of the vocabulary with an assignment, as the browse query would. */
+            browseTags: (domain: string, vocabulary: Vocabulary) => {
                 const rows = tags
-                    .filter((row) => row.domain === domain && row.ownerId === owner)
+                    .filter((row) => row.domain === domain && within(row, vocabulary))
                     .filter((row) => assignments.some((a) => a.tagId === row.id))
                     .map((row) => ({
                         ...row,
@@ -434,11 +460,11 @@ vi.mock("@private-stock/db", async () => {
                 new Map(companionIds.map((id) => [id, sharedSamples.get(id) ?? []])),
             listVocabulary: (
                 domain: string,
-                owner: string | null,
+                vocabulary: Vocabulary,
                 options: { limit: number; offset: number }
             ) => {
                 const rows = tags
-                    .filter((row) => row.domain === domain && row.ownerId === owner)
+                    .filter((row) => row.domain === domain && within(row, vocabulary))
                     .map((row) => ({ ...row, mediaCount: 0, createdBy: null }));
 
                 return {
@@ -553,6 +579,33 @@ const BEN = {
 /** Anna again, in the Parlour (§21). */
 const ANNA_HOME = { ...ANNA, domain: "family" } as unknown as AuthContext;
 
+interface Seed {
+    kind: string;
+    name: string;
+    scope: "public" | "private";
+}
+
+/** A tag already in one system or the other, however it came to be there. */
+const coin = ({ kind, name, scope }: Seed, auth: AuthContext): { id: string } => ({
+    id: ensure(
+        auth.domain as string,
+        kind,
+        name,
+        scope === "private" ? auth.userId : null,
+        auth.userId
+    ),
+});
+
+/** The same, and put on an item by the person it is resolved for. */
+const put = (
+    mediaId: string,
+    { names, ...seed }: Omit<Seed, "name"> & { names: string[] },
+    auth: AuthContext
+): void => {
+    for (const name of names) coin({ ...seed, name }, auth);
+    applyTags(mediaId, { kind: seed.kind, names, mode: "add" }, auth);
+};
+
 /** What the library sees: assignments with no owner. */
 const libraryTags = (mediaId: string) =>
     assignments
@@ -587,11 +640,11 @@ describe("the OCR rules after a tag save", () => {
         const { ocrTagMatchRepo } = await import("@private-stock/db");
         const decline = vi.spyOn(ocrTagMatchRepo, "declineRules");
 
-        applyTags("m1", { kind: "performer", names: ["Ada"], scope: "public", mode: "add" }, ADMIN);
+        applyTags("m1", { kind: "performer", names: ["Ada"], mode: "add" }, ADMIN);
         expect(decline).toHaveBeenLastCalledWith(["m1"], [], "performer");
 
         const ada = tags.find((tag) => tag.name === "Ada")!;
-        applyTags("m1", { kind: "performer", names: [], scope: "public", mode: "replace" }, ADMIN);
+        applyTags("m1", { kind: "performer", names: [], mode: "replace" }, ADMIN);
         expect(decline).toHaveBeenLastCalledWith(["m1"], [ada.id], "performer");
 
         decline.mockRestore();
@@ -599,97 +652,92 @@ describe("the OCR rules after a tag save", () => {
 });
 
 describe("applying a tag", () => {
+    const add = (mediaId: string, names: string[], auth: AuthContext, kind = "tag") =>
+        applyTags(mediaId, { kind, names, mode: "add" }, auth);
+    const remove = (names: string[], auth: AuthContext, notThem?: boolean) =>
+        applyTags("m1", { kind: "tag", names, mode: "remove", notThem }, auth);
+    const share = (name: string) => coin({ kind: "tag", name, scope: "public" }, ADMIN).id;
+    const seen = (auth: AuthContext) =>
+        getMediaTags("m1", auth)
+            .map((tag) => tag.name)
+            .sort();
+
     /**
-     * The change these tests exist for.
-     *
-     * Scope used to follow the *role*: an administrator's tagging was the library's and
-     * everybody else's was silently private. That made a second household member unable to
-     * contribute to the shared vocabulary at all, and an administrator unable to keep a note
-     * to themselves. It is the request that decides now, and the role decides nothing (§6).
+     * The rule this group is about (§6 "One keyword box"): nobody is asked who a keyword is for.
+     * A new one is its writer's own, an administrator's too, until it is published on purpose.
      */
-    it("lets anybody write a public tag, administrator or not", () => {
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ANNA);
-
-        expect(libraryTags("m1")).toEqual(["Drama"]);
-        expect(getMediaTags("m1", BEN).map((tag) => tag.name)).toEqual(["Drama"]);
-    });
-
-    it("lets anybody keep one to themselves, administrator or not", () => {
-        applyTags("m1", { kind: "genre", names: ["To cut"], scope: "private", mode: "add" }, ADMIN);
+    it("keeps a new keyword to whoever typed it, administrator or not", () => {
+        add("m1", ["To cut"], ADMIN);
+        add("m1", ["Slow"], ANNA);
 
         expect(libraryTags("m1")).toEqual([]);
-        expect(getMediaTags("m1", ADMIN).map((tag) => tag.name)).toEqual(["To cut"]);
-        expect(getMediaTags("m1", ANNA)).toEqual([]);
+        expect(seen(ADMIN)).toEqual(["To cut"]);
+        expect(seen(ANNA)).toEqual(["Slow"]);
+        expect(seen(BEN)).toEqual([]);
     });
 
-    it("keeps one person's private tag from another", () => {
-        applyTags("m1", { kind: "genre", names: ["Slow"], scope: "private", mode: "add" }, ANNA);
+    it("uses the library's keyword when the writer has none of that name", () => {
+        share("Drama");
+        add("m1", ["drama"], ANNA);
 
-        expect(getMediaTags("m1", ANNA).map((tag) => tag.name)).toEqual(["Slow"]);
-        expect(getMediaTags("m1", BEN)).toEqual([]);
-        expect(getMediaTags("m1", ADMIN)).toEqual([]);
+        expect(tags).toHaveLength(1);
+        expect(libraryTags("m1")).toEqual(["Drama"]);
+        expect(seen(BEN)).toEqual(["Drama"]);
+        // Attribution: a shared tag's only record of where it came from.
+        expect(assignments[0].createdById).toBe("anna");
     });
 
-    /**
-     * The fallback that used to exist, and why it does not.
-     *
-     * Typing "drama" privately once resolved to the library's "Drama" and applied it
-     * privately, so one chip meant "the library's tag, used privately" in one place and "my
-     * own tag" in another — and a public tag's count was the viewer's own total rather than
-     * the library's. Separate systems, separate names.
-     */
-    it("coins a private tag even when the library has the same name", () => {
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ADMIN);
-        applyTags("m2", { kind: "genre", names: ["drama"], scope: "private", mode: "add" }, ANNA);
+    it("means the writer's own when the library has the name too", () => {
+        share("Beach");
+        coin({ kind: "tag", name: "Beach", scope: "private" }, ANNA);
+        add("m1", ["beach"], ANNA);
 
-        expect(tags.filter((tag) => tag.nameNorm === "drama")).toHaveLength(2);
-        expect(tags.map((tag) => tag.ownerId).sort()).toEqual(["anna", null]);
-        expect(libraryTags("m2")).toEqual([]);
+        expect(libraryTags("m1")).toEqual([]);
+        expect(getMediaTags("m1", ANNA).map((tag) => tag.private)).toEqual([true]);
+    });
+
+    it("coins a performer for everybody, since only a keyword can be private", () => {
+        add("m1", ["Jane"], ANNA, "performer");
+
+        expect(tags[0].ownerId).toBeNull();
+        expect(seen(BEN)).toEqual(["Jane"]);
     });
 
     it("hides a private name from everybody else's vocabulary", () => {
-        applyTags(
-            "m1",
-            { kind: "genre", names: ["Gift ideas"], scope: "private", mode: "add" },
-            ANNA
-        );
+        add("m1", ["Gift ideas"], ANNA);
+        share("Beach");
 
-        expect(listTags("genre", "private", BEN)).toEqual([]);
-        expect(listTags("genre", "private", ANNA).map((tag) => tag.name)).toEqual(["Gift ideas"]);
-        // And it is not in the public vocabulary either, which is what "private name" means.
-        expect(listTags("genre", "public", ANNA)).toEqual([]);
+        expect(listTags("tag", BEN).map((tag) => tag.name)).toEqual(["Beach"]);
+        expect(listTags("tag", ANNA).map((tag) => [tag.name, tag.private])).toEqual([
+            ["Gift ideas", true],
+            ["Beach", false],
+        ]);
     });
 
     it("gives two people the same private name without either taking it from the other", () => {
-        applyTags("m1", { kind: "genre", names: ["Beach"], scope: "private", mode: "add" }, ANNA);
-        applyTags("m1", { kind: "genre", names: ["Beach"], scope: "private", mode: "add" }, BEN);
+        add("m1", ["Beach"], ANNA);
+        add("m1", ["Beach"], BEN);
 
         // A single UNIQUE (kind, nameNorm) would have let whoever typed it first own the
         // name for everybody. The two partial uniques are what make this work.
         expect(tags.map((tag) => tag.ownerId).sort()).toEqual(["anna", "ben"]);
     });
 
-    it("does not let a replace in one system clear the other", () => {
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ADMIN);
-        applyTags("m1", { kind: "genre", names: ["Slow"], scope: "private", mode: "add" }, ANNA);
+    it("replaces the whole of what the writer sees, and nothing they do not", () => {
+        share("Drama");
+        share("Thriller");
+        add("m1", ["Drama", "Slow"], ANNA);
+        add("m1", ["Bens"], BEN);
 
-        applyTags(
-            "m1",
-            { kind: "genre", names: ["Thriller"], scope: "public", mode: "replace" },
-            ANNA
-        );
+        applyTags("m1", { kind: "tag", names: ["Thriller", "Mine"], mode: "replace" }, ANNA);
 
-        expect(libraryTags("m1")).toEqual(["Thriller"]);
-        expect(
-            getMediaTags("m1", ANNA)
-                .map((tag) => tag.name)
-                .sort()
-        ).toEqual(["Slow", "Thriller"]);
+        expect(seen(ANNA)).toEqual(["Mine", "Thriller"]);
+        expect(seen(BEN)).toEqual(["Bens", "Thriller"]);
     });
 
     it("says which tags on an item the viewer alone can see", () => {
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ADMIN);
-        applyTags("m1", { kind: "genre", names: ["Slow"], scope: "private", mode: "add" }, ANNA);
+        share("Drama");
+        add("m1", ["Drama", "Slow"], ANNA);
 
         expect(
             Object.fromEntries(getMediaTags("m1", ANNA).map((tag) => [tag.name, tag.private]))
@@ -697,28 +745,53 @@ describe("applying a tag", () => {
     });
 
     /**
-     * The item page's box sends one chip per request now. Removing by name is what keeps two
-     * quick edits from erasing each other, which "replace" with a stale list did.
+     * The item page's box sends one chip per request. Removing only what is named is what keeps
+     * two quick edits from erasing each other, which "replace" with a stale list did.
      */
     it("removes one name and leaves the rest of the facet alone", () => {
-        applyTags(
-            "m1",
-            { kind: "genre", names: ["Drama", "Slow"], scope: "public", mode: "add" },
-            ANNA
-        );
+        add("m1", ["Drama", "Slow"], ANNA);
+        remove(["drama"], ANNA);
 
-        applyTags("m1", { kind: "genre", names: ["drama"], scope: "public", mode: "remove" }, ANNA);
+        expect(seen(ANNA)).toEqual(["Slow"]);
+    });
 
-        expect(libraryTags("m1")).toEqual(["Slow"]);
+    it("removes the tag the chip was, when an item carries both of a name", () => {
+        const shared = share("Beach");
+        add("m1", ["Beach"], BEN);
+        add("m1", [], ANNA);
+        coin({ kind: "tag", name: "Beach", scope: "private" }, ANNA);
+        add("m1", ["Beach"], ANNA);
+
+        applyTags("m1", { kind: "tag", names: [], tagIds: [shared], mode: "remove" }, ANNA);
+
+        expect(libraryTags("m1")).toEqual([]);
+        expect(getMediaTags("m1", ANNA).map((tag) => tag.private)).toEqual([true]);
+    });
+
+    it("removes the library's by name when that is the one the item carries", () => {
+        share("Beach");
+        add("m1", ["Beach"], BEN);
+        coin({ kind: "tag", name: "Beach", scope: "private" }, ANNA);
+
+        remove(["Beach"], ANNA);
+
+        expect(libraryTags("m1")).toEqual([]);
+    });
+
+    it("does not take off somebody else's private tag by its id", () => {
+        add("m1", ["Gifts"], ANNA);
+
+        applyTags("m1", { kind: "tag", names: [], tagIds: [tags[0].id], mode: "remove" }, BEN);
+
+        expect(seen(ANNA)).toEqual(["Gifts"]);
     });
 
     it("removes a suggestion as well as a typed tag", () => {
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ANNA);
+        add("m1", ["Drama"], ANNA);
         assignments[0].source = "ai";
+        remove(["Drama"], ANNA);
 
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "remove" }, ANNA);
-
-        expect(libraryTags("m1")).toEqual([]);
+        expect(seen(ANNA)).toEqual([]);
     });
 
     /** The item page's two choices on a performer (§5f "People in this item"). */
@@ -726,68 +799,46 @@ describe("applying a tag", () => {
         const { notThem } = await import("./notThem");
 
         vi.mocked(notThem).mockClear();
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ANNA);
-        applyTags(
-            "m1",
-            { kind: "genre", names: ["Drama"], scope: "public", mode: "remove", notThem: false },
-            ANNA
-        );
+        add("m1", ["Drama"], ANNA);
+        remove(["Drama"], ANNA, false);
 
-        expect(libraryTags("m1")).toEqual([]);
+        expect(seen(ANNA)).toEqual([]);
         expect(notThem).not.toHaveBeenCalled();
 
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ANNA);
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "remove" }, ANNA);
+        add("m1", ["Drama"], ANNA);
+        remove(["Drama"], ANNA);
 
         expect(notThem).toHaveBeenCalledTimes(1);
     });
 
-    it("does not coin a name it is asked to remove, nor touch the other system", () => {
-        applyTags("m1", { kind: "genre", names: ["Slow"], scope: "private", mode: "add" }, ANNA);
-
-        applyTags("m1", { kind: "genre", names: ["Slow"], scope: "public", mode: "remove" }, ANNA);
-        applyTags("m1", { kind: "genre", names: ["Nope"], scope: "public", mode: "remove" }, ANNA);
+    it("does not coin a name it is asked to remove", () => {
+        add("m1", ["Slow"], ANNA);
+        remove(["Nope"], ANNA);
 
         expect(tags.map((tag) => tag.name)).toEqual(["Slow"]);
-        expect(getMediaTags("m1", ANNA).map((tag) => tag.name)).toEqual(["Slow"]);
-    });
-
-    /** Attribution: a public tag's only record of where it came from (§6). */
-    it("records who applied a public tag", () => {
-        applyTags("m1", { kind: "genre", names: ["Drama"], scope: "public", mode: "add" }, ANNA);
-
-        expect(assignments[0].createdById).toBe("anna");
     });
 });
 
 describe("coining a tag directly", () => {
-    it("puts an administrator's in the library and everybody else's in their own", () => {
-        expect(createTag({ kind: "genre", name: "Noir", scope: "public" }, ADMIN).private).toBe(
-            false
-        );
-        expect(createTag({ kind: "genre", name: "To watch", scope: "private" }, ANNA).private).toBe(
-            true
-        );
+    it("makes a keyword its writer's own, and anything else the library's", () => {
+        expect(createTag({ kind: "tag", name: "To watch" }, ADMIN).private).toBe(true);
+        expect(createTag({ kind: "performer", name: "Jane" }, ANNA).private).toBe(false);
     });
 
-    it("checks for a clash only in the vocabulary being written to", () => {
-        createTag({ kind: "genre", name: "Beach", scope: "private" }, ANNA);
+    it("refuses a name the writer already sees, and only those", () => {
+        coin({ kind: "tag", name: "Beach", scope: "private" }, ANNA);
+        coin({ kind: "tag", name: "Noir", scope: "public" }, ADMIN);
 
-        // Anna's private "Beach" must not stop the administrator coining the library's --
-        // she would otherwise be able to reserve any name she liked against everyone.
-        expect(() =>
-            createTag({ kind: "genre", name: "Beach", scope: "public" }, ADMIN)
-        ).not.toThrow();
-        // And a second one of her own is still a genuine duplicate.
-        expect(() => createTag({ kind: "genre", name: "Beach", scope: "private" }, ANNA)).toThrow(
-            ConflictError
-        );
+        // Anna's private "Beach" must not stop anybody else coining theirs, nor tell them of it.
+        expect(() => createTag({ kind: "tag", name: "Beach" }, BEN)).not.toThrow();
+        expect(() => createTag({ kind: "tag", name: "beach" }, ANNA)).toThrow(ConflictError);
+        expect(() => createTag({ kind: "tag", name: "Noir" }, ANNA)).toThrow(ConflictError);
     });
 });
 
 describe("curating the vocabulary", () => {
-    const library = () => createTag({ kind: "genre", name: "Drama", scope: "public" }, ADMIN).id;
-    const annas = () => createTag({ kind: "genre", name: "Mine", scope: "private" }, ANNA).id;
+    const library = () => coin({ kind: "genre", name: "Drama", scope: "public" }, ADMIN).id;
+    const annas = () => coin({ kind: "genre", name: "Mine", scope: "private" }, ANNA).id;
 
     it("lets only an administrator rename or delete a library tag", () => {
         const id = library();
@@ -829,8 +880,8 @@ describe("curating the vocabulary", () => {
     });
 
     it("merges within one vocabulary", () => {
-        const a = createTag({ kind: "genre", name: "Sci-fi", scope: "private" }, ANNA).id;
-        const b = createTag({ kind: "genre", name: "Science fiction", scope: "private" }, ANNA).id;
+        const a = coin({ kind: "genre", name: "Sci-fi", scope: "private" }, ANNA).id;
+        const b = coin({ kind: "genre", name: "Science fiction", scope: "private" }, ANNA).id;
 
         mergeTags(a, b, ANNA);
 
@@ -840,7 +891,7 @@ describe("curating the vocabulary", () => {
 
 describe("mystery performers", () => {
     const mystery = (): string => {
-        const id = createTag({ kind: "performer", name: "Rose", scope: "public" }, ADMIN).id;
+        const id = coin({ kind: "performer", name: "Rose", scope: "public" }, ADMIN).id;
 
         expect(updateTag(id, { unnamed: true }, ADMIN).unnamed).toBe(true);
 
@@ -870,8 +921,8 @@ describe("mystery performers", () => {
     });
 
     it("are library performers and nothing else", () => {
-        const source = createTag({ kind: "source", name: "Site", scope: "public" }, ADMIN).id;
-        const mine = createTag({ kind: "tag", name: "Mine", scope: "private" }, ANNA).id;
+        const source = coin({ kind: "source", name: "Site", scope: "public" }, ADMIN).id;
+        const mine = coin({ kind: "tag", name: "Mine", scope: "private" }, ANNA).id;
 
         expect(() => updateTag(source, { unnamed: true }, ADMIN)).toThrow("library performer");
         expect(() => updateTag(mine, { unnamed: true }, ANNA)).toThrow("library performer");
@@ -887,14 +938,14 @@ describe("moving a tag between the two systems", () => {
      * like every other read of a private tag: forbidden confirms it exists.
      */
     it("refuses to publish a tag that is not yours", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
 
         expect(() => publishTag(tags[0].id, BEN)).toThrow(NotFoundError);
         expect(() => publishTag(tags[0].id, ADMIN)).toThrow(NotFoundError);
     });
 
     it("publishes your own, with everything you put it on", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
 
         expect(publishTag(tags[0].id, ANNA)).toEqual({ affected: 1 });
         expect(tags[0].ownerId).toBeNull();
@@ -906,7 +957,7 @@ describe("moving a tag between the two systems", () => {
      * public tags are in the search document and private ones are not (§5c).
      */
     it("rebuilds the search document for the items it published", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
         reindexed = [];
         publishTag(tags[0].id, ANNA);
 
@@ -918,8 +969,8 @@ describe("moving a tag between the two systems", () => {
      * either way, which is what was asked for, and the name everybody already uses survives.
      */
     it("folds into the public tag when the name is taken", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ADMIN);
-        applyTags("m2", { kind: "tag", names: ["Beach"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ADMIN);
+        put("m2", { kind: "tag", names: ["Beach"], scope: "private" }, ANNA);
 
         const mine = tags.find((tag) => tag.ownerId === "anna")!;
 
@@ -929,7 +980,7 @@ describe("moving a tag between the two systems", () => {
     });
 
     it("unpublishes one only you have used", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "public" }, ANNA);
 
         expect(unpublishTag(tags[0].id, ANNA)).toEqual({ affected: 1 });
         expect(tags[0].ownerId).toBe("anna");
@@ -942,15 +993,15 @@ describe("moving a tag between the two systems", () => {
      * `mergeTags` raises against folding the library's tag into a private one.
      */
     it("refuses once somebody else has used it", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
-        applyTags("m2", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, BEN);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
+        put("m2", { kind: "tag", names: ["Beach"], scope: "public" }, BEN);
 
         expect(() => unpublishTag(tags[0].id, ANNA)).toThrow(ConflictError);
     });
 
     it("refuses when it would collide with one of your own", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
-        applyTags("m2", { kind: "tag", names: ["Beach"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
+        put("m2", { kind: "tag", names: ["Beach"], scope: "private" }, ANNA);
 
         const shared = tags.find((tag) => tag.ownerId === null)!;
 
@@ -962,7 +1013,7 @@ describe("moving a tag between the two systems", () => {
      * name somebody else had just coined out of the library before it was ever applied.
      */
     it("refuses a tag somebody else coined, even one nobody has used", () => {
-        createTag({ kind: "tag", name: "Road trip", scope: "public" }, ADMIN);
+        coin({ kind: "tag", name: "Road trip", scope: "public" }, ADMIN);
 
         expect(() => unpublishTag(tags[0].id, ANNA)).toThrow(NotFoundError);
         expect(tags[0].ownerId).toBeNull();
@@ -971,7 +1022,7 @@ describe("moving a tag between the two systems", () => {
 
 describe("reading a vocabulary", () => {
     it("gives the public one to anybody", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
 
         expect(
             listVocabulary({ scope: "public", sort: "name", limit: 50, offset: 0 }, BEN).tags.map(
@@ -980,9 +1031,25 @@ describe("reading a vocabulary", () => {
         ).toEqual(["Beach"]);
     });
 
-    /** `writesTo` resolves the private scope to the caller, so it can never name anybody else. */
+    it("gives everything the reader can see when it is not asked for one system", () => {
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
+        const read = (auth: AuthContext) =>
+            listVocabulary({ sort: "name", limit: 50, offset: 0 }, auth).tags.map((t) => [
+                t.name,
+                t.private,
+            ]);
+
+        expect(read(ANNA)).toEqual([
+            ["Beach", false],
+            ["Mine", true],
+        ]);
+        expect(read(BEN)).toEqual([["Beach", false]]);
+    });
+
+    /** The private scope resolves to the caller, so it can never name anybody else. */
     it("gives the private one only to its owner", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
 
         expect(
             listVocabulary({ scope: "private", sort: "name", limit: 50, offset: 0 }, ANNA).tags
@@ -1049,7 +1116,7 @@ describe("what a selection carries", () => {
 
 describe("aliases", () => {
     const givenJane = (): string =>
-        createTag({ kind: "performer", name: "Jane Doe", scope: "public" }, ADMIN).id;
+        coin({ kind: "performer", name: "Jane Doe", scope: "public" }, ADMIN).id;
 
     it("are edited with the tag, and returned with it", () => {
         const id = givenJane();
@@ -1085,7 +1152,7 @@ describe("aliases", () => {
     it("refuse a rename onto another tag's alias", () => {
         const id = givenJane();
         updateTag(id, { aliases: ["Jane Smith"] }, ADMIN);
-        const other = createTag({ kind: "performer", name: "J", scope: "public" }, ADMIN).id;
+        const other = coin({ kind: "performer", name: "J", scope: "public" }, ADMIN).id;
 
         expect(() => updateTag(other, { name: "jane smith" }, ADMIN)).toThrow(
             "already an alias of Jane Doe"
@@ -1096,17 +1163,14 @@ describe("aliases", () => {
         const id = givenJane();
         updateTag(id, { aliases: ["Jane Smith"] }, ADMIN);
 
-        expect(() =>
-            createTag({ kind: "performer", name: "Jane Smith", scope: "public" }, ANNA)
-        ).toThrow(ConflictError);
+        expect(() => createTag({ kind: "performer", name: "Jane Smith" }, ANNA)).toThrow(
+            ConflictError
+        );
     });
 
     it("keep the folded name when a merge asks to", () => {
         const doe = givenJane();
-        const smith = createTag(
-            { kind: "performer", name: "Jane Smith", scope: "public" },
-            ADMIN
-        ).id;
+        const smith = coin({ kind: "performer", name: "Jane Smith", scope: "public" }, ADMIN).id;
 
         mergeTags(smith, doe, ADMIN, true);
 
@@ -1114,15 +1178,11 @@ describe("aliases", () => {
     });
 
     it("fold a publish into the library tag that has the name as an alias", () => {
-        const mine = createTag({ kind: "tag", name: "Jane Smith", scope: "private" }, ANNA).id;
+        const mine = coin({ kind: "tag", name: "Jane Smith", scope: "private" }, ANNA).id;
         // A performer cannot be private, so the library's alias here is on a plain tag.
-        const library = createTag({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
+        const library = coin({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
         updateTag(library, { aliases: ["Jane Smith"] }, ADMIN);
-        applyTags(
-            "m1",
-            { kind: "tag", names: ["Jane Smith"], scope: "private", mode: "add" },
-            ANNA
-        );
+        put("m1", { kind: "tag", names: ["Jane Smith"], scope: "private" }, ANNA);
 
         publishTag(mine, ANNA);
 
@@ -1134,7 +1194,7 @@ describe("links", () => {
     const SITE = "https://example.test/jane";
 
     it("saves them with the tag, and leaves them alone when a save does not mention them", () => {
-        const { id } = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
+        const { id } = coin({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
 
         expect(updateTag(id, { links: [SITE] }, ADMIN).links).toEqual([SITE]);
         expect(updateTag(id, { name: "Janet" }, ADMIN).links).toEqual([SITE]);
@@ -1142,7 +1202,7 @@ describe("links", () => {
     });
 
     it("are the vocabulary's to change, like aliases", () => {
-        const { id } = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
+        const { id } = coin({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
 
         expect(() => updateTag(id, { links: [SITE] }, ANNA)).toThrow(AuthorizationError);
         expect(updateTag(id, {}, ADMIN).links).toEqual([]);
@@ -1151,8 +1211,8 @@ describe("links", () => {
 
 describe("moving a tag to another facet", () => {
     it("moves it, which is what the facet control always claimed to do", () => {
-        const id = createTag({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
-        applyTags("m1", { kind: "tag", names: ["Jane Doe"], scope: "public", mode: "add" }, ANNA);
+        const id = coin({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
+        put("m1", { kind: "tag", names: ["Jane Doe"], scope: "public" }, ANNA);
         reindexed = [];
 
         const saved = updateTag(id, { kind: "performer" }, ADMIN);
@@ -1163,56 +1223,56 @@ describe("moving a tag to another facet", () => {
     });
 
     it("refuses when the destination already has a tag of that name", () => {
-        createTag({ kind: "performer", name: "Jane Doe", scope: "public" }, ADMIN);
-        const id = createTag({ kind: "tag", name: "jane doe", scope: "public" }, ADMIN).id;
+        coin({ kind: "performer", name: "Jane Doe", scope: "public" }, ADMIN);
+        const id = coin({ kind: "tag", name: "jane doe", scope: "public" }, ADMIN).id;
 
         expect(() => updateTag(id, { kind: "performer" }, ADMIN)).toThrow(/cannot move there/);
         expect(tags.find((row) => row.id === id)?.kind).toBe("tag");
     });
 
     it("refuses when one of its aliases is taken in the destination", () => {
-        const performer = createTag({ kind: "performer", name: "J", scope: "public" }, ADMIN).id;
+        const performer = coin({ kind: "performer", name: "J", scope: "public" }, ADMIN).id;
         updateTag(performer, { aliases: ["Jane Smith"] }, ADMIN);
-        const id = createTag({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
+        const id = coin({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
         updateTag(id, { aliases: ["Jane Smith"] }, ADMIN);
 
         expect(() => updateTag(id, { kind: "performer" }, ADMIN)).toThrow("already an alias of J");
     });
 
     it("refuses to move a private tag out of the one facet that can be private", () => {
-        const id = createTag({ kind: "tag", name: "mine", scope: "private" }, ANNA).id;
+        const id = coin({ kind: "tag", name: "mine", scope: "private" }, ANNA).id;
 
         expect(() => updateTag(id, { kind: "performer" }, ANNA)).toThrow(ValidationError);
     });
 
     it("is a curator's change, like a rename", () => {
-        const id = createTag({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
+        const id = coin({ kind: "tag", name: "Jane Doe", scope: "public" }, ADMIN).id;
 
         expect(() => updateTag(id, { kind: "performer" }, ANNA)).toThrow(AuthorizationError);
     });
 });
 
 describe("browsing and a tag's page", () => {
-    const browse = (auth: AuthContext, scope: "public" | "private" = "public") =>
-        browseTags({ kind: "performer", scope, sort: "count", page: 0, seed: 1 }, auth);
+    const browse = (auth: AuthContext) =>
+        browseTags({ kind: "performer", sort: "count", page: 0, seed: 1 }, auth);
 
     it("leaves out of a strip the items this viewer cannot open", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
-        applyTags("m2", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
+        put("m2", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         visibleMedia = new Set(["m1"]);
 
         expect(browse(BEN).rows[0].strip.map((item) => item.id)).toEqual(["m1"]);
     });
 
     it("carries each tag's aliases, so a row can show its other names", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         updateTag(tags[0].id, { aliases: ["Pops"] }, ADMIN);
 
         expect(browse(BEN).rows[0].tag.aliases).toEqual(["Pops"]);
     });
 
     it("carries a tag's links to its page and its row, whose edit form saves them back", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         const { id } = tags[0];
         updateTag(id, { links: ["https://example.test/"] }, ADMIN);
 
@@ -1221,7 +1281,7 @@ describe("browsing and a tag's page", () => {
     });
 
     it("shows a private tag's page to its owner and to nobody else", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
         const id = tags[0].id;
 
         expect(getTagProfile(id, 1, ANNA).tag.name).toBe("Mine");
@@ -1230,7 +1290,7 @@ describe("browsing and a tag's page", () => {
     });
 
     it("lets anybody favourite a tag they can see, for themselves alone", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         const id = tags[0].id;
 
         expect(setTagMarks(id, { favorite: true }, BEN)).toEqual({
@@ -1242,8 +1302,8 @@ describe("browsing and a tag's page", () => {
     });
 
     it("honors a performer for one person alone, and refuses any other kind", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
         const [dad, beach] = tags.map((tag) => tag.id) as [string, string];
 
         expect(setTagMarks(dad, { honored: true }, BEN)).toEqual({ favorite: true, honored: true });
@@ -1253,15 +1313,15 @@ describe("browsing and a tag's page", () => {
     });
 
     it("draws the window's picture from the tag's own sample, of what the viewer can see", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
-        applyTags("m2", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
+        put("m2", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         visibleMedia = new Set(["m2"]);
 
         expect(getTagProfile(tags[0].id, 1, BEN).hero?.id).toBe("m2");
     });
 
     it("asks every shelf of the tag's items of the page's kind, Recently added first", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
 
         getTagProfile(tags[0].id, 1, BEN);
 
@@ -1273,7 +1333,7 @@ describe("browsing and a tag's page", () => {
     });
 
     it("shows Recently added and three more, none of them with an item another shelf has", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
         let next = 0;
         // Every question answers with one item every shelf shares, and one of its own.
         shelfAnswers = () => ["shared", `own${next++}`];
@@ -1288,7 +1348,7 @@ describe("browsing and a tag's page", () => {
     });
 
     it("passes over a drawn shelf with nothing left on it", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
         // The same single item for every question: Recently added takes it.
         shelfAnswers = () => ["only"];
 
@@ -1304,7 +1364,7 @@ describe("browsing and a tag's page", () => {
      * must not so much as ask.
      */
     it("leaves what a tag is found with out of the profile", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         companionRows = [{ tagId: "x", name: "Mum", kind: "performer", shared: 1 }];
 
         const profile = getTagProfile(tags[0].id, 1, BEN);
@@ -1314,7 +1374,7 @@ describe("browsing and a tag's page", () => {
     });
 
     it("answers a performer's companions, strips only for the first few and only what is visible", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         visibleMedia = new Set(["m1"]);
         companionRows = Array.from({ length: COMPANIONS_PER_KIND + 2 }, (_, index) => ({
             tagId: `c${index}`,
@@ -1339,8 +1399,8 @@ describe("browsing and a tag's page", () => {
     });
 
     it("answers a keyword's companions too, and a private tag's for its owner", () => {
-        applyTags("m1", { kind: "tag", names: ["Beach"], scope: "public", mode: "add" }, ANNA);
-        applyTags("m1", { kind: "performer", names: ["Me"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
+        put("m1", { kind: "tag", names: ["Me"], scope: "private" }, ANNA);
         companionRows = [{ tagId: "x", name: "Mum", kind: "performer", shared: 1 }];
 
         expect(
@@ -1352,7 +1412,7 @@ describe("browsing and a tag's page", () => {
     });
 
     it("strips a performer's keywords but never their sources", () => {
-        applyTags("m1", { kind: "performer", names: ["Dad"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         visibleMedia = new Set(["m1"]);
         companionRows = [
             { tagId: "s1", name: "Studio", kind: "source", shared: 9 },
@@ -1369,7 +1429,7 @@ describe("browsing and a tag's page", () => {
     });
 
     it("ranks a keyword's people and sources by how many items, one being enough", () => {
-        applyTags("m1", { kind: "tag", names: ["outdoor"], scope: "public", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["outdoor"], scope: "public" }, ANNA);
         companionRows = [
             { tagId: "p1", name: "Busy", kind: "performer", shared: 40 },
             { tagId: "p2", name: "Keen", kind: "performer", shared: 10 },
@@ -1404,7 +1464,7 @@ describe("browsing and a tag's page", () => {
 
     /** The second request must not confirm what the first one denies. */
     it("keeps somebody else's private tag not found on the companions request too", () => {
-        applyTags("m1", { kind: "performer", names: ["Me"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Me"], scope: "private" }, ANNA);
 
         expect(() => getTagCompanions(tags[0].id, 1, BEN)).toThrow(NotFoundError);
         expect(() => getTagCompanions("missing", 1, BEN)).toThrow(NotFoundError);
@@ -1412,7 +1472,7 @@ describe("browsing and a tag's page", () => {
 
     /** Favouriting must not become a way to confirm somebody else's private tag exists. */
     it("refuses a favourite on somebody else's private tag as not found", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
         const id = tags[0].id;
 
         expect(() => setTagMarks(id, { favorite: true }, BEN)).toThrow(NotFoundError);
@@ -1421,11 +1481,9 @@ describe("browsing and a tag's page", () => {
     });
 
     it("browses only the caller's own private vocabulary", () => {
-        applyTags("m1", { kind: "tag", names: ["Mine"], scope: "private", mode: "add" }, ANNA);
+        put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
 
-        expect(
-            browseTags({ kind: "tag", scope: "private", sort: "count", page: 0, seed: 1 }, BEN).rows
-        ).toEqual([]);
+        expect(browseTags({ kind: "tag", sort: "count", page: 0, seed: 1 }, BEN).rows).toEqual([]);
     });
 });
 
@@ -1437,30 +1495,26 @@ describe("rooms", () => {
     const ADMIN_HOME = { ...ADMIN, domain: "family" } as unknown as AuthContext;
 
     it("coins the same name in two rooms as two tags", () => {
-        const cellar = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
-        const parlour = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN_HOME);
+        const cellar = coin({ kind: "performer", name: "Jane", scope: "public" }, ADMIN);
+        const parlour = coin({ kind: "performer", name: "Jane", scope: "public" }, ADMIN_HOME);
 
         expect(parlour.id).not.toBe(cellar.id);
         expect(tags.map((row) => row.domain).sort()).toEqual(["cellar", "family"]);
     });
 
     it("resolves a typed name in the request's room only", () => {
-        applyTags("m1", { kind: "performer", names: ["Jane"], scope: "public", mode: "add" }, ANNA);
-        applyTags(
-            "m2",
-            { kind: "performer", names: ["Jane"], scope: "public", mode: "add" },
-            ANNA_HOME
-        );
+        put("m1", { kind: "performer", names: ["Jane"], scope: "public" }, ANNA);
+        put("m2", { kind: "performer", names: ["Jane"], scope: "public" }, ANNA_HOME);
 
         expect(new Set(assignments.map((row) => row.tagId)).size).toBe(2);
     });
 
     it("lists each room's names apart", () => {
-        createTag({ kind: "genre", name: "Holidays", scope: "public" }, ADMIN_HOME);
-        createTag({ kind: "genre", name: "Noir", scope: "public" }, ADMIN);
+        coin({ kind: "genre", name: "Holidays", scope: "public" }, ADMIN_HOME);
+        coin({ kind: "genre", name: "Noir", scope: "public" }, ADMIN);
 
-        expect(listTags("genre", "public", ANNA).map((tag) => tag.name)).toEqual(["Noir"]);
-        expect(listTags("genre", "public", ANNA_HOME).map((tag) => tag.name)).toEqual(["Holidays"]);
+        expect(listTags("genre", ANNA).map((tag) => tag.name)).toEqual(["Noir"]);
+        expect(listTags("genre", ANNA_HOME).map((tag) => tag.name)).toEqual(["Holidays"]);
         expect(
             listVocabulary(
                 { scope: "public", sort: "name", limit: 50, offset: 0 },
@@ -1470,7 +1524,7 @@ describe("rooms", () => {
     });
 
     it("does not find another room's tag by id, whatever is asked of it", () => {
-        const id = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN).id;
+        const id = coin({ kind: "performer", name: "Jane", scope: "public" }, ADMIN).id;
 
         expect(() => updateTag(id, { name: "Janet" }, ADMIN_HOME)).toThrow(NotFoundError);
         expect(() => deleteTag(id, ADMIN_HOME)).toThrow(NotFoundError);
@@ -1480,11 +1534,8 @@ describe("rooms", () => {
     });
 
     it("refuses to merge across rooms, as not found", () => {
-        const cellar = createTag({ kind: "performer", name: "Jane", scope: "public" }, ADMIN).id;
-        const parlour = createTag(
-            { kind: "performer", name: "Jane D", scope: "public" },
-            ADMIN_HOME
-        ).id;
+        const cellar = coin({ kind: "performer", name: "Jane", scope: "public" }, ADMIN).id;
+        const parlour = coin({ kind: "performer", name: "Jane D", scope: "public" }, ADMIN_HOME).id;
 
         expect(() => mergeTags(parlour, cellar, ADMIN_HOME)).toThrow(NotFoundError);
         expect(tags).toHaveLength(2);
@@ -1493,9 +1544,9 @@ describe("rooms", () => {
     it("refuses a vocabulary read that does not say which room it is for", () => {
         const nowhere = { ...ANNA, domain: null } as unknown as AuthContext;
 
-        expect(() => listTags("genre", "public", nowhere)).toThrow(ValidationError);
+        expect(() => listTags("genre", nowhere)).toThrow(ValidationError);
         expect(() =>
-            createTag({ kind: "genre", name: "Noir", scope: "public" }, {
+            createTag({ kind: "genre", name: "Noir" }, {
                 ...ADMIN,
                 domain: null,
             } as unknown as AuthContext)

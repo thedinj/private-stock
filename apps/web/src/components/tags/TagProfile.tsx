@@ -22,6 +22,7 @@ import { useRememberedHref } from "@/lib/rememberedPages";
 import { isTypingTarget } from "@/lib/typingTarget";
 import { useTagSeed } from "@/lib/useTagSeed";
 
+import { isSharedKeyword } from "./SharedMark";
 import { TagHeart } from "./TagHeart";
 import { CompanionsSection } from "./CompanionsSection";
 import { DescribedTagsSection } from "./DescribedTagsSection";
@@ -237,11 +238,11 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             )
                         )}
                         <Box className={classes.heroText}>
-                            {/* The way back says which kind this is; only its being yours needs
-                                saying. */}
-                            {tag.private && (
+                            {/* The way back says which kind this is; only a keyword's being the
+                                library's needs saying (§6 "One keyword box"). */}
+                            {isSharedKeyword(tag.kind, tag.private) && (
                                 <Text className={classes.eyebrow}>
-                                    Your {facetLabel(tag.kind).toLowerCase()}
+                                    Shared {facetLabel(tag.kind).toLowerCase()}
                                 </Text>
                             )}
                             <Group gap="sm" wrap="nowrap" align="center">
@@ -346,7 +347,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
             </Box>
 
             {/* What they are, and your notes to yourself about them (§6 "Keywords on performers
-                and sources"): the names, and the boxes to add with once asked for. */}
+                and sources"): the names, and the box to add with once asked for. */}
             {isDescribedKind(tag.kind) && (
                 <Stack gap="xs" mt="md" align="flex-start">
                     <Box w="100%">

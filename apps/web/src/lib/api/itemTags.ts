@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { ClipDetail, ClipTag, MediaDetail, MediaTag, TagScope } from "@private-stock/core";
+import type { ClipDetail, ClipTag, MediaDetail, MediaTag } from "@private-stock/core";
 
 import { api, ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
@@ -35,6 +35,8 @@ interface PendingEdit {
     id: number;
     op: EditOp;
     name: string;
+    /** The tag a removal is of: a name may be two, yours and the library's (§6). */
+    tagId?: string;
     /** A removal that is also "not them" (§5f "Corrections stick"); the server's default. */
     notThem?: boolean;
 }
@@ -53,12 +55,14 @@ export interface ItemTagChip {
     tagId?: string;
     source?: MediaTag["source"];
     pending: boolean;
+    /** Yours alone; undefined while it is being saved, since the server decides (§6). */
+    private?: boolean;
     /** Its name is only a label, not one to look up (§6 "Mystery performers"). */
     unnamed?: boolean;
 }
 
 /** What a chip needs from a saved tag, on an item or on a clip. */
-type SavedTag = Pick<MediaTag, "name" | "tagId"> & {
+type SavedTag = Pick<MediaTag, "name" | "tagId" | "private"> & {
     source?: MediaTag["source"];
     unnamed?: boolean;
 };
@@ -71,11 +75,14 @@ const applyEdits = (saved: SavedTag[], edits: PendingEdit[]): ItemTagChip[] =>
                 ? chips.some((chip) => sameName(chip.name, edit.name))
                     ? chips
                     : [...chips, { name: edit.name.trim(), pending: true }]
-                : chips.filter((chip) => !sameName(chip.name, edit.name)),
+                : chips.filter((chip) =>
+                      edit.tagId ? chip.tagId !== edit.tagId : !sameName(chip.name, edit.name)
+                  ),
         saved.map((tag) => ({
             name: tag.name,
             tagId: tag.tagId,
             source: tag.source,
+            private: tag.private,
             unnamed: tag.unnamed,
             pending: false,
         }))
@@ -86,7 +93,6 @@ interface QueuedFacetOptions<T extends SavedTag> {
     queue: string;
     url: string;
     kind: string;
-    scope: TagScope;
     saved: T[];
     /** Writes the stored list into whatever cache holds it, and invalidates what it moves. */
     onSaved: (tags: T[], op: EditOp) => void;
@@ -102,7 +108,6 @@ const useQueuedFacetTags = <T extends SavedTag>({
     queue,
     url,
     kind,
-    scope,
     saved,
     onSaved,
 }: QueuedFacetOptions<T>) => {
@@ -120,8 +125,7 @@ const useQueuedFacetTags = <T extends SavedTag>({
                 method: "PUT",
                 body: JSON.stringify({
                     kind,
-                    names: [edit.name],
-                    scope,
+                    ...(edit.tagId ? { tagIds: [edit.tagId] } : { names: [edit.name] }),
                     mode: edit.op,
                     notThem: edit.notThem,
                 }),
@@ -145,10 +149,10 @@ const useQueuedFacetTags = <T extends SavedTag>({
     const chips = useMemo(() => applyEdits(saved, pending), [saved, pending]);
 
     const send = useCallback(
-        (op: EditOp, name: string, notThem?: boolean) => {
+        (op: EditOp, name: string, tagId?: string, notThem?: boolean) => {
             if (!name.trim()) return;
 
-            const edit = { id: nextId.current++, op, name: name.trim(), notThem };
+            const edit = { id: nextId.current++, op, name: name.trim(), tagId, notThem };
 
             setError(null);
             setPending((current) => [...current, edit]);
@@ -167,7 +171,8 @@ const useQueuedFacetTags = <T extends SavedTag>({
 
     /** Taken off; `notThem: false` for a plain untag, which the faces may suggest again. */
     const remove = useCallback(
-        (name: string, notThem?: boolean) => send("remove", name, notThem),
+        ({ name, tagId }: Pick<ItemTagChip, "name" | "tagId">, notThem?: boolean) =>
+            send("remove", name, tagId, notThem),
         [send]
     );
 
@@ -189,7 +194,6 @@ const useQueuedFacetTags = <T extends SavedTag>({
 const refreshSuggestions = (
     queryClient: ReturnType<typeof useQueryClient>,
     kind: string,
-    scope: TagScope,
     op: EditOp,
     /**
      * The tags the save put on or took off, when the caller can tell. With them, only what one
@@ -206,7 +210,7 @@ const refreshSuggestions = (
     if (touched === null) {
         stale(queryKeys.tags.all());
     } else {
-        stale(queryKeys.tags.byKind(kind, scope));
+        stale(queryKeys.tags.byKind(kind));
         stale(queryKeys.tags.browseAll());
         stale(queryKeys.tags.listAll());
         stale(queryKeys.tags.selectionAll());
@@ -222,7 +226,7 @@ const refreshSuggestions = (
     }
 
     if (op === "remove") {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.tags.byKind(kind, scope) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.tags.byKind(kind) });
     }
 };
 
@@ -236,19 +240,13 @@ const movedBetween = (before: MediaTag[], after: MediaTag[], kind: string): stri
     return [...[...now].filter((id) => !was.has(id)), ...[...was].filter((id) => !now.has(id))];
 };
 
-export const useItemFacetTags = (
-    mediaId: string,
-    kind: string,
-    scope: TagScope,
-    saved: MediaTag[]
-) => {
+export const useItemFacetTags = (mediaId: string, kind: string, saved: MediaTag[]) => {
     const queryClient = useQueryClient();
 
     return useQueuedFacetTags({
-        queue: `item-tags:${mediaId}:${kind}:${scope}`,
+        queue: `item-tags:${mediaId}:${kind}`,
         url: `/api/media/${mediaId}/tags`,
         kind,
-        scope,
         saved,
         onSaved: (tags, op) => {
             /**
@@ -278,7 +276,6 @@ export const useItemFacetTags = (
             refreshSuggestions(
                 queryClient,
                 kind,
-                scope,
                 op,
                 before ? movedBetween(before, tags, kind) : null
             );
@@ -297,16 +294,14 @@ export const useClipFacetTags = (
     clipId: string,
     mediaId: string,
     kind: string,
-    scope: TagScope,
     saved: ClipTag[]
 ) => {
     const queryClient = useQueryClient();
 
     return useQueuedFacetTags({
-        queue: `clip-tags:${clipId}:${kind}:${scope}`,
+        queue: `clip-tags:${clipId}:${kind}`,
         url: `/api/clips/${clipId}/tags`,
         kind,
-        scope,
         saved,
         onSaved: (tags, op) => {
             void queryClient.cancelQueries({ queryKey: queryKeys.clips.detail(clipId) });
@@ -318,7 +313,7 @@ export const useClipFacetTags = (
             // The Clips and All tabs' filter panel lists and counts clip tags.
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.facets() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.detail(mediaId) });
-            refreshSuggestions(queryClient, kind, scope, op);
+            refreshSuggestions(queryClient, kind, op);
         },
     });
 };

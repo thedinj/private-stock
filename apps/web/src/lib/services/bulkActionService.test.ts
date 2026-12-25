@@ -71,7 +71,13 @@ vi.mock("@private-stock/db", () => ({
                 domain: "cellar",
             };
         },
-        resolveForUser: () => undefined,
+        /** The library's "Drama" is the one name anybody has. */
+        ensureForViewer: (_domain: string, kind: string, name: string, userId: string) => {
+            const ownerId = kind === "tag" && name !== "Drama" ? userId : null;
+
+            return { id: `${kind}:${name}:${ownerId ?? "library"}`, ownerId };
+        },
+        resolveForViewer: () => undefined,
         assign: (input: { mediaId: string; tagId: string; userId?: string | null }) => {
             assignments.push({
                 mediaId: input.mediaId,
@@ -218,36 +224,24 @@ describe("what the viewer may touch", () => {
 
 describe("tagging a selection", () => {
     /**
-     * Bulk is where scope matters most: one click is the difference between annotating your
-     * own view of the library and rewriting what everybody sees. It used to follow the role,
-     * so nobody but an administrator could do the second and an administrator could never do
-     * the first. The request decides now, for everyone (§6).
+     * Bulk is where whose tag it is matters most: one click is the difference between annotating
+     * your own view of the library and rewriting what everybody sees. The tag decides, never the
+     * role (§6): one the library has is applied for everyone, a new one is the writer's own.
      */
-    it("writes whichever system the request names, whoever is asking", async () => {
+    it("applies each name as the tag it is, whoever is asking", async () => {
         await applyBulkAction(
-            {
-                action: "tag",
-                mediaIds: ["m1"],
-                kind: "genre",
-                names: ["Noir"],
-                scope: "public",
-            },
+            { action: "tag", mediaIds: ["m1"], kind: "tag", names: ["Drama", "Noir"] },
             ANNA
         );
         await applyBulkAction(
-            {
-                action: "tag",
-                mediaIds: ["m2"],
-                kind: "genre",
-                names: ["Noir"],
-                scope: "private",
-            },
+            { action: "tag", mediaIds: ["m2"], kind: "tag", names: ["Noir"] },
             ADMIN
         );
 
         expect(assignments).toEqual([
-            { mediaId: "m1", tagId: "genre:Noir:library", userId: null },
-            { mediaId: "m2", tagId: "genre:Noir:admin", userId: "admin" },
+            { mediaId: "m1", tagId: "tag:Drama:library", userId: null },
+            { mediaId: "m1", tagId: "tag:Noir:anna", userId: "anna" },
+            { mediaId: "m2", tagId: "tag:Noir:admin", userId: "admin" },
         ]);
     });
 
@@ -258,7 +252,6 @@ describe("tagging a selection", () => {
                 mediaIds: ["m1", "m2"],
                 kind: "genre",
                 names: ["Noir"],
-                scope: "public",
             },
             ADMIN
         );

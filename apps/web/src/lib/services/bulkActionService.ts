@@ -1,4 +1,9 @@
-import type { BulkActionFailure, BulkActionInput, BulkActionResult } from "@private-stock/core";
+import {
+    allowsPrivate,
+    type BulkActionFailure,
+    type BulkActionInput,
+    type BulkActionResult,
+} from "@private-stock/core";
 import {
     changeLogRepo,
     db,
@@ -12,9 +17,9 @@ import type { AuthContext } from "../auth/withAuth";
 import { notThem } from "./notThem";
 import { markItems } from "./reviewPassService";
 import { vocabularyChanged } from "./ocrMatchHooks";
-import { inRoom, roomOf } from "./room";
-import { writesTo } from "./tagService";
+import { inRoom } from "./room";
 import { trashMedia } from "./trashService";
+import { tagsForNames } from "./typedTags";
 
 /**
  * Doing one thing to a set somebody ticked (§14b).
@@ -88,18 +93,9 @@ export const applyBulkAction = async (
     let succeeded = 0;
 
     if (input.action === "tag") {
-        /**
-         * Which of the two systems, from the request (§6). Resolved once for the whole
-         * action rather than per item, so a selection cannot end up half in each.
-         */
-        const scope = writesTo(input.scope, auth);
-        const coins = input.names.some(
-            (name) => !tagRepo.resolveName(roomOf(auth), input.kind, name, scope)
-        );
-
-        const tagIds = input.names.map((name) =>
-            tagRepo.ensureTag(roomOf(auth), input.kind, name, scope, auth.userId)
-        );
+        // Resolved once for the whole action rather than per item, so a selection cannot end up
+        // half carrying one tag and half another of the same name.
+        const { tags, coined } = tagsForNames(input.kind, input.names, auth);
 
         // One transaction: a half-applied tagging is a set nobody can describe afterwards,
         // and unlike trashing there is no filesystem work to make that unavoidable.
@@ -107,11 +103,11 @@ export const applyBulkAction = async (
             let changed = 0;
 
             for (const mediaId of targets) {
-                for (const tagId of tagIds) {
+                for (const tag of tags) {
                     tagRepo.assign({
                         mediaId,
-                        tagId,
-                        userId: scope,
+                        tagId: tag.id,
+                        userId: tag.ownerId,
                         createdById: auth.userId,
                         source: "user",
                         foundBy: input.fromText ? "text" : undefined,
@@ -134,8 +130,8 @@ export const applyBulkAction = async (
 
         searchRepo.requestReindex(targets);
 
-        if (coins) {
-            vocabularyChanged(input.kind, scope);
+        if (coined) {
+            vocabularyChanged(input.kind, allowsPrivate(input.kind) ? auth.userId : null);
         }
 
         return { succeeded, failed };

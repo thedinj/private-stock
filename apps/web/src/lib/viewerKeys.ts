@@ -1,5 +1,3 @@
-import type { TagScope } from "@private-stock/core";
-
 /**
  * The keys of everything that plays, in one table (§14 "Hotkeys"): the item viewer's, and which
  * of them the tasting and the showcase answer too. A key means one thing: a mode answers it the
@@ -69,7 +67,7 @@ export type ViewerAction =
     | "help";
 
 /** The fields a key jumps into. A facet's are named by the facet, not by the room's word. */
-export type ViewerField = "performer" | "source" | "tag" | "privateTag" | "note";
+export type ViewerField = "performer" | "source" | "tag" | "note";
 
 interface ViewerKey {
     group: ViewerKeyGroup;
@@ -385,7 +383,7 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
     },
 
     // One letter per field, by what the field is rather than what the room calls it: w for who,
-    // o for origin, t for tag, r for remark. Shift+T is the private box under the shared one.
+    // o for origin, t for tag, r for remark.
     { group: "fields", presses: ["w"], shown: "w", does: "", field: "performer", modes: JUDGING },
     {
         group: "fields",
@@ -396,14 +394,6 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         modes: ["viewer", "tasting"],
     },
     { group: "fields", presses: ["t"], shown: "t", does: "", field: "tag", modes: JUDGING },
-    {
-        group: "fields",
-        presses: ["T"],
-        shown: "Shift t",
-        does: "",
-        field: "privateTag",
-        modes: JUDGING,
-    },
     { group: "fields", presses: ["r"], shown: "r", does: "", field: "note" },
     {
         group: "fields",
@@ -506,9 +496,8 @@ export const fieldKey = (field: ViewerField): string[] => {
 };
 
 /** Which field a facet's box is, or null for a facet with no key (one a scraper invented). */
-export const facetField = (kind: string, scope: TagScope): ViewerField | null => {
-    if (kind === "tag") return scope === "private" ? "privateTag" : "tag";
-    if (scope === "private") return null;
+export const facetField = (kind: string): ViewerField | null => {
+    if (kind === "tag") return "tag";
     if (kind === "performer") return "performer";
     if (kind === "source") return "source";
 
@@ -527,8 +516,6 @@ export const fieldTitle = (field: ViewerField, plural: (kind: string) => string)
             return plural("source");
         case "tag":
             return plural("tag");
-        case "privateTag":
-            return `Private ${plural("tag").toLowerCase()}`;
         case "note":
             return "Note";
     }

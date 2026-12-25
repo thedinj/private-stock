@@ -30,17 +30,6 @@ export interface TagBatchRow {
 export interface ApplyBatchInput {
     /** Who did it. Always a real person -- a batch is somebody's action, and undoable by them. */
     userId: string;
-    /**
-     * Who the assignments are for: null for the whole library, a user id for one person.
-     *
-     * Distinct from `userId` on purpose: one says who acted, the other which of the two
-     * tagging systems was written to (§6). Reusing one column for both would make every bulk
-     * apply private, including the administrator's.
-     *
-     * Required, with no default. It used to default to the library, which is a silent publish
-     * now that anybody can address either system.
-     */
-    scope: string | null;
     summary: string;
     /**
      * What found the names a person is confirming (§14i): a face match, a name read on screen,
@@ -69,7 +58,6 @@ export const apply = (input: ApplyBatchInput): ApplyBatchResult =>
     writeAssignments(
         {
             userId: input.userId,
-            scope: input.scope,
             summary: input.summary,
             foundBy: input.foundBy,
             assignments: input.mediaIds.flatMap((mediaId) =>
@@ -120,9 +108,10 @@ const writeAssignments = (
         attachBatch(batchId);
 
         const insert = db.prepare(
-            // `scope` is the assignment's audience: NULL is library-wide, a user id is that
-            // person's own (§6). `INSERT OR IGNORE` finds the matching partial unique
-            // either way, so a bulk apply cannot duplicate what is already there.
+            // The assignment's audience is its tag's (§6): the library's tag is applied for
+            // everybody, somebody's own for them -- and nobody else's own at all. One batch may
+            // hold both, and `INSERT OR IGNORE` finds the matching partial unique either way, so
+            // a bulk apply cannot duplicate what is already there.
             //
             // A pair across rooms (§21) is skipped rather than written: the services pair one
             // room's names with that room's items, and this is the floor under them -- a skip,
@@ -130,10 +119,13 @@ const writeAssignments = (
             `INSERT OR IGNORE INTO
                 "MediaTag" ("id", "mediaId", "tagId", "userId", "createdById", "source",
                             "batchId", "foundBy")
-             SELECT :id, :mediaId, :tagId, :scope, :userId, :source, :batchId,
+             SELECT :id, :mediaId, carried."id", carried."ownerId", :userId, :source, :batchId,
                     CASE WHEN :foundBy = 'text' THEN ${foundInTextSql(":mediaId", ":tagId")}
                          ELSE :foundBy END
-              WHERE NOT EXISTS (
+               FROM "Tag" carried
+              WHERE carried."id" = :tagId
+                AND (carried."ownerId" IS NULL OR carried."ownerId" = :userId)
+                AND NOT EXISTS (
                   SELECT 1 FROM "Media" m
                     JOIN "MediaRoot" r ON r."id" = m."listRootId"
                     JOIN "Tag" t ON t."id" = :tagId
@@ -147,7 +139,6 @@ const writeAssignments = (
                 id: randomUUID(),
                 mediaId,
                 tagId,
-                scope: input.scope,
                 // Who acted, on every row, whichever system it landed in. A public bulk
                 // apply is the one place ten thousand rows can appear at once, and
                 // reviewing it needs a name attached to them.
@@ -206,11 +197,20 @@ export const applyToClips = (input: ApplyClipBatchInput): ApplyBatchResult =>
     })();
 
 /**
+ * That a batch `b` wrote for the library and for nobody alone: its rows are all without an owner,
+ * and it has some.
+ */
+const WHOLLY_PUBLIC = `EXISTS (SELECT 1 FROM "MediaTag" mt
+                                WHERE mt."batchId" = b."id" AND mt."userId" IS NULL)
+                   AND NOT EXISTS (SELECT 1 FROM "MediaTag" mt
+                                    WHERE mt."batchId" = b."id" AND mt."userId" IS NOT NULL)`;
+
+/**
  * One batch, if this caller is allowed to reach it.
  *
  * `asAdmin` widens it to anybody's **public** batch, and that is the whole of the widening: a
- * private batch stays its owner's alone, administrators included, exactly as a private tag
- * does (§6).
+ * batch with a private tag in it stays its owner's alone, administrators included, exactly as a
+ * private tag does (§6) -- public tags beside it or not, since its summary names them all.
  *
  * It exists because a public bulk apply can write `BULK_SELECTION_LIMIT` assignments in one
  * gesture. While a non-admin's batch was necessarily private, an owner-only undo was
@@ -228,9 +228,7 @@ export const findById = (
             `SELECT b.* FROM "TagBatch" b
               WHERE b."id" = ? AND b."domain" = ?
                 AND (b."userId" = ?
-                     OR (? = 1 AND EXISTS (SELECT 1 FROM "MediaTag" mt
-                                            WHERE mt."batchId" = b."id"
-                                              AND mt."userId" IS NULL)))`
+                     OR (? = 1 AND ${WHOLLY_PUBLIC}))`
         )
         .get(id, domain, userId, asAdmin ? 1 : 0) as TagBatchRow | undefined;
 
@@ -239,8 +237,8 @@ export const findById = (
  *
  * `findById` has let an administrator withdraw somebody else's public batch since the two
  * tagging systems split, and nothing has let them *find* one: a capability reachable only by
- * guessing an id is not a capability. A batch is public when it wrote any assignment with no
- * owner, which is the same test `findById` applies.
+ * guessing an id is not a capability. A batch is public when everything it
+ * wrote is without an owner, which is the same test `findById` applies.
  *
  * Private batches are absent whoever is asking. Withdrawing one is its owner's alone, and a
  * summary naming what somebody tagged privately is itself the disclosure.
@@ -250,8 +248,7 @@ export const listPublic = (domain: string, limit: number): TagBatchRow[] =>
         .prepare(
             `SELECT b.* FROM "TagBatch" b
               WHERE b."domain" = ?
-                AND EXISTS (SELECT 1 FROM "MediaTag" mt
-                             WHERE mt."batchId" = b."id" AND mt."userId" IS NULL)
+                AND ${WHOLLY_PUBLIC}
               ORDER BY b."createdAt" DESC
               LIMIT ?`
         )

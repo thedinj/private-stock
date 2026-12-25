@@ -1,4 +1,5 @@
 import {
+    allowsPrivate,
     AuthorizationError,
     ConflictError,
     NotFoundError,
@@ -36,7 +37,7 @@ import { mayAlterOwnWork } from "./collectionAccess";
 import { vocabularyChanged } from "./ocrMatchHooks";
 import { roomOf } from "./room";
 import { spriteThumbFor } from "./spriteThumb";
-import { writesTo } from "./tagService";
+import { tagsForNames, tagsNamed } from "./typedTags";
 
 /**
  * Clips: marking a span of an item, and finding one again (§14d).
@@ -210,9 +211,8 @@ export const createClip = (mediaId: string, input: CreateClipInput, auth: AuthCo
         throw new ValidationError("That span falls outside the video");
     }
 
-    const coined = (input.tags ?? []).filter(
-        (tag) => !tagRepo.resolveName(roomOf(auth), tag.kind, tag.name, writesTo(tag.scope, auth))
-    );
+    /** Facets a name was coined in. */
+    const coinedIn = new Set<string>();
 
     // One transaction, so a name the tag rules refuse does not leave an untagged clip behind.
     const id = db.transaction((): string => {
@@ -226,24 +226,24 @@ export const createClip = (mediaId: string, input: CreateClipInput, auth: AuthCo
         });
 
         for (const tag of input.tags ?? []) {
-            clipTagRepo.assign({
-                clipId,
-                tagId: tagRepo.ensureTag(
-                    roomOf(auth),
-                    tag.kind,
-                    tag.name,
-                    writesTo(tag.scope, auth),
-                    auth.userId
-                ),
-                position: clipTagRepo.nextPosition(clipId, tag.kind),
-            });
+            const { tags, coined } = tagsForNames(tag.kind, [tag.name], auth);
+
+            if (coined) coinedIn.add(tag.kind);
+
+            for (const { id: tagId } of tags) {
+                clipTagRepo.assign({
+                    clipId,
+                    tagId,
+                    position: clipTagRepo.nextPosition(clipId, tag.kind),
+                });
+            }
         }
 
         return clipId;
     })();
 
-    for (const tag of coined) {
-        vocabularyChanged(tag.kind, writesTo(tag.scope, auth));
+    for (const kind of coinedIn) {
+        vocabularyChanged(kind, allowsPrivate(kind) ? auth.userId : null);
     }
 
     const row = clipRepo.findSummary(id)!;
@@ -272,8 +272,8 @@ const ownClip = (clipId: string, auth: AuthContext): clipRepo.ClipRow => {
 /**
  * Adds names to one clip's facet, or takes them off (§14d "Tagging clips").
  *
- * A name resolves in the system it was typed into, exactly as on an item (`tagService.applyTags`),
- * and a remove resolves without coining -- taking off a name nobody has used is a no-op.
+ * A name means what it does on an item (`typedTags`), and a remove resolves without coining --
+ * taking off a name nobody has used is a no-op.
  */
 export const editClipTags = (
     clipId: string,
@@ -282,37 +282,27 @@ export const editClipTags = (
 ): ClipTag[] => {
     ownClip(clipId, auth);
 
-    const scope = writesTo(input.scope, auth);
-    const coins =
-        input.mode !== "remove" &&
-        input.names.some((name) => !tagRepo.resolveName(roomOf(auth), input.kind, name, scope));
-
-    db.transaction((): void => {
+    const coined = db.transaction((): boolean => {
         if (input.mode === "remove") {
-            for (const name of input.names) {
-                const resolved = tagRepo.resolveName(roomOf(auth), input.kind, name, scope);
-
-                if (resolved) {
-                    clipTagRepo.unassign(clipId, resolved.tag.id);
-                }
+            for (const candidates of tagsNamed(input.kind, input, auth)) {
+                candidates.find((tag) => clipTagRepo.unassign(clipId, tag.id) > 0);
             }
 
-            return;
+            return false;
         }
 
+        const typed = tagsForNames(input.kind, input.names, auth);
         const first = clipTagRepo.nextPosition(clipId, input.kind);
 
-        input.names.forEach((name, index) => {
-            clipTagRepo.assign({
-                clipId,
-                tagId: tagRepo.ensureTag(roomOf(auth), input.kind, name, scope, auth.userId),
-                position: first + index,
-            });
+        typed.tags.forEach((tag, index) => {
+            clipTagRepo.assign({ clipId, tagId: tag.id, position: first + index });
         });
+
+        return typed.coined;
     })();
 
-    if (coins) {
-        vocabularyChanged(input.kind, scope);
+    if (coined) {
+        vocabularyChanged(input.kind, allowsPrivate(input.kind) ? auth.userId : null);
     }
 
     return (clipTagRepo.listForClipIds([clipId]).get(clipId) ?? []).map(toClipTag);
@@ -327,27 +317,26 @@ export const editClipTags = (
 export const bulkTagClips = (input: BulkClipTagInput, auth: AuthContext): BulkTagResult => {
     const clipIds = ownSelection(input.clipIds, auth);
 
-    const scope = writesTo(input.scope, auth);
-    const coins = input.names.some(
-        (name) => !tagRepo.resolveName(roomOf(auth), input.kind, name, scope)
-    );
     const count = clipIds.length;
     const summary =
         `Tagged ${count} clip${count === 1 ? "" : "s"} ${input.kind}: ` + input.names.join(", ");
 
-    const { batchId, assigned } = db.transaction(() =>
-        tagBatchRepo.applyToClips({
-            userId: auth.userId,
-            summary,
-            clipIds,
-            tagIds: input.names.map((name) =>
-                tagRepo.ensureTag(roomOf(auth), input.kind, name, scope, auth.userId)
-            ),
-        })
-    )();
+    const { batchId, assigned, coined } = db.transaction(() => {
+        const typed = tagsForNames(input.kind, input.names, auth);
 
-    if (coins) {
-        vocabularyChanged(input.kind, scope);
+        return {
+            coined: typed.coined,
+            ...tagBatchRepo.applyToClips({
+                userId: auth.userId,
+                summary,
+                clipIds,
+                tagIds: typed.tags.map((tag) => tag.id),
+            }),
+        };
+    })();
+
+    if (coined) {
+        vocabularyChanged(input.kind, allowsPrivate(input.kind) ? auth.userId : null);
     }
 
     const batch = tagBatchRepo.findById(batchId, auth.userId, roomOf(auth));

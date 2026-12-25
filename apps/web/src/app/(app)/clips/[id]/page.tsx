@@ -200,8 +200,8 @@ const ClipPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) => 
     );
 
     /**
-     * The viewer's keys, as they mean on the item page (§14 "Hotkeys"), for the clip: w, t and
-     * Shift+T into its tag boxes and e into the tag box; the numpad rates and h hearts it;
+     * The viewer's keys, as they mean on the item page (§14 "Hotkeys"), for the clip: w and
+     * t into its tag boxes and e into the tag box; the numpad rates and h hearts it;
      * Delete opens its editor, whose Discard is the confirmation; ? the map; Escape back to the
      * set; Enter, as in the tasting and the showcase, the whole video. The player has the rest.
      */

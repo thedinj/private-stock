@@ -713,7 +713,6 @@ export const ItemPerformers: React.FC<{
             <FacetBox
                 mediaId={mediaId}
                 kind="performer"
-                scope="public"
                 values={values}
                 moment={moment}
                 removeChoice

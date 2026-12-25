@@ -111,7 +111,6 @@ export const OtherTag: React.FC<{
                     />
                     <TagNameInput
                         kind={kind}
-                        scope="public"
                         value={[]}
                         onChange={(next) => pick(next.at(-1))}
                         // Leaving the box half-typed, to change the facet, proposes nothing.

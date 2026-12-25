@@ -9,9 +9,7 @@ import {
     FPS_BANDS,
     RESOLUTION_BANDS,
     SIZE_BANDS,
-    allowsPrivate,
     tagKinds,
-    type TagScope,
 } from "@private-stock/core";
 
 import {
@@ -73,7 +71,7 @@ import {
 import { NobodyGlyph, SomebodyGlyph } from "@/components/media/Glyph";
 import { LookSection } from "@/components/library/LookSection";
 import { FacetFind } from "@/components/library/FacetFind";
-import { ScopeLabel } from "@/components/tags/ScopeLabel";
+import { sharedChipMark } from "@/components/tags/SharedMark";
 import { ChoiceFilter } from "@/components/library/ChoiceFilter";
 import { FilterRow } from "@/components/library/FilterRow";
 import { RangeFilter } from "@/components/library/RangeFilter";
@@ -229,29 +227,19 @@ const LEAD_NONE = "none";
 
 /**
  * The first "with" chip of an "any of" facet, in the order they are drawn -- ♥, Honors, None, then the
- * tags box by box -- or null when the facet is in "all of".
+ * tags -- or null when the facet is in "all of".
  *
  * Every pick after it says "or" where its tick would be, so the row reads as the sentence it
  * is: "♥, or nobody tagged yet". The mode control under the chips says the same thing, but it
  * is under every tag in the section and easy never to see.
  */
-const leadPick = (
-    view: LibraryView,
-    kind: string,
-    boxes: { chips: { tagId: string }[] }[]
-): string | null => {
+const leadPick = (view: LibraryView, kind: string, chips: { tagId: string }[]): string | null => {
     if (facetMode(view, kind) !== "any") return null;
     if (favoritesState(view, kind) === "with") return LEAD_FAVORITES;
     if (favoritesState(view, kind, "honoredTags") === "with") return LEAD_HONORS;
     if (noneState(view, kind) === "with") return LEAD_NONE;
 
-    for (const { chips } of boxes) {
-        const first = chips.find(({ tagId }) => chipState(view, tagId) === "with");
-
-        if (first) return first.tagId;
-    }
-
-    return null;
+    return chips.find(({ tagId }) => chipState(view, tagId) === "with")?.tagId ?? null;
 };
 
 /** Whether this chip is an alternative to an earlier one: picked, in "any of", and not first. */
@@ -363,12 +351,11 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
      *
      * Keywords, Performers and Sources share a table and nothing else a person cares about: a
      * performer is who is in it, a source is where it came from, a keyword is what somebody
-     * called it. So each is a section of its own, and inside it one box per system -- Shared,
-     * then Private, on Keywords alone, the only facet that can be private (§6). The same sections, in the same order,
-     * with the same line over each box, as where the tags were written: a filter that grouped
-     * them differently would be a second vocabulary for one set of things.
+     * called it. So each is a section of its own, the same sections in the same order as where
+     * the tags were written: a filter that grouped them differently would be a second vocabulary
+     * for one set of things. Keywords are one list, the library's marked (§6 "One keyword box").
      *
-     * **Only what has something in it is drawn.** Every facet and box used to be, empty or not,
+     * **Only what has something in it is drawn.** Every facet used to be, empty or not,
      * as the editor draws them -- so a library with no sources said "No sources yet" in the
      * middle of a filter, on every visit, about a filter nobody could use. The objection was
      * that a section appearing would move everything below it the first time; but a tag is
@@ -382,48 +369,35 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         ),
     ]
         .map((kind) => {
-            const scopes: TagScope[] = allowsPrivate(kind) ? ["public", "private"] : ["public"];
-            const allBoxes = scopes.map((scope) => ({
-                scope,
-                facet: facets.find((facet) => facet.kind === kind && facet.scope === scope),
-            }));
+            const facet = facets.find((each) => each.kind === kind);
             const picks = withPicks(view, kind, kindOf);
             const also = kind === "tag" && reach !== "items" ? carried : [];
-            const boxes = allBoxes
-                .map(({ scope, facet }) => ({
-                    scope,
-                    chips: ((): KeywordChip[] =>
-                        kind === "tag"
-                            ? keywordChips(
-                                  facet?.values ?? [],
-                                  also.filter((each) => each.private === (scope === "private")),
-                                  reach,
-                                  (tagId) => chipState(view, tagId) !== "off"
-                              )
-                            : (facet?.values ?? []))(),
-                }))
-                .filter(({ chips }) => chips.length > 0);
-            const listed = new Set(
-                allBoxes.flatMap(({ facet }) => facet?.values.map((value) => value.tagId) ?? [])
-            );
+            const chips: KeywordChip[] =
+                kind === "tag"
+                    ? keywordChips(
+                          facet?.values ?? [],
+                          also,
+                          reach,
+                          (tagId) => chipState(view, tagId) !== "off"
+                      )
+                    : (facet?.values ?? []);
+            const listed = new Set(facet?.values.map((value) => value.tagId) ?? []);
             const unlisted = also.filter(({ tagId }) => !listed.has(tagId)).length;
 
             return {
                 kind,
-                boxes,
+                chips,
                 picks,
                 // Offered once the chips cannot show every value: then a name is a search away.
                 findAmong:
-                    allBoxes.some(({ facet }) => facet?.truncated) || unlisted > CARRIED_CHIPS
+                    facet?.truncated || unlisted > CARRIED_CHIPS
                         ? kind === "tag" && reach === "carriers"
                             ? also.length
-                            : allBoxes.reduce((sum, { facet }) => sum + (facet?.total ?? 0), 0) +
-                              unlisted
+                            : (facet?.total ?? 0) + unlisted
                         : null,
                 also,
-                lead: leadPick(view, kind, boxes),
-                // The ♥ chip lives on whichever box the server attached it to: one per facet.
-                favorites: allBoxes.find((box) => box.facet?.favorites)?.facet?.favorites ?? null,
+                lead: leadPick(view, kind, chips),
+                favorites: facet?.favorites ?? null,
                 showHonors:
                     honoredKinds.has(kind) || favoritesState(view, kind, "honoredTags") !== "off",
                 // Counted against the section's own picks, or every selection would be reported
@@ -441,7 +415,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         // place in the panel that says the pick is there.
         .filter(
             (section) =>
-                section.boxes.length > 0 || section.favorites !== null || section.selected > 0
+                section.chips.length > 0 || section.favorites !== null || section.selected > 0
         );
 
     const recordPick = useRecordTagPick();
@@ -940,7 +914,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                     )}
 
                     {/* Past what the chips can show, a name is found by typing it (§14e
-                        "Which chips a facet shows"): every value of the facet, both systems. */}
+                        "Which chips a facet shows"): every value of the facet. */}
                     {section.findAmong !== null && (
                         <FacetFind
                             kind={section.kind}
@@ -954,32 +928,22 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                         />
                     )}
 
-                    {section.boxes.map(({ scope, chips }) => (
-                        <Stack key={scope} gap={4}>
-                            {/* The item page's line, where it has anything to say: Shared
-                                or Private on Keywords, the only facet that can be either
-                                (§6). A performer or a source is never called shared. Shared
-                                needs no saying when it is the only box drawn; Private always
-                                does, being yours alone. */}
-                            {(scope === "private" || section.boxes.length > 1) && (
-                                <ScopeLabel scope={scope} />
-                            )}
-
-                            <Group gap={6}>
-                                {chips.map((value) => (
-                                    <TriChip
-                                        key={value.tagId}
-                                        name={value.name}
-                                        count={value.uses}
-                                        note={value.note}
-                                        state={chipState(view, value.tagId)}
-                                        onCycle={() => cycleTag(value.tagId, section.kind)}
-                                        or={isAlternative(section.lead, value.tagId)}
-                                    />
-                                ))}
-                            </Group>
-                        </Stack>
-                    ))}
+                    {section.chips.length > 0 && (
+                        <Group gap={6}>
+                            {section.chips.map((value) => (
+                                <TriChip
+                                    key={value.tagId}
+                                    name={value.name}
+                                    mark={sharedChipMark(section.kind, value.private)}
+                                    count={value.uses}
+                                    note={value.note}
+                                    state={chipState(view, value.tagId)}
+                                    onCycle={() => cycleTag(value.tagId, section.kind)}
+                                    or={isAlternative(section.lead, value.tagId)}
+                                />
+                            ))}
+                        </Group>
+                    )}
 
                     {/* "All of" or "any of", offered once there is a choice to make: with
                         nought or one pick the two are the same filter (§14e). Said in words,

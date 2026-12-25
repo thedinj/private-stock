@@ -131,7 +131,6 @@ describe("assignments", () => {
 
         const { assigned } = tagBatchRepo.apply({
             userId: ADA,
-            scope: null,
             summary: "Beach",
             mediaIds: [home, cellarItem],
             tagIds: [cellar],

@@ -21,6 +21,8 @@ import { cyclePick, pickState, type KeywordPicks } from "@/lib/keywordPicks";
 import { KEYWORD_AMOUNT_LABELS, KEYWORDS_ON_LABELS, type TagBrowseView } from "@/lib/tagBrowseView";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
 
+import { sharedChipMark } from "./SharedMark";
+
 /**
  * The Tags pages' Keywords section (§6 "Keywords, on them and on their videos"): performers, or
  * sources, by the keywords on them, on their items, or on either. **Look on** says which, as it
@@ -118,8 +120,8 @@ export const KeywordPicker: React.FC<KeywordPickerProps> = ({
                 {shown.map((keyword) => (
                     <TriChip
                         key={keyword.tagId}
-                        // The library may have a keyword of the same name as one of yours.
-                        name={keyword.private ? `${keyword.name} · yours` : keyword.name}
+                        name={keyword.name}
+                        mark={sharedChipMark("tag", keyword.private)}
                         count={on === "them" || amount === "any" ? keyword[on] : undefined}
                         // Found by an alias: say which. Empty, and so nothing, otherwise.
                         note={aliasWords(typedAlias(search, keyword.name, keyword.aliases))}

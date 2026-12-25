@@ -26,6 +26,7 @@ export interface KeywordOnCarriers {
 export interface KeywordChip {
     tagId: string;
     name: string;
+    private: boolean;
     /** Items carrying it, or undefined when they are not looked at or not known. */
     uses?: number;
     note?: string;
@@ -63,7 +64,7 @@ export const keywordsOnCarriers = (
 };
 
 /**
- * One box's chips. Looking only on performers and sources leaves out keywords nobody carries,
+ * The chips. Looking only on performers and sources leaves out keywords nobody carries,
  * unless picked: every pick is drawn, since its chip is what takes it off.
  */
 export const keywordChips = (
@@ -80,15 +81,16 @@ export const keywordChips = (
     return [
         ...values
             .filter(({ tagId }) => reach === "anywhere" || notes.has(tagId) || isPicked(tagId))
-            .map(({ tagId, name, uses }) => ({
+            .map(({ tagId, name, private: own, uses }) => ({
                 tagId,
                 name,
+                private: own,
                 uses: reach === "anywhere" ? uses : undefined,
                 note: notes.get(tagId),
             })),
         ...carried
             .filter(({ tagId }) => !listed.has(tagId))
             .slice(0, CARRIED_CHIPS)
-            .map(({ tagId, name, note }) => ({ tagId, name, note })),
+            .map(({ tagId, name, private: own, note }) => ({ tagId, name, private: own, note })),
     ];
 };

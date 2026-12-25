@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { Box, Button, Center, Group, Loader, Stack, Text, Title } from "@mantine/core";
+import { Box, Button, Center, Group, Loader, Stack, Text } from "@mantine/core";
 
 import {
     tagBrowseNaturalDirection,
@@ -24,7 +24,7 @@ import { TagTile } from "./TagTile";
 import tileClasses from "./TagTile.module.scss";
 
 /**
- * One system's tags of one facet, in any view but the map, loaded while scrolling (§6 "Tags").
+ * One facet's tags, in any view but the map, loaded while scrolling (§6 "Tags").
  *
  * Pages of thirty arrive as the end of the list comes into view, so a facet of a thousand
  * performers costs what is looked at rather than what exists. A button stands in for the
@@ -37,7 +37,6 @@ interface TagBrowseListProps {
     view: Exclude<TagView, "map">;
     /** The page's order, set from the table's headings. */
     onSort: (sort: TagBrowseSort, direction: SortDirection | null) => void;
-    curator: boolean;
     onDone: (message: string) => void;
     /** Whether any filter is on, which is what an empty list has to answer for. */
     filtered: boolean;
@@ -47,26 +46,22 @@ interface TagBrowseListProps {
     onlyMark: "favorite" | "honored" | null;
     /** The library holding everything these tags are on. */
     gridHref: (tagIds: string[]) => string;
-    /** A heading over the list, for a page that shows two systems one after the other. */
-    heading?: string;
-    /** Said when the list could hold nothing at all. Null hides the whole list. */
-    empty: string | null;
+    /** Said when there are none at all. */
+    empty: string;
 }
 
 export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     filters,
     view,
     onSort,
-    curator,
     onDone,
     filtered,
     unlimited,
     onlyMark,
     gridHref,
-    heading,
     empty,
 }) => {
-    const { scope, sort, seed, search } = filters;
+    const { sort, seed, search } = filters;
     const direction = filters.direction ?? tagBrowseNaturalDirection(sort);
     const query = useTagBrowse(filters);
     const keywordId = pickedKeyword(filters.keywords);
@@ -111,18 +106,8 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     const unfiltered = query.data?.pages[0]?.unfiltered ?? 0;
     const settled = settling(query.isPlaceholderData);
 
-    // A system with nothing in it at all. One whose tags are all filtered out still says so.
-    if (!query.isLoading && unfiltered === 0 && empty === null) {
-        return null;
-    }
-
     return (
         <Stack gap={0}>
-            {heading && (
-                <Title order={3} mb={4} data-beside-filters>
-                    {heading}
-                </Title>
-            )}
             {unfiltered > 0 && (
                 <Group gap="md" mb="xs" data-beside-filters>
                     <Text size="sm" c="dimmed">
@@ -167,13 +152,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                 </Text>
             ) : view === "hang" ? (
                 <Box {...settled} data-under-filters>
-                    <TagHang
-                        rows={rows}
-                        scope={scope}
-                        curator={curator}
-                        seed={seed}
-                        onDone={onDone}
-                    />
+                    <TagHang rows={rows} seed={seed} onDone={onDone} />
                 </Box>
             ) : view === "tiles" ? (
                 // The names for the last search or sort stay up and settle while the next
@@ -189,8 +168,6 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                             row={row}
                             sort={sort}
                             keywordId={keywordId}
-                            scope={scope}
-                            curator={curator}
                             seed={seed}
                             onDone={onDone}
                         />
@@ -205,8 +182,6 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                         onSort={onSort}
                         keywordId={keywordId}
                         showSharpness={(filters.sharpness?.length ?? 0) > 0}
-                        scope={scope}
-                        curator={curator}
                         seed={seed}
                         onDone={onDone}
                     />
@@ -224,8 +199,6 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                             pictureSlot={rows.some(
                                 (other) => other.tag.kind === "performer" && other.tag.picture
                             )}
-                            scope={scope}
-                            curator={curator}
                             seed={seed}
                             onDone={onDone}
                         />

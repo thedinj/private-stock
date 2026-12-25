@@ -3,32 +3,28 @@
 import Link from "next/link";
 import { Alert, Group, Modal, Stack, Text, UnstyledButton } from "@mantine/core";
 
-import type { CarriedKeyword, DescribedKind, TagScope } from "@private-stock/core";
+import type { CarriedKeyword, DescribedKind } from "@private-stock/core";
 
 import { CloseGlyph } from "@/components/media/Glyph";
 import { ApiError } from "@/lib/api/client";
 import { useCarriedKeywords, useChangeTagKeywords } from "@/lib/api/tagKeywords";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 
-import { ScopeLabel } from "./ScopeLabel";
+import { SharedMark } from "./SharedMark";
 import { TagNameInput } from "./TagNameInput";
 import classes from "./TagKeywordEditor.module.scss";
 
 /**
  * The keywords on a performer or a source, or on several (§6 "Keywords on performers and
- * sources"), and the two boxes that add to them: the library's, and your own. Every change is
+ * sources"), and the box that adds to them. Every change is
  * saved as it is made, as an item's tags are.
  */
-
-const SCOPES: TagScope[] = ["public", "private"];
-
-const scopeOf = (keyword: CarriedKeyword): TagScope => (keyword.private ? "private" : "public");
 
 interface TagKeywordEditorProps {
     kind: DescribedKind;
     tagIds: string[];
     keywords: CarriedKeyword[];
-    /** The boxes to add with; without them, only the chips. */
+    /** The box to add with; without it, only the chips. */
     adding: boolean;
 }
 
@@ -41,86 +37,59 @@ export const TagKeywordEditor: React.FC<TagKeywordEditorProps> = ({
     const change = useChangeTagKeywords();
     const several = tagIds.length > 1;
 
-    const chips = (list: CarriedKeyword[]) =>
-        list.length > 0 && (
-            <Group gap={6}>
-                {list.map((keyword) => (
-                    <span
-                        key={keyword.tagId}
-                        className={classes.chip}
-                        data-private={keyword.private || undefined}
-                    >
-                        <Link
-                            href={`/tags/${encodeURIComponent(keyword.tagId)}`}
-                            className={classes.name}
-                            title={
-                                keyword.private ? `${keyword.name} — only you see this` : undefined
-                            }
-                        >
-                            {keyword.name}
-                            {several && keyword.count < tagIds.length && (
-                                <Text span size="xs" c="dimmed" ml={6}>
-                                    {keyword.count} of {tagIds.length}
-                                </Text>
-                            )}
-                            {keyword.private && !adding && (
-                                <Text span size="xs" c="dimmed" ml={6}>
-                                    yours
-                                </Text>
-                            )}
-                        </Link>
-                        <UnstyledButton
-                            className={classes.remove}
-                            aria-label={`Remove ${keyword.name}`}
-                            disabled={change.isPending}
-                            onClick={() =>
-                                change.mutate({
-                                    tagIds,
-                                    names: [keyword.name],
-                                    scope: scopeOf(keyword),
-                                    mode: "remove",
-                                })
-                            }
-                        >
-                            <CloseGlyph size={10} />
-                        </UnstyledButton>
-                    </span>
-                ))}
-            </Group>
-        );
-
     return (
         <Stack gap="sm">
-            {adding ? (
-                <div className={classes.boxes}>
-                    {SCOPES.map((scope) => {
-                        const mine = keywords.filter((keyword) => scopeOf(keyword) === scope);
+            {keywords.length > 0 && (
+                <Group gap={6}>
+                    {keywords.map((keyword) => (
+                        <span key={keyword.tagId} className={classes.chip}>
+                            <Link
+                                href={`/tags/${encodeURIComponent(keyword.tagId)}`}
+                                className={classes.name}
+                            >
+                                <span>{keyword.name}</span>
+                                <SharedMark kind="tag" isPrivate={keyword.private} />
+                                {several && keyword.count < tagIds.length && (
+                                    <Text span size="xs" c="dimmed">
+                                        {keyword.count} of {tagIds.length}
+                                    </Text>
+                                )}
+                            </Link>
+                            <UnstyledButton
+                                className={classes.remove}
+                                aria-label={`Remove ${keyword.name}`}
+                                disabled={change.isPending}
+                                onClick={() =>
+                                    change.mutate({
+                                        mode: "remove",
+                                        tagIds,
+                                        keywordIds: [keyword.tagId],
+                                    })
+                                }
+                            >
+                                <CloseGlyph size={10} />
+                            </UnstyledButton>
+                        </span>
+                    ))}
+                </Group>
+            )}
 
-                        return (
-                            <Stack key={scope} gap={6}>
-                                <ScopeLabel scope={scope} />
-                                {chips(mine)}
-                                <TagNameInput
-                                    kind="tag"
-                                    on={kind}
-                                    scope={scope}
-                                    value={[]}
-                                    present={mine
-                                        .filter((keyword) => keyword.count === tagIds.length)
-                                        .map((keyword) => keyword.name)}
-                                    onChange={(names) =>
-                                        names.length > 0 &&
-                                        change.mutate({ tagIds, names, scope, mode: "add" })
-                                    }
-                                    placeholder="Add a keyword"
-                                    aria-label={`Add a ${scope === "public" ? "shared" : "private"} keyword`}
-                                />
-                            </Stack>
-                        );
-                    })}
+            {adding && (
+                <div className={classes.box}>
+                    <TagNameInput
+                        kind="tag"
+                        on={kind}
+                        value={[]}
+                        present={keywords
+                            .filter((keyword) => keyword.count === tagIds.length)
+                            .map((keyword) => keyword.name)}
+                        onChange={(names) =>
+                            names.length > 0 && change.mutate({ mode: "add", tagIds, names })
+                        }
+                        placeholder="Add a keyword"
+                        aria-label="Add a keyword"
+                    />
                 </div>
-            ) : (
-                chips(keywords)
             )}
 
             {change.error && (
