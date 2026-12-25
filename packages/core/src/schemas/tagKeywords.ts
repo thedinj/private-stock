@@ -144,3 +144,25 @@ export const reachableKeywordsResponseSchema = z.object({
     keywords: z.array(reachableKeywordSchema),
 });
 export type ReachableKeywordsResponse = z.infer<typeof reachableKeywordsResponseSchema>;
+
+/**
+ * One change to several ticked tags (§6 "Tidying the vocabulary"): publish the viewer's own, or
+ * delete them. There is no merge: folding many into one has no undo and one wrong tick ruins it.
+ */
+export const tagSelectionChangeSchema = z.object({
+    action: z.enum(["publish", "delete"]),
+    tagIds: z.array(z.string().min(1).max(64)).min(1).max(TAG_KEYWORD_SELECTION_LIMIT),
+});
+export type TagSelectionChange = z.infer<typeof tagSelectionChangeSchema>;
+
+export const tagSelectionResultSchema = z.object({
+    /** Tags changed, and the distinct items that carried any of them. */
+    tags: z.number(),
+    affected: z.number(),
+    aliasesDropped: z.number().optional(),
+});
+export type TagSelectionResult = z.infer<typeof tagSelectionResultSchema>;
+
+/** How many items carry any of a selection, counted once each: what its confirmation says. */
+export const tagSelectionItemsSchema = z.object({ items: z.number() });
+export type TagSelectionItems = z.infer<typeof tagSelectionItemsSchema>;

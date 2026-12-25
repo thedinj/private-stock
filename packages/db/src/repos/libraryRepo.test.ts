@@ -392,7 +392,7 @@ describe("the tag lists, with your clips counted", () => {
         ]);
 
         // Clips are neither videos nor photos to the filter.
-        expect(browse(USER, { videos: "yes" }).map((row) => row.name)).toEqual(["pool"]);
+        expect(browse(USER, { size: ["one"] }).map((row) => row.name)).toEqual(["pool"]);
         expect(browse(USER, { photos: "yes" })).toEqual([]);
         expect(browse(USER, { clips: "yes" }).map((row) => row.name)).toEqual(["jumping"]);
         expect(browse(USER, { clips: "no" }).map((row) => row.name)).toEqual(["pool"]);

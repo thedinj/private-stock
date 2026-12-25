@@ -15,13 +15,10 @@ import {
 import {
     normalizeName,
     type DescribedKind,
-    type FacetKindsResponse,
     type HonoredTagsResponse,
     type SetTagPictureInput,
     type TagBrowseQuery,
     type TagBrowseResponse,
-    type TagMapQuery,
-    type TagMapResponse,
     type TagChangeResult,
     type TagCompanionsResponse,
     type TagNamesResponse,
@@ -29,6 +26,9 @@ import {
     type ShownTagPicture,
     type TagPicture,
     type TagProfile,
+    type TagSelectionChange,
+    type TagSelectionItems,
+    type TagSelectionResult,
     type TagScope,
     type TagSearchAllResponse,
     type TagSearchResponse,
@@ -60,7 +60,7 @@ import { answersTo, oneOfEachName } from "@/lib/typedNames";
  *
  * Four strokes, and none is optional:
  *
- * - `tags.all()` — the suggestion lists, the management table and the batch history.
+ * - `tags.all()` — the suggestion lists, the lists and the batch history.
  * - `media.facets()` — every filter panel's chips and counts, per filter, all of them.
  * - `media.all()` — tags are a membership test as well as a property, so a merge or a delete
  *   changes which page an item belongs on (`docs/CACHE_KEYS.md` §2).
@@ -185,26 +185,11 @@ export const useTagSearchAll = (typed: string, enabled: boolean) =>
         staleTime: 0,
     });
 
-/**
- * Every facet that has a tag in it, known ones first.
- *
- * The management screen draws the known facets whether or not they have anything in them;
- * this is how it finds the rest -- a facet a scraper invented, which would otherwise have no
- * section and so no way to be tidied.
- */
-export const useFacetKinds = () =>
-    useQuery({
-        queryKey: queryKeys.tags.kinds(),
-        queryFn: () => api<FacetKindsResponse>("/api/tags"),
-    });
-
 export interface VocabularyFilters {
     /** One system alone, the library's or yours; both when left out (§6). */
     scope?: TagScope;
     kind: string;
     search?: string;
-    unusedOnly?: boolean;
-    sort?: "count" | "name";
     page: number;
     pageSize: number;
 }
@@ -218,8 +203,6 @@ const vocabularyParams = (filters: VocabularyFilters): URLSearchParams => {
     params.set("kind", filters.kind);
     if (filters.scope) params.set("scope", filters.scope);
     if (filters.search) params.set("search", filters.search);
-    if (filters.unusedOnly) params.set("unusedOnly", "true");
-    if (filters.sort) params.set("sort", filters.sort);
 
     return params;
 };
@@ -264,8 +247,8 @@ export type TagBrowseFilters = Omit<TagBrowseQuery, "page">;
  * Infinite rather than paged: this is a wall of people to scroll past, not a table to jump
  * around in, and page numbers under a list of faces are a question nobody is asking.
  */
-/** A browse's filters as the address carries them, the page's and the map's alike. */
-const filterParams = (filters: TagMapQuery): URLSearchParams => {
+/** A browse's filters as the address carries them. */
+const filterParams = (filters: TagBrowseFilters): URLSearchParams => {
     const params = new URLSearchParams({ kind: filters.kind });
 
     if (filters.scope) params.set("scope", filters.scope);
@@ -274,9 +257,9 @@ const filterParams = (filters: TagMapQuery): URLSearchParams => {
     if (filters.honored) params.set("honored", filters.honored);
     if (filters.picture) params.set("picture", filters.picture);
     if (filters.sharpness?.length) params.set("sharpness", filters.sharpness.join(","));
-    if (filters.videos) params.set("videos", filters.videos);
     if (filters.photos) params.set("photos", filters.photos);
     if (filters.clips) params.set("clips", filters.clips);
+    if (filters.unused) params.set("unused", "1");
     if (filters.named) params.set("named", filters.named);
     if (filters.size?.length) params.set("size", filters.size.join(","));
     if (filters.rating?.length) params.set("rating", filters.rating.join(","));
@@ -309,21 +292,6 @@ export const useTagBrowse = (filters: TagBrowseFilters, enabled = true) => {
         initialPageParam: 0,
         getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
         // A new search should not blank the list while it loads, the vocabulary table's reason.
-        placeholderData: (previous) => previous,
-    });
-};
-
-/**
- * Every tag the filters leave, as dots (§6 "The map"). One request, not pages: the map is the
- * whole facet at once, capped at `TAG_MAP_LIMIT`.
- */
-export const useTagMap = (filters: TagMapQuery, enabled = true) => {
-    const params = filterParams(filters).toString();
-
-    return useQuery({
-        enabled,
-        queryKey: queryKeys.tags.browseMap(filters.kind, params),
-        queryFn: () => api<TagMapResponse>(`/api/tags/browse/map?${params}`),
         placeholderData: (previous) => previous,
     });
 };
@@ -605,6 +573,28 @@ export const useSetTagScope = (onDone?: (result: TagChangeResult) => void) =>
             api<TagChangeResult>(`/api/tags/${id}/scope`, {
                 method: "PUT",
                 body: JSON.stringify({ scope }),
+            }),
+        onDone
+    );
+
+/** How many items carry any of the ticked tags: what a bulk change's confirmation says (§6). */
+export const useTagSelectionItems = (tagIds: string[], enabled: boolean) => {
+    const ids = [...tagIds].sort().join(",");
+
+    return useQuery({
+        queryKey: queryKeys.tags.selectionItems(ids),
+        queryFn: () => api<TagSelectionItems>(`/api/tags/selection?ids=${ids}`),
+        enabled: enabled && ids !== "",
+    });
+};
+
+/** Publishes or deletes the ticked tags, all or none (§6 "Tidying the vocabulary"). */
+export const useChangeTagSelection = (onDone?: (result: TagSelectionResult) => void) =>
+    useVocabularyMutation(
+        (change: TagSelectionChange) =>
+            api<TagSelectionResult>("/api/tags/selection", {
+                method: "POST",
+                body: JSON.stringify(change),
             }),
         onDone
     );

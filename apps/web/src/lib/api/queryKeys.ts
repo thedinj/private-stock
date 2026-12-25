@@ -203,7 +203,7 @@ export const queryKeys = {
          * Everything about the vocabulary, for the one stroke a tag edit needs.
          *
          * A rename, a merge, a delete and a scope change each move the suggestion lists, the
-         * management table and the batch history at once, and there was no prefix that reached
+         * browse lists and the batch history at once, and there was no prefix that reached
          * them -- `byKind` was the only key, so `["tags"]` was not expressible through the
          * factory at all and a mutation could only invalidate the one facet it happened to
          * know about.
@@ -277,15 +277,14 @@ export const queryKeys = {
          * asks again through `invalidateVocabulary`.
          */
         matching: (tagId: string) => ["tags", "matching", tagId],
-        /** The management table: one facet, paged, searched, filtered. */
+        /** One facet searched by name: the merge dialogue's targets. */
         list: (params: string) => ["tags", "list", params],
-        /** Every page of the management table, whose counts one item's tag edit moves. */
+        /** Every such search, whose counts one item's tag edit moves. */
         listAll: () => ["tags", "list"],
-        /**
-         * Which facets have a tag in them. Under `tags` so a move between facets, or the
-         * delete that empties one, reaches it through `invalidateVocabulary`.
-         */
-        kinds: () => ["tags", "kinds"],
+        /** How many items carry any of the tags ticked in a Tags table; ids sorted and joined. */
+        selectionItems: (tagIds: string) => ["tags", "selectionItems", tagIds],
+        /** Every such count: what one item's tag edit can move. */
+        selectionItemsAll: () => ["tags", "selectionItems"],
         /** Bulk applies this viewer may withdraw. */
         batches: () => ["tags", "batches"],
         /** Every browse list at once: a favourite moves a row in and out of the filtered ones. */
@@ -296,11 +295,6 @@ export const queryKeys = {
          * tagging reaches it -- a count or a strip moves with either.
          */
         browse: (kind: string, params: string) => ["tags", "browse", kind, params],
-        /**
-         * A browse page's map (§6 "The map"): every tag the filters leave, as figures. Under
-         * `browseAll`, so whatever moves a row moves a dot.
-         */
-        browseMap: (kind: string, params: string) => ["tags", "browse", "map", kind, params],
         /** One tag's page. The seed is part of it: it chose the picture and the shuffled shelf. */
         profile: (tagId: string, seed: number) => ["tags", "profile", tagId, seed],
         /** One tag's page under every seed, for a change that does not depend on the picture. */

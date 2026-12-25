@@ -355,8 +355,8 @@ export const BulkTagDialog: React.FC<BulkTagDialogProps> = ({
                     off with Untag, from the same bar. */}
                 {target.type !== "selection" && target.type !== "mixed" && (
                     <Text size="xs" c="dimmed">
-                        This can be withdrawn afterwards from Tags › Manage. Withdrawing removes
-                        only what this apply wrote.
+                        This can be withdrawn afterwards from Utilities. Withdrawing removes only
+                        what this apply wrote.
                     </Text>
                 )}
 

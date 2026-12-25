@@ -12,13 +12,11 @@ import classes from "./TagScatter.module.scss";
 
 /**
  * Tags drawn by how many videos they hold, across on a log scale, against how the viewer rates
- * them, up. The one drawing behind the tag list's map (§6 "The map") and the Insights taste
- * quadrant (§14i): the frame, the axes, the dots and how they answer a pointer or a key are
- * here, and each caller adds only what its question needs -- corners, split lines, a tray.
+ * them, up: the frame, the axes, the dots and how they answer a pointer or a key. The Insights
+ * taste quadrant (§14i) adds its corners and split lines.
  *
  * Every dot is a button with a finger-sized target, nudged a little by its id so equal figures
- * are a cloud rather than one dot. Points with no value yet wait in the tray beneath, when the
- * caller asks for one. An honored tag is a crowned heart instead of a dot (§6 "Honors"), drawn
+ * are a cloud rather than one dot. An honored tag is a crowned heart instead of a dot (§6 "Honors"), drawn
  * after the rest so no dot covers it.
  */
 
@@ -26,8 +24,8 @@ export interface ScatterPoint {
     id: string;
     name: string;
     videos: number;
-    /** Up; null for the tray. */
-    value: number | null;
+    /** Up. */
+    value: number;
     favorite: boolean;
 }
 
@@ -43,12 +41,12 @@ export interface ScatterFrame {
 
 interface TagScatterProps<P extends ScatterPoint> {
     points: P[];
-    /** The plot's height, without the tray. */
+    /** The plot's height. */
     height: number;
     /** Up: the range, bottom to top, and its labelled rules. */
     values: { min: number; max: number; ticks: { value: number; label: string }[] };
     /** Across: see `videosAxis`. */
-    across?: { from?: number; atLeast?: number };
+    across?: { from?: number };
     label: string;
     /** Each dot's words for a screen reader. */
     describe: (point: P) => string;
@@ -58,19 +56,14 @@ interface TagScatterProps<P extends ScatterPoint> {
     dim?: (point: P) => boolean;
     onPick: (point: P) => void;
     onHover?: (point: P | null) => void;
-    /** The tray's words: drawn only when given, and holds the points with no value. */
-    tray?: string;
     /** SVG beneath the dots. */
     underlay?: (frame: ScatterFrame) => React.ReactNode;
-    /** HTML over the plot, positioned in the same pixels. */
-    overlay?: (frame: ScatterFrame) => React.ReactNode;
     /** What floats over the active dot. */
     callout?: (point: P) => React.ReactNode;
 }
 
 const PAD = { left: 40, right: 16, top: 16, bottom: 28 };
-const TRAY = 56;
-/** Beneath a plot with no tray: the row the "videos" caption sits on. */
+/** Beneath the plot: the row the "videos" caption sits on. */
 const CAPTION = 20;
 
 export const TagScatter = <P extends ScatterPoint>({
@@ -84,9 +77,7 @@ export const TagScatter = <P extends ScatterPoint>({
     dim,
     onPick,
     onHover,
-    tray,
     underlay,
-    overlay,
     callout,
 }: TagScatterProps<P>) => {
     const { ref, width } = useElementSize();
@@ -122,24 +113,13 @@ export const TagScatter = <P extends ScatterPoint>({
         top: PAD.top,
         bottom,
     };
-    const trayY = height + TRAY / 2 + 8;
-    const at = (point: P): [number, number] => [
-        frame.x(point.videos),
-        point.value === null ? trayY : frame.y(point.value),
-    ];
-    const shown = tray === undefined ? placed.filter(({ point }) => point.value !== null) : placed;
-    const unrated = placed.length - placed.filter(({ point }) => point.value !== null).length;
+    const at = (point: P): [number, number] => [frame.x(point.videos), frame.y(point.value)];
     const lit = active === null ? undefined : points.find((point) => point.id === active);
 
     return (
         <Box ref={ref} className={classes.plot}>
             {width > 0 && (
-                <svg
-                    width={width}
-                    height={height + (tray === undefined ? CAPTION : TRAY)}
-                    role="group"
-                    aria-label={label}
-                >
+                <svg width={width} height={height + CAPTION} role="group" aria-label={label}>
                     {values.ticks.map((tick) => (
                         <g key={tick.value}>
                             <line
@@ -171,32 +151,13 @@ export const TagScatter = <P extends ScatterPoint>({
                         </text>
                     ))}
 
-                    {tray !== undefined && (
-                        <>
-                            <line
-                                x1={PAD.left}
-                                x2={right}
-                                y1={height + 4}
-                                y2={height + 4}
-                                className={classes.rule}
-                            />
-                            <text x={PAD.left} y={height + 20} className={classes.axis}>
-                                {tray} · {unrated.toLocaleString()}
-                            </text>
-                        </>
-                    )}
-                    <text
-                        x={right}
-                        y={tray === undefined ? height + 12 : height + 20}
-                        className={classes.axis}
-                        textAnchor="end"
-                    >
+                    <text x={right} y={height + 12} className={classes.axis} textAnchor="end">
                         videos →
                     </text>
 
                     {underlay?.(frame)}
 
-                    {shown.map(({ point, offset: [dx, dy], crowned }) => {
+                    {placed.map(({ point, offset: [dx, dy], crowned }) => {
                         const [cx, cy] = at(point);
 
                         return (
@@ -241,8 +202,6 @@ export const TagScatter = <P extends ScatterPoint>({
                     })}
                 </svg>
             )}
-
-            {width > 0 && overlay?.(frame)}
 
             {width > 0 && lit && callout && (
                 <Box

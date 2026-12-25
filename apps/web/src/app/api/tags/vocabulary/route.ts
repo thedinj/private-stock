@@ -17,8 +17,7 @@ export const fetchCache = "force-no-store";
  *
  * Separate from `GET /api/tags?kind=`, which answers a different question: that one feeds
  * autocomplete in a box that has already picked a facet, so it is one facet, count-ordered and
- * capped. This is the management screen — name- or count-ordered, searchable, paged, and able to ask for the tags nothing carries, which the count-ordered list puts last
- * and then truncates.
+ * capped. This one finds a tag by name anywhere in a facet, for the merge dialogue.
  *
  * Any signed-in user. The public vocabulary is readable by everybody — you cannot use a shared
  * vocabulary you cannot see — and the private keywords in it are the caller's and can never be

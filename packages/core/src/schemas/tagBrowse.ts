@@ -63,8 +63,8 @@ export type TagBrowseSharpness = z.infer<typeof tagBrowseSharpnessSchema>;
 export const tagBrowseYesNoSchema = z.enum(["yes", "no"]);
 export type TagBrowseYesNo = z.infer<typeof tagBrowseYesNoSchema>;
 
-/** How many videos carry it: 1, 2 to 9, 10 to 49, 50 and up. */
-export const tagBrowseSizeSchema = z.enum(["one", "few", "some", "many"]);
+/** How many videos carry it: none, 1, 2 to 9, 10 to 49, 50 and up. */
+export const tagBrowseSizeSchema = z.enum(["none", "one", "few", "some", "many"]);
 export type TagBrowseSize = z.infer<typeof tagBrowseSizeSchema>;
 
 /** The viewer's average rating of its videos: 4★ and up, 3★ to 4★, under 3★, or no average. */
@@ -76,6 +76,9 @@ export type TagBrowseRating = z.infer<typeof tagBrowseRatingSchema>;
  * five-star video would otherwise put its tag above everybody's.
  */
 export const TAG_RATING_MINIMUM = 3;
+
+/** A flag in the address: `1`, or left out. */
+const flag = z.preprocess((value) => value === "1" || value === true, z.boolean()).optional();
 
 /** Several answers to one question, comma-separated: any of them will do. */
 const listOf = <T extends z.ZodType>(item: T) =>
@@ -118,8 +121,7 @@ export const tagBrowseQuerySchema = z.object({
     picture: tagBrowsePictureSchema.optional(),
     /** By how sharp that picture is: any of those named. */
     sharpness: listOf(tagBrowseSharpnessSchema),
-    /** Whether it is on any videos, photos, or clips of the viewer's: three separate questions. */
-    videos: tagBrowseYesNoSchema.optional(),
+    /** Whether it is on any photos, or clips of the viewer's; `size` asks about videos. */
     photos: tagBrowseYesNoSchema.optional(),
     clips: tagBrowseYesNoSchema.optional(),
     /** Whether they have a name, for performers (§6 "Mystery performers"). */
@@ -137,8 +139,13 @@ export const tagBrowseQuerySchema = z.object({
      * lives in the address so Back from a profile returns to the strips that were there.
      */
     seed: z.coerce.number().int().min(0).max(2_147_483_647),
+    /**
+     * The tags nothing carries, which every other list leaves out (§6 "Tidying the vocabulary").
+     * Unused by anybody, not merely unseen by this viewer: these are offered for deletion.
+     */
+    unused: flag,
     /** Whether each row names its keywords: the table's column, and nobody else's cost. */
-    rowKeywords: z.preprocess((value) => value === "1" || value === true, z.boolean()).optional(),
+    rowKeywords: flag,
 });
 export type TagBrowseQuery = z.infer<typeof tagBrowseQuerySchema>;
 
@@ -171,42 +178,6 @@ export const tagBrowseRowSchema = z.object({
     reach: z.object({ performer: z.number(), source: z.number() }).nullable(),
 });
 export type TagBrowseRow = z.infer<typeof tagBrowseRowSchema>;
-
-/**
- * The most tags a map draws (§6 "The map"). Past this the dots are a smear and the pass that
- * reads them is the whole facet; a search or a filter brings a bigger facet under it.
- */
-export const TAG_MAP_LIMIT = 3_000;
-
-/** A browse without the page, the order or the strips: every tag the filters leave, as a dot. */
-export const tagMapQuerySchema = tagBrowseQuerySchema.omit({
-    sort: true,
-    direction: true,
-    page: true,
-    seed: true,
-    rowKeywords: true,
-});
-export type TagMapQuery = z.infer<typeof tagMapQuerySchema>;
-
-export const tagMapPointSchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    videoCount: z.number(),
-    imageCount: z.number(),
-    averageRating: z.number().nullable(),
-    favorite: z.boolean(),
-});
-export type TagMapPoint = z.infer<typeof tagMapPointSchema>;
-
-export const tagMapResponseSchema = z.object({
-    /** The most videos first, so a cap drops the smallest. */
-    points: z.array(tagMapPointSchema),
-    total: z.number(),
-    unfiltered: z.number(),
-    /** As a browse's: the panel's numbers, read from the map while it is what is on screen. */
-    counts: z.record(z.string(), z.number()),
-});
-export type TagMapResponse = z.infer<typeof tagMapResponseSchema>;
 
 export const tagBrowseResponseSchema = z.object({
     rows: z.array(tagBrowseRowSchema),

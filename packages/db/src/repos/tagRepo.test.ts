@@ -640,32 +640,48 @@ describe("browsing a facet", () => {
         });
     });
 
-    it("maps every tag the filters leave, with the figures and counts a page has", () => {
+    /** Offered for deletion, so "unused" is by anybody and not merely unseen by this viewer (§6). */
+    it("lists what nothing carries only when asked, and never what only this viewer cannot see", () => {
+        const make = (name: string) => tagRepo.ensureTag("cellar", "performer", name, null);
+        const used = make("Used");
+        const elsewhere = make("Elsewhere");
+        const described = make("Described");
+        make("Stray");
+
+        tag(used, MEDIA_A);
+        tag(elsewhere, PHOTO);
+        sharedDb
+            .prepare(`UPDATE "Media" SET "listRootId" = 'another-root' WHERE "id" = ?`)
+            .run(PHOTO);
+        const keyword = tagRepo.ensureTag("cellar", "tag", "to find", null);
+        sharedDb
+            .prepare(`INSERT INTO "TagKeyword" ("tagId", "keywordId") VALUES (?, ?)`)
+            .run(described, keyword);
+
+        const names = (options: Partial<tagRepo.BrowseOptions>) =>
+            browse(null, { sort: "name", ...options }).rows.map((row) => row.name);
+
+        expect(names({})).toEqual(["Described", "Used"]);
+        expect(names({ unused: true })).toEqual(["Stray"]);
+        expect(browse(null, { unused: true })).toMatchObject({ total: 1, unfiltered: 1 });
+        // The chip says how many before it is pressed, and the list's own total leaves them out.
+        expect(browse(null)).toMatchObject({
+            total: 2,
+            unfiltered: 2,
+            counts: { "unused:yes": 1 },
+        });
+    });
+
+    it("counts a selection's items once each", () => {
         const dad = tagRepo.ensureTag("cellar", "performer", "Dad", null);
         const mum = tagRepo.ensureTag("cellar", "performer", "Mum", null);
 
         tag(dad, MEDIA_A);
-        tag(dad, PHOTO);
+        tag(mum, MEDIA_A);
         tag(mum, PHOTO);
 
-        const filters = { kind: "performer", viewerId: USER, rootIds: [ROOT] };
-        const map = tagRepo.mapTags("cellar", null, { ...filters, limit: 10 });
-        const page = browse(null);
-
-        // The most videos first, so a cap keeps the tags with the most to show.
-        expect(map.points.map((point) => point.name)).toEqual(["Dad", "Mum"]);
-        expect(map.points[0]).toEqual(
-            expect.objectContaining({ videoCount: 1, imageCount: 1, averageRating: null })
-        );
-        expect(map.total).toBe(page.total);
-        expect(map.counts).toEqual(page.counts);
-        expect(tagRepo.mapTags("cellar", null, { ...filters, limit: 1 }).points).toHaveLength(1);
-        expect(tagRepo.mapTags("cellar", null, { ...filters, videos: "no", limit: 10 })).toEqual(
-            expect.objectContaining({
-                total: 1,
-                points: [expect.objectContaining({ name: "Mum" })],
-            })
-        );
+        expect(tagRepo.countItemsWithTags([dad, mum])).toBe(2);
+        expect(tagRepo.countItemsWithTags([])).toBe(0);
     });
 
     it("counts videos and photos apart, and only listable ones", () => {
@@ -701,10 +717,10 @@ describe("browsing a facet", () => {
             return rows.map((row) => row.name);
         };
 
-        expect(names({ videos: "yes" })).toEqual(["Both", "Videos"]);
+        expect(names({ size: ["one", "few", "some", "many"] })).toEqual(["Both", "Videos"]);
         expect(names({ photos: "no" })).toEqual(["Videos"]);
-        expect(names({ videos: "yes", photos: "yes" })).toEqual(["Both"]);
-        expect(names({ videos: "no", photos: "yes" })).toEqual(["Photos"]);
+        expect(names({ size: ["one", "few", "some", "many"], photos: "yes" })).toEqual(["Both"]);
+        expect(names({ size: ["none"], photos: "yes" })).toEqual(["Photos"]);
         expect(names({ clips: "yes" })).toEqual([]);
         expect(names({ size: ["one", "many"] })).toEqual(["Both", "Videos"]);
     });
@@ -720,9 +736,8 @@ describe("browsing a facet", () => {
         make("Videos", MEDIA_A);
         make("Photos", PHOTO);
 
-        expect(browse(null, { videos: "yes" }).counts).toMatchObject({
-            "videos:yes": 2,
-            "videos:no": 1,
+        expect(browse(null, { size: ["one"] }).counts).toMatchObject({
+            "size:none": 1,
             "photos:yes": 1,
             "photos:no": 1,
             "size:one": 2,

@@ -205,15 +205,6 @@ describe("listing a vocabulary", () => {
         expect(names(page(null, { kind: "performer" }))).toEqual(["alice"]);
     });
 
-    it("finds the tags nothing carries", () => {
-        const used = tagRepo.ensureTag("cellar", "tag", "used", null, ADA);
-
-        tagRepo.ensureTag("cellar", "tag", "unused", null, ADA);
-        tagIt(givenMedia("m1"), used, null, ADA);
-
-        expect(names(page(null, { unusedOnly: true }))).toEqual(["unused"]);
-    });
-
     /**
      * The count has to match what clicking it returns. Raw assignments include trashed and
      * archived items, so a tag promising 412 and delivering 380 reads as broken data rather
@@ -241,40 +232,6 @@ describe("listing a vocabulary", () => {
             "c",
             "d",
         ]);
-    });
-
-    /**
-     * By count across the whole facet, not within a page: the sort is the query's, so the
-     * busiest tag is first even when its name would put it on the last page. Ties fall back
-     * to the name, so a page boundary never lands somewhere arbitrary.
-     */
-    it("sorts by count when asked, with the name breaking ties", () => {
-        const busy = tagRepo.ensureTag("cellar", "tag", "zebra", null, ADA);
-        const some = tagRepo.ensureTag("cellar", "tag", "yak", null, ADA);
-        tagRepo.ensureTag("cellar", "tag", "b", null, ADA);
-        tagRepo.ensureTag("cellar", "tag", "a", null, ADA);
-
-        tagIt(givenMedia("m1"), busy, null, ADA);
-        tagIt(givenMedia("m2"), busy, null, ADA);
-        tagIt(givenMedia("m3"), some, null, ADA);
-
-        expect(names(page(null))).toEqual(["a", "b", "yak", "zebra"]);
-        expect(
-            names(tagRepo.listVocabulary("cellar", null, { limit: 1, offset: 0, sort: "count" }))
-        ).toEqual(["zebra"]);
-        expect(names(page(null, { sort: "count" }))).toEqual(["zebra", "yak", "a", "b"]);
-    });
-
-    /** The total is counted after the HAVING, or "showing 2 of 40" is a different 40. */
-    it("counts the filtered total, not the whole vocabulary", () => {
-        const used = tagRepo.ensureTag("cellar", "tag", "used", null, ADA);
-
-        tagRepo.ensureTag("cellar", "tag", "unused", null, ADA);
-        tagIt(givenMedia("m1"), used, null, ADA);
-
-        expect(
-            tagRepo.listVocabulary("cellar", null, { limit: 50, offset: 0, unusedOnly: true }).total
-        ).toBe(1);
     });
 
     it("names whoever coined it", () => {

@@ -214,6 +214,7 @@ const refreshSuggestions = (
         stale(queryKeys.tags.browseAll());
         stale(queryKeys.tags.listAll());
         stale(queryKeys.tags.selectionAll());
+        stale(queryKeys.tags.selectionItemsAll());
         for (const tagId of touched) {
             stale(queryKeys.tags.profileOf(tagId));
             stale(queryKeys.tags.matching(tagId));
@@ -221,8 +222,6 @@ const refreshSuggestions = (
         // Any facet's: a performer's page names keywords and sources, and a keyword's its people.
         stale(queryKeys.tags.companionsAll());
         stale(queryKeys.tags.keywordsReachableAll());
-        // A removal can retire the facet's last tag (`pruneUnused`).
-        if (op === "remove") stale(queryKeys.tags.kinds());
     }
 
     if (op === "remove") {

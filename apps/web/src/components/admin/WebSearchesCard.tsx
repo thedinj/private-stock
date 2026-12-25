@@ -178,8 +178,8 @@ const EngineRow: React.FC<{
 };
 
 /**
- * The sites a tag can be searched for on (§6 "Searching the web for a tag"), for an administrator.
- * Here rather than under Admin because a setting sits beside what it configures (§12b).
+ * The sites a tag can be searched for on (§6 "Searching the web for a tag"), for an administrator:
+ * one list for the whole household, each site saying which rooms offer it.
  */
 export const WebSearchesCard: React.FC = () => {
     const { data } = useAdminSettings();

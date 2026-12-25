@@ -17,7 +17,7 @@ const read = (query: string) => definition.parse(new URLSearchParams(query));
 
 describe("a Tags page's address", () => {
     it("round-trips every filter, and leaves the defaults out", () => {
-        const query = "sort=rating&dir=asc&videos=yes&photos=no&size=one%2Cmany&rating=none";
+        const query = "sort=rating&dir=asc&photos=no&unused=1&size=none%2Cmany&rating=none";
         const href = definition.href(read(query));
 
         expect(new URLSearchParams(href.split("?")[1])).toEqual(new URLSearchParams(query));
@@ -27,7 +27,7 @@ describe("a Tags page's address", () => {
     });
 
     it("drops answers it does not know", () => {
-        expect(read("size=huge,few&videos=maybe")).toMatchObject({ size: ["few"], videos: "any" });
+        expect(read("size=huge,few&photos=maybe")).toMatchObject({ size: ["few"], photos: "any" });
     });
 });
 
@@ -138,7 +138,7 @@ describe("opening the list as a grid", () => {
 
     it("matches any of the tags, no more than a filter can hold", () => {
         const ids = Array.from({ length: TAG_GRID_LIMIT + 5 }, (_, i) => `tag-${i}`);
-        const view = opened("videos=yes", ids);
+        const view = opened("photos=yes", ids);
 
         expect(view.kind).toBe("video");
         expect(view.groups).toHaveLength(1);
@@ -147,7 +147,8 @@ describe("opening the list as a grid", () => {
     });
 
     it("opens photos when the tags have no videos", () => {
-        expect(opened("videos=no", ["a", "b"]).kind).toBe("image");
+        expect(opened("size=none", ["a", "b"]).kind).toBe("image");
+        expect(opened("size=none,one", ["a", "b"]).kind).toBe("video");
     });
 
     it("uses the live favourites rule when favourites is all that is asked", () => {

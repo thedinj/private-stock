@@ -30,7 +30,6 @@ import {
     orderTagMatches,
     rowidShuffleParams,
     TAG_BROWSE_PAGE_SIZE,
-    TAG_MAP_LIMIT,
     TAG_SHELF_MIX,
     TAG_STRIP_LENGTH,
     tagKinds,
@@ -50,11 +49,11 @@ import {
     type MediaTag,
     type ReferencedTag,
     type SelectionTagsResponse,
+    type TagSelectionItems,
+    type TagSelectionResult,
     type Tag,
     type TagBrowseQuery,
     type TagBrowseResponse,
-    type TagMapQuery,
-    type TagMapResponse,
     type TagChangeResult,
     type CompanionFacet,
     type TagCompanion,
@@ -736,27 +735,62 @@ export const updateTag = (tagId: string, input: UpdateTagInput, auth: AuthContex
     return readTag(tagId);
 };
 
-export const deleteTag = (tagId: string, auth: AuthContext): TagChangeResult => {
-    const existing = tagRepo.findById(tagId);
+export const deleteTag = (tagId: string, auth: AuthContext): TagChangeResult => ({
+    affected: deleteTags([tagId], auth).affected,
+});
 
-    if (!existing || !visibleTo(existing, auth)) {
-        throw new NotFoundError("Tag not found");
-    }
+/**
+ * Deletes several at once (§6 "Tidying the vocabulary"). All or none: every one is checked before
+ * the first goes, so a selection holding one the caller may not touch changes nothing.
+ */
+export const deleteTags = (tagIds: string[], auth: AuthContext): TagSelectionResult => {
+    const rows = [...new Set(tagIds)].map((tagId) => {
+        const existing = tagRepo.findById(tagId);
 
-    requireCurator(existing, auth, "delete");
+        if (!existing || !visibleTo(existing, auth)) {
+            throw new NotFoundError("Tag not found");
+        }
 
-    // Collected before the delete: afterwards there is nothing left to say which items need
-    // their search document rebuilt, and nothing to report to the person who asked.
-    const affected = tagRepo.mediaIdsWithTag(tagId);
+        requireCurator(existing, auth, "delete");
 
-    tagRepo.removeTag(tagId);
+        return existing;
+    });
+
+    const affected = db.transaction(() => {
+        // Collected before the delete: afterwards there is nothing left to say which items need
+        // their search document rebuilt, and nothing to report to the person who asked.
+        const carried = new Set(rows.flatMap((row) => tagRepo.mediaIdsWithTag(row.id)));
+
+        for (const row of rows) tagRepo.removeTag(row.id);
+
+        return [...carried];
+    })();
+
     searchRepo.requestReindex(affected);
     // A name leaving the vocabulary can let a shorter one count where it was: "Anna" inside text
     // that said "Anna Smith" (§5b "One rule for names").
-    vocabularyChanged(existing.kind, existing.ownerId);
+    vocabulariesChanged(rows);
 
-    return { affected: affected.length };
+    return { tags: rows.length, affected: affected.length };
 };
+
+/** `vocabularyChanged`, once for each facet and owner among some tags. */
+const vocabulariesChanged = (rows: { kind: string; ownerId: string | null }[]): void => {
+    const changed = new Map(rows.map((row) => [`${row.kind}:${row.ownerId ?? ""}`, row]));
+
+    for (const { kind, ownerId } of changed.values()) vocabularyChanged(kind, ownerId);
+};
+
+/** How many items carry any of a selection: only of tags the caller can see. */
+export const countSelectionItems = (tagIds: string[], auth: AuthContext): TagSelectionItems => ({
+    items: tagRepo.countItemsWithTags(
+        tagIds.filter((tagId) => {
+            const row = tagRepo.findById(tagId);
+
+            return row !== null && row !== undefined && visibleTo(row, auth);
+        })
+    ),
+});
 
 /**
  * Folds one tag into another (§6).
@@ -863,42 +897,61 @@ const ownedTag = (tagId: string, auth: AuthContext) => {
  * not, so this is the one operation that changes what other people's searches return (§5c).
  */
 export const publishTag = (tagId: string, auth: AuthContext): TagChangeResult => {
-    const tag = ownedTag(tagId, auth);
-    /**
-     * By name *or alias* (§5b "Aliases"). A private "Jane Smith" published into a library that
-     * files that name as an alias of Jane Doe means Jane Doe, exactly as typing it there would.
-     */
-    const existing = tagRepo.resolveName(tag.domain, tag.kind, tag.name, null)?.tag;
+    const { affected, aliasesDropped } = publishTags([tagId], auth);
 
-    /**
-     * Aliases travel with the tag, less any the library already gives to another one. The
-     * publish is the owner's decision and should not fail over a nickname, so those are left
-     * behind and counted, and the screen says so.
-     */
+    return { affected, ...(aliasesDropped ? { aliasesDropped } : {}) };
+};
+
+/** Publishes several of your own at once, all or none (§6 "Tidying the vocabulary"). */
+export const publishTags = (tagIds: string[], auth: AuthContext): TagSelectionResult => {
+    const owned = [...new Set(tagIds)].map((tagId) => ownedTag(tagId, auth));
+
     const { affected, aliasesDropped } = db.transaction(() => {
-        const dropped = tagRepo.dropClashingAliases(tag.id, null, existing?.id ?? null);
+        const moved = new Set<string>();
+        let dropped = 0;
 
-        return {
-            affected: existing
+        for (const tag of owned) {
+            /**
+             * By name *or alias* (§5b "Aliases"). A private "Jane Smith" published into a library
+             * that files that name as an alias of Jane Doe means Jane Doe, exactly as typing it
+             * there would.
+             */
+            const existing = tagRepo.resolveName(tag.domain, tag.kind, tag.name, null)?.tag;
+
+            /**
+             * Aliases travel with the tag, less any the library already gives to another one. The
+             * publish is the owner's decision and should not fail over a nickname, so those are
+             * left behind and counted, and the screen says so.
+             */
+            dropped += tagRepo.dropClashingAliases(tag.id, null, existing?.id ?? null);
+
+            const items = existing
                 ? tagRepo.moveAssignments(tag.id, existing.id, null)
-                : tagRepo.setScope(tag.id, null),
-            aliasesDropped: dropped,
-        };
-    })();
+                : tagRepo.setScope(tag.id, null);
 
-    changeLogRepo.record({
-        entity: "media",
-        entityId: tag.id,
-        op: "update",
-        detail: `tags:${tag.kind}`,
-    });
+            for (const id of items) moved.add(id);
+
+            changeLogRepo.record({
+                entity: "media",
+                entityId: tag.id,
+                op: "update",
+                detail: `tags:${tag.kind}`,
+            });
+        }
+
+        return { affected: [...moved], aliasesDropped: dropped };
+    })();
 
     searchRepo.requestReindex(affected);
 
     // Aliases another name in the library already holds were dropped, which changes the names.
-    vocabularyChanged(tag.kind, null);
+    vocabulariesChanged(owned.map((tag) => ({ kind: tag.kind, ownerId: null })));
 
-    return { affected: affected.length, ...(aliasesDropped > 0 ? { aliasesDropped } : {}) };
+    return {
+        tags: owned.length,
+        affected: affected.length,
+        ...(aliasesDropped > 0 ? { aliasesDropped } : {}),
+    };
 };
 
 /**
@@ -976,8 +1029,6 @@ export const listVocabulary = (query: VocabularyQuery, auth: AuthContext): Vocab
         {
             kind: query.kind,
             search: query.search,
-            unusedOnly: query.unusedOnly,
-            sort: query.sort,
             limit: query.limit,
             offset: query.offset,
         }
@@ -1190,10 +1241,10 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         honored: query.honored,
         picture: query.picture,
         sharpness: query.sharpness,
-        videos: query.videos,
         photos: query.photos,
         clips: query.clips,
         named: query.named,
+        unused: query.unused,
         size: query.size,
         rating: query.rating,
         keywords: query.keywords,
@@ -1293,58 +1344,6 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
 
 export const browseTags = (query: TagBrowseQuery, auth: AuthContext): TagBrowseResponse =>
     runNow(browseTagsReads(query, auth));
-
-/**
- * Every tag a browse's filters leave, as dots (§6 "The map"): the browse's own pass, without
- * the page's order, its strips or its pictures.
- */
-function* mapTagsReads(query: TagMapQuery, auth: AuthContext): ReadPlan<TagMapResponse> {
-    const { points, total, unfiltered, counts } = yield* read(
-        "mapTags",
-        roomOf(auth),
-        vocabularyOf(auth, query.kind),
-        {
-            kind: query.kind,
-            search: query.search,
-            viewerId: auth.userId,
-            rootIds: auth.accessibleRootIds,
-            scope: query.scope,
-            favorite: query.favorite,
-            honored: query.honored,
-            picture: query.picture,
-            sharpness: query.sharpness,
-            videos: query.videos,
-            photos: query.photos,
-            clips: query.clips,
-            named: query.named,
-            size: query.size,
-            rating: query.rating,
-            keywords: query.keywords,
-            keywordMatch: query.keywordMatch,
-            notKeywords: query.notKeywords,
-            keywordsOn: query.keywordsOn,
-            keywordAmount: query.keywordAmount,
-            limit: TAG_MAP_LIMIT,
-        }
-    );
-
-    return {
-        points: points.map((point) => ({ ...point, favorite: point.favorite === 1 })),
-        total,
-        unfiltered,
-        counts,
-    };
-}
-
-export const mapTags = (query: TagMapQuery, auth: AuthContext): TagMapResponse =>
-    runNow(mapTagsReads(query, auth));
-
-/** `mapTags` on a reader thread, for the route: the same whole-facet pass a browse makes. */
-export const mapTagsOffThread = (
-    query: TagMapQuery,
-    auth: AuthContext,
-    signal?: AbortSignal
-): Promise<TagMapResponse> => runOffThread(mapTagsReads(query, auth), signal);
 
 /**
  * `browseTags` on a reader thread, for the route (§20 "Reads off the thread"): the page's counts

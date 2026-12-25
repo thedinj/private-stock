@@ -60,7 +60,6 @@ const ROUTES = [
     "/tags/performers",
     "/tags/sources",
     "/tags/keywords",
-    "/tags/manage",
     ...Object.values(tags).map((id) => `/tags/${id}`),
     `/tags/${tags.longName}/organise`,
     "/insights",

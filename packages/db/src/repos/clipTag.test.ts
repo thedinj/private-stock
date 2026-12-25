@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ClipQuery } from "@private-stock/core";
+import { rowidShuffleParams, type ClipQuery } from "@private-stock/core";
 
 import { initializeDatabase } from "../init.js";
 
@@ -283,8 +283,14 @@ describe("the tag lifecycle", () => {
         clipTagRepo.assign({ clipId: newClip("a"), tagId: publicTag("jumping") });
         publicTag("orphan");
 
-        const unused = tagRepo.listVocabulary("cellar", null, {
-            unusedOnly: true,
+        const unused = tagRepo.browseTags("cellar", null, {
+            kind: "tag",
+            sort: "name",
+            shuffle: rowidShuffleParams(1),
+            // Somebody who cannot see the clip: it is in use all the same.
+            viewerId: "nobody-in-particular",
+            rootIds: ["any"],
+            unused: true,
             limit: 50,
             offset: 0,
         });

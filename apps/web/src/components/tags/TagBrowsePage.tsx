@@ -22,10 +22,9 @@ import {
     isDescribedKind,
     type SortDirection,
     type TagBrowseSort,
-    type TagMapQuery,
 } from "@private-stock/core";
 
-import { useKeywordNames, useTagBrowse, useTagMap, type TagBrowseFilters } from "@/lib/api/tags";
+import { useKeywordNames, useTagBrowse, type TagBrowseFilters } from "@/lib/api/tags";
 import {
     activeTagFilters,
     answered,
@@ -38,7 +37,7 @@ import {
     tagSortLabel,
     tagSortsFor,
 } from "@/lib/tagBrowseView";
-import { TAG_VIEW_LABELS, TAG_VIEWS, useTagView, type TagView } from "@/lib/tagView";
+import { TAG_VIEW_LABELS, TAG_VIEWS, useTagView } from "@/lib/tagView";
 import { useTagSeed } from "@/lib/useTagSeed";
 import { defineView, useUrlSearch, useUrlView } from "@/lib/urlView";
 import { TOUCH_SEGMENTS } from "@/lib/touchSegments";
@@ -57,14 +56,12 @@ import { SearchInput } from "@/components/SearchInput";
 import { TagBrowseList } from "./TagBrowseList";
 import classes from "./TagBrowsePage.module.scss";
 import { TagFilterPanel } from "./TagFilterPanel";
-import { TagMapSection } from "./TagMapSection";
 
 /**
  * A facet to look through: Performers, Sources or Keywords (§6 "Tags").
  *
- * One component for the three pages because they differ only in the facet. The same five views for each -- hang, tiles, rows, table, map -- and each
- * facet remembers its own on this device (`useTagView`); the filters and the order carry across
- * all five. Keywords, the one facet that can be private, is one list like the others: the library's are
+ * One component for the three pages because they differ only in the facet. The same three views for each -- pictures, rows, table -- and each facet
+ * remembers its own on this device (`useTagView`); the filters and the order carry across them. Keywords, the one facet that can be private, is one list like the others: the library's are
  * marked, and a filter asks for either (§6 "One keyword box").
  *
  * The library's frame: the order in a pinned row, the filters behind a button there, opening over
@@ -99,7 +96,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     // An order by a keyword's videos goes when the keyword does.
     const sorts = tagSortsFor(kind, view);
     const sort = sorts.includes(view.sort) ? view.sort : "count";
-    // The same 300ms the library search and the vocabulary table use.
+    // The same 300ms the library search uses.
     const [search, setSearch] = useUrlSearch(
         view.search,
         (settled) => apply({ search: settled }),
@@ -110,7 +107,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     const [tagView, chooseView] = useTagView(kind);
     const [filtersOpen, filterSwitch] = useDisclosure(false);
     const filterButtonRef = useRef<HTMLButtonElement>(null);
-    /** Room for the five views side by side in the working row; below it they are a menu. */
+    /** Room for the views side by side in the working row; below it they are a menu. */
     const roomy = useMediaQuery(ROOMY);
     const { ref: toolbarRef, height: toolbarHeight } = useElementSize();
     const chips = activeTagFilters(view, useKeywordNames([...view.keywords, ...view.notKeywords]));
@@ -120,7 +117,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
     /** Asked by one of the viewer's own marks and nothing else, which the grid holds whole too. */
     const askedByMark = onlyMark(view);
 
-    const mapFilters: TagMapQuery = {
+    const filters: TagBrowseFilters = {
         kind,
         scope: view.scope === "any" ? undefined : view.scope,
         search: searchTerm || undefined,
@@ -128,9 +125,9 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         honored: answered(view.honored),
         picture: view.picture === "any" ? undefined : view.picture,
         sharpness: view.sharpness,
-        videos: answered(view.videos),
         photos: answered(view.photos),
         clips: answered(view.clips),
+        unused: view.unused || undefined,
         named: answered(view.named),
         size: view.size,
         rating: view.rating,
@@ -139,9 +136,6 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         notKeywords: view.notKeywords,
         keywordsOn: view.keywordsOn,
         keywordAmount: view.keywordAmount,
-    };
-    const filters: TagBrowseFilters = {
-        ...mapFilters,
         sort,
         direction: sort === "random" ? undefined : (view.direction ?? undefined),
         seed,
@@ -149,30 +143,11 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         rowKeywords: tagView === "table" && isDescribedKind(kind),
     };
     // The list's own query, read again for the panel's counts: same key, so no more requests.
-    // The map's, while it is the view: it makes the same pass, and the rows are not asked for.
-    const mapping = tagView === "map";
-    const listed = useTagBrowse(filters, tagView !== null && !mapping);
-    const mapped = useTagMap(mapFilters, mapping);
-    const counts = mapping ? mapped.data?.counts : listed.data?.pages[0]?.counts;
+    const counts = useTagBrowse(filters, tagView !== null).data?.pages[0]?.counts;
     const sortBy = (next: TagBrowseSort, direction: SortDirection | null) =>
         apply({ sort: next, direction });
 
     const { directions } = TAG_SORTS[sort];
-    // New pictures. Under the shuffle the same seed is the order too, so there it reshuffles that;
-    // otherwise the rows stay where they are, which is the difference between refreshing a view
-    // and losing your place in it. Offered where the seed shows: a row's mosaic, and a stand-in
-    // on a hang or a tile -- not on performers' frames, which nearly all have a picture of their
-    // own, and not on the table or the map, which draw no strips.
-    const reshuffleLabel =
-        tagView === "map"
-            ? null
-            : sort === "random"
-              ? "Reshuffle"
-              : tagView === "rows" ||
-                  ((tagView === "hang" || tagView === "tiles") && kind !== "performer")
-                ? "Reshuffle pictures"
-                : null;
-
     const orders = sorts.map((value) => ({ value, label: tagSortLabel(value) }));
     const direction = view.direction ?? tagBrowseNaturalDirection(sort);
     // A new order starts in its own direction: "Fewest" carried over would be "A–Z".
@@ -281,7 +256,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                             styles={wide ? undefined : TOUCH_SEGMENTS}
                         />
                     ))}
-                {reshuffleLabel && (
+                {sort === "random" && (
                     <Button
                         variant="subtle"
                         color="brass"
@@ -289,13 +264,13 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         mih={wide ? undefined : BROWSE_TOUCH_HEIGHT}
                         onClick={reshuffle}
                     >
-                        {reshuffleLabel}
+                        Reshuffle
                     </Button>
                 )}
             </BrowseToolbar>
 
-            {/* One line, cleared by the next action -- the management page's reason: every
-                change from a row's menu is retroactive, and the count is the evidence. */}
+            {/* One line, cleared by the next action: every change here is retroactive and
+                silent, and the count is the evidence that it happened. */}
             {done && (
                 <Alert variant="light" color="brass" onClose={() => setDone(null)} withCloseButton>
                     {done}
@@ -323,18 +298,10 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
                         <Center h={160}>
                             <Loader size="sm" color="brass" />
                         </Center>
-                    ) : tagView === "map" ? (
-                        <TagMapSection
-                            filters={mapFilters}
-                            seed={seed}
-                            onChange={apply}
-                            filtered={chips.length > 0}
-                            empty={empty}
-                        />
                     ) : (
                         <TagBrowseList
                             filters={filters}
-                            view={tagView satisfies Exclude<TagView, "map">}
+                            view={tagView}
                             onSort={sortBy}
                             onDone={setDone}
                             filtered={chips.length > 0}

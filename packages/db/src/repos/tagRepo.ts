@@ -1334,25 +1334,16 @@ export interface VocabularyOptions {
     kind?: string;
     /** Matched against the name or an alias, by `tagSearchCondition`. */
     search?: string;
-    /** Only tags nothing carries — the rows a cleanup is looking for. */
-    unusedOnly?: boolean;
-    /** Name by default; `count` puts the most-carried first. */
-    sort?: "count" | "name";
     limit: number;
     offset: number;
 }
 
 /**
- * A whole vocabulary, for the management screen (§6).
+ * A whole vocabulary, searched and paged, for the merge dialogue (§6).
  *
- * `listByKind` cannot back that screen and it is worth saying why rather than quietly adding a
- * second function: it pins **one** kind, has no search, no offset and no total, and its
- * `ORDER BY mediaCount DESC LIMIT 500` truncates unused tags first — which are exactly the
- * rows somebody tidying up came to find.
- *
- * Ordered by facet then name unless asked for count, because this is a list to *find* a tag
- * in. By count is the other question a tidy-up asks -- which of these actually matter -- and
- * the name breaks its ties so a page boundary never falls somewhere arbitrary.
+ * `listByKind` cannot back it: it pins one kind, has no offset and no total, and its limit
+ * truncates the least-used tags first. Ordered by facet then name, because this is a list to
+ * *find* a tag in.
  *
  * The count joins `listable`, so it matches the number of items clicking through will show.
  * Raw assignment counts include trashed and archived media, and a tag that promises 412 and
@@ -1389,14 +1380,6 @@ export const listVocabulary = (
         }
     }
 
-    // A tag only clips carry is not unused: offering it for deletion would quietly strip it from
-    // somebody's clips (§14d). Nor is a keyword on a performer or a source (§6).
-    const having = options.unusedOnly
-        ? `HAVING count(m."id") = 0
-              AND NOT EXISTS (SELECT 1 FROM "ClipTag" ct WHERE ct."tagId" = t."id")
-              AND NOT EXISTS (SELECT 1 FROM "TagKeyword" tk WHERE tk."keywordId" = t."id")`
-        : "";
-
     const rows = db
         .prepare(
             `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
@@ -1408,34 +1391,18 @@ export const listVocabulary = (
                LEFT JOIN "User" u ON u."id" = t."createdById"
               WHERE ${where.join(" AND ")}
               GROUP BY t."id"
-              ${having}
-              ORDER BY t."kind", ${options.sort === "count" ? `"mediaCount" DESC, ` : ""}t."name" COLLATE NOCASE, t."ownerId"
+              ORDER BY t."kind", t."name" COLLATE NOCASE, t."ownerId"
               LIMIT :limit OFFSET :offset`
         )
         .all(params)
         .map((row) => parseAliases(row as WithAliasesJson<TagWithCountRow>));
 
-    /**
-     * The total, counted the same way.
-     *
-     * Its own query rather than a window function, because `unusedOnly` filters on an
-     * aggregate: the count has to be grouped before it can be filtered, and a `COUNT(*) OVER ()`
-     * beside the rows would be computed before the HAVING and report the unfiltered number.
-     */
     const total = (
         db
-            .prepare(
-                `SELECT count(*) AS n FROM (
-                     SELECT t."id"
-                       FROM "Tag" t
-                       LEFT JOIN "MediaTag" mt ON mt."tagId" = t."id"
-                       LEFT JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1
-                      WHERE ${where.join(" AND ")}
-                      GROUP BY t."id"
-                      ${having}
-                 )`
-            )
-            .get(params) as { n: number }
+            .prepare(`SELECT count(*) AS n FROM "Tag" t WHERE ${where.join(" AND ")}`)
+            .get(params) as {
+            n: number;
+        }
     ).n;
 
     return { rows, total };
@@ -1482,10 +1449,11 @@ export interface BrowseOptions {
     picture?: TagBrowsePicture;
     /** By how sharp the picture shown is: any of those named. */
     sharpness?: TagBrowseSharpness[];
-    /** Whether it is on any videos, photos, or clips of the viewer's. */
-    videos?: TagBrowseYesNo;
+    /** Whether it is on any photos, or clips of the viewer's. */
     photos?: TagBrowseYesNo;
     clips?: TagBrowseYesNo;
+    /** The tags nothing carries, instead of those something does. */
+    unused?: boolean;
     /** Whether they have a name (§6 "Mystery performers"). */
     named?: TagBrowseYesNo;
     /** By how many videos carry it, and by the viewer's average rating: any of those named. */
@@ -1578,11 +1546,13 @@ const BROWSE_CONDITIONS = {
     >,
     favorite: { yes: `ut."favorite" IS NOT NULL`, no: `ut."favorite" IS NULL` },
     honored: { yes: `ut."honored" IS NOT NULL`, no: `ut."honored" IS NULL` },
-    videos: { yes: `${VIDEOS} > 0`, no: `${VIDEOS} = 0` },
     photos: { yes: `${PHOTOS} > 0`, no: `${PHOTOS} = 0` },
     clips: { yes: `${CLIPS} > 0`, no: `${CLIPS} = 0` },
+    // Always asked, one way or the other: a list is of what is used unless it is of what is not.
+    unused: { yes: `unused."id" IS NOT NULL`, no: `unused."id" IS NULL` },
     named: { yes: `t."unnamed" IS NULL`, no: `t."unnamed" IS NOT NULL` },
     size: {
+        none: `${VIDEOS} = 0`,
         one: `${VIDEOS} = 1`,
         few: `${VIDEOS} BETWEEN 2 AND 9`,
         some: `${VIDEOS} BETWEEN 10 AND 49`,
@@ -1612,15 +1582,15 @@ const BROWSE_CONDITIONS = {
 type BrowseQuestion = keyof typeof BROWSE_CONDITIONS;
 
 /** The conditions a browse asks for, one per question answered; several answers are any of them. */
-const browseConditions = (options: BrowseFilterOptions): Map<BrowseQuestion, string> => {
+const browseConditions = (options: BrowseOptions): Map<BrowseQuestion, string> => {
     const asked = new Map<BrowseQuestion, string>();
     const answers: Record<BrowseQuestion, readonly string[]> = {
         scope: options.scope ? [options.scope] : [],
         favorite: options.favorite ? [options.favorite] : [],
         honored: options.honored ? [options.honored] : [],
-        videos: options.videos ? [options.videos] : [],
         photos: options.photos ? [options.photos] : [],
         clips: options.clips ? [options.clips] : [],
+        unused: [options.unused ? "yes" : "no"],
         named: options.named ? [options.named] : [],
         size: options.size ?? [],
         rating: options.rating ?? [],
@@ -1778,22 +1748,25 @@ const DESCRIPTIVE = `EXISTS (SELECT 1 FROM "TagKeyword" tk WHERE tk."keywordId" 
                               AND (kw."ownerId" IS NULL OR kw."ownerId" = :viewer)
                             WHERE tk."tagId" = t."id")`;
 
-/** A browse's filters with nothing about the page: what the map asks. */
-export type BrowseFilterOptions = Omit<
-    BrowseOptions,
-    "sort" | "direction" | "shuffle" | "limit" | "offset"
->;
+/**
+ * On nothing at all, whoever is asking (§6 "Tidying the vocabulary"): no item in the library, no
+ * clip of anybody's (§14d), and neither describing anybody nor described. Never the viewer's own
+ * reach: these are offered for deletion, and a tag on a library they cannot open is in use.
+ */
+const NOTHING_CARRIES = (tag: string): string =>
+    `NOT EXISTS (SELECT 1 FROM "MediaTag" amt
+                    JOIN "Media" am ON am."id" = amt."mediaId" AND am."listable" = 1
+                   WHERE amt."tagId" = ${tag}."id")
+     AND NOT EXISTS (SELECT 1 FROM "ClipTag" act WHERE act."tagId" = ${tag}."id")
+     AND NOT EXISTS (SELECT 1 FROM "TagKeyword" atk WHERE atk."keywordId" = ${tag}."id")
+     AND NOT EXISTS (SELECT 1 FROM "TagKeyword" atk WHERE atk."tagId" = ${tag}."id")`;
 
 /**
  * The statement every browse read is built from: the facet's counts, joined to its tags, and the
- * filters asked as conditions. The page, the panel's counts and the map share it, so a dot, a row
- * and the number beside an answer are the same figures.
+ * filters asked as conditions. The page and the panel's counts share it, so a row and the number
+ * beside an answer are the same figures.
  */
-const browseStatement = (
-    domain: DomainKind,
-    owner: TagVocabulary,
-    options: BrowseFilterOptions
-) => {
+const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: BrowseOptions) => {
     const asked = browseConditions(options);
     let searched = "1";
     const params: Record<string, unknown> = {
@@ -1908,14 +1881,22 @@ const browseStatement = (
                  WHERE ct1."domain" = :domain AND ${inVocabulary('ct1."ownerId"', owner)}
                    AND ct1."kind" = :kind
                  GROUP BY ct."tagId"
+            ), "unused" AS MATERIALIZED (
+                SELECT ct2."id" FROM "Tag" ct2
+                 WHERE ct2."domain" = :domain AND ${inVocabulary('ct2."ownerId"', owner)}
+                   AND ct2."kind" = :kind
+                   AND ct2."id" NOT IN (SELECT "id" FROM "itemCounts")
+                   AND ${NOTHING_CARRIES("ct2")}
             )${keywordTables}`;
     const from = `FROM "Tag" t
                LEFT JOIN "itemCounts" media ON media."id" = t."id"
                LEFT JOIN "clipCounts" clips ON clips."id" = t."id"
+               LEFT JOIN "unused" ON unused."id" = t."id"
                LEFT JOIN "UserTag" ut ON ut."tagId" = t."id" AND ut."userId" = :viewer
               WHERE t."domain" = :domain AND ${inVocabulary('t."ownerId"', owner)}
                 AND t."kind" = :kind
-                AND (media."id" IS NOT NULL OR clips."id" IS NOT NULL OR ${DESCRIPTIVE})`;
+                AND (media."id" IS NOT NULL OR clips."id" IS NOT NULL
+                     OR unused."id" IS NOT NULL OR ${DESCRIPTIVE})`;
 
     /** Everything asked, except by one question: what the count beside its answers is of. */
     const matching = (except?: BrowseQuestion): string =>
@@ -1936,7 +1917,7 @@ const browseStatement = (
         const { total, unfiltered, ...counts } = db
             .prepare(
                 `${counted}
-                 SELECT count(*) AS "unfiltered", count(*) FILTER (WHERE ${matching()}) AS "total",
+                 SELECT count(*) FILTER (WHERE ${asked.get("unused")}) AS "unfiltered", count(*) FILTER (WHERE ${matching()}) AS "total",
                         ${answers.join(", ")}
                    ${from}`
             )
@@ -1951,11 +1932,9 @@ const browseStatement = (
 /**
  * One facet of a vocabulary, as somebody *looking* at it rather than tidying it (§6 "Tags").
  *
- * Not `listVocabulary`, which answers the management question: that one keeps unused tags
- * (they are what a cleanup is looking for) and orders by name only. Here the join is inner --
- * a tag nothing carries has nothing to show, and a row with an empty filmstrip is noise on a
- * page of people -- and the count is split by kind, because "Dad's videos" and "Dad's photos"
- * are two different things somebody opens this page for.
+ * A tag nothing carries has nothing to show, so it is listed only when `unused` asks for those
+ * and nothing else. The count is split by kind, because "Dad's videos" and "Dad's photos" are
+ * two different things somebody opens this page for.
  */
 export const browseTags = (
     domain: DomainKind,
@@ -2008,47 +1987,6 @@ export const browseTags = (
         .map((row) => parseAliases(row as WithAliasesJson<BrowseTagRow>));
 
     return { rows, ...tally() };
-};
-
-export interface MapTagRow {
-    id: string;
-    name: string;
-    videoCount: number;
-    imageCount: number;
-    averageRating: number | null;
-    favorite: 1 | null;
-}
-
-/**
- * Every tag a browse's filters leave, as figures only: the map's dots (§6 "The map").
- *
- * The same pass the panel's counts already make, so the map costs about what a page of rows
- * does -- the strips, which are the rest of a page, are not read at all. The most videos first,
- * so a `limit` keeps the tags with the most to show.
- */
-export const mapTags = (
-    domain: DomainKind,
-    owner: TagVocabulary,
-    options: BrowseFilterOptions & { limit: number }
-): { points: MapTagRow[]; total: number; unfiltered: number; counts: Record<string, number> } => {
-    if (options.rootIds.length === 0) {
-        return { points: [], total: 0, unfiltered: 0, counts: {} };
-    }
-
-    const { counted, from, matching, params, tally } = browseStatement(domain, owner, options);
-    const points = db
-        .prepare(
-            `${counted}
-             SELECT t."id", t."name", ut."favorite",
-                    ${VIDEOS} AS "videoCount", ${PHOTOS} AS "imageCount",
-                    ${AVERAGE} AS "averageRating"
-               ${from} AND ${matching()}
-              ORDER BY "videoCount" DESC, "imageCount" DESC, t."name" COLLATE NOCASE
-              LIMIT :limit`
-        )
-        .all({ ...params, limit: options.limit }) as MapTagRow[];
-
-    return { points, ...tally() };
 };
 
 /**
@@ -2979,6 +2917,16 @@ export const mediaIdsWithTag = (tagId: string): string[] =>
             mediaId: string;
         }[]
     ).map((row) => row.mediaId);
+
+/** How many items carry any of these tags, each counted once: the ones `mediaIdsWithTag` names. */
+export const countItemsWithTags = (tagIds: string[]): number =>
+    db
+        .prepare(
+            `SELECT count(DISTINCT "mediaId") FROM "MediaTag"
+              WHERE "tagId" IN (SELECT value FROM json_each(?))`
+        )
+        .pluck()
+        .get(JSON.stringify(tagIds)) as number;
 
 /**
  * Copies one item's tag assignments onto another (§10c).

@@ -14,7 +14,7 @@ import { NO_SUMMARY_NAMES, summarizeSearch } from "./searchSummary";
  * A page's view lives in its address (`urlView.ts`), which is what makes Back work. The
  * sidebar's links were fixed addresses, though, so stepping out to Tags and back through the
  * sidebar put every page back at its defaults -- the Duplicates tab, the Clips search, a
- * Manage table's page. So the address is remembered, and the sidebar points at what you last
+ * Tags list's filters. So the address is remembered, and the sidebar points at what you last
  * had. A remembered address is an ordinary one: every other way in -- a link, a shelf, a
  * shared address -- still says exactly what it means.
  *
@@ -89,7 +89,6 @@ export const REMEMBERED_PAGES: RememberedPage[] = [
     page("/tags/performers"),
     page("/tags/sources"),
     page("/tags/keywords"),
-    page("/tags/manage"),
 ];
 
 const entryFor = (path: string): RememberedPage | undefined =>
@@ -120,9 +119,14 @@ const REMEMBERED_SECTIONS: RememberedSection[] = [
             "/review/trash",
         ],
     },
+    {
+        name: "tags",
+        key: "ps:section:/tags",
+        pages: ["/tags/performers", "/tags/sources", "/tags/keywords"],
+    },
 ];
 
-export type RememberedSectionName = "review";
+export type RememberedSectionName = "review" | "tags";
 
 /** The section a path is in, and which of its pages; null when it is in none. */
 const sectionFor = (pathname: string): { section: RememberedSection; page: string } | null => {

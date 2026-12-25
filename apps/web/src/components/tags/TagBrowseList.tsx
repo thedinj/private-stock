@@ -20,11 +20,9 @@ import type { TagView } from "@/lib/tagView";
 import { TagHang } from "./TagHang";
 import { TagMosaicRow } from "./TagMosaicRow";
 import { TagTable } from "./TagTable";
-import { TagTile } from "./TagTile";
-import tileClasses from "./TagTile.module.scss";
 
 /**
- * One facet's tags, in any view but the map, loaded while scrolling (§6 "Tags").
+ * One facet's tags, in any view, loaded while scrolling (§6 "Tags").
  *
  * Pages of thirty arrive as the end of the list comes into view, so a facet of a thousand
  * performers costs what is looked at rather than what exists. A button stands in for the
@@ -34,7 +32,7 @@ import tileClasses from "./TagTile.module.scss";
 interface TagBrowseListProps {
     /** What the list asks for. The page's filter panel asks the same, for its counts. */
     filters: TagBrowseFilters;
-    view: Exclude<TagView, "map">;
+    view: TagView;
     /** The page's order, set from the table's headings. */
     onSort: (sort: TagBrowseSort, direction: SortDirection | null) => void;
     onDone: (message: string) => void;
@@ -117,7 +115,7 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                     </Text>
                     {/* Everything any of them is on, as one grid (§14e). Once the list is
                         narrowed, which is when "all of these, together" is the next question. */}
-                    {(filtered || Boolean(search)) && total > 0 && (
+                    {(filtered || Boolean(search)) && !filters.unused && total > 0 && (
                         <Button
                             component={Link}
                             href={gridHref(rows.map((row) => row.tag.id))}
@@ -141,7 +139,9 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
             ) : rows.length === 0 ? (
                 <Text size="sm" c="dimmed" py="md" data-beside-filters>
                     {unfiltered === 0
-                        ? empty
+                        ? filters.unused
+                            ? "Nothing here is unused."
+                            : empty
                         : search && !filtered
                           ? "Nothing by that name."
                           : onlyMark === "favorite"
@@ -150,28 +150,9 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
                               ? "No honours bestowed yet. Tap a favourite's heart to bestow them."
                               : "Nothing here matches these filters."}
                 </Text>
-            ) : view === "hang" ? (
+            ) : view === "pictures" ? (
                 <Box {...settled} data-under-filters>
                     <TagHang rows={rows} seed={seed} onDone={onDone} />
-                </Box>
-            ) : view === "tiles" ? (
-                // The names for the last search or sort stay up and settle while the next
-                // answer loads.
-                <Box
-                    className={`${tileClasses.wall} ${settled.className}`}
-                    aria-busy={settled["aria-busy"]}
-                    data-under-filters
-                >
-                    {rows.map((row) => (
-                        <TagTile
-                            key={row.tag.id}
-                            row={row}
-                            sort={sort}
-                            keywordId={keywordId}
-                            seed={seed}
-                            onDone={onDone}
-                        />
-                    ))}
                 </Box>
             ) : view === "table" ? (
                 <Box {...settled} data-under-filters>

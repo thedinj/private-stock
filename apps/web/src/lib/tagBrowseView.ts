@@ -30,7 +30,14 @@ import {
 import { facetLabelPlural } from "./facetLabels";
 import { describedGroups } from "./keywordPicks";
 import { DEFAULT_VIEW, markedTagsHref, viewToParams } from "./libraryQuery";
-import { directionField, enumField, textField, type Field, type ViewOf } from "./urlView";
+import {
+    directionField,
+    enumField,
+    flagField,
+    textField,
+    type Field,
+    type ViewOf,
+} from "./urlView";
 
 /**
  * What a Tags page is showing (§6 "Tags"): its search, order and filters, in the address, and
@@ -95,9 +102,10 @@ export const tagBrowseFields = {
     favorite: markField("favorite"),
     /** Those they honored, the same three ways (§6 "Honors"). */
     honored: markField("honored"),
-    videos: enumField("videos", YES_NO, "any"),
     photos: enumField("photos", YES_NO, "any"),
     clips: enumField("clips", YES_NO, "any"),
+    /** Only those nothing carries (§6 "Tidying the vocabulary"). */
+    unused: flagField("unused"),
     /** Performers with a name, or without one (§6 "Mystery performers"). */
     named: enumField("named", YES_NO, "any"),
     size: choicesField("size", tagBrowseSizeSchema.options),
@@ -185,9 +193,8 @@ const keywordPlace = ({ keywordsOn, keywordAmount }: TagBrowseView): string => {
     return keywordAmount === "any" ? "" : ` on them or ${videos}`;
 };
 
-/** The three questions with a yes and a no. */
+/** The questions with a yes and a no. How many videos asks whether there are any. */
 export const YES_NO_FILTERS = [
-    { key: "videos", label: "Videos", yes: "Has videos", no: "No videos" },
     { key: "photos", label: "Photos", yes: "Has photos", no: "No photos" },
     { key: "clips", label: "Clips", yes: "Has clips", no: "No clips" },
 ] as const;
@@ -199,6 +206,7 @@ export const NAMED_LABELS: Record<TagBrowseYesNo, string> = { yes: "Named", no: 
 export const SCOPE_LABELS: Record<TagScope, string> = { public: "Shared", private: "Private" };
 
 export const SIZE_LABELS: Record<TagBrowseSize, string> = {
+    none: "No videos",
     one: "1 video",
     few: "2–9 videos",
     some: "10–49 videos",
@@ -258,6 +266,7 @@ export const activeTagFilters = (
         label: `Not tagged ${keywordName(id) ?? "an unavailable keyword"}${keywordPlace(view)}`,
         clear: { notKeywords: view.notKeywords.filter((other) => other !== id) },
     })),
+    ...(view.unused ? [{ id: "unused", label: "Unused", clear: { unused: false } }] : []),
     ...(view.named === "any"
         ? []
         : [{ id: "named", label: NAMED_LABELS[view.named], clear: { named: "any" as const } }]),
@@ -330,9 +339,9 @@ export const onlyMark = (view: TagBrowseView): "favorite" | "honored" | null => 
 export const NO_TAG_FILTERS = {
     favorite: "any",
     honored: "any",
-    videos: "any",
     photos: "any",
     clips: "any",
+    unused: false,
     named: "any",
     scope: "any",
     size: tagBrowseFields.size.fallback,
@@ -435,7 +444,8 @@ export const tagGridHref = (kind: string, view: TagBrowseView, tagIds: string[])
     }
 
     const ids = tagIds.slice(0, TAG_GRID_LIMIT);
-    const gridKind = view.videos !== "no" ? "video" : view.photos !== "no" ? "image" : "clip";
+    const onlyWithout = view.size.length > 0 && view.size.every((size) => size === "none");
+    const gridKind = !onlyWithout ? "video" : view.photos !== "no" ? "image" : "clip";
 
     return `/?${viewToParams({
         ...DEFAULT_VIEW,

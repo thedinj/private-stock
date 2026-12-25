@@ -3769,7 +3769,7 @@ typing it, so no box asks. A write carries a facet and a name; the server gives 
    new one is the library's.
 
 Nothing is published by being typed. Publishing is an act of its own on a keyword that exists
-("Publish", in its menu and in Manage), and "Make private" is the way back.
+("Publish", in its menu, or for several ticked in the table), and "Make private" is the way back.
 
 It replaced two boxes, Shared and Private, with `scope` required on every write. That was chosen
 over one control with a toggle, whose failure is publishing something you meant to keep; coining
@@ -3882,29 +3882,45 @@ withdraw them is the one accident in the app with no remedy. One bulk apply may 
 both kinds, each applied to its own audience. A batch with anything private in it is its writer's
 alone, since its summary names every keyword in it.
 
-**Looking at the vocabulary is a different screen from tidying it.** The Tags section is four
-pages: Performers, Sources and Keywords to browse, and Manage for the table, the unused tags and
-the bulk applies that can be withdrawn. Browsing is for "show me everything with Dad in it";
-managing is for "where is the one I misspelled". One screen served the second question and made
-the first one a table of names with a count column.
+**Tidying the vocabulary happens on the lists themselves** (2026-12-25). The Tags section is three
+pages, Performers, Sources and Keywords, and the menu's Tags goes to the one used last. There was a
+fourth, Manage: a name-ordered table per facet, stacked, fifty rows each, with Edit, Merge, Publish
+and Delete on every row. It was built when browsing had no table and no filters. By a thousand
+performers it was a weaker copy of the lists' own Table: it could change one tag at a time, and
+nothing on it pointed at the tags that needed changing. What only it had went elsewhere:
 
-- **Tags: five views** (2026-12-18, from three rounds of mockups; replaces rows-or-tiles and
-  "Performers is tiles only"). Every facet offers the same five, from one switch: **Hang**,
-  **Tiles**, **Rows**, **Table** and **Map**. Only the picture's shape differs between a performer
-  and anything else. Each facet remembers its own view on this device (`useTagView`, `localStorage`
-  per room), not in the address: the view is a habit of where somebody sits, while the search, the
-  order and the filters — which are in the address — carry across all five unchanged. A facet
-  opens in its most attractive view until somebody picks: performers in the Hang, sources and
-  keywords in Rows.
-    - **Hang**: a salon wall of framed pictures packed edge to edge (`grid-auto-flow: dense`).
-      The viewer's hearts and the biggest two of each page hang larger, at most five a page, and
-      per page so a page arriving below never re-hangs the frames above it. At rest a frame says
+- **Unused** is a filter on the lists, a chip under "What it is on". It is off unless
+  asked for, so no other list shows a tag with nothing to show. Unused means by _anybody_
+  (`NOTHING_CARRIES`): no item in the library, no clip of anyone's, and neither describing a
+  performer or source nor described. A tag whose items the viewer cannot see is on neither list,
+  because these are offered for deletion.
+- **Several at once**, in the Table: rows of every kind can be ticked, and the bar offers Keywords
+  (performers and sources), **Publish** and **Delete**. The last two act on those of the ticked the
+  viewer may change, and say how many. One request, all or none (`/api/tags/selection`), after a
+  confirmation that names them and counts their items once each. Deleting is permanent.
+- **No merging of several.** Turned down by the owner: folding many tags into one has no undo, and
+  one wrong tick ruins it. Merging one at a time is on each row's menu.
+- **The web search sites** are on Admin › Household, and **withdrawing a bulk tagging** is in
+  Utilities (§14k).
+- "Coined by" was dropped. A facet a scraper invented no longer has a list: none exists, its tags
+  are still found by the header's search, and each has a page to edit or delete it from.
+
+- **Tags: three views** (2026-12-25; five from 2026-12-18). Every facet offers the same three,
+  from one switch: **Pictures**, **Rows** and **Table**. Only the picture's shape differs between a
+  performer and anything else. Each facet remembers its own view on this device (`useTagView`,
+  `localStorage` per room), not in the address: the view is a habit of where somebody sits, while
+  the search, the order and the filters — which are in the address — carry across all three
+  unchanged. A facet opens in its most attractive view until somebody picks: performers in
+  Pictures, sources and keywords in Rows.
+    - **Pictures**: a salon wall of framed pictures packed edge to edge (`grid-auto-flow: dense`).
+      It was labelled "Hang" until 2026-12-25; the owner wanted the word off the screen, and the
+      code keeps it (`TagHang`).
+      The viewer's hearts and the biggest two of each page are larger, at most five a page, and
+      per page so a page arriving below never rearranges the frames above it. At rest a frame says
       only its name; hovering lifts the ledger — videos, photos, clips, average, last tagged —
       over the picture. Touch screens have no hover: a long press lifts it (and not the
       browser's link menu), one frame at a time, and a tap anywhere — the lifted picture
       included, which then does not open the page — or a second long press lowers it.
-    - **Tiles**: the earlier one-card-per-tag wall, kept as it was (performers' default until
-      today, and liked).
     - **Rows**: a mosaic of what the tag is on — one large frame and seven small, then "+N · See
       all" into the grid. The large one is a source's or keyword's own picture, its item left out
       beside it; a performer's portrait has its own column before the name. It replaced the
@@ -3913,8 +3929,10 @@ the first one a table of names with a count column.
       tagged, heart. Rejected on 2026-12-08 when performers were found by face; offered now as one
       view of five because facets run to thousands and comparing figures is a job of its own. A
       sortable heading is a second handle on the page's one order: it sets the same sort the menu
-      shows, and pressing it again reverses it. No ticking rows or opening a row into its strip.
-    - **Map**: see "The map".
+      shows, and pressing it again reverses it. Rows can be ticked.
+    - **Dropped 2026-12-25**: **Tiles**, a second wall of pictures with the figures always showing;
+      and **Map**, dots by videos and average, whose two corners only set two filters and which
+      Insights' taste quadrant (§14i) nearly repeats for performers.
     - **Rejected**: a contact sheet with a loupe, and a card catalogue by letter.
 - **Tags: one filter column** (2026-12-18). Built from the library panel's parts
   (`SectionHeading`, `FilterRow`): sections that count what is on, rows that are closed and state
@@ -3923,21 +3941,8 @@ the first one a table of names with a count column.
   pictures"); the count, the headings and "nothing matches" move aside for it so they stay
   readable while filters are being set. The same filters for every view. Sections: **Your marks** (♥ Favourites, Your average), **What it is on** (Videos,
   Photos, Your clips, How many videos), **The picture** (Whose choice, Sharpness). A round of
-  "lens" tabs above the list — grainy picture, no picture, videos but no photos, the map's
-  corners — was rejected: a second way to filter beside the column, most of them filters it
+  "lens" tabs above the list — grainy picture, no picture, videos but no photos — was rejected: a second way to filter beside the column, most of them filters it
   already had.
-- **The map**: every tag the filters leave as a dot, videos across on a log scale (at least a
-  hundred wide, so the corners mean the same on a small facet) and the viewer's average up; tags
-  with no average yet wait in a tray beneath, favourites in oxblood. Two corners ask its
-  questions — "Loved, too little of" (4★ and up, 1–9 videos) and "Plenty, seldom loved" (50 and
-  up, under 3★ or no average) — and pressing one sets those two filters in the column, where they
-  are read and undone like any other: a corner is not a filter of its own. One request rather
-  than pages (`/api/tags/browse/map`), the same pass the panel's counts already make and no
-  strips, capped at `TAG_MAP_LIMIT` (3,000) with the most videos kept. While the map is the view,
-  the panel's counts come from it and the page's rows are not asked for. Not yet measured on the
-  NAS; it costs what a page of rows does, less the strips. It is drawn by `TagScatter`, as the
-  Insights taste quadrant is (§14i): one frame, axes and dot for both, each adding only its own
-  corners (2026-12-20).
 - **"Most videos", not "most items".** The count order ranks by videos, with photos only
   breaking a tie: a performer with forty photos and two videos is not who somebody browsing
   for something to watch is looking for. The counts shown stay split by kind.
@@ -3947,14 +3952,15 @@ the first one a table of names with a count column.
   row (`FilmstripRow`) for a tag, a companion, a view and a playlist.
 - **The library's frame** (2026-12-08, replacing filters folded behind a button). The order is in
   the pinned row, with a direction, as the library's one button (`OrderMenu`), and the row stays on
-  one line: under 1280px the five views fold into a menu. The filters open over the list (a column
+  one line: under 1280px the views fold into a menu. The filters open over the list (a column
   beside it until 2026-12-22), or in a drawer with the order on a phone; each one on is a chip that removes itself; and the list says "30 of 412".
   Chosen over a sortable table (people are found by face), a full-width wall with an "add filter"
   menu, and shelves grouped by rating.
     - **Sorts**: videos, photos, name, last tagged, date created, the viewer's average rating, the
       viewer's clips (2026-12-18, so every number column of the table sorts), and a shuffle by the
       pictures' seed. The row says what it was sorted by where its counts do not.
-    - **Filters**: favourites; videos, photos and clips, each its own any/yes/no; how many videos;
+    - **Filters**: favourites; how many videos, "None" among the answers (2026-12-25; whether it
+      had any was a question of its own); photos and clips, each any/yes/no; unused;
       the viewer's average rating; whose choice the picture is; and how sharp it is (see "How sharp
       a picture is"). "Automatic" includes a tag whose chosen picture's item the viewer cannot
       see; "Stand-in" (2026-12-18) is a tag with no picture of its own at all. Questions narrow
@@ -3968,12 +3974,12 @@ the first one a table of names with a count column.
     - **Cost**: the counts ride the pass that already counted the total, and the viewer's ratings
       are read once off `idx_UserMedia_rating` rather than per item. Sorts that read each item's own
       row -- newest item, running time -- were left out for that reason.
-- **Only tags that carry something.** An unused tag has nothing to show and belongs to Manage.
+- **Only tags that carry something**, unless "Unused" asks for the others.
 - **Keywords is one list** (2026-12-24), yours and the library's, sorted and paged together by one
   query: two lists joined in the browser could be neither. The shared ones carry the mark, and
   "Who sees it" in its filters narrows to Shared or Private. It was two lists, yours first.
-- **Each row's ⋯ menu opens Manage's own dialogues** — edit, merge, delete, publish — so a
-  one-off fix does not mean leaving the page, and there is one set of dialogues rather than two.
+- **Each row's ⋯ menu** edits, merges, deletes and publishes that one tag, in the dialogues the
+  tag's own page uses (`TagDialogs`).
 - **A tag has its own page** (`/tags/<id>`): a picture window like the room's, a ledger of its
   facts, a tasting and a showcase of the set, shelves that are ordinary library queries (see "A
   tag's shelves"), and what else is found on its items. "See all" is the library filtered to the
@@ -3993,7 +3999,8 @@ the first one a table of names with a count column.
 
 **The thumbnails change daily, not per visit.** A strip is a seeded sample: one windowed query
 per page of tags, ordered by the same computed permutation the shuffled grid uses (`shuffle.ts`),
-applied to rowids. The seed is the local day unless somebody presses reshuffle, which writes
+applied to rowids. The seed is the local day unless somebody presses Reshuffle, which is offered under
+the Shuffle order (and for the pictures alone until 2026-12-25) and writes
 `?seed=` into the address. Random per visit was rejected: Back from somebody's page landed on a
 wall that had rearranged itself, and the art cache never got a second hit. Sampled items go
 through `listByIds`, so a strip never shows an item the viewer could not open.
@@ -4010,7 +4017,7 @@ private state.
   with three hundred favourite performers would scroll past all of them to reach anybody else,
   and a section would show each of them twice.
 - **The Tags area only, for now.** The flag is on the browse row and the profile, not on `Tag`
-  itself, so pickers, Manage, the library filters and the room do not see it. Each of those is a
+  itself, so pickers, the library filters and the room do not see it. Each of those is a
   separate decision when somebody wants it.
 - **The mark follows the tag.** A merge, or a private tag published onto an existing name, moves
   people's marks to the survivor (a favourite on either side stays a favourite). Making a tag
@@ -4048,7 +4055,7 @@ keeps that job; honors are for finding the top ten or so. The app says **Honours
 - **One drawn heart everywhere** (`HeartGlyph`): outline, filled, crowned. The ♥ character differs
   by font and none has a crowned one. The crown is gold in every room (`honorGold`), not the
   room's accent. Picked from thirteen over a gold rim, laurels, a medal and an ace of hearts.
-- **Charts crown them too** (2026-12-24). On the map and the taste quadrant (`TagScatter`) the
+- **Charts crown them too** (2026-12-24). On the taste quadrant (`TagScatter`) the
   crowned heart takes the dot's place, over the others; on the co-star network it sits on the
   circle's edge, since the circle's size is their videos; on the treemap it is on a small plate,
   because red and gold are lost on the tiles' red and brass. The Insights cards that leave the
@@ -4160,7 +4167,7 @@ foot. Everything that can be done is in the bar under it.
 - **One Edit panel** (`TagEditPanel`): the picture first, then the name, aliases, links and facet, and
   Merge, Publish and Delete at its foot. From the right on a wide screen, from the foot of a
   phone. Anybody may choose a picture, so anybody has the button; somebody who may not change the
-  vocabulary gets the picture alone. The row menus on the browse pages and Manage open the same
+  vocabulary gets the picture alone. The row menus on the browse pages open the same
   form and dialogues (`TagDialogs`).
 - **No "See all".** The counts already link to the same set, as does each shelf's own heading.
 - **The bar stays at the top on a wide screen** as the shelves scroll. On a phone it is four equal
@@ -4231,7 +4238,7 @@ menu is on the tag's page (`w`, then a digit), its peek card, and the tag's menu
   placeholder of an engine's URL and the browser opens it: `{name}`, `{slug}` (`jane-doe`, for a
   site with a page per name) or `{any}` (`"Jane Doe" OR "J. Doe"`).
 - **The engines are the household's, and an administrator's to change.** A `Setting`, not a list
-  per person, edited on Tags › Manage beside what it configures (§12b). Google and Google Images
+  per person, edited on Admin › Household (on Tags › Manage until that page went, 2026-12-25). Google and Google Images
   until somebody saves a list; a list saved empty stays empty.
 - **Each engine names its rooms and its facets.** The room is filtered on the server, so one room's
   sites are never sent to a tab in another.
@@ -4314,14 +4321,14 @@ TagPicture  tagId → Tag (cascade), source ('user' | 'auto'), relPath, smallRel
   the tag.
 - **A stand-in that is right can be kept** (decided 2026-10-08). A browse tile with no picture of
   its own shows one of its items' covers, which changes with the seed. The tag's page shows the
-  same one in the inset: the window's item, from the same seed. "Keep this picture…" in the
-  tile's menu, or "Keep it…" in the tag page's picture dialogue, opens the framing dialogue at the
+  same one in the inset: the window's item, from the same seed. "Keep it…" in the tag
+  page's picture dialogue opens the framing dialogue at the
   moment that cover came from — framing, not a straight copy, because a cover is 16:9 and a
   performer's picture a portrait.
 - **An automatic picture that is right can be kept too** (decided 2026-11-30). Once every
   performer, source and keyword had an automatic picture (2026-10-11), a stand-in was rare and
   "Keep" with it — yet the automatic one is redrawn whenever a better face is confirmed or a
-  typical look moves. "Keep this picture" in the inset's menu, the Edit panel and the tile's menu copies the
+  typical look moves. "Keep this picture" in the inset's menu and the Edit panel copies the
   automatic picture's files to a chosen one, with its item, moment and crop (`keepTagPicture`).
   Copied rather than cut again, because it is already framed; copied rather than shared, because
   the jobs overwrite and the sweep removes the automatic files. "Remove this picture" then hands
@@ -4430,7 +4437,7 @@ than the name alone.
 | Review › Faces, Matches    | first among the faces for comparison                                                                               |
 
 Deliberately not: the filter panel, whose twenty chips a facet would become a wall of pictures;
-grid tiles; Manage, which is for tidying names; a clip's tags, which are in a dense list.
+grid tiles; a clip's tags, which are in a dense list.
 
 **An item's tags are tiles** (redrawn 2026-12-10, from a round of mockups). The card that put an
 88-pixel picture beside the name was as wide as its name and as tall as the name wrapped, so a row
@@ -4559,7 +4566,7 @@ then a lookup in the picture's own row rather than a join into each tag's item a
 The ~600 pixel picture files themselves cannot stand in for it: they are always about 600 wide,
 however blurry the source was. Bitrate was left out; what counts as low depends on the codec.
 
-**Low-key on purpose.** Nothing marks sharpness on a hang, a tile or a row at rest. It shows in
+**Low-key on purpose.** Nothing marks sharpness on a picture or a row at rest. It shows in
 three places, each where it is the question being asked: the **Sharpness** row, last and closed
 in "The picture"; the table's **Picture** column, which appears only while that filter is on;
 and the framing dialog, where a meter marked at 300 and 600 and a word under the previews change
@@ -8512,7 +8519,7 @@ administrator arrives with. **Review** (`/review/*`: duplicates, names, faces, u
 one entry over five queues, returning to the last used), **Libraries** (`/admin/libraries`:
 libraries, scanning, the scan schedule), **Processing** (`/admin/processing`: activity, stages
 and quiet hours, OCR, transcoding, with the pause in its header) and **Household**
-(`/admin/household`: people and invitations). `/admin` itself redirects to Processing, and the
+(`/admin/household`: people and invitations, and the web search sites). `/admin` itself redirects to Processing, and the
 old `/duplicates`, `/ocr`, `/unreadable` and `/trash` redirect to their new homes. Processing ›
 Activity lists failed work that still stands — nothing of that kind queued for that item
 since — with Retry through the door each kind already has: a stage through the same request as
@@ -10425,8 +10432,8 @@ this document is this menu.
   otherwise go nowhere. The last search and its ×, the libraries, the pinned views and playlists,
   and the pages under Studio and Tags are in these lists.
 - **A section opens on the page that covers all of it, where it has one, and lists that page first**
-  (2026-12-24): Playlists on all views and playlists, Tags on Manage tags rather than Performers.
-  Studio has none, so it opens on its first page, and Review on the queue last used.
+  (2026-12-24): Playlists on all views and playlists. Studio has none, so it opens on its first
+  page; Review opens on the queue last used and Tags on the kind last looked at.
 - **On a phone, a bar along the bottom**: Library, Playlists, Studio, Tags, Insights. **A caret
   means a press opens the list, always; no caret means it goes there** (2026-12-23),
   whatever page you are on. There is a caret where there is more than one place to choose from:
@@ -10440,8 +10447,7 @@ this document is this menu.
   no mark, here or on the strip (§5f "One person, two tags").
 - **Review is on the strip**, not with the upkeep: sorting is much of what the app is for.
 - **Every row in a menu has an icon** (2026-12-23), and a hairline where one kind of row gives way
-  to another: the libraries under the last search, the pinned under Playlists, the tag lists under
-  Manage tags. The menu points at what opened it and rises into place in under a fifth of a second.
+  to another: the libraries under the last search, the pinned under Playlists. The menu points at what opened it and rises into place in under a fifth of a second.
   The page menus -- ⋯, Order, Play and the rest -- have the same look: the pointer and the rise
   come from the theme (`MENU_POPOVER`), so a new `Menu` has them already and needs only its rows'
   `leftSection`. In a list with one choice, the tick stands where the icon would. _Turned down with
@@ -11020,18 +11026,17 @@ changes to what is showing apply in place (§13b).
 
 The library was the only page that worked this way, and every other list page paid for it:
 Duplicates forgot its tab when you opened an item and came back, a tag search was gone after
-looking at one performer, and the Manage tables reset after checking a count in the library. The
+looking at one performer, and the tag tables reset after checking a count in the library. The
 rule is now the same everywhere a list is browsed:
 
 - **View state lives in the address** — tab, search, filters, sort, layout, page. Declared once
   per page as fields in `urlView.ts` (`defineView` plus `useUrlView`), which leaves defaults out
   of the URL, reads nonsense as the default, writes with `replace` so Back leaves the page rather
   than stepping through its filters, and guards against two writes close together undoing each
-  other. A page holding several lists gives each a `prefix`: the Manage tables are
-  `performer.public.page`, `tag.private.q` and so on, in one address. Back and the item page's
+  other. A page holding several lists would give each a `prefix`; none does today. Back and the item page's
   "Back to …" then return to it unchanged, because both go back to an address.
 - **The sidebar returns you there.** `rememberedPages.ts` lists the pages it remembers (the
-  library, Captures, Clips, Reels, Duplicates and the four tag pages). The sidebar records each
+  library, Captures, Clips, Reels, Duplicates and the three tag pages). The sidebar records each
   one's address as it changes, per device, and links to it. A page opts in by being listed. The
   tag profile's "← Performers" and the reel page's "← Reels" point at the same remembered
   addresses rather than at the plain ones.
@@ -11625,19 +11630,6 @@ There is one list and one box now (§6 "One keyword box"), and `SharedMark` is t
 says whose a keyword is: a small two-people glyph, "Shared: everyone sees this keyword" on hover. Performers
 and sources can never be private, so nothing marks them. The two words survive as answers to a
 filter and in the sentence before something is removed from everybody.
-
-**Tags › Manage is split by facet.** It was two cards, one per system, each a table with a
-facet filter over it — so the first put every performer under "Shared". Now it is a card per
-facet in `tagKinds` order, each a `VocabularyTable` fixed to that facet (no facet filter, no
-Facet column). Keywords is one table (2026-12-24; it was two, Shared then Private), each row offering
-what its reader may do to it. The known facets are drawn empty too.
-A facet a scraper invented gets a card after them, found through `GET /api/tags` with no kind
-(`tags.kinds()`), because this is the screen where a stray facet gets tidied and one with no
-card could not be. The administrator-only note sits on the card for Performers and Sources and
-on Keywords for the shared ones: your private keywords are always yours to rename. Each table
-sorts by Count or A–Z, A–Z by default, and the sort is the query's (`sort` on the vocabulary
-request) rather than the component's: a table paged fifty at a time and sorted in the browser
-would show the busiest of the first fifty names, not the busiest tags.
 
 **The filter panel's tags are laid out exactly as the item page's.** It used to have a Shared
 section holding Keywords, Performers and Sources as dividers, then a Private one: one list that
@@ -13811,8 +13803,8 @@ that counts a set opens it, as on the wall.
   up by share at 4-5★. Split at the middle count and the person's own share, which names the
   corners hidden gems, core, overstock and shrug. A dot is tapped to be named rather than opened
   -- on a phone a tap is the only hover -- and a corner lists its performers, which open.
-  Drawn by `TagScatter`, the tag map's frame (§6 "The map"), so the two read alike: the same
-  log-videos axis with its powers of ten, the same rules and dots, a name over the dot on hover.
+  Drawn by `TagScatter`: a log-videos axis with its powers of ten, and a name over the dot on
+  hover.
 - **Loved against disliked** (was "Rating fingerprints"): each performer with 5+ rated as one
   100% bar around a centre line -- 1-2★ left of it, 4-5★ right, 3★ straddling -- most rated first,
   each part opening those videos. It replaced a row of five histogram bars per performer, each
@@ -14060,6 +14052,12 @@ the foot of the main list under Insights — visited now and then, like it. Two 
 the owner from a longer list (a picture's pHash against the library, a file's hash, a look search
 from a picture, a filename dry run, OCR of a picture, finding an item by path); the others wait
 until they are asked for.
+
+### Withdraw a bulk tagging
+
+The applies made from a filter or on many clips, newest five first, each of which can be taken
+back (§5d "Bulk tagging from a filter"). Moved here from Tags › Manage (2026-12-25): everybody can
+tag in bulk, so it could not go behind Admin.
 
 ### Search the web
 

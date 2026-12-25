@@ -15,7 +15,7 @@ import { TagPictureArt } from "./TagPictureArt";
 import { tagFigures } from "./tagFigures";
 
 /**
- * A facet hung like a salon wall (§6 "Tags: five views"): every tag a framed picture, the ones
+ * A facet hung like a salon wall (§6 "Tags: three views"): every tag a framed picture, the ones
  * that matter most to the viewer hung larger, packed edge to edge.
  *
  * The performers' default, and the most attractive way into any facet: a face, or a place's

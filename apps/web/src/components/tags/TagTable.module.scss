@@ -142,7 +142,14 @@
 }
 
 .nameCell {
-    min-width: 200px;
+    min-width: 180px;
+    // One unbroken name must not push the figures and the row's menu off the screen.
+    overflow-wrap: anywhere;
+}
+
+.aliases {
+    // Cut mid-word: a line of one long alias would otherwise be cut to nothing.
+    word-break: break-all;
 }
 
 .name {
@@ -187,6 +194,14 @@
 .markCell {
     width: 44px;
     padding-inline: 0;
+}
+
+// The row's menu, held at the edge while the figures scroll beneath: it is where one tag is edited,
+// merged and deleted.
+.table .actionsCell {
+    position: sticky;
+    right: 0;
+    background-color: var(--ps-page);
 }
 
 .sharpness {

@@ -23,22 +23,21 @@ import { TagRowActions } from "@/components/tags/TagRowActions";
 import { SharedMark } from "./SharedMark";
 import { TagHeart } from "./TagHeart";
 import { itemsText } from "./KeywordFact";
-import { averageText } from "./tagFigures";
+import { averageText, tagDay } from "./tagFigures";
 import { TagPictureArt } from "./TagPictureArt";
 import { TagSelectionBar } from "./TagSelectionBar";
 import classes from "./TagTable.module.scss";
-import { tagDay } from "./TagSortFact";
 
 /**
- * A facet as a ledger (§6 "Tags: five views"): one line a tag, its figures in columns, for
+ * A facet as a ledger (§6 "Tags: three views"): one line a tag, its figures in columns, for
  * comparing and for tidying -- the view for a facet of thousands.
  *
  * A column's heading is a second handle on the page's one order: pressing it sets the order the
  * menu shows, and pressing it again reverses it. Columns with no order of their own -- the
  * picture, the heart -- have plain headings.
  *
- * Performers and sources can be ticked, to put keywords on several at once (§6 "Keywords on
- * performers and sources"). A tick lasts while its row is listed: taking "acquire more" off
+ * Rows can be ticked, to publish, delete or -- performers and sources -- put keywords on several
+ * at once (§6 "Tidying the vocabulary"). A tick lasts while its row is listed: taking "acquire more" off
  * everybody in the list filtered by it leaves nobody ticked out of sight.
  *
  * The picture's sharpness has a column only while the Sharpness filter is on: that is when the
@@ -190,8 +189,7 @@ const TableRow: React.FC<{
     showSharpness: boolean;
     seed: number;
     onDone: (message: string) => void;
-    /** Whether it is ticked, where this facet's tags can be. */
-    ticked: boolean | null;
+    ticked: boolean;
     onTick: () => void;
 }> = ({ row, sort, keywordId, showSharpness, seed, onDone, ticked, onTick }) => {
     const { tag } = row;
@@ -201,16 +199,14 @@ const TableRow: React.FC<{
 
     return (
         <Table.Tr data-ticked={ticked || undefined}>
-            {ticked !== null && (
-                <Table.Td className={classes.tickCell}>
-                    <Checkbox
-                        checked={ticked}
-                        onChange={onTick}
-                        aria-label={`Select ${tag.name}`}
-                        classNames={{ root: classes.tick, body: classes.tickBody }}
-                    />
-                </Table.Td>
-            )}
+            <Table.Td className={classes.tickCell}>
+                <Checkbox
+                    checked={ticked}
+                    onChange={onTick}
+                    aria-label={`Select ${tag.name}`}
+                    classNames={{ root: classes.tick, body: classes.tickBody }}
+                />
+            </Table.Td>
             <Table.Td className={classes.thumbCell}>
                 <Link
                     href={profileHref}
@@ -240,7 +236,7 @@ const TableRow: React.FC<{
                 </Link>{" "}
                 <SharedMark kind={tag.kind} isPrivate={tag.private} />
                 {(tag.aliases?.length ?? 0) > 0 && (
-                    <Text size="xs" c="dimmed" lineClamp={1}>
+                    <Text size="xs" c="dimmed" lineClamp={1} className={classes.aliases}>
                         also {tag.aliases?.join(", ")}
                     </Text>
                 )}
@@ -324,7 +320,7 @@ const TableRow: React.FC<{
                     name={tag.name}
                 />
             </Table.Td>
-            <Table.Td className={classes.markCell}>
+            <Table.Td className={`${classes.markCell} ${classes.actionsCell}`}>
                 <TagRowActions
                     tag={{ ...tag, mediaCount: row.videoCount + row.imageCount }}
                     onDone={onDone}
@@ -346,10 +342,9 @@ export const TagTable: React.FC<TagTableProps> = ({
     onDone,
 }) => {
     const kind = rows[0]?.tag.kind ?? "";
-    const tickable = isDescribedKind(kind);
     const columns: Column[] = [
         NAME_COLUMN,
-        ...(tickable ? [{ label: facetLabelPlural("tag") }] : []),
+        ...(isDescribedKind(kind) ? [{ label: facetLabelPlural("tag") }] : []),
         ...(keywordId ? [{ label: "With it", sort: "keywordItems" as const, numeric: true }] : []),
         ...(rows[0]?.reach
             ? describedKinds.map((each) => ({
@@ -380,21 +375,17 @@ export const TagTable: React.FC<TagTableProps> = ({
                 <Table className={classes.table} verticalSpacing={6} horizontalSpacing="sm">
                     <Table.Thead>
                         <Table.Tr>
-                            {tickable && (
-                                <Table.Th className={classes.tickCell}>
-                                    <Checkbox
-                                        checked={ticked.length >= most.length}
-                                        indeterminate={
-                                            ticked.length > 0 && ticked.length < most.length
-                                        }
-                                        onChange={() =>
-                                            setPicked(new Set(ticked.length > 0 ? [] : most))
-                                        }
-                                        aria-label="Select every row listed"
-                                        classNames={{ root: classes.tick, body: classes.tickBody }}
-                                    />
-                                </Table.Th>
-                            )}
+                            <Table.Th className={classes.tickCell}>
+                                <Checkbox
+                                    checked={ticked.length >= most.length}
+                                    indeterminate={ticked.length > 0 && ticked.length < most.length}
+                                    onChange={() =>
+                                        setPicked(new Set(ticked.length > 0 ? [] : most))
+                                    }
+                                    aria-label="Select every row listed"
+                                    classNames={{ root: classes.tick, body: classes.tickBody }}
+                                />
+                            </Table.Th>
                             <Table.Th className={classes.heading}>
                                 <span className={classes.hidden}>Picture</span>
                             </Table.Th>
@@ -413,7 +404,7 @@ export const TagTable: React.FC<TagTableProps> = ({
                             <Table.Th className={classes.heading}>
                                 <span className={classes.hidden}>Favourite</span>
                             </Table.Th>
-                            <Table.Th className={classes.heading}>
+                            <Table.Th className={`${classes.heading} ${classes.actionsCell}`}>
                                 <span className={classes.hidden}>Actions</span>
                             </Table.Th>
                         </Table.Tr>
@@ -428,15 +419,20 @@ export const TagTable: React.FC<TagTableProps> = ({
                                 showSharpness={showSharpness}
                                 seed={seed}
                                 onDone={onDone}
-                                ticked={tickable ? picked.has(row.tag.id) : null}
+                                ticked={picked.has(row.tag.id)}
                                 onTick={() => toggle(row.tag.id)}
                             />
                         ))}
                     </Table.Tbody>
                 </Table>
             </Box>
-            {tickable && ticked.length > 0 && (
-                <TagSelectionBar kind={kind} tagIds={ticked} onClear={() => setPicked(new Set())} />
+            {ticked.length > 0 && (
+                <TagSelectionBar
+                    kind={kind}
+                    tags={rows.map((row) => row.tag).filter((tag) => picked.has(tag.id))}
+                    onClear={() => setPicked(new Set())}
+                    onDone={onDone}
+                />
             )}
         </>
     );

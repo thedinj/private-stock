@@ -13,7 +13,6 @@ import {
     MoreGlyph,
     PencilGlyph,
     PeopleGlyph,
-    StillGlyph,
     TrashGlyph,
 } from "@/components/media/Glyph";
 import { useAuth } from "@/lib/api/AuthProvider";
@@ -48,19 +47,12 @@ interface TagRowActionsProps {
      * text (the browse pages). The dialogues are the same either way.
      */
     variant?: "buttons" | "menu";
-    /**
-     * Where a tile is showing a picture nobody chose, the menu can keep it (§6 "A tag's
-     * picture"): a stand-in -- one of its items' covers -- through the framing dialogue, an
-     * automatic picture as it is. The label says which, by its ellipsis.
-     */
-    keepPicture?: { label: string; onClick: () => void };
 }
 
 export const TagRowActions: React.FC<TagRowActionsProps> = ({
     tag,
     onDone,
     variant = "buttons",
-    keepPicture,
 }) => {
     const { hasScope } = useAuth();
     const scope: TagScope = tag.private ? "private" : "public";
@@ -102,14 +94,6 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                                 onClick={() => setDialog("keywords")}
                             >
                                 Keywords…
-                            </Menu.Item>
-                        )}
-                        {keepPicture && (
-                            <Menu.Item
-                                leftSection={<StillGlyph size={16} />}
-                                onClick={keepPicture.onClick}
-                            >
-                                {keepPicture.label}
                             </Menu.Item>
                         )}
                         {curator && tag.unnamed && (

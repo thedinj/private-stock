@@ -40,8 +40,8 @@ import { KeywordPicker } from "./KeywordPicker";
  * parts: section headings that count what is on, and closed rows that state their value in
  * brass and open to change it, one at a time.
  *
- * The same column whichever view is showing -- hang, tiles, rows, table or map -- so switching
- * views never changes what is asked. Every answer carries how many tags it would leave, so an
+ * The same column whichever view is showing, so switching views never
+ * changes what is asked. Every answer carries how many tags it would leave, so an
  * empty one is seen before it is pressed. The questions narrow together; two answers to one
  * question widen each other, since a tag has one count and one average.
  *
@@ -116,6 +116,7 @@ const stated = <T extends string>(chosen: readonly T[], labels: Record<T, string
 const AVERAGE_LABELS = { ...RATING_LABELS, none: "No average yet" };
 
 const SIZE_SHORT: Record<keyof typeof SIZE_LABELS, string> = {
+    none: "None",
     one: "1",
     few: "2–9",
     some: "10–49",
@@ -254,9 +255,27 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
             <Stack gap="xs">
                 <SectionHeading
                     label="What it is on"
-                    count={onCount + (view.size.length > 0 ? 1 : 0)}
+                    count={onCount + (view.size.length > 0 ? 1 : 0) + (view.unused ? 1 : 0)}
                 />
                 <Stack gap={2}>
+                    <FilterRow
+                        label="How many videos"
+                        value={stated(view.size, SIZE_SHORT)}
+                        open={openRow === "size"}
+                        onToggle={toggleRow("size")}
+                    >
+                        <Answers
+                            answers={labelled(tagBrowseSizeSchema.options, SIZE_SHORT)}
+                            chosen={view.size}
+                            onToggle={(value) =>
+                                onChange({
+                                    size: toggled(tagBrowseSizeSchema.options, view.size, value),
+                                })
+                            }
+                            count={count("size")}
+                            touch={touch}
+                        />
+                    </FilterRow>
                     {YES_NO_FILTERS.map(({ key, label, yes, no }) => {
                         const answers = [
                             { value: "yes" as const, label: yes },
@@ -286,25 +305,20 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                             </FilterRow>
                         );
                     })}
-                    <FilterRow
-                        label="How many videos"
-                        value={stated(view.size, SIZE_SHORT)}
-                        open={openRow === "size"}
-                        onToggle={toggleRow("size")}
-                    >
-                        <Answers
-                            answers={labelled(tagBrowseSizeSchema.options, SIZE_SHORT)}
-                            chosen={view.size}
-                            onToggle={(value) =>
-                                onChange({
-                                    size: toggled(tagBrowseSizeSchema.options, view.size, value),
-                                })
-                            }
-                            count={count("size")}
-                            touch={touch}
-                        />
-                    </FilterRow>
                 </Stack>
+                {/* On no item or clip, and left out of every other list (§6 "Tidying the vocabulary"). */}
+                <Answers
+                    answers={[{ value: "yes" as const, label: "Unused" }]}
+                    chosen={view.unused ? ["yes"] : []}
+                    onToggle={() => onChange({ unused: !view.unused })}
+                    count={count("unused")}
+                    touch={touch}
+                />
+                {view.unused && (
+                    <Text size="xs" c="dimmed">
+                        On no item or clip. Tick several in the Table to delete them together.
+                    </Text>
+                )}
             </Stack>
 
             <Stack gap="xs">

@@ -136,7 +136,6 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
         source: useRememberedHref("/tags/sources"),
         tag: useRememberedHref("/tags/keywords"),
     };
-    const manageHref = useRememberedHref("/tags/manage");
 
     if (error) {
         return <LoadFailed error={error} what="this tag" onRetry={() => void refetch()} />;
@@ -166,7 +165,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const shelved = shelves.some((shelf) => shelf.id === "with")
         ? new Set(shelves.flatMap((shelf) => shelf.items.map((item) => item.id)))
         : null;
-    const back = browseHref[tag.kind] ?? manageHref;
+    const back = browseHref[tag.kind] ?? "/tags";
     const onKind = (of: "performer" | "source"): number =>
         data.describes.find((each) => each.kind === of)?.total ?? 0;
     const describes =

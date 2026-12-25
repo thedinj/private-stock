@@ -130,7 +130,7 @@ export const WebSearchAnything: React.FC = () => {
             {hasScope("admin") && (
                 <Anchor
                     component={Link}
-                    href="/tags/manage#web-searches"
+                    href="/admin/household#web-searches"
                     prefetch={false}
                     size="xs"
                 >

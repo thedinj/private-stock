@@ -51,6 +51,14 @@ describe("remembering a page", () => {
         expect(store.get("ps:libraryView")).toBe("sort=random&view=grid&seed=5&page=1");
     });
 
+    it("remembers which kind of tag was looked at last, and not one tag's own page", () => {
+        rememberPage("/tags/keywords", "unused=1");
+        rememberPage("/tags/some-id", "");
+
+        expect(store.get("ps:section:/tags")).toBe("/tags/keywords");
+        expect(store.get("ps:page:/tags/keywords")).toBe("unused=1");
+    });
+
     it("records a listed page's whole address", () => {
         rememberPage("/reels", "q=intro&page=2");
 

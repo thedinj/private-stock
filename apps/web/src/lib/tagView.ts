@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { roomKey } from "./activeDomain";
 
 /**
- * How a Tags page lays its tags out (§6 "Tags: five views"), remembered per facet on this
+ * How a Tags page lays its tags out (§6 "Tags: three views"), remembered per facet on this
  * device.
  *
  * One set for every facet, so a performer and a keyword are browsed the same way; each facet
@@ -12,28 +12,32 @@ import { roomKey } from "./activeDomain";
  * the order -- which are -- carry across every view unchanged.
  */
 
-export const TAG_VIEWS = ["hang", "tiles", "rows", "table", "map"] as const;
+export const TAG_VIEWS = ["pictures", "rows", "table"] as const;
 export type TagView = (typeof TAG_VIEWS)[number];
 
 export const TAG_VIEW_LABELS: Record<TagView, string> = {
-    hang: "Hang",
-    tiles: "Tiles",
+    pictures: "Pictures",
     rows: "Rows",
     table: "Table",
-    map: "Map",
 };
 
 /**
- * What a facet opens in until somebody picks: the most attractive view for it. Performers hang,
- * faces first; anything else is a row, which shows a place's or a word's range.
+ * What a facet opens in until somebody picks: the most attractive view for it. Performers in
+ * pictures, faces first; anything else is a row, which shows a place's or a word's range.
  */
-export const defaultTagView = (kind: string): TagView => (kind === "performer" ? "hang" : "rows");
+export const defaultTagView = (kind: string): TagView =>
+    kind === "performer" ? "pictures" : "rows";
 
 const keyFor = (kind: string) => roomKey(`ps:tagView:${kind}`);
 
+/** What Pictures was stored as until 2026-12-25, when Tiles was still a second wall of them. */
+const FORMER_PICTURES = ["hang", "tiles"];
+
 /** A stored view read back; anything unrecognised is no choice at all. */
 export const parseTagView = (stored: string | null): TagView | null =>
-    TAG_VIEWS.find((view) => view === stored) ?? null;
+    stored !== null && FORMER_PICTURES.includes(stored)
+        ? "pictures"
+        : (TAG_VIEWS.find((view) => view === stored) ?? null);
 
 const listeners = new Set<() => void>();
 /** This page's choices, for a browser that will not store them: they hold until it is left. */
@@ -60,7 +64,7 @@ const read = (kind: string): string | null => {
 
 /**
  * The facet's view and a way to change it. Null while the server renders and through the first
- * client render, so a page that remembers Table does not draw a Hang first and swap it.
+ * client render, so a page that remembers Table does not draw Pictures first and swap it.
  */
 export const useTagView = (kind: string): [TagView | null, (view: TagView) => void] => {
     const stored = useSyncExternalStore(

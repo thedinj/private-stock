@@ -99,7 +99,7 @@ describe("the query key factory", () => {
             true
         );
         expect(startsWith(queryKeys.ocr.tuneEstimates(), queryKeys.ocr.all())).toBe(true);
-        // The vocabulary: one stroke has to reach the suggestion lists, the management table
+        // The vocabulary: one stroke has to reach the suggestion lists, the browse lists
         // and the batch history, because a rename moves all three (§6).
         expect(startsWith(queryKeys.tags.byKind("tag"), queryKeys.tags.all())).toBe(true);
         expect(startsWith(queryKeys.tags.list("p"), queryKeys.tags.all())).toBe(true);

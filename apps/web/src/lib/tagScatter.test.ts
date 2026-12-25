@@ -12,13 +12,6 @@ describe("videosAxis", () => {
         expect(axis.ticks).toEqual([1, 10]);
     });
 
-    it("widens to atLeast so a small set keeps its proportions", () => {
-        const axis = videosAxis([3], { atLeast: 99 });
-
-        expect(axis.at(9)).toBeCloseTo(0.5);
-        expect(axis.ticks).toEqual([1, 10]);
-    });
-
     it("starts at from, leaving no empty band on the left", () => {
         const axis = videosAxis([5, 500], { from: 5 });
 

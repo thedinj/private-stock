@@ -405,21 +405,15 @@ export type MediaTag = z.infer<typeof mediaTagSchema>;
  * nothing on screen to say a value had been left out.
  */
 /**
- * Reading the whole vocabulary a viewer can see, for the management screen (§6).
+ * Finding one tag in a vocabulary by name, for the merge dialogue (§6).
  *
- * Paged, searched and filtered on the server. The alternative — fetch every tag and filter in
- * the browser — is fine at fifty tags and not at the several thousand a performer facet reaches
- * on a real library, which is the size this screen exists to make manageable.
+ * Paged and searched on the server: a facet reaches thousands on a real library.
  */
 export const vocabularyQuerySchema = z.object({
     /** Only the library's, or only the viewer's own. Left out for both. */
     scope: tagScopeSchema.optional(),
     kind: facetKindSchema.optional(),
     search: z.string().trim().max(200).optional(),
-    /** Only tags nothing carries. The cleanup case, and the one a count-ordered list hides. */
-    unusedOnly: z.coerce.boolean().optional(),
-    /** Most-carried first, or by name. Name by default: this is a list to find a tag in. */
-    sort: z.enum(["count", "name"]).default("name"),
     limit: z.coerce.number().int().min(1).max(200).default(50),
     offset: z.coerce.number().int().min(0).default(0),
 });
@@ -431,17 +425,6 @@ export const vocabularyResponseSchema = z.object({
     total: z.number(),
 });
 export type VocabularyResponse = z.infer<typeof vocabularyResponseSchema>;
-
-/**
- * Every facet that has a tag in it, known ones first (`GET /api/tags` with no `kind`).
- *
- * What the management screen builds its sections from, so a facet a scraper invented still
- * gets one: a tag that cannot be seen is a tag nobody can remove.
- */
-export const facetKindsResponseSchema = z.object({
-    kinds: z.array(z.string()),
-});
-export type FacetKindsResponse = z.infer<typeof facetKindsResponseSchema>;
 
 /** What a retroactive vocabulary change actually did, so the UI can report it. */
 export const tagChangeResultSchema = z.object({

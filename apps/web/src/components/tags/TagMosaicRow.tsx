@@ -12,13 +12,12 @@ import { SharedMark } from "./SharedMark";
 import { TagHeart } from "./TagHeart";
 import { KeywordFact } from "./KeywordFact";
 import { KindCounts } from "./KindCounts";
-import { averageText } from "./tagFigures";
+import { averageText, tagDay } from "./tagFigures";
 import classes from "./TagMosaicRow.module.scss";
 import { TagPictureArt } from "./TagPictureArt";
-import { tagDay } from "./TagSortFact";
 
 /**
- * One tag as a row with a mosaic of what it is on (§6 "Tags: five views"): the name and its
+ * One tag as a row with a mosaic of what it is on (§6 "Tags: three views"): the name and its
  * figures, then one large frame and seven small, and a last frame saying how many more.
  *
  * The rows view for every facet. Where the strip it replaced was one size of frame, the mosaic

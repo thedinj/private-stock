@@ -393,6 +393,12 @@ vi.mock("@private-stock/db", async () => {
 
                 return removed;
             },
+            countItemsWithTags: (tagIds: string[]) =>
+                new Set(
+                    assignments
+                        .filter((row) => tagIds.includes(row.tagId))
+                        .map((row) => row.mediaId)
+                ).size,
             mediaIdsWithTag: (tagId: string) =>
                 assignments.filter((row) => row.tagId === tagId).map((row) => row.mediaId),
             /**
@@ -546,13 +552,16 @@ const {
     setTagMarks,
     honoredTags,
     createTag,
+    countSelectionItems,
     deleteTag,
+    deleteTags,
     getMediaTags,
     listSelectionTags,
     listTags,
     listVocabulary,
     mergeTags,
     publishTag,
+    publishTags,
     unpublishTag,
     updateTag,
 } = await import("./tagService");
@@ -1020,14 +1029,55 @@ describe("moving a tag between the two systems", () => {
     });
 });
 
+describe("changing several tags at once", () => {
+    const idOf = (name: string) => tags.find((tag) => tag.name === name)!.id;
+
+    beforeEach(() => {
+        put("m1", { kind: "tag", names: ["One", "Two"], scope: "private" }, ANNA);
+        put("m2", { kind: "tag", names: ["Two"], scope: "private" }, ANNA);
+        put("m2", { kind: "tag", names: ["Shared"], scope: "public" }, ADMIN);
+    });
+
+    it("counts the items they are on once each, and says nothing of anybody else's", () => {
+        const ids = [idOf("One"), idOf("Two")];
+
+        expect(countSelectionItems(ids, ANNA)).toEqual({ items: 2 });
+        expect(countSelectionItems(ids, BEN)).toEqual({ items: 0 });
+    });
+
+    it("deletes all of them, and rebuilds each item once", () => {
+        reindexed = [];
+
+        expect(deleteTags([idOf("One"), idOf("Two"), idOf("One")], ANNA)).toEqual({
+            tags: 2,
+            affected: 2,
+        });
+        expect(tags.map((tag) => tag.name)).toEqual(["Shared"]);
+        expect([...reindexed].sort()).toEqual(["m1", "m2"]);
+    });
+
+    it("deletes none when one is not theirs to delete", () => {
+        expect(() => deleteTags([idOf("One"), idOf("Shared")], ANNA)).toThrow(AuthorizationError);
+        expect(() => deleteTags([idOf("Shared"), idOf("One")], ADMIN)).toThrow(NotFoundError);
+        expect(tags).toHaveLength(3);
+    });
+
+    it("publishes their own, and none when one is somebody else's", () => {
+        put("m3", { kind: "tag", names: ["Bens"], scope: "private" }, BEN);
+
+        expect(() => publishTags([idOf("One"), idOf("Bens")], ANNA)).toThrow(NotFoundError);
+        expect(libraryTags("m1")).toEqual([]);
+        expect(publishTags([idOf("One"), idOf("Two")], ANNA)).toEqual({ tags: 2, affected: 2 });
+        expect(libraryTags("m1").sort()).toEqual(["One", "Two"]);
+    });
+});
+
 describe("reading a vocabulary", () => {
     it("gives the public one to anybody", () => {
         put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
 
         expect(
-            listVocabulary({ scope: "public", sort: "name", limit: 50, offset: 0 }, BEN).tags.map(
-                (t) => t.name
-            )
+            listVocabulary({ scope: "public", limit: 50, offset: 0 }, BEN).tags.map((t) => t.name)
         ).toEqual(["Beach"]);
     });
 
@@ -1035,10 +1085,7 @@ describe("reading a vocabulary", () => {
         put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
         put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
         const read = (auth: AuthContext) =>
-            listVocabulary({ sort: "name", limit: 50, offset: 0 }, auth).tags.map((t) => [
-                t.name,
-                t.private,
-            ]);
+            listVocabulary({ limit: 50, offset: 0 }, auth).tags.map((t) => [t.name, t.private]);
 
         expect(read(ANNA)).toEqual([
             ["Beach", false],
@@ -1051,12 +1098,10 @@ describe("reading a vocabulary", () => {
     it("gives the private one only to its owner", () => {
         put("m1", { kind: "tag", names: ["Mine"], scope: "private" }, ANNA);
 
-        expect(
-            listVocabulary({ scope: "private", sort: "name", limit: 50, offset: 0 }, ANNA).tags
-        ).toHaveLength(1);
-        expect(
-            listVocabulary({ scope: "private", sort: "name", limit: 50, offset: 0 }, BEN).tags
-        ).toEqual([]);
+        expect(listVocabulary({ scope: "private", limit: 50, offset: 0 }, ANNA).tags).toHaveLength(
+            1
+        );
+        expect(listVocabulary({ scope: "private", limit: 50, offset: 0 }, BEN).tags).toEqual([]);
     });
 });
 
@@ -1516,10 +1561,9 @@ describe("rooms", () => {
         expect(listTags("genre", ANNA).map((tag) => tag.name)).toEqual(["Noir"]);
         expect(listTags("genre", ANNA_HOME).map((tag) => tag.name)).toEqual(["Holidays"]);
         expect(
-            listVocabulary(
-                { scope: "public", sort: "name", limit: 50, offset: 0 },
-                ANNA_HOME
-            ).tags.map((tag) => tag.name)
+            listVocabulary({ scope: "public", limit: 50, offset: 0 }, ANNA_HOME).tags.map(
+                (tag) => tag.name
+            )
         ).toEqual(["Holidays"]);
     });
 

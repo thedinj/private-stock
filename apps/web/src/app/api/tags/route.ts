@@ -5,12 +5,7 @@ import { createTagSchema, describedKindSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import {
-    createTag,
-    listFacetKinds,
-    listTagsOffThread,
-    searchTagsOffThread,
-} from "@/lib/services/tagService";
+import { createTag, listTagsOffThread, searchTagsOffThread } from "@/lib/services/tagService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -19,8 +14,7 @@ export const runtime = "nodejs";
 export const fetchCache = "force-no-store";
 
 const listQuerySchema = z.object({
-    /** Omit to get the list of facets instead of one facet's tags. */
-    kind: z.string().trim().min(1).max(40).optional(),
+    kind: z.string().trim().min(1).max(40),
     limit: z.coerce.number().int().min(1).max(2_000).default(500),
     /**
      * What somebody is typing into a tag box (§5b "One rule for names"). With it, the facet's
@@ -35,9 +29,7 @@ const listQuerySchema = z.object({
 /**
  * The tag vocabulary.
  *
- * With a `kind`, one facet's tags and their counts — what an autocomplete needs. Without it,
- * just the facet names, which is what the filter panel needs to build itself before it knows
- * what to ask for.
+ * One facet's tags and their counts — what an autocomplete needs.
  */
 export async function GET(request: Request) {
     try {
@@ -45,10 +37,6 @@ export async function GET(request: Request) {
 
         const params = Object.fromEntries(new URL(request.url).searchParams);
         const query = listQuerySchema.parse(params);
-
-        if (!query.kind) {
-            return NextResponse.json({ kinds: listFacetKinds(auth) });
-        }
 
         if (query.q) {
             return NextResponse.json(

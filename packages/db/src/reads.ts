@@ -104,8 +104,6 @@ export const reads = {
     // The Tags screen's pages (`browseTags`): each tag's counts by kind, 0.4-2.5 s of the web's
     // thread on a cold NAS, every page (2026-12-02, `[stall]`).
     browseTags: tagRepo.browseTags,
-    // The same pass without the page or the strips: every tag the filters leave, for the map.
-    mapTags: tagRepo.mapTags,
     isFavoriteTag: userTagRepo.isFavorite,
     favoriteTags: userTagRepo.favoriteTags,
     recentTagPicks: userTagRepo.recentPicks,

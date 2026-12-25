@@ -282,7 +282,7 @@ const WebSearchPanel: React.FC<{ subject: Subject; onLeave: () => void }> = ({
                         {hasScope("admin") && (
                             <Anchor
                                 component={Link}
-                                href="/tags/manage#web-searches"
+                                href="/admin/household#web-searches"
                                 prefetch={false}
                                 size="xs"
                                 ml="auto"

@@ -3,11 +3,10 @@ import { describedKinds, type TagBrowseRow } from "@private-stock/core";
 import { facetLabelPlural } from "@/lib/facetLabels";
 
 import { itemsText } from "./KeywordFact";
-import { tagDay } from "./TagSortFact";
 
 /**
- * The cheap facts every view states about a tag (§6 "Tags: five views"): what the browse pass
- * already counted, in the same words on a hang's ledger, a row and the table, so a figure never
+ * The cheap facts every view states about a tag (§6 "Tags: three views"): what the browse pass
+ * already counted, in the same words on a picture's ledger, a row and the table, so a figure never
  * reads one way in one view and another in the next.
  */
 
@@ -15,6 +14,13 @@ export interface TagFigure {
     label: string;
     value: string;
 }
+
+/** SQLite's UTC timestamp, as a local day. */
+export const tagDay = (value: string): string =>
+    new Date(value.includes("T") ? value : `${value.replace(" ", "T")}Z`).toLocaleDateString(
+        undefined,
+        { day: "numeric", month: "short", year: "numeric" }
+    );
 
 export const averageText = (average: number | null): string =>
     average === null ? "—" : `${average.toFixed(1)}★`;

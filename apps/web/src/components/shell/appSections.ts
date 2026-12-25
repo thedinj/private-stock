@@ -18,7 +18,6 @@ import {
     ReelGlyph,
     ReviewGlyph,
     ScissorsGlyph,
-    SlidersGlyph,
     SourceGlyph,
     StillGlyph,
     ViewGlyph,
@@ -96,7 +95,7 @@ export const useAppSections = (): AppSection[] => {
     const performersHref = useRememberedHref("/tags/performers");
     const sourcesHref = useRememberedHref("/tags/sources");
     const keywordsHref = useRememberedHref("/tags/keywords");
-    const manageHref = useRememberedHref("/tags/manage");
+    const tagsHref = useRememberedSectionHref("tags");
 
     const lastSearch = useLastLibrarySearch();
     const tagNames = useRememberedTagNames();
@@ -271,24 +270,12 @@ export const useAppSections = (): AppSection[] => {
         {
             key: "tags",
             label: "Tags",
-            // The page with every kind on it, rather than one kind's.
-            href: manageHref,
+            // Whichever kind was looked at last.
+            href: tagsHref,
             Glyph: KeywordGlyph,
             active: pathname.startsWith("/tags"),
-            here: ["/tags/performers", "/tags/sources", "/tags/keywords", "/tags/manage"].includes(
-                pathname
-            ),
+            here: ["/tags/performers", "/tags/sources", "/tags/keywords"].includes(pathname),
             pages: [
-                {
-                    ...page(
-                        "manage",
-                        "Manage tags",
-                        manageHref,
-                        pathname === "/tags/manage",
-                        SlidersGlyph
-                    ),
-                    group: "every",
-                },
                 page(
                     "performers",
                     facetLabelPlural("performer"),
