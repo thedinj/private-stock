@@ -41,8 +41,8 @@ export const ReviewQueues: React.FC = () => (
         {/* Every room has names in its files; faces only where its stages fill the queue (§21). */}
         <QueueLink path="/review/names" label="Names" />
         {roomRuns("faces") && <QueueLink path="/review/faces" label="Faces" />}
-        {/* Found from faces, so only where faces are read (§5f "One person, two tags"). */}
-        {roomRuns("faces") && <QueueLink path="/review/same-person" label="Same person?" />}
+        {/* Found by names as well as faces, so in every room (§5f "One person, two tags"). */}
+        <QueueLink path="/review/same-person" label="Same person?" />
         {/* Your verdicts, sent to the bin a pile at a time (§10j). */}
         <QueueLink path="/review/clearing-out" label="Clearing out" />
         <QueueLink path="/review/unreadable" label="Unreadable" />

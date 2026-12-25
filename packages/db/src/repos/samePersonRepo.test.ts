@@ -60,6 +60,22 @@ beforeEach(() => {
     performer("yve", "family");
 });
 
+describe("what the detectors read", () => {
+    it("gives each performer's names, aliases included, and none for a label", () => {
+        db.prepare(
+            `INSERT INTO "TagAlias" ("id", "tagId", "name", "nameNorm") VALUES ('x', 'katie', 'Kit', 'kit')`
+        ).run();
+        db.prepare(`UPDATE "Tag" SET "unnamed" = 1 WHERE "id" = 'natty'`).run();
+
+        const names = new Map(
+            repo.detectorInputs().performers.map((each) => [each.tagId, [...each.names].sort()])
+        );
+
+        expect(names.get("katie")).toEqual(["Kit", "katie"]);
+        expect(names.get("natty")).toEqual([]);
+    });
+});
+
 describe("pairs", () => {
     it("are replaced whole by a run, in its order, room by room", () => {
         repo.replacePairs([finding("ann", "bea")]);

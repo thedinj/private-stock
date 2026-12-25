@@ -19,6 +19,7 @@ import { SectionHeading } from "@/components/library/SectionHeading";
 import { FilterRow } from "@/components/library/FilterRow";
 import { MarkLabel } from "@/components/library/MarkLabel";
 import { TriChip } from "@/components/library/TriChip";
+import { useAuth } from "@/lib/api/AuthProvider";
 import { markChipState, nextMark } from "@/lib/markChip";
 import {
     activeTagFilters,
@@ -130,6 +131,7 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
     counts,
     touch = false,
 }) => {
+    const { hasScope } = useAuth();
     // One row open at a time, as in the library: the column stays a list of what is set.
     const [openRow, setOpenRow] = useState<string | null>(null);
     const toggleRow = (row: string) => () => setOpenRow((open) => (open === row ? null : row));
@@ -255,7 +257,12 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
             <Stack gap="xs">
                 <SectionHeading
                     label="What it is on"
-                    count={onCount + (view.size.length > 0 ? 1 : 0) + (view.unused ? 1 : 0)}
+                    count={
+                        onCount +
+                        (view.size.length > 0 ? 1 : 0) +
+                        (view.unused ? 1 : 0) +
+                        (view.duplicates ? 1 : 0)
+                    }
                 />
                 <Stack gap={2}>
                     <FilterRow
@@ -318,6 +325,16 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                     <Text size="xs" c="dimmed">
                         On no item or clip. Tick several in the Table to delete them together.
                     </Text>
+                )}
+                {/* The pairs waiting on Same person?, which are administrators' (§5f). */}
+                {kind === "performer" && hasScope("admin") && (
+                    <Answers
+                        answers={[{ value: "yes" as const, label: "Possible duplicates" }]}
+                        chosen={view.duplicates ? ["yes"] : []}
+                        onToggle={() => onChange({ duplicates: !view.duplicates })}
+                        count={count("duplicates")}
+                        touch={touch}
+                    />
                 )}
             </Stack>
 

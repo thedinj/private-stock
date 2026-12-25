@@ -3580,7 +3580,7 @@ a merge that keeps the folded name as an alias. What is missing is anything that
 administrator that a merge is needed. A split tag stays split until somebody happens to notice that
 two pages show one face.
 
-**Three detectors, because no single one finds them all.** Measured on a production snapshot
+**Several detectors, because no single one finds them all.** Measured on a production snapshot
 (2026-12-18: 548 performer references, about 150,000 pairs in the same room), each found
 duplicates the other two could not see:
 
@@ -3607,12 +3607,38 @@ pairs with the most shared items are partners, with references that are far apar
 face of its own" or "one person on screen" is what keeps them out. Plain overlap would fill the
 queue with them.
 
-**Names are not a detector, yet.** Name likeness would have found one of the eight (a handle
-that is the name plus digits). It would have found none of the cases that prompted this, where
-the names have nothing in common. It can be added once there is a case only it would catch.
+**Names alike** (the fourth detector, 2026-12-25). It was left out at first: it would have found one
+of those eight pairs, and none of the cases that prompted this. What changed is where new tags come
+from: 383 of 995 performers were coined in thirty days, many from handles. A performer's aliases are
+pairs already known to be one person, so the rule was measured on them (`nameLikeness.ts`):
+
+| Rule                                                         | Known pairs found | New pairs asked about |
+| ------------------------------------------------------------ | ----------------- | --------------------- |
+| The same but for spacing                                     | 43                | 0                     |
+| Digits, x and xo runs, the/its/real/not, vip/tv/official off | 119               | 0                     |
+| And repeated letters once                                    | 158               | 0                     |
+| And descriptive words off (little, miss, baby, girl)         | 158               | 3                     |
+| 75% alike as written                                         | 187               | 18                    |
+| **Trimmed, then 80% alike**                                  | **208**           | **13**                |
+| Trimmed, then 75% alike                                      | 225               | 41                    |
+
+- Of about 1,100 known pairs two thirds have nothing in common, so this joins the others and does
+  not replace them. The list was chosen from the names it was measured on, which flatters it.
+- Descriptive words stay: they are part of the name.
+- Labels ("Mystery Performer 14") have no name to compare. Performers only: among 28 sources and 40
+  keywords there was no pair, and flagging keywords was turned down (§6).
+- Faces under 0.3 alike, or both of them on one item as two people, overrule the names.
+- Coining, renaming or merging a performer queues a references run, so a new pair is found soon after.
+
+**Said before the second tag exists.** Every box a performer is typed into (§5b) offers a performer
+whose trimmed name is exactly the typed one, marked "Looks like the same name", above the new name.
+For everybody, since it merges nothing. Enter in a performer box still adds what was typed.
 
 **Where it is asked.** Review › **Same person?**, for administrators only, because merging is
-theirs (§5b). It is shown in every room that reads faces. Each row is a pair: both performers side
+theirs (§5b). It is shown in every room, since names need no faces. Two ways lead there
+(2026-12-25), both for administrators: a line on the performer's own page, "Might be the same as …",
+with Compare opening that performer's pairs alone; and **Possible duplicates** in the Performers
+list's filters, which lists those nothing carries too. A card on Home was turned down. Each row is a pair: both performers side
 by side, each with their picture, name, aliases and item count, and the evidence in words. For
 example: "B's face is on 2 of A's 3 items with people in them, and every face on them is already
 somebody else's", or "Their faces are 0.75 alike, and each looks more like the other than like

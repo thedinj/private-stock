@@ -10,7 +10,8 @@ const unit = (...values: number[]): Float32Array => {
     return Float32Array.from(values.map((value) => value / length));
 };
 
-const performers = (...ids: string[]) => ids.map((tagId) => ({ tagId, domain: "cellar" }));
+const performers = (...ids: string[]) =>
+    ids.map((tagId) => ({ tagId, domain: "cellar", names: [] as string[] }));
 
 /** Each item's tags, and its people by who they are taken to be. */
 const library = (
@@ -58,8 +59,8 @@ describe("two references alike", () => {
         expect(
             findSamePersonPairs({
                 performers: [
-                    { tagId: "ann", domain: "cellar" },
-                    { tagId: "bea", domain: "family" },
+                    { tagId: "ann", domain: "cellar", names: [] },
+                    { tagId: "bea", domain: "family", names: [] },
                 ],
                 anchors: [
                     { tagId: "ann", centre: unit(1, 0) },
@@ -174,5 +175,84 @@ describe("partners", () => {
 describe("samePersonKey", () => {
     it("is the same whichever way round", () => {
         expect(samePersonKey("b", "a")).toBe(samePersonKey("a", "b"));
+    });
+});
+
+describe("names alike", () => {
+    const named = (names: Record<string, string[]>, domain = "cellar") =>
+        Object.entries(names).map(([tagId, each]) => ({ tagId, domain, names: each }));
+    const nothing = { anchors: [], tagged: [], people: [] };
+
+    it("pairs a handle with its name, the smaller first, and by an alias", () => {
+        expect(
+            findSamePersonPairs({
+                ...nothing,
+                performers: named({ lucy: ["Lucy Moon"], zhandle: ["Somebody", "thelucymoonxx"] }),
+                tagged: [{ mediaId: "x", tagId: "lucy" }],
+            })
+        ).toEqual([
+            {
+                tagId: "zhandle",
+                otherTagId: "lucy",
+                domain: "cellar",
+                kind: "names",
+                similarity: null,
+                items: null,
+                outOf: null,
+            },
+        ]);
+    });
+
+    it("asks nothing across rooms, or of those with no name", () => {
+        expect(
+            findSamePersonPairs({
+                ...nothing,
+                performers: [
+                    ...named({ a: ["Lucy Moon"] }),
+                    ...named({ b: ["Lucy Moon"] }, "family"),
+                    ...named({ c: [], d: [] }),
+                ],
+            })
+        ).toEqual([]);
+    });
+
+    it("lets faces far apart, and two people on one item, overrule the names", () => {
+        const both = named({ a: ["Lucy Moon"], b: ["lucymoonxx"] });
+
+        expect(
+            findSamePersonPairs({
+                ...nothing,
+                performers: both,
+                anchors: [
+                    { tagId: "a", centre: unit(1, 0) },
+                    { tagId: "b", centre: unit(0, 1) },
+                ],
+            })
+        ).toEqual([]);
+        expect(
+            findSamePersonPairs({
+                anchors: [],
+                performers: both,
+                ...library({ x: { tags: ["a", "b"], people: ["a", "b"] } }),
+            })
+        ).toEqual([]);
+    });
+
+    it("puts those whose faces are alike too before the rest", () => {
+        const found = findSamePersonPairs({
+            ...nothing,
+            performers: named({
+                a: ["Lucy Moon"],
+                b: ["lucymoonxx"],
+                c: ["Anna Winters"],
+                d: ["annawintersvip"],
+            }),
+            anchors: [
+                { tagId: "c", centre: unit(1, 0) },
+                { tagId: "d", centre: unit(1, 1.6) },
+            ],
+        });
+
+        expect(found.map((pair) => pair.tagId)).toEqual(["c", "a"]);
     });
 });

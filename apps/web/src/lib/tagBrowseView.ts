@@ -106,6 +106,8 @@ export const tagBrowseFields = {
     clips: enumField("clips", YES_NO, "any"),
     /** Only those nothing carries (§6 "Tidying the vocabulary"). */
     unused: flagField("unused"),
+    /** Only performers in a pair waiting on Same person? (§5f), for administrators. */
+    duplicates: flagField("duplicates"),
     /** Performers with a name, or without one (§6 "Mystery performers"). */
     named: enumField("named", YES_NO, "any"),
     size: choicesField("size", tagBrowseSizeSchema.options),
@@ -267,6 +269,9 @@ export const activeTagFilters = (
         clear: { notKeywords: view.notKeywords.filter((other) => other !== id) },
     })),
     ...(view.unused ? [{ id: "unused", label: "Unused", clear: { unused: false } }] : []),
+    ...(view.duplicates
+        ? [{ id: "duplicates", label: "Possible duplicates", clear: { duplicates: false } }]
+        : []),
     ...(view.named === "any"
         ? []
         : [{ id: "named", label: NAMED_LABELS[view.named], clear: { named: "any" as const } }]),
@@ -342,6 +347,7 @@ export const NO_TAG_FILTERS = {
     photos: "any",
     clips: "any",
     unused: false,
+    duplicates: false,
     named: "any",
     scope: "any",
     size: tagBrowseFields.size.fallback,

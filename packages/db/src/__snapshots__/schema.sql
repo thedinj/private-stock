@@ -1053,7 +1053,7 @@ CREATE TABLE "SamePersonPair" (
             "tagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
             "otherTagId" TEXT NOT NULL REFERENCES "Tag" ("id") ON DELETE CASCADE,
             "domain" TEXT NOT NULL CHECK(length("domain") BETWEEN 1 AND 32),
-            "kind" TEXT NOT NULL CHECK("kind" IN ('faces', 'noOwnFace', 'onePerson')),
+            "kind" TEXT NOT NULL CHECK("kind" IN ('faces', 'noOwnFace', 'onePerson', 'names')),
             "rank" INTEGER NOT NULL,
             "similarity" REAL,
             "items" INTEGER,

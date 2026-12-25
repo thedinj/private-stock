@@ -216,11 +216,6 @@ export const tagSchema = z.object({
 export type Tag = z.infer<typeof tagSchema>;
 
 /**
- * What a tag box is offered for what was typed (§5b "One rule for names"), best match first.
- * `near` is true when nothing matched as typed and these are close spellings instead — the box
- * then offers the new name first, since it may really be somebody else.
- */
-/**
  * "Not them", said from "Find untagged" of items whose own text names a tag (§5d): they stop
  * being offered for it.
  */
@@ -229,9 +224,19 @@ export const mentionRefusalSchema = z.object({
 });
 export type MentionRefusal = z.infer<typeof mentionRefusalSchema>;
 
+/**
+ * What a tag box is offered for what was typed (§5b "One rule for names"), best match first.
+ * `near` is true when nothing matched as typed and these are close spellings instead — the box
+ * then offers the new name first, since it may really be somebody else.
+ */
 export const tagSearchResponseSchema = z.object({
     tags: z.array(tagSchema),
     near: z.boolean(),
+    /**
+     * Performers whose name is the typed one but for a handle's trimmings (§5f "Names alike"), and
+     * which do not match as typed: said before a second tag for one person is coined.
+     */
+    alike: z.array(tagSchema),
 });
 export type TagSearchResponse = z.infer<typeof tagSearchResponseSchema>;
 

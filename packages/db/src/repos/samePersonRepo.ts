@@ -19,12 +19,23 @@ import { SETTLED_BY_TAG } from "./appearanceRepo.js";
  * somebody, else settled by a tag the item carries (§5f "Settled by a tag").
  */
 export const detectorInputs = (): Omit<SamePersonInput, "anchors"> => {
-    const performers = db
-        .prepare(
-            `SELECT "id" AS "tagId", "domain" FROM "Tag"
-              WHERE "kind" = 'performer' AND "ownerId" IS NULL`
-        )
-        .all() as SamePersonInput["performers"];
+    // A label ("Mystery Performer 14") is not a name: they are all alike but for the number.
+    const performers = (
+        db
+            .prepare(
+                `SELECT t."id" AS "tagId", t."domain",
+                        iif(t."unnamed" IS NULL,
+                            (SELECT json_group_array(n."name") FROM (
+                                SELECT t."name" AS "name"
+                                UNION ALL
+                                SELECT a."name" FROM "TagAlias" a WHERE a."tagId" = t."id"
+                            ) n),
+                            '[]') AS "names"
+                   FROM "Tag" t
+                  WHERE t."kind" = 'performer' AND t."ownerId" IS NULL`
+            )
+            .all() as { tagId: string; domain: string; names: string }[]
+    ).map((row) => ({ ...row, names: JSON.parse(row.names) as string[] }));
 
     const tagged = db
         .prepare(

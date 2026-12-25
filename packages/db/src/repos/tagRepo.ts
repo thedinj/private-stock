@@ -4,6 +4,7 @@ import {
     allowsPrivate,
     ConflictError,
     isTypoOf,
+    nameCore,
     mysteryLabel,
     SETTING_KEYS,
     type MarkFilter,
@@ -1095,16 +1096,17 @@ export const searchByKind = (
     owner: TagVocabulary,
     search: string,
     limit: number
-): { rows: TagWithCountRow[]; near: boolean } => {
+): { rows: TagWithCountRow[]; near: boolean; alike: TagWithCountRow[] } => {
     const condition = tagSearchCondition(search, { domain, owner, kind });
 
     if (!condition) {
-        return { rows: [], near: false };
+        return { rows: [], near: false, alike: [] };
     }
 
-    const rows = db
-        .prepare(
-            `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
+    const matching = (sql: string, params: Record<string, unknown>): TagWithCountRow[] =>
+        db
+            .prepare(
+                `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
                     t."ownerId", t."createdById", t."unnamed", u."displayName" AS "createdBy",
                     count(m."id") AS "mediaCount", ${ALIASES_COLUMN}
                FROM "Tag" t
@@ -1113,15 +1115,54 @@ export const searchByKind = (
                LEFT JOIN "User" u ON u."id" = t."createdById"
               WHERE t."domain" = :domain AND t."kind" = :kind
                 AND ${inVocabulary('t."ownerId"', owner)}
-                AND ${condition.sql}
+                AND ${sql}
               GROUP BY t."id"
               ORDER BY "mediaCount" DESC, t."name" COLLATE NOCASE, t."ownerId"
               LIMIT :limit`
-        )
-        .all({ domain, kind, owner: vocabularyOwner(owner), limit, ...condition.params })
-        .map((row) => parseAliases(row as WithAliasesJson<TagWithCountRow>));
+            )
+            .all({ domain, kind, owner: vocabularyOwner(owner), limit, ...params })
+            .map((row) => parseAliases(row as WithAliasesJson<TagWithCountRow>));
 
-    return { rows, near: "typoIds" in condition.params };
+    const near = "typoIds" in condition.params;
+    const rows = matching(condition.sql, condition.params);
+    const lookalikes = kind === "performer" ? performersAlike(domain, search) : [];
+    const matched = new Set(near ? [] : rows.map((row) => row.id));
+    const ids = lookalikes.filter((id) => !matched.has(id));
+    const alike =
+        ids.length === 0
+            ? []
+            : matching(`t."id" IN (SELECT value FROM json_each(:alikeIds))`, {
+                  alikeIds: JSON.stringify(ids),
+              });
+
+    return { rows: rows.filter((row) => !ids.includes(row.id)), near, alike };
+};
+
+/**
+ * The library's performers whose name, or an alias, is the typed one but for a handle's trimmings
+ * (§5f "Names alike"): the same core exactly, which on the production library is never somebody
+ * else. Those only known by a label have no name to be like.
+ */
+const performersAlike = (domain: DomainKind, typed: string): string[] => {
+    const core = nameCore(typed);
+
+    if (core === null) return [];
+
+    const names = db
+        .prepare(
+            `SELECT t."id", t."nameNorm" FROM "Tag" t
+              WHERE t."domain" = :domain AND t."kind" = 'performer' AND t."ownerId" IS NULL
+                AND t."unnamed" IS NULL
+             UNION ALL
+             SELECT t."id", a."nameNorm" FROM "TagAlias" a JOIN "Tag" t ON t."id" = a."tagId"
+              WHERE t."domain" = :domain AND t."kind" = 'performer' AND t."ownerId" IS NULL
+                AND t."unnamed" IS NULL`
+        )
+        .all({ domain }) as { id: string; nameNorm: string }[];
+
+    return [
+        ...new Set(names.filter((row) => nameCore(row.nameNorm) === core).map((row) => row.id)),
+    ];
 };
 
 /**
@@ -1454,6 +1495,8 @@ export interface BrowseOptions {
     clips?: TagBrowseYesNo;
     /** The tags nothing carries, instead of those something does. */
     unused?: boolean;
+    /** Only performers in a pair waiting on Same person? (§5f). */
+    duplicates?: boolean;
     /** Whether they have a name (§6 "Mystery performers"). */
     named?: TagBrowseYesNo;
     /** By how many videos carry it, and by the viewer's average rating: any of those named. */
@@ -1550,6 +1593,14 @@ const BROWSE_CONDITIONS = {
     clips: { yes: `${CLIPS} > 0`, no: `${CLIPS} = 0` },
     // Always asked, one way or the other: a list is of what is used unless it is of what is not.
     unused: { yes: `unused."id" IS NOT NULL`, no: `unused."id" IS NULL` },
+    duplicates: {
+        yes: `t."id" IN (SELECT iif(side."n" = 1, p."tagId", p."otherTagId")
+                           FROM "SamePersonPair" p, (SELECT 1 AS "n" UNION ALL SELECT 2) side
+                          WHERE NOT EXISTS (
+                                SELECT 1 FROM "SamePersonDecision" d
+                                 WHERE d."tagIdLow" = min(p."tagId", p."otherTagId")
+                                   AND d."tagIdHigh" = max(p."tagId", p."otherTagId")))`,
+    },
     named: { yes: `t."unnamed" IS NULL`, no: `t."unnamed" IS NOT NULL` },
     size: {
         none: `${VIDEOS} = 0`,
@@ -1590,7 +1641,9 @@ const browseConditions = (options: BrowseOptions): Map<BrowseQuestion, string> =
         honored: options.honored ? [options.honored] : [],
         photos: options.photos ? [options.photos] : [],
         clips: options.clips ? [options.clips] : [],
-        unused: [options.unused ? "yes" : "no"],
+        // A duplicate is often the one nothing carries, so those asked for hold both kinds.
+        unused: options.unused ? ["yes"] : options.duplicates ? [] : ["no"],
+        duplicates: options.duplicates ? ["yes"] : [],
         named: options.named ? [options.named] : [],
         size: options.size ?? [],
         rating: options.rating ?? [],
@@ -1902,7 +1955,14 @@ const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: Brow
     const matching = (except?: BrowseQuestion): string =>
         [
             searched,
-            ...[...asked].filter(([question]) => question !== except).map(([, sql]) => sql),
+            ...[...asked]
+                .filter(
+                    ([question]) =>
+                        question !== except &&
+                        // What pressing it would leave: it asks for the unused as well.
+                        !(except === "duplicates" && question === "unused" && !options.unused)
+                )
+                .map(([, sql]) => sql),
         ].join(" AND ");
 
     // Every count in one pass over the facet, beside the total that pass was always for.
@@ -1917,7 +1977,7 @@ const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: Brow
         const { total, unfiltered, ...counts } = db
             .prepare(
                 `${counted}
-                 SELECT count(*) FILTER (WHERE ${asked.get("unused")}) AS "unfiltered", count(*) FILTER (WHERE ${matching()}) AS "total",
+                 SELECT count(*) FILTER (WHERE ${asked.get("unused") ?? "1"}) AS "unfiltered", count(*) FILTER (WHERE ${matching()}) AS "total",
                         ${answers.join(", ")}
                    ${from}`
             )

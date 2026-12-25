@@ -31,6 +31,8 @@ export const samePersonPairSchema = z.object({
     /** The evidence in items: `items` of `outOf`. */
     items: z.number().int().nullable(),
     outOf: z.number().int().nullable(),
+    /** The two names of theirs most alike, whichever detector found the pair (§5f "Names alike"). */
+    names: z.object({ performer: z.string(), other: z.string() }).nullable(),
     list: samePersonListSchema,
     /** Put off: how many more items say so since. */
     since: z.number().int().nullable(),
@@ -39,6 +41,8 @@ export type SamePersonPair = z.infer<typeof samePersonPairSchema>;
 
 export const samePersonQuerySchema = z.object({
     list: samePersonListSchema.default("waiting"),
+    /** Only the pairs this performer is in: their page's line, and where it leads. */
+    tagId: z.string().min(1).max(64).optional(),
 });
 export type SamePersonQuery = z.infer<typeof samePersonQuerySchema>;
 

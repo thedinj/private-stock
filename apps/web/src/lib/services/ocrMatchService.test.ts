@@ -320,10 +320,12 @@ describe("the other decisions", () => {
     it("coining a name asks for one rematch, held back so a burst of names is one run", () => {
         service.manual({ textNorm: "jane doe", kind: "performer", name: "Janet" }, auth);
 
-        // The OCR review's rematch, and which tags every item's text names (§5b).
+        // The OCR review's rematch, which tags every item's text names (§5b), and whether the
+        // performer may be one there is already (§5f "Names alike").
         expect(enqueued).toEqual([
             { kind: "ocrMatch", priority: 150, delay: 15 },
             { kind: "mentionMatch", priority: 150, delay: 15 },
+            { kind: "faceAnchors", priority: 200, delay: 15 },
         ]);
     });
 });

@@ -301,7 +301,7 @@ function* searchTagsReads(
     limit: number,
     on?: DescribedKind
 ): ReadPlan<TagSearchResponse> {
-    const { rows, near } = yield* read(
+    const { rows, near, alike } = yield* read(
         "searchTagsByKind",
         roomOf(auth),
         kind,
@@ -310,6 +310,8 @@ function* searchTagsReads(
         SEARCH_CANDIDATES
     );
     const tags = rows.map(toTag);
+    /** One person by another spelling, said before a second tag is coined (§5f "Names alike"). */
+    const lookalikes = yield* withPicturesReads(alike.slice(0, limit).map(toTag), auth);
 
     /**
      * The names offered, a keyword with how many performers and sources carry it: its count is of
@@ -340,7 +342,7 @@ function* searchTagsReads(
 
     if (near) {
         // Close spellings: nothing matched as typed, so there is no better match to order by.
-        return { tags: yield* offered(tags), near };
+        return { tags: yield* offered(tags), near, alike: lookalikes };
     }
 
     // Two tags may share a name, one in each system: ordered as one, then both offered.
@@ -357,6 +359,7 @@ function* searchTagsReads(
     return {
         tags: yield* offered(ordered.flatMap((name) => byName.get(name) ?? [])),
         near,
+        alike: lookalikes,
     };
 }
 
@@ -1245,6 +1248,8 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         clips: query.clips,
         named: query.named,
         unused: query.unused,
+        // The pairs are administrators' (§5f "One person, two tags"), and so is asking for them.
+        duplicates: query.duplicates && auth.scopes.includes("admin"),
         size: query.size,
         rating: query.rating,
         keywords: query.keywords,

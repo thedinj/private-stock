@@ -269,8 +269,14 @@ export const queryKeys = {
          * `invalidateVocabulary`.
          */
         samePerson: () => ["tags", "samePerson"],
-        /** One list of them: Waiting, Later or Different. */
-        samePersonOf: (list: SamePersonList) => ["tags", "samePerson", "list", list],
+        /** One list of them: Waiting, Later or Different; everybody's pairs, or one performer's. */
+        samePersonOf: (list: SamePersonList, tagId?: string) => [
+            "tags",
+            "samePerson",
+            "list",
+            list,
+            tagId ?? null,
+        ],
         /**
          * Whether the names are still being matched against the library, asked by Find untagged
          * (§5d "Still matching"). Under `tags` so coining a name -- which queues the match --

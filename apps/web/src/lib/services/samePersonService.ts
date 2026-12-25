@@ -1,12 +1,15 @@
 import {
     AuthorizationError,
     NotFoundError,
+    closestNames,
+    comparableName,
     type SamePersonBringBackInput,
     type SamePersonDecideInput,
     type SamePersonList,
     type SamePersonPage,
     type SamePersonPair,
     type SamePersonQuery,
+    type Tag,
 } from "@private-stock/core";
 import { samePersonRepo } from "@private-stock/db";
 
@@ -31,12 +34,28 @@ const requireAdmin = (auth: AuthContext): void => {
     }
 };
 
+/** What a performer goes by; nothing for one known only by a label (§6 "Mystery performers"). */
+const namesOf = (tag: Tag) =>
+    tag.unnamed ? [] : [tag.name, ...(tag.aliases ?? [])].map(comparableName);
+
+/** Their two names most alike, for the evidence to quote: aliases count (§5f "Names alike"). */
+const alikeNames = (performer: Tag, other: Tag): SamePersonPair["names"] => {
+    const closest = closestNames(namesOf(performer), namesOf(other));
+
+    return closest && { performer: closest.ours, other: closest.theirs };
+};
+
 const listOf = (state: samePersonRepo.SamePersonState | null): SamePersonList => state ?? "waiting";
 
 export const listSamePerson = (query: SamePersonQuery, auth: AuthContext): SamePersonPage => {
     requireAdmin(auth);
 
-    const rows = samePersonRepo.pairs(roomOf(auth));
+    const rows = samePersonRepo
+        .pairs(roomOf(auth))
+        .filter(
+            ({ tagId, otherTagId }) =>
+                !query.tagId || query.tagId === tagId || query.tagId === otherTagId
+        );
     const counts = { waiting: 0, later: 0, different: 0 };
 
     for (const row of rows) counts[listOf(row.state)] += 1;
@@ -51,19 +70,25 @@ export const listSamePerson = (query: SamePersonQuery, auth: AuthContext): SameP
     });
 
     return {
-        pairs: shown.map((row): SamePersonPair => ({
-            performer: side(row.tagId),
-            other: side(row.otherTagId),
-            kind: row.kind,
-            similarity: row.similarity,
-            items: row.items,
-            outOf: row.outOf,
-            list: listOf(row.state),
-            since:
-                row.state === "later" && row.items !== null && row.decidedItems !== null
-                    ? Math.max(0, row.items - row.decidedItems)
-                    : null,
-        })),
+        pairs: shown.map((row): SamePersonPair => {
+            const performer = side(row.tagId);
+            const other = side(row.otherTagId);
+
+            return {
+                performer,
+                other,
+                names: alikeNames(performer.tag, other.tag),
+                kind: row.kind,
+                similarity: row.similarity,
+                items: row.items,
+                outOf: row.outOf,
+                list: listOf(row.state),
+                since:
+                    row.state === "later" && row.items !== null && row.decidedItems !== null
+                        ? Math.max(0, row.items - row.decidedItems)
+                        : null,
+            };
+        }),
         counts,
     };
 };

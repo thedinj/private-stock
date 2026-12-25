@@ -50,6 +50,9 @@ import classes from "./TagNameInput.module.scss";
  * That is the property this control must not lose — a vocabulary nobody can add to stops
  * describing the library within a week.
  *
+ * **A performer who may be the one meant is said first** (§5f "Names alike"): `thereallucyxx`
+ * offers Lucy, marked, above the new name. Enter still adds what was typed.
+ *
  * **Aliases find their tag** (§5b "Aliases"). Typing a performer's maiden name offers the tag
  * filed under the married one, with the alias shown beneath it, and picking it commits the
  * tag's own name. Pressing Enter on the alias itself works too -- the server resolves it -- so
@@ -157,8 +160,8 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
     const [debounced] = useDebouncedValue(typed, TAG_SEARCH_DEBOUNCE_MS);
     const { data } = useTagSearch(kind, debounced, focused, on);
 
-    const { names, counts, aliases, pictures, owned, near } = useMemo(() => {
-        const tags = oneOfEachName(data?.tags ?? []);
+    const { names, counts, aliases, pictures, owned, near, alike } = useMemo(() => {
+        const tags = [...(data?.alike ?? []), ...oneOfEachName(data?.tags ?? [])];
 
         return {
             names: tags.map((tag) => tag.name),
@@ -174,6 +177,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
             pictures: new Map(tags.map((tag) => [tag.name, tag.picture ?? null])),
             owned: new Map(tags.map((tag) => [tag.name, tag.private])),
             near: data?.near ?? false,
+            alike: new Set((data?.alike ?? []).map((tag) => tag.name)),
         };
     }, [data, on]);
 
@@ -257,7 +261,16 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                 .map((option) => [option.value, option])
         );
         const offer = offering ? items.get(offering) : undefined;
-        const shown = names.flatMap((name) => items.get(name) ?? []);
+        const shown = names
+            .filter((name) => !alike.has(name))
+            .flatMap((name) => items.get(name) ?? []);
+
+        // Only while a new name is on offer: one the library has needs no warning.
+        if (offer && alike.size > 0) {
+            const lookalikes = [...alike].flatMap((name) => items.get(name) ?? []);
+
+            return [...lookalikes, offer, ...shown].slice(0, limit);
+        }
 
         if (!near && shown.length > 0) return shown.slice(0, limit);
 
@@ -351,6 +364,11 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                             <Text size="sm" truncate c={isOn ? "dimmed" : undefined}>
                                 {option.value}
                             </Text>
+                            {alike.has(option.value) && (
+                                <Text size="xs" c="brass.4">
+                                    Looks like the same name
+                                </Text>
+                            )}
                             {aka.length > 0 && (
                                 <Text size="xs" c="dimmed">
                                     aka {aka.join(", ")}

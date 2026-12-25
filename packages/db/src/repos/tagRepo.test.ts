@@ -672,6 +672,38 @@ describe("browsing a facet", () => {
         });
     });
 
+    it("lists the performers waiting on Same person?, those nothing carries too", () => {
+        const used = tagRepo.ensureTag("cellar", "performer", "Lucy Moon", null);
+        const stray = tagRepo.ensureTag("cellar", "performer", "lucymoonxx", null);
+        tag(used, MEDIA_A);
+        sharedDb
+            .prepare(
+                `INSERT INTO "SamePersonPair" ("tagId", "otherTagId", "domain", "kind", "rank")
+                 VALUES (?, ?, 'cellar', 'names', 0)`
+            )
+            .run(stray, used);
+
+        const list = (options: Partial<tagRepo.BrowseOptions> = {}) =>
+            browse(null, { kind: "performer", sort: "name", ...options });
+
+        expect(list().rows.map((row) => row.name)).toEqual(["Lucy Moon"]);
+        // The chip says what pressing it leaves.
+        expect(list().counts["duplicates:yes"]).toBe(2);
+        expect(list({ duplicates: true })).toMatchObject({ total: 2 });
+        expect(list({ duplicates: true, unused: true }).rows.map((row) => row.name)).toEqual([
+            "lucymoonxx",
+        ]);
+
+        const [low, high] = [used, stray].sort();
+        sharedDb
+            .prepare(
+                `INSERT INTO "SamePersonDecision" ("tagIdLow", "tagIdHigh", "state")
+                 VALUES (?, ?, 'different')`
+            )
+            .run(low, high);
+        expect(list({ duplicates: true }).total).toBe(0);
+    });
+
     it("counts a selection's items once each", () => {
         const dad = tagRepo.ensureTag("cellar", "performer", "Dad", null);
         const mum = tagRepo.ensureTag("cellar", "performer", "Mum", null);
@@ -1312,6 +1344,30 @@ describe("searchByKind", () => {
 
         expect(names("margaret")).toEqual({ names: ["Aunt Margaret"], near: false });
         expect(names("margret")).toEqual({ names: ["Aunt Margaret"], near: true });
+    });
+
+    it("offers a performer whose name is the typed one but for its trimmings, once", () => {
+        tagRepo.ensureTag("cellar", "performer", "Lucy Moon", null);
+        tagRepo.ensureTag("cellar", "performer", "thelucymoonxx tours", null);
+
+        const found = (search: string, kind = "performer") => {
+            const { rows, alike } = tagRepo.searchByKind("cellar", kind, null, search, 50);
+
+            return { rows: rows.map((row) => row.name), alike: alike.map((row) => row.name) };
+        };
+
+        // Beside a real match for something longer, and where nothing matched at all.
+        expect(found("thelucymoonxx")).toEqual({
+            rows: ["thelucymoonxx tours"],
+            alike: ["Lucy Moon"],
+        });
+        expect(found("lucymoon22")).toEqual({ rows: [], alike: ["Lucy Moon"] });
+        // Found as typed: an ordinary match, not said twice.
+        expect(found("lucy moon").alike).toEqual([]);
+        expect(found("lucymoon22", "source").alike).toEqual([]);
+        expect(tagRepo.searchByKind("family", "performer", null, "lucymoon22", 50).alike).toEqual(
+            []
+        );
     });
 
     it("searches only the system it is asked about", () => {

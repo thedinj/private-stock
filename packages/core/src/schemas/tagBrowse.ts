@@ -144,6 +144,11 @@ export const tagBrowseQuerySchema = z.object({
      * Unused by anybody, not merely unseen by this viewer: these are offered for deletion.
      */
     unused: flag,
+    /**
+     * Performers in a pair waiting on Same person? (§5f "One person, two tags"). Administrators
+     * only, as the pairs are; nobody else's request is narrowed by it.
+     */
+    duplicates: flag,
     /** Whether each row names its keywords: the table's column, and nobody else's cost. */
     rowKeywords: flag,
 });

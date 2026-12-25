@@ -11,6 +11,7 @@ import { isDescribedKind, tagProfileKind } from "@private-stock/core";
 import { KeyTip } from "@/components/KeyTip";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PlayMenu } from "@/components/PlayMenu";
+import { SamePersonLine } from "@/components/samePerson/SamePersonLine";
 import { GlobeGlyph, ListGlyph, PencilGlyph, PlusGlyph } from "@/components/media/Glyph";
 import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
@@ -344,6 +345,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
             <Box mt="md">
                 <TagLedger profile={data} />
             </Box>
+            {facesToChoose && <SamePersonLine tagId={tag.id} />}
 
             {/* What they are, and your notes to yourself about them (§6 "Keywords on performers
                 and sources"): the names, and the box to add with once asked for. */}

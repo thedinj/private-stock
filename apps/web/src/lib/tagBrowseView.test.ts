@@ -17,7 +17,8 @@ const read = (query: string) => definition.parse(new URLSearchParams(query));
 
 describe("a Tags page's address", () => {
     it("round-trips every filter, and leaves the defaults out", () => {
-        const query = "sort=rating&dir=asc&photos=no&unused=1&size=none%2Cmany&rating=none";
+        const query =
+            "sort=rating&dir=asc&photos=no&unused=1&duplicates=1&size=none%2Cmany&rating=none";
         const href = definition.href(read(query));
 
         expect(new URLSearchParams(href.split("?")[1])).toEqual(new URLSearchParams(query));

@@ -1,9 +1,10 @@
 import { vectorSimilarity } from "./embedding.js";
+import { closestNames, comparableName, type ComparableName } from "./nameLikeness.js";
 
 /**
  * One person, two tags (§5f "One person, two tags"): pairs of performers who may be one person
- * under two names, for an administrator to merge or keep apart. Three detectors, because on the
- * production library each found duplicates the other two could not see. The worker runs them after
+ * under two names, for an administrator to merge or keep apart. Four detectors, because on the
+ * production library each found duplicates the others could not see. The worker runs them after
  * each references run; the pairs are what it stores, and nothing is merged by itself.
  */
 
@@ -22,13 +23,15 @@ export const SAME_PERSON_MIN_ITEMS = 2;
 /** "No face of its own": the share of a tag's items with people that the other tag's face is on. */
 export const SAME_PERSON_COVER_SHARE = 0.5;
 
-export const samePersonKinds = ["faces", "noOwnFace", "onePerson"] as const;
+export const samePersonKinds = ["faces", "noOwnFace", "onePerson", "names"] as const;
 export type SamePersonKind = (typeof samePersonKinds)[number];
 
 /** A performer of the library, in its room. */
 export interface SamePersonPerformer {
     tagId: string;
     domain: string;
+    /** What they go by, aliases included; none for one known only by a label. */
+    names: readonly string[];
 }
 
 /** A performer's face reference, as the references run keeps it: a unit vector. */
@@ -83,7 +86,7 @@ const push = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
 };
 
 /**
- * Every pair the three detectors find, one finding a pair -- the strongest detector's -- most
+ * Every pair the four detectors find, one finding a pair -- the strongest detector's -- most
  * convincing first.
  */
 export const findSamePersonPairs = (input: SamePersonInput): SamePersonFinding[] => {
@@ -294,6 +297,53 @@ export const findSamePersonPairs = (input: SamePersonInput): SamePersonFinding[]
     onePerson
         .sort((x, y) => y.items! / y.outOf! - x.items! / x.outOf! || y.items! - x.items!)
         .forEach(offer);
+
+    // 4. Names alike, whatever they are on. Those whose faces are alike too come first, then those
+    // on items together, then the closest names; faces far apart are dropped by `offer`.
+    const named = new Map<string, { tagId: string; names: ComparableName[] }[]>();
+
+    for (const { tagId, domain, names } of input.performers) {
+        if (names.length > 0) push(named, domain, { tagId, names: names.map(comparableName) });
+    }
+
+    const alike: { finding: SamePersonFinding; together: number; likeness: number }[] = [];
+
+    for (const [domain, room] of named) {
+        for (let i = 0; i < room.length; i += 1) {
+            for (let j = i + 1; j < room.length; j += 1) {
+                const closest = closestNames(room[i].names, room[j].names);
+
+                if (!closest) continue;
+
+                const [tagId, otherTagId] = smallerFirst(room[i].tagId, room[j].tagId);
+                const theirs = itemsOf.get(otherTagId);
+
+                alike.push({
+                    finding: {
+                        tagId,
+                        otherTagId,
+                        domain,
+                        kind: "names",
+                        similarity: similarity(tagId, otherTagId),
+                        items: null,
+                        outOf: null,
+                    },
+                    together: [...(itemsOf.get(tagId) ?? [])].filter((id) => theirs?.has(id))
+                        .length,
+                    likeness: closest.likeness,
+                });
+            }
+        }
+    }
+
+    alike
+        .sort(
+            (x, y) =>
+                (y.finding.similarity ?? 0) - (x.finding.similarity ?? 0) ||
+                y.together - x.together ||
+                y.likeness - x.likeness
+        )
+        .forEach(({ finding }) => offer(finding));
 
     return [...found.values()];
 };

@@ -627,9 +627,9 @@ const fill = db.transaction((): void => {
             tagId: a,
             otherTagId: b,
             domain: DOMAIN,
-            kind: (["faces", "noOwnFace", "onePerson"] as const)[i % 3]!,
+            kind: (["faces", "noOwnFace", "onePerson", "names"] as const)[i % 4]!,
             rank: i,
-            similarity: i % 3 === 0 ? 0.74 : null,
+            similarity: i % 4 === 0 ? 0.74 : null,
             items: 1_214 - i * 90,
             outOf: 1_377,
         });

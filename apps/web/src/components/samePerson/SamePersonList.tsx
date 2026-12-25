@@ -13,7 +13,7 @@ import { MergeTagDialog } from "@/components/tags/TagDialogs";
 import { useBringBackSamePerson, useDecideSamePerson, useSamePerson } from "@/lib/api/samePerson";
 
 /**
- * One person, two tags (§5f): pairs of performers the faces and their items say may be one
+ * One person, two tags (§5f): pairs of performers whose faces, items or names say may be one
  * person, side by side with the evidence in words. Same person opens the vocabulary's merge on the
  * pair, folding the smaller into the larger with its name kept as an alias; Different people and
  * Later move the pair to their lists, and Bring back moves it home. Nothing here is one-way but
@@ -35,13 +35,20 @@ const evidence = (pair: SamePersonPair): string => {
     const alike =
         pair.similarity === null ? "" : ` Their faces are ${pair.similarity.toFixed(2)} alike.`;
 
+    // Quoted, since the two may be aliases rather than the names above.
+    const called = pair.names
+        ? ` “${pair.names.performer}” is close to “${pair.names.other}”.`
+        : "";
+
     switch (pair.kind) {
+        case "names":
+            return `${called.trim() || "Their names were close when this was found."}${alike}`;
         case "faces":
-            return `Their faces are ${pair.similarity?.toFixed(2)} alike, and each looks more like the other than like anybody else.`;
+            return `Their faces are ${pair.similarity?.toFixed(2)} alike, and each looks more like the other than like anybody else.${called}`;
         case "noOwnFace":
-            return `${b}'s face is on ${pair.items} of ${a}'s ${pair.outOf} items with people in them, and every face on them is already somebody else's.${alike}`;
+            return `${b}'s face is on ${pair.items} of ${a}'s ${pair.outOf} items with people in them, and every face on them is already somebody else's.${alike}${called}`;
         case "onePerson":
-            return `${pair.items} of ${a}'s ${pair.outOf} items carry both, with one person on screen in each.${alike}`;
+            return `${pair.items} of ${a}'s ${pair.outOf} items carry both, with one person on screen in each.${alike}${called}`;
     }
 };
 
@@ -154,11 +161,13 @@ const PairRow: React.FC<{
     );
 };
 
-export const SamePersonList: React.FC<{ list: List; onList: (list: List) => void }> = ({
-    list,
-    onList,
-}) => {
-    const query = useSamePerson(list);
+export const SamePersonList: React.FC<{
+    list: List;
+    onList: (list: List) => void;
+    /** Only the pairs this performer is in. */
+    tagId?: string;
+}> = ({ list, onList, tagId }) => {
+    const query = useSamePerson(list, tagId);
     const counts = query.data?.counts;
     const [merging, setMerging] = useState<{ from: SamePersonSide; into: SamePersonSide } | null>(
         null

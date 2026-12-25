@@ -260,6 +260,7 @@ const filterParams = (filters: TagBrowseFilters): URLSearchParams => {
     if (filters.photos) params.set("photos", filters.photos);
     if (filters.clips) params.set("clips", filters.clips);
     if (filters.unused) params.set("unused", "1");
+    if (filters.duplicates) params.set("duplicates", "1");
     if (filters.named) params.set("named", filters.named);
     if (filters.size?.length) params.set("size", filters.size.join(","));
     if (filters.rating?.length) params.set("rating", filters.rating.join(","));

@@ -77,7 +77,20 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
 
         const real = data.groups.some((group) => !group.near && group.tags.length > 0);
 
-        return data.groups
+        const known = data.groups.some(
+            (group) =>
+                !group.near && group.tags.some((tag) => answersTo(tag, normalizeName(debounced)))
+        );
+        // One person by another spelling (§5f "Names alike"), before a second tag is coined: after
+        // real matches, and ahead of close spellings.
+        const alike = data.groups
+            .filter((group) => group.alike.length > 0 && !known)
+            .map((group) => ({
+                title: `${facetLabelPlural(group.kind)}, looks like the same name`,
+                kind: group.kind,
+                tags: group.alike,
+            }));
+        const matches = data.groups
             .filter((group) => group.tags.length > 0 && (!group.near || !real))
             .map((group) => ({
                 title: group.near
@@ -86,7 +99,9 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                 kind: group.kind,
                 tags: oneOfEachName(group.tags),
             }));
-    }, [data, typed]);
+
+        return real ? [...matches, ...alike] : [...alike, ...matches];
+    }, [data, typed, debounced]);
 
     /** "New …" once per kind, where nothing in any box already answers to the name. */
     const coined = useMemo(() => {
@@ -176,7 +191,7 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                             const isOn = (tag: Tag) => present.has(choiceKey(group.kind, tag.name));
 
                             return (
-                                <Combobox.Group key={group.kind} label={group.title}>
+                                <Combobox.Group key={group.title} label={group.title}>
                                     {group.tags.map((tag) => (
                                         <Combobox.Option
                                             key={tag.id}

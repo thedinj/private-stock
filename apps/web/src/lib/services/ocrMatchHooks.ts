@@ -62,6 +62,12 @@ export const vocabularyChanged = (kind: string, ownerId: string | null): void =>
     // any facet and anybody's vocabulary: Find untagged asks it of every tag. Same job shape --
     // nothing happens when the vocabulary is the one last matched against.
     jobRepo.enqueueKind("mentionMatch", 150, REMATCH_DELAY_SECONDS);
+
+    // Whether a performer's name is close to another's (§5f "Names alike"): the references run
+    // looks for pairs, and with no face changed that is most of what it does.
+    if (kind === "performer" && ownerId === null) {
+        jobRepo.enqueueKind("faceAnchors", 200, REMATCH_DELAY_SECONDS);
+    }
 };
 
 /**

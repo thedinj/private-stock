@@ -48,6 +48,7 @@ export * from "./ocrRead.js";
 export * from "./ocrStill.js";
 export * from "./ocrTune.js";
 export * from "./ocrTagMatch.js";
+export * from "./nameLikeness.js";
 export * from "./nameProposals.js";
 export * from "./samePerson.js";
 export * from "./desktopOcr.js";
