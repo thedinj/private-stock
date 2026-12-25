@@ -4,13 +4,25 @@ import { tagScopeSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
-import { publishTag, unpublishTag } from "@/lib/services/tagService";
+import { previewTagMove, publishTag, unpublishTag } from "@/lib/services/tagService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const runtime = "nodejs";
 export const fetchCache = "force-no-store";
+
+/** What moving it to the other system would do, for the confirmation (§6). */
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+    try {
+        const auth = await requireAuth(request);
+        const { id } = await context.params;
+
+        return NextResponse.json(previewTagMove(id, auth));
+    } catch (error) {
+        return toErrorResponse(error, request);
+    }
+}
 
 /**
  * Moves a tag between the two tagging systems (§6).

@@ -325,7 +325,7 @@ describe("whether anybody else has used a tag", () => {
 
         tagIt(givenMedia("m1"), tag, null, ADA);
 
-        expect(tagRepo.hasAssignmentsByOthers(tag, ADA)).toBe(false);
+        expect(tagRepo.usesByOthers(tag, ADA).items).toBe(0);
     });
 
     it("is true once somebody else has", () => {
@@ -334,7 +334,7 @@ describe("whether anybody else has used a tag", () => {
         tagIt(givenMedia("m1"), tag, null, ADA);
         tagIt(givenMedia("m2"), tag, null, BEN);
 
-        expect(tagRepo.hasAssignmentsByOthers(tag, ADA)).toBe(true);
+        expect(tagRepo.usesByOthers(tag, ADA).items).toBe(1);
     });
 
     /**
@@ -348,6 +348,6 @@ describe("whether anybody else has used a tag", () => {
         tagIt(givenMedia("m1"), tag, null, BEN);
         db.prepare(`DELETE FROM "User" WHERE "id" = ?`).run(BEN);
 
-        expect(tagRepo.hasAssignmentsByOthers(tag, ADA)).toBe(true);
+        expect(tagRepo.usesByOthers(tag, ADA).items).toBe(1);
     });
 });

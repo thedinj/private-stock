@@ -288,3 +288,32 @@ describe("only tags can be private", () => {
         expect(() => tagRepo.setScope(tag, ADA)).not.toThrow();
     });
 });
+
+describe("folding a shared tag into your own of the name", () => {
+    /** The heart would otherwise follow the tag to one its owner alone may know of. */
+    it("leaves other people's hearts behind, and keeps yours", () => {
+        const shared = tagRepo.ensureTag("cellar", "tag", "beach", null, ADA);
+        const mine = tagRepo.ensureTag("cellar", "tag", "beach", ADA, ADA);
+        const heart = db.prepare(
+            `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "favoritedAt", "updatedAt")
+             VALUES (?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+        );
+
+        heart.run(ADA, shared);
+        heart.run(BEN, shared);
+
+        expect(tagRepo.usesByOthers(shared, ADA)).toEqual({
+            items: 0,
+            clips: 0,
+            describes: 0,
+            hearts: 1,
+        });
+
+        tagRepo.moveAssignments(shared, mine, ADA);
+
+        expect(db.prepare(`SELECT "userId", "tagId" FROM "UserTag"`).all()).toEqual([
+            { userId: ADA, tagId: mine },
+        ]);
+        expect(tagRepo.findById(shared)).toBeUndefined();
+    });
+});

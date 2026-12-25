@@ -26,6 +26,7 @@ import {
     normalizeName,
     typedAlias,
     type Tag,
+    type TagMovePreview,
     type TagScope,
 } from "@private-stock/core";
 
@@ -37,6 +38,7 @@ import {
     useDeleteTag,
     useMergeTags,
     useSetTagScope,
+    useTagMovePreview,
     useTagSearch,
     useUpdateTag,
     useVocabulary,
@@ -66,8 +68,11 @@ interface TagDialogProps extends TagChangeProps {
 }
 
 interface TagGoneProps extends TagDialogProps {
-    /** After a delete or a merge, when the tag this was opened on no longer exists. */
-    onGone?: () => void;
+    /**
+     * After a delete, a merge or a publish onto a taken name, when the tag this was opened on no
+     * longer exists. `into` is the tag it joined, where that is known.
+     */
+    onGone?: (into?: string) => void;
 }
 
 const FACETS = tagKinds.map((kind) => ({ value: kind, label: facetLabel(kind) }));
@@ -565,13 +570,35 @@ export const DeleteTagDialog: React.FC<Omit<TagGoneProps, "scope">> = ({
     );
 };
 
-export const PublishTagDialog: React.FC<TagDialogProps> = ({
+/** "3 items, 1 clip and 2 performers or sources", leaving out what is none. */
+const usesInWords = ({ items: onItems, clips, describes }: TagMovePreview["others"]): string => {
+    const parts = [
+        onItems > 0 && items(onItems),
+        clips > 0 && `${clips} clip${clips === 1 ? "" : "s"}`,
+        describes > 0 && `${describes} performer${describes === 1 ? " or source" : "s or sources"}`,
+    ].filter((part) => part !== false);
+    const last = parts.pop() ?? "";
+
+    return parts.length > 0 ? `${parts.join(", ")} and ${last}` : last;
+};
+
+/**
+ * Publishing a private keyword, or making a shared one private again (§6).
+ *
+ * The second is its coiner's, and only while nobody else has used it. Where somebody has, the
+ * dialogue says how much rather than the menu leaving it out: the person who published it would
+ * otherwise look for a way back and find none. Numbers only, never whose.
+ */
+export const PublishTagDialog: React.FC<TagGoneProps> = ({
     tag,
     scope,
     opened,
     onClose,
     onDone,
+    onGone,
 }) => {
+    const publishing = scope === "private";
+    const preview = useTagMovePreview(tag.id, scope, opened);
     const setScope = useSetTagScope((result) => {
         onClose();
 
@@ -582,21 +609,29 @@ export const PublishTagDialog: React.FC<TagDialogProps> = ({
             : "";
 
         onDone(
-            scope === "private"
+            publishing
                 ? `Published — ${items(result.affected)} are now public${dropped}`
                 : `Made private — ${items(result.affected)}${dropped}`
         );
+
+        if (result.foldedInto) onGone?.(result.foldedInto);
     });
+    const others = preview.data?.others;
+    const blocked = others !== undefined && others.items + others.clips + others.describes > 0;
+    const joins = preview.data?.joins;
+    const failure = reason(setScope.error) ?? reason(preview.error);
 
     return (
         <Modal
             opened={opened}
             onClose={onClose}
-            title={scope === "private" ? "Publish tag?" : "Make private?"}
+            title={
+                publishing ? "Publish tag?" : blocked ? "This one stays shared" : "Make private?"
+            }
             centered
         >
-            <Stack gap="md">
-                {scope === "private" ? (
+            <Stack gap="md" style={{ overflowWrap: "anywhere" }}>
+                {publishing ? (
                     <>
                         <Text size="sm">
                             Everyone will see <strong>{tag.name}</strong> and the {carriers(tag)}{" "}
@@ -607,34 +642,62 @@ export const PublishTagDialog: React.FC<TagDialogProps> = ({
                             by this name.
                         </Alert>
                     </>
+                ) : !preview.data ? (
+                    // Not what it would do until it is known that it can.
+                    !failure && <Text size="sm">Checking whether anybody else has used it…</Text>
+                ) : blocked ? (
+                    <Text size="sm">
+                        Other people have used <strong>{tag.name}</strong> on {usesInWords(others)},
+                        so it can no longer be made private.
+                    </Text>
                 ) : (
                     <Text size="sm">
-                        <strong>{tag.name}</strong> becomes yours alone, along with the{" "}
-                        {carriers(tag)} carrying it. Only possible while nobody else has used it.
+                        Only you will see <strong>{tag.name}</strong>, on the {carriers(tag)} you
+                        have put it on. Nobody else will find them by this name.
                     </Text>
                 )}
 
-                {reason(setScope.error) && (
+                {joins && !blocked && (
+                    <Alert variant="light" color="brass">
+                        {publishing
+                            ? `“${joins}” is already shared, so yours joins it. That cannot be undone.`
+                            : `You already have a private “${joins}”, so this joins it. That cannot be undone.`}
+                    </Alert>
+                )}
+
+                {!publishing && !blocked && others !== undefined && others.hearts > 0 && (
+                    <Alert variant="light" color="brass">
+                        {others.hearts === 1
+                            ? "One other person has it as a favourite, and will lose it."
+                            : `${others.hearts} other people have it as a favourite, and will lose it.`}
+                    </Alert>
+                )}
+
+                {failure && (
                     <Alert color="oxblood" variant="light">
-                        {reason(setScope.error)}
+                        {failure}
                     </Alert>
                 )}
 
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onClose}>
-                        Cancel
+                        {blocked ? "Close" : "Cancel"}
                     </Button>
-                    <Button
-                        loading={setScope.isPending}
-                        onClick={() =>
-                            setScope.mutate({
-                                id: tag.id,
-                                scope: scope === "private" ? "public" : "private",
-                            })
-                        }
-                    >
-                        {scope === "private" ? "Publish" : "Make private"}
-                    </Button>
+                    {!blocked && (
+                        <Button
+                            // Not until the consequences above are in: they are what is agreed to.
+                            loading={setScope.isPending || preview.isFetching}
+                            disabled={!preview.data}
+                            onClick={() =>
+                                setScope.mutate({
+                                    id: tag.id,
+                                    scope: publishing ? "public" : "private",
+                                })
+                            }
+                        >
+                            {publishing ? "Publish" : "Make private"}
+                        </Button>
+                    )}
                 </Group>
             </Stack>
         </Modal>

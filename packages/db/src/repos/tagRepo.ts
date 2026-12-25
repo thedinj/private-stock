@@ -2030,7 +2030,8 @@ export const browseTags = (
                     : ""
             }
              SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."domain", t."unnamed", ut."favorite", ${pickedColumns},
+                    t."ownerId", t."createdById", t."domain", t."unnamed", ut."favorite",
+                    ${pickedColumns},
                     ${VIDEOS} AS "videoCount",
                     ${PHOTOS} AS "imageCount",
                     ${CLIPS} AS "clipCount",
@@ -2411,35 +2412,55 @@ export const sampleSharedMediaIds = (
  * tags are in the search document and private ones are not, so publishing changes what *other*
  * people can find (§5c).
  */
+/** What other people have done with a tag: the three uses block making it private (§6). */
+export interface TagUseByOthers {
+    items: number;
+    clips: number;
+    /** Performers and sources they put it on. */
+    describes: number;
+    /** Their hearts, which go when it is made private, and do not block it. */
+    hearts: number;
+}
+
 /**
- * Whether anybody but this person has applied a tag (§6).
+ * How much of a tag's use is anybody else's (§6).
  *
  * `createdById`, not `userId`: a public assignment has no owner, so who *made* it is the only
  * thing that separates your tagging from everybody's. A row with no author at all counts as
  * somebody else's -- it predates attribution or its account is gone, and either way it is not
  * evidence that you were alone.
  */
-export const hasAssignmentsByOthers = (tagId: string, userId: string): boolean =>
+export const usesByOthers = (tagId: string, userId: string): TagUseByOthers =>
     db
         .prepare(
-            `SELECT 1 FROM "MediaTag"
-              WHERE "tagId" = :tagId AND ("createdById" IS NULL OR "createdById" <> :userId)
-             UNION ALL
-             SELECT 1 FROM "ClipTag" ct JOIN "Clip" c ON c."id" = ct."clipId"
-              WHERE ct."tagId" = :tagId AND (c."userId" IS NULL OR c."userId" <> :userId)
-             UNION ALL
-             SELECT 1 FROM "TagKeyword"
-              WHERE "keywordId" = :tagId
-                AND ("createdById" IS NULL OR "createdById" <> :userId)
-              LIMIT 1`
+            `SELECT
+                (SELECT count(DISTINCT "mediaId") FROM "MediaTag"
+                  WHERE "tagId" = :tagId
+                    AND ("createdById" IS NULL OR "createdById" <> :userId)) AS "items",
+                (SELECT count(*) FROM "ClipTag" ct JOIN "Clip" c ON c."id" = ct."clipId"
+                  WHERE ct."tagId" = :tagId
+                    AND (c."userId" IS NULL OR c."userId" <> :userId)) AS "clips",
+                (SELECT count(*) FROM "TagKeyword"
+                  WHERE "keywordId" = :tagId
+                    AND ("createdById" IS NULL OR "createdById" <> :userId)) AS "describes",
+                (SELECT count(*) FROM "UserTag"
+                  WHERE "tagId" = :tagId AND "userId" <> :userId AND "favorite" = 1) AS "hearts"`
         )
-        .get({ tagId, userId }) !== undefined;
+        .get({ tagId, userId }) as TagUseByOthers;
+
+/**
+ * A tag made private is nothing at all to anybody else, their favorite included: left in place it
+ * would sit invisible and come back if the tag were published again.
+ */
+const dropOthersMarks = (tagId: string, owner: string): void => {
+    db.prepare(`DELETE FROM "UserTag" WHERE "tagId" = ? AND "userId" <> ?`).run(tagId, owner);
+};
 
 /**
  * Refuses making a tag somebody's own while it sits on anybody else's clip (§14d).
  *
  * A clip's assignments are for the clip's owner, so a private tag on another person's clip would
- * show them a name somebody chose to keep. `hasAssignmentsByOthers` is what the services ask
+ * show them a name somebody chose to keep. `usesByOthers` is what the services ask
  * first; this is the guarantee underneath it.
  */
 const assertNoForeignClips = (tagId: string, owner: TagOwner): void => {
@@ -2481,14 +2502,7 @@ export const setScope = (tagId: string, owner: TagOwner): string[] =>
         ).run(owner, tagId);
         db.prepare(`UPDATE "MediaTag" SET "userId" = ? WHERE "tagId" = ?`).run(owner, tagId);
 
-        // A tag made private is nothing at all to anybody else, their favourite included:
-        // left in place it would sit invisible and come back if the tag were published again.
-        if (owner !== null) {
-            db.prepare(`DELETE FROM "UserTag" WHERE "tagId" = ? AND "userId" <> ?`).run(
-                tagId,
-                owner
-            );
-        }
+        if (owner !== null) dropOthersMarks(tagId, owner);
 
         return affected;
     })();
@@ -2575,6 +2589,9 @@ export const moveAssignments = (fromTagId: string, toTagId: string, owner: TagOw
             toTagId,
             fromTagId
         );
+
+        // Into somebody's own tag, only their marks: nobody else may see where it is going.
+        if (owner !== null) dropOthersMarks(fromTagId, owner);
 
         carryUserMarks(fromTagId, toTagId);
         carryPicture(fromTagId, toTagId);

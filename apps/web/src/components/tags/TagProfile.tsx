@@ -409,8 +409,10 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 videos={data.videoCount > 0}
                 onDone={setDone}
                 // An edit refreshes this page through the vocabulary cascade; a delete or merge
-                // leaves no tag here, so it goes back to the list.
-                onGone={() => router.push(back)}
+                // leaves no tag here, so it goes back to the list, or to the tag this one joined.
+                onGone={(into) =>
+                    into ? router.replace(`/tags/${encodeURIComponent(into)}`) : router.push(back)
+                }
             />
 
             {done && (

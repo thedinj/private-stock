@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { ActionIcon, Button, Group, Menu, Modal } from "@mantine/core";
 
-import { isDescribedKind, type Tag, type TagScope } from "@private-stock/core";
+import { canMakePrivate, isDescribedKind, type Tag, type TagScope } from "@private-stock/core";
 
 import {
     KeywordGlyph,
     LibraryGlyph,
+    LockGlyph,
     MergeGlyph,
     MoreGlyph,
     PencilGlyph,
@@ -33,10 +34,8 @@ import {
  * What each opens is `TagDialogs`, shared with the edit panel on the tag's own page
  * (`TagEditPanel`).
  *
- * **Unpublish is absent rather than disabled** when somebody else has used the tag. A control
- * that cannot work is not shown (§14), and the alternative here is worse than usual: a greyed
- * button invites the question "why not", which can only be answered by naming what other
- * people have been doing with their own account.
+ * **Make private is the coiner's alone**, and offered to them even when somebody else has used the
+ * keyword: the dialogue then says how much, in numbers, and refuses (`PublishTagDialog`).
  */
 
 interface TagRowActionsProps {
@@ -58,6 +57,7 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
     const scope: TagScope = tag.private ? "private" : "public";
     /** Your own tag is yours to change; the library's, an administrator's (§6). */
     const curator = tag.private || hasScope("admin");
+    const withdrawable = canMakePrivate(tag);
     const [dialog, setDialog] = useState<
         "name" | "rename" | "merge" | "delete" | "publish" | "keywords" | null
     >(null);
@@ -128,6 +128,14 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                                 Publish…
                             </Menu.Item>
                         )}
+                        {withdrawable && (
+                            <Menu.Item
+                                leftSection={<LockGlyph size={16} />}
+                                onClick={() => setDialog("publish")}
+                            >
+                                Make private…
+                            </Menu.Item>
+                        )}
                         {curator && (
                             <Menu.Item
                                 leftSection={<TrashGlyph size={16} />}
@@ -161,6 +169,11 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                     {scope === "private" && (
                         <Button size="xs" variant="subtle" onClick={() => setDialog("publish")}>
                             Publish
+                        </Button>
+                    )}
+                    {withdrawable && (
+                        <Button size="xs" variant="subtle" onClick={() => setDialog("publish")}>
+                            Make private
                         </Button>
                     )}
 

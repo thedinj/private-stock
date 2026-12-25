@@ -289,6 +289,8 @@ export const queryKeys = {
         listAll: () => ["tags", "list"],
         /** How many items carry any of the tags ticked in a Tags table; ids sorted and joined. */
         selectionItems: (tagIds: string) => ["tags", "selectionItems", tagIds],
+        /** What moving a tag out of `scope` would do: its publish or make-private confirmation. */
+        movePreview: (tagId: string, scope: string) => ["tags", "movePreview", tagId, scope],
         /** Every such count: what one item's tag edit can move. */
         selectionItemsAll: () => ["tags", "selectionItems"],
         /** Bulk applies this viewer may withdraw. */

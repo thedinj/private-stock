@@ -254,8 +254,8 @@ describe("the tag lifecycle", () => {
         const tag = publicTag("jumping");
         clipTagRepo.assign({ clipId: newClip("a", FRIEND), tagId: tag });
 
-        expect(tagRepo.hasAssignmentsByOthers(tag, USER)).toBe(true);
-        expect(tagRepo.hasAssignmentsByOthers(tag, FRIEND)).toBe(false);
+        expect(tagRepo.usesByOthers(tag, USER).clips).toBe(1);
+        expect(tagRepo.usesByOthers(tag, FRIEND).clips).toBe(0);
     });
 
     it("refuses to make a tag private while another person's clip carries it", () => {

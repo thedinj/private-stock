@@ -20,6 +20,7 @@ import {
     type TagBrowseQuery,
     type TagBrowseResponse,
     type TagChangeResult,
+    type TagMovePreview,
     type TagCompanionsResponse,
     type TagNamesResponse,
     type TagPeek,
@@ -577,6 +578,18 @@ export const useSetTagScope = (onDone?: (result: TagChangeResult) => void) =>
             }),
         onDone
     );
+
+/**
+ * What publishing a tag, or making it private, would do (§6). Asked again each time the dialogue
+ * opens: whether anybody else has used it can change without anything here hearing of it.
+ */
+export const useTagMovePreview = (id: string, scope: TagScope, enabled: boolean) =>
+    useQuery({
+        queryKey: queryKeys.tags.movePreview(id, scope),
+        queryFn: () => api<TagMovePreview>(`/api/tags/${id}/scope`),
+        enabled,
+        staleTime: 0,
+    });
 
 /** How many items carry any of the ticked tags: what a bulk change's confirmation says (§6). */
 export const useTagSelectionItems = (tagIds: string[], enabled: boolean) => {

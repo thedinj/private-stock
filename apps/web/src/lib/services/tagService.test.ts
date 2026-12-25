@@ -478,8 +478,14 @@ vi.mock("@private-stock/db", async () => {
                     total: rows.length,
                 };
             },
-            hasAssignmentsByOthers: (tagId: string, userId: string) =>
-                assignments.some((row) => row.tagId === tagId && row.createdById !== userId),
+            usesByOthers: (tagId: string, userId: string) => ({
+                items: assignments.filter(
+                    (row) => row.tagId === tagId && row.createdById !== userId
+                ).length,
+                clips: 0,
+                describes: 0,
+                hearts: 0,
+            }),
             setScope: (tagId: string, owner: string | null) => {
                 const tag = tags.find((row) => row.id === tagId);
 
@@ -560,6 +566,7 @@ const {
     listTags,
     listVocabulary,
     mergeTags,
+    previewTagMove,
     publishTag,
     publishTags,
     unpublishTag,
@@ -983,7 +990,7 @@ describe("moving a tag between the two systems", () => {
 
         const mine = tags.find((tag) => tag.ownerId === "anna")!;
 
-        expect(publishTag(mine.id, ANNA)).toEqual({ affected: 1 });
+        expect(publishTag(mine.id, ANNA)).toMatchObject({ affected: 1 });
         expect(tags.filter((tag) => tag.nameNorm === "beach")).toHaveLength(1);
         expect(libraryTags("m2")).toEqual(["Beach"]);
     });
@@ -1008,13 +1015,43 @@ describe("moving a tag between the two systems", () => {
         expect(() => unpublishTag(tags[0].id, ANNA)).toThrow(ConflictError);
     });
 
-    it("refuses when it would collide with one of your own", () => {
+    it("joins your own of the same name, as publishing joins the library's", () => {
+        put("m1", { kind: "tag", names: ["Beach"], scope: "private" }, ANNA);
+        const mine = tags[0].id;
+        const shared = coin({ kind: "tag", name: "Beach", scope: "public" }, ANNA).id;
+        assignments.push({
+            mediaId: "m2",
+            tagId: shared,
+            userId: null,
+            createdById: "anna",
+            source: "user",
+        });
+
+        expect(previewTagMove(shared, ANNA).joins).toBe("Beach");
+        expect(unpublishTag(shared, ANNA)).toEqual({ affected: 1, foldedInto: mine });
+        expect(tags.map((tag) => tag.id)).toEqual([mine]);
+        expect(libraryTags("m2")).toEqual([]);
+    });
+
+    it("says what stands in the way, to its coiner alone", () => {
         put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
-        put("m2", { kind: "tag", names: ["Beach"], scope: "private" }, ANNA);
+        put("m2", { kind: "tag", names: ["Beach"], scope: "public" }, BEN);
 
-        const shared = tags.find((tag) => tag.ownerId === null)!;
+        expect(previewTagMove(tags[0].id, ANNA)).toEqual({
+            joins: null,
+            others: { items: 1, clips: 0, describes: 0, hearts: 0 },
+        });
+        expect(() => previewTagMove(tags[0].id, BEN)).toThrow(NotFoundError);
+        expect(() => previewTagMove(tags[0].id, ADMIN)).toThrow(NotFoundError);
+    });
 
-        expect(() => unpublishTag(shared.id, ANNA)).toThrow(ConflictError);
+    it("previews a publish for its owner alone, and names the shared one it would join", () => {
+        const shared = coin({ kind: "tag", name: "Beach", scope: "public" }, ADMIN).id;
+        const mine = coin({ kind: "tag", name: "beach", scope: "private" }, ANNA).id;
+
+        expect(previewTagMove(mine, ANNA).joins).toBe("Beach");
+        expect(() => previewTagMove(mine, ADMIN)).toThrow(NotFoundError);
+        expect(publishTag(mine, ANNA)).toEqual({ affected: 0, foldedInto: shared });
     });
 
     /**

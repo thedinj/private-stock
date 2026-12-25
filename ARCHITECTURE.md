@@ -3885,6 +3885,18 @@ it would take a shared name away from everybody and strand their work. Not an ad
 either way: `admin` curates the library, and moving somebody's private tag into it is a decision
 about their collection.
 
+**Make private is on the keyword's ⋯ menu and in its page's Edit panel, for its coiner** (2026-12-25).
+The rule above was built early and nothing on screen reached it. It is offered even when it will be
+refused: the dialogue asks first (`GET /api/tags/[id]/scope`) and says "Other people have used it on
+3 items", in numbers and never names. Leaving it out, as was planned, had the person who published it
+looking for a way back and finding none. An assignment with no recorded author counts as somebody
+else's. Other people's hearts do not block it; the dialogue says they will go. Where the coiner already
+has a private tag of the name it joins that one, less anybody else's hearts, as publishing joins the
+library's, and both dialogues say so beforehand because a join cannot be undone. A saved view that
+filters on a tag made private treats it for everybody else as one that was deleted. Turned down: a
+private copy for each person who used it (an item records one author per tag, so some tagging would be
+lost), administrators doing it to others' keywords, a time limit, and doing several at once.
+
 **Aliases travel with a tag that moves**, except any the destination vocabulary already gives to
 another tag. The move is the owner's decision and should not fail over a nickname, so those
 aliases stay behind and the result counts them (`aliasesDropped`). Publishing a name that the

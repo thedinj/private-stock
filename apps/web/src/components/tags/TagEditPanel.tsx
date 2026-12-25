@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Divider, Drawer, Group, Stack, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
-import type { MediaListItem, Tag, TagScope } from "@private-stock/core";
+import { canMakePrivate, type MediaListItem, type Tag, type TagScope } from "@private-stock/core";
 
 import { NukeDialog } from "@/components/clearOut/NukeDialog";
 import { useAuth } from "@/lib/api/AuthProvider";
@@ -43,7 +43,7 @@ interface TagEditPanelProps {
     videos: boolean;
     onDone: (message: string) => void;
     /** After a delete or a merge, when there is no tag here any more. */
-    onGone: () => void;
+    onGone: (into?: string) => void;
 }
 
 type Child = "picture" | "merge" | "delete" | "publish" | "nuke";
@@ -136,6 +136,11 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
     // delete. It reaches their items, not the tag, which stays whatever happens.
     const nukes =
         tag.kind === "performer" && scope === "public" && hasScope("admin") && hasScope("delete");
+    const makePrivate = canMakePrivate(tag) && (
+        <Button variant="default" onClick={() => setChild("publish")}>
+            Make private…
+        </Button>
+    );
     const closeChild = () => setChild(null);
     const close = () => {
         closeChild();
@@ -190,6 +195,7 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                                         Publish…
                                     </Button>
                                 )}
+                                {makePrivate}
                                 {nukes && (
                                     <Button
                                         variant="subtle"
@@ -209,6 +215,13 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                                     Delete…
                                 </Button>
                             </Group>
+                        </>
+                    )}
+                    {/* Its coiner's, who need not be a curator. */}
+                    {!curator && makePrivate && (
+                        <>
+                            <Divider />
+                            <Group>{makePrivate}</Group>
                         </>
                     )}
                 </Stack>
@@ -233,7 +246,7 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                 onDone={onDone}
                 onGone={onGone}
             />
-            <PublishTagDialog {...shared} opened={child === "publish"} />
+            <PublishTagDialog {...shared} opened={child === "publish"} onGone={onGone} />
             {nukes && <NukeDialog tagId={child === "nuke" ? tag.id : null} onClose={closeChild} />}
         </>
     );

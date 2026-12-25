@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { tagKinds, tagSourceSchema } from "../domain.js";
+import { allowsPrivate, tagKinds, tagSourceSchema } from "../domain.js";
 import { TAG_LINKS_MAX, tagLinkSchema } from "../tagLink.js";
 
 /**
@@ -198,6 +198,11 @@ export const tagSchema = z.object({
      */
     private: z.boolean(),
     /**
+     * Whether the viewer coined it, where the reader offers to change it: a shared keyword is
+     * its coiner's to make private again (§6).
+     */
+    coined: z.boolean().optional(),
+    /**
      * A performer nobody can name yet (§6 "Mystery performers"): `name` is only a label, which no
      * text is matched against.
      */
@@ -214,6 +219,10 @@ export const tagSchema = z.object({
     describes: z.object({ performer: z.number(), source: z.number() }).optional(),
 });
 export type Tag = z.infer<typeof tagSchema>;
+
+/** Whether the viewer is the one who may make it private again (§6): a shared keyword's coiner. */
+export const canMakePrivate = (tag: Pick<Tag, "kind" | "private" | "coined">): boolean =>
+    !tag.private && tag.coined === true && allowsPrivate(tag.kind);
 
 /**
  * "Not them", said from "Find untagged" of items whose own text names a tag (§5d): they stop
@@ -440,8 +449,27 @@ export const tagChangeResultSchema = z.object({
      * into already gives those names to other tags (§5b "Aliases"). Absent when none were.
      */
     aliasesDropped: z.number().optional(),
+    /** The tag a publish or unpublish folded it into, when the name was already taken there. */
+    foldedInto: z.string().optional(),
 });
 export type TagChangeResult = z.infer<typeof tagChangeResultSchema>;
+
+/** What publishing a tag, or making it private, would do: what its confirmation says (§6). */
+export const tagMovePreviewSchema = z.object({
+    /** The tag already answering to the name where it is going, which it would join. */
+    joins: z.string().nullable(),
+    /**
+     * Other people's use of a shared one, in numbers and never names. Any of the first three
+     * means it cannot be made private; the hearts would be lost. All zero for a private one.
+     */
+    others: z.object({
+        items: z.number(),
+        clips: z.number(),
+        describes: z.number(),
+        hearts: z.number(),
+    }),
+});
+export type TagMovePreview = z.infer<typeof tagMovePreviewSchema>;
 
 export const facetValueSchema = z.object({
     tagId: z.string(),

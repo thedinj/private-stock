@@ -55,6 +55,7 @@ import {
     type TagBrowseQuery,
     type TagBrowseResponse,
     type TagChangeResult,
+    type TagMovePreview,
     type CompanionFacet,
     type TagCompanion,
     type TagCompanionsResponse,
@@ -900,9 +901,15 @@ const ownedTag = (tagId: string, auth: AuthContext) => {
  * not, so this is the one operation that changes what other people's searches return (§5c).
  */
 export const publishTag = (tagId: string, auth: AuthContext): TagChangeResult => {
+    const tag = ownedTag(tagId, auth);
+    const into = tagRepo.resolveName(tag.domain, tag.kind, tag.name, null)?.tag.id;
     const { affected, aliasesDropped } = publishTags([tagId], auth);
 
-    return { affected, ...(aliasesDropped ? { aliasesDropped } : {}) };
+    return {
+        affected,
+        ...(aliasesDropped ? { aliasesDropped } : {}),
+        ...(into ? { foldedInto: into } : {}),
+    };
 };
 
 /** Publishes several of your own at once, all or none (§6 "Tidying the vocabulary"). */
@@ -958,67 +965,100 @@ export const publishTags = (tagIds: string[], auth: AuthContext): TagSelectionRe
 };
 
 /**
- * Takes a tag you published back out of the library.
+ * A shared keyword the caller coined, which is what may be made private (§6).
  *
- * **Only while you are the only person who has used it.** Once somebody else has applied it,
- * unpublishing takes a shared name away from everybody and strands their work — the same
- * objection `mergeTags` raises against folding the library's tag into a private one. The UI
- * offers the action only when it is available rather than disabling it, so the rule is visible
- * as an absence rather than as a refusal after the click.
- *
- * The test is on `createdById`, not on `userId`: a public assignment has no owner, so who
- * *made* it is the only thing that distinguishes your tagging from everybody's.
+ * Only the person who coined it. "Nobody else has used it" is not ownership: without this,
+ * anybody could take a name somebody else had just added to the library -- or one an
+ * administrator had set up and not yet applied -- into their own private vocabulary, and it would
+ * vanish from everybody else's. A tag whose coiner is unknown stays public.
  */
-export const unpublishTag = (tagId: string, auth: AuthContext): TagChangeResult => {
+const coinedTag = (tagId: string, auth: AuthContext) => {
     const tag = tagRepo.findById(tagId);
 
-    /**
-     * Only the person who coined it. "Nobody else has used it" is not ownership: without this,
-     * anybody could take a name somebody else had just added to the library — or one an
-     * administrator had set up and not yet applied — into their own private vocabulary, and
-     * it would vanish from everybody else's. A tag whose coiner is unknown stays public.
-     */
     if (!tag || tag.ownerId !== null || tag.createdById !== auth.userId || !inRoom(tag, auth)) {
         throw new NotFoundError("Tag not found");
     }
 
-    /**
-     * Only `tag` can be private (§6), so most of the vocabulary cannot come back out.
-     *
-     * Checked here as well as in the repo, for the message: a performer reaching this is a
-     * request the UI never makes, and "only tags can be private" is a better answer than
-     * whatever the repo's invariant throws.
-     */
+    // Checked here as well as in the repo, for the message: a performer reaching this is a
+    // request the UI never makes.
     if (!allowsPrivate(tag.kind)) {
         throw new ValidationError(PRIVATE_FACET_MESSAGE);
     }
 
-    if (tagRepo.hasAssignmentsByOthers(tagId, auth.userId)) {
-        throw new ConflictError(
-            "Somebody else has used this tag, so it can no longer be made private"
-        );
-    }
+    return tag;
+};
 
-    const clash = tagRepo.resolveName(tag.domain, tag.kind, tag.name, auth.userId);
+/**
+ * What moving a tag to the other system would do, for the confirmation (§6): the mover's to ask,
+ * under the same rule as the move itself.
+ */
+export const previewTagMove = (tagId: string, auth: AuthContext): TagMovePreview => {
+    const row = tagRepo.findById(tagId);
+    const publishing = row !== undefined && row !== null && row.ownerId !== null;
+    const tag = publishing ? ownedTag(tagId, auth) : coinedTag(tagId, auth);
+    const joins = tagRepo.resolveName(
+        tag.domain,
+        tag.kind,
+        tag.name,
+        publishing ? null : auth.userId
+    );
 
-    if (clash) {
-        throw new ConflictError(
-            clash.via === "alias"
-                ? `"${tag.name}" is already an alias of your private tag ${clash.tag.name}`
-                : `You already have a private ${tag.kind} tag named "${tag.name}"`
-        );
-    }
+    return {
+        joins: joins?.tag.name ?? null,
+        others: publishing
+            ? { items: 0, clips: 0, describes: 0, hearts: 0 }
+            : tagRepo.usesByOthers(tagId, auth.userId),
+    };
+};
 
-    // Aliases come along, less any your own vocabulary already gives to another tag.
-    const { affected, aliasesDropped } = db.transaction(() => {
-        const dropped = tagRepo.dropClashingAliases(tagId, auth.userId);
+/**
+ * Takes a tag you published back out of the library.
+ *
+ * **Only while you are the only person who has used it.** Once somebody else has applied it,
+ * unpublishing takes a shared name away from everybody and strands their work — the same
+ * objection `mergeTags` raises against folding the library's tag into a private one. The
+ * confirmation says what stands in the way (`previewTagMove`); this is the rule itself.
+ *
+ * Where you already have a private tag of the name, or one with it as an alias, it joins that
+ * one, as publishing joins the library's.
+ */
+export const unpublishTag = (tagId: string, auth: AuthContext): TagChangeResult => {
+    const tag = coinedTag(tagId, auth);
 
-        return { affected: tagRepo.setScope(tagId, auth.userId), aliasesDropped: dropped };
+    const { affected, aliasesDropped, into } = db.transaction(() => {
+        const others = tagRepo.usesByOthers(tagId, auth.userId);
+
+        if (others.items + others.clips + others.describes > 0) {
+            throw new ConflictError(
+                "Somebody else has used this tag, so it can no longer be made private"
+            );
+        }
+
+        const existing = tagRepo.resolveName(tag.domain, tag.kind, tag.name, auth.userId)?.tag;
+        // Aliases come along, less any your own vocabulary already gives to another tag.
+        const dropped = tagRepo.dropClashingAliases(tagId, auth.userId, existing?.id ?? null);
+        const items = existing
+            ? tagRepo.moveAssignments(tagId, existing.id, auth.userId)
+            : tagRepo.setScope(tagId, auth.userId);
+
+        changeLogRepo.record({
+            entity: "media",
+            entityId: tagId,
+            op: "update",
+            detail: `tags:${tag.kind}`,
+        });
+
+        return { affected: items, aliasesDropped: dropped, into: existing?.id };
     })();
 
     searchRepo.requestReindex(affected);
+    vocabulariesChanged([{ kind: tag.kind, ownerId: null }]);
 
-    return { affected: affected.length, ...(aliasesDropped > 0 ? { aliasesDropped } : {}) };
+    return {
+        affected: affected.length,
+        ...(aliasesDropped > 0 ? { aliasesDropped } : {}),
+        ...(into ? { foldedInto: into } : {}),
+    };
 };
 
 /**
@@ -1319,6 +1359,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
             // splits by kind, so without this the row's aliases never reached the page.
             tag: {
                 ...toTag(row),
+                coined: row.createdById === auth.userId,
                 aliases: row.aliases,
                 links: links.get(row.id) ?? [],
                 picture: pictures.get(row.id) ?? null,
@@ -1543,7 +1584,13 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
             : [];
 
     return {
-        tag: { ...toTag(row), aliases, links, picture },
+        tag: {
+            ...toTag(row),
+            coined: row.createdById === auth.userId,
+            aliases,
+            links,
+            picture,
+        },
         favorite,
         ...counts,
         hero,
@@ -1669,7 +1716,13 @@ function* tagPeekReads(tagId: string, seed: number, auth: AuthContext): ReadPlan
     }
 
     return {
-        tag: { ...toTag(row), aliases, links, picture },
+        tag: {
+            ...toTag(row),
+            coined: row.createdById === auth.userId,
+            aliases,
+            links,
+            picture,
+        },
         favorite,
         ...counts,
         ratings,
