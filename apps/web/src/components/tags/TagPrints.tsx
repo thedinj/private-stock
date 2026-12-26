@@ -18,8 +18,10 @@ import { useTagSeed } from "@/lib/useTagSeed";
 import classes from "./TagPrints.module.scss";
 
 /**
- * Three pictures of a tag's items beside its name, in slanted panels (§6 "A tag's prints"): the viewer's own picks more
- * often than not, and always something else among them. The day's, until somebody asks for others.
+ * Three pictures of a tag's items beside its name, in slanted panels (§6 "A tag's prints"): the
+ * viewer's own picks more often than not, and always something else among them. The day's, until
+ * somebody asks for others. A keyword on people has three of them instead, each named and leading
+ * to their page.
  *
  * **Frames are read one at a time.** A still or a cover is a file already; a clip's opening and a
  * face are frames of the original, each an ffmpeg seek on a NAS that allows two at once for
@@ -46,11 +48,11 @@ const Print: React.FC<{
     const [attempt, setAttempt] = useState(0);
     const [refused, setRefused] = useState(false);
     const [loaded, setLoaded] = useState(false);
-    const reads = print.frame !== "ready" && print.atMs !== null;
+    const reads = print.frame !== "ready" && print.atMs !== null && print.mediaId !== null;
     const failed = attempt > 1;
     const moments = useQuery({
-        ...faceMomentsQuery(print.mediaId, print.atMs ?? 0),
-        enabled: mayRead && print.frame === "tile",
+        ...faceMomentsQuery(print.mediaId ?? "", print.atMs ?? 0),
+        enabled: mayRead && reads && print.frame === "tile",
     });
     const found = print.frame !== "tile" || moments.isSuccess || moments.isError;
     const atMs = print.atMs === null ? null : Math.round(matchedMoment(moments.data, print.atMs));
@@ -71,7 +73,7 @@ const Print: React.FC<{
 
     let src: string | null = print.url;
 
-    if (reads && !failed) {
+    if (reads && print.mediaId !== null && !failed) {
         src =
             mayRead && found && !refused
                 ? `/api/media/${encodeURIComponent(print.mediaId)}/still?at=${atMs}${
@@ -81,15 +83,20 @@ const Print: React.FC<{
     }
 
     const why = WHY[print.why];
+    const label = print.person?.name ?? print.title;
 
     return (
         <Link
-            href={`/media/${print.mediaId}${atMs === null ? "" : `?at=${atMs}`}`}
+            href={
+                print.person
+                    ? `/tags/${encodeURIComponent(print.person.tagId)}`
+                    : `/media/${print.mediaId}${atMs === null ? "" : `?at=${atMs}`}`
+            }
             prefetch={false}
-            onClick={rememberReturn}
+            onClick={print.person ? undefined : rememberReturn}
             className={classes.print}
-            title={why ? `${why}: ${print.title}` : print.title}
-            aria-label={print.title}
+            title={why && !print.person ? `${why}: ${label}` : label}
+            aria-label={label}
             style={{ flexGrow: printAspect(print) }}
         >
             <span ref={ref} className={classes.upright}>
@@ -126,6 +133,7 @@ const Print: React.FC<{
                     />
                 )}
             </span>
+            {print.person && <span className={classes.name}>{print.person.name}</span>}
         </Link>
     );
 };
@@ -158,11 +166,17 @@ export const TagPrints: React.FC<{ tagId: string }> = ({ tagId }) => {
     if (isError || data?.prints.length === 0) return null;
 
     return (
-        <Box className={classes.prints} aria-busy={!data || undefined}>
+        <Box
+            className={classes.prints}
+            data-named={data?.prints.some((print) => print.person) || undefined}
+            aria-busy={!data || undefined}
+        >
             {data && (
                 <>
-                    <Box className={classes.panels}>
-                        <Prints key={`${tagId}:${seed}`} prints={data.prints} />
+                    <Box className={classes.frame}>
+                        <Box className={classes.panels}>
+                            <Prints key={`${tagId}:${seed}`} prints={data.prints} />
+                        </Box>
                     </Box>
                     <ActionIcon
                         variant="default"

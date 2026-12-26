@@ -4266,6 +4266,24 @@ judged fine and is unchanged.
 - **Their own request** (`GET /api/tags/:id/prints`), so the page does not wait for them; their room
   is held, so nothing moves when they come.
 
+**A keyword on people is headed by three of them** (decided 2026-12-26; its page had an empty band,
+because nothing is tagged with it but them). Its picture says who they are; the band shows them in
+moments of their own, a different person to each panel.
+
+- **When**: the rule its picture goes by ("A keyword's picture from who it is on") — on nothing else,
+  or on three or more. Below that its own items come first and people fill the gaps, before other
+  moments of the same video. Performers or sources, whichever it is on more of.
+- **Which people**: two lean to those the viewer honored (3), hearted (2) or has a still, clip or
+  loved item of (1), by the same `n / (n + 2)`; one is always somebody else. Fewer than three go
+  round again with other items, then other moments.
+- **Which picture**: a still or clip surely of them, then a confirmed face, then an item nobody else
+  is tagged on, then their own picture. An item that may show somebody else comes after all of those.
+  A source's is its item's typical frame. No video is used for two people while there is another.
+- **A panel is named and opens their page**, not the video: the keyword is about them. The die moves to
+  the top corner, clear of the last name.
+- **The small picture beside the name is left out** where it is their panels: slanted panels beside
+  slanted panels read as a mistake. A picture somebody chose stays. Edit still chooses one.
+
 ### A tag's ratings
 
 **A tag's page shows a histogram of the viewer's ratings of its videos** (decided 2026-12-02). It

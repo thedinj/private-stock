@@ -90,6 +90,7 @@ export const reads = {
     printOthers: tagPrintRepo.others,
     printFacedItems: tagPrintRepo.facedItems,
     printFaces: tagPrintRepo.facesOn,
+    printCarriers: tagPrintRepo.carriers,
     performerCounts: tagPrintRepo.performerCounts,
     findTagPicture: tagPictureRepo.find,
     capturesByIds: artifactRepo.capturesByIds,

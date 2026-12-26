@@ -431,9 +431,14 @@ export type TagProfile = z.infer<typeof tagProfileSchema>;
 export const tagPrintSchema = z.object({
     /** Unique among a page's prints: one item can give two. */
     key: z.string(),
-    mediaId: z.string(),
+    /** Null for somebody's own picture whose item has been purged. */
+    mediaId: z.string().nullable(),
     kind: mediaKindSchema,
     title: z.string(),
+    /** On a keyword's page, whose picture this is: it is named, and opens their page. */
+    person: z
+        .object({ tagId: z.string(), name: z.string(), kind: z.enum(["performer", "source"]) })
+        .nullable(),
     why: z.enum(["still", "clip", "loved", "other"]),
     frame: z.enum(["ready", "exact", "tile"]),
     url: z.string().nullable(),

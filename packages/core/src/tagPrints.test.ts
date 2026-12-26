@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { seeded } from "./tagPicture.js";
-import { arrangePrints, drawPrints, minglePrints, type PrintPick } from "./tagPrints.js";
+import {
+    arrangePrints,
+    drawLeaning,
+    drawPrints,
+    minglePrints,
+    type PrintPick,
+} from "./tagPrints.js";
 
 const still = (mediaId: string): PrintPick => ({ mediaId, source: "still" });
 const many = (prefix: string, count: number): string[] =>
@@ -62,6 +68,26 @@ describe("drawPrints", () => {
 
         expect(firsts.a! / firsts.b!).toBeCloseTo(3, 0);
         expect(firsts.c! / firsts.a!).toBeCloseTo(1, 0);
+    });
+});
+
+describe("drawLeaning", () => {
+    it("draws by weight, and always leaves one to the rest", () => {
+        const random = seeded(4);
+        const weights = new Map([
+            ["honored", 3],
+            ["picked", 1],
+        ]);
+        const firsts: Record<string, number> = { honored: 0, picked: 0, o1: 0 };
+
+        for (let i = 0; i < 4_000; i += 1) {
+            const drawn = drawLeaning(weights, ["honored", "o1"], random);
+
+            expect([...drawn].sort()).toEqual(["honored", "o1", "picked"]);
+            firsts[drawn[0]!]! += 1;
+        }
+
+        expect(firsts.honored! / firsts.picked!).toBeCloseTo(3, 0);
     });
 });
 

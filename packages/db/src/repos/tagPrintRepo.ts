@@ -183,3 +183,75 @@ export const performerCounts = (mediaIds: readonly string[]): Map<string, number
                 .all(JSON.stringify(mediaIds)) as { mediaId: string; n: number }[]
         ).map((row) => [row.mediaId, row.n])
     );
+
+export interface PrintCarrierRow {
+    id: string;
+    name: string;
+    kind: "performer" | "source";
+    ownerId: string | null;
+    honored: 1 | null;
+    favorite: 1 | null;
+    /** 1 when the viewer has a still, a clip or a loved item of theirs. */
+    picked: 1 | 0;
+}
+
+/**
+ * The performers and sources a keyword is on that have anything to show this viewer -- an item, or
+ * a picture of their own -- in the seed's order. The caller has checked they can see the keyword.
+ *
+ * All of them: how many there are decides whether the page shows them at all.
+ * The viewer's picks are walked from their end, and `CROSS JOIN` holds the planner to it: left alone
+ * it read every item of each performer again for each pick. In two legs because each owner's
+ * assignments have an index of their own by item.
+ */
+export const carriers = (
+    keywordId: string,
+    viewer: TagViewer,
+    shuffle: Shuffle
+): PrintCarrierRow[] => {
+    const pickedLeg = (assignments: string): string =>
+        `SELECT mt."tagId"
+           FROM "theirs"
+          CROSS JOIN "MediaTag" mt ON mt."mediaId" = "theirs"."mediaId" AND ${assignments}
+          CROSS JOIN "TagKeyword" tk
+             ON tk."tagId" = mt."tagId" AND tk."keywordId" = :keywordId`;
+
+    return db
+        .prepare(
+            `WITH "theirs" AS MATERIALIZED (
+                 SELECT "mediaId" FROM "Artifact"
+                  WHERE "kind" = 'capture' AND "createdByUserId" = :viewer
+                 UNION
+                 SELECT "mediaId" FROM "Clip" WHERE "userId" = :viewer
+                 UNION
+                 SELECT "mediaId" FROM "UserMedia"
+                  WHERE "userId" = :viewer AND "favorite" IS NOT NULL
+                 UNION
+                 SELECT "mediaId" FROM "UserMedia"
+                  WHERE "userId" = :viewer AND "rating" IN (4, 5)
+             ), "pickedOf" AS MATERIALIZED (
+                 ${pickedLeg('mt."userId" IS NULL')}
+                 UNION
+                 ${pickedLeg('mt."userId" = :viewer')}
+             )
+             SELECT t."id", t."name", t."kind", t."ownerId", ut."honored", ut."favorite",
+                    t."id" IN (SELECT "tagId" FROM "pickedOf") AS "picked"
+               FROM "TagKeyword" tk
+               JOIN "Tag" t ON t."id" = tk."tagId"
+                AND (t."ownerId" IS NULL OR t."ownerId" = :viewer)
+               LEFT JOIN "UserTag" ut ON ut."userId" = :viewer AND ut."tagId" = t."id"
+              WHERE tk."keywordId" = :keywordId
+                AND (EXISTS (SELECT 1 FROM "MediaTag" mt
+                              CROSS JOIN ${MEDIA_VISIBLE}
+                                 ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
+                              WHERE mt."tagId" = t."id")
+                     OR EXISTS (SELECT 1 FROM "TagPicture" p
+                                  LEFT JOIN "Media" i ON i."id" = p."mediaId"
+                                 WHERE p."tagId" = t."id"
+                                   AND (p."mediaId" IS NULL OR (i."listable" = 1
+                                        AND i."listRootId" IN
+                                            (SELECT value FROM json_each(:rootIds))))))
+              ORDER BY (t.rowid * :a + :b) % :prime`
+        )
+        .all({ keywordId, ...viewerParams(viewer), ...shuffle }) as PrintCarrierRow[];
+};

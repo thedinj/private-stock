@@ -65,11 +65,42 @@ export const minglePrints = (
 };
 
 /**
- * Up to three items to print, the middle one first, then the side that leans to the picks, then
- * the side that never does while there is anything else.
- *
- * Every item at most once. `others` is in the order to use it, and may hold picked items, which
- * are left out of it here.
+ * Up to three ids, the middle one first, then the side that leans to the picked, by weight, then
+ * the side that never does while there is anything else. `others` is in the order to use it, and
+ * may hold picked ids, which are left out of it here.
+ */
+export const drawLeaning = (
+    picked: ReadonlyMap<string, number>,
+    others: readonly string[],
+    random: () => number
+): string[] => {
+    const left = new Map(picked);
+    const rest = others.filter((id) => !picked.has(id));
+    const fromPicked = (): string | undefined => {
+        if (left.size === 0) return undefined;
+
+        const [id] = weighted([...left], ([, weight]) => weight, random);
+
+        left.delete(id);
+
+        return id;
+    };
+    const leaning = (): string | undefined =>
+        random() < printLean(left.size)
+            ? (fromPicked() ?? rest.shift())
+            : (rest.shift() ?? fromPicked());
+
+    // In turn: each draw changes what the next has to draw from.
+    const middle = leaning();
+    const side = leaning();
+    const wildcard = rest.shift() ?? fromPicked();
+
+    return [middle, side, wildcard].filter((id) => id !== undefined);
+};
+
+/**
+ * `drawLeaning` over a tag's items, each with the pick it shows. By item first, at its best pick's
+ * weight: twenty stills of one video are one item.
  */
 export const drawPrints = <P extends PrintPick>(
     picks: readonly P[],
@@ -82,39 +113,16 @@ export const drawPrints = <P extends PrintPick>(
         picked.set(pick.mediaId, [...(picked.get(pick.mediaId) ?? []), pick]);
     }
 
-    const rest = others.filter((id) => !picked.has(id));
     const weightOf = (pick: P): number => PRINT_WEIGHTS[pick.source];
+    const best = new Map(
+        [...picked].map(([id, theirs]) => [id, Math.max(...theirs.map(weightOf))])
+    );
 
-    /** By item first, at its best pick's weight: twenty stills of one video are one item. */
-    const fromPicks = (): DrawnPrint<P> | null => {
-        if (picked.size === 0) return null;
+    return drawLeaning(best, others, random).map((mediaId) => {
+        const theirs = picked.get(mediaId);
 
-        const [mediaId, theirs] = weighted(
-            [...picked],
-            ([, each]) => Math.max(...each.map(weightOf)),
-            random
-        );
-
-        picked.delete(mediaId);
-
-        return { mediaId, pick: weighted(theirs, weightOf, random) };
-    };
-    const fromRest = (): DrawnPrint<P> | null => {
-        const mediaId = rest.shift();
-
-        return mediaId === undefined ? null : { mediaId, pick: null };
-    };
-    const leaning = (): DrawnPrint<P> | null =>
-        random() < printLean(picked.size)
-            ? (fromPicks() ?? fromRest())
-            : (fromRest() ?? fromPicks());
-
-    // In turn: each draw changes what the next has to draw from.
-    const middle = leaning();
-    const side = leaning();
-    const wildcard = fromRest() ?? fromPicks();
-
-    return [middle, side, wildcard].filter((print) => print !== null);
+        return { mediaId, pick: theirs ? weighted(theirs, weightOf, random) : null };
+    });
 };
 
 /** `drawPrints`' order as the page lays them out, left to right; `flip` swaps the sides. */

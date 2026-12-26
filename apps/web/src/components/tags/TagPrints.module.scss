@@ -7,11 +7,18 @@
     --lean: 8cqh;
 
     position: relative;
-    // As tall as the copy beside it when that is taller; `cqh` below is a hundredth of whichever.
+    // As tall as the copy beside it when that is taller.
     align-self: stretch;
     min-height: clamp(300px, 24vw, 400px);
-    container-type: size;
     overflow: hidden;
+}
+
+// What `cqh` is a hundredth of. A box of its own, filling the band: measured on the band itself it
+// is nothing whenever the band's height comes from its `min-height`, and the panels lose their lean.
+.frame {
+    position: absolute;
+    inset: 0;
+    container-type: size;
 }
 
 // The left side leans in the open; the right one is past the edge of the page, so no wedge of the
@@ -71,11 +78,47 @@
     transform: skewX(9deg);
 }
 
+// Whose picture it is, at the panel's foot. Stood upright about its own lower edge, so it starts
+// where the panel does there.
+.name {
+    position: absolute;
+    z-index: 1;
+    inset: auto 14px 12px;
+    transform: skewX(9deg);
+    transform-origin: 0 100%;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: var(--mantine-font-size-md);
+    line-height: 1.25;
+    color: #fff;
+    text-shadow:
+        0 1px 2px rgb(0 0 0 / 90%),
+        0 0 12px rgb(0 0 0 / 70%);
+}
+
+// The dark a name is read against. The panel's own, so it leans with it.
+.print:has(.name)::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 0;
+    pointer-events: none;
+    background: linear-gradient(transparent, rgb(0 0 0 / 75%));
+}
+
 .reshuffle {
     position: absolute;
     right: calc(var(--app-shell-padding) + var(--ps-safe-right));
     bottom: 12px;
     z-index: 2;
+
+    // Clear of the last panel's name.
+    .prints[data-named] & {
+        top: 12px;
+        bottom: auto;
+    }
 }
 
 @media (max-width: 48em) {
@@ -92,6 +135,16 @@
 
     .print:first-child {
         flex-basis: var(--lean);
+
+        // Its foot begins off the page's edge, by the band's own lean and the panel's.
+        .name {
+            left: calc(2 * var(--lean) + 10px);
+        }
+    }
+
+    .name {
+        inset-inline: 10px 4px;
+        font-size: var(--mantine-font-size-sm);
     }
 }
 

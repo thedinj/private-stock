@@ -18,6 +18,7 @@ vi.mock("../db", async () => {
 });
 
 const tagRepo = await import("./tagRepo.js");
+const tagKeywordRepo = await import("./tagKeywordRepo.js");
 const clipRepo = await import("./clipRepo.js");
 const tagPrintRepo = await import("./tagPrintRepo.js");
 const { db: sharedDb } = await import("../db.js");
@@ -147,6 +148,38 @@ describe("the viewer's picks", () => {
 
         expect(picks()).toEqual([]);
         expect(tagPrintRepo.others(jane, null, VIEWER, SHUFFLE, 50)).toEqual([]);
+    });
+});
+
+describe("who a keyword is on", () => {
+    it("lists those with something to show, and what the viewer thinks of them", () => {
+        const john = tagRepo.ensureTag("cellar", "performer", "John", null);
+        const nobody = tagRepo.ensureTag("cellar", "performer", "Nobody", null);
+        const away = tagRepo.ensureTag("cellar", "performer", "Away", null);
+        const pictured = tagRepo.ensureTag("cellar", "source", "Pictured", null);
+        const tall = tagRepo.ensureTag("cellar", "tag", "Tall", null);
+
+        tagKeywordRepo.add([jane, john, nobody, away, pictured], tall, null);
+        item("a");
+        item("b", { tags: [john] });
+        item("c", { tags: [away], root: "other" });
+        still("s", "a");
+        db.prepare(
+            `INSERT INTO "TagPicture" ("tagId", "source", "relPath", "smallRelPath",
+                                       "cropX", "cropY", "cropW", "cropH")
+             VALUES (?, 'user', 'tags/a.webp', 'tags/b.webp', 0, 0, 1, 1)`
+        ).run(pictured);
+        db.prepare(
+            `INSERT INTO "UserTag" ("userId", "tagId", "favorite", "favoritedAt", "honored", "honoredAt",
+                                    "updatedAt")
+             VALUES (?, ?, 1, CURRENT_TIMESTAMP, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`
+        ).run(ADA, john);
+
+        const rows = tagPrintRepo.carriers(tall, VIEWER, SHUFFLE);
+
+        expect(rows.map((row) => row.name).sort()).toEqual(["Jane", "John", "Pictured"]);
+        expect(rows.find((row) => row.id === jane)).toMatchObject({ honored: null, picked: 1 });
+        expect(rows.find((row) => row.id === john)).toMatchObject({ honored: 1, picked: 0 });
     });
 });
 

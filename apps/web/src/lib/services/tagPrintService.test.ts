@@ -35,13 +35,33 @@ const world = {
     beside: null as string | null,
     auto: null as { mediaId: string; tileAtMs: number | null } | null,
     posters: [] as { id: string; atMs: number }[],
+    /** Who the keyword is on, and what each of them has. */
+    people: [] as {
+        id: string;
+        items: string[];
+        kind?: "performer" | "source";
+        honored?: 1;
+        portrait?: boolean;
+    }[],
 };
+const personOf = (id: string) => world.people.find((person) => person.id === id);
 
 const answers: Record<string, (...args: never[]) => unknown> = {
     findTag: () => world.tag,
-    printPicks: () => world.picks,
-    printOthers: () => world.others,
-    printFacedItems: () => [...new Set(world.faces.map((face) => face.mediaId))],
+    printPicks: (id: string) => (personOf(id) ? [] : world.picks),
+    printOthers: (id: string) => personOf(id)?.items ?? world.others,
+    printFacedItems: (id: string) =>
+        personOf(id) ? [] : [...new Set(world.faces.map((face) => face.mediaId))],
+    printCarriers: () =>
+        world.people.map(({ id, kind, honored }) => ({
+            id,
+            name: id,
+            kind: kind ?? "performer",
+            ownerId: null,
+            honored: honored ?? null,
+            favorite: null,
+            picked: 0,
+        })),
     printFaces: () => world.faces,
     performerCounts: () => world.performers,
     findTagPicture: () => world.auto ?? undefined,
@@ -91,6 +111,13 @@ vi.mock("./mediaService", () => ({
         }));
     },
 }));
+vi.mock("./tagPictureService", () => ({
+    picturesReads: function* ([id]: string[]) {
+        return new Map(
+            personOf(id!)?.portrait ? [[id, { url: `/portrait/${id}`, mediaId: null }]] : []
+        );
+    },
+}));
 vi.mock("./lookService", () => ({
     momentsLike: async (_: unknown, ids: string[]) => new Map(ids.map((id) => [id, 7_000])),
 }));
@@ -135,6 +162,7 @@ beforeEach(() => {
         beside: null,
         auto: null,
         posters: [],
+        people: [],
     });
 });
 
@@ -214,5 +242,87 @@ describe("a tag's prints", () => {
 
         world.tag = { ...world.tag, kind: "tag", ownerId: "ben" };
         await expect(getTagPrints("t", 1, ANNA)).rejects.toThrow(NotFoundError);
+    });
+});
+
+describe("a keyword's people", () => {
+    const names = (prints: { person: { name: string } | null }[]) =>
+        prints.map((print) => print.person?.name ?? null).sort();
+
+    beforeEach(() => {
+        world.tag = { ...world.tag, kind: "tag" };
+        world.others = [];
+        world.people = [
+            { id: "ada", items: ["a1", "a2"] },
+            { id: "bea", items: ["b1"] },
+            { id: "cat", items: ["c1"] },
+        ];
+    });
+
+    it("head its page, a different one to each print", async () => {
+        const { prints } = await getTagPrints("t", 1, ANNA);
+
+        expect(names(prints)).toEqual(["ada", "bea", "cat"]);
+    });
+
+    it("take over from its own items at three, and only fill the gaps below that", async () => {
+        world.others = ["o1", "o2"];
+        expect(names((await getTagPrints("t", 1, ANNA)).prints)).toEqual(["ada", "bea", "cat"]);
+
+        world.people.pop();
+        const { prints } = await getTagPrints("t", 1, ANNA);
+
+        expect(prints.map((print) => print.mediaId)).toEqual(expect.arrayContaining(["o1", "o2"]));
+        expect(prints.filter((print) => print.person)).toHaveLength(1);
+    });
+
+    it("go round again when there are fewer than three", async () => {
+        world.people = [{ id: "ada", items: ["a1"] }];
+        world.posters = [
+            { id: "p1", atMs: 30_000 },
+            { id: "p2", atMs: 70_000 },
+        ];
+
+        expect(names((await getTagPrints("t", 1, ANNA)).prints)).toEqual(["ada", "ada", "ada"]);
+    });
+
+    it("are shown by their own picture before a video that may be of somebody else", async () => {
+        world.people[1] = { id: "bea", items: ["pair"], portrait: true };
+        world.performers = new Map([["pair", 2]]);
+
+        const { prints } = await getTagPrints("t", 1, ANNA);
+
+        expect(prints.find((print) => print.person?.name === "bea")).toMatchObject({
+            url: "/portrait/bea",
+            mediaId: null,
+        });
+    });
+
+    it("do not share a video while one of them has another", async () => {
+        world.people = [
+            { id: "ada", items: ["both", "a2"] },
+            { id: "bea", items: ["both", "b2"] },
+            { id: "cat", items: ["both", "c2"] },
+        ];
+
+        for (let day = 0; day < 20; day += 1) {
+            const { prints } = await getTagPrints("t", day, ANNA);
+
+            expect(new Set(prints.map((print) => print.mediaId)).size).toBe(3);
+        }
+    });
+
+    it("are performers or sources, whichever there are more of", async () => {
+        world.people.push(
+            ...["s1", "s2", "s3", "s4"].map((id) => ({
+                id,
+                items: [`${id}-item`],
+                kind: "source" as const,
+            }))
+        );
+
+        const { prints } = await getTagPrints("t", 1, ANNA);
+
+        expect(prints.every((print) => print.person?.kind === "source")).toBe(true);
     });
 });

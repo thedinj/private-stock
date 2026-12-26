@@ -210,8 +210,9 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                     <Box className={classes.heroLine}>
                         {/* Their own picture, with the name: the prints are the day's moments of
                             theirs, this is who they are (§6 "A tag's picture"). Without one, a
-                            stand-in, which the inset's menu can keep. */}
-                        {tag.picture ? (
+                            stand-in, which the inset's menu can keep. A keyword pictured by its
+                            people has them in the panels already; Edit still chooses it one. */}
+                        {tag.picture?.source === "carriers" ? null : tag.picture ? (
                             <TagPictureInset
                                 tag={tag}
                                 picture={tag.picture}
