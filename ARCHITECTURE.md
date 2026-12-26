@@ -4256,7 +4256,10 @@ judged fine and is unchanged.
   less and a wide frame loses less. Each fills its panel, centered on a confirmed face when one is
   within a second and a half. No faces are looked for to do it.
 - **Frames are read one at a time, the middle first.** Clip openings and faces are ffmpeg seeks
-  through `/still`, which allows two at once for everybody. A refused one is asked for once more,
+  through `/still`, which allows two at once for everybody. **Each shows its sprite tile,
+  softened, until then** (`previewUrl`): measured on the NAS the day this shipped, finding a face's frame took 1.8 s as a
+  rule and 8.5 s at worst, so a page's three took 6 s or more, over blank panels. What is found, and
+  the frame, are kept on disk (§9 "Frames are kept"). A refused one is asked for once more,
   then shows its cover. The browser keeps a frame for a day. Covers are not cut larger: the band is at
   most 400 pixels high beside a short name, so a wide cover's 640 are stretched by a tenth at most, on
   an ordinary screen.
@@ -6200,8 +6203,8 @@ least able to explain why.
     could have kept (`tileCandidates`: the last frame and the last keyframe before half an
     interval on, the keyframe at or before the moment, and the moment itself), reads each at the
     tile's size, and keeps the one whose pixels are nearest the tile's. `/api/media/:id/moments`
-    serves that, under the frame ceiling, cached in memory by face. Two things ask: the picture
-    dialogue opened from a face, which frames the match and offers the other candidates beside
+    serves that, under the frame ceiling, kept on disk (below). Three things ask: a tag's
+    prints (§6), the picture dialogue opened from a face, which frames the match and offers the other candidates beside
     the tile to choose instead, and "Go to this moment" and the faces on an item's page, which
     seek to the match and fall back to the nominal moment if it cannot be read. Links to an item
     at a face's moment (History, a performer's faces) keep the nominal moment, which lands
@@ -6212,6 +6215,14 @@ least able to explain why.
     or goes to, and a resolver would still be needed for the sheets in between. _Rejected:
     recording real times for new sprites only._ Two kinds of moment forever, and the old ones,
     nearly all of them, would still need the resolver.
+
+    **Frames are kept** (2026-12-26). `/moments`' answers and `/still`'s pictures go in
+    `dataDir/frames` (`frameCache.ts`): half a gigabyte, least recently used first, as the TV's
+    tastes are (`trimDir`). A kept one takes no frame slot. Each is named by its item, its file's
+    size and mtime and, for a moment, its sheet's version, so nothing stale is served; whether the
+    viewer may see the item is asked first, every time. The orphan sweep removes a purged item's.
+    _Not done: reading every performer's frames ahead of time_, about two hours of the NAS, unless
+    first visits still feel slow.
 
     **The automatic pictures use it too** (§6 "A tag's picture"). A performer's is chosen by a
     face and a source's or a keyword's by a look representative, and both are found on tiles.

@@ -23,6 +23,7 @@ import type { AuthContext } from "../auth/withAuth";
 import { frameUrl, toCapture } from "./frameService";
 import { momentsLike } from "./lookService";
 import { listPage } from "./mediaService";
+import { spriteTileUrl } from "./spriteThumb";
 import { picturesReads } from "./tagPictureService";
 import { visibleTo } from "./tagService";
 
@@ -100,6 +101,7 @@ const ofItem = (item: MediaListItem, why: TagPrint["why"]): TagPrint => ({
     why,
     frame: "ready",
     url: item.coverUrl,
+    previewUrl: null,
     fullUrl: null,
     width: item.width,
     height: item.height,
@@ -373,6 +375,7 @@ function* personReads(
             why: "other",
             frame: "ready",
             url: portrait.url,
+            previewUrl: null,
             fullUrl: null,
             // Only its shape is known, and only its shape is asked for.
             width: Math.round(1_000 * tagPictureAspect(row.kind)),
@@ -615,6 +618,12 @@ function* chooseReads(tagId: string, seed: number, auth: AuthContext): ReadPlan<
     return { prints: band.prints, flip, typical: band.typical };
 }
 
+/** A print whose frame has yet to be read, with its sprite tile to show meanwhile. */
+const withPreview = (print: TagPrint): TagPrint =>
+    print.frame === "ready" || print.mediaId === null || print.atMs === null
+        ? print
+        : { ...print, previewUrl: spriteTileUrl(print.mediaId, print.atMs, "whole") };
+
 export const getTagPrints = async (
     tagId: string,
     seed: number,
@@ -654,7 +663,7 @@ export const getTagPrints = async (
                         ? moments.get(print.mediaId)
                         : undefined;
 
-                return atMs === undefined ? print : { ...print, frame: "tile", atMs };
+                return withPreview(atMs === undefined ? print : { ...print, frame: "tile", atMs });
             }),
             flip
         ),

@@ -26,7 +26,8 @@ import classes from "./TagPrints.module.scss";
  * **Frames are read one at a time.** A still or a cover is a file already; a clip's opening and a
  * face are frames of the original, each an ffmpeg seek on a NAS that allows two at once for
  * everybody. So a print waits its turn, the middle one first, and leaving the page stops the rest.
- * One that cannot be read shows its item's cover.
+ * Meanwhile each shows its sprite tile, softened, so none is blank. One that cannot be read shows
+ * its item's cover.
  */
 
 /** How long to wait before asking again for a frame that was refused: the ceiling's own advice. */
@@ -83,6 +84,10 @@ const Print: React.FC<{
     }
 
     const why = WHY[print.why];
+    const objectPosition =
+        print.focus && !failed && height > 0
+            ? printPosition(print, print.focus, width / height)
+            : undefined;
     const label = print.person?.name ?? print.title;
 
     return (
@@ -100,6 +105,17 @@ const Print: React.FC<{
             style={{ flexGrow: printAspect(print) }}
         >
             <span ref={ref} className={classes.upright}>
+                {/* The same moment, small, until its own frame has been read. */}
+                {print.previewUrl && !failed && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                        src={print.previewUrl}
+                        className={classes.preview}
+                        alt=""
+                        draggable={false}
+                        style={{ objectPosition }}
+                    />
+                )}
                 {src && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -115,12 +131,7 @@ const Print: React.FC<{
                         alt=""
                         draggable={false}
                         data-loaded={loaded || undefined}
-                        style={{
-                            objectPosition:
-                                print.focus && !failed && height > 0
-                                    ? printPosition(print, print.focus, width / height)
-                                    : undefined,
-                        }}
+                        style={{ objectPosition }}
                         onLoad={() => {
                             setLoaded(true);
                             onRead();

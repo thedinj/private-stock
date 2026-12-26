@@ -50,6 +50,7 @@ type TileRect = NonNullable<ReturnType<typeof spriteTileAtIndex>>["rect"];
  */
 const CROPS: Record<TileCrop, (rect: TileRect) => TileRect> = {
     square: centreSquare,
+    whole: (rect) => rect,
 };
 
 let tail: Promise<unknown> = Promise.resolve();

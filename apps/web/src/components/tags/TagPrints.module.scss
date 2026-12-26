@@ -66,6 +66,20 @@
         }
     }
 
+    .preview {
+        position: absolute;
+        inset: 0;
+        opacity: 1;
+        // 200 pixels across: its blocks are softened, and its softened edge kept out of sight.
+        filter: blur(5px);
+        scale: 1.06;
+    }
+
+    // Over the preview, as it fades in.
+    .preview + img {
+        position: relative;
+    }
+
     &:hover img {
         transform: scale(1.04);
     }

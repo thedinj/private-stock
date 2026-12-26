@@ -38,6 +38,7 @@ import {
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import { frameName, keptFrame } from "./frameCache";
 import { inFrameSlot } from "./frameSlot";
 
 /**
@@ -403,7 +404,7 @@ export const resolveTagPicture = async (
  *
  * Read from the original, as the picture will be, so what is framed is what is kept -- the
  * player may be showing a web-safe rendition, and a frame strip's stills are of other moments.
- * Nothing is kept: the file is read back and removed in the one request.
+ * Kept for the next to ask (`frameCache`): a tag's page shows the same few for a day (§6).
  */
 export const readStill = async (
     mediaId: string,
@@ -414,7 +415,7 @@ export const readStill = async (
     const moment = momentOf(row.kind, atMs);
     const out = path.join(tmpdir(), `private-stock-still-${randomUUID()}.webp`);
 
-    return inFrameSlot(async () => {
+    const read = async (): Promise<Buffer> => {
         try {
             await execFileAsync(
                 await resolveFfmpeg(),
@@ -436,5 +437,9 @@ export const readStill = async (
         } finally {
             await rm(out, { force: true });
         }
-    });
+    };
+
+    return keptFrame(frameName(mediaId, row, `${moment ?? "photo"}-${STILL_WIDTH}.webp`), () =>
+        inFrameSlot(read)
+    );
 };

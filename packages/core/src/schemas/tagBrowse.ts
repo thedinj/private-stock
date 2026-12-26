@@ -442,6 +442,8 @@ export const tagPrintSchema = z.object({
     why: z.enum(["still", "clip", "loved", "other"]),
     frame: z.enum(["ready", "exact", "tile"]),
     url: z.string().nullable(),
+    /** The sprite tile at its moment, to show while its frame is read; null if there is none. */
+    previewUrl: z.string().nullable(),
     /** A still as it was taken, for a dense screen; null for anything else. */
     fullUrl: z.string().nullable(),
     width: z.number().nullable(),

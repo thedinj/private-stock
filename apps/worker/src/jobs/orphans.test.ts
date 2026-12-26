@@ -81,6 +81,8 @@ beforeEach(() => {
         DROP TABLE IF EXISTS "MediaStage";
         DROP TABLE IF EXISTS "TagPicture";
         DROP TABLE IF EXISTS "AddedFace";
+        DROP TABLE IF EXISTS "Media";
+        CREATE TABLE "Media" ("id" TEXT NOT NULL PRIMARY KEY);
         CREATE TABLE "AddedFace" ("faceId" TEXT NOT NULL PRIMARY KEY);
         CREATE TABLE "TagPicture" (
             "tagId" TEXT NOT NULL,
@@ -562,5 +564,21 @@ describe("runOrphanSweep, tags' pictures", () => {
 
         expect(row("tag-1", "auto")).toBeUndefined();
         expect(row("tag-2", "user")).toBeDefined();
+    });
+});
+
+describe("runOrphanSweep, frames kept for pages (§9)", () => {
+    it("removes a purged item's and keeps the rest", async () => {
+        const here = "11111111-1111-4111-8111-111111111111";
+        const gone = "22222222-2222-4222-8222-222222222222";
+
+        db.prepare(`INSERT INTO "Media" ("id") VALUES (?)`).run(here);
+        const kept = givenFile(`frames/${here}-10-20-5000-1280.webp`);
+        const purged = givenFile(`frames/${gone}-10-20-5000-1280.webp`);
+
+        await runOrphanSweep();
+
+        expect(existsSync(kept)).toBe(true);
+        expect(existsSync(purged)).toBe(false);
     });
 });

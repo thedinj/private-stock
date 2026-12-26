@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readdir, rename, rm, stat, utimes } from "node:fs/promises";
+import { mkdir, rename, rm, stat, utimes } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -15,6 +15,7 @@ import {
 import type { AuthContext } from "../auth/withAuth";
 import { TASTING_LENGTHS } from "../tasting/lengths";
 import { resolveMediaFile, type ResolvedFile } from "./mediaService";
+import { trimDir } from "./trimDir";
 
 /**
  * A taste of a film as a file of its own, for a tasting on a TV (§14g, "On a TV").
@@ -98,49 +99,7 @@ const inCutSlot = async <T>(work: () => Promise<T>): Promise<T> => {
  * this is several queues' worth, and nothing here is worth keeping longer than an evening.
  */
 const CACHE_BYTES = 512 * 1024 * 1024;
-/** Trimmed to this share of the cap, so a full cache is not swept again on every cut. */
-const CACHE_LOW_WATER = 0.8;
 const SWEEP_EVERY_MS = 60_000;
-let sweptAt = 0;
-
-/** Oldest first by last use (a hit touches its file), until the cache is under the low water. */
-const sweep = async (dir: string) => {
-    const now = Date.now();
-
-    if (now - sweptAt < SWEEP_EVERY_MS) return;
-
-    sweptAt = now;
-
-    const names = await readdir(dir).catch(() => [] as string[]);
-    const files = (
-        await Promise.all(
-            names.map(async (name) => {
-                const info = await stat(path.join(dir, name)).catch(() => null);
-
-                return info?.isFile() ? { name, size: info.size, mtimeMs: info.mtimeMs } : null;
-            })
-        )
-    ).filter((file) => file !== null);
-
-    // A partial write older than a cut can take is one whose process died.
-    const stale = files.filter(
-        (file) => file.name.endsWith(".part") && now - file.mtimeMs > TASTE_TIMEOUT_MS * 2
-    );
-    const kept = files.filter((file) => !file.name.endsWith(".part"));
-    let total = kept.reduce((sum, file) => sum + file.size, 0);
-    const victims = [...stale];
-
-    if (total > CACHE_BYTES) {
-        for (const file of kept.sort((a, b) => a.mtimeMs - b.mtimeMs)) {
-            if (total <= CACHE_BYTES * CACHE_LOW_WATER) break;
-
-            victims.push(file);
-            total -= file.size;
-        }
-    }
-
-    await Promise.all(victims.map((file) => rm(path.join(dir, file.name), { force: true })));
-};
 
 /** The same request for the same taste, while it is being cut, waits on the one cut. */
 const inFlight = new Map<string, Promise<void>>();
@@ -234,7 +193,11 @@ export const tasteFile = async (
                     : new ValidationError("Could not cut a taste of this film");
             }
 
-            void sweep(dir).catch(() => undefined);
+            void trimDir(dir, {
+                maxBytes: CACHE_BYTES,
+                everyMs: SWEEP_EVERY_MS,
+                partialMs: TASTE_TIMEOUT_MS * 2,
+            }).catch(() => undefined);
         }).finally(() => inFlight.delete(name));
 
         inFlight.set(name, cut);

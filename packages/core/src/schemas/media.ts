@@ -592,11 +592,12 @@ export type CollectionCover = z.infer<typeof collectionCoverSchema>;
 /**
  * How a sprite tile is cut out of its sheet when served on its own (§5e, `/api/art/:id/tile/:n`).
  *
- * `square` is the largest square at the centre of the frame, whatever its shape. Clips' 16:9 faces
+ * `square` is the largest square at the centre of the frame, whatever its shape; `whole` is the
+ * tile as it is, which a tag's prints show until their own frame is read (§6). Clips' 16:9 faces
  * and faces' own rectangles are the shapes still drawn from the whole sheet (§14d, §5f); each is a
  * value here when it moves over.
  */
-export const tileCropSchema = z.enum(["square"]);
+export const tileCropSchema = z.enum(["square", "whole"]);
 export type TileCrop = z.infer<typeof tileCropSchema>;
 
 /**

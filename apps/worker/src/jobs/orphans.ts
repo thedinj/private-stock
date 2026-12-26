@@ -48,6 +48,9 @@ import { db } from "@private-stock/db";
  */
 const GRACE_MS = 60 * 60 * 1000;
 
+/** A UUID's, which is what every item's id is. */
+const MEDIA_ID_LENGTH = 36;
+
 /** Every file under a directory, relative to it, in one walk. */
 const walk = async (root: string, prefix = ""): Promise<string[]> => {
     let entries;
@@ -347,6 +350,7 @@ export interface OrphanSweepResult {
     tileprints: number;
     segments: number;
     tags: number;
+    frames: number;
     /** Rows dropped because the file they name is gone, so the stage runs again. */
     reclaimed: number;
 }
@@ -673,6 +677,20 @@ export const runOrphanSweep = async (): Promise<void> => {
     });
 
     /**
+     * Frames kept for pages (§9 "Frames are kept"). No row names one: its own name starts with its
+     * item's id, and it goes when the item does. The web process trims the rest by size.
+     */
+    const isMedia = db.prepare(`SELECT 1 FROM "Media" WHERE "id" = ?`).pluck();
+    const frameNames = await walk(paths.frames);
+    const frames = await sweepDirectory({
+        dir: paths.frames,
+        storedPrefix: "",
+        referenced: new Set(
+            frameNames.filter((name) => isMedia.get(name.slice(0, MEDIA_ID_LENGTH)) === 1)
+        ),
+    });
+
+    /**
      * Tags' pictures (§6 "A tag's picture"), and the `tagPictures` job's scratch frames. An
      * automatic picture whose file has gone loses its row, so the job draws it again; a chosen one
      * is reported and kept, for the reason a capture's is (§9).
@@ -727,6 +745,7 @@ export const runOrphanSweep = async (): Promise<void> => {
         tileprints: tilePrintFiles.removed,
         segments: segmentFiles.removed,
         tags: tagPictures.removed,
+        frames: frames.removed,
         reclaimed:
             picturesReclaimed +
             vectorFiles.reclaimed +
@@ -750,7 +769,8 @@ export const runOrphanSweep = async (): Promise<void> => {
         result.faces +
         result.tileprints +
         result.segments +
-        result.tags;
+        result.tags +
+        result.frames;
 
     if (total > 0) {
         console.log(
@@ -759,7 +779,7 @@ export const runOrphanSweep = async (): Promise<void> => {
                 `${result.trash} in the trash, ${result.embed} vectors file(s), ` +
                 `${result.faces} faces file(s), ${result.tileprints} tile prints file(s), ` +
                 `${result.segments} keyframe index(es), ` +
-                `${result.tags} tag picture file(s)`
+                `${result.tags} tag picture file(s), ${result.frames} kept frame(s)`
         );
     }
 

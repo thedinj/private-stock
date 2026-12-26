@@ -118,6 +118,10 @@ vi.mock("./tagPictureService", () => ({
         );
     },
 }));
+vi.mock("./spriteThumb", () => ({
+    spriteTileUrl: (mediaId: string, atMs: number, crop: string) =>
+        `/tile/${mediaId}/${atMs}/${crop}`,
+}));
 vi.mock("./lookService", () => ({
     momentsLike: async (_: unknown, ids: string[]) => new Map(ids.map((id) => [id, 7_000])),
 }));
@@ -198,7 +202,12 @@ describe("a tag's prints", () => {
             (each) => each.mediaId === "o1"
         );
 
-        expect(print).toMatchObject({ frame: "tile", atMs: 9_000, why: "other" });
+        expect(print).toMatchObject({
+            frame: "tile",
+            atMs: 9_000,
+            why: "other",
+            previewUrl: "/tile/o1/9000/whole",
+        });
         expect(print?.focus?.x).toBeCloseTo(0.8);
         expect(print?.focus?.y).toBeCloseTo(0.3);
     });

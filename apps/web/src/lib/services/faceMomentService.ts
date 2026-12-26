@@ -3,14 +3,21 @@ import * as path from "node:path";
 import {
     ValidationError,
     assertSafeRelativePath,
+    faceMomentsSchema,
     spriteLayout,
     type FaceMoments,
 } from "@private-stock/core";
-import { dataPaths, loadConfig, readTileMoments } from "@private-stock/core/server";
+import {
+    artifactVersion,
+    dataPaths,
+    loadConfig,
+    readTileMoments,
+} from "@private-stock/core/server";
 
 import { faceRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
+import { frameName, keptFrame } from "./frameCache";
 import { inFrameSlot } from "./frameSlot";
 import { spriteTileFile } from "./spriteThumb";
 import { readableOriginal } from "./tagPictureService";
@@ -24,23 +31,9 @@ import { readableOriginal } from "./tagPictureService";
  * would mean reading every sprite again, days of the NAS, for the handful of faces anybody
  * frames a picture from or goes to.
  *
- * Under the frame ceiling (§9), as one frame: a few short reads of a few seconds of the file.
+ * Under the frame ceiling (§9), as one frame: a few short reads of a few seconds of the file. The
+ * answer is kept on disk (`frameCache`), and one that is kept takes no slot.
  */
-
-/** Answers already worked out, by face moment: the same face is asked about again and again. */
-const CACHE_SIZE = 32;
-const cache = new Map<string, FaceMoments>();
-
-const remember = (key: string, value: FaceMoments): FaceMoments => {
-    cache.delete(key);
-    cache.set(key, value);
-
-    if (cache.size > CACHE_SIZE) {
-        cache.delete(cache.keys().next().value!);
-    }
-
-    return value;
-};
 
 /** A sprite sheet's file, refusing anything that resolves outside `art/` (§4). */
 const sheetPath = (relPath: string): string => {
@@ -61,7 +54,7 @@ export const faceMoments = async (
     atMs: number,
     auth: AuthContext
 ): Promise<FaceMoments> => {
-    // Visibility first, every time: the cache holds answers, not permission.
+    // Visibility first, every time: what is kept is answers, not permission.
     const { row, original } = readableOriginal(mediaId, auth);
 
     if (row.kind !== "video") {
@@ -71,14 +64,9 @@ export const faceMoments = async (
     const tile = spriteTileFile(mediaId, atMs);
     // Added from this very frame (§5f "A face the scan missed"): its own moment is the one.
     const exact = faceRepo.addedAtMoment(mediaId, atMs);
-    const key = `${mediaId}:${atMs}:${exact ? "exact" : (tile?.generatedAt ?? "")}`;
-    const known = cache.get(key);
-
-    if (known) {
-        return remember(key, known);
-    }
-
-    return inFrameSlot(async () => {
+    const version = tile ? artifactVersion(tile.relPath, tile.generatedAt) : "none";
+    const name = frameName(mediaId, row, `${atMs}-${exact ? "exact" : version}.json`);
+    const read = async (): Promise<FaceMoments> => {
         let read;
 
         try {
@@ -100,12 +88,17 @@ export const faceMoments = async (
             throw new ValidationError("There is no frame at that position");
         }
 
-        return remember(key, {
+        return {
             moments: read.moments.map((moment) => ({
                 atMs: moment.atMs,
                 thumbUrl: `data:image/webp;base64,${moment.thumb.toString("base64")}`,
             })),
             matched: exact ? null : read.matched,
-        });
-    });
+        };
+    };
+    const kept = await keptFrame(name, () =>
+        inFrameSlot(async () => Buffer.from(JSON.stringify(await read())))
+    );
+
+    return faceMomentsSchema.parse(JSON.parse(kept.toString()));
 };

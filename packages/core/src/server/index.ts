@@ -148,6 +148,7 @@ export const dataPaths = (config: Config) => ({
     segments: path.join(config.dataDir, "segments"),
     tags: path.join(config.dataDir, "tags"),
     tastes: path.join(config.dataDir, "tastes"),
+    frames: path.join(config.dataDir, "frames"),
 });
 
 export type DataDirName = keyof ReturnType<typeof dataPaths>;
@@ -228,6 +229,11 @@ export const DATA_DIR_KIND: Record<DataDirName, "derived" | "irreplaceable"> = {
      * the web process trims itself; a missing one is cut again on the next request.
      */
     tastes: "derived",
+    /**
+     * Frames read from originals for a page, and which frame a sprite tile was found to be (§9
+     * "Frames are kept"). A bounded cache, trimmed as `tastes` is.
+     */
+    frames: "derived",
 };
 
 /**
