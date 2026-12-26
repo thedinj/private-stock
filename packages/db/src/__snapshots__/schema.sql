@@ -1742,13 +1742,16 @@ CREATE TRIGGER "Face_stale_au"
             WHEN OLD."tagId" IS NOT NEW."tagId" OR OLD."scatteredAt" IS NOT NEW."scatteredAt"
                  OR OLD."skippedAt" IS NOT NEW."skippedAt"
         BEGIN
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id") VALUES ('item', NEW."mediaId");
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id")
+            INSERT INTO "FaceStale" ("kind", "id") VALUES ('item', NEW."mediaId")
+                ON CONFLICT DO NOTHING;
+            INSERT INTO "FaceStale" ("kind", "id")
                 SELECT 'tag', OLD."tagId"
-                 WHERE OLD."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId";
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id")
+                 WHERE OLD."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId"
+                ON CONFLICT DO NOTHING;
+            INSERT INTO "FaceStale" ("kind", "id")
                 SELECT 'tag', NEW."tagId"
-                 WHERE NEW."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId";
+                 WHERE NEW."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId"
+                ON CONFLICT DO NOTHING;
         END;
 
 CREATE TRIGGER "MediaFileLink_list_ad"
@@ -1965,9 +1968,10 @@ CREATE TRIGGER "MediaTag_stale_ai" AFTER INSERT ON "MediaTag"
 CREATE TRIGGER "MediaTag_stale_au" AFTER UPDATE ON "MediaTag"
             WHEN OLD."userId" IS NULL OR NEW."userId" IS NULL
         BEGIN
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id")
+            INSERT INTO "FaceStale" ("kind", "id")
                 SELECT 'tag', t."id" FROM "Tag" t
-                 WHERE t."id" IN (OLD."tagId", NEW."tagId") AND t."kind" = 'performer';
+                 WHERE t."id" IN (OLD."tagId", NEW."tagId") AND t."kind" = 'performer'
+                ON CONFLICT DO NOTHING;
         END;
 
 CREATE TRIGGER "MediaText_string_ad"

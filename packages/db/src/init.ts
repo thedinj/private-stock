@@ -1548,6 +1548,10 @@ export function initializeDatabase(db: Database): void {
         -- again, deleted, confirmed, set aside or taken out of grouping; 'tag', a library
         -- performer whose reference may have moved. The run takes the rows as it starts. Each
         -- trigger errs wide: too much costs arithmetic, too little a stale score.
+        --
+        -- The two on UPDATE say ON CONFLICT DO NOTHING, never INSERT OR IGNORE: ON DELETE SET NULL
+        -- is an UPDATE that SQLite runs as OR ABORT, and that overrides an OR in the trigger it
+        -- fires, so deleting a performer with two confirmed faces failed on the second.
         CREATE TABLE IF NOT EXISTS "FaceStale" (
             "kind" TEXT NOT NULL CHECK("kind" IN ('tag', 'item')),
             "id" TEXT NOT NULL CHECK(length("id") <= 64),
@@ -1571,13 +1575,16 @@ export function initializeDatabase(db: Database): void {
             WHEN OLD."tagId" IS NOT NEW."tagId" OR OLD."scatteredAt" IS NOT NEW."scatteredAt"
                  OR OLD."skippedAt" IS NOT NEW."skippedAt"
         BEGIN
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id") VALUES ('item', NEW."mediaId");
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id")
+            INSERT INTO "FaceStale" ("kind", "id") VALUES ('item', NEW."mediaId")
+                ON CONFLICT DO NOTHING;
+            INSERT INTO "FaceStale" ("kind", "id")
                 SELECT 'tag', OLD."tagId"
-                 WHERE OLD."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId";
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id")
+                 WHERE OLD."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId"
+                ON CONFLICT DO NOTHING;
+            INSERT INTO "FaceStale" ("kind", "id")
                 SELECT 'tag', NEW."tagId"
-                 WHERE NEW."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId";
+                 WHERE NEW."tagId" IS NOT NULL AND OLD."tagId" IS NOT NEW."tagId"
+                ON CONFLICT DO NOTHING;
         END;
 
         CREATE TRIGGER IF NOT EXISTS "MediaTag_stale_ai" AFTER INSERT ON "MediaTag"
@@ -1601,9 +1608,10 @@ export function initializeDatabase(db: Database): void {
         CREATE TRIGGER IF NOT EXISTS "MediaTag_stale_au" AFTER UPDATE ON "MediaTag"
             WHEN OLD."userId" IS NULL OR NEW."userId" IS NULL
         BEGIN
-            INSERT OR IGNORE INTO "FaceStale" ("kind", "id")
+            INSERT INTO "FaceStale" ("kind", "id")
                 SELECT 'tag', t."id" FROM "Tag" t
-                 WHERE t."id" IN (OLD."tagId", NEW."tagId") AND t."kind" = 'performer';
+                 WHERE t."id" IN (OLD."tagId", NEW."tagId") AND t."kind" = 'performer'
+                ON CONFLICT DO NOTHING;
         END;
 
         CREATE TRIGGER IF NOT EXISTS "FaceRefusal_stale_ai" AFTER INSERT ON "FaceRefusal"

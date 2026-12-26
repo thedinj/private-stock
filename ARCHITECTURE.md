@@ -3291,6 +3291,9 @@ writes on the disks the web app serves from, and every page slower while it ran.
   refusals, "no single face" or tag changed. The run takes the rows as it starts; a change made
   while it works is the next run's. Each trigger errs wide — too much costs arithmetic, too little
   a stale score.
+  The triggers on UPDATE say `ON CONFLICT DO NOTHING`, not `INSERT OR IGNORE` (2026-12-26): SQLite
+  runs `ON DELETE SET NULL` as an `UPDATE OR ABORT`, which overrides an `OR` in the trigger it
+  fires, so a performer confirmed on two faces could not be deleted.
 - **Those items are gathered again** (their files read again), **those performers' references
   rebuilt** — with the performers on the regathered items, whose shared face may have moved — and
   a reference rebuilt to the same centre has not moved.
