@@ -357,6 +357,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                             tagIds={[tag.id]}
                             keywords={data.keywords}
                             adding={addingKeywords}
+                            autoFocus
                         />
                     </Box>
                     <Button

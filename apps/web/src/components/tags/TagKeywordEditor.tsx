@@ -26,6 +26,8 @@ interface TagKeywordEditorProps {
     keywords: CarriedKeyword[];
     /** The box to add with; without it, only the chips. */
     adding: boolean;
+    /** Puts the cursor in the box as it opens, where a press asked for it. */
+    autoFocus?: boolean;
 }
 
 export const TagKeywordEditor: React.FC<TagKeywordEditorProps> = ({
@@ -33,6 +35,7 @@ export const TagKeywordEditor: React.FC<TagKeywordEditorProps> = ({
     tagIds,
     keywords,
     adding,
+    autoFocus,
 }) => {
     const change = useChangeTagKeywords();
     const several = tagIds.length > 1;
@@ -88,6 +91,7 @@ export const TagKeywordEditor: React.FC<TagKeywordEditorProps> = ({
                         }
                         placeholder="Add a keyword"
                         aria-label="Add a keyword"
+                        autoFocus={autoFocus}
                     />
                 </div>
             )}
