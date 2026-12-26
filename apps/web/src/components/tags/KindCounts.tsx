@@ -6,7 +6,7 @@ import { Group, Text } from "@mantine/core";
 import { describedKinds, type TagBrowseRow } from "@private-stock/core";
 
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
-import { keywordListHref } from "@/lib/tagBrowseView";
+import { keywordListHref, tagClipsHref } from "@/lib/tagBrowseView";
 
 import classes from "./KindCounts.module.scss";
 
@@ -21,7 +21,7 @@ interface KindCountsProps {
     tagId: string;
     videoCount: number;
     imageCount: number;
-    /** Your clips carrying it (§14e): a way into the Clips tab, after the items. */
+    /** Your clips, by their own tags or their video's (§14e): a way into the Clips tab, after the items. */
     clipCount?: number;
     /** For a keyword, the performers and sources that have it, on them or on their items (§6). */
     reach?: TagBrowseRow["reach"];
@@ -39,7 +39,7 @@ export const KindCounts: React.FC<KindCountsProps> = ({
     reach,
     size = "sm",
 }) => {
-    const href = (kind: "video" | "image" | "clip") =>
+    const href = (kind: "video" | "image") =>
         `/?view=grid&tags=${encodeURIComponent(tagId)}&kind=${kind}`;
 
     const parts = [
@@ -54,7 +54,7 @@ export const KindCounts: React.FC<KindCountsProps> = ({
             </Link>
         ),
         clipCount > 0 && (
-            <Link key="clip" href={href("clip")} className={classes.count} data-size={size}>
+            <Link key="clip" href={tagClipsHref(tagId)} className={classes.count} data-size={size}>
                 {plural(clipCount, "clip", "clips")}
             </Link>
         ),

@@ -29,7 +29,7 @@ export const tagBrowseSortSchema = z.enum([
     /** When the tag was coined. */
     "created",
     "rating",
-    /** The viewer's own clips carrying it. */
+    /** The viewer's own clips, by their own tags or their video's. */
     "clips",
     /** The viewer's own marks: honors, then the other favorites, then the rest. */
     "favorite",
@@ -167,7 +167,7 @@ export const tagBrowseRowSchema = z.object({
     favorite: z.boolean(),
     videoCount: z.number(),
     imageCount: z.number(),
-    /** The viewer's own clips carrying it (§14e "What a kind is"). */
+    /** The viewer's own clips, by their own tags or their video's (§14e "What a kind is"). */
     clipCount: z.number(),
     /** The viewer's average rating of its videos; null under `TAG_RATING_MINIMUM` ratings. */
     averageRating: z.number().nullable(),
@@ -401,7 +401,7 @@ export const tagProfileSchema = z.object({
     favorite: z.boolean(),
     videoCount: z.number(),
     imageCount: z.number(),
-    /** The viewer's own clips carrying it (§14e). */
+    /** The viewer's own clips, by their own tags or their video's (§14e). */
     clipCount: z.number(),
     /** The picture at the top, from the seed's shuffle. Null when nothing visible carries it. */
     hero: mediaListItemSchema.nullable(),

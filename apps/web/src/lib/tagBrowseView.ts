@@ -29,7 +29,7 @@ import {
 
 import { facetLabelPlural } from "./facetLabels";
 import { describedGroups } from "./keywordPicks";
-import { DEFAULT_VIEW, markedTagsHref, viewToParams } from "./libraryQuery";
+import { DEFAULT_VIEW, markedTagsHref, viewToParams, type LibraryView } from "./libraryQuery";
 import {
     directionField,
     enumField,
@@ -426,6 +426,20 @@ export const togetherHref = (
             ? { kind: "all" as const, groups: [ITEMS_ONLY] }
             : { kind: has.photos ? ("image" as const) : ("video" as const) }),
     })}`;
+
+/**
+ * Your clips under a tag, as its counts count them (§14e "Tag pages count your clips"): tagged
+ * themselves, or cut from a video that is.
+ */
+export const tagClipsView = (tagId: string): LibraryView => ({
+    ...DEFAULT_VIEW,
+    mode: "grid",
+    kind: "clip",
+    tags: [tagId],
+    orVideo: true,
+});
+
+export const tagClipsHref = (tagId: string): string => `/?${viewToParams(tagClipsView(tagId))}`;
 
 /** Which tabs a row's items are on. */
 export const itemsOf = (row: { videoCount: number; imageCount: number }) => ({

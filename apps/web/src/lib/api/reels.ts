@@ -1,6 +1,12 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+    keepPreviousData,
+    useMutation,
+    useQuery,
+    useQueryClient,
+    type QueryClient,
+} from "@tanstack/react-query";
 
 import type {
     AddReelItemsInput,
@@ -203,6 +209,14 @@ export const useClipDetail = (clipId: string | null) =>
     });
 
 /**
+ * After a clip is made or discarded: the tag lists and pages count it under its own tags and its
+ * video's. Marked stale rather than refetched, as after a chip (`itemTags.ts`) -- nothing that
+ * draws those counts is on screen, and an open tag box should not reload under the typing.
+ */
+const staleTagCounts = (queryClient: QueryClient): void =>
+    void queryClient.invalidateQueries({ queryKey: queryKeys.tags.all(), refetchType: "none" });
+
+/**
  * Everything that writes a clip.
  *
  * Three caches, and the reel prefix is the one that matters: the span is the single source of
@@ -243,16 +257,9 @@ export const useCreateClip = (onCreated?: (clip: Clip) => void) => {
                 body: JSON.stringify(input),
             }),
         (args) => args.mediaId,
-        (clip, args) => {
-            // A clip saved with tags may have coined names; the suggestion lists pick them up
-            // next time a box opens, as after a chip (`itemTags.ts`).
-            if (args.input.tags?.length) {
-                void queryClient.invalidateQueries({
-                    queryKey: queryKeys.tags.all(),
-                    refetchType: "none",
-                });
-            }
-
+        (clip) => {
+            // Also for the names a clip saved with tags may have coined.
+            staleTagCounts(queryClient);
             onCreated?.(clip);
         }
     );
@@ -265,13 +272,19 @@ export const useUpdateClip = () =>
         (_args, result) => result.mediaId
     );
 
-export const useDeleteClip = (onDeleted?: (reelsChanged: number) => void) =>
-    useClipMutation(
+export const useDeleteClip = (onDeleted?: (reelsChanged: number) => void) => {
+    const queryClient = useQueryClient();
+
+    return useClipMutation(
         ({ id }: { id: string; mediaId: string }) =>
             api<{ reelsChanged: number }>(`/api/clips/${id}`, { method: "DELETE" }),
         (args) => args.mediaId,
-        (result) => onDeleted?.(result.reelsChanged)
+        (result) => {
+            staleTagCounts(queryClient);
+            onDeleted?.(result.reelsChanged);
+        }
     );
+};
 
 /**
  * Discards ticked clips, all of them or none (§14e "A clip's tile"). The item pages their strips
@@ -294,6 +307,7 @@ export const useDeleteClips = (onDone?: (result: { deleted: number }) => void) =
             void queryClient.invalidateQueries({ queryKey: queryKeys.clips.all() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.libraryAll() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.reels.all() });
+            staleTagCounts(queryClient);
             onDone?.(result);
         },
     });

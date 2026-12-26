@@ -5,6 +5,8 @@ import { Box } from "@mantine/core";
 
 import type { TagProfile } from "@private-stock/core";
 
+import { tagClipsHref } from "@/lib/tagBrowseView";
+
 import { TagRatingLine } from "./TagRatingLine";
 import classes from "./TagLedger.module.scss";
 
@@ -62,7 +64,7 @@ export const TagLedger: React.FC<{ profile: TagProfile }> = ({ profile }) => {
                 <Fact
                     value={clipCount.toLocaleString()}
                     label={plural(clipCount, "your clip", "your clips")}
-                    href={grid({ kind: "clip" })}
+                    href={tagClipsHref(tag.id)}
                 />
             )}
             {videoCount > 0 && mine.unwatched > 0 && (

@@ -16,7 +16,13 @@ import {
 } from "@private-stock/core";
 
 import { facetLabelPlural } from "@/lib/facetLabels";
-import { itemsOf, keywordListHref, SHARPNESS_LABELS, togetherHref } from "@/lib/tagBrowseView";
+import {
+    itemsOf,
+    keywordListHref,
+    SHARPNESS_LABELS,
+    tagClipsHref,
+    togetherHref,
+} from "@/lib/tagBrowseView";
 import { tagPictureOrigin } from "@/lib/tagPictureOrigin";
 import { HeartGlyph } from "@/components/media/Glyph";
 import { TagRowActions } from "@/components/tags/TagRowActions";
@@ -314,9 +320,7 @@ const TableRow: React.FC<{
             </Table.Td>
             <Table.Td data-numeric data-lit={lit("clips")}>
                 {row.clipCount > 0 ? (
-                    <Link href={`/?view=grid&tags=${encodeURIComponent(tag.id)}&kind=clip`}>
-                        {row.clipCount.toLocaleString()}
-                    </Link>
+                    <Link href={tagClipsHref(tag.id)}>{row.clipCount.toLocaleString()}</Link>
                 ) : (
                     "0"
                 )}

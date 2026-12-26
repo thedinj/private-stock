@@ -12884,6 +12884,13 @@ photos alone keep the library's own selection bar.
 carry is listed — after every tag with an item — and its page has a "Your clips" shelf. Before, such
 a tag was on no list and its page said nothing carried it.
 
+**They count a clip by its video's tags as well as its own** (2026-12-26), once each. Counting its
+own alone was as strict as the Clips tab, and in a room where nobody had tagged a clip it made the
+"Your clips" column all noughts, with nothing to sort by. A count is a way in rather than a claim
+that she is in that span, so the looser reading suits it; the links from it, and the shelf, open
+the Clips tab with "or its video" on, so the number and the grid agree. A clip of a video you have
+hidden is not counted, since the tab does not show it. The tab's own pick stays strict.
+
 `/clips` and `/captures` redirect to the tabs, carrying their search and filters.
 
 #### Playing the small kinds

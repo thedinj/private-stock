@@ -1453,7 +1453,7 @@ export interface BrowseTagRow extends TagRow {
     /** Listable items carrying it, videos and photos counted apart. */
     videoCount: number;
     imageCount: number;
-    /** The viewer's own clips carrying it (§14e "What a kind is"): theirs alone, never anyone's. */
+    /** The viewer's own clips, tagged themselves or cut from a video that is (`taggedClipsSql`). */
     clipCount: number;
     aliases: string[];
     /** The viewer's own mark (§6 "Favourite tags"), 1 or null like every flag. */
@@ -1722,6 +1722,35 @@ export const VISIBLE_TO_VIEWER = `m."listable" = 1 AND ${ANY_KIND}
  */
 export const MEDIA_VISIBLE = `"Media" m INDEXED BY "idx_Media_listable_id_kind_root"`;
 
+/**
+ * The viewer's own clips and the tags each is counted under: "tagId", "clipId", "taggedAt" (§14e
+ * "Tag pages count your clips"). A tag on the clip itself or on its video, as the Clips tab finds
+ * them with "Tags may be on the clip's video" on, which is how every link from these counts opens
+ * it. A clip with a tag both ways is here twice, so count distinct clips.
+ *
+ * Always from the clips' end: a person has hundreds, where one tag may be on thousands of videos.
+ * The video's tags are asked for as two legs because each owner's assignments have a partial index
+ * of their own, and an OR of the two can use neither. Binds `viewerParams`.
+ */
+const taggedClipsSql = (
+    /** Narrows the assignments, as a condition on `ct`. */
+    tags = "1"
+): string => {
+    const leg = (assignments: string, taggedAt: string): string =>
+        `SELECT ct."tagId", c."id" AS "clipId", ${taggedAt} AS "taggedAt"
+           FROM "Clip" c
+          CROSS JOIN ${MEDIA_VISIBLE} ON m."id" = c."mediaId" AND ${VISIBLE_TO_VIEWER}
+          CROSS JOIN ${assignments}
+          WHERE c."userId" = :viewer AND ${tags}`;
+
+    return [
+        leg(`"ClipTag" ct ON ct."clipId" = c."id"`, `ct."createdAt"`),
+        // The video's own count already says when it was tagged.
+        leg(`"MediaTag" ct ON ct."mediaId" = c."mediaId" AND ct."userId" IS NULL`, "NULL"),
+        leg(`"MediaTag" ct ON ct."mediaId" = c."mediaId" AND ct."userId" = :viewer`, "NULL"),
+    ].join(" UNION ALL ");
+};
+
 const viewerParams = (viewer: TagViewer): { viewer: string; rootIds: string } => ({
     viewer: viewer.userId,
     rootIds: JSON.stringify(viewer.rootIds),
@@ -1911,8 +1940,8 @@ const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: Brow
      * own clips (§14e "What a kind is", 2026-11-08). A tag only clips carry used to be on no list
      * at all, and its page said nothing carried it.
      *
-     * Each count is narrowed to this facet and system first, as the single join it replaced was,
-     * so neither reads the assignments of tags the page cannot show.
+     * The items' count is narrowed to this facet and system first, so it never reads the
+     * assignments of tags the page cannot show. The clips' starts from the clips, which are few.
      *
      * The viewer's ratings are read once, whole, off `idx_UserMedia_rating` and joined in memory.
      * Looked up an item at a time they would cost a page of `UserMedia` per assignment.
@@ -1936,15 +1965,10 @@ const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: Brow
                    AND ct0."kind" = :kind
                  GROUP BY mt."tagId"
             ), "clipCounts" AS (
-                SELECT ct."tagId" AS "id", count(*) AS "c", max(ct."createdAt") AS "recent"
-                  FROM "Tag" ct1
-                  JOIN "ClipTag" ct ON ct."tagId" = ct1."id"
-                  JOIN "Clip" c ON c."id" = ct."clipId" AND c."userId" = :viewer
-                  JOIN "Media" cm ON cm."id" = c."mediaId" AND cm."listable" = 1
-                       AND cm."listRootId" IN (SELECT value FROM json_each(:rootIds))
-                 WHERE ct1."domain" = :domain AND ${inVocabulary('ct1."ownerId"', owner)}
-                   AND ct1."kind" = :kind
-                 GROUP BY ct."tagId"
+                SELECT "tagId" AS "id", count(DISTINCT "clipId") AS "c",
+                       max("taggedAt") AS "recent"
+                  FROM (${taggedClipsSql()})
+                 GROUP BY "tagId"
             ), "unused" AS MATERIALIZED (
                 SELECT ct2."id" FROM "Tag" ct2
                  WHERE ct2."domain" = :domain AND ${inVocabulary('ct2."ownerId"', owner)}
@@ -2171,11 +2195,8 @@ export const countByKind = (
             `SELECT COALESCE(sum(m."kind" = 'video'), 0) AS "videoCount",
                     COALESCE(sum(m."kind" = 'image'), 0) AS "imageCount",
                     -- The viewer's own clips, as the browse rows count them (§14e).
-                    (SELECT count(*) FROM "ClipTag" ct
-                       JOIN "Clip" c ON c."id" = ct."clipId" AND c."userId" = :viewer
-                       JOIN "Media" cm ON cm."id" = c."mediaId" AND cm."listable" = 1
-                            AND cm."listRootId" IN (SELECT value FROM json_each(:rootIds))
-                      WHERE ct."tagId" = :tagId) AS "clipCount"
+                    (SELECT count(DISTINCT "clipId")
+                       FROM (${taggedClipsSql('ct."tagId" = :tagId')})) AS "clipCount"
                FROM "MediaTag" mt
                JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
               WHERE mt."tagId" = :tagId`

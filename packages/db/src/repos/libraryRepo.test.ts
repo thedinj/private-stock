@@ -381,10 +381,11 @@ describe("the tag lists, with your clips counted", () => {
 
     it("lists a tag only your clips carry, after the ones items carry", () => {
         addMedia("a");
+        addMedia("b");
         const onItems = publicTag("pool");
         const onClipsOnly = publicTag("jumping");
         tagMedia("a", onItems);
-        clipTagRepo.assign({ clipId: newClip("a"), tagId: onClipsOnly });
+        clipTagRepo.assign({ clipId: newClip("b"), tagId: onClipsOnly });
 
         expect(browse(USER).map((row) => [row.name, row.videoCount, row.clipCount])).toEqual([
             ["pool", 1, 0],
@@ -396,6 +397,49 @@ describe("the tag lists, with your clips counted", () => {
         expect(browse(USER, { photos: "yes" })).toEqual([]);
         expect(browse(USER, { clips: "yes" }).map((row) => row.name)).toEqual(["jumping"]);
         expect(browse(USER, { clips: "no" }).map((row) => row.name)).toEqual(["pool"]);
+    });
+
+    it("counts a clip by its video's tags too, once, as the widened Clips tab finds it", () => {
+        for (const id of ["a", "b", "c"]) addMedia(id);
+
+        const mia = publicTag("Mia", "performer");
+        const zoe = publicTag("Zoe", "performer");
+        const mine = tagRepo.ensureTag("cellar", "tag", "mine", USER, USER);
+        const both = newClip("a");
+
+        newClip("a");
+        newClip("a", FRIEND);
+        tagMedia("a", mia);
+        for (const id of ["b", "c"]) tagMedia(id, zoe);
+        tagMedia("a", mine, USER);
+        clipTagRepo.assign({ clipId: both, tagId: mia });
+        clipTagRepo.assign({ clipId: newClip("c"), tagId: mia });
+
+        // Mia is on fewer videos and more clips, so this is the clips' order and not the videos'.
+        expect(
+            browse(USER, { kind: "performer", sort: "clips" }).map((row) => [
+                row.name,
+                row.videoCount,
+                row.clipCount,
+            ])
+        ).toEqual([
+            ["Mia", 1, 3],
+            ["Zoe", 2, 1],
+        ]);
+        expect(listed({ tags: [mia], orVideo: [mia] }, ["clip"])).toHaveLength(3);
+
+        const viewer = { userId: USER, rootIds: [ROOT] };
+
+        expect(tagRepo.countByKind(mia, viewer).clipCount).toBe(3);
+        expect(tagRepo.countByKind(mine, viewer).clipCount).toBe(2);
+
+        // A hidden video's clips are not in the Clips tab, so they are not counted either.
+        db.prepare(
+            `INSERT INTO "UserMedia" ("userId", "mediaId", "hidden", "updatedAt")
+             VALUES (?, 'a', 1, CURRENT_TIMESTAMP)`
+        ).run(USER);
+        expect(listed({ tags: [mia], orVideo: [mia] }, ["clip"])).toHaveLength(1);
+        expect(tagRepo.countByKind(mia, viewer).clipCount).toBe(1);
     });
 
     it("never counts somebody else's clips", () => {
