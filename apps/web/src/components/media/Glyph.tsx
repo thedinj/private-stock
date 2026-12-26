@@ -608,6 +608,13 @@ export const MergeGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
+/** Two trading places. */
+export const SwapGlyph: React.FC<GlyphProps> = ({ size }) => (
+    <Glyph size={size}>
+        <path d="M8 20V4M4.5 7.5 8 4l3.5 3.5M16 4v16M12.5 16.5 16 20l3.5-3.5" />
+    </Glyph>
+);
+
 /** Out to another program: a tray with an arrow leaving it. */
 export const ExportGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>

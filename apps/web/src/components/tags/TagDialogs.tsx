@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import {
+    ActionIcon,
     Alert,
     Button,
     Checkbox,
     Group,
+    Menu,
     Modal,
     Select,
     Stack,
@@ -30,6 +32,8 @@ import {
     type TagScope,
 } from "@private-stock/core";
 
+import { SwapGlyph } from "@/components/media/Glyph";
+import touch from "@/components/touchTargets.module.scss";
 import reviewClasses from "@/components/review/Review.module.scss";
 import { ApiError } from "@/lib/api/client";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
@@ -121,6 +125,8 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     focusName = true,
 }) => {
     const [name, setName] = useState(tag.name);
+    /** The name in the box before any typing: the tag's own, or the alias last swapped in. */
+    const [chosen, setChosen] = useState(tag.name);
     const [kind, setKind] = useState(tag.kind);
     const [aliases, setAliases] = useState<string[]>(tag.aliases ?? []);
     const [links, setLinks] = useState<string[]>(() =>
@@ -128,16 +134,32 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     );
     const badLink = links.find((link) => !tagLinkSchema.safeParse(link).success);
     /**
-     * Off to begin with: most renames correct a spelling, and keeping the misspelling as a name
-     * that still resolves is the opposite of what was wanted (§5b "Aliases").
+     * On to begin with, as in a merge: a rename that forgets the old name loses it for good, and
+     * a misspelling not worth keeping is one press to drop (§5b "Aliases").
      */
-    const [keepOldName, setKeepOldName] = useState(false);
+    const [keepOldName, setKeepOldName] = useState(true);
     /** Whether the name is only a label: a library performer's question (§6 "Mystery performers"). */
     const [unnamed, setUnnamed] = useState(tag.unnamed === true);
     const labelled = scope === "public" && kind === "performer" && unnamed;
     const needsName = tag.unnamed === true && !labelled && isMysteryLabel(name);
     const count = tag.mediaCount ?? 0;
     const renamed = name.trim() !== tag.name;
+    /**
+     * Whether there is an old name to keep. Not when only its capitals or punctuation changed,
+     * which is the same name to everything that looks one up; and not beside a label, since
+     * somebody with another name is not a mystery.
+     */
+    const leavesName = !tag.unnamed && !labelled && normalizeName(name) !== normalizeName(chosen);
+    const keeps = leavesName && keepOldName;
+    /** A mystery's label has no other names to trade with. */
+    const swaps = !tag.unnamed && !labelled && aliases.length > 0;
+    /** Trades places with an alias. Unsaved typing goes; no name does. */
+    const swap = (alias: string) => {
+        setAliases(aliases.map((other) => (other === alias ? chosen : other)));
+        setName(alias);
+        setChosen(alias);
+        setKeepOldName(true);
+    };
 
     const rename = useUpdateTag((saved) => {
         onClose();
@@ -162,24 +184,43 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 error={needsName && "Type their real name"}
                 data-autofocus={focusName || undefined}
                 onChange={(event) => setName(event.currentTarget.value)}
+                rightSectionWidth={swaps ? 44 : undefined}
+                rightSection={
+                    swaps && (
+                        <Menu position="bottom-end">
+                            <Menu.Target>
+                                <ActionIcon
+                                    className={touch.icon}
+                                    variant="subtle"
+                                    aria-label="Use another name"
+                                    title="Use another name"
+                                >
+                                    <SwapGlyph size={18} />
+                                </ActionIcon>
+                            </Menu.Target>
+                            <Menu.Dropdown maw={320} mah={320} style={{ overflowY: "auto" }}>
+                                <Menu.Label>Use another name</Menu.Label>
+                                {aliases.map((alias) => (
+                                    <Menu.Item
+                                        key={alias}
+                                        style={{ overflowWrap: "anywhere" }}
+                                        onClick={() => swap(alias)}
+                                    >
+                                        {alias}
+                                    </Menu.Item>
+                                ))}
+                            </Menu.Dropdown>
+                        </Menu>
+                    )
+                }
             />
 
-            {scope === "public" && kind === "performer" && (
-                <Switch
-                    label="This isn’t their real name"
-                    description="They are grouped by face, and nothing is matched against the label."
-                    checked={unnamed}
-                    onChange={(event) => setUnnamed(event.currentTarget.checked)}
-                />
-            )}
-
-            {/* Only when there is an old name to keep. Renaming onto one of the aliases
-                below with this ticked swaps the two -- the married name becomes the
-                name, and the maiden name still finds the tag. */}
-            {renamed && !tag.unnamed && (
+            {/* Only when there is an old name to keep: a swap has already put it among the
+                aliases, so this comes back only if the name is then typed over. */}
+            {leavesName && (
                 <Checkbox
                     className={reviewClasses.tick}
-                    label={`Keep "${tag.name}" as an alias`}
+                    label={`Keep "${chosen}" as an alias`}
                     checked={keepOldName}
                     onChange={(event) => setKeepOldName(event.currentTarget.checked)}
                 />
@@ -227,6 +268,16 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 />
             )}
 
+            {/* Last, because it is rarely wanted: most performers have a name. */}
+            {scope === "public" && kind === "performer" && (
+                <Switch
+                    label="This isn’t their real name"
+                    description="They are grouped by face, and nothing is matched against the label."
+                    checked={unnamed}
+                    onChange={(event) => setUnnamed(event.currentTarget.checked)}
+                />
+            )}
+
             {reason(rename.error) && (
                 <Alert color="oxblood" variant="light">
                     {reason(rename.error)}
@@ -245,9 +296,11 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                             id: tag.id,
                             name: name.trim(),
                             kind,
-                            aliases,
+                            // An alias swapped in and then typed over was never the tag's name, so
+                            // the server cannot know to keep it.
+                            aliases: keeps && chosen !== tag.name ? [...aliases, chosen] : aliases,
                             links,
-                            keepOldNameAsAlias: renamed && keepOldName && !tag.unnamed,
+                            keepOldNameAsAlias: keeps && chosen === tag.name,
                             // Only when it changed: anything else leaves the mark alone.
                             unnamed: labelled === (tag.unnamed === true) ? undefined : labelled,
                         })

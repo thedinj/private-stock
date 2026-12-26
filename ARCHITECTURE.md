@@ -388,9 +388,14 @@ alias. One taken there refuses the whole move rather than stranding a name.
 
 **Merging keeps the folded name as an alias, by default.** The merge dialogue has a ticked
 checkbox for it. Untick it for a stray typo nobody should be able to type their way back to.
-The folded tag's own aliases move either way. Renaming offers the same checkbox **unticked**,
-because most renames fix a spelling. Renaming onto one of the tag's own aliases with it ticked
-swaps the two, which is the whole of "make primary" and needs no separate action.
+The folded tag's own aliases move either way. Renaming offers the same checkbox, **ticked too**
+(2026-12-26; it began unticked, because most renames fix a spelling): an old name lost by
+oversight is gone, and a misspelling is one press to drop. It is not offered when only capitals or
+punctuation changed, nor when the new name is only a label. Renaming onto one of the tag's own
+aliases with it ticked swaps the two. **The Name box in Edit has a button for that** (2026-12-26), a menu of the aliases:
+the one picked becomes the name and the old name takes its place in the list, in the form, saved
+or canceled with the rest of it. Typing the alias over the name did the same and nobody could tell.
+Chips that swap when pressed were turned down: too small on a phone, and beside their own cross.
 
 Aliases are searched: the public ones are written into the search document beside their tag's
 name, in the same column, and a private tag's are matched by its owner's tag search. The
@@ -4721,8 +4726,8 @@ along unseen: the face says "Also in 6 other items", which opens them in New peo
 - **Numbers are never given twice**, so a number always means one person: a counter per room, the
   `performers.mysteryNumbers` setting, rather than the highest one still there. It records no one.
 - **A label can be changed** and they stay unnamed. **Name them** replaces it, keeps no alias of it, and
-  starts the matching. One of the app's own labels is refused as a name. "This isn't their real name", in
-  Edit, marks a performer who was given a placeholder before this existed.
+  starts the matching. One of the app's own labels is refused as a name. "This isn't their real name", last
+  in Edit since most performers have one, marks a performer who was given a placeholder before this existed.
 - **A name always outlives a label.** A merge keeps the real name whichever way it is made. A handle in New
   names (§5d) whose items carry a mystery performer offers to name them, and waits in Waiting even when
   every item is tagged already, since the name is what is missing. Undoing it makes them a mystery again
