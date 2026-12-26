@@ -143,6 +143,7 @@ export const TAG_SORTS: Record<TagBrowseSort, { label: string; directions?: [str
     created: { label: "Date created", directions: ["Oldest", "Newest"] },
     rating: { label: "Your average rating", directions: ["Lowest", "Highest"] },
     clips: { label: "Your clips", directions: ["Fewest", "Most"] },
+    favorite: { label: "Favourites", directions: ["Last", "First"] },
     keywordItems: { label: "Videos with the keyword", directions: ["Fewest", "Most"] },
     keywordShare: { label: "Share with the keyword", directions: ["Smallest", "Largest"] },
     reach: { label: "Performers", directions: ["Fewest", "Most"] },

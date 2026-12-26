@@ -18,6 +18,7 @@ import {
 import { facetLabelPlural } from "@/lib/facetLabels";
 import { itemsOf, keywordListHref, SHARPNESS_LABELS, togetherHref } from "@/lib/tagBrowseView";
 import { tagPictureOrigin } from "@/lib/tagPictureOrigin";
+import { HeartGlyph } from "@/components/media/Glyph";
 import { TagRowActions } from "@/components/tags/TagRowActions";
 
 import { SharedMark } from "./SharedMark";
@@ -33,8 +34,8 @@ import classes from "./TagTable.module.scss";
  * comparing and for tidying -- the view for a facet of thousands.
  *
  * A column's heading is a second handle on the page's one order: pressing it sets the order the
- * menu shows, and pressing it again reverses it. Columns with no order of their own -- the
- * picture, the heart -- have plain headings.
+ * menu shows, and pressing it again reverses it. The heart's puts honors first,
+ * then the other favorites. A column with no order of its own, as the picture, has a plain one.
  *
  * Rows can be ticked, to publish, delete or -- performers and sources -- put keywords on several
  * at once (§6 "Tidying the vocabulary"). A tick lasts while its row is listed: taking "acquire more" off
@@ -66,6 +67,9 @@ interface Column {
     label: string;
     sort?: TagBrowseSort;
     numeric?: boolean;
+    /** Drawn in place of the label, which is then only read out. */
+    glyph?: React.ReactNode;
+    className?: string;
 }
 
 const NAME_COLUMN: Column = { label: "Name", sort: "name" };
@@ -78,6 +82,14 @@ const COLUMNS: Column[] = [
     { label: "Last tagged", sort: "recent", numeric: true },
 ];
 
+/** Headed by the heart its cells are, there being no room for a word over one. */
+const MARK_COLUMN: Column = {
+    label: "Favourites",
+    sort: "favorite",
+    glyph: <HeartGlyph size={14} />,
+    className: classes.markCell,
+};
+
 const Heading: React.FC<{
     column: Column;
     sort: TagBrowseSort;
@@ -86,10 +98,19 @@ const Heading: React.FC<{
 }> = ({ column, sort, direction, onSort }) => {
     const active = column.sort === sort;
     const ariaSort = active ? (direction === "asc" ? "ascending" : "descending") : undefined;
+    const label = column.glyph ? (
+        <>
+            {column.glyph}
+            <span className={classes.hidden}>{column.label}</span>
+        </>
+    ) : (
+        column.label
+    );
 
     return (
         <Table.Th
-            className={classes.heading}
+            className={`${classes.heading} ${column.className ?? ""}`}
+            title={column.glyph ? column.label : undefined}
             data-numeric={column.numeric || undefined}
             aria-sort={ariaSort}
         >
@@ -109,13 +130,13 @@ const Heading: React.FC<{
                         }
                     }}
                 >
-                    {column.label}
+                    {label}
                     <span className={classes.arrow} aria-hidden>
                         {active ? (direction === "asc" ? "▲" : "▼") : ""}
                     </span>
                 </UnstyledButton>
             ) : (
-                column.label
+                label
             )}
         </Table.Th>
     );
@@ -401,9 +422,12 @@ export const TagTable: React.FC<TagTableProps> = ({
                             {showSharpness && (
                                 <Table.Th className={classes.heading}>Picture</Table.Th>
                             )}
-                            <Table.Th className={classes.heading}>
-                                <span className={classes.hidden}>Favourite</span>
-                            </Table.Th>
+                            <Heading
+                                column={MARK_COLUMN}
+                                sort={sort}
+                                direction={direction}
+                                onSort={onSort}
+                            />
                             <Table.Th className={`${classes.heading} ${classes.actionsCell}`}>
                                 <span className={classes.hidden}>Actions</span>
                             </Table.Th>

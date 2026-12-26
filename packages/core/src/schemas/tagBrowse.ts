@@ -31,6 +31,8 @@ export const tagBrowseSortSchema = z.enum([
     "rating",
     /** The viewer's own clips carrying it. */
     "clips",
+    /** The viewer's own marks: honors, then the other favorites, then the rest. */
+    "favorite",
     /** Performers or sources, by how many of their items have the one keyword filtered by. */
     "keywordItems",
     /** The same, by how much of theirs that is. */

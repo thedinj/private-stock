@@ -194,6 +194,13 @@
 .markCell {
     width: 44px;
     padding-inline: 0;
+
+    // The heading's heart, over the hearts below it, with the whole cell to press.
+    .sortButton {
+        width: 44px;
+        min-height: 44px;
+        padding-left: 7px;
+    }
 }
 
 // The row's menu, held at the edge while the figures scroll beneath: it is where one tag is edited,

@@ -192,6 +192,38 @@ describe("browsing", () => {
     });
 });
 
+describe("sorting by the mark", () => {
+    it("puts honors first, then favourites, then the rest, by the viewer's own marks", () => {
+        const [amy, bea, cat, dee] = ["Amy", "Bea", "Cat", "Dee"].map((name) =>
+            tagged("performer", name, null)
+        );
+        const sorted = (viewerId: string, direction?: "asc" | "desc") =>
+            tagRepo
+                .browseTags("cellar", null, {
+                    shuffle: rowidShuffleParams(1),
+                    kind: "performer",
+                    sort: "favorite",
+                    direction,
+                    viewerId,
+                    rootIds: ["root"],
+                    limit: 30,
+                    offset: 0,
+                })
+                .rows.map((row) => row.name);
+
+        userTagRepo.setHonored(ADA, dee, true);
+        userTagRepo.setFavorite(ADA, cat, true);
+        // A heart given and taken back is no heart, and sorts with those never marked.
+        userTagRepo.setFavorite(ADA, bea, true);
+        userTagRepo.setFavorite(ADA, bea, false);
+        userTagRepo.setFavorite(BEN, amy, true);
+
+        expect(sorted(ADA)).toEqual(["Dee", "Cat", "Amy", "Bea"]);
+        expect(sorted(ADA, "asc")).toEqual(["Amy", "Bea", "Cat", "Dee"]);
+        expect(sorted(BEN)).toEqual(["Amy", "Bea", "Cat", "Dee"]);
+    });
+});
+
 describe("when the tag changes under the mark", () => {
     it("follows a merge, keeping a favourite either side carried", () => {
         const misspelt = tagged("performer", "Dadd", null);

@@ -1786,6 +1786,10 @@ const BROWSE_ORDER: Record<TagBrowseSort, (direction: "ASC" | "DESC") => string>
     // Unrated last both ways: having no average is not a low one.
     rating: (dir) => `"averageRating" ${dir} NULLS LAST, "videoCount" DESC`,
     clips: (dir) => `"clipCount" ${dir}, "videoCount" ${dir}`,
+    // Few marks and many tags, so within each group the order is the list's usual one, both ways.
+    favorite: (dir) =>
+        `ifnull(ut."honored", 0) ${dir}, ifnull(ut."favorite", 0) ${dir},
+         "videoCount" DESC, "imageCount" DESC, "clipCount" DESC`,
     keywordItems: (dir) => `"pickedItems" ${dir}, "pickedOnThem" DESC, "videoCount" DESC`,
     // Those with enough in common first, both ways: one of one is all of theirs, and says little.
     keywordShare: (dir) =>

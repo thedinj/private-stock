@@ -3998,8 +3998,9 @@ nothing on it pointed at the tags that needed changing. What only it had went el
   Chosen over a sortable table (people are found by face), a full-width wall with an "add filter"
   menu, and shelves grouped by rating.
     - **Sorts**: videos, photos, name, last tagged, date created, the viewer's average rating, the
-      viewer's clips (2026-12-18, so every number column of the table sorts), and a shuffle by the
-      pictures' seed. The row says what it was sorted by where its counts do not.
+      viewer's clips (2026-12-18, so every number column of the table sorts), the viewer's
+      favourites (2026-12-26: honors, then the other hearts, then the rest, each by videos; the
+      table's heart column is its heading), and a shuffle by the pictures' seed. The row says what it was sorted by where its counts do not.
     - **Filters**: favourites; how many videos, "None" among the answers (2026-12-25; whether it
       had any was a question of its own); photos and clips, each any/yes/no; unused;
       whether it has links, for every facet (2026-12-26, "A tag's links");
