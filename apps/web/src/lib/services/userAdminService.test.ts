@@ -5,6 +5,7 @@ import {
     AuthorizationError,
     ConflictError,
     NotFoundError,
+    type AccountMark,
     type Scope,
 } from "@private-stock/core";
 
@@ -31,6 +32,9 @@ interface Row {
     invitationId: string | null;
     createdAt: string;
     updatedAt: string;
+    markLetters: string | null;
+    markEmblem: string | null;
+    markColor: string | null;
 }
 
 let rows: Row[] = [];
@@ -48,6 +52,9 @@ const row = (over: Partial<Row>): Row => ({
     invitationId: null,
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
+    markLetters: null,
+    markEmblem: null,
+    markColor: null,
     ...over,
 });
 
@@ -67,11 +74,19 @@ vi.mock("@private-stock/db", () => ({
             ).length,
         findByEmail: (email: string) =>
             rows.find((candidate) => candidate.email.toLowerCase() === email.toLowerCase()),
-        setProfile: (id: string, patch: { displayName?: string; email?: string }) => {
+        setProfile: (
+            id: string,
+            patch: { displayName?: string; email?: string; mark?: AccountMark }
+        ) => {
             const target = rows.find((candidate) => candidate.id === id);
             if (!target) return;
             if (patch.displayName !== undefined) target.displayName = patch.displayName;
             if (patch.email !== undefined) target.email = patch.email;
+            if (patch.mark !== undefined) {
+                target.markLetters = patch.mark.letters;
+                target.markEmblem = patch.mark.emblem;
+                target.markColor = patch.mark.color;
+            }
         },
         // Mirrors the real statement, which bumps the epoch in the same UPDATE.
         setPassword: (id: string, hash: string) => {
@@ -381,6 +396,15 @@ describe("editing your own account", () => {
         const guest = rows.find((candidate) => candidate.id === "u-guest")!;
         expect(guest.email).toBe("guest@example.test");
         expect(guest.displayName).toBe("Guest");
+    });
+
+    it("lets anybody choose their mark, and clear it again", () => {
+        const mark = { letters: "GR", emblem: "moth", color: "jade" } as const;
+        const none = { letters: null, emblem: null, color: null };
+
+        expect(service.updateOwnProfile({ mark }, VIEWER).mark).toEqual(mark);
+        expect(service.readOwnProfile(VIEWER).mark).toEqual(mark);
+        expect(service.updateOwnProfile({ mark: none }, VIEWER).mark).toEqual(none);
     });
 
     it("lets an administrator change their own sign-in address", () => {

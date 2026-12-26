@@ -31,6 +31,7 @@ import {
     type ManagedUser,
 } from "@private-stock/core";
 
+import { AccountMark } from "@/components/shell/AccountMark";
 import { ApiError } from "@/lib/api/client";
 
 import {
@@ -559,6 +560,7 @@ const UserRow: React.FC<{ user: ManagedUser }> = ({ user }) => {
                 <Table.Td>
                     <Stack gap={2}>
                         <Group gap="xs" wrap="nowrap">
+                            <AccountMark name={user.displayName} mark={user.mark} />
                             <Text size="sm" fw={500} style={{ overflowWrap: "anywhere" }}>
                                 {user.displayName}
                             </Text>

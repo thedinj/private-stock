@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { accountMarkSchema } from "../accountMark.js";
 import { scopeSchema } from "../domain.js";
 import { INVITATION_CODE_LENGTH, normalizeInvitationCode } from "../invitationCode.js";
 
@@ -48,6 +49,7 @@ export const sessionUserSchema = z.object({
     email: z.string(),
     displayName: z.string(),
     scopes: z.array(scopeSchema),
+    mark: accountMarkSchema,
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -145,6 +147,7 @@ export const managedUserSchema = z.object({
     email: z.string(),
     displayName: z.string(),
     scopes: z.array(scopeSchema),
+    mark: accountMarkSchema,
     disabled: z.boolean(),
     createdAt: z.string(),
     /** How they got in: the invitation's label, or its code when it had no label. */
@@ -174,7 +177,7 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>;
 /**
  * Editing your own account from `/account` (§12c).
  *
- * Anybody may change their own display name. The sign-in address is an administrator's to
+ * Anybody may change their own display name and mark. The sign-in address is an administrator's to
  * change — on any account, their own included — and the service refuses `email` from anybody
  * else rather than ignoring it. Strict, so a field this shape does not know about is an error
  * too: a request that tried to set something here and was silently told "saved" would be the
@@ -184,6 +187,8 @@ export const updateProfileSchema = z
     .object({
         displayName: z.string().trim().min(1, "Enter a display name").max(100).optional(),
         email: emailSchema.optional(),
+        /** Whole, never in part: an emblem and the letters it stands in for are one choice. */
+        mark: accountMarkSchema.optional(),
     })
     .strict();
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

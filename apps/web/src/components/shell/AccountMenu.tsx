@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ActionIcon, Indicator, Menu, Text } from "@mantine/core";
+import { ActionIcon, Box, Group, Indicator, Menu, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 
 import {
@@ -15,16 +15,15 @@ import {
     type GlyphProps,
 } from "@/components/media/Glyph";
 import { AboutModal } from "@/components/shell/AboutModal";
+import { AccountMark } from "@/components/shell/AccountMark";
 import { UPKEEP_PAGES } from "@/components/shell/appSections";
 import { useScreenLock } from "@/components/shell/ScreenLock";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useProcessingPause } from "@/lib/api/processing";
 import { useRememberedSectionHref } from "@/lib/rememberedPages";
 
-import classes from "./AccountMenu.module.scss";
-
 /**
- * Behind your initial, at the header's end (§14 "The menu"): the upkeep, then your account.
+ * Behind your mark, at the header's end (§14 "The menu"): the upkeep, then your account.
  *
  * The dot is for one thing, processing left paused: nothing new is being made and nothing else
  * on the page says so.
@@ -74,9 +73,7 @@ export const AccountMenu: React.FC<{
                         aria-label={paused ? `${name}: processing is paused` : name}
                     >
                         <Indicator disabled={!paused} color="oxblood" size={9} offset={3}>
-                            <span className={classes.initial} aria-hidden>
-                                {Array.from(name.trim())[0]?.toUpperCase()}
-                            </span>
+                            <AccountMark name={name} mark={user?.mark} />
                         </Indicator>
                     </ActionIcon>
                 </Menu.Target>
@@ -98,14 +95,19 @@ export const AccountMenu: React.FC<{
                         )}
                     {go("Utilities", "/utilities", WrenchGlyph)}
                     <Menu.Divider />
-                    {/* Which account this is: the initial alone does not say. */}
+                    {/* Which account this is: the mark alone does not say. */}
                     <Menu.Label>
-                        <Text size="sm" c="var(--mantine-color-text)" truncate>
-                            {name}
-                        </Text>
-                        <Text size="xs" truncate>
-                            {user?.email}
-                        </Text>
+                        <Group gap="sm" wrap="nowrap">
+                            <AccountMark name={name} mark={user?.mark} size={36} />
+                            <Box miw={0}>
+                                <Text size="sm" c="var(--mantine-color-text)" truncate>
+                                    {name}
+                                </Text>
+                                <Text size="xs" truncate>
+                                    {user?.email}
+                                </Text>
+                            </Box>
+                        </Group>
                     </Menu.Label>
                     {go("Account settings", "/account", PerformerGlyph)}
                     <Menu.Item leftSection={<InfoGlyph size={18} />} onClick={about.open} mih={44}>

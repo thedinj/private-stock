@@ -1,0 +1,46 @@
+.kind {
+    align-self: flex-start;
+}
+
+.letters {
+    max-width: 8rem;
+}
+
+.choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.choice {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border: 1px solid transparent;
+    border-radius: var(--mantine-radius-sm);
+
+    &:hover {
+        background-color: var(--ps-hairline);
+    }
+
+    &[aria-pressed="true"] {
+        border-color: var(--mantine-color-brass-4);
+        background-color: var(--mantine-color-brass-light);
+    }
+}
+
+.swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+
+    // Ringed, to say it is not one fixed color like the rest.
+    &[data-house] {
+        border: 3px double var(--mantine-color-brass-4);
+        background-color: var(--mantine-color-brass-4);
+        background-clip: content-box;
+        padding: 2px;
+    }
+}

@@ -19,6 +19,7 @@ import {
 
 import { domainKinds, domainProfiles, passwordSchema, type SessionUser } from "@private-stock/core";
 
+import { draftOf, markFrom, MarkPicker } from "@/components/account/MarkPicker";
 import { ReviewPassesCard } from "@/components/account/ReviewPassesCard";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { useScreenLock } from "@/components/shell/ScreenLock";
@@ -59,7 +60,7 @@ const PERMISSION_LABELS = {
 } as const;
 
 /**
- * Your name, and — for an administrator — the address you sign in with (§12c).
+ * Your name and mark, and — for an administrator — the address you sign in with (§12c).
  *
  * The address is shown to everybody, because "which account am I in" is a question anyone can
  * have. Only an administrator can change it: it is the username, and a typo in one locks the
@@ -69,6 +70,7 @@ const PERMISSION_LABELS = {
 const ProfileCard: React.FC<{ user: SessionUser; isAdmin: boolean }> = ({ user, isAdmin }) => {
     const [displayName, setDisplayName] = useState(user.displayName);
     const [email, setEmail] = useState(user.email);
+    const [draft, setDraft] = useState(() => draftOf(user.mark));
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
@@ -76,6 +78,11 @@ const ProfileCard: React.FC<{ user: SessionUser; isAdmin: boolean }> = ({ user, 
     const update = useUpdateProfile();
 
     const nameChanged = displayName.trim() !== user.displayName;
+    const mark = markFrom(draft);
+    const markChanged =
+        mark.letters !== user.mark.letters ||
+        mark.emblem !== user.mark.emblem ||
+        mark.color !== user.mark.color;
     const emailChanged = isAdmin && email.trim().toLowerCase() !== user.email;
 
     const submit = () => {
@@ -86,6 +93,7 @@ const ProfileCard: React.FC<{ user: SessionUser; isAdmin: boolean }> = ({ user, 
         update.mutate(
             {
                 ...(nameChanged && { displayName }),
+                ...(markChanged && { mark }),
                 // Sent only when it changed, and only by an administrator: anybody else sending
                 // it is refused, not ignored.
                 ...(emailChanged && { email }),
@@ -94,6 +102,7 @@ const ProfileCard: React.FC<{ user: SessionUser; isAdmin: boolean }> = ({ user, 
                 onSuccess: (next) => {
                     setDisplayName(next.displayName);
                     setEmail(next.email);
+                    setDraft(draftOf(next.mark));
                     setSaved(true);
                 },
                 onError: (caught) => {
@@ -133,6 +142,15 @@ const ProfileCard: React.FC<{ user: SessionUser; isAdmin: boolean }> = ({ user, 
                     autoComplete="nickname"
                 />
 
+                <MarkPicker
+                    name={displayName.trim() || user.displayName}
+                    draft={draft}
+                    onChange={(next) => {
+                        setSaved(false);
+                        setDraft(next);
+                    }}
+                />
+
                 <TextInput
                     label="Email"
                     description={
@@ -166,7 +184,7 @@ const ProfileCard: React.FC<{ user: SessionUser; isAdmin: boolean }> = ({ user, 
                 <Group justify="flex-end">
                     <Button
                         loading={update.isPending}
-                        disabled={!nameChanged && !emailChanged}
+                        disabled={!nameChanged && !emailChanged && !markChanged}
                         onClick={submit}
                     >
                         Save

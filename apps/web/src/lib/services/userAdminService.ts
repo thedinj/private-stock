@@ -9,6 +9,7 @@ import {
     type UpdateProfileInput,
     type UpdateUserInput,
     parseScopes,
+    readAccountMark,
 } from "@private-stock/core";
 import { refreshTokenRepo, userRepo, type UserListRow } from "@private-stock/db";
 
@@ -20,7 +21,7 @@ import { toSessionUser } from "@/lib/services/authService";
 /**
  * Managing the accounts that exist (§12c).
  *
- * Everything here is `admin`, except editing your own name (`updateOwnProfile`). The two rules that are not simply "check the scope":
+ * Everything here is `admin`, except reading and editing your own profile. The two rules that are not simply "check the scope":
  *
  *   - **Nobody edits themselves into a corner.** An administrator cannot remove their own
  *     `admin`, disable themselves, or delete themselves. Each would be a door locked from the
@@ -40,6 +41,7 @@ const toManagedUser = (row: UserListRow, viewerId: string): ManagedUser => ({
     email: row.email,
     displayName: row.displayName,
     scopes: parseScopes(row.scopes),
+    mark: readAccountMark(row),
     disabled: row.disabled === 1,
     createdAt: row.createdAt,
     // The label if it was given one, else the code itself — an invitation minted in a hurry
@@ -154,7 +156,21 @@ export const updateUser = (id: string, input: UpdateUserInput, auth: AuthContext
 };
 
 /**
- * Edit your own name, and — if you are an administrator — the address you sign in with (§12c).
+ * Your own account, for the shell. Read from the row rather than the cached context, which holds
+ * what authorizes a request and has no use for a mark.
+ */
+export const readOwnProfile = (auth: AuthContext): SessionUser => {
+    const self = userRepo.findById(auth.userId);
+
+    if (!self) {
+        throw new AuthenticationError("Sign in to continue");
+    }
+
+    return toSessionUser(self);
+};
+
+/**
+ * Edit your own name and mark, and — if you are an administrator — the address you sign in with (§12c).
  *
  * The one function here that is not admin-only. Everybody may rename themselves: the name is
  * how the household sees you and has nothing to do with how you sign in. The address is the

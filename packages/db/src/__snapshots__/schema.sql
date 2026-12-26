@@ -1270,6 +1270,9 @@ CREATE TABLE "User" (
             "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             "updatedAt" DATETIME NOT NULL,
             "pinHash" TEXT CHECK("pinHash" IS NULL OR length("pinHash") <= 255),
+            "markLetters" TEXT CHECK("markLetters" IS NULL OR length("markLetters") BETWEEN 1 AND 32),
+            "markEmblem" TEXT CHECK("markEmblem" IS NULL OR length("markEmblem") BETWEEN 1 AND 32),
+            "markColor" TEXT CHECK("markColor" IS NULL OR length("markColor") BETWEEN 1 AND 32),
             FOREIGN KEY ("invitationId") REFERENCES "Invitation" ("id") ON DELETE SET NULL
         );
 

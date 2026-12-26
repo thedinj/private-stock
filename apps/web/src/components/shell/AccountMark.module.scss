@@ -1,0 +1,23 @@
+.mark {
+    // Opaque, so an emblem's details can be cut back to exactly what the disc is.
+    --mark-disc: color-mix(in srgb, currentColor 16%, var(--ps-surface));
+
+    display: block;
+    flex: none;
+    // The house color, until the account chooses its own.
+    color: var(--mantine-color-brass-4);
+    font-family: var(--font-mark), Optima, Candara, sans-serif;
+}
+
+.disc {
+    fill: var(--mark-disc);
+}
+
+.cut {
+    stroke: var(--mark-disc);
+}
+
+// Each system's color emoji first: a face that also draws the character plain would win otherwise.
+.emoji {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}

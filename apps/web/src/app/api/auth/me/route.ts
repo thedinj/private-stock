@@ -4,7 +4,7 @@ import { updateProfileSchema } from "@private-stock/core";
 
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
 import { requireAuth } from "@/lib/auth/withAuth";
-import { updateOwnProfile } from "@/lib/services/userAdminService";
+import { readOwnProfile, updateOwnProfile } from "@/lib/services/userAdminService";
 
 // Declared literally — Next ignores a re-export. See lib/routeConfig.ts.
 export const dynamic = "force-dynamic";
@@ -16,19 +16,14 @@ export async function GET(request: Request) {
     try {
         const auth = await requireAuth(request);
 
-        return NextResponse.json({
-            id: auth.userId,
-            email: auth.email,
-            displayName: auth.displayName,
-            scopes: auth.scopes,
-        });
+        return NextResponse.json(readOwnProfile(auth));
     } catch (error) {
         return toErrorResponse(error, request);
     }
 }
 
 /**
- * Edit your own account (§12c): your name, and your sign-in address if you are an
+ * Edit your own account (§12c): your name and mark, and your sign-in address if you are an
  * administrator. Header-authenticated, as every write here is.
  */
 export async function PATCH(request: Request) {

@@ -17,7 +17,13 @@ import { fetchCurrentUser, getCurrentUser, setSession } from "./client";
 const SIGNED_IN = {
     accessToken: "token",
     expiresInSeconds: 900,
-    user: { id: "u-1", email: "boss@example.test", displayName: "Boss", scopes: [] as never[] },
+    user: {
+        id: "u-1",
+        email: "boss@example.test",
+        displayName: "Boss",
+        scopes: [] as never[],
+        mark: { letters: null, emblem: null, color: null },
+    },
 };
 
 const jsonResponse = (body: unknown, status = 200) =>

@@ -160,6 +160,9 @@ const RootLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
         className={[display, ui, hand, upstairsHand, hearthDisplay, hearthUi, arcadeUi, arcadePixel]
             .map((face) => face.variable)
             .join(" ")}
+        // Federo under a name no room redefines: an account's mark is lettered the same in all of
+        // them (§12c "Your mark"), and `--font-display` is each room's own.
+        style={{ ["--font-mark" as string]: display.style.fontFamily }}
         {...mantineHtmlProps}
     >
         <head>

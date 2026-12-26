@@ -1,6 +1,7 @@
 import {
     AuthenticationError,
     ConflictError,
+    readAccountMark,
     ValidationError,
     type ChangePasswordInput,
     type LoginRequest,
@@ -8,7 +9,7 @@ import {
     type SessionUser,
     type Scope,
 } from "@private-stock/core";
-import { refreshTokenRepo, userRepo } from "@private-stock/db";
+import { refreshTokenRepo, userRepo, type UserRow } from "@private-stock/db";
 
 import { forgetAuth } from "../auth/authCache";
 import { dummyHashFor, hashPassword, verifyPassword } from "../auth/password";
@@ -28,16 +29,12 @@ const parseScopes = (raw: string): Scope[] =>
         .map((scope) => scope.trim())
         .filter((scope): scope is Scope => scope === "admin" || scope === "delete");
 
-export const toSessionUser = (user: {
-    id: string;
-    email: string;
-    displayName: string;
-    scopes: string;
-}): SessionUser => ({
+export const toSessionUser = (user: UserRow): SessionUser => ({
     id: user.id,
     email: user.email,
     displayName: user.displayName,
     scopes: parseScopes(user.scopes),
+    mark: readAccountMark(user),
 });
 
 export interface AuthenticatedSession {

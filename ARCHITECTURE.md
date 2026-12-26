@@ -8735,11 +8735,22 @@ revoked. A reset that left either alive would not have locked anybody out of any
 
 ### Your own account
 
-`/account`, reached from your initial at the header's end (§14 "The menu"): a menu with
+`/account`, reached from your mark at the header's end (§14 "The menu"): a menu with
 **Account settings** and **Sign out** in it, never a link that signs you out.
 
 - **Your name is yours to change.** It is how the household sees you and has nothing to do
   with signing in.
+- **Your mark** (2026-12-26) stands in the header, in your menu and beside your name in Household ›
+  People. It is one or two letters or emoji, or one of 24 emblems, in a color; nothing chosen is the first
+  letter of your name in the house color, as it always was. It is **the same in every room**: its
+  letters are Federo everywhere (`--font-mark`) and its colors are fixed (`MARK_COLORS`). The house
+  color is the exception, being the accent of the room you are in. No red, because the paused dot
+  stands on it, and no heart or crown, because those are a favorite and an honor. Letters are kept
+  while an emblem shows. An emoji is drawn in its own colors and larger than a letter, on the disc of
+  the color chosen, and is counted as a reader counts it: a flag or a family is one. The keys live in `packages/core` and not in a CHECK, and a retired one reads
+  as never chosen. _Turned down:_ a photo (the app would have to accept uploads), a picture from the
+  library (it would show in rooms it does not belong to), solid, ringed, enamel-pin and wax-seal
+  discs, and line-drawn emblems.
 - **Your sign-in address is an administrator's to change**, on every account — so an
   administrator can change their own here, and nobody else can. Everybody sees theirs,
   read-only, because "which account am I in" is a question anybody can have. The route
@@ -10496,9 +10507,9 @@ this document is this menu.
   always on Studio and Tags, on Library once there is a last search or a second library, on
   Playlists once something is pinned. The first version, for a day, had carets on icons that went
   somewhere on the first press, and nobody could tell what a press would do. Five is what fits; Home is the seal and
-  Review is behind your initial. There is no "More". The bar is not drawn on a page about one picture, and it gives way to anything else that
+  Review is behind your mark. There is no "More". The bar is not drawn on a page about one picture, and it gives way to anything else that
   stands at the foot of the screen (`HoldBottomBar`: a selection's actions, a review's Save).
-- **Your initial, at the header's end**, opens the upkeep -- Libraries, Processing, Household,
+- **Your mark, at the header's end** (§12c), opens the upkeep -- Libraries, Processing, Household,
   Utilities -- and then your account. Its dot means one thing, processing left paused. Review has
   no mark, here or on the strip (§5f "One person, two tags").
 - **Review is on the strip**, not with the upkeep: sorting is much of what the app is for.
@@ -12710,7 +12721,7 @@ nothing out of reach — the constraint was that no everyday errand costs anothe
   time one filled; but tags are never made from the panel, so that move happens while nobody
   is pointing at it.
 - **The menu keeps its tiers** (§14 "The menu"): Libraries, Processing, Household and Utilities are
-  visited when something needs doing (§12c), so they are behind your initial. Tags and Studio list
+  visited when something needs doing (§12c), so they are behind your mark. Tags and Studio list
   their pages beside them (decided 2026-10-09: stills, clips and reels are one errand, not three
   peers of Library). Studio opens on Stills, the first of them, as Tags opens on its first
   (2026-12-22). It returned to its page last used until then, but stills and clips had become

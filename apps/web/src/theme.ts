@@ -7,7 +7,7 @@ import {
     type MantineThemeOverride,
 } from "@mantine/core";
 
-import type { DomainKind } from "@private-stock/core";
+import type { DomainKind, MarkColor } from "@private-stock/core";
 
 import touch from "@/components/touchTargets.module.scss";
 
@@ -191,6 +191,22 @@ export const MENU_POPOVER = {
         exitDuration: 90,
     },
 } as const;
+
+/**
+ * What an account's mark can be colored (§12c "Your mark"). Fixed, not the room's: a mark is the
+ * same wherever its owner is. All light enough to read on their own faint disc in every room.
+ */
+export const MARK_COLORS: Record<MarkColor, string> = {
+    gold: "#efb83a",
+    cream: "#f1e3c8",
+    copper: "#dd8a56",
+    rose: "#f08fb0",
+    plum: "#bd90e4",
+    slate: "#8795ea",
+    sky: "#6fb7e8",
+    jade: "#3fc79a",
+    moss: "#a9b95a",
+};
 
 export const theme = createTheme({
     primaryColor: "brass",

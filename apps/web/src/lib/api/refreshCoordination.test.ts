@@ -14,7 +14,13 @@ type Client = typeof import("./client");
 const sessionFor = (accessToken: string, userId = "u-1") => ({
     accessToken,
     expiresInSeconds: 900,
-    user: { id: userId, email: "me@example.test", displayName: "Me", scopes: [] as never[] },
+    user: {
+        id: userId,
+        email: "me@example.test",
+        displayName: "Me",
+        scopes: [] as never[],
+        mark: { letters: null, emblem: null, color: null },
+    },
 });
 
 const reply = (status: number, body: unknown = {}) =>

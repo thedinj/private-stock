@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import type { AccountMark } from "@private-stock/core";
+
 import { db } from "../db.js";
 
 /**
@@ -21,6 +23,10 @@ export interface UserRow {
     updatedAt: string;
     /** The screen lock's PIN, hashed (§12c); NULL when none is set. */
     pinHash: string | null;
+    /** The account's mark (§12c "Your mark"), as stored: read it with `readAccountMark`. */
+    markLetters: string | null;
+    markEmblem: string | null;
+    markColor: string | null;
 }
 
 /** A row as the admin screen reads it, with the invitation resolved to something readable. */
@@ -155,7 +161,7 @@ export const deleteUser = (id: string): void => {
 };
 
 /**
- * Change the name an account is known by, the address it signs in with, or both.
+ * Change the name an account is known by, the address it signs in with, its mark, or any of them.
  *
  * The epoch is deliberately **not** bumped, and neither are sessions revoked. Nothing about
  * identity has changed: the same person holds the same account, and the signed media URLs in
@@ -165,12 +171,15 @@ export const deleteUser = (id: string): void => {
  * Email uniqueness is the schema's (`UNIQUE` on the column), so a collision arrives here as a
  * constraint violation; the service checks first so it can say which address is taken.
  */
-export const setProfile = (id: string, patch: { displayName?: string; email?: string }): void => {
+export const setProfile = (
+    id: string,
+    patch: { displayName?: string; email?: string; mark?: AccountMark }
+): void => {
     // Built rather than written out, because an UPDATE naming a column the caller did not ask
     // about would overwrite it with whatever was read a moment ago -- and "a moment ago" is
     // long enough for the person themselves to have changed it.
     const assignments: string[] = [];
-    const values: Record<string, string> = {};
+    const values: Record<string, string | null> = {};
 
     if (patch.displayName !== undefined) {
         assignments.push(`"displayName" = :displayName`);
@@ -180,6 +189,15 @@ export const setProfile = (id: string, patch: { displayName?: string; email?: st
     if (patch.email !== undefined) {
         assignments.push(`"email" = :email`);
         values.email = patch.email;
+    }
+
+    if (patch.mark !== undefined) {
+        assignments.push(
+            `"markLetters" = :letters`,
+            `"markEmblem" = :emblem`,
+            `"markColor" = :color`
+        );
+        Object.assign(values, patch.mark);
     }
 
     if (assignments.length === 0) {
