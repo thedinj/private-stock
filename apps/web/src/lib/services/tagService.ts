@@ -1287,6 +1287,7 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
         photos: query.photos,
         clips: query.clips,
         named: query.named,
+        links: query.links,
         unused: query.unused,
         // The pairs are administrators' (§5f "One person, two tags"), and so is asking for them.
         duplicates: query.duplicates && auth.scopes.includes("admin"),

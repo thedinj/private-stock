@@ -1,6 +1,8 @@
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { rowidShuffleParams } from "@private-stock/core";
+
 import { initializeDatabase } from "../init.js";
 
 /** A tag's links (§6 "A tag's links"): kept in order, and never lost with a merge or an untag. */
@@ -98,5 +100,32 @@ describe("a tag's links", () => {
 
         tagRepo.removeTag(jane);
         expect(db.prepare(`SELECT count(*) AS n FROM "TagLink"`).get()).toEqual({ n: 0 });
+    });
+
+    it("filters the performers by whether they have any, with a count for each answer", () => {
+        const jane = givenTag("Jane");
+        const mary = givenTag("Mary");
+        setLinks(jane, [A, B]);
+
+        const browse = (links?: "yes" | "no") =>
+            tagRepo.browseTags("cellar", null, {
+                kind: "performer",
+                sort: "name",
+                shuffle: rowidShuffleParams(1),
+                viewerId: ADA,
+                rootIds: ["root"],
+                // Neither is on an item here.
+                unused: true,
+                links,
+                limit: 10,
+                offset: 0,
+            });
+
+        expect(browse("yes").rows.map((row) => row.id)).toEqual([jane]);
+        expect(browse("no").rows.map((row) => row.id)).toEqual([mary]);
+        expect(browse("yes")).toMatchObject({
+            total: 1,
+            counts: { "links:yes": 1, "links:no": 1 },
+        });
     });
 });

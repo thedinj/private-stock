@@ -170,3 +170,14 @@ describe("the Named / Unnamed filter", () => {
         expect(definition.href({ ...view, ...NO_TAG_FILTERS })).toBe("/tags/performers");
     });
 });
+
+describe("the Has links / No links filter", () => {
+    it("is in the address, on a chip that clears it, and off by default", () => {
+        const view = read("links=no");
+
+        expect(activeTagFilters(view)).toEqual([
+            { id: "links", label: "No links", clear: { links: "any" } },
+        ]);
+        expect(definition.href({ ...view, ...NO_TAG_FILTERS })).toBe("/tags/performers");
+    });
+});

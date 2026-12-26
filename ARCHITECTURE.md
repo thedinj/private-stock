@@ -3999,6 +3999,7 @@ nothing on it pointed at the tags that needed changing. What only it had went el
       pictures' seed. The row says what it was sorted by where its counts do not.
     - **Filters**: favourites; how many videos, "None" among the answers (2026-12-25; whether it
       had any was a question of its own); photos and clips, each any/yes/no; unused;
+      whether it has links, for every facet (2026-12-26, "A tag's links");
       the viewer's average rating; whose choice the picture is; and how sharp it is (see "How sharp
       a picture is"). "Automatic" includes a tag whose chosen picture's item the viewer cannot
       see; "Stand-in" (2026-12-18) is a tag with no picture of its own at all. Questions narrow

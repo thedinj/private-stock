@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/api/AuthProvider";
 import { markChipState, nextMark } from "@/lib/markChip";
 import {
     activeTagFilters,
+    LINKS_LABELS,
     NAMED_LABELS,
     NO_TAG_FILTERS,
     PICTURE_LABELS,
@@ -165,6 +166,18 @@ export const TagFilterPanel: React.FC<TagFilterPanelProps> = ({
                     />
                 </Stack>
             )}
+
+            {/* The web addresses kept with it, whatever the facet (§6 "A tag's links"). */}
+            <Stack gap="xs">
+                <SectionHeading label="Links" count={view.links === "any" ? 0 : 1} />
+                <Answers
+                    answers={labelled(tagBrowseYesNoSchema.options, LINKS_LABELS)}
+                    chosen={view.links === "any" ? [] : [view.links]}
+                    onToggle={(value) => onChange({ links: view.links === value ? "any" : value })}
+                    count={count("links")}
+                    touch={touch}
+                />
+            </Stack>
 
             {allowsPrivate(kind) && (
                 <Stack gap="xs">

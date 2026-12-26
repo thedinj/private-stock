@@ -126,6 +126,8 @@ export const tagBrowseQuerySchema = z.object({
     clips: tagBrowseYesNoSchema.optional(),
     /** Whether they have a name, for performers (§6 "Mystery performers"). */
     named: tagBrowseYesNoSchema.optional(),
+    /** Whether any web address is kept with it (§6 "A tag's links"). */
+    links: tagBrowseYesNoSchema.optional(),
     /** By how many videos carry it. */
     size: listOf(tagBrowseSizeSchema),
     /** By the viewer's average rating of its videos. */

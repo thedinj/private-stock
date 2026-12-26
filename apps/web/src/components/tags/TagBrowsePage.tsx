@@ -130,6 +130,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         unused: view.unused || undefined,
         duplicates: view.duplicates || undefined,
         named: answered(view.named),
+        links: answered(view.links),
         size: view.size,
         rating: view.rating,
         keywords: view.keywords,

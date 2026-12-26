@@ -1499,6 +1499,8 @@ export interface BrowseOptions {
     duplicates?: boolean;
     /** Whether they have a name (§6 "Mystery performers"). */
     named?: TagBrowseYesNo;
+    /** Whether it has any links (§6 "A tag's links"). */
+    links?: TagBrowseYesNo;
     /** By how many videos carry it, and by the viewer's average rating: any of those named. */
     size?: TagBrowseSize[];
     rating?: TagBrowseRating[];
@@ -1576,6 +1578,9 @@ const CLIPS = `coalesce(clips."c", 0)`;
 /** NULL until enough of its videos are rated to have an average (`TAG_RATING_MINIMUM`). */
 const AVERAGE = `iif(media."rated" >= ${TAG_RATING_MINIMUM}, media."stars" * 1.0 / media."rated", NULL)`;
 
+/** Tag `t` has a web address of its own (§6 "A tag's links"). */
+const HAS_LINKS = `EXISTS (SELECT 1 FROM "TagLink" tl WHERE tl."tagId" = t."id")`;
+
 /**
  * The filter panel's questions, and each answer as a condition. One table for the filter and for
  * the count beside each answer, and on the figures the row itself shows, so none of them can
@@ -1602,6 +1607,7 @@ const BROWSE_CONDITIONS = {
                                    AND d."tagIdHigh" = max(p."tagId", p."otherTagId")))`,
     },
     named: { yes: `t."unnamed" IS NULL`, no: `t."unnamed" IS NOT NULL` },
+    links: { yes: HAS_LINKS, no: `NOT ${HAS_LINKS}` },
     size: {
         none: `${VIDEOS} = 0`,
         one: `${VIDEOS} = 1`,
@@ -1645,6 +1651,7 @@ const browseConditions = (options: BrowseOptions): Map<BrowseQuestion, string> =
         unused: options.unused ? ["yes"] : options.duplicates ? [] : ["no"],
         duplicates: options.duplicates ? ["yes"] : [],
         named: options.named ? [options.named] : [],
+        links: options.links ? [options.links] : [],
         size: options.size ?? [],
         rating: options.rating ?? [],
         picture: options.picture ? [options.picture] : [],

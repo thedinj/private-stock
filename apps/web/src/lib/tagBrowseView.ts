@@ -110,6 +110,8 @@ export const tagBrowseFields = {
     duplicates: flagField("duplicates"),
     /** Performers with a name, or without one (§6 "Mystery performers"). */
     named: enumField("named", YES_NO, "any"),
+    /** Tags with a web address kept, or with none yet (§6 "A tag's links"). */
+    links: enumField("links", YES_NO, "any"),
     size: choicesField("size", tagBrowseSizeSchema.options),
     rating: choicesField("rating", tagBrowseRatingSchema.options),
     /** The library's keywords, or your own (§6 "One keyword box"). */
@@ -204,6 +206,9 @@ export const YES_NO_FILTERS = [
 /** Performers with a name, or known only by a label (§6 "Mystery performers"). */
 export const NAMED_LABELS: Record<TagBrowseYesNo, string> = { yes: "Named", no: "Unnamed" };
 
+/** Tags with web addresses of their own, or none (§6 "A tag's links"). */
+export const LINKS_LABELS: Record<TagBrowseYesNo, string> = { yes: "Has links", no: "No links" };
+
 /** Whose a keyword is. */
 export const SCOPE_LABELS: Record<TagScope, string> = { public: "Shared", private: "Private" };
 
@@ -275,6 +280,9 @@ export const activeTagFilters = (
     ...(view.named === "any"
         ? []
         : [{ id: "named", label: NAMED_LABELS[view.named], clear: { named: "any" as const } }]),
+    ...(view.links === "any"
+        ? []
+        : [{ id: "links", label: LINKS_LABELS[view.links], clear: { links: "any" as const } }]),
     ...(view.scope === "any"
         ? []
         : [{ id: "scope", label: SCOPE_LABELS[view.scope], clear: { scope: "any" as const } }]),
@@ -349,6 +357,7 @@ export const NO_TAG_FILTERS = {
     unused: false,
     duplicates: false,
     named: "any",
+    links: "any",
     scope: "any",
     size: tagBrowseFields.size.fallback,
     rating: tagBrowseFields.rating.fallback,
