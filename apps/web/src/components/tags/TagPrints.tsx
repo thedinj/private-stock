@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ActionIcon, Box } from "@mantine/core";
+import { useElementSize } from "@mantine/hooks";
 
 import type { TagPrint } from "@private-stock/core";
 
@@ -17,7 +18,7 @@ import { useTagSeed } from "@/lib/useTagSeed";
 import classes from "./TagPrints.module.scss";
 
 /**
- * Three prints of a tag's items beside its name (§6 "A tag's prints"): the viewer's own picks more
+ * Three pictures of a tag's items beside its name, in slanted panels (§6 "A tag's prints"): the viewer's own picks more
  * often than not, and always something else among them. The day's, until somebody asks for others.
  *
  * **Frames are read one at a time.** A still or a cover is a file already; a clip's opening and a
@@ -38,12 +39,10 @@ const WHY: Record<TagPrint["why"], string | null> = {
 
 const Print: React.FC<{
     print: TagPrint;
-    /** The middle print, set a little larger. */
-    middle: boolean;
     /** Whether its frame may be read now, or has been. */
     mayRead: boolean;
     onRead: () => void;
-}> = ({ print, middle, mayRead, onRead }) => {
+}> = ({ print, mayRead, onRead }) => {
     const [attempt, setAttempt] = useState(0);
     const [refused, setRefused] = useState(false);
     const [loaded, setLoaded] = useState(false);
@@ -55,7 +54,8 @@ const Print: React.FC<{
     });
     const found = print.frame !== "tile" || moments.isSuccess || moments.isError;
     const atMs = print.atMs === null ? null : Math.round(matchedMoment(moments.data, print.atMs));
-    const aspect = printAspect(print);
+    // The picture's box, not the slanted panel over it: measured, because the panels share a width.
+    const { ref, width, height } = useElementSize<HTMLSpanElement>();
 
     // A refused frame is asked for once more after a wait. An effect, so leaving cancels it.
     useEffect(() => {
@@ -90,41 +90,42 @@ const Print: React.FC<{
             className={classes.print}
             title={why ? `${why}: ${print.title}` : print.title}
             aria-label={print.title}
-            style={{
-                aspectRatio: aspect.toFixed(4),
-                width: `min(var(--print-most), calc(var(--print-room) * ${(aspect * (middle ? 0.86 : 0.76)).toFixed(3)}))`,
-            }}
+            style={{ flexGrow: printAspect(print) }}
         >
-            {src && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                    key={src}
-                    src={src}
-                    // The still as it was taken, where the screen is dense enough to show it.
-                    srcSet={
-                        print.fullUrl && print.width && print.width > 640
-                            ? `${src} 640w, ${print.fullUrl} ${print.width}w`
-                            : undefined
-                    }
-                    sizes="(max-width: 48em) 47vw, 25vw"
-                    alt=""
-                    draggable={false}
-                    data-loaded={loaded || undefined}
-                    style={{
-                        objectPosition:
-                            print.focus && !failed ? printPosition(print, print.focus) : undefined,
-                    }}
-                    onLoad={() => {
-                        setLoaded(true);
-                        onRead();
-                    }}
-                    onError={() => {
-                        if (!reads || failed) onRead();
-                        else if (attempt === 0) setRefused(true);
-                        else setAttempt(2);
-                    }}
-                />
-            )}
+            <span ref={ref} className={classes.upright}>
+                {src && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                        key={src}
+                        src={src}
+                        // The still as it was taken, where the screen is dense enough to show it.
+                        srcSet={
+                            print.fullUrl && print.width && print.width > 640
+                                ? `${src} 640w, ${print.fullUrl} ${print.width}w`
+                                : undefined
+                        }
+                        sizes="(max-width: 48em) 100vw, 45vw"
+                        alt=""
+                        draggable={false}
+                        data-loaded={loaded || undefined}
+                        style={{
+                            objectPosition:
+                                print.focus && !failed && height > 0
+                                    ? printPosition(print, print.focus, width / height)
+                                    : undefined,
+                        }}
+                        onLoad={() => {
+                            setLoaded(true);
+                            onRead();
+                        }}
+                        onError={() => {
+                            if (!reads || failed) onRead();
+                            else if (attempt === 0) setRefused(true);
+                            else setAttempt(2);
+                        }}
+                    />
+                )}
+            </span>
         </Link>
     );
 };
@@ -141,7 +142,6 @@ const Prints: React.FC<{ prints: TagPrint[] }> = ({ prints }) => {
         <Print
             key={print.key}
             print={print}
-            middle={print === middle}
             mayRead={print.key === next || read.has(print.key)}
             onRead={() =>
                 setRead((keys) => (keys.has(print.key) ? keys : new Set(keys).add(print.key)))
@@ -161,7 +161,9 @@ export const TagPrints: React.FC<{ tagId: string }> = ({ tagId }) => {
         <Box className={classes.prints} aria-busy={!data || undefined}>
             {data && (
                 <>
-                    <Prints key={`${tagId}:${seed}`} prints={data.prints} />
+                    <Box className={classes.panels}>
+                        <Prints key={`${tagId}:${seed}`} prints={data.prints} />
+                    </Box>
                     <ActionIcon
                         variant="default"
                         size={44}

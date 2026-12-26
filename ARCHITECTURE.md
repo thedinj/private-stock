@@ -4228,11 +4228,13 @@ them.
 
 ### A tag's prints
 
-**Three tilted prints of the tag's items, beside its name** (decided 2026-12-26, from a mockup of six
-layouts on the real library). The band was one item's cover at random, stretched across the page: a
+**Three pictures of the tag's items in slanted panels, beside its name** (decided 2026-12-26). They
+are edge to edge with the accent's gold between, as a keyword's people are ("A keyword's picture from
+who it is on"). They replaced three tilted prints with cream borders, live for part of one day, which
+came from a mockup of six layouts on the real library and gave the code its name. The band was one item's cover at random, stretched across the page: a
 cover is the most average frame a tenth of the way in, 640 pixels wide, and a wide screen showed a
 third of its height. Turned down in the same round: the band itself, five side by side, four
-uprights, a salon wall, and one whole picture over a blurred copy of itself. The Home wall was
+uprights (straight-sided), a salon wall, and one whole picture over a blurred copy of itself. The Home wall was
 judged fine and is unchanged.
 
 - **Two lean to the viewer's picks; one is always something else** (`tagPrints.ts`). A pick is a
@@ -4250,13 +4252,15 @@ judged fine and is unchanged.
   counts on a performer's page when the clip itself is tagged with them, nobody else is tagged on the
   item, or a confirmed face of theirs is within five seconds. The rest are used only when no pick
   passes.
-- **A print is cut to its item's shape**, between 0.62 and 1.5 wide for its height, and centered on a
-  confirmed face when one is within a second and a half. No faces are looked for to do it.
+- **A panel's share of the width is its picture's shape**, between 0.62 and 1.5, so a portrait takes
+  less and a wide frame loses less. Each fills its panel, centered on a confirmed face when one is
+  within a second and a half. No faces are looked for to do it.
 - **Frames are read one at a time, the middle first.** Clip openings and faces are ffmpeg seeks
   through `/still`, which allows two at once for everybody. A refused one is asked for once more,
-  then shows its cover. The browser keeps a frame for a day. Covers are not cut larger: a print is
-  narrow enough that 640 pixels do for all but a dense screen.
-- **They hold for the day**, and the die beside them draws again. Their seed is `?prints=`, apart
+  then shows its cover. The browser keeps a frame for a day. Covers are not cut larger: the band is at
+  most 400 pixels high beside a short name, so a wide cover's 640 are stretched by a tenth at most, on
+  an ordinary screen.
+- **They hold for the day**, and the die over their corner draws again. Their seed is `?prints=`, apart
   from the shelves', so new prints leave the shelves alone and Back finds the same three. Pressing
   one opens its item, at its moment when it has one.
 - **Their own request** (`GET /api/tags/:id/prints`), so the page does not wait for them; their room

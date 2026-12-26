@@ -1,4 +1,4 @@
-// A tag's own page: who they are beside three prints of theirs, then shelves (§6 "The tag page's
+// A tag's own page: who they are beside three pictures of theirs, then shelves (§6 "The tag page's
 // header"). The prints themselves are `TagPrints.module.scss`.
 
 .bleed {
@@ -12,7 +12,7 @@
     display: grid;
     grid-template-columns: minmax(300px, 34%) minmax(0, 1fr);
     align-items: end;
-    // A lamp over the prints.
+    // Lamplight from the prints' side.
     background: radial-gradient(
         90% 120% at 74% 40%,
         var(--ps-lamplight) 0%,

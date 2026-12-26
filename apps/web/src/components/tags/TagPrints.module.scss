@@ -1,52 +1,46 @@
-// Three prints laid down beside a tag's name (§6 "A tag's prints"). The room for them is a fixed
-// height, held while they are asked for, so nothing below moves when they arrive.
+// Three of a tag's pictures beside its name, as slanted panels edge to edge (§6 "A tag's prints"):
+// the look of a keyword's people (`TagPictureArt.module.scss`), at the size of a band. The room for
+// them is held while they are asked for, so nothing below moves when they arrive.
 
 .prints {
-    --print-room: clamp(390px, 33vw, 520px);
-    /* The widest one print may be: three of them, overlapping, fill the row. */
-    --print-most: 37%;
+    /* How far a panel's corner leans past its middle: half the band's height by tan 9deg. */
+    --lean: 8cqh;
 
     position: relative;
-    height: var(--print-room);
+    // As tall as the copy beside it when that is taller; `cqh` below is a hundredth of whichever.
+    align-self: stretch;
+    min-height: clamp(300px, 24vw, 400px);
+    container-type: size;
+    overflow: hidden;
+}
+
+// The left side leans in the open; the right one is past the edge of the page, so no wedge of the
+// ground shows behind the last panel.
+.panels {
+    position: absolute;
+    inset: 0 calc(-1 * var(--lean)) 0 var(--lean);
     display: flex;
-    justify-content: center;
-    align-items: center;
-    // A tilted print's corners reach past its box.
-    padding-inline: 12px calc(28px + var(--ps-safe-right));
 }
 
 .print {
-    flex: none;
-    display: block;
-    margin: 0 -2.5%;
-    border: 8px solid var(--ps-print-paper);
-    background-color: var(--ps-blank);
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
-    transition: transform var(--ps-dur-brisk) var(--ps-ease-out);
+    // `flex-grow` is the picture's own shape: a portrait is given less of the width.
+    flex: 1 1 0;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+    transform: skewX(-9deg);
+    background-color: var(--ps-well);
+    border-left: 2px solid var(--mantine-color-brass-5);
 
-    &:nth-child(1) {
-        transform: rotate(-7deg) translateY(10px);
+    // What the page's edge cuts off it, given back, or a portrait there is a sliver.
+    &:last-child {
+        flex-basis: var(--lean);
     }
 
-    &:nth-child(2) {
-        z-index: 2;
-        transform: rotate(2deg);
-    }
-
-    &:nth-child(3) {
-        z-index: 1;
-        transform: rotate(8deg) translateY(16px);
-    }
-
-    &:only-of-type {
-        transform: rotate(-3deg);
-    }
-
-    // Picked up to look at.
-    &:hover,
     &:focus-visible {
-        z-index: 3;
-        transform: rotate(0deg) scale(1.03);
+        z-index: 1;
+        outline: 3px solid var(--mantine-color-brass-5);
+        outline-offset: -5px;
     }
 
     img {
@@ -56,50 +50,57 @@
         object-fit: cover;
         object-position: var(--ps-cover-focus);
         opacity: 0;
-        transition: opacity var(--ps-dur-move) ease;
+        transition:
+            opacity var(--ps-dur-move) ease,
+            transform var(--ps-dur-move) var(--ps-ease-out);
 
         &[data-loaded] {
             opacity: 1;
         }
     }
+
+    &:hover img {
+        transform: scale(1.04);
+    }
+}
+
+// Stood upright again inside its panel, and wider than it by the lean, so no corner is uncovered.
+.upright {
+    position: absolute;
+    inset: 0 calc(-1 * var(--lean));
+    transform: skewX(9deg);
 }
 
 .reshuffle {
     position: absolute;
     right: calc(var(--app-shell-padding) + var(--ps-safe-right));
     bottom: 12px;
-    z-index: 4;
-}
-
-// The name's column stops narrowing here, so the prints overlap further instead of shrinking.
-@media (max-width: 75em) {
-    .prints {
-        --print-room: 340px;
-        --print-most: 45%;
-    }
-
-    .print {
-        margin: 0 -6%;
-    }
+    z-index: 2;
 }
 
 @media (max-width: 48em) {
     .prints {
-        --print-room: 240px;
-        --print-most: 47%;
-
-        padding-inline: 14px;
+        flex: none;
+        height: 240px;
+        min-height: 0;
     }
 
-    .print {
-        margin: 0 -7%;
-        border-width: 5px;
+    // Edge to edge: there is no name beside them to lean away from.
+    .panels {
+        inset-inline: calc(-1 * var(--lean));
+    }
+
+    .print:first-child {
+        flex-basis: var(--lean);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .print,
     .print img {
         transition: none;
+    }
+
+    .print:hover img {
+        transform: none;
     }
 }

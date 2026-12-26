@@ -1,4 +1,4 @@
-/** The narrowest and widest a print is, width over height: a phone's video, and short of 16:9. */
+/** The least and most of the band a picture's shape may claim: a phone's video, and short of 16:9. */
 const MIN_ASPECT = 0.62;
 const MAX_ASPECT = 1.5;
 
@@ -9,16 +9,20 @@ interface Shape {
 
 const aspectOf = ({ width, height }: Shape): number => (width && height ? width / height : 16 / 9);
 
-/** A print's shape: the picture's own, unless that would make a ribbon or a pillar of it. */
+/** A print's share of the band's width: the picture's own shape, within reason. */
 export const printAspect = (picture: Shape): number =>
     Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, aspectOf(picture)));
 
 /**
- * The `object-position` that brings a point of a picture to the middle of its print, as far as the
- * picture's edges allow. The print is trimmed on one axis at most, so only that one moves.
+ * The `object-position` that brings a point of a picture to the middle of a box of this shape, as
+ * far as the picture's edges allow. It is trimmed on one axis at most, so only that one moves.
  */
-export const printPosition = (picture: Shape, focus: { x: number; y: number }): string => {
-    const ratio = printAspect(picture) / aspectOf(picture);
+export const printPosition = (
+    picture: Shape,
+    focus: { x: number; y: number },
+    boxAspect: number
+): string => {
+    const ratio = boxAspect / aspectOf(picture);
     /** Along a trimmed axis, `shown` of the picture is in view. */
     const along = (at: number, shown: number): string => {
         const slack = 1 - shown;
