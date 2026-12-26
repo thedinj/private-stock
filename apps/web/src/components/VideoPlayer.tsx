@@ -12,6 +12,7 @@ import { StageControls, type StageControl } from "@/components/stage/StageContro
 import { SpriteScrubber } from "@/components/SpriteScrubber";
 import { api } from "@/lib/api/client";
 import type { CastControl } from "@/lib/cast/useCastItem";
+import { playbackFailure, type PlaybackFailure } from "@/lib/playbackFailure";
 import {
     readPlaybackPref,
     usePlaybackPref,
@@ -61,7 +62,7 @@ interface VideoPlayerProps {
      * to `startAtMs` and to a position left this visit. See `openingTarget`.
      */
     roomStartMs?: number | null;
-    onUnplayable?: () => void;
+    onUnplayable?: (failure: PlaybackFailure) => void;
     /** WebVTT thumbnail track for the scrubber, or null until the sprite job has run. */
     spriteVttUrl: string | null;
     /**
@@ -455,13 +456,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
      */
     const reportedRef = useRef<string | null>(null);
 
-    const reportUnplayable = () => {
+    const reportUnplayable = (failure: PlaybackFailure) => {
         if (reportedRef.current === mediaId) {
             return;
         }
 
         reportedRef.current = mediaId;
-        onUnplayable?.();
+        onUnplayable?.(failure);
     };
 
     /**
@@ -2146,7 +2147,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                   }
                                 : undefined
                         }
-                        onError={live ? reportUnplayable : undefined}
+                        onError={
+                            live
+                                ? (event) =>
+                                      reportUnplayable(
+                                          playbackFailure(event.currentTarget.error?.code)
+                                      )
+                                : undefined
+                        }
                         /* A refusal that raises no error: a browser that can decode the sound
                            but not the picture -- HEVC without a decoder for it -- plays the
                            one and drops the other, and the film is a black frame with a
@@ -2155,7 +2163,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             live
                                 ? (event) => {
                                       if (event.currentTarget.videoWidth === 0) {
-                                          reportUnplayable();
+                                          reportUnplayable("refused");
                                       }
                                   }
                                 : undefined

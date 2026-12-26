@@ -5779,6 +5779,19 @@ clip in Chrome: picture, sound, and seeking to unbuffered points, both natively 
 hls.js. `segments.integration.test.ts` keeps that proof: ffmpeg decodes every frame of a real
 clip through the playlist without an error.
 
+### Saying why it stopped
+
+Every failure used to read "This browser could not play this file", including an ordinary H.264
+MP4 that played until somebody seeked into a zeroed stretch of it (2026-12-26). The player now
+passes on what `MediaError` said (`playbackFailure.ts`), and the notice has a wording for each:
+
+- **Refused** (code 4, or no picture): the browser will not open it. The wording is as before.
+- **Damaged** (code 3, a decode error): "This file looks damaged". Chrome was checked against a
+  generated clip with the same holes: seeking into one is always code 3, after the file has opened.
+  A file still waiting for conversion keeps the conversion notice, since there the format is the
+  likelier cause.
+- **Interrupted** (code 2): "The video stopped arriving", for a lost connection or a failed read.
+
 ### Open in another app
 
 When a browser refuses a file, the notice offers it to a player that will play it: **Open in

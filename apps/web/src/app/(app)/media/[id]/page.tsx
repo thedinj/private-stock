@@ -103,6 +103,7 @@ import { useStageFlash } from "@/lib/stage/useStageFlash";
 import { leavesPage, useStageKeys } from "@/lib/stage/useStageKeys";
 import { useStageOpinion } from "@/lib/stage/useStageOpinion";
 import { getActiveDomain, roomRuns } from "@/lib/activeDomain";
+import type { PlaybackFailure } from "@/lib/playbackFailure";
 import { useAtEnd, usePlaybackPref, useDwellSeconds } from "@/lib/playbackPrefs";
 import { useFitsFollowsScreen } from "@/lib/privateScreening";
 import { dwellMs, stageMode, stillSource } from "@/lib/stageDwell";
@@ -347,16 +348,16 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     );
 
     /**
-     * Whether the player gave up on this item after claiming it could play it.
+     * Why the player gave up on this item after claiming it could play it, or null.
      *
      * The still's own decode failure belongs to `StillStage`, which is also where the reset per
      * arrival now lives — this was a `stillFailed` flag on the page with no reset at all, so one
      * undecodable photograph made every later photograph in the set claim to be broken. The page
      * instance survives a step to the next item (§8b), and anything latched here has to say so.
      */
-    const [playerFailed, setPlayerFailed] = useState(false);
+    const [playerFailed, setPlayerFailed] = useState<PlaybackFailure | null>(null);
 
-    useEffect(() => setPlayerFailed(false), [id]);
+    useEffect(() => setPlayerFailed(null), [id]);
 
     /** Filled by the player, so a frame can send the playhead back to where it was taken. */
     const seekRef = useRef<((ms: number) => void) | null>(null);
@@ -1215,6 +1216,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             {playerFailed && (
                 <TranscodeNotice
                     mediaId={data.id}
+                    failure={playerFailed}
                     source={data.playbackSource}
                     blockers={data.playbackBlockers}
                 />
@@ -1317,7 +1319,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         repeat={repeat}
                         // A file that claimed it could play and then could not. The stage
                         // shows its cover instead of nothing, and the show moves on (§8b).
-                        onUnplayable={() => setPlayerFailed(true)}
+                        onUnplayable={setPlayerFailed}
                         steps={steps}
                         menuItems={stageMenu}
                         judge={stageJudge}

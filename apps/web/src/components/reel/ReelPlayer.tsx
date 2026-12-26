@@ -13,6 +13,7 @@ import { TranscodeNotice } from "@/components/TranscodeNotice";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { ClipThumb } from "@/components/media/ClipThumb";
 import { mediaDetailQuery } from "@/lib/api/media";
+import type { PlaybackFailure } from "@/lib/playbackFailure";
 import { useStageKeys } from "@/lib/stage/useStageKeys";
 
 /**
@@ -133,8 +134,8 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
         atMs: null,
         nonce: 0,
     }));
-    /** Items this browser refused this visit, by media id: the file is what failed. */
-    const [refused, setRefused] = useState<ReadonlySet<string>>(() => new Set());
+    /** Items that would not play this visit and why, by media id: the file is what failed. */
+    const [refused, setRefused] = useState<ReadonlyMap<string, PlaybackFailure>>(() => new Map());
     const [ended, setEnded] = useState(false);
     const [loop, setLoop] = useState(false);
     const freezeRef = useRef<(() => void) | null>(null);
@@ -162,7 +163,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
         following && following.media.directPlay && !refused.has(following.media.id)
             ? following
             : undefined;
-    const currentRefused = current !== undefined && refused.has(current.media.id);
+    const currentRefused = current && refused.get(current.media.id);
     const previousIndex = cue.index > 0 ? cue.index - 1 : loop ? playable.length - 1 : null;
     const nextIndex =
         cue.index + 1 < playable.length ? cue.index + 1 : loop && playable.length > 1 ? 0 : null;
@@ -291,15 +292,15 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
     advanceRef.current = advance;
 
     /**
-     * This browser refused the span's file. Running on, the reel moves past it; stopping at each
+     * The span's file would not play. Running on, the reel moves past it; stopping at each
      * span, the page stays on it and says why (the notice above the picture).
      */
-    const refuse = () => {
+    const refuse = (failure: PlaybackFailure) => {
         if (!current) return;
 
         const mediaId = current.media.id;
 
-        setRefused((previous) => new Set(previous).add(mediaId));
+        setRefused((previous) => new Map(previous).set(mediaId, failure));
     };
 
     const detail = source.data?.id === current.media.id ? source.data : null;
@@ -309,6 +310,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
             {currentRefused && detail && (
                 <TranscodeNotice
                     mediaId={detail.id}
+                    failure={currentRefused}
                     source={detail.playbackSource}
                     blockers={detail.playbackBlockers}
                 />

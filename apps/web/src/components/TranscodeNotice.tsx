@@ -8,6 +8,7 @@ import type { MediaDetail } from "@private-stock/core";
 import { OpenElsewhere } from "@/components/media/OpenElsewhere";
 import { api } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
+import type { PlaybackFailure } from "@/lib/playbackFailure";
 
 /**
  * Explaining why a file will not play yet (§8).
@@ -28,11 +29,18 @@ interface TranscodeStatus {
 
 interface TranscodeNoticeProps {
     mediaId: string;
+    /** What the player gave as its reason for stopping. */
+    failure: PlaybackFailure;
     source: MediaDetail["playbackSource"];
     blockers: string[];
 }
 
-export const TranscodeNotice: React.FC<TranscodeNoticeProps> = ({ mediaId, source, blockers }) => {
+export const TranscodeNotice: React.FC<TranscodeNoticeProps> = ({
+    mediaId,
+    failure,
+    source,
+    blockers,
+}) => {
     const { data } = useQuery({
         queryKey: queryKeys.media.transcode(mediaId),
         queryFn: () => api<TranscodeStatus>(`/api/media/${mediaId}/transcode`),
@@ -44,6 +52,37 @@ export const TranscodeNotice: React.FC<TranscodeNoticeProps> = ({ mediaId, sourc
                 ? 3_000
                 : false,
     });
+
+    if (failure === "interrupted") {
+        return (
+            <Alert color="oxblood" variant="light" title="The video stopped arriving">
+                <Stack gap={8}>
+                    <Text size="sm">
+                        The connection to the server was lost, or the file could not be read. Reload
+                        the page to try again.
+                    </Text>
+                    <OpenElsewhere mediaId={mediaId} />
+                </Stack>
+            </Alert>
+        );
+    }
+
+    // Not for a file this browser was never expected to play: there a decode error is far more
+    // likely to be the format than the file.
+    if (failure === "damaged" && source !== "pending") {
+        return (
+            <Alert color="oxblood" variant="light" title="This file looks damaged">
+                <Stack gap={8}>
+                    <Text size="sm">
+                        Playback stopped at a part that could not be decoded. Other parts may still
+                        play: reload the page and skip past it. Some players outside the browser
+                        carry on through damage.
+                    </Text>
+                    <OpenElsewhere mediaId={mediaId} />
+                </Stack>
+            </Alert>
+        );
+    }
 
     if (source !== "pending") {
         // Expected to play, and this browser refused it anyway: a device that differs from the
