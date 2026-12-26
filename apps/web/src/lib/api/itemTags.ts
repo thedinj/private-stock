@@ -221,6 +221,7 @@ const refreshSuggestions = (
         }
         // Any facet's: a performer's page names keywords and sources, and a keyword's its people.
         stale(queryKeys.tags.companionsAll());
+        stale(queryKeys.tags.printsAll());
         stale(queryKeys.tags.keywordsReachableAll());
     }
 

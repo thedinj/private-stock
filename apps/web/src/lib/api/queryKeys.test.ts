@@ -118,6 +118,11 @@ describe("the query key factory", () => {
         expect(startsWith(queryKeys.tags.companions("t", 1), queryKeys.tags.profileOf("t"))).toBe(
             false
         );
+        expect(startsWith(queryKeys.tags.prints("t", 1), queryKeys.tags.all())).toBe(true);
+        expect(startsWith(queryKeys.tags.prints("t", 1), queryKeys.tags.printsAll())).toBe(true);
+        expect(startsWith(queryKeys.tags.prints("t", 1), queryKeys.tags.profileOf("t"))).toBe(
+            false
+        );
     });
 
     /**

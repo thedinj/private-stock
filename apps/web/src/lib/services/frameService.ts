@@ -166,7 +166,7 @@ const effectiveCoverId = (mediaId: string): string | null =>
  * cover in the slot reserved for the generated one, and show it twice the moment somebody
  * chose a capture.
  */
-const frameUrl = (
+export const frameUrl = (
     mediaId: string,
     artifact: Pick<artifactRepo.ArtifactRow, "kind" | "ordinal" | "relPath" | "generatedAt">
 ): string =>

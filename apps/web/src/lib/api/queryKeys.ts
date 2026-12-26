@@ -331,6 +331,13 @@ export const queryKeys = {
          * and every tagging reaches it -- a name, a count or a strip moves with either.
          */
         companions: (tagId: string, seed: number) => ["tags", "companions", tagId, seed],
+        /** Every tag's prints: a trashed item, or a tagging, changes what they may show. */
+        printsAll: () => ["tags", "prints"],
+        /**
+         * The three prints at the top of one tag's page (§6 "A tag's prints"). Their own seed, so
+         * new prints leave the shelves alone, and their own prefix, as `companions` has.
+         */
+        prints: (tagId: string, seed: number) => ["tags", "prints", tagId, seed],
         /**
          * Prefix over a library performer's face caches — their picture's confirmed faces — for
          * whatever moves their faces to reach (§5f).

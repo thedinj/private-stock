@@ -187,8 +187,8 @@ export const coherenceOf = (
     };
 };
 
-/** A small seeded generator, so the same library gives the same baseline every run. */
-const seeded = (seed: number): (() => number) => {
+/** A small seeded generator: the same seed gives the same run of numbers, 0 to 1. */
+export const seeded = (seed: number): (() => number) => {
     let state = seed >>> 0;
 
     return () => {

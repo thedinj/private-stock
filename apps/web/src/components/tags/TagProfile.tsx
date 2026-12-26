@@ -32,6 +32,7 @@ import { NameThemDialog } from "./TagDialogs";
 import { TagEditPanel } from "./TagEditPanel";
 import { TagKeywordEditor } from "./TagKeywordEditor";
 import { TagLedger } from "./TagLedger";
+import { TagPrints } from "./TagPrints";
 import { TagPictureInset } from "./TagPictureInset";
 import { TagPicturePicker } from "./TagPicturePicker";
 import { TagShelves } from "./TagShelves";
@@ -47,8 +48,8 @@ import classes from "./TagProfile.module.scss";
  * One tag's own page: a person, a source, a keyword (§6 "Tags"). One page for every kind: only
  * the picture's shape differs.
  *
- * What the browse row's name leads to, and the answer to "show me Dad". A picture window like
- * the room's, a ledger of its facts as ways straight into the grid, the set put on screen as a
+ * What the browse row's name leads to, and the answer to "show me Dad". Three prints of theirs
+ * beside the name (`TagPrints`), a ledger of its facts as ways straight into the grid, the set put on screen as a
  * tasting or a showcase, and shelves -- Recently added, three more drawn for the day, its photos
  * (`TagShelves`, §6 "A tag's shelves"). The whole set is always one click away -- this page is a
  * way in, not a second grid.
@@ -150,7 +151,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
         );
     }
 
-    const { tag, hero, shelves } = data;
+    const { tag, shelves } = data;
     const scope = tag.private ? "private" : "public";
     const total = data.videoCount + data.imageCount;
     /**
@@ -187,21 +188,14 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const organises =
         facesToChoose ||
         (tag.kind === "source" && !tag.private && hasScope("admin") && roomRuns("ocr"));
-    /** With no picture of its own, the window's item stands in, as it did on the browse tile. */
-    const standIn = !tag.picture && hero?.coverUrl ? { ...hero, coverUrl: hero.coverUrl } : null;
+    /** With no picture of its own, one of its items stands in, as it did on the browse tile. */
+    const standIn = data.standIn?.coverUrl
+        ? { ...data.standIn, coverUrl: data.standIn.coverUrl }
+        : null;
 
     return (
         <Box>
             <Box className={`${classes.bleed} ${classes.hero}`}>
-                {hero?.coverUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={hero.coverUrl} alt="" className={classes.heroImage} />
-                ) : (
-                    <Box className={classes.heroFallback} />
-                )}
-                <Box className={classes.scrimSide} />
-                <Box className={classes.scrimFoot} />
-
                 <Box className={classes.heroCopy}>
                     <Anchor
                         component={Link}
@@ -214,9 +208,9 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                         ← {facetLabelPlural(tag.kind)}
                     </Anchor>
                     <Box className={classes.heroLine}>
-                        {/* Their own picture, beside the name: the window is the day's sample of
-                            their items, this is who they are (§6 "A tag's picture"). Without
-                            one, a stand-in, which the inset's menu can keep. */}
+                        {/* Their own picture, with the name: the prints are the day's moments of
+                            theirs, this is who they are (§6 "A tag's picture"). Without one, a
+                            stand-in, which the inset's menu can keep. */}
                         {tag.picture ? (
                             <TagPictureInset
                                 tag={tag}
@@ -272,6 +266,7 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                         </Box>
                     </Box>
                 </Box>
+                <TagPrints tagId={tag.id} />
             </Box>
 
             <Box className={`${classes.bleed} ${classes.bar}`}>

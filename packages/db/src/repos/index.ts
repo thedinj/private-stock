@@ -20,6 +20,7 @@ export * as tagRepo from "./tagRepo.js";
 export * as tagKeywordRepo from "./tagKeywordRepo.js";
 export * as keywordReachRepo from "./keywordReachRepo.js";
 export * as tagLinkRepo from "./tagLinkRepo.js";
+export * as tagPrintRepo from "./tagPrintRepo.js";
 export * as tagPictureRepo from "./tagPictureRepo.js";
 export * as faceRepo from "./faceRepo.js";
 export * as faceAutoTagRepo from "./faceAutoTagRepo.js";

@@ -81,6 +81,7 @@ export * from "./schemas/insights.js";
 export * from "./schemas/tags.js";
 export * from "./schemas/tagBrowse.js";
 export * from "./tagShelves.js";
+export * from "./tagPrints.js";
 export * from "./schemas/settings.js";
 export * from "./schemas/trash.js";
 export * from "./schemas/clearOut.js";

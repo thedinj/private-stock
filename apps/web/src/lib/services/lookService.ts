@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import * as path from "node:path";
 
 import {
@@ -240,6 +241,58 @@ const rescore = (
     }
 
     return best;
+};
+
+/** `readVectors` off the thread's back, and quiet: no file, or one it cannot read, is null. */
+const readVectorsQuietly = async (mediaId: string): Promise<VectorFile | null> => {
+    try {
+        const file = decodeVectorFile(
+            await readFile(
+                path.resolve(
+                    loadConfig().dataDir,
+                    assertSafeRelativePath(vectorFileRelPath(mediaId))
+                )
+            )
+        );
+
+        return file.dims === EMBED_DIMS && file.vectors.length > 0 ? file : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * The moment of each of these videos most like one frame of another, by id: what a tag's typical
+ * frame picks out of its other items (§6 "A tag's prints"). A video not looked at yet is absent.
+ *
+ * One small file an item, and no index: the caller has already chosen the items, so there is
+ * nothing to rank.
+ */
+export const momentsLike = async (
+    like: { mediaId: string; atMs: number },
+    mediaIds: readonly string[]
+): Promise<Map<string, number>> => {
+    const moments = new Map<string, number>();
+    const source = mediaIds.length > 0 ? await readVectorsQuietly(like.mediaId) : null;
+
+    if (source === null) return moments;
+
+    const vector = momentVector(source, like.atMs);
+
+    for (const mediaId of mediaIds) {
+        let best = -Infinity;
+
+        for (const { atMs, vector: entry } of (await readVectorsQuietly(mediaId))?.vectors ?? []) {
+            const score = quantizedSimilarity(vector, entry.values, entry.scale);
+
+            if (atMs !== null && score > best) {
+                best = score;
+                moments.set(mediaId, atMs);
+            }
+        }
+    }
+
+    return moments;
 };
 
 /**

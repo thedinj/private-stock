@@ -1,0 +1,180 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { ActionIcon, Box } from "@mantine/core";
+
+import type { TagPrint } from "@private-stock/core";
+
+import { DieGlyph } from "@/components/media/Glyph";
+import { faceMomentsQuery, matchedMoment } from "@/lib/api/faces";
+import { useTagPrints } from "@/lib/api/tags";
+import { printAspect, printPosition } from "@/lib/printFrame";
+import { rememberReturn } from "@/lib/returnTo";
+import { useTagSeed } from "@/lib/useTagSeed";
+
+import classes from "./TagPrints.module.scss";
+
+/**
+ * Three prints of a tag's items beside its name (§6 "A tag's prints"): the viewer's own picks more
+ * often than not, and always something else among them. The day's, until somebody asks for others.
+ *
+ * **Frames are read one at a time.** A still or a cover is a file already; a clip's opening and a
+ * face are frames of the original, each an ffmpeg seek on a NAS that allows two at once for
+ * everybody. So a print waits its turn, the middle one first, and leaving the page stops the rest.
+ * One that cannot be read shows its item's cover.
+ */
+
+/** How long to wait before asking again for a frame that was refused: the ceiling's own advice. */
+const RETRY_MS = 2_500;
+
+const WHY: Record<TagPrint["why"], string | null> = {
+    still: "Your still",
+    clip: "Your clip",
+    loved: "One you love",
+    other: null,
+};
+
+const Print: React.FC<{
+    print: TagPrint;
+    /** The middle print, set a little larger. */
+    middle: boolean;
+    /** Whether its frame may be read now, or has been. */
+    mayRead: boolean;
+    onRead: () => void;
+}> = ({ print, middle, mayRead, onRead }) => {
+    const [attempt, setAttempt] = useState(0);
+    const [refused, setRefused] = useState(false);
+    const [loaded, setLoaded] = useState(false);
+    const reads = print.frame !== "ready" && print.atMs !== null;
+    const failed = attempt > 1;
+    const moments = useQuery({
+        ...faceMomentsQuery(print.mediaId, print.atMs ?? 0),
+        enabled: mayRead && print.frame === "tile",
+    });
+    const found = print.frame !== "tile" || moments.isSuccess || moments.isError;
+    const atMs = print.atMs === null ? null : Math.round(matchedMoment(moments.data, print.atMs));
+    const aspect = printAspect(print);
+
+    // A refused frame is asked for once more after a wait. An effect, so leaving cancels it.
+    useEffect(() => {
+        if (!refused) return;
+
+        const timer = setTimeout(() => {
+            setRefused(false);
+            setAttempt((count) => count + 1);
+        }, RETRY_MS);
+
+        return () => clearTimeout(timer);
+    }, [refused]);
+
+    let src: string | null = print.url;
+
+    if (reads && !failed) {
+        src =
+            mayRead && found && !refused
+                ? `/api/media/${encodeURIComponent(print.mediaId)}/still?at=${atMs}${
+                      attempt > 0 ? `&try=${attempt}` : ""
+                  }`
+                : null;
+    }
+
+    const why = WHY[print.why];
+
+    return (
+        <Link
+            href={`/media/${print.mediaId}${atMs === null ? "" : `?at=${atMs}`}`}
+            prefetch={false}
+            onClick={rememberReturn}
+            className={classes.print}
+            title={why ? `${why}: ${print.title}` : print.title}
+            aria-label={print.title}
+            style={{
+                aspectRatio: aspect.toFixed(4),
+                width: `min(var(--print-most), calc(var(--print-room) * ${(aspect * (middle ? 0.86 : 0.76)).toFixed(3)}))`,
+            }}
+        >
+            {src && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                    key={src}
+                    src={src}
+                    // The still as it was taken, where the screen is dense enough to show it.
+                    srcSet={
+                        print.fullUrl && print.width && print.width > 640
+                            ? `${src} 640w, ${print.fullUrl} ${print.width}w`
+                            : undefined
+                    }
+                    sizes="(max-width: 48em) 47vw, 25vw"
+                    alt=""
+                    draggable={false}
+                    data-loaded={loaded || undefined}
+                    style={{
+                        objectPosition:
+                            print.focus && !failed ? printPosition(print, print.focus) : undefined,
+                    }}
+                    onLoad={() => {
+                        setLoaded(true);
+                        onRead();
+                    }}
+                    onError={() => {
+                        if (!reads || failed) onRead();
+                        else if (attempt === 0) setRefused(true);
+                        else setAttempt(2);
+                    }}
+                />
+            )}
+        </Link>
+    );
+};
+
+const Prints: React.FC<{ prints: TagPrint[] }> = ({ prints }) => {
+    const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+    const middle = prints[prints.length === 1 ? 0 : 1];
+    const waiting = [middle, ...prints.filter((print) => print !== middle)].filter(
+        (print) => print.frame !== "ready"
+    );
+    const next = waiting.find((print) => !read.has(print.key))?.key;
+
+    return prints.map((print) => (
+        <Print
+            key={print.key}
+            print={print}
+            middle={print === middle}
+            mayRead={print.key === next || read.has(print.key)}
+            onRead={() =>
+                setRead((keys) => (keys.has(print.key) ? keys : new Set(keys).add(print.key)))
+            }
+        />
+    ));
+};
+
+export const TagPrints: React.FC<{ tagId: string }> = ({ tagId }) => {
+    const { seed, reshuffle } = useTagSeed("prints");
+    const { data, isError } = useTagPrints(tagId, seed);
+
+    // Nothing to print, or no way to ask: the name has the band to itself.
+    if (isError || data?.prints.length === 0) return null;
+
+    return (
+        <Box className={classes.prints} aria-busy={!data || undefined}>
+            {data && (
+                <>
+                    <Prints key={`${tagId}:${seed}`} prints={data.prints} />
+                    <ActionIcon
+                        variant="default"
+                        size={44}
+                        radius="xl"
+                        className={classes.reshuffle}
+                        aria-label="Reshuffle the pictures"
+                        title="Reshuffle the pictures"
+                        onClick={reshuffle}
+                    >
+                        <DieGlyph size={18} />
+                    </ActionIcon>
+                </>
+            )}
+        </Box>
+    );
+};

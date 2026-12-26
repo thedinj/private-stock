@@ -33,7 +33,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
             headers: {
                 "Content-Type": "image/webp",
                 "Content-Length": String(bytes.length),
-                "Cache-Control": "private, max-age=600",
+                // A day, as long as a tag page's prints last: each miss is an ffmpeg seek (§6).
+                "Cache-Control": "private, max-age=86400",
             },
         });
     } catch (error) {

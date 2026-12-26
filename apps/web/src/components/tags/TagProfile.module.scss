@@ -1,8 +1,5 @@
-// A tag's own page opens like the room: a picture window, then shelves.
-//
-// The window's geometry is the room's (`LibraryRoom.module.scss`) so the two read as one
-// family; it differs in carrying a name rather than a title, set larger, because the name is
-// the whole of what this page is about.
+// A tag's own page: who they are beside three prints of theirs, then shelves (§6 "The tag page's
+// header"). The prints themselves are `TagPrints.module.scss`.
 
 .bleed {
     margin-top: calc(-1 * var(--app-shell-padding));
@@ -11,76 +8,20 @@
 }
 
 .hero {
-    position: relative;
     overflow: hidden;
-    background-color: var(--ps-well);
-    // The copy is in the flow, at the foot, so a long name makes the window taller instead of
-    // running out of the top of it.
-    display: flex;
-    align-items: flex-end;
-    min-height: 340px;
-}
-
-.heroImage {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: var(--ps-cover-focus);
-    display: block;
-}
-
-.heroFallback {
-    position: absolute;
-    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(300px, 34%) minmax(0, 1fr);
+    align-items: end;
+    // A lamp over the prints.
     background: radial-gradient(
-        140% 125% at 76% 36%,
-        #d08640 0%,
-        #9c5334 26%,
-        #58302e 52%,
-        #23191a 78%,
-        #130f0c 100%
-    );
-}
-
-.scrimSide {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        90deg,
-        var(--ps-ground) 0%,
-        rgba(var(--ps-scrim-rgb), 0.93) 24%,
-        rgba(var(--ps-scrim-rgb), 0.5) 48%,
-        rgba(var(--ps-scrim-rgb), 0) 74%
-    );
-}
-
-@media (max-width: 48em) {
-    .scrimSide {
-        background: linear-gradient(
-            90deg,
-            rgba(var(--ps-scrim-rgb), 0.92) 0%,
-            rgba(var(--ps-scrim-rgb), 0.6) 62%,
-            rgba(var(--ps-scrim-rgb), 0.2) 100%
-        );
-    }
-}
-
-.scrimFoot {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        180deg,
-        rgba(var(--ps-scrim-rgb), 0) 40%,
-        rgba(var(--ps-scrim-rgb), 0.78) 78%,
-        var(--ps-ground) 100%
+        90% 120% at 74% 40%,
+        var(--ps-lamplight) 0%,
+        color-mix(in srgb, var(--ps-lamplight) 40%, var(--ps-ground)) 50%,
+        var(--ps-ground) 82%
     );
 }
 
 .heroCopy {
-    position: relative;
-    flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -89,11 +30,12 @@
         calc(var(--app-shell-padding) + var(--ps-safe-left));
 }
 
-// The picture, where the tag has one, then the words: side by side, their feet level.
+// The picture, where the tag has one, over the words: the prints have the width.
 .heroLine {
     display: flex;
-    align-items: flex-end;
-    gap: clamp(16px, 2vw, 28px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
 }
 
 .heroText {
@@ -137,17 +79,18 @@
     gap: var(--mantine-spacing-xs);
 }
 
-// A phone: the picture above the name, where beside it would leave the name a column of letters,
-// and the actions across one row -- a glyph over a word -- that scroll away with the page.
+// A phone: the prints first, the picture beside the name under them, and the actions across one
+// row -- a glyph over a word -- that scroll away with the page.
 @media (max-width: 48em) {
     .hero {
-        min-height: 300px;
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: stretch;
     }
 
     .heroLine {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 10px;
+        flex-direction: row;
+        align-items: center;
     }
 
     .bar {
@@ -195,20 +138,20 @@
 }
 
 // A name, not a filename, so it can afford to be large; still clamped, because a tag is
-// whatever somebody typed and the window is a fixed height.
+// whatever somebody typed.
 .title {
     margin: 0;
-    // Beside the heart: without this a long name pushes the heart out of the window.
+    // Beside the heart: without this a long name pushes the heart out of the band.
     min-width: 0;
     font-family: var(--mantine-font-family-headings);
     font-weight: 400;
-    font-size: clamp(32px, 7vw, 64px);
+    font-size: clamp(32px, 4.2vw, 60px);
     line-height: 1.05;
     color: var(--ps-title);
     text-wrap: balance;
     overflow-wrap: anywhere;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
 

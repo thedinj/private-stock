@@ -1394,12 +1394,12 @@ describe("browsing and a tag's page", () => {
         expect(() => setTagMarks(beach, { honored: true }, BEN)).toThrow(ValidationError);
     });
 
-    it("draws the window's picture from the tag's own sample, of what the viewer can see", () => {
+    it("stands one of the tag's items the viewer can see in for a missing picture", () => {
         put("m1", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         put("m2", { kind: "performer", names: ["Dad"], scope: "public" }, ANNA);
         visibleMedia = new Set(["m2"]);
 
-        expect(getTagProfile(tags[0].id, 1, BEN).hero?.id).toBe("m2");
+        expect(getTagProfile(tags[0].id, 1, BEN).standIn?.id).toBe("m2");
     });
 
     it("asks every shelf of the tag's items of the page's kind, Recently added first", () => {

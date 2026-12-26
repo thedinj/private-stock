@@ -329,14 +329,14 @@ export type TagOwner = string | null;
 export type TagVocabulary = TagOwner | { viewer: string };
 
 /** What a vocabulary binds as `:owner` for `inVocabulary`. */
-const vocabularyOwner = (vocabulary: TagVocabulary): TagOwner =>
+export const vocabularyOwner = (vocabulary: TagVocabulary): TagOwner =>
     vocabulary !== null && typeof vocabulary === "object" ? vocabulary.viewer : vocabulary;
 
 /**
  * That an owner column is in a vocabulary, bound as `:owner`. The column is a tag's `ownerId` or
  * an assignment's `userId`: the two always agree (`assertScopeMatches`).
  */
-const inVocabulary = (column: string, vocabulary: TagVocabulary): string =>
+export const inVocabulary = (column: string, vocabulary: TagVocabulary): string =>
     vocabulary !== null && typeof vocabulary === "object"
         ? `(${column} IS NULL OR ${column} = :owner)`
         : `${column} IS :owner`;
@@ -1751,7 +1751,7 @@ const taggedClipsSql = (
     ].join(" UNION ALL ");
 };
 
-const viewerParams = (viewer: TagViewer): { viewer: string; rootIds: string } => ({
+export const viewerParams = (viewer: TagViewer): { viewer: string; rootIds: string } => ({
     viewer: viewer.userId,
     rootIds: JSON.stringify(viewer.rootIds),
 });

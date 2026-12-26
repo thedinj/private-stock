@@ -24,6 +24,7 @@ import * as tagKeywordRepo from "./repos/tagKeywordRepo.js";
 import * as keywordReachRepo from "./repos/keywordReachRepo.js";
 import * as tagLinkRepo from "./repos/tagLinkRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
+import * as tagPrintRepo from "./repos/tagPrintRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
 import * as userTagRepo from "./repos/userTagRepo.js";
 
@@ -84,6 +85,14 @@ export const reads = {
     searchTagsByKind: tagRepo.searchByKind,
     tagPictures: tagPictureRepo.effectiveFor,
     tagCarrierPictures: tagPictureRepo.carrierPictures,
+    // The three prints at the top of a tag's page (§6 "A tag's prints").
+    printPicks: tagPrintRepo.picks,
+    printOthers: tagPrintRepo.others,
+    printFacedItems: tagPrintRepo.facedItems,
+    printFaces: tagPrintRepo.facesOn,
+    performerCounts: tagPrintRepo.performerCounts,
+    findTagPicture: tagPictureRepo.find,
+    capturesByIds: artifactRepo.capturesByIds,
     findTag: tagRepo.findById,
     tagAliases: tagRepo.aliasesByTag,
     tagLinks: tagLinkRepo.linksByTag,

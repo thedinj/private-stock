@@ -1457,8 +1457,8 @@ export const recordTagPick = (tagId: string, auth: AuthContext): void => {
 /** Items per shelf on a tag's page: as many as a home shelf, drawn the same way (`TileGrid`). */
 const PROFILE_SHELF = SHELF_TILES;
 
-/** Candidates for the page's window, the first the viewer can see being the one shown. */
-const HERO_SAMPLE = 4;
+/** Candidates for a tag's stand-in picture, the first the viewer can see being the one shown. */
+const STAND_IN_SAMPLE = 4;
 
 /**
  * Several statements read as one snapshot (§20), `mediaService.listMedia`'s helper for its
@@ -1495,8 +1495,7 @@ const visibleTag = (tagId: string, auth: AuthContext): tagRepo.TagRow => {
  * **"Found with" is not here** (`getTagCompanions`), nor the "With …" shelf's items, which come
  * from it: the profile only names that shelf's place.
  *
- * **The picture is a sample**, the seed's permutation of this tag's items, which walks only its
- * assignments rather than reading the whole matching set to sort it.
+ * **The prints are not here either** (`tagPrintService`): they have a seed of their own.
  *
  * Read under one snapshot, so the shelves' walks and hydrations share one warm cache.
  */
@@ -1507,15 +1506,18 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         throw new NotFoundError("Tag not found");
     }
 
-    // The sample keeps to the videos when there are any (`sampleMediaIdsByTag`). A few, so one
-    // the viewer cannot see does not leave the window empty.
-    const hero =
-        (yield* stripsReads([tagId], row.ownerId, seed, HERO_SAMPLE, auth)).get(tagId)?.[0] ?? null;
     const counts = yield* read("tagCountByKind", tagId, viewerOf(auth));
     const kind = tagProfileKind(counts);
     const aliases = (yield* read("tagAliases", [tagId])).get(tagId) ?? [];
     const links = (yield* read("tagLinks", [tagId])).get(tagId) ?? [];
     const picture = (yield* shownPicturesReads([tagId], auth)).get(tagId) ?? null;
+    // Beside the name of a tag with no picture. It keeps to the videos when there are any
+    // (`sampleMediaIdsByTag`); a few, so one the viewer cannot see does not leave it empty.
+    const standIn = picture
+        ? null
+        : ((yield* stripsReads([tagId], row.ownerId, seed, STAND_IN_SAMPLE, auth)).get(
+              tagId
+          )?.[0] ?? null);
     const favorite = yield* read("isFavoriteTag", auth.userId, tagId);
     const ratings = yield* ratingsReads(tagId, auth);
     const keywords = isDescribedKind(row.kind)
@@ -1594,7 +1596,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
         },
         favorite,
         ...counts,
-        hero,
+        standIn,
         ratings,
         keywords,
         describes,

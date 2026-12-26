@@ -26,6 +26,7 @@ import {
     type TagPeek,
     type ShownTagPicture,
     type TagPicture,
+    type TagPrintsResponse,
     type TagProfile,
     type TagSelectionChange,
     type TagSelectionItems,
@@ -339,6 +340,18 @@ export const useTagCompanions = (tagId: string, seed: number, enabled: boolean) 
                 `/api/tags/${encodeURIComponent(tagId)}/companions?seed=${seed}`
             ),
         enabled,
+        staleTime: 10 * 60_000,
+    });
+
+/**
+ * The three prints at the top of a tag's page (§6 "A tag's prints"). Held for ten minutes, as the
+ * companions are: a heart given while looking should not change the pictures under somebody.
+ */
+export const useTagPrints = (tagId: string, seed: number) =>
+    useQuery({
+        queryKey: queryKeys.tags.prints(tagId, seed),
+        queryFn: () =>
+            api<TagPrintsResponse>(`/api/tags/${encodeURIComponent(tagId)}/prints?seed=${seed}`),
         staleTime: 10 * 60_000,
     });
 

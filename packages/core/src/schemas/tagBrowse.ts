@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { sortDirectionSchema, type SortDirection } from "../domain.js";
+import { mediaKindSchema, sortDirectionSchema, type SortDirection } from "../domain.js";
 import type { FilterGroup } from "./filterLogic.js";
 import { markFilterSchema, mediaListItemSchema } from "./media.js";
 import {
@@ -403,8 +403,11 @@ export const tagProfileSchema = z.object({
     imageCount: z.number(),
     /** The viewer's own clips, by their own tags or their video's (§14e). */
     clipCount: z.number(),
-    /** The picture at the top, from the seed's shuffle. Null when nothing visible carries it. */
-    hero: mediaListItemSchema.nullable(),
+    /**
+     * One of its items, standing in beside the name for a tag with no picture of its own. Null
+     * when it has one, or when nothing visible carries it.
+     */
+    standIn: mediaListItemSchema.nullable(),
     ratings: tagRatingsSchema,
     /** When the newest of what it shows came into the library, for the ledger. */
     latestAddedAt: z.string().nullable(),
@@ -416,6 +419,40 @@ export const tagProfileSchema = z.object({
     describes: z.array(describedTagsSchema),
 });
 export type TagProfile = z.infer<typeof tagProfileSchema>;
+
+/**
+ * One of the three prints at the top of a tag's page (§6 "A tag's prints").
+ *
+ * `frame` says what there is to draw. `ready`: `url` is the print. `exact` and `tile`: the print is
+ * the frame at `atMs`, read from the original when it is drawn, and `url` is only what to show if
+ * that fails. `tile` marks a moment found on a sprite tile, whose real frame is looked up first
+ * (§9 "What a tile shows").
+ */
+export const tagPrintSchema = z.object({
+    /** Unique among a page's prints: one item can give two. */
+    key: z.string(),
+    mediaId: z.string(),
+    kind: mediaKindSchema,
+    title: z.string(),
+    why: z.enum(["still", "clip", "loved", "other"]),
+    frame: z.enum(["ready", "exact", "tile"]),
+    url: z.string().nullable(),
+    /** A still as it was taken, for a dense screen; null for anything else. */
+    fullUrl: z.string().nullable(),
+    width: z.number().nullable(),
+    height: z.number().nullable(),
+    /** Where the print opens its video; null for a cover or a photograph. */
+    atMs: z.number().nullable(),
+    /** The middle of the face to keep in view, as fractions of the picture. */
+    focus: z.object({ x: z.number(), y: z.number() }).nullable(),
+});
+export type TagPrint = z.infer<typeof tagPrintSchema>;
+
+export const tagPrintsResponseSchema = z.object({
+    /** Left to right, at most three. Empty when nothing visible carries the tag. */
+    prints: z.array(tagPrintSchema),
+});
+export type TagPrintsResponse = z.infer<typeof tagPrintsResponseSchema>;
 
 /**
  * The "Sharp & smooth" shelf on a tag's page: above 1080p, or above 30 fps.

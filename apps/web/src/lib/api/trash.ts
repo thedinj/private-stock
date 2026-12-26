@@ -27,6 +27,8 @@ export const invalidateListable = (queryClient: QueryClient): void => {
         // A tag page's "appears with" counts and strips: held for minutes rather than the
         // default half-minute (`useTagCompanions`), so nothing else would refresh them.
         queryKeys.tags.companionsAll(),
+        // And its prints, held as long, which would open an item no longer there.
+        queryKeys.tags.printsAll(),
     ]) {
         void queryClient.invalidateQueries({ queryKey });
     }

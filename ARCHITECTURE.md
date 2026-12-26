@@ -4028,7 +4028,8 @@ nothing on it pointed at the tags that needed changing. What only it had went el
   "Who sees it" in its filters narrows to Shared or Private. It was two lists, yours first.
 - **Each row's ⋯ menu** edits, merges, deletes and publishes that one tag, in the dialogues the
   tag's own page uses (`TagDialogs`).
-- **A tag has its own page** (`/tags/<id>`): a picture window like the room's, a ledger of its
+- **A tag has its own page** (`/tags/<id>`): three prints of its items beside its name ("A tag's
+  prints"; a picture window like the room's until 2026-12-26), a ledger of its
   facts, a tasting and a showcase of the set, shelves that are ordinary library queries (see "A
   tag's shelves"), and what else is found on its items. "See all" is the library filtered to the
   tag; the page is a way in, not a second grid. **One page for every kind** (2026-12-18, from two
@@ -4124,8 +4125,8 @@ shelf asks; the server asks them and the page builds each heading's link from th
   one large picture), With … (the day's companion), Held upright (portraits), Quick ones (under
   five minutes), Top rated, Sharp & smooth, Your hearts, Still to rate (watched, never rated).
   Photos lose the ones a photo cannot answer: length, frame rate, watched. Turned down in the same
-  round: Carry on, An evening's worth, Where it started, and Shuffled as a shelf (the window still
-  shows the day's shuffle).
+  round: Carry on, An evening's worth, Where it started, and Shuffled as a shelf (the window
+  showed the day's shuffle, as the prints' wildcard does now).
 - **Drawn by the seed, per tag**: the pool's order is `shuffleKey(tagId:shelf, seed)`, so two tags
   opened on one day ask different questions, and reshuffle draws again. A drawn shelf with
   nothing on it gives way to the next. Showing every shelf every visit was rejected for cost: four
@@ -4206,8 +4207,9 @@ unless asked, so a pair with both opens the All tab held to items (`togetherHref
 ### The tag page's header
 
 **A poster, then a bar of actions, then the shelves** (decided 2026-12-11, from a round of mockups).
-The window keeps the day's picture, with the tag's own picture, name, counts and aliases at its
-foot. Everything that can be done is in the bar under it.
+The tag's own picture, name, counts and aliases stand beside its prints (2026-12-26; they were at
+the foot of a window showing the day's picture). Everything that can be done is in the bar under
+them.
 
 - **Edit stands beside Organise.** It is wanted as often, and it was two presses away behind one
   of two ⋯ menus that both changed the tag. The tag's menu is gone; the picture's went too and
@@ -4223,6 +4225,42 @@ foot. Everything that can be done is in the bar under it.
 - **Where there is nothing to organise, the place is Find untagged's** ("Untagged" on a phone).
 - **The ratings are one line**: the shape, the average and how many. Pressing it opens the
   histogram. In the ledger since 2026-12-18 ("The tag page's ledger").
+
+### A tag's prints
+
+**Three tilted prints of the tag's items, beside its name** (decided 2026-12-26, from a mockup of six
+layouts on the real library). The band was one item's cover at random, stretched across the page: a
+cover is the most average frame a tenth of the way in, 640 pixels wide, and a wide screen showed a
+third of its height. Turned down in the same round: the band itself, five side by side, four
+uprights, a salon wall, and one whole picture over a blurred copy of itself. The Home wall was
+judged fine and is unchanged.
+
+- **Two lean to the viewer's picks; one is always something else** (`tagPrints.ts`). A pick is a
+  still of theirs, a clip of theirs or a loved item (a favorite, or 4★ and up), weighed 3, 2 and 1.
+  The middle print and one side come from the picks `n / (n + 2)` of the time, for `n` items with a
+  pick: one lone still shows a little over half the days, and a tag with many shows nearly two.
+  "Stills first" would have shown a tag's only three stills forever.
+- **The space is filled if anything can fill it**: three different items; then other moments of the
+  same video, well apart (`printGap`); then the item behind the picture beside the name, which is
+  otherwise passed over as the same scene twice. Only a tag with next to nothing shows fewer.
+- **An item nobody picked shows its best moment**: on a performer's page their confirmed face, large
+  and clear; on a source's or keyword's, the sprite tile most like the tag's typical frame, if its
+  picture was drawn from its look. Its cover otherwise.
+- **The right person.** A still of a video with two performers may be of the other one. A pick
+  counts on a performer's page when the clip itself is tagged with them, nobody else is tagged on the
+  item, or a confirmed face of theirs is within five seconds. The rest are used only when no pick
+  passes.
+- **A print is cut to its item's shape**, between 0.62 and 1.5 wide for its height, and centered on a
+  confirmed face when one is within a second and a half. No faces are looked for to do it.
+- **Frames are read one at a time, the middle first.** Clip openings and faces are ffmpeg seeks
+  through `/still`, which allows two at once for everybody. A refused one is asked for once more,
+  then shows its cover. The browser keeps a frame for a day. Covers are not cut larger: a print is
+  narrow enough that 640 pixels do for all but a dense screen.
+- **They hold for the day**, and the die beside them draws again. Their seed is `?prints=`, apart
+  from the shelves', so new prints leave the shelves alone and Back finds the same three. Pressing
+  one opens its item, at its moment when it has one.
+- **Their own request** (`GET /api/tags/:id/prints`), so the page does not wait for them; their room
+  is held, so nothing moves when they come.
 
 ### A tag's ratings
 
@@ -4369,7 +4407,7 @@ TagPicture  tagId → Tag (cascade), source ('user' | 'auto'), relPath, smallRel
   the tag.
 - **A stand-in that is right can be kept** (decided 2026-10-08). A browse tile with no picture of
   its own shows one of its items' covers, which changes with the seed. The tag's page shows the
-  same one in the inset: the window's item, from the same seed. "Keep it…" in the tag
+  same one beside the name, from the same seed (`TagProfile.standIn`). "Keep it…" in the tag
   page's picture dialogue opens the framing dialogue at the
   moment that cover came from — framing, not a straight copy, because a cover is 16:9 and a
   performer's picture a portrait.
@@ -4479,7 +4517,7 @@ than the name alone.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | browse tile                | the tile's picture, in place of the day's sample                                                                   |
 | browse row, companions row | a performer: an 88-pixel square in a column before the name's; anything else: the first frame of the strip, ringed |
-| the tag's page             | an inset beside the name over the window (above it on a phone); the window keeps the day's sample                  |
+| the tag's page             | above the name, beside the prints (on a phone beside the name, under them)                                         |
 | an item's tags             | a tile: the picture is the card, the name on a scrim across its foot, × on its corner (below)                      |
 | the tag boxes' suggestions | beside the name, at the card's size                                                                                |
 | Review › Faces, Matches    | first among the faces for comparison                                                                               |
@@ -15020,7 +15058,7 @@ fetched by id only for the up-next strip, and only those not already cached.
 **"Found with" (once "Appears with") is a second request.** A tag's page is one request for what it is and what
 carries it; the companions and their strips come from `GET /api/tags/:id/companions`, asked only
 once the profile has drawn and the section — now below the shelves — is near the viewport. The
-profile reads under one snapshot, and its hero and shuffled shelf are one sample of the tag's
+profile reads under one snapshot, and its stand-in picture and shuffled shelf are one sample of the tag's
 assignments in the shuffled grid's own permutation rather than a grid shuffle that reads the
 whole matching set: ~1,000–1,160 pages cold → ~570–670, companions ~100–195 deferred. The cost:
 a viewer who can see under half a tag's items may get a short shuffled shelf.

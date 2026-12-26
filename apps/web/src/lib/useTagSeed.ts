@@ -21,23 +21,28 @@ export const today = (): number => {
     return Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000);
 };
 
-/** The seed the address names, or today's; and a way to roll a new one. */
-export const useTagSeed = (): { seed: number; reshuffle: () => void } => {
+/**
+ * The seed the address names, or today's; and a way to roll a new one. `name` is the parameter it
+ * is kept in: a tag page's prints have their own, so new prints leave the shelves where they are.
+ */
+export const useTagSeed = (
+    name: "seed" | "prints" = "seed"
+): { seed: number; reshuffle: () => void } => {
     const params = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
 
-    const named = Number.parseInt(params.get("seed") ?? "", 10);
+    const named = Number.parseInt(params.get(name) ?? "", 10);
     const seed = Number.isFinite(named) && named >= 0 ? named : today();
 
     const reshuffle = useCallback(() => {
         const next = new URLSearchParams(params.toString());
 
-        next.set("seed", String(Math.floor(Math.random() * 1_000_000_000)));
+        next.set(name, String(Math.floor(Math.random() * 1_000_000_000)));
         // Replace rather than push: a reshuffle is not somewhere to come back to, and ten
         // presses should not take ten presses of Back to leave.
         router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-    }, [params, pathname, router]);
+    }, [name, params, pathname, router]);
 
     return { seed, reshuffle };
 };
