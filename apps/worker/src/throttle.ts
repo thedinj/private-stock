@@ -156,10 +156,6 @@ export const CPU_BOUND: ReadonlySet<string> = new Set([
     "preview",
     "sprite",
     "ocr",
-    // The OCR test bench reads frames exactly as `ocr` does (§5d), so it holds a core the same way.
-    "ocrTrial",
-    // The OCR tuner reads frames the same way, to fill its cache (§5d).
-    "ocrTune",
     "phash",
     // Brief, but each sheet is an ffmpeg decode.
     "tileprint",

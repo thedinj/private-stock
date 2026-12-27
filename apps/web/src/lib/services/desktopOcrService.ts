@@ -5,12 +5,11 @@ import {
     DESKTOP_KEY_PREFIX,
     domainSkipsStage,
     NotFoundError,
+    OCR_SETTINGS,
     SETTING_KEYS,
     findStage,
     joinNetworkPath,
     ocrRecipe,
-    ocrSettingsOf,
-    ocrSettingsRecordSchema,
     processingPauseSchema,
     holdsUntil,
     stagePolicySchema,
@@ -21,7 +20,6 @@ import {
     type DesktopKey,
     type DesktopResult,
     type DesktopStatus,
-    type OcrSettingsRecord,
     type ReconciledText,
     type StageDefinition,
 } from "@private-stock/core";
@@ -58,13 +56,6 @@ const READER = "desktop" as const;
 
 const stage = (): StageDefinition => findStage("ocrDesktop")!;
 
-/** The stored OCR record, or the defaults: the same fallback the `ocr` job reads with. */
-const loadRecord = (): OcrSettingsRecord => {
-    const parsed = ocrSettingsRecordSchema.safeParse(settingRepo.get(SETTING_KEYS.ocr, {}));
-
-    return parsed.success ? parsed.data : ocrSettingsRecordSchema.parse({});
-};
-
 /**
  * Whether background work should stand aside, as the worker would decide it (§7c): processing
  * paused, or somebody using the library. The helper's load is on the NAS's disks, read over the
@@ -83,7 +74,7 @@ const standingAside = (): boolean => {
 };
 
 export const claimDesktopWork = (input: DesktopClaimInput): DesktopClaimResult => {
-    const settings = ocrSettingsOf(loadRecord());
+    const settings = OCR_SETTINGS;
     const policy = stagePolicySchema.safeParse(settingRepo.get(SETTING_KEYS.stagePolicy, {}));
 
     if (!sweepIncludes(stage(), policy.success ? policy.data : {})) {
@@ -156,14 +147,13 @@ export const recordDesktopResult = (result: DesktopResult): void => {
         return;
     }
 
-    const record = loadRecord();
     const hasTimeline = media.kind === "video";
     const worth: ReconciledText[] = hasTimeline
         ? (result.findings ?? [])
         : stillFindings(
               (result.observations ?? []).map((line) => ({ ...line, atMs: 0 })),
               knownText(),
-              ocrSettingsOf(record)
+              OCR_SETTINGS
           );
     const before = stringsOf(result.mediaId);
 
@@ -179,7 +169,7 @@ export const recordDesktopResult = (result: DesktopResult): void => {
         stage: definition.name,
         version: definition.version,
         state: worth.length === 0 ? "empty" : "done",
-        recipe: `${result.engine}/${ocrRecipe(record, media.kind)}`.slice(0, 100),
+        recipe: `${result.engine}/${ocrRecipe(media.kind)}`.slice(0, 100),
     });
     clearProcessingCache();
 };

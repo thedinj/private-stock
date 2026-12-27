@@ -11,11 +11,6 @@ import {
 import type {
     DesktopKey,
     DesktopStatus,
-    OcrBench,
-    OcrExpectedInput,
-    TuneEstimates,
-    TuneStartInput,
-    TuneView,
     OcrChangeResult,
     OcrCorrectionTarget,
     OcrCounts,
@@ -35,8 +30,6 @@ import type {
     OcrReviewInput,
     OcrRuleTagPage,
     OcrRuleTagUndoInput,
-    OcrSettings,
-    OcrSettingsView,
     OcrStringDismissInput,
     OcrStringEditInput,
     OcrStringUntagInput,
@@ -329,27 +322,6 @@ export const useDismissOcrString = () =>
     useCorrectionMutation<OcrStringDismissInput>("dismiss", false);
 export const useUntagOcrString = () => useCorrectionMutation<OcrStringUntagInput>("untag", true);
 
-/** How OCR reads, and how much of the library predates the current settings (§5d). */
-export const useOcrSettings = () =>
-    useQuery({
-        queryKey: queryKeys.ocr.settings(),
-        queryFn: () => api<OcrSettingsView>("/api/ocr/settings"),
-    });
-
-export const useSaveOcrSettings = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: (settings: OcrSettings) =>
-            api<OcrSettingsView>("/api/ocr/settings", {
-                method: "PUT",
-                body: JSON.stringify(settings),
-            }),
-        // The response is the new view, outdated count included; nothing else reads it.
-        onSuccess: (next) => queryClient.setQueryData(queryKeys.ocr.settings(), next),
-    });
-};
-
 /** Whether the desktop helper has a key, and what it last did (§5d "A second reading on the desktop"). */
 export const useDesktopStatus = () =>
     useQuery({
@@ -366,109 +338,3 @@ export const useMakeDesktopKey = () => {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.ocr.desktop() }),
     });
 };
-
-/** How often the bench looks again while a comparison is running. */
-const BENCH_POLL_MS = 3000;
-
-/**
- * The test bench (§5d). Polls while any trial is waiting or running, and stops when none is,
- * so an idle bench costs nothing.
- */
-export const useOcrBench = () =>
-    useQuery({
-        queryKey: queryKeys.ocr.bench(),
-        queryFn: () => api<OcrBench>("/api/ocr/bench"),
-        refetchInterval: (query) =>
-            query.state.data?.items.some((item) =>
-                [item.current, item.candidate].some(
-                    (side) => side?.state === "pending" || side?.state === "running"
-                )
-            )
-                ? BENCH_POLL_MS
-                : false,
-    });
-
-const useBenchMutation = <Input>(path: string, method: "POST" | "PUT") => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: (input: Input) => api<OcrBench>(path, { method, body: JSON.stringify(input) }),
-        /**
-         * Shown at once from the response, then fetched again.
-         *
-         * The fetch is not redundant. `refetchInterval` is worked out when a fetch completes,
-         * and writing the response into the cache is not one — so a bench that was idle when
-         * it loaded stayed idle after Compare, showing "Waiting" until the page was reloaded.
-         * Invalidating makes the fetch that sees the pending trials and starts the polling.
-         */
-        onSuccess: (bench) => {
-            queryClient.setQueryData(queryKeys.ocr.bench(), bench);
-            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.bench() });
-        },
-    });
-};
-
-export const useSetOcrTestSet = () =>
-    useBenchMutation<{ mediaIds: string[] }>("/api/ocr/bench", "PUT");
-
-export const useAddToOcrTestSet = () =>
-    useBenchMutation<{ mediaIds: string[] }>("/api/ocr/bench/add", "POST");
-
-export const useRunOcrTrials = () =>
-    useBenchMutation<{ candidate: OcrSettings }>("/api/ocr/bench/run", "POST");
-
-/** Say what a nominated video should read. The estimate changes with it, so that is refetched. */
-export const useSetOcrExpected = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: (input: OcrExpectedInput) =>
-            api<OcrBench>("/api/ocr/bench/expected", {
-                method: "PUT",
-                body: JSON.stringify(input),
-            }),
-        onSuccess: (bench) => {
-            queryClient.setQueryData(queryKeys.ocr.bench(), bench);
-            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.tuneEstimates() });
-        },
-    });
-};
-
-/** How often the tuning panel looks again while a run goes. */
-const TUNE_POLL_MS = 2000;
-
-/** The latest tuning run (§5d). Polls while it is pending or running, and not otherwise. */
-export const useOcrTune = () =>
-    useQuery({
-        queryKey: queryKeys.ocr.tune(),
-        queryFn: () => api<TuneView>("/api/ocr/tune"),
-        refetchInterval: (query) => {
-            const state = query.state.data?.latest?.state;
-
-            return state === "pending" || state === "running" ? TUNE_POLL_MS : false;
-        },
-    });
-
-export const useOcrTuneEstimate = (runState: string) =>
-    useQuery({
-        queryKey: queryKeys.ocr.tuneEstimate(runState),
-        queryFn: () => api<TuneEstimates>("/api/ocr/tune/estimate"),
-    });
-
-const useTuneMutation = <Input>(path: string) => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: (input: Input) =>
-            api<TuneView>(path, { method: "POST", body: JSON.stringify(input) }),
-        // Written, then fetched: polling is worked out when a fetch completes (see the bench).
-        onSuccess: (view) => {
-            queryClient.setQueryData(queryKeys.ocr.tune(), view);
-            void queryClient.invalidateQueries({ queryKey: queryKeys.ocr.tune() });
-        },
-    });
-};
-
-export const useStartOcrTune = () => useTuneMutation<TuneStartInput>("/api/ocr/tune");
-
-export const useStopOcrTune = () => useTuneMutation<Record<string, never>>("/api/ocr/tune/stop");

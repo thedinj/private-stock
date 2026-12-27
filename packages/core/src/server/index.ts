@@ -140,7 +140,6 @@ export const dataPaths = (config: Config) => ({
     trash: path.join(config.dataDir, "trash"),
     backups: path.join(config.dataDir, "backups"),
     sidecars: path.join(config.dataDir, "sidecars"),
-    ocrTune: path.join(config.dataDir, "ocr-tune"),
     embed: path.join(config.dataDir, "embed"),
     faces: path.join(config.dataDir, "faces"),
     addedFaces: path.join(config.dataDir, "addedfaces"),
@@ -192,11 +191,6 @@ export const DATA_DIR_KIND: Record<DataDirName, "derived" | "irreplaceable"> = {
     sidecars: "derived",
     /** Removed from a media root and held in limbo. There is no other copy (§10). */
     trash: "irreplaceable",
-    /**
-     * What Tesseract read from the OCR tuner's videos, kept so re-tuning reads nothing twice
-     * (§5d "Tuning against expected text"). A cache in the plainest sense.
-     */
-    ocrTune: "derived",
     /** Snapshots taken before migrating. Deleting these deletes the undo (§13). */
     backups: "irreplaceable",
     /**
@@ -426,14 +420,3 @@ export {
 export { encodeLookText, stopTextEncoder } from "./textEncoder.js";
 
 export { readTileMoments } from "./tileMoments.js";
-
-export {
-    cachedReader,
-    loadTuneCache,
-    missingPositions,
-    recordFrames,
-    removeTuneCache,
-    saveTuneCache,
-    type CachedSource,
-    type TuneCache,
-} from "./ocrTuneCache.js";

@@ -1,7 +1,7 @@
 {
     "// server": "The library as this machine reaches it, through the proxy: e.g. https://nas.lan:9443",
     "server": "https://nas.lan:9443",
-    "// key": "Made on Processing > OCR > Desktop helper, shown once",
+    "// key": "Made on Processing > Stages > Desktop helper, shown once",
     "key": "psd_paste-the-key-here",
     "// until": "Stop taking new items at this local time",
     "until": "05:00",

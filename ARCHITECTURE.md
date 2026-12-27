@@ -857,8 +857,8 @@ fixed width, contrast stretched. Larger is not better past a point — Tesseract
 resolution and gains nothing on the large text this is looking for. The engine was built to run
 in **sparse-text mode** (`--psm 11`) rather than its default, which assumes a page of document
 text, at 1280 wide; the production calibration moved it to a uniform block (`--psm 6`) at 1600
-wide with the strong contrast stretch, and those are the defaults now (see "Settings and the
-test bench").
+wide with the strong contrast stretch, and that is how it reads now (see "How OCR reads is
+fixed").
 
 **Thresholds come from the library, not from a guess**, which is what `scripts/ocr-calibrate.mjs`
 is for: it surveys a folder and reports distributions, timings and a grid of how many
@@ -866,10 +866,9 @@ findings survive each threshold pair, printing no recognised text and no filenam
 libraries cannot be shown to whoever is tuning them, and that is the ordinary case rather
 than an awkward one.
 
-Every lever is a `Setting` (§12): the opening window, both intervals, the cap on frames per
-item, the confidence floor, the minimum length, and the confirmation count. They are what an administrator would
-actually reach for when it runs too slowly or too noisily, and the right values depend on
-the library.
+Every lever was a `Setting` until 2026-12-27: the opening window, both intervals, the cap on
+frames per item, the confidence floor, the minimum length, and the confirmation count. They are
+constants now (below).
 
 Reusing the frames the pipeline already extracts was considered and rejected. It would cost
 no ffmpeg at all — the cover and four posters are already on disk — but they sit at
@@ -1076,8 +1075,7 @@ that never ends: of 5,768 strings on the production library, 4,577 had been read
 only. Its badge counted the work nobody meant to finish, and it hid the one count that matters,
 which is the items whose text names somebody (below). Text is corrected in the details drawer
 now, by administrators, through the same endpoints acting on findings by id. A string dismissed
-there stays on screen, struck through, with its undo, until the drawer closes. The test bench's
-"Copy from reviewed strings" reads the same details.
+there stays on screen, struck through, with its undo, until the drawer closes.
 
 `MediaTextString`, the per-string summary the list was built on, stays. The matcher walks it,
 and the Rules list (below) pages in the order of its count index. It is kept by triggers, never
@@ -1103,70 +1101,36 @@ a face is not a watermark. `spriteTileAt` is the arithmetic the VTT is written w
 cannot disagree about which picture belongs to which moment. Without sprites the cover stands
 in, with no box, since it is a different moment.
 
-### Settings and the test bench
+### How OCR reads is fixed
 
-The levers were constants calibrated on one library (`scripts/ocr-calibrate.mjs`). They are now
-a `Setting` row, `ocr`, whose defaults are constants in the source. There are three groups,
-trading three different things:
+Twelve values say which frames are read, how, and what is kept: `OCR_SETTINGS`
+(`packages/core/src/ocrSettings.ts`). They began as constants, became a `Setting` with a form, a
+test bench and a tuner on 2026-10-01, and are constants again since 2026-12-27.
 
-- **Storage floors**: what is kept. These are cheap to change and are the first thing to reach
-  for when the queue is mostly junk.
-- **Sampling**: which frames are read. CPU against the chance of catching text.
-- **Recognition**: how each frame is read. The layout mode, the frame width, and an opt-in
-  strong contrast stretch for faint watermarks. These are the biggest lever on watermark
-  quality.
+**They are the production calibration** of 2026-10-02, chosen on nine of its videos: confidence
+floor 0.5, seen in 2 frames, 4 characters; 6 frames to start, the first 30 s every 3 s, then every
+300 s, at most 40, stopping once a string is seen in 6; layout mode 6, 1600 px wide, contrast
+stretch on. Against the first calibration that was a higher floor, a shorter opening, a sparser
+sweep and a stronger reading of each frame.
 
-**The defaults are the production calibration.** The settings were tuned on the production
-library's test bench (nine videos) and saved there as revision 1 on
-2026-10-02; the source defaults were then set to exactly those values, so a new library starts
-where that one ended. Against the first calibration: confidence floor 0.45 → 0.5, opening burst
-60 s every 2 s → 30 s every 3 s, sweep every 180 s → 300 s, frame cap 60 → 40, layout mode
-11 → 6, frame width 1280 → 1600, contrast stretch off → on. The occurrence floor (2), minimum
-length (4), probe (6 frames) and confirmation count (6) were unchanged. `ocrSettings.test.ts`
-pins the whole set, so changing one is a deliberate recalibration recorded here.
+**Why they stopped being settings.** They were saved once and never changed: one tuning run and one
+round of comparisons in the first two days, then nothing for twelve weeks, over 13,000 items read.
+What the tuning was for -- reading watermarks better -- was then won by a second reader (below),
+not by better settings. The form, the bench (two readings of a video side by side), the
+tuner (a grid search against text an administrator typed in), their two tables and about 3,400
+lines went. If a reader has to be calibrated again, `scripts/ocr-calibrate.mjs` surveys a folder,
+and the bench and tuner are in the history before this date.
 
-The cost of moving defaults: an outcome with no recorded recipe counts as revision 0, read with
-"the defaults" (`OCR_RECIPE_UNRECORDED`). In a library that had never saved its settings, what
-it read before the change and what it reads after are both revision 0, so the earlier reads do
-not show as out of date. Production saved its settings before the change and is unaffected.
-Another library that matters would need its revision advanced before those reads show as
-outdated -- saving a changed value does that; saving the defaults unchanged does not.
+**Changing one is a recalibration.** `ocrSettings.test.ts` pins the whole set. It takes a new
+`OCR_REVISION`, which every outcome records as its recipe (`MediaStage.recipe`, §7b), and the
+reason written here.
 
-The page saves them through its own route rather than the admin settings object, because saving
-does two things the generic save does not: it advances a **revision**, and it reports how much
-of the library that leaves reading under older settings. Saving unchanged values does not
-advance the revision.
-
-**Where they live: Processing › OCR, one form, collapsed.** The review (the queue of names) is
-in Review › Names (once Review › OCR); the settings sit with the other stages, with OCR's on/off switch at the top of
-them. The three groups are collapsed by default, each summarising its values on its header and
-marked where it differs from the defaults; field explanations sit behind an info icon. There used
-to be two copies of the form — one to save, one for the bench — and three buttons that made
-settings live. Now the form's unsaved draft _is_ the bench's candidate: "Compare on bench" reads
-the bench videos with it, a tuning result loads into it, and **Save is the only path** that
-changes what the library is read with. The bench still stores one candidate per video beside the
-current settings (`OcrTrial`); only where the candidate comes from changed.
-
-### What happens when OCR settings change
-
-**A change governs what is read from then on. It never re-reads anything by itself.** Re-reading
-200k items because a floor moved is hours of CPU, so it is always an explicit choice.
-
-- **Finished items keep their text.** Each OCR outcome records the revision that produced it as
-  its recipe (`MediaStage.recipe`, §7b), so the library knows which items were read under older
-  settings. They are not re-queued, because the stage `version` did not change. A version bump is
-  for a better _recipe_, which every item deserves; a settings change is a preference, which only
-  the admin can say is worth paying for.
-- **Queued jobs use the new settings.** A job reads settings when it starts, not when it is
-  queued, allowing for the worker's settings cache of about half a minute.
-- **Running jobs finish with the settings they started with.** Settings are read once per job,
-  so one file is never read under two sets, and the outcome records the older revision.
+- **Nothing already read is re-read for it.** That takes a bump of the stage's `version`, hours of
+  CPU that somebody should decide on.
 - **Identical copies** (§10f) borrow a twin's text only if the twin's recipe is current.
-- **Floors discard rather than hide.** A lower floor shows more text only on items read again.
-- **Catching up is a button.** "Re-run these" queues the outdated items as ordinary background
-  work at OCR's own priority, with no requester. They therefore wait their turn and respect the
-  working window (§7c), unlike a per-item request. It queues in batches that can be stopped
-  between. Reviewed strings survive, as on every run.
+- **The revision starts at 1, not 0**, because production saved these values as revision 1. Counting
+  from 0 would make everything it had read look as though it had been read another way.
+- **Reviewed strings survive** a re-read, as on every run.
 
 ### Photographs
 
@@ -1187,103 +1151,10 @@ words of a line are joined only where together they are a known name.
 
 **Read in sparse mode** (`--psm 11`) whatever the settings say: 21 photographs with a known name
 against 13 in the block mode the videos were calibrated to. Sauvola thresholding (14) and 3000 px
-(18) were no better and not built. Width and contrast are the settings'. The tuner leaves
-photographs out; the bench reads them this way on both sides.
+(18) were no better and not built. Width and contrast are the same as a video's.
 
 Their recipe says so (`settings-1+photo-1`), so that changing how photographs are read leaves
 only them out of date.
-
-### The test bench
-
-A few nominated videos (at most 20, in a `Setting` row) are each read twice: once under the
-current settings and once under a candidate, side by side. Strings only one side read are marked,
-which is usually the whole answer: a candidate that finds the watermark the current settings miss,
-or one that adds three lines of junk for it.
-
-- **Both sides are read fresh.** Comparing a candidate against the stored text would compare it
-  against whatever settings that text was read under, which after a few changes is nobody's.
-- **It reads through `readText`**, the code the `ocr` job reads with, so the comparison measures
-  the settings and nothing else.
-- **Results are scratch.** They go to `OcrTrial`, never to `MediaText`, and each run replaces
-  the last.
-- **One `ocrTrial` job per video runs every pending trial it has**, and keeps going until none are
-  left. The queue holds one pending job per item and kind, so a comparison started again
-  mid-run is picked up by the running job rather than dropped.
-- **It is requested work.** Somebody is waiting at the bench, so it goes ahead of background work
-  and outside the working window. It is `CPU_BOUND` like `ocr`.
-
-"Use the compared candidate" saves the settings the latest comparison actually used, not whatever
-the form has been changed to since. After that, everything in the previous section applies.
-
-**Known limit:** a trial whose job is lost to a worker crash stays "running" until the next
-comparison replaces it. Recovering it would mean a sweep for a table whose every row is
-replaced the next time anyone presses Compare.
-
-### Tuning against expected text
-
-Comparing one hand-made candidate at a time is guesswork across twelve settings. So the
-administrator says what each bench video _should_ read, and the tuner searches for the settings
-that read it with the least junk and the fewest frames.
-
-**It is a search, not a model.** With typed ground truth there is nothing for an AI to infer:
-every candidate can be scored exactly. An LLM was considered, as a labeller, as an advisor
-proposing settings outside the grid, and as a replacement reader. All three were deferred:
-
-- **Labelling** would make its misreadings the target.
-- **The advisor** is speculative where the grid already reaches the target.
-- **A replacement reader** would send frames off the box and cost money per frame across the
-  library.
-
-**What it is scored against.** Each nominated video carries `expected` strings and a `complete`
-flag (the `ocr.testSet` Setting; the old list-of-ids shape is read as entries with nothing
-expected).
-
-- **Matching is by word, folded the way the reconciler compares** (`scoreVideo`,
-  `packages/core/src/ocrTune.ts`), because sparse mode reads a banner as three findings. An
-  exact word earns 1, a near one 0.7.
-- **Junk counts only on a video marked complete**, so partial labelling never punishes settings
-  for finding real text.
-- **The score** is recall, minus half the junk rate, minus a chosen weight times the frames read
-  beyond the current settings'.
-
-**Why it is affordable: reading is cached and everything else is replayed.** Only recognition
-(layout mode, frame width, contrast) changes what Tesseract sees. Sampling and floors choose
-among frames already read.
-
-- The tuner reads each video's frames once per recognition config into
-  `dataDir/ocr-tune/<mediaId>/<config>.json`, a derived cache keyed to the file's size and mtime.
-- Every candidate is then **replayed** through `runReadPlan` (`packages/core/src/ocrRead.ts`).
-  That is the same three-pass driver the `ocr` job reads with, given a reader that answers from
-  the cache. A simulated read is therefore what the real job would have done with those frames,
-  by construction rather than by a second implementation.
-
-**Three stages, each narrowing the next:**
-
-- **Recognition.** "Quick" walks one axis at a time and keeps the best of each (about seven
-  configs). "Thorough" tries all eighteen.
-- **Sampling.** A 972-combination grid for the best one or two configs. Their frames for the
-  whole grid are read in one batch first.
-- **Floors.** A 144-combination grid for the best five so far, replay only.
-
-A run evaluates hundreds to thousands of candidates. The cache survives across runs, so tuning
-again after adding expected text reads nothing.
-
-**Three answers, not one:**
-
-- the most expected text read;
-- the best score at the chosen cost weight;
-- the same quality as now for fewer frames, if one exists.
-
-Each can be compared on the bench, which reads both sides for real, or used directly. "Use"
-saves through the settings route, so everything in "What happens when OCR settings change"
-applies.
-
-**Before it starts, the page says what it will read**, from the same plans and cache the worker
-uses, at the frame rate the last run measured.
-
-- The run is one requested `CPU_BOUND` job, with progress on its row.
-- It is stopped like a transcode: its job is marked cancelled and its next heartbeat aborts it.
-- A failure is not retried. Whatever was read stays cached, so starting again resumes.
 
 ### Tagging performers and sources from what was read
 
@@ -1630,7 +1501,7 @@ like any other. The helper asks for work, and the outcome is recorded when it po
   already has, or that a person has reviewed, is not stored twice (`keepReviewed`). A copy
   borrows only Tesseract's unreviewed rows; the helper reads each copy itself. The outcome's
   recipe is `<engine>/<OCR recipe>`, so a change of engine or settings shows as stale (§7b).
-- **The key.** One key is made on the OCR tab and shown once; the server stores only its hash.
+- **The key.** One key is made on Processing › Stages and shown once; the server stores only its hash.
   It is a `psd_` bearer token on two routes, and in production they also answer only from a
   private address (§12). It opens no other route, and the helper holds no user session.
 
@@ -3494,7 +3365,7 @@ lightbox, matched to performers' references — answered a different question:
   The extra fifty cover items in libraries the asker cannot see, which are left out when shown.
   The frame read is a temporary file outside the data directory; a copy at most 1,600 px wide and
   the faces' vectors stay in `uploads/frames` until the search goes, for a face to be added from. One `faceSearch` job an
-  item runs every search of it waiting, as the OCR bench's trials do; a worker stopped mid-search
+  item runs every search of it waiting; a worker stopped mid-search
   gives it back to the next.
 - **Naming them** (decided with the owner 2026-10-24). The results are the review's person cards
   (`PersonCardView`): a press says them, again not them, again nothing; "Look" says the same.
@@ -4940,11 +4811,11 @@ never queued in the first place — writing 200k rows to say nothing needs doing
 than useless.
 
 **`recipe` records which configuration produced an outcome**, for a stage whose output depends
-on admin settings. A handler returns `{ state, recipe }` instead of a bare state. A failure keeps
-the previous recipe, since it produced nothing. Only OCR uses it today, recording its settings
-revision (§5d "What happens when OCR settings change"). It is deliberately _not_ the version: a
-version bump re-runs everything because the recipe got better, while a settings change only
-records that something differs, and leaves to an admin whether that is worth re-reading for.
+on more than its version. A handler returns `{ state, recipe }` instead of a bare state. A failure keeps
+the previous recipe, since it produced nothing. Only OCR uses it today, recording its calibration
+(§5d "How OCR reads is fixed") and, from the desktop helper, its engine. It is deliberately _not_
+the version: a version bump re-runs everything because the recipe got better, while a recipe only
+records that something differs.
 
 ### Two places decide, and a test proves they agree
 
@@ -5345,16 +5216,15 @@ honest reading of "between 2 and 3, local time".
 ### Pausing
 
 The window slows background work; the pause stops it. It is a kill switch in the Processing
-page's header, on every tab — including OCR's, which is where the case that asked for it happens
-— for holding the library still while something is decided. The case that
-asked for it: tuning OCR on the bench before a whole library is read with the result.
+page's header, on every tab, for holding the library still while something is decided. The case
+that asked for it was tuning OCR before a whole library was read with the result; the tuning has
+gone (§5d "How OCR reads is fixed") and the pause has stayed.
 
 **What stops, and what does not.** While paused, every background kind becomes _requested
 only_ (`pausedKinds`, `apps/worker/src/throttle.ts`), the same mechanism the window's exemption
 uses.
 
-- **Still runs:** work somebody asks for. That is the OCR test bench, tuning, a stage run from
-  an item's page, and "Read again". This is how the bench works while everything else waits.
+- **Still runs:** work somebody asks for: a stage run from an item's page, and "Read again".
 - **Still runs:** the bin's moves (trash, restore, purge). They are deletions already made, and
   holding one would leave an item hidden but not gone.
 - **Waits:** everything else, including scans and "Scan now", which is not requested work. The
@@ -8648,7 +8518,7 @@ the worker validates against.
 a cockpit: four processing cards scattered between People and Invitations, duplicate thresholds
 two pages from the duplicates, trash retention away from the trash, OCR switched on in one place
 and configured in another. Each setting now sits beside what it configures, by one rule: a
-**stage's** settings are on Processing (Stages, OCR, Transcoding tabs, quiet hours with the
+**stage's** settings are on Processing (Stages and Transcoding tabs, quiet hours with the
 stages); a **queue's** settings are in that queue's **Rules** drawer (Duplicates, Trash); the
 scan schedule is on Libraries. Review tabs hold decisions, never configuration. Every section
 still reads and writes the one `admin.settings()` contract, so nothing can disagree.
@@ -16131,8 +16001,6 @@ items.** Plain totals are exempt; the Processing page's counts are the household
   about faces on its items.
 - **Tag batches carry `domain`**, their tags' room, set when written; the undo list and undo are
   the room's. A batch with no row left to say (withdrawn before the column existed) is in none.
-- **The OCR test bench stays one list**, since the settings it tunes are one setting, but each
-  room shows and edits only its own videos on it.
 - **The household default home layout** is one for every room, so a shelf of it that cannot be
   shown in this room is left out rather than listed as unavailable under its title.
 

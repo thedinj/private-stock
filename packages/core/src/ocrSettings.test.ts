@@ -8,17 +8,16 @@ import {
     ocrFramePlan,
     type ReconciledText,
 } from "./ocr.js";
-import { ocrRecipe, ocrSettingsRecordSchema, ocrSettingsSchema } from "./ocrSettings.js";
+import { OCR_SETTINGS, ocrRecipe, ocrSettingsSchema } from "./ocrSettings.js";
 
 /**
- * OCR's settings (§5d "Settings and the test bench"). The promise that matters most is the
- * first one: a library where nobody has opened the settings reads exactly as it did before
- * they existed.
+ * How OCR reads (§5d "How OCR reads is fixed"). Pinned whole, so changing any of it is a
+ * deliberate recalibration with a new revision, not a stray edit.
  */
 describe("OCR settings", () => {
-    const defaults = ocrSettingsSchema.parse({});
+    const defaults = OCR_SETTINGS;
 
-    it("defaults to the constants the feature was calibrated with", () => {
+    it("reads with the production calibration", () => {
         expect(defaults.confidenceMin).toBe(OCR_CONFIDENCE_MIN);
         expect(defaults.occurrencesMin).toBe(OCR_OCCURRENCES_MIN);
         expect(defaults.maxFrames).toBe(OCR_MAX_FRAMES);
@@ -26,8 +25,8 @@ describe("OCR settings", () => {
         expect(defaults.frameWidth).toBe(1600);
         expect(defaults.contrast).toBe(true);
 
-        // The production calibration of 2026-10-02, as its settings page saved it (revision 1).
-        // A change to any default is a recalibration, and belongs in §5d with its reason.
+        // The production calibration of 2026-10-02, revision 1. A change here is a
+        // recalibration: it needs a new revision, and its reason in §5d.
         expect(defaults).toEqual({
             confidenceMin: 0.5,
             occurrencesMin: 2,
@@ -43,7 +42,7 @@ describe("OCR settings", () => {
             contrast: true,
         });
 
-        // The plan from the settings' defaults is the plan from no settings at all.
+        // The plan from these settings is the plan from none at all.
         for (const duration of [null, 5_000, 90_000, 2 * 60 * 60 * 1000]) {
             expect(ocrFramePlan(duration, defaults)).toEqual(ocrFramePlan(duration));
         }
@@ -68,16 +67,14 @@ describe("OCR settings", () => {
         expect(isWorthStoring(finding, { confidenceMin: 0.1, occurrencesMin: 4 })).toBe(false);
     });
 
-    it("refuses a layout mode nobody offered, and clamps nothing silently", () => {
-        expect(ocrSettingsSchema.safeParse({ psm: 3 }).success).toBe(false);
-        expect(ocrSettingsSchema.safeParse({ confidenceMin: 1.5 }).success).toBe(false);
+    it("is what the desktop helper accepts with its work", () => {
+        expect(ocrSettingsSchema.parse(OCR_SETTINGS)).toEqual(OCR_SETTINGS);
     });
 
-    it("records which revision produced an outcome", () => {
-        const stored = ocrSettingsRecordSchema.parse({ revision: 4 });
-
-        expect(ocrRecipe(stored)).toBe("settings-4");
-        expect(ocrRecipe(stored, "image")).toBe("settings-4+photo-1");
-        expect(ocrRecipe(ocrSettingsRecordSchema.parse({}))).toBe("settings-0");
+    it("records the revision production saved these values as", () => {
+        // Anything else makes every item already read look like it was read another way, and a
+        // byte-identical copy of one is then read again rather than borrowed from (§10f).
+        expect(ocrRecipe("video")).toBe("settings-1");
+        expect(ocrRecipe("image")).toBe("settings-1+photo-1");
     });
 });

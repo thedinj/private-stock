@@ -579,21 +579,8 @@ export const queryKeys = {
         newNames: () => ["ocr", "newNames"],
         /** One list of New names: Waiting, Later, Not a name or Added. */
         newNamesOf: (list: NameProposalList) => ["ocr", "newNames", list],
-        /** How OCR reads, and how much of the library predates the current settings. */
-        settings: () => ["ocr", "settings"],
         /** Whether the desktop helper has a key, and what it last did (§5d). */
         desktop: () => ["ocr", "desktop"],
-        /** The test bench: the nominated videos and their latest comparison. */
-        bench: () => ["ocr", "bench"],
-        /** The latest tuning run, polled while it goes. */
-        tune: () => ["ocr", "tune"],
-        /**
-         * What a run would read. Keyed to the latest run's state, so a run finishing — which
-         * fills the cache — is a different key, and the estimate is asked for again.
-         */
-        tuneEstimate: (runState: string) => ["ocr", "tuneEstimate", runState],
-        /** Every estimate, whatever run it was keyed to: what changing expected text reaches. */
-        tuneEstimates: () => ["ocr", "tuneEstimate"],
     },
 
     dupes: {

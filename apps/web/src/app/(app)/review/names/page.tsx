@@ -1,8 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import Link from "next/link";
-import { Button, Stack, Tabs } from "@mantine/core";
+import { Stack, Tabs } from "@mantine/core";
 
 import { nameProposalLists, reviewMedia } from "@private-stock/core";
 
@@ -36,7 +35,7 @@ import { defineView, enumField, textField, useUrlSearch, useUrlView } from "@/li
  *
  * In a room that does not read screens (§21) only By name and Tagged for you are here: file names
  * are everywhere. Correcting or dismissing read text is done from an item's details, where it is
- * read; how OCR reads is on Processing › OCR, linked from the header.
+ * read.
  *
  * Everything is in the address except the scroll position, so opening an item and coming back
  * returns to the same list.
@@ -75,18 +74,6 @@ const NamesReview: React.FC = () => {
                           : `${waiting.toLocaleString()} ${waiting === 1 ? "item" : "items"} to tag`
                 }
                 title="Names"
-                actions={
-                    readsScreens && (
-                        <Button
-                            component={Link}
-                            prefetch={false}
-                            href="/admin/processing?tab=ocr"
-                            variant="default"
-                        >
-                            OCR settings
-                        </Button>
-                    )
-                }
             />
 
             <Tabs

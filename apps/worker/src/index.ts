@@ -46,8 +46,6 @@ import { runOcr } from "./jobs/ocr.js";
 import { runMentionMatch } from "./jobs/mentionMatch.js";
 import { runNameAutoTag, runScreenNames } from "./jobs/nameAutoTag.js";
 import { runOcrMatch } from "./jobs/ocrMatch.js";
-import { runOcrTrial } from "./jobs/ocrTrial.js";
-import { runOcrTune } from "./jobs/ocrTune.js";
 import { runSprite } from "./jobs/sprite.js";
 import { loadTranscodeSettings, runTranscodeJob, transcodingEnabled } from "./jobs/transcode.js";
 import { runVariantPurge } from "./jobs/variantPurge.js";
@@ -253,8 +251,6 @@ const handlers: Record<string, JobHandler> = {
     preview: runPreview,
     sprite: runSprite,
     ocr: runOcr,
-    ocrTrial: runOcrTrial,
-    ocrTune: runOcrTune,
     ocrMatch: runOcrMatch,
     mentionMatch: runMentionMatch,
     nameAutoTag: runNameAutoTag,

@@ -14,17 +14,6 @@ import { useAdminSettings } from "@/lib/api/adminSettings";
 
 import { StageSwitch } from "./StageSwitch";
 
-/**
- * Stages that have a tab of their own on the Processing page.
- *
- * Their switch lives there, at the top of the rest of their configuration, so the list here
- * says whether they are on and points across rather than offering a second switch.
- */
-const CONFIGURED_ELSEWHERE: Record<string, { href: string; label: string }> = {
-    ocr: { href: "/admin/processing?tab=ocr", label: "OCR settings" },
-    ocrDesktop: { href: "/admin/processing?tab=ocr", label: "Desktop helper" },
-};
-
 /** What runs across the whole library (§7b): one row per stage in the registry. */
 /** The rooms that skip a stage, named for a sentence: "Parlour or Game Room". Null when none. */
 const skippedIn = (stage: string): string | null => {
@@ -51,8 +40,6 @@ export const StagesCard: React.FC = () => {
 
                 <Stack gap="xs">
                     {data?.stages.map((stage) => {
-                        const elsewhere = CONFIGURED_ELSEWHERE[stage.name];
-
                         return (
                             <Group key={stage.name} justify="space-between" wrap="nowrap">
                                 <Stack gap={0} style={{ minWidth: 0 }}>
@@ -96,19 +83,8 @@ export const StagesCard: React.FC = () => {
                                     )}
                                 </Stack>
 
-                                {elsewhere ? (
-                                    <Group gap="xs" wrap="nowrap">
-                                        <Text size="xs" c="dimmed">
-                                            {stage.enabled ? "On" : "Off"}
-                                        </Text>
-                                        <Anchor component={Link} href={elsewhere.href} size="xs">
-                                            {elsewhere.label} →
-                                        </Anchor>
-                                    </Group>
-                                ) : (
-                                    // A per-item stage has no sweep to switch, so no switch.
-                                    stage.mode !== "perItem" && <StageSwitch stage={stage} />
-                                )}
+                                {/* A per-item stage has no sweep to switch, so no switch. */}
+                                {stage.mode !== "perItem" && <StageSwitch stage={stage} />}
                             </Group>
                         );
                     })}

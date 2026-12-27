@@ -26,8 +26,7 @@ const timeOfDay = (iso: string): string =>
     new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 /** What keeps running while paused. "Paused" that silently still runs things is worse than none. */
-const STILL_RUNS =
-    "The OCR test bench, tuning, anything run on a single item, and deletions keep working.";
+const STILL_RUNS = "Anything run on a single item, and deletions keep working.";
 
 /** Least work to most. Short labels so four fit on a phone; the note says until when. */
 const MODES: { value: ProcessingMode; label: string }[] = [

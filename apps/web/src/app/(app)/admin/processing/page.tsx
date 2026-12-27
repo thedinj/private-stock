@@ -11,7 +11,7 @@ import { StagesCard } from "@/components/admin/StagesCard";
 import { TranscodeQueueCard } from "@/components/admin/TranscodeQueueCard";
 import { TranscodingCard } from "@/components/admin/TranscodingCard";
 import { useProcessingPauseControl } from "@/components/admin/useProcessingPauseControl";
-import { OcrConfigPanel } from "@/components/ocr/OcrConfigPanel";
+import { DesktopHelperCard } from "@/components/ocr/DesktopHelperCard";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { useProcessingPause } from "@/lib/api/processing";
 import { defineView, enumField, useUrlView } from "@/lib/urlView";
@@ -22,13 +22,14 @@ import { defineView, enumField, useUrlView } from "@/lib/urlView";
  * Everything about the pipeline on one page. It used to be four cards scattered down the admin
  * page -- a pause switch, a progress card, the stage switches and the quiet hours -- with three
  * near-identical names and the people and invitations between them; OCR's switch was on one
- * page and the rest of its settings on another, and transcoding had a card of its own.
+ * page and the rest of its settings on another, and transcoding had a card of its own. (OCR's tab
+ * went on 2026-12-27, when how it reads stopped being a setting.)
  *
  * The header is the page's state and its one kill switch, on every tab. The tabs are how it is
- * going, what runs, and the two stages with enough settings to need a tab of their own.
+ * going, what runs, and transcoding, which has enough settings to need a tab of its own.
  */
 const processingView = defineView("/admin/processing", {
-    tab: enumField("tab", ["activity", "stages", "ocr", "transcoding"], "activity"),
+    tab: enumField("tab", ["activity", "stages", "transcoding"], "activity"),
 });
 
 const ProcessingTabs: React.FC = () => {
@@ -67,7 +68,6 @@ const ProcessingTabs: React.FC = () => {
                 <Tabs.List mb="lg">
                     <Tabs.Tab value="activity">Activity</Tabs.Tab>
                     <Tabs.Tab value="stages">Stages</Tabs.Tab>
-                    <Tabs.Tab value="ocr">OCR</Tabs.Tab>
                     <Tabs.Tab value="transcoding">Transcoding</Tabs.Tab>
                 </Tabs.List>
 
@@ -82,11 +82,8 @@ const ProcessingTabs: React.FC = () => {
                     <Stack gap="lg" maw={860}>
                         <StagesCard />
                         <QuietHoursCard />
+                        <DesktopHelperCard />
                     </Stack>
-                </Tabs.Panel>
-
-                <Tabs.Panel value="ocr">
-                    <OcrConfigPanel />
                 </Tabs.Panel>
 
                 <Tabs.Panel value="transcoding">

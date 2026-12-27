@@ -479,14 +479,14 @@ describe("quotaCores", () => {
 
 /**
  * The kill switch (§7c "Pausing"). Paused means background work waits while what somebody
- * asks for still runs — the whole point is tuning OCR on the bench while the library holds.
+ * asks for still runs.
  */
 describe("pausing", () => {
     const idle = () => 0;
 
     it("leaves only requested work, and the bin's moves, claimable", () => {
         const { free, requested } = claimableKinds(
-            ["scan", "cover", "ocr", "ocrTrial", "trash"],
+            ["scan", "cover", "ocr", "trash"],
             idle,
             false,
             4,
@@ -494,7 +494,7 @@ describe("pausing", () => {
         );
 
         expect(free).toEqual(["trash"]);
-        expect(requested.sort()).toEqual(["cover", "ocr", "ocrTrial", "scan"]);
+        expect(requested.sort()).toEqual(["cover", "ocr", "scan"]);
     });
 
     it("changes nothing when not paused", () => {

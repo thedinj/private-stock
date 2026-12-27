@@ -6,7 +6,6 @@ import {
     type StageDefinition,
     type StageRow,
     type StageState,
-    type MediaKind,
 } from "@private-stock/core";
 
 import { db } from "../db.js";
@@ -548,106 +547,6 @@ export const requestStage = (
             mediaId
         );
     })();
-};
-
-/** The recipe an outcome should have, by kind: photographs may be read another way (§5d). */
-export type OutdatedRecipe = Record<MediaKind, string>;
-
-/**
- * Outcomes produced under a configuration that has since changed (§5d "What happens when OCR
- * settings change"), counted for the settings page.
- *
- * Only settled outcomes: a failure produced nothing to be out of date. An outcome from before
- * recipes were recorded counts as `unrecordedAs` — for OCR, the revision the defaults are —
- * rather than as older by definition. Only items still in the library, because re-reading what
- * has been trashed would be work for nothing.
- *
- * `reviewed` is how many of those carry text somebody has reviewed, which a re-read keeps.
- */
-export const countOutdated = (
-    stage: string,
-    recipe: OutdatedRecipe,
-    unrecordedAs: string
-): { items: number; reviewed: number } =>
-    db
-        .prepare(
-            `SELECT COUNT(*) AS "items",
-                    COALESCE(SUM(EXISTS (
-                        SELECT 1 FROM "MediaText" t
-                         WHERE t."mediaId" = s."mediaId" AND t."reviewState" IS NOT NULL
-                    )), 0) AS "reviewed"
-               FROM "MediaStage" s
-               JOIN "Media" m ON m."id" = s."mediaId" AND m."listable" = 1
-              WHERE s."stage" = ? AND s."state" IN ('done', 'empty')
-                AND COALESCE(s."recipe", ?) != CASE m."kind" WHEN 'image' THEN ? ELSE ? END`
-        )
-        .get(stage, unrecordedAs, recipe.image, recipe.video) as {
-        items: number;
-        reviewed: number;
-    };
-
-/**
- * Queue a batch of out-of-date outcomes to be produced again, continuing after `after`.
- *
- * **Background work, not a request.** At the stage's own priority and with no requester, so
- * the jobs wait their turn behind everything else and respect the working window (§7c). A
- * library-wide re-read is exactly the work the window exists for, and marking it requested
- * would put hours of CPU ahead of covers somebody is waiting on.
- *
- * Keyed on `mediaId`, so a caller loops batch by batch and can stop between them. Items that
- * already have a job queued or running are skipped by the queue's own uniqueness.
- */
-export const queueOutdated = (
-    stage: StageDefinition,
-    recipe: OutdatedRecipe,
-    unrecordedAs: string,
-    after: string | null,
-    limit: number
-): { queued: number; next: string | null } => {
-    const rows = db
-        .prepare(
-            `SELECT s."mediaId" AS "mediaId", fl."fileId" AS "fileId"
-               FROM "MediaStage" s
-               JOIN "Media" m ON m."id" = s."mediaId" AND m."listable" = 1
-               JOIN "MediaFileLink" fl ON fl."mediaId" = s."mediaId" AND fl."role" = 'original'
-              WHERE s."stage" = ? AND s."state" IN ('done', 'empty')
-                AND COALESCE(s."recipe", ?) != CASE m."kind" WHEN 'image' THEN ? ELSE ? END
-                AND s."mediaId" > ?
-              ORDER BY s."mediaId"
-              LIMIT ?`
-        )
-        .all(stage.name, unrecordedAs, recipe.image, recipe.video, after ?? "", limit + 1) as {
-        mediaId: string;
-        fileId: string;
-    }[];
-
-    const batch = rows.slice(0, limit);
-    const insert = db.prepare(
-        `INSERT INTO "Job"
-             ("id", "kind", "mediaId", "fileId", "priority", "mediaAddedAt", "updatedAt")
-         VALUES (?, ?, ?, ?, ?, (SELECT "addedAt" FROM "Media" WHERE "id" = ?), CURRENT_TIMESTAMP)
-         ON CONFLICT DO NOTHING`
-    );
-
-    let queued = 0;
-
-    db.transaction(() => {
-        for (const row of batch) {
-            queued += insert.run(
-                randomUUID(),
-                stage.name,
-                row.mediaId,
-                row.fileId,
-                stage.priority,
-                row.mediaId
-            ).changes;
-        }
-    })();
-
-    return {
-        queued,
-        next: rows.length > limit ? (batch[batch.length - 1]?.mediaId ?? null) : null,
-    };
 };
 
 export interface SettledFailureRow {

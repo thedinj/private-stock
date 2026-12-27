@@ -34,10 +34,6 @@ export const SETTING_KEYS = {
     homeLayout: "home.defaultLayout",
     /** The kill switch: background processing paused, and since when (§7c "Pausing"). */
     pause: "processing.pause",
-    /** How OCR reads, and the revision each outcome records (§5d). Saved from its own page. */
-    ocr: "ocr",
-    /** The videos the OCR test bench compares settings on (§5d). */
-    ocrTestSet: "ocr.testSet",
     /** Faces tagging by themselves (§5f "Tagging by itself"). Saved from Review › Faces. */
     faceAutoTag: "faces.autoTag",
     /** Names tagging by themselves (§5d "Tagging from a name, by itself"). Saved from Insights. */
@@ -55,7 +51,7 @@ export const SETTING_KEYS = {
     webSearches: "webSearches",
     /**
      * The desktop helper's key, as a SHA-256 hex digest (§5d "A second reading on the desktop").
-     * Made on the OCR tab, shown once; the key itself is never stored.
+     * Made on Processing › Stages, shown once; the key itself is never stored.
      */
     desktopKeyHash: "desktop.keyHash",
     /**
@@ -195,9 +191,8 @@ export const transcodeEnabled = (policy: StagePolicy): boolean =>
 /**
  * Background processing paused (§7c "Pausing").
  *
- * For holding the library still while something is being decided — OCR settings tuned on the
- * bench, before a whole library is read with them. Work somebody asks for still runs; that is
- * how the bench gets to read while everything else waits.
+ * For holding the library still while something is being decided. Work somebody asks for still
+ * runs.
  */
 export const processingPauseSchema = z.object({
     paused: z.boolean().default(false),

@@ -121,7 +121,7 @@ export const OCR_MIN_LENGTH = 4;
  * dismissible, and weighted below curated metadata in search, while text that was never
  * stored is invisible and there is nothing to notice.
  *
- * 0.5 since the production calibration of 2026-10-02 (§5d "Settings and the test bench"), up
+ * 0.5 since the production calibration of 2026-10-02 (§5d "How OCR reads is fixed"), up
  * from 0.45 -- still under that weakest confirmed 0.54.
  */
 export const OCR_CONFIDENCE_MIN = 0.5;

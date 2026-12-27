@@ -3,10 +3,7 @@
 import { useState } from "react";
 import { Alert, Button, Card, Code, CopyButton, Group, Stack, Text, Title } from "@mantine/core";
 
-import { useAdminSettings } from "@/lib/api/adminSettings";
 import { useDesktopStatus, useMakeDesktopKey } from "@/lib/api/ocr";
-
-import { StageSwitch } from "../admin/StageSwitch";
 
 const errorText = (error: unknown): string =>
     error instanceof Error ? error.message : "That did not work.";
@@ -19,28 +16,23 @@ const when = (at: string): string =>
     });
 
 /**
- * The desktop helper (§5d "A second reading on the desktop"): its switch, one line saying what it
- * last did, and its key.
+ * The desktop helper (§5d "A second reading on the desktop"): one line saying what it last did, and
+ * its key. Its switch is with the other stages' (`ocrDesktop`).
  *
  * Says only what an administrator acts on. The helper's schedule and models are its own config,
  * on its own machine; this page cannot see them and does not pretend to.
  */
 export const DesktopHelperCard: React.FC = () => {
-    const admin = useAdminSettings();
     const status = useDesktopStatus();
     const makeKey = useMakeDesktopKey();
     const [key, setKey] = useState<string | null>(null);
-    const stage = admin.data?.stages.find((candidate) => candidate.name === "ocrDesktop");
     const data = status.data;
     const day = data?.lastDay;
 
     return (
         <Card p="md">
             <Stack gap="sm">
-                <Group justify="space-between" wrap="wrap" gap="sm">
-                    <Title order={4}>Desktop helper</Title>
-                    {stage && <StageSwitch stage={stage} label="Read again on the desktop" />}
-                </Group>
+                <Title order={4}>Desktop helper</Title>
 
                 <Text size="sm" c="dimmed">
                     A GPU reader on another computer reads each item a second time, overnight, and

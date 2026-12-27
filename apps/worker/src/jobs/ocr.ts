@@ -1,9 +1,7 @@
 import {
     OCR_RECIPE_UNRECORDED,
-    SETTING_KEYS,
+    OCR_SETTINGS,
     ocrRecipe,
-    ocrSettingsRecordSchema,
-    type OcrSettingsRecord,
     type StageOutcome,
 } from "@private-stock/core";
 import {
@@ -13,7 +11,6 @@ import {
     mediaTextRepo,
     ocrTagMatchRepo,
     searchRepo,
-    settingRepo,
 } from "@private-stock/db";
 
 import { readText } from "../media/readText.js";
@@ -35,9 +32,6 @@ import type { JobRow } from "../queue.js";
  * A run replaces only the findings nobody has reviewed (§5d "Reviewing what was read"):
  * confirmed, corrected and dismissed text survives it, and the run does not read back a string
  * somebody already decided about.
- *
- * The reading itself is `readText`, shared with the test bench so a comparison there measures
- * the settings and nothing else.
  */
 
 const stringsOf = (mediaId: string): string[] =>
@@ -52,20 +46,6 @@ const rematch = (mediaId: string, before: string[]): void => {
     ocrTagMatchRepo.rematchStrings([...before, ...stringsOf(mediaId)]);
     // A name read here may tag by itself (§5d "A full name on screen"); one waiting job at most.
     jobRepo.enqueueKind("screenNames", 210);
-};
-
-/**
- * The settings, read once at the start of each job (§5d "What happens when OCR settings
- * change").
- *
- * Once, so a save part-way through cannot leave one file read under two sets of settings; at
- * the start rather than when queued, so a job waiting in the queue uses whatever is current
- * when it runs. A malformed stored value falls back to the defaults rather than stopping OCR.
- */
-export const loadOcrSettings = (): OcrSettingsRecord => {
-    const parsed = ocrSettingsRecordSchema.safeParse(settingRepo.get(SETTING_KEYS.ocr, {}));
-
-    return parsed.success ? parsed.data : ocrSettingsRecordSchema.parse({});
 };
 
 export const runOcr = async (job: JobRow, signal: AbortSignal): Promise<StageOutcome | void> => {
@@ -94,15 +74,14 @@ export const runOcr = async (job: JobRow, signal: AbortSignal): Promise<StageOut
         return "skipped";
     }
 
-    const settings = loadOcrSettings();
-    const recipe = ocrRecipe(settings, media.kind);
+    const recipe = ocrRecipe(media.kind);
     const hasTimeline = media.kind === "video";
 
     /**
      * An identical copy has been read already (§10f), and this is the most expensive stage
      * there is. Its findings, including finding nothing, are this item's too — but only if it
-     * was read under the current settings. Borrowing from a copy read under older ones would
-     * hide a settings change behind an old answer.
+     * was read under the current calibration. Borrowing from a copy read under an older one
+     * would hide a recalibration behind an old answer.
      */
     const twin = settledTwin(job.fileId, "ocr", {
         current: recipe,
@@ -129,7 +108,7 @@ export const runOcr = async (job: JobRow, signal: AbortSignal): Promise<StageOut
         source.absolutePath,
         hasTimeline,
         media.durationMs,
-        settings,
+        OCR_SETTINGS,
         knownText,
         signal
     );
@@ -139,8 +118,8 @@ export const runOcr = async (job: JobRow, signal: AbortSignal): Promise<StageOut
      *
      * Most files carry no burned-in text, and that is an answer rather than a problem. The
      * distinction is what stops the stage being retried forever on the majority of a library
-     * (§7b). The machine findings are still replaced: an item that had text under the old
-     * settings and has none under these should say so.
+     * (§7b). The machine findings are still replaced: an item that had text the last
+     * time and has none now should say so.
      */
     const before = stringsOf(mediaId);
 

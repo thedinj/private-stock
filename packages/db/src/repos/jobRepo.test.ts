@@ -529,7 +529,7 @@ describe("releaseBackgroundClaims", () => {
             `INSERT INTO "User" ("id", "email", "displayName", "password", "scopes", "updatedAt")
              VALUES ('u1', 'a@example.com', 'Admin', 'x', 'admin', CURRENT_TIMESTAMP)`
         ).run();
-        const asked = givenJob("claimed", "ocrTrial");
+        const asked = givenJob("claimed", "ocr");
         db.prepare(`UPDATE "Job" SET "requestedByUserId" = 'u1' WHERE "id" = ?`).run(asked);
         const move = givenJob("claimed", "trash", null);
 

@@ -1728,32 +1728,6 @@ export function initializeDatabase(db: Database): void {
                AND "faceId" IN (SELECT "id" FROM "Face" WHERE "mediaId" = NEW."mediaId");
         END;
 
-        -- The OCR test bench (§5d "Settings and the test bench"): one video read under the current
-        -- settings and under a candidate, side by side.
-        --
-        -- Scratch, and never mixed with "MediaText": a trial reads what the candidate *would*
-        -- store, so the comparison can be made without changing anything anybody searches. One
-        -- row per video and side, replaced by the next run, so the table holds the latest
-        -- comparison and nothing else. The findings are JSON because they are only ever read
-        -- back whole, to be shown, and never queried into.
-        CREATE TABLE IF NOT EXISTS "OcrTrial" (
-            "id" TEXT NOT NULL PRIMARY KEY,
-            "mediaId" TEXT NOT NULL,
-            "side" TEXT NOT NULL CHECK("side" IN ('current', 'candidate')),
-            "settingsJson" TEXT NOT NULL CHECK(length("settingsJson") <= 4000),
-            "state" TEXT NOT NULL DEFAULT 'pending' CHECK("state" IN ('pending', 'running', 'done', 'failed')),
-            "findingsJson" TEXT CHECK("findingsJson" IS NULL OR length("findingsJson") <= 200000),
-            "framesRead" INTEGER,
-            "elapsedMs" INTEGER,
-            "error" TEXT CHECK("error" IS NULL OR length("error") <= 500),
-            "createdByUserId" TEXT,
-            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            "finishedAt" DATETIME,
-            FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE,
-            FOREIGN KEY ("createdByUserId") REFERENCES "User" ("id") ON DELETE SET NULL,
-            UNIQUE ("mediaId", "side")
-        );
-
         -- "Who is this?" (§5f): the faces on the frame somebody had on screen, and for each the
         -- stored faces most like it across the library. Scratch, like a trial: read back whole,
         -- to be shown, so JSON; kept a day, long enough to come back to from an item it found.
@@ -1777,27 +1751,6 @@ export function initializeDatabase(db: Database): void {
 
         CREATE INDEX IF NOT EXISTS "idx_FaceSearch_media" ON "FaceSearch" ("mediaId", "state");
         CREATE INDEX IF NOT EXISTS "idx_FaceSearch_requestedAt" ON "FaceSearch" ("requestedAt");
-
-        -- An OCR tuning run (§5d "Tuning against expected text"): a search for the settings that
-        -- best read what an administrator says the bench's videos contain. The result is JSON
-        -- because it is only ever read whole, to be shown; the readings it was scored from live
-        -- in the on-disk cache, not here. History is capped, so this stays a handful of rows.
-        CREATE TABLE IF NOT EXISTS "OcrTuneRun" (
-            "id" TEXT NOT NULL PRIMARY KEY,
-            "state" TEXT NOT NULL DEFAULT 'pending' CHECK("state" IN ('pending', 'running', 'done', 'failed', 'cancelled')),
-            "mode" TEXT NOT NULL CHECK("mode" IN ('quick', 'thorough')),
-            "costWeight" TEXT NOT NULL CHECK("costWeight" IN ('low', 'medium', 'high')),
-            "stage" TEXT CHECK("stage" IS NULL OR length("stage") <= 200),
-            "progress" REAL NOT NULL DEFAULT 0 CHECK("progress" BETWEEN 0 AND 1),
-            "resultJson" TEXT CHECK("resultJson" IS NULL OR length("resultJson") <= 2000000),
-            "error" TEXT CHECK("error" IS NULL OR length("error") <= 500),
-            "createdByUserId" TEXT,
-            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            "finishedAt" DATETIME,
-            FOREIGN KEY ("createdByUserId") REFERENCES "User" ("id") ON DELETE SET NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS "idx_OcrTuneRun_createdAt" ON "OcrTuneRun" ("createdAt");
 
         -- ─────────────────────────────────────────────────────────────────────────────
         -- Search (§5c) — FTS5, one denormalised document per media.

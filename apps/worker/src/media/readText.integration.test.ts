@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
     buildTagMatcher,
     foldForComparison,
-    ocrSettingsSchema,
+    OCR_SETTINGS,
     type KnownText,
 } from "@private-stock/core";
 
@@ -17,12 +17,11 @@ import { resolveFfmpeg } from "./binaries.js";
 import { readText } from "./readText.js";
 
 /**
- * Reading a file under given settings, with the real ffmpeg and Tesseract (§5d "Settings and
- * the test bench").
+ * Reading a file under given settings, with the real ffmpeg and Tesseract (§5d "How OCR
+ * reads is fixed").
  *
- * `readText` is what both the `ocr` job and the test bench read with, so what the bench shows
- * for a candidate is what the job would store with it. These check that the settings actually
- * reach the engine and the frame plan, not merely that they are accepted.
+ * These check that the settings actually reach the engine and the frame plan, so that changing
+ * a constant changes what is read.
  */
 
 const execFileAsync = promisify(execFile);
@@ -88,7 +87,7 @@ afterAll(async () => {
     await rm(workDir, { recursive: true, force: true });
 });
 
-const defaults = ocrSettingsSchema.parse({});
+const defaults = OCR_SETTINGS;
 const read = (file: string, settings = defaults) =>
     readText(path.join(workDir, file), true, DURATION_MS, settings, () => KNOWN);
 const found = (result: Awaited<ReturnType<typeof read>>): string[] =>

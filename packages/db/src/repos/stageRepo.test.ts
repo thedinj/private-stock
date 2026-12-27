@@ -867,26 +867,12 @@ describe("summary", () => {
     });
 });
 
-/**
- * Which settings produced an outcome (§5d "What happens when OCR settings change"). A settings
- * change re-reads nothing by itself, so this is the only way the library knows which items an
- * administrator may want read again.
- */
-describe("outcomes produced under older settings", () => {
-    const ocr = stage({ name: "ocr", priority: 200 });
+/** Which calibration produced an outcome (§5d "How OCR reads is fixed"). */
+describe("an outcome's recipe", () => {
     const outcome = (mediaId: string, state: StageState, recipe: string | null) =>
         stageRepo.record({ mediaId, stage: "ocr", version: 1, state, recipe });
-    const jobs = () =>
-        db
-            .prepare(
-                `SELECT "mediaId", "priority", "requestedByUserId" FROM "Job"
-                  WHERE "kind" = 'ocr' ORDER BY "mediaId"`
-            )
-            .all() as { mediaId: string; priority: number; requestedByUserId: string | null }[];
 
-    beforeEach(() => {
-        for (const id of ["m1", "m2", "m3", "m4"]) addMedia(id);
-    });
+    beforeEach(() => addMedia("m1"));
 
     it("keeps the recipe of the last real output through a failure", () => {
         outcome("m1", "done", "settings-2");
@@ -894,88 +880,6 @@ describe("outcomes produced under older settings", () => {
 
         // The text on the item is still what revision 2 produced.
         expect(stageRepo.find("m1", "ocr")?.recipe).toBe("settings-2");
-    });
-
-    const both = (recipe: string) => ({ video: recipe, image: recipe });
-
-    it("holds a photograph to its own recipe", () => {
-        outcome("m1", "empty", "settings-1");
-        outcome("m2", "done", "settings-1");
-        db.prepare(
-            `UPDATE "Media" SET "kind" = CASE "id" WHEN 'm1' THEN 'image' ELSE 'video' END`
-        ).run();
-
-        const recipe = { video: "settings-1", image: "settings-1+photo-1" };
-
-        expect(stageRepo.countOutdated("ocr", recipe, "settings-0").items).toBe(1);
-        expect(stageRepo.queueOutdated(ocr, recipe, "settings-0", null, 10).queued).toBe(1);
-        expect(jobs().map((job) => job.mediaId)).toEqual(["m1"]);
-    });
-
-    it("counts settled outcomes from any other revision, or from before revisions", () => {
-        outcome("m1", "done", "settings-3");
-        outcome("m2", "done", "settings-2");
-        outcome("m3", "empty", null);
-        outcome("m4", "failed", "settings-1");
-
-        expect(stageRepo.countOutdated("ocr", both("settings-3"), "settings-0")).toEqual({
-            items: 2,
-            reviewed: 0,
-        });
-    });
-
-    it("counts an outcome from before recipes as read under the defaults, which it was", () => {
-        // Otherwise every item read before settings existed would look out of date the day
-        // they arrived, with nothing having changed.
-        outcome("m1", "done", null);
-
-        expect(stageRepo.countOutdated("ocr", both("settings-0"), "settings-0").items).toBe(0);
-        expect(stageRepo.countOutdated("ocr", both("settings-1"), "settings-0").items).toBe(1);
-    });
-
-    it("says how many of them carry text somebody reviewed", () => {
-        outcome("m2", "done", "settings-2");
-        db.prepare(
-            `INSERT INTO "MediaText"
-                 ("id", "mediaId", "text", "textNorm", "confidence", "occurrences",
-                  "stability", "reviewState")
-             VALUES ('t1', 'm2', 'SITE', 'site', 0.9, 3, 0.5, 'confirmed')`
-        ).run();
-
-        expect(stageRepo.countOutdated("ocr", both("settings-3"), "settings-0")).toEqual({
-            items: 1,
-            reviewed: 1,
-        });
-    });
-
-    it("queues them as background work, a batch at a time, without repeating any", () => {
-        for (const id of ["m1", "m2", "m3", "m4"]) outcome(id, "done", "settings-1");
-
-        const first = stageRepo.queueOutdated(ocr, both("settings-2"), "settings-0", null, 3);
-        const second = stageRepo.queueOutdated(
-            ocr,
-            both("settings-2"),
-            "settings-0",
-            first.next,
-            3
-        );
-
-        expect(first).toEqual({ queued: 3, next: "m3" });
-        expect(second).toEqual({ queued: 1, next: null });
-        // The stage's own priority and nobody's request: it waits behind everything else and
-        // respects the working window (§7c).
-        expect(jobs()).toEqual(
-            ["m1", "m2", "m3", "m4"].map((mediaId) => ({
-                mediaId,
-                priority: 200,
-                requestedByUserId: null,
-            }))
-        );
-
-        // Asking again while they are still queued adds nothing.
-        expect(
-            stageRepo.queueOutdated(ocr, both("settings-2"), "settings-0", null, 10).queued
-        ).toBe(0);
     });
 });
 

@@ -20,7 +20,6 @@ import type { MediaDetail, ProvenanceEntry } from "@private-stock/core";
 
 import { OcrFindingLine } from "@/components/ocr/OcrFindingLine";
 import { useAuth } from "@/lib/api/AuthProvider";
-import { useAddToOcrTestSet } from "@/lib/api/ocr";
 import { useRunStage } from "@/lib/api/processing";
 
 import classes from "./MediaDetailsDrawer.module.scss";
@@ -324,26 +323,7 @@ export const MediaDetailsDrawer: React.FC<MediaDetailsDrawerProps> = ({
      */
     const [showDismissed, setShowDismissed] = useState(false);
     const [dismissedHere, setDismissedHere] = useState<Set<string>>(new Set());
-    const [textNote, setTextNote] = useState<{ ok: boolean; message: string } | null>(null);
-    const addToBench = useAddToOcrTestSet();
-
-    const addThisToBench = (): void =>
-        addToBench.mutate(
-            { mediaIds: [detail.id] },
-            {
-                onSuccess: () =>
-                    setTextNote({
-                        ok: true,
-                        message:
-                            "On the OCR test bench. Say what it should read and compare settings on it from Processing › OCR.",
-                    }),
-                onError: (error) =>
-                    setTextNote({
-                        ok: false,
-                        message: error instanceof Error ? error.message : "It could not be added.",
-                    }),
-            }
-        );
+    const [textNote, setTextNote] = useState<string | null>(null);
     const dismissedCount = detail.text.filter(
         (finding) => finding.reviewState === "dismissed"
     ).length;
@@ -502,13 +482,11 @@ export const MediaDetailsDrawer: React.FC<MediaDetailsDrawerProps> = ({
                         <Title order={5}>OCR</Title>
                         <Box className={classes.rule} mt={8} mb={12} />
 
-                        {/* Administrators see the section before OCR has run, because the test
-                            bench is exactly where a video OCR has never read — or read and
-                            missed — belongs, and its button lives here. */}
+                        {/* Administrators see the section before OCR has run, so an item it
+                            has never read says so where its text would be. */}
                         {!ocrRan && !ocrInFlight && (
                             <Text className={classes.note} mb="sm">
-                                OCR has not read this one. Run it from Provenance below, or put it
-                                on the test bench to try settings on it first.
+                                OCR has not read this one. Run it from Provenance below.
                             </Text>
                         )}
 
@@ -572,9 +550,7 @@ export const MediaDetailsDrawer: React.FC<MediaDetailsDrawerProps> = ({
                                                 finding={finding}
                                                 detail={reach}
                                                 trailing={jump}
-                                                onError={(message) =>
-                                                    setTextNote({ ok: false, message })
-                                                }
+                                                onError={setTextNote}
                                                 onChanged={(change) => {
                                                     setTextNote(null);
 
@@ -603,40 +579,20 @@ export const MediaDetailsDrawer: React.FC<MediaDetailsDrawerProps> = ({
                         )}
 
                         {textNote && (
-                            <Text
-                                className={classes.note}
-                                c={textNote.ok ? "brass.3" : "oxblood.4"}
-                                mt="xs"
-                            >
-                                {textNote.message}
+                            <Text className={classes.note} c="oxblood.4" mt="xs">
+                                {textNote}
                             </Text>
                         )}
 
-                        {canRun && (
-                            <Group justify="space-between" mt="sm" gap="xs">
-                                {dismissedCount > 0 ? (
-                                    <Switch
-                                        size="xs"
-                                        color="brass"
-                                        label={`Show ${dismissedCount} dismissed`}
-                                        checked={showDismissed}
-                                        onChange={(event) =>
-                                            setShowDismissed(event.currentTarget.checked)
-                                        }
-                                    />
-                                ) : (
-                                    <span />
-                                )}
-                                <Button
-                                    variant="subtle"
-                                    size="compact-xs"
-                                    color="gray"
-                                    loading={addToBench.isPending}
-                                    onClick={addThisToBench}
-                                >
-                                    Add to test bench
-                                </Button>
-                            </Group>
+                        {canRun && dismissedCount > 0 && (
+                            <Switch
+                                size="xs"
+                                mt="sm"
+                                color="brass"
+                                label={`Show ${dismissedCount} dismissed`}
+                                checked={showDismissed}
+                                onChange={(event) => setShowDismissed(event.currentTarget.checked)}
+                            />
                         )}
                     </Box>
                 )}

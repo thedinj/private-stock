@@ -19,19 +19,11 @@ import { asFractions, readFrames, type FrameToRead } from "./ocr.js";
  * Reading the text out of one file under given settings (§5d).
  *
  * The passes, early exits and floors are `runReadPlan` in core; this supplies the reading:
- * frames extracted with ffmpeg and read by Tesseract. Shared by the `ocr` job, which stores
- * what it returns, and the test bench's trials, which only compare it. The tuner reads frames
- * through `readFramesAt` too, into a cache it then replays through the same `runReadPlan` — so
- * all three agree about what a set of settings does.
+ * frames extracted with ffmpeg and read by Tesseract. The `ocr` job stores what it returns.
  */
 
 /** How a frame is read: the settings that change what Tesseract sees and how it looks. */
-export type Recognition = Pick<OcrSettings, "psm" | "frameWidth" | "contrast">;
-
-export interface FramesRead extends ReadBatch {
-    /** The positions a frame could be taken at; the rest were past the end or unreadable. */
-    positions: number[];
-}
+type Recognition = Pick<OcrSettings, "psm" | "frameWidth" | "contrast">;
 
 /**
  * Extract and read these positions.
@@ -45,14 +37,14 @@ export interface FramesRead extends ReadBatch {
  * A position that cannot be read is skipped rather than failed. A seek landing in a damaged
  * region is not a reason to abandon an item that has ninety-nine other frames.
  */
-export const readFramesAt = async (
+const readFramesAt = async (
     sourcePath: string,
     hasTimeline: boolean,
     positions: number[],
     recognition: Recognition,
     workDir: string,
     signal?: AbortSignal
-): Promise<FramesRead> => {
+): Promise<ReadBatch> => {
     const frames: FrameToRead[] = [];
 
     for (const atMs of positions) {
@@ -73,7 +65,7 @@ export const readFramesAt = async (
     }
 
     if (frames.length === 0) {
-        return { observations: [], framesRead: 0, positions: [] };
+        return { observations: [], framesRead: 0 };
     }
 
     try {
@@ -89,7 +81,6 @@ export const readFramesAt = async (
                 size?.height ?? recognition.frameWidth
             ),
             framesRead: frames.length,
-            positions: frames.map((frame) => frame.atMs),
         };
     } finally {
         await Promise.all(frames.map((frame) => rm(frame.path, { force: true })));

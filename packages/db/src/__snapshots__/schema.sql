@@ -849,39 +849,6 @@ CREATE TABLE "OcrTagMatchSkip" (
             PRIMARY KEY ("matchId", "mediaId")
         );
 
-CREATE TABLE "OcrTrial" (
-            "id" TEXT NOT NULL PRIMARY KEY,
-            "mediaId" TEXT NOT NULL,
-            "side" TEXT NOT NULL CHECK("side" IN ('current', 'candidate')),
-            "settingsJson" TEXT NOT NULL CHECK(length("settingsJson") <= 4000),
-            "state" TEXT NOT NULL DEFAULT 'pending' CHECK("state" IN ('pending', 'running', 'done', 'failed')),
-            "findingsJson" TEXT CHECK("findingsJson" IS NULL OR length("findingsJson") <= 200000),
-            "framesRead" INTEGER,
-            "elapsedMs" INTEGER,
-            "error" TEXT CHECK("error" IS NULL OR length("error") <= 500),
-            "createdByUserId" TEXT,
-            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            "finishedAt" DATETIME,
-            FOREIGN KEY ("mediaId") REFERENCES "Media" ("id") ON DELETE CASCADE,
-            FOREIGN KEY ("createdByUserId") REFERENCES "User" ("id") ON DELETE SET NULL,
-            UNIQUE ("mediaId", "side")
-        );
-
-CREATE TABLE "OcrTuneRun" (
-            "id" TEXT NOT NULL PRIMARY KEY,
-            "state" TEXT NOT NULL DEFAULT 'pending' CHECK("state" IN ('pending', 'running', 'done', 'failed', 'cancelled')),
-            "mode" TEXT NOT NULL CHECK("mode" IN ('quick', 'thorough')),
-            "costWeight" TEXT NOT NULL CHECK("costWeight" IN ('low', 'medium', 'high')),
-            "stage" TEXT CHECK("stage" IS NULL OR length("stage") <= 200),
-            "progress" REAL NOT NULL DEFAULT 0 CHECK("progress" BETWEEN 0 AND 1),
-            "resultJson" TEXT CHECK("resultJson" IS NULL OR length("resultJson") <= 2000000),
-            "error" TEXT CHECK("error" IS NULL OR length("error") <= 500),
-            "createdByUserId" TEXT,
-            "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            "finishedAt" DATETIME,
-            FOREIGN KEY ("createdByUserId") REFERENCES "User" ("id") ON DELETE SET NULL
-        );
-
 CREATE TABLE "PerformerNoFace" (
             "tagId" TEXT NOT NULL PRIMARY KEY REFERENCES "Tag" ("id") ON DELETE CASCADE,
             "decidedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
@@ -1595,8 +1562,6 @@ CREATE INDEX "idx_OcrTagMatch_queued"
 CREATE INDEX "idx_OcrTagMatch_state" ON "OcrTagMatch" ("state", "textNorm");
 
 CREATE INDEX "idx_OcrTagMatch_tagId" ON "OcrTagMatch" ("tagId");
-
-CREATE INDEX "idx_OcrTuneRun_createdAt" ON "OcrTuneRun" ("createdAt");
 
 CREATE INDEX "idx_PhashImage_band0" ON "PhashImage" ("band0");
 

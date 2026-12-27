@@ -14,11 +14,9 @@ import type { OcrSettings } from "./ocrSettings.js";
  * is the exit for most of a library; the burst looks where cards are; the sweep establishes
  * that a watermark persists and stops as soon as it has.
  *
- * Pure because of what reads through it. The `ocr` job and the bench's trials pass a reader
- * that extracts frames and runs Tesseract. The tuner (§5d "Tuning against expected text")
- * passes one that looks the frames up in a cache of what Tesseract said before — so a
- * simulated read is what the real job would have done with the same frames, by construction,
- * rather than by a second implementation kept in step by hand.
+ * Pure because of what reads through it: the `ocr` job passes a reader that extracts frames and
+ * runs Tesseract, the desktop helper one that runs its own model (§5d "A second reading on the
+ * desktop"), and both then read the same frames and keep the same findings.
  */
 
 /** What a reader reports for a batch of positions. */
@@ -94,11 +92,4 @@ export const runReadPlan = async (
     }
 
     return { worth: findings.filter(worthStoring), framesRead };
-};
-
-/** Every position any pass of this plan could read, for filling a cache ahead of simulating. */
-export const planPositions = (durationMs: number | null, settings: OcrSettings): number[] => {
-    const plan = ocrFramePlan(durationMs, settings);
-
-    return [...new Set([...plan.probe, ...plan.burst, ...plan.sweep])].sort((a, b) => a - b);
 };

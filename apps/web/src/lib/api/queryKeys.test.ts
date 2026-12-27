@@ -92,13 +92,6 @@ describe("the query key factory", () => {
         expect(startsWith(queryKeys.ocr.ruleTags(), queryKeys.ocr.all())).toBe(true);
         expect(startsWith(queryKeys.ocr.matches("x"), queryKeys.ocr.all())).toBe(true);
         expect(startsWith(queryKeys.ocr.counts(), queryKeys.ocr.all())).toBe(true);
-        expect(startsWith(queryKeys.ocr.settings(), queryKeys.ocr.all())).toBe(true);
-        expect(startsWith(queryKeys.ocr.bench(), queryKeys.ocr.all())).toBe(true);
-        expect(startsWith(queryKeys.ocr.tune(), queryKeys.ocr.all())).toBe(true);
-        expect(startsWith(queryKeys.ocr.tuneEstimate("done"), queryKeys.ocr.tuneEstimates())).toBe(
-            true
-        );
-        expect(startsWith(queryKeys.ocr.tuneEstimates(), queryKeys.ocr.all())).toBe(true);
         // The vocabulary: one stroke has to reach the suggestion lists, the browse lists
         // and the batch history, because a rename moves all three (§6).
         expect(startsWith(queryKeys.tags.byKind("tag"), queryKeys.tags.all())).toBe(true);
