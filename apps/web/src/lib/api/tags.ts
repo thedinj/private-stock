@@ -40,6 +40,7 @@ import {
     type UpdateTagInput,
     type UserTagMarks,
     type UserTagPatch,
+    UntaggedCount,
 } from "@private-stock/core";
 
 import type { HeartBurst } from "@/components/FavoriteToggle";
@@ -666,6 +667,9 @@ export const useRefuseMentions = (tagId: string | null) => {
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.all() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.facets() });
+            void queryClient.invalidateQueries({
+                queryKey: queryKeys.tags.untaggedCount(tagId ?? ""),
+            });
         },
     });
 };
@@ -705,3 +709,15 @@ export const useMentionsMatching = (tagId: string | null) => {
         refetchInterval: (query) => (query.state.data?.matching ? MATCHING_POLL_MS : false),
     });
 };
+
+/**
+ * How many items name this tag without carrying it (§5d "Find untagged"), asked again while the
+ * names are still being matched: a performer just named is counted when the match lands.
+ */
+export const useUntaggedCount = (tagId: string) =>
+    useQuery({
+        queryKey: queryKeys.tags.untaggedCount(tagId),
+        queryFn: () =>
+            api<UntaggedCount>(`/api/tags/${encodeURIComponent(tagId)}/mentions?count=1`),
+        refetchInterval: (query) => (query.state.data?.matching ? MATCHING_POLL_MS : false),
+    });

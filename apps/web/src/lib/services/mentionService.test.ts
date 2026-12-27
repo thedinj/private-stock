@@ -27,6 +27,7 @@ vi.mock("@private-stock/db", () => ({
     },
     jobRepo: { isLive: (kind: string) => kind === "mentionMatch" && state.live },
     mentionRepo: {
+        countUntagged: (_tagId: string, rootIds: string[]) => rootIds.length * 19,
         refuse: (tagId: string, mediaIds: string[]) => {
             state.refused.push([tagId, mediaIds]);
             return mediaIds.length;
@@ -40,7 +41,7 @@ vi.mock("./mediaService", () => ({
     }),
 }));
 
-const { mentionsMatching, refuseMentions } = await import("./mentionService");
+const { mentionsMatching, refuseMentions, untaggedCount } = await import("./mentionService");
 
 const viewer = (scopes: AuthContext["scopes"]): AuthContext => ({
     userId: "u1",
@@ -67,8 +68,13 @@ describe("still matching", () => {
         expect(mentionsMatching("mine", viewer([]))).toEqual({ matching: true });
     });
 
+    it("counts the untagged beside it, in the libraries the viewer can see", () => {
+        expect(untaggedCount("library", viewer([]))).toEqual({ matching: false, untagged: 19 });
+    });
+
     it("does not answer for somebody else's private tag", () => {
         expect(() => mentionsMatching("theirs", viewer(["admin"]))).toThrow(/not found/i);
+        expect(() => untaggedCount("theirs", viewer(["admin"]))).toThrow(/not found/i);
     });
 });
 

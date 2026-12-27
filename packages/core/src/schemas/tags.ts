@@ -233,6 +233,10 @@ export const mentionRefusalSchema = z.object({
 });
 export type MentionRefusal = z.infer<typeof mentionRefusalSchema>;
 
+/** How many items name a tag without carrying it, and whether names are still being matched. */
+export const untaggedCountSchema = z.object({ matching: z.boolean(), untagged: z.number() });
+export type UntaggedCount = z.infer<typeof untaggedCountSchema>;
+
 /**
  * What a tag box is offered for what was typed (§5b "One rule for names"), best match first.
  * `near` is true when nothing matched as typed and these are close spellings instead — the box

@@ -201,15 +201,12 @@ export const countMentioned = (tagId: string): number =>
         .get(tagId) as number;
 
 /**
- * Items whose own text names the tag but which do not carry it, among those this viewer can see,
- * with where each was named: the name half of a performer's "Likely" list (§5f).
+ * How many items' own text names the tag without their carrying it, among those this viewer can
+ * see: what a performer's Organise page says before handing over to the grid (§5d "Find untagged").
  */
-export const untaggedMentions = (
-    tagId: string,
-    rootIds: readonly string[]
-): { mediaId: string; field: MentionField }[] => {
+export const countUntagged = (tagId: string, rootIds: readonly string[]): number => {
     if (rootIds.length === 0) {
-        return [];
+        return 0;
     }
 
     const params: Record<string, unknown> = { tagId };
@@ -220,7 +217,7 @@ export const untaggedMentions = (
 
     return db
         .prepare(
-            `SELECT mm."mediaId", mm."field" FROM "MediaMention" mm
+            `SELECT count(DISTINCT mm."mediaId") FROM "MediaMention" mm
                JOIN "Media" m ON m."id" = mm."mediaId"
               WHERE mm."tagId" = :tagId AND m."listable" = 1
                 AND m."listRootId" IN (${rootIds.map((_, i) => `:root${i}`).join(", ")})
@@ -229,7 +226,8 @@ export const untaggedMentions = (
                 AND NOT EXISTS (SELECT 1 FROM "ItemRefusal" r
                                  WHERE r."tagId" = :tagId AND r."mediaId" = mm."mediaId")`
         )
-        .all(params) as { mediaId: string; field: MentionField }[];
+        .pluck()
+        .get(params) as number;
 };
 
 /**

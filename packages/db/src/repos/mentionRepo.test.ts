@@ -165,15 +165,22 @@ describe("mentionRepo", () => {
         addTag("t1", "One");
         mentionRepo.writeChanged([
             { mediaId: "m1", mentions: [{ tagId: "t1", field: "filename" }] },
-            { mediaId: "m2", mentions: [{ tagId: "t1", field: "title" }] },
+            {
+                mediaId: "m2",
+                mentions: [
+                    { tagId: "t1", field: "title" },
+                    { tagId: "t1", field: "metadata" },
+                ],
+            },
         ]);
 
         // m3 names nothing: a refusal only lands where there is a match to refuse.
         expect(mentionRepo.refuse("t1", ["m1", "m3"], "someone")).toBe(1);
         expect(mentionRepo.refuse("t1", ["m1"], "someone")).toBe(0);
-        expect(mentionRepo.untaggedMentions("t1", ["root"]).map((row) => row.mediaId)).toEqual([
-            "m2",
-        ]);
+        // m2 names them twice, and is one item.
+        expect(mentionRepo.countUntagged("t1", ["root"])).toBe(1);
+        expect(mentionRepo.countUntagged("t1", ["elsewhere"])).toBe(0);
+        expect(mentionRepo.countUntagged("t1", [])).toBe(0);
         expect(
             db
                 .prepare(`SELECT m."id" FROM "Media" m WHERE ${mentionRepo.MENTION_FILTER_SQL}`)
@@ -183,7 +190,13 @@ describe("mentionRepo", () => {
         expect(db.prepare(mentionRepo.MENTIONED_IDS_SQL).pluck().all({ mentions: "t1" })).toEqual([
             "m2",
         ]);
-        expect(rows()).toEqual(["m1:t1:filename", "m2:t1:title"]);
+        expect(rows()).toEqual(["m1:t1:filename", "m2:t1:metadata", "m2:t1:title"]);
+
+        // Carrying the tag is the other way to stop being counted.
+        db.prepare(
+            `INSERT INTO "MediaTag" ("id", "mediaId", "tagId") VALUES ('mt1', 'm2', 't1')`
+        ).run();
+        expect(mentionRepo.countUntagged("t1", ["root"])).toBe(0);
     });
 
     it("names the library performers an item shows that it does not carry, unrefused", () => {

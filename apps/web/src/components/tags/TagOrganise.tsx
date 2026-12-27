@@ -14,7 +14,7 @@ import { SectionHead } from "@/components/library/LibraryRoom";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { PagePlate } from "@/components/shell/PagePlate";
 import { useAuth } from "@/lib/api/AuthProvider";
-import { useTagProfile } from "@/lib/api/tags";
+import { useTagProfile, useUntaggedCount } from "@/lib/api/tags";
 import { roomRuns } from "@/lib/activeDomain";
 import { facetLabel } from "@/lib/facetLabels";
 import { untaggedMentionsHref } from "@/lib/libraryQuery";
@@ -29,8 +29,8 @@ import { useTagSeed } from "@/lib/useTagSeed";
  *
  * - **To check**: everything that says an untagged item is them. Their Suggestions (§5f
  *   "Suggestions"), a card for each person in each item that looks clearly like them — a face and
- *   their name together are among them, at a lower line — and what only their name points to,
- *   handed to the grid, where a long list is ticked fastest. (Until 2026-10-10, "Likely" listed
+ *   their name together are among them, at a lower line — and, when there are any, one line for
+ *   the files only their name points to, handed to the grid. (Until 2026-10-10, "Likely" listed
  *   items where a face of theirs and their name agreed; Suggestions does that now.)
  * - **Faces**: who is confirmed as them, their own items with nobody confirmed yet, and who was
  *   ruled out — each correctable (§5f "Their faces").
@@ -62,6 +62,37 @@ const FindUntagged: React.FC<{ tagId: string; name: string }> = ({ tagId, name }
         </Stack>
     </Box>
 );
+
+/**
+ * A performer's way to the same grid: one line, and only when there is something in it. Their
+ * names tag by themselves (§5d "Tagging from a name, by itself"), so what is left is a few short
+ * names, and usually nothing.
+ */
+const NamedUntagged: React.FC<{ tagId: string; name: string }> = ({ tagId, name }) => {
+    const { data } = useUntaggedCount(tagId);
+
+    if (!data || data.untagged === 0) return null;
+
+    return (
+        <Button
+            component={Link}
+            // Photos too: the count has them.
+            href={untaggedMentionsHref(tagId, "all")}
+            prefetch={false}
+            variant="subtle"
+            color="brass"
+            h="auto"
+            mih={44}
+            px="xs"
+            style={{ alignSelf: "flex-start" }}
+            styles={{ label: { whiteSpace: "normal" } }}
+        >
+            {data.untagged === 1
+                ? `1 untagged file names ${name} →`
+                : `${data.untagged.toLocaleString()} untagged files name ${name} →`}
+        </Button>
+    );
+};
 
 const PerformerOrganise: React.FC<{ tagId: string; name: string; unnamed: boolean }> = ({
     tagId,
@@ -100,7 +131,10 @@ const PerformerOrganise: React.FC<{ tagId: string; name: string; unnamed: boolea
             </Tabs.List>
 
             <Tabs.Panel value="check">
-                <Stack gap={40}>
+                <Stack gap="md">
+                    {/* Above the list, whose save bar covers the foot of the page on a phone. No file
+                        says a mystery performer's label (§6). */}
+                    {!unnamed && <NamedUntagged tagId={tagId} name={name} />}
                     <Box>
                         <SectionHead title="Suggestions" />
                         <Stack gap="md">
@@ -122,8 +156,6 @@ const PerformerOrganise: React.FC<{ tagId: string; name: string; unnamed: boolea
                             />
                         </Stack>
                     </Box>
-                    {/* No file says a mystery performer's label (§6). */}
-                    {!unnamed && <FindUntagged tagId={tagId} name={name} />}
                 </Stack>
             </Tabs.Panel>
 

@@ -1,4 +1,9 @@
-import { AuthorizationError, NotFoundError, type MentionRefusal } from "@private-stock/core";
+import {
+    AuthorizationError,
+    NotFoundError,
+    type MentionRefusal,
+    type UntaggedCount,
+} from "@private-stock/core";
 import { faceDecisionRepo, jobRepo, mentionRepo, tagRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -62,3 +67,12 @@ export const mentionsMatching = (tagId: string, auth: AuthContext): { matching: 
 
     return { matching: jobRepo.isLive("mentionMatch") };
 };
+
+/**
+ * The same answer with how many items name the tag and do not carry it, for a page that says so
+ * before handing over to the grid (§5d "Find untagged"). Apart, so the grid's polling never counts.
+ */
+export const untaggedCount = (tagId: string, auth: AuthContext): UntaggedCount => ({
+    ...mentionsMatching(tagId, auth),
+    untagged: mentionRepo.countUntagged(tagId, auth.accessibleRootIds),
+});

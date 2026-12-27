@@ -454,6 +454,11 @@ const fill = db.transaction((): void => {
         });
     }
 
+    // Files that say a performer's name without being tagged: the line on their Organise page.
+    for (const item of items.slice(100, 119)) {
+        insert("MediaMention", { mediaId: item.id, tagId: performers[3]!, field: "filename" });
+    }
+
     // Tags with one, two and three facts, which is what a new tag has.
     ["One photo", "Two facts", "Three facts and a long rating line"].forEach((name, i) => {
         const tagId = tag("tag", name);

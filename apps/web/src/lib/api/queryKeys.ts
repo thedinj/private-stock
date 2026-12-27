@@ -283,6 +283,8 @@ export const queryKeys = {
          * asks again through `invalidateVocabulary`.
          */
         matching: (tagId: string) => ["tags", "matching", tagId],
+        /** How many items name it untagged. Under `matching`, so whatever moves that reaches it. */
+        untaggedCount: (tagId: string) => ["tags", "matching", tagId, "count"],
         /** One facet searched by name: the merge dialogue's targets. */
         list: (params: string) => ["tags", "list", params],
         /** Every such search, whose counts one item's tag edit moves. */

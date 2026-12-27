@@ -2592,6 +2592,10 @@ faces".)
   when "Likely" arrived, on the reasoning that "Likely" lists the same named files; but matching by
   filename alone and tagging from the library's grid is the way through a performer just added,
   before any of their faces are read, and the grid's selection is the faster tool for a long list.
+  Since 2026-12-27 a performer's is one line, "19 untagged files name ‹name›", shown above their
+  suggestions only when there are some (`mentionRepo.countUntagged`): names tag by themselves (§5d), and production had 69 such
+  matches left, over at most 15 performers, nearly all of them names too short to tag alone. Sources, whose
+  filenames nothing tags from, and keywords keep the section and the button.
 
 **Review › Faces as built (2026-10-07)** — `reviewFaces` and `decideFaceReview` in
 `faceService.ts`, `components/faces/FaceReviewSheet.tsx`, `/api/faces/review`:
