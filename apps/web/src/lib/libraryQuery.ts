@@ -159,11 +159,6 @@ export interface LibraryView {
      */
     reviewedFor: string[];
     notReviewedFor: string[];
-    /**
-     * Only videos whose original a browser is said not to play (§8). Offered by the filter
-     * panel only while an administrator has the playback check switched on.
-     */
-    playback: "blocked" | null;
     minRating: number | null;
     maxRating: number | null;
     /**
@@ -393,7 +388,6 @@ export const DEFAULT_VIEW: LibraryView = {
     clearOut: null,
     reviewedFor: [],
     notReviewedFor: [],
-    playback: null,
     minRating: null,
     maxRating: null,
     measures: NO_MEASURES,
@@ -489,7 +483,6 @@ export const parseView = (params: URLSearchParams): LibraryView => {
             (id) => !idList(params.get("notReviewedFor")).includes(id)
         ),
         notReviewedFor: idList(params.get("notReviewedFor")),
-        playback: params.get("playback") === "blocked" ? "blocked" : null,
         minRating:
             Number.isInteger(minRating) && minRating >= 1 && minRating <= 5 ? minRating : null,
         maxRating:
@@ -586,7 +579,6 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     if (view.notReviewedFor.length > 0) {
         params.set("notReviewedFor", view.notReviewedFor.join(","));
     }
-    if (view.playback) params.set("playback", view.playback);
     if (view.minRating !== null) params.set("minRating", String(view.minRating));
     if (view.maxRating !== null) params.set("maxRating", String(view.maxRating));
 
@@ -768,7 +760,6 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.clearOut !== null ||
     view.reviewedFor.length > 0 ||
     view.notReviewedFor.length > 0 ||
-    view.playback !== null ||
     view.minRating !== null ||
     view.maxRating !== null ||
     view.orientation !== null ||
@@ -922,7 +913,6 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     clearOut: null,
     reviewedFor: [],
     notReviewedFor: [],
-    playback: null,
     minRating: null,
     maxRating: null,
     measures: NO_MEASURES,
@@ -1115,7 +1105,6 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     if (query.notReviewedFor && query.notReviewedFor.length > 0) {
         params.set("notReviewedFor", query.notReviewedFor.join(","));
     }
-    if (query.playback) params.set("playback", query.playback);
     if (query.minRating !== undefined) params.set("minRating", String(query.minRating));
     if (query.maxRating !== undefined) params.set("maxRating", String(query.maxRating));
 
@@ -1198,7 +1187,6 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         clearOut: parsed.clearOut,
         reviewedFor: parsed.reviewedFor,
         notReviewedFor: parsed.notReviewedFor,
-        playback: parsed.playback ?? undefined,
         minRating: parsed.minRating,
         maxRating: parsed.maxRating,
         measures: parsed.measures,

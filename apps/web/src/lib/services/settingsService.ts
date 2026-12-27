@@ -13,7 +13,6 @@ import {
     stagePolicySchema,
     TRANSCODE_POLICY_KEY,
     transcodeEnabled,
-    dupeSettingsSchema,
     guestAddressSchema,
     homeLayoutSchema,
     processingPauseSchema,
@@ -69,13 +68,6 @@ const read = <S extends z.ZodTypeAny>(key: string, schema: S, fallback: z.infer<
 export const loadProcessingPause = (): ProcessingPause =>
     read(SETTING_KEYS.pause, processingPauseSchema, processingPauseSchema.parse({}));
 
-/**
- * Whether the library shows its "Won't play in a browser" filter (§8). Read by every viewer's
- * filter panel, so it is its own small read rather than the whole of the admin settings.
- */
-export const playbackCheckEnabled = (): boolean =>
-    read(SETTING_KEYS.playbackCheck, z.boolean(), false);
-
 /** An empty list is a decision and stays empty; only a list never saved gives the defaults. */
 const loadWebSearches = (): WebSearchEngine[] =>
     read(SETTING_KEYS.webSearches, webSearchListSchema, DEFAULT_WEB_SEARCHES);
@@ -106,11 +98,9 @@ export const loadAdminSettings = (): AdminSettings => ({
         transcodeSettingsSchema.parse({})
     ),
     throttle: read(SETTING_KEYS.throttle, throttleSettingsSchema, throttleSettingsSchema.parse({})),
-    dupes: read(SETTING_KEYS.dupes, dupeSettingsSchema, dupeSettingsSchema.parse({})),
     stagePolicy: read(SETTING_KEYS.stagePolicy, stagePolicySchema, {}),
     homeLayout: read(SETTING_KEYS.homeLayout, homeLayoutSchema, DEFAULT_HOME_LAYOUT),
     pause: loadProcessingPause(),
-    playbackCheck: playbackCheckEnabled(),
     webSearches: loadWebSearches(),
     guestAddress: read(SETTING_KEYS.guestAddress, guestAddressSchema, ""),
 });
@@ -244,16 +234,8 @@ export const saveAdminSettings = (patch: AdminSettingsPatch, scopes: string[]): 
         settingRepo.set(SETTING_KEYS.throttle, throttleSettingsSchema.parse(validated.throttle));
     }
 
-    if (validated.dupes) {
-        settingRepo.set(SETTING_KEYS.dupes, dupeSettingsSchema.parse(validated.dupes));
-    }
-
     if (validated.homeLayout) {
         settingRepo.set(SETTING_KEYS.homeLayout, homeLayoutSchema.parse(validated.homeLayout));
-    }
-
-    if (validated.playbackCheck !== undefined) {
-        settingRepo.set(SETTING_KEYS.playbackCheck, validated.playbackCheck);
     }
 
     if (validated.webSearches) {

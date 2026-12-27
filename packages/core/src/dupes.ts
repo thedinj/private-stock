@@ -1,5 +1,4 @@
-import { PHASH_DEFAULT_DISTANCE, PHASH_MAX_INDEXED_DISTANCE, hammingDistance } from "./phash.js";
-import { z } from "zod";
+import { PHASH_DEFAULT_DISTANCE, hammingDistance } from "./phash.js";
 
 /**
  * Turning pairwise similarity into groups a person can review (§10).
@@ -10,28 +9,22 @@ import { z } from "zod";
  * wrong and impossible to notice from a screenshot.
  */
 
-export const dupeSettingsSchema = z.object({
+/**
+ * How alike two files must be to be offered as copies (§10). Constants since 2026-12-27: they
+ * had been settings, and the production library never saved any of them.
+ *
+ * The clustering pass records them with its marks, in this order: a value changed, or the order,
+ * has the next pass examine the whole library again.
+ */
+export const DUPE_SETTINGS = {
     /**
-     * Bits two images may differ by and still count as the same picture.
-     *
-     * Clamped to what the band index can actually find. Above that the index silently stops
-     * returning some genuine pairs rather than slowing down, so a higher number would not
-     * widen the net — it would only make the results depend on which pairs happened to share
-     * a band.
+     * Bits two images may differ by and still count as the same picture. Never above
+     * `PHASH_MAX_INDEXED_DISTANCE`: past that the band index silently stops returning some genuine
+     * pairs, so a higher number would not widen the net.
      */
-    imageDistance: z.coerce
-        .number()
-        .int()
-        .min(0)
-        .max(PHASH_MAX_INDEXED_DISTANCE)
-        .default(PHASH_DEFAULT_DISTANCE),
+    imageDistance: PHASH_DEFAULT_DISTANCE,
     /** Same, for individual video frames. */
-    frameDistance: z.coerce
-        .number()
-        .int()
-        .min(0)
-        .max(PHASH_MAX_INDEXED_DISTANCE)
-        .default(PHASH_DEFAULT_DISTANCE),
+    frameDistance: PHASH_DEFAULT_DISTANCE,
     /**
      * Fraction of one video's sampled frames that must match for the videos to pair.
      *
@@ -39,11 +32,11 @@ export const dupeSettingsSchema = z.object({
      * cut from a two-hour film still matches: against the longer one the fraction would be
      * about 2%, and no usable threshold distinguishes that from coincidence.
      */
-    videoFrameRatio: z.coerce.number().min(0.1).max(1).default(0.6),
+    videoFrameRatio: 0.6,
     /** Below this, a pair is not worth a person's attention whatever the frames say. */
-    minMatchingFrames: z.coerce.number().int().min(1).default(3),
-});
-export type DupeSettings = z.infer<typeof dupeSettingsSchema>;
+    minMatchingFrames: 3,
+};
+export type DupeSettings = typeof DUPE_SETTINGS;
 
 export interface FrameHash {
     frameIdx: number;

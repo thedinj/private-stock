@@ -7,6 +7,7 @@ import {
     describeBlocker,
     stagePolicySchema,
     transcodeEnabled,
+    TRANSCODE_MAX_HEIGHT,
     transcodeSettingsSchema,
     variantRelPath,
     type TranscodeSettings,
@@ -52,7 +53,7 @@ export const transcodingEnabled = (): boolean => {
  * capped — on the reasoning that we know what we asked ffmpeg for. We do not. The scale
  * filter (§8) forces both axes even and derives the width from the height it settles on, so a
  * 445x345 source becomes a 444x344 file while the row claimed 445x345. Worse, the width was
- * never scaled at all: the first source taller than `maxHeight` would have been recorded as
+ * never scaled at all: the first source taller than the cap would have been recorded as
  * 1920x720 — not a rounding error but a wrong aspect ratio, in the column a player uses to
  * shape the frame before the first byte arrives.
  *
@@ -264,7 +265,7 @@ export const runTranscodeJob = async (job: JobRow, signal: AbortSignal): Promise
             width: produced?.width ?? media.width,
             height:
                 produced?.height ??
-                (result.remux ? media.height : Math.min(media.height ?? 0, settings.maxHeight)),
+                (result.remux ? media.height : Math.min(media.height ?? 0, TRANSCODE_MAX_HEIGHT)),
             bitrate: produced?.bitrate ?? null,
             bytes: stats.size,
             ready: true,

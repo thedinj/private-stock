@@ -307,14 +307,6 @@ export const mediaQuerySchema = z.object({
     /** Review pass ids the item has not been through yet: "Not yet reviewed for Wins". */
     notReviewedFor: tagIdListSchema.optional(),
     /**
-     * Only videos whose original `assessPlayback` says a browser cannot play (§8).
-     *
-     * Not in the filter panel: an admin reaches it from Processing › Transcoding, to try those
-     * files on real devices. The verdict is about the original, so an item with a finished
-     * rendition still matches.
-     */
-    playback: z.enum(["blocked"]).optional(),
-    /**
      * Only what Clearing out would send now (§10j), by the pile's own definition, so a quick
      * pass over it in the grid and the viewer shows exactly what the send takes. The viewer's
      * own pile, as a pour is theirs: it reads their ratings and favourite performers.
@@ -1134,11 +1126,6 @@ export const libraryStatsSchema = z.object({
     rootsTotal: z.number(),
     rootsEnabled: z.number(),
     everScanned: z.boolean(),
-    /**
-     * Whether the filter panel offers "Won't play in a browser" (§8). Here because it is global
-     * and the same for everyone, and every viewer already polls this.
-     */
-    playbackCheck: z.boolean(),
 });
 export type LibraryStats = z.infer<typeof libraryStatsSchema>;
 

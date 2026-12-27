@@ -94,9 +94,9 @@ describe("throttleChangesAt", () => {
 });
 
 describe("throttledThreads", () => {
-    it("halves the core count by default", () => {
-        expect(throttledThreads(settings(), 4)).toBe(2);
-        expect(throttledThreads(settings(), 8)).toBe(4);
+    it("leaves most of the cores alone", () => {
+        expect(throttledThreads(10)).toBe(2);
+        expect(throttledThreads(16)).toBe(3);
     });
 
     /**
@@ -105,12 +105,6 @@ describe("throttledThreads", () => {
      * machines least able to absorb it.
      */
     it("never yields zero, which ffmpeg reads as unlimited", () => {
-        expect(throttledThreads(settings({ threadShare: 0.1 }), 1)).toBe(1);
-        expect(throttledThreads(settings({ threadShare: 0.25 }), 2)).toBe(1);
-        expect(throttledThreads(settings(), 0)).toBe(1);
-    });
-
-    it("gives the whole box at a share of one", () => {
-        expect(throttledThreads(settings({ threadShare: 1 }), 6)).toBe(6);
+        for (const cores of [0, 1, 2, 4]) expect(throttledThreads(cores)).toBe(1);
     });
 });

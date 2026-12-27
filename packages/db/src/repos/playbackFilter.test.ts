@@ -1,16 +1,16 @@
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { assessPlayback, mediaQuerySchema, type PlaybackInput } from "@private-stock/core";
+import { assessPlayback, type PlaybackInput } from "@private-stock/core";
 
 import { initializeDatabase } from "../init.js";
 
 /**
- * The library's `playback` filter against `assessPlayback` (§8).
+ * The verdict in SQL (`playbackBlockedSql`) against `assessPlayback` (§8).
  *
- * The filter is a SQL translation of the verdict, and a translation can drift without anything
- * looking wrong: the grid shows a plausible list, and the file that should be on it is not. So
- * every case here is asked of both, and the filter must answer exactly what the verdict does.
+ * One is a translation of the other, and a translation can drift without anything looking wrong:
+ * the list is plausible, and the file that should be on it is not. So every case here is asked of
+ * both, and the SQL must answer exactly what the verdict does.
  */
 
 let db: Database.Database;
@@ -126,11 +126,11 @@ const given = (id: string, fields: Case): void => {
 
 const blocked = (): string[] =>
     mediaRepo
-        .listMedia(mediaQuerySchema.parse({ playback: "blocked", sort: "title" }), "u1", ["r1"])
-        .rows.map((row) => row.id)
+        .listPlaybackBlocked(["r1"])
+        .map((row) => row.id)
         .sort();
 
-describe("playback filter", () => {
+describe("listPlaybackBlocked", () => {
     it("names exactly the items assessPlayback says a browser cannot play", () => {
         const expected: string[] = [];
 

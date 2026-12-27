@@ -251,9 +251,7 @@ describe("transcodeSettingsSchema", () => {
         expect(() => transcodeSettingsSchema.parse({ retentionDays: -1 })).toThrow();
     });
 
-    it("rejects values that would produce an unusable encode", () => {
-        expect(() => transcodeSettingsSchema.parse({ crf: 5 })).toThrow();
-        expect(() => transcodeSettingsSchema.parse({ maxHeight: 60 })).toThrow();
+    it("rejects an encoder it does not know", () => {
         expect(() => transcodeSettingsSchema.parse({ hwaccel: "videotoolbox" })).toThrow();
     });
 });

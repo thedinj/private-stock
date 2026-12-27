@@ -1014,7 +1014,7 @@ const groupSourceSql = (
 };
 
 /**
- * "A browser cannot play the original" as SQL, for the library's `playback` filter (§8).
+ * "A browser cannot play the original" as SQL, for the transcode sweep and the playback check (§8).
  *
  * `assessPlayback` is the verdict and this is a translation of it, built from the same lists
  * (`PLAYBACK_RULES`) so that widening one widens the other. Its edges -- a container named in a
@@ -1261,10 +1261,6 @@ const buildFilters = (
     if (query.rootId) {
         where.push(`m."listRootId" = :rootId`);
         params.rootId = query.rootId;
-    }
-
-    if (query.playback === "blocked") {
-        where.push(playbackBlockedSql());
     }
 
     if (query.handle !== undefined) {
@@ -1514,7 +1510,6 @@ const rowFacts = (query: MediaQuery, driven: FilterGroup | null): Set<string> =>
 
     if (query.orientation || query.fits) facts.add("orientation");
     if (query.animated) facts.add("animated");
-    if (query.playback === "blocked") facts.add("playback");
 
     for (const group of query.groups ?? []) {
         if (group === driven) continue;

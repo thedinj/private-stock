@@ -509,7 +509,7 @@ export const throttleState = (now: Date = new Date()): ThrottleState => {
         throttled,
         // The container's allowance, not the host's: `cpus()` reports four cores under a
         // two-core quota, and half of four is the whole quota.
-        threads: throttled ? throttledThreads(settings, effectiveCores()) : null,
+        threads: throttled ? throttledThreads(effectiveCores()) : null,
         changesAtHour: settings.enabled
             ? throttled
                 ? settings.startHour

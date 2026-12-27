@@ -212,21 +212,6 @@ export const activeFilters = (
         });
     }
 
-    if (view.playback) {
-        filters.push({
-            id: "playback",
-            label: "Won't play in a browser",
-            clear: (current) => ({ ...current, playback: null, page: 0 }),
-        });
-    }
-
-    /**
-     * One chip for a rating band, not two.
-     *
-     * "At least 3" and "at most 4" are one thought — a band — and splitting them would let
-     * somebody remove the floor and leave the ceiling, arriving at "3 stars or fewer" having
-     * meant to clear the rating filter entirely.
-     */
     if (view.minRating !== null || view.maxRating !== null) {
         filters.push({
             id: "rating",

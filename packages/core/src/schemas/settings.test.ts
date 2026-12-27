@@ -145,7 +145,7 @@ describe("the settings patch", () => {
     it("still validates what it is given", () => {
         expect(() => adminSettingsPatchSchema.parse({ trash: { retentionDays: -1 } })).toThrow();
         expect(() =>
-            adminSettingsPatchSchema.parse({ transcode: { maxHeight: 99_999 } })
+            adminSettingsPatchSchema.parse({ transcode: { retentionDays: 99_999 } })
         ).toThrow();
     });
 });

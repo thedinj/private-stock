@@ -363,7 +363,7 @@ describe("runTranscode", () => {
         const running = runTranscode({
             inputPath: path.join(workDir, NEEDS_ENCODE),
             outputPath: output,
-            settings: { ...DEFAULT_TRANSCODE_SETTINGS, preset: "slow" },
+            settings: DEFAULT_TRANSCODE_SETTINGS,
             remuxOnly: false,
             videoNeedsEncode: true,
             audioNeedsEncode: false,

@@ -120,7 +120,6 @@ describe("parseView", () => {
             clearOut: "thin-clips",
             reviewedFor: ["p1"],
             notReviewedFor: ["p2"],
-            playback: "blocked",
             minRating: 3,
             // The measurement filters and the two flags beside them are absent from this URL,
             // so they parse to their unset values. Listed rather than omitted: this assertion

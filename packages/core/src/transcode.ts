@@ -58,34 +58,34 @@ export const transcodeSettingsSchema = z.object({
      */
     retentionDays: z.coerce.number().int().min(0).max(365).default(7),
     hwaccel: hwaccelSchema.default("none"),
-    /**
-     * Cap on the output's long edge.
-     *
-     * 1080p rather than source resolution: a 4K original re-encoded at 4K takes many times
-     * longer, produces a file a NAS cannot stream to several viewers anyway, and is being
-     * transcoded precisely because something about it was already too demanding.
-     */
-    maxHeight: z.coerce.number().int().min(240).max(2160).default(1080),
-    /**
-     * x264 CRF. Lower is better quality and a larger file.
-     *
-     * 21 is visually near-transparent for most material and roughly half the size of 18.
-     * Irrelevant when hardware encoding is used, which takes a bitrate instead.
-     */
-    crf: z.coerce.number().int().min(14).max(35).default(21),
-    /**
-     * x264 preset. Slower means smaller for the same quality, and much more CPU.
-     *
-     * `veryfast` because this is a NAS doing it in the background, not a workstation doing it
-     * once. The file it produces is a convenience copy, not an archive master.
-     */
-    preset: z
-        .enum(["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"])
-        .default("veryfast"),
-    /** Target bitrate in kbps for hardware encoders, which do not take a CRF. */
-    hwBitrateKbps: z.coerce.number().int().min(500).max(20_000).default(4_000),
 });
 export type TranscodeSettings = z.infer<typeof transcodeSettingsSchema>;
+
+/*
+ * What a rendition looks like. Constants since 2026-12-27: nobody had ever changed one, and there
+ * was nothing on the page to judge a change by (§8).
+ */
+
+/**
+ * Cap on the output's height.
+ *
+ * 1080p rather than source resolution: a 4K original re-encoded at 4K takes many times longer,
+ * produces a file a NAS cannot stream to several viewers anyway, and is being transcoded
+ * precisely because something about it was already too demanding.
+ */
+export const TRANSCODE_MAX_HEIGHT = 1080;
+
+/** x264 quality: visually near-transparent for most material, about half the size of 18. */
+const TRANSCODE_CRF = 21;
+
+/**
+ * `veryfast` because this is a NAS doing it in the background, not a workstation doing it once.
+ * The file it produces is a convenience copy, not an archive master.
+ */
+const TRANSCODE_PRESET = "veryfast";
+
+/** Target bitrate for hardware encoders, which do not take a CRF. */
+const TRANSCODE_HW_BITRATE_KBPS = 4_000;
 
 export const DEFAULT_TRANSCODE_SETTINGS: TranscodeSettings = transcodeSettingsSchema.parse({});
 
@@ -225,11 +225,16 @@ const threadArgs = (settings: TranscodeSettings, threads: number | null | undefi
 
 const qualityArgs = (settings: TranscodeSettings): string[] => {
     if (settings.hwaccel === "none") {
-        return ["-crf", String(settings.crf), "-preset", settings.preset];
+        return ["-crf", String(TRANSCODE_CRF), "-preset", TRANSCODE_PRESET];
     }
 
     // Hardware encoders do not implement CRF; they take a target bitrate.
-    return ["-b:v", `${settings.hwBitrateKbps}k`, "-maxrate", `${settings.hwBitrateKbps * 2}k`];
+    return [
+        "-b:v",
+        `${TRANSCODE_HW_BITRATE_KBPS}k`,
+        "-maxrate",
+        `${TRANSCODE_HW_BITRATE_KBPS * 2}k`,
+    ];
 };
 
 /**
@@ -323,7 +328,7 @@ export const buildTranscodeArgs = ({
         args.push("-c:v", "copy");
     } else {
         args.push(
-            ...scaleFilter(settings.hwaccel, settings.maxHeight),
+            ...scaleFilter(settings.hwaccel, TRANSCODE_MAX_HEIGHT),
             "-c:v",
             videoEncoder(settings.hwaccel),
             ...qualityArgs(settings),

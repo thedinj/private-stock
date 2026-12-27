@@ -6,7 +6,7 @@ import {
     suggestSets,
     verdictsOfSets,
     compareVideos,
-    dupeSettingsSchema,
+    DUPE_SETTINGS,
     identicalKeeper,
     planIdentical,
     type IdenticalCopy,
@@ -26,7 +26,7 @@ import { PHASH_BYTES, PHASH_MAX_INDEXED_DISTANCE } from "./phash.js";
  * copy of something.
  */
 
-const settings = dupeSettingsSchema.parse({});
+const settings = DUPE_SETTINGS;
 
 /** A hash that differs from a base pattern in exactly `bits` positions. */
 const hashWith = (seed: number, bits = 0): Uint8Array => {
@@ -49,15 +49,20 @@ const frames = (seed: number, count: number, bits = 0): FrameHash[] =>
         hash: hashWith(seed + frameIdx, bits),
     }));
 
-describe("dupeSettingsSchema", () => {
-    it("clamps the distance to what the band index can actually find", () => {
-        // Above the ceiling the index silently stops returning some genuine pairs rather
-        // than slowing down, so a larger number would not widen the net — it would make the
-        // results depend on which pairs happened to share a band.
-        expect(() => dupeSettingsSchema.parse({ imageDistance: 40 })).toThrow();
-        expect(
-            dupeSettingsSchema.parse({ imageDistance: PHASH_MAX_INDEXED_DISTANCE }).imageDistance
-        ).toBe(PHASH_MAX_INDEXED_DISTANCE);
+describe("DUPE_SETTINGS", () => {
+    it("asks only for what the band index can actually find", () => {
+        // Above the ceiling the index silently stops returning some genuine pairs rather than
+        // slowing down, so results would depend on which pairs happened to share a band.
+        expect(DUPE_SETTINGS.imageDistance).toBeLessThanOrEqual(PHASH_MAX_INDEXED_DISTANCE);
+        expect(DUPE_SETTINGS.frameDistance).toBeLessThanOrEqual(PHASH_MAX_INDEXED_DISTANCE);
+    });
+
+    it("is written down as production's marks were earned", () => {
+        // The pass compares this text with the one its marks were made under (`jobs/dupes.ts`), so
+        // even a changed order has it examine the whole library again.
+        expect(JSON.stringify(DUPE_SETTINGS)).toBe(
+            '{"imageDistance":5,"frameDistance":5,"videoFrameRatio":0.6,"minMatchingFrames":3}'
+        );
     });
 });
 

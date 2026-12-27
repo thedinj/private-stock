@@ -294,7 +294,8 @@ for the same reasons: it describes the deployment, must match a port the compose
 publishes, and decides where a credential is sent.
 
 Everything an admin might change at runtime is a `Setting` row edited in the UI — scan
-interval, transcode profiles, hwaccel, artifact quality, trash retention, dupe thresholds.
+interval, hwaccel, quiet hours, trash retention. A value nobody changes is a constant instead
+(ARCHITECTURE.md §12b "A setting nobody changes becomes a constant").
 Adding a key to `config.json` means someone has to SSH in to change it, so it needs
 justification.
 

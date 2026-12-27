@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { dupeSettingsSchema } from "../dupes.js";
 import { domainKindSchema } from "../libraryDomains.js";
 import { homeLayoutSchema } from "./home.js";
 import { scanSettingsSchema } from "./media.js";
@@ -29,7 +28,6 @@ export const SETTING_KEYS = {
     trashRetention: "trash.retentionDays",
     transcode: "transcode",
     throttle: "processing.throttle",
-    dupes: "dupes",
     stagePolicy: "stages.policy",
     homeLayout: "home.defaultLayout",
     /** The kill switch: background processing paused, and since when (§7c "Pausing"). */
@@ -38,8 +36,6 @@ export const SETTING_KEYS = {
     faceAutoTag: "faces.autoTag",
     /** Names tagging by themselves (§5d "Tagging from a name, by itself"). Saved from Insights. */
     nameAutoTag: "names.autoTag",
-    /** The library's "Won't play in a browser" filter, shown only while this is on (§8). */
-    playbackCheck: "playback.check",
     /** Identical copies cleared every night (§10e "Every night"). Saved from Review › Duplicates. */
     identicalNightly: "dupes.identicalNightly",
     /**
@@ -239,7 +235,6 @@ export const adminSettingsSchema = z.object({
      * ("what should the output look like").
      */
     throttle: throttleSettingsSchema,
-    dupes: dupeSettingsSchema,
     stagePolicy: stagePolicySchema,
     pause: processingPauseSchema,
     /**
@@ -253,15 +248,10 @@ export const adminSettingsSchema = z.object({
      */
     homeLayout: homeLayoutSchema,
     /**
-     * Whether the library offers a filter for the videos a browser is said not to play (§8).
-     *
-     * Off by default because it is a test bench rather than a way of browsing: it exists to try
-     * those files on real devices, and nobody looking for something to watch needs it. The
-     * default is the service's, not a `.default()` here: under `.partial()` a default would fill
-     * in a patch that never mentioned it, and saving any other card would switch this off.
+     * The sites a tag can be searched for on (§6). The defaults are the service's, not a
+     * `.default()` here: under `.partial()` a default would fill in a patch that never mentioned it,
+     * and saving any other card would put the list back.
      */
-    playbackCheck: z.boolean(),
-    /** The sites a tag can be searched for on (§6). No `.default()`, for the reason above. */
     webSearches: webSearchListSchema,
     guestAddress: guestAddressSchema,
 });

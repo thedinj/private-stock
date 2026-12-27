@@ -31,16 +31,6 @@ export const throttleSettingsSchema = z
         /** First hour *after* the window. Exclusive, so 2-8 is six hours, not seven. */
         endHour: z.coerce.number().int().min(0).max(23).default(8),
         /**
-         * Cores an off-peak encode may use, as a share of what the box has.
-         *
-         * The concurrency floor does nothing for transcoding -- that kind is pinned at one
-         * job either way -- and process priority only decides who wins a fight for the CPU,
-         * not how much of an idle CPU ffmpeg takes. A thread cap is the only one of the three
-         * levers that is a hard ceiling, and unlike a cheaper preset it changes how long the
-         * encode takes without changing what comes out of it.
-         */
-        threadShare: z.coerce.number().min(0.1).max(1).default(0.5),
-        /**
          * Whose clock `startHour` and `endHour` are on. Null means the host's own.
          *
          * A number is not a time until something says which clock it is read on, and the
@@ -104,11 +94,22 @@ export const throttleChangesAt = (settings: ThrottleSettings, hour: number): num
 };
 
 /**
+ * Cores an off-peak encode may use, as a share of what the box has. A constant since 2026-12-27,
+ * at the share the production library had settled on: it reaches software encoding alone.
+ *
+ * The concurrency floor does nothing for transcoding -- that kind is pinned at one job either way
+ * -- and process priority only decides who wins a fight for the CPU, not how much of an idle CPU
+ * ffmpeg takes. A thread cap is the only one of the three levers that is a hard ceiling, and unlike
+ * a cheaper preset it changes how long the encode takes without changing what comes out of it.
+ */
+const THROTTLED_THREAD_SHARE = 0.2;
+
+/**
  * How many encoder threads an off-peak transcode may use.
  *
  * Floored at one rather than rounded, because rounding a single-core box down to zero hands
  * ffmpeg a `-threads 0` that means "use everything" -- the exact opposite of the instruction,
  * arrived at by arithmetic, and only on the smallest machines.
  */
-export const throttledThreads = (settings: ThrottleSettings, cpuCount: number): number =>
-    Math.max(1, Math.floor(Math.max(1, cpuCount) * settings.threadShare));
+export const throttledThreads = (cpuCount: number): number =>
+    Math.max(1, Math.floor(cpuCount * THROTTLED_THREAD_SHARE));

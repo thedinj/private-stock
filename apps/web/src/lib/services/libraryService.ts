@@ -19,7 +19,6 @@ import { listMediaReads } from "./mediaService";
 import { forgetKeptOrders } from "./keptOrders";
 import { clearProcessingCache } from "./pipelineService";
 import { inRoom } from "./room";
-import { playbackCheckEnabled } from "./settingsService";
 
 /**
  * Libraries (§12b).
@@ -436,7 +435,6 @@ export const libraryStats = (domain: DomainKind | null): LibraryStats => {
         rootsTotal: roots.length,
         rootsEnabled: roots.filter((root) => root.enabled === 1).length,
         everScanned: roots.some((root) => root.lastScanAt !== null),
-        playbackCheck: playbackCheckEnabled(),
     };
 
     statsCache.set(key, { at: now, stats });

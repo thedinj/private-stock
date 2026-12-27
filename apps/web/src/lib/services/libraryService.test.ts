@@ -497,7 +497,6 @@ describe("the polled summary", () => {
             rootsTotal: 2,
             rootsEnabled: 1,
             everScanned: false,
-            playbackCheck: false,
         });
     });
 

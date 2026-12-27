@@ -2,22 +2,20 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 
 import {
-    SETTING_KEYS,
+    DUPE_SETTINGS,
     alignTilePrints,
     assertSafeRelativePath,
     compareVideos,
     decodeTilePrints,
-    dupeSettingsSchema,
     durationsComparable,
     hammingDistance,
     prepareTilePrints,
     tilePrintRelPath,
     tilesMatch,
-    type DupeSettings,
     type PreparedTilePrints,
 } from "@private-stock/core";
 import { loadConfig } from "@private-stock/core/server";
-import { phashRepo, settingRepo } from "@private-stock/db";
+import { phashRepo } from "@private-stock/db";
 
 /**
  * Which copies in a look-alike group match each other directly (§10i).
@@ -35,15 +33,9 @@ export interface LinkMember {
     durationMs: number | null;
 }
 
-const loadSettings = (): DupeSettings => {
-    const parsed = dupeSettingsSchema.safeParse(settingRepo.get(SETTING_KEYS.dupes, {}));
-
-    return parsed.success ? parsed.data : dupeSettingsSchema.parse({});
-};
-
 /** Whether two of these copies match on their own, without a third between them. */
 export const directMatcher = (members: LinkMember[]): ((a: string, b: string) => boolean) => {
-    const settings = loadSettings();
+    const settings = DUPE_SETTINGS;
     const byId = new Map(members.map((member) => [member.id, member]));
     const { dataDir } = loadConfig();
     const prints = new Map<string, PreparedTilePrints | null>();

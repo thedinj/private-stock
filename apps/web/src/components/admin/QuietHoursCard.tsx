@@ -1,23 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-    Card,
-    Group,
-    NumberInput,
-    Select,
-    Slider,
-    Stack,
-    Switch,
-    Text,
-    Title,
-} from "@mantine/core";
+import { Card, Group, NumberInput, Select, Stack, Switch, Text, Title } from "@mantine/core";
 
 import { supportedTimeZones, systemTimeZone, timeZoneOffsetLabel } from "@private-stock/core";
 
 import { useAdminSettings, useSaveAdminSettings, useSettingsDraft } from "@/lib/api/adminSettings";
 
-import { edgeLabel } from "./edgeLabel";
 import { ServerClock, useProcessingStatus } from "./ProcessingProgress";
 import { SaveRow } from "./SaveRow";
 
@@ -135,30 +124,6 @@ export const QuietHoursCard: React.FC = () => {
                                 }
                             />
                         </Group>
-
-                        {/* The only lever that actually caps a transcode: that job runs one at
-                            a time at every hour, so there is no concurrency to reduce. */}
-                        <Stack gap={4}>
-                            <Text size="sm" fw={500}>
-                                Encoder cores outside the window
-                            </Text>
-                            <Slider
-                                min={0.1}
-                                max={1}
-                                step={0.1}
-                                value={throttle.threadShare}
-                                onChange={(value) => set({ ...throttle, threadShare: value })}
-                                marks={[
-                                    { value: 0.25, label: "¼" },
-                                    { value: 0.5, label: "half" },
-                                    { value: 1, label: edgeLabel("all", "end") },
-                                ]}
-                            />
-                            <Text size="xs" c="dimmed" mt="xs">
-                                Lower means encodes take longer and leave more for everything else;
-                                the finished file looks the same.
-                            </Text>
-                        </Stack>
                     </>
                 )}
 

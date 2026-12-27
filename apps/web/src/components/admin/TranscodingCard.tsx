@@ -100,114 +100,57 @@ export const TranscodingCard: React.FC = () => {
                     }
                 />
 
-                <Group grow align="flex-start">
-                    <Stack gap="xs">
-                        <Select
-                            label="Hardware acceleration"
-                            description="Not checked on save — test it"
-                            data={["none", "vaapi", "qsv", "nvenc"]}
-                            value={transcode?.hwaccel ?? "none"}
-                            onChange={(value) => {
-                                if (!value) return;
-                                // A result describes the mode it was run for.
-                                probe.reset();
-                                patch({ hwaccel: value as Transcode["hwaccel"] });
-                            }}
-                        />
+                <Stack gap="xs">
+                    <Select
+                        w={{ base: "100%", xs: 260 }}
+                        label="Hardware acceleration"
+                        description="Not checked on save — test it"
+                        data={["none", "vaapi", "qsv", "nvenc"]}
+                        value={transcode?.hwaccel ?? "none"}
+                        onChange={(value) => {
+                            if (!value) return;
+                            // A result describes the mode it was run for.
+                            probe.reset();
+                            patch({ hwaccel: value as Transcode["hwaccel"] });
+                        }}
+                    />
 
-                        <Group gap="xs" align="center">
-                            <Button
-                                variant="default"
-                                size="xs"
-                                loading={probe.isPending}
-                                onClick={() => transcode && probe.mutate(transcode.hwaccel)}
-                            >
-                                Test
-                            </Button>
-                            {probe.isPending && (
-                                <Text size="xs" c="dimmed">
-                                    Encoding a one-second test clip…
+                    <Group gap="xs" align="center">
+                        <Button
+                            variant="default"
+                            size="xs"
+                            loading={probe.isPending}
+                            onClick={() => transcode && probe.mutate(transcode.hwaccel)}
+                        >
+                            Test
+                        </Button>
+                        {probe.isPending && (
+                            <Text size="xs" c="dimmed">
+                                Encoding a one-second test clip…
+                            </Text>
+                        )}
+                    </Group>
+
+                    {probe.data && (
+                        <Alert
+                            color={probe.data.ok ? "brass" : "oxblood"}
+                            variant="light"
+                            title={
+                                probe.data.ok
+                                    ? `${probe.data.encoder} works here`
+                                    : `${probe.data.encoder} is not usable here`
+                            }
+                        >
+                            <Text size="xs">{probe.data.detail}</Text>
+                            {!probe.data.ok && (
+                                <Text size="xs" mt={4}>
+                                    Jobs would fail with this setting. Leave it on{" "}
+                                    <strong>none</strong> unless a test passes.
                                 </Text>
                             )}
-                        </Group>
-
-                        {probe.data && (
-                            <Alert
-                                color={probe.data.ok ? "brass" : "oxblood"}
-                                variant="light"
-                                title={
-                                    probe.data.ok
-                                        ? `${probe.data.encoder} works here`
-                                        : `${probe.data.encoder} is not usable here`
-                                }
-                            >
-                                <Text size="xs">{probe.data.detail}</Text>
-                                {!probe.data.ok && (
-                                    <Text size="xs" mt={4}>
-                                        Jobs would fail with this setting. Leave it on{" "}
-                                        <strong>none</strong> unless a test passes.
-                                    </Text>
-                                )}
-                            </Alert>
-                        )}
-                    </Stack>
-
-                    <NumberInput
-                        label="Maximum height"
-                        description="Never upscaled"
-                        min={240}
-                        max={2160}
-                        step={120}
-                        value={transcode?.maxHeight ?? 1080}
-                        onChange={(value) =>
-                            patch({ maxHeight: typeof value === "number" ? value : 1080 })
-                        }
-                    />
-                </Group>
-
-                {/* Bottom-aligned: the two descriptions wrap to different heights on a phone. */}
-                <Group grow align="flex-end">
-                    <NumberInput
-                        label="Quality (CRF)"
-                        description="Lower is better and larger. Software only."
-                        min={14}
-                        max={35}
-                        value={transcode?.crf ?? 21}
-                        onChange={(value) => patch({ crf: typeof value === "number" ? value : 21 })}
-                    />
-                    <Select
-                        label="Preset"
-                        description="Slower is smaller, and much more CPU"
-                        data={[
-                            "ultrafast",
-                            "superfast",
-                            "veryfast",
-                            "faster",
-                            "fast",
-                            "medium",
-                            "slow",
-                        ]}
-                        value={transcode?.preset ?? "veryfast"}
-                        onChange={(value) =>
-                            value && patch({ preset: value as Transcode["preset"] })
-                        }
-                    />
-                </Group>
-
-                {transcode?.hwaccel !== "none" && (
-                    <NumberInput
-                        label="Hardware bitrate (kbps)"
-                        description="Hardware encoders take a bitrate rather than a quality"
-                        min={500}
-                        max={20_000}
-                        step={500}
-                        w={{ base: "100%", xs: 260 }}
-                        value={transcode?.hwBitrateKbps ?? 4_000}
-                        onChange={(value) =>
-                            patch({ hwBitrateKbps: typeof value === "number" ? value : 4_000 })
-                        }
-                    />
-                )}
+                        </Alert>
+                    )}
+                </Stack>
 
                 <SaveRow
                     onSave={commit}

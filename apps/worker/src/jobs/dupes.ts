@@ -8,7 +8,7 @@ import {
     clusterPairs,
     compareVideos,
     decodeTilePrints,
-    dupeSettingsSchema,
+    DUPE_SETTINGS,
     durationsComparable,
     hammingDistance,
     prepareTilePrints,
@@ -17,7 +17,6 @@ import {
     type DupeSettings,
     type Pair,
     type PreparedTilePrints,
-    SETTING_KEYS,
 } from "@private-stock/core";
 import { loadConfig } from "@private-stock/core/server";
 import { db, dupeRepo, phashRepo, settingRepo } from "@private-stock/db";
@@ -67,14 +66,6 @@ export const queueDupePass = (): void => {
         priority: 200,
         availableAt: new Date(Date.now() + DUPE_SETTLE_MS),
     });
-};
-
-export const loadDupeSettings = (): DupeSettings => {
-    const parsed = dupeSettingsSchema.safeParse(settingRepo.get(SETTING_KEYS.dupes, {}));
-
-    // A malformed setting must not stop duplicate detection: defaults are always valid, and
-    // an admin who typed something impossible gets the default rather than a dead feature.
-    return parsed.success ? parsed.data : dupeSettingsSchema.parse({});
 };
 
 /**
@@ -474,7 +465,7 @@ const CANDIDATE_RECIPE = 3;
  *
  * The thresholds decide which pairs count at all, so lowering `imageDistance` after a library
  * has been clustered would otherwise apply only to items hashed from that moment on. The
- * setting would appear to do nothing to the library it was changed for, which is all of it.
+ * change would appear to do nothing to the library it was made for, which is all of it.
  *
  * Only the marks are cleared. `upsertGroup` returns the identical group rather than replacing
  * it, so everything that still clusters the same way keeps its id and its review state
@@ -496,7 +487,7 @@ const forgetIfSettingsChanged = (settings: DupeSettings): void => {
 };
 
 export const runDupes = async (_job: JobRow): Promise<void> => {
-    const settings = loadDupeSettings();
+    const settings = DUPE_SETTINGS;
 
     forgetIfSettingsChanged(settings);
 

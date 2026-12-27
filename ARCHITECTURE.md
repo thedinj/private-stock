@@ -5710,11 +5710,9 @@ MP4", "H.264 in MPEG-TS"), takes the same two samples of each for every device, 
 one small muted player, one at a time because phones have few decoders. It records a picture
 (decoded frames), sound (`webkitAudioDecodedByteCount`; Chrome decodes a muted element's audio
 because that audio is its clock) and whether playback kept going. Opening it on a device is the
-whole test, and its summary is plain text for comparing devices. The card's switch
-(`playback.check`, off by default) adds "Won't play in a browser" to the filter panel
-(`playback=blocked`) for looking at the files themselves. It is off by default because it is a
-test bench, not a way of browsing. That filter is the one place the verdict is asked in SQL
-(`playbackBlockedSql`). It is built from the same lists (`PLAYBACK_RULES`), and
+whole test, and its summary is plain text for comparing devices. (A switch that added "Won't play in
+a browser" to the filter panel was never turned on, and went on 2026-12-27.) The list, and the
+transcode sweep's, ask the verdict in SQL (`playbackBlockedSql`). It is built from the same lists (`PLAYBACK_RULES`), and
 `playbackFilter.test.ts` asks both implementations about each edge case, so they cannot drift
 silently.
 
@@ -6637,7 +6635,7 @@ The schema uses **eight 8-bit bands**, guaranteeing distance 7 — enough for or
 re-encodes and rescales. The cost is selectivity: 256 buckets per band rather than 65536, so
 a lookup returns a few hundred rows rather than a handful. That is the right trade, because a
 candidate costs one XOR and a popcount while a missed duplicate is kept forever. The
-threshold setting is clamped to this ceiling, since a larger number would not widen the net —
+thresholds stay under this ceiling (a test holds them to it), since a larger number would not widen the net —
 it would only make results depend on which pairs happened to share a band.
 
 **One shared band is necessary, not selective.** A video brings twelve frames, so a lookup is
@@ -6743,7 +6741,9 @@ backlog: at 500 seeds a pass, an import of 200k items would take days if every p
 
 Changing a threshold clears every mark, because the thresholds decide which pairs count at
 all — otherwise lowering `imageDistance` would apply only to items hashed afterwards, and the
-setting would appear to do nothing to the library it was changed for. Only the marks are
+change would appear to do nothing to the library it was made for. They are constants
+(`DUPE_SETTINGS`) since 2026-12-27: they had a form behind a Rules drawer that production never
+saved. Only the marks are
 cleared; `upsertGroup` returns the identical group rather than replacing it, so anything that
 still clusters the same way keeps its id and its review state. A change to how candidates
 are found does the same — the fingerprint the marks are checked against carries a recipe
@@ -8288,8 +8288,8 @@ accidentally run with a default one.
 the configuration; duplicating it into a second file is how the two drift apart.
 
 Everything operational lives in `Setting`, typed by a zod schema and rendered from it: scan
-interval and watch toggle, transcode profiles, hwaccel mode, artifact quality and sprite
-interval, trash retention, backup schedule and count, duplicate thresholds, default home
+interval and watch toggle, hwaccel mode, artifact quality and sprite
+interval, trash retention, backup schedule and count, default home
 layout, whether self-registration is allowed. Settings are validated on write and cached in
 each process with a change notification, so no restart is needed.
 
@@ -8503,6 +8503,17 @@ pointing at it, and a sweep running in that window would delete the artifact of 
 to report success — leaving a row with no bytes, which is worse than the litter because
 nothing looks wrong.
 
+### A setting nobody changes becomes a constant
+
+Agreed with the owner 2026-12-27, with the library calibrated. A setting earns its place by being
+changed, or by describing something only this household knows (its hours, its hardware, how long to
+keep the bin). One that was tuned once, or never, is a constant with its reason beside it: it is
+easier to find in the source than on a page, and the page is shorter for everybody. What went, after
+reading what production had ever saved: OCR's twelve values with their bench and tuner (§5d "How OCR
+reads is fixed"), a rendition's height, quality, preset and bitrate, the share of cores an encode may
+use outside quiet hours (0.2, as production had it), the four duplicate thresholds, and the "Won't
+play in a browser" filter's switch. Their rows in `Setting` are left where they are, unread.
+
 ### One settings contract; each setting beside what it configures
 
 Settings arrived feature by feature, each reading its key where the code that needed it
@@ -8519,7 +8530,7 @@ a cockpit: four processing cards scattered between People and Invitations, dupli
 two pages from the duplicates, trash retention away from the trash, OCR switched on in one place
 and configured in another. Each setting now sits beside what it configures, by one rule: a
 **stage's** settings are on Processing (Stages and Transcoding tabs, quiet hours with the
-stages); a **queue's** settings are in that queue's **Rules** drawer (Duplicates, Trash); the
+stages); a **queue's** settings are in that queue's **Rules** drawer (Trash); the
 scan schedule is on Libraries. Review tabs hold decisions, never configuration. Every section
 still reads and writes the one `admin.settings()` contract, so nothing can disagree.
 

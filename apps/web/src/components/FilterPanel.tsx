@@ -19,7 +19,6 @@ import {
     useRecordTagPick,
     useTagNames,
 } from "@/lib/api/facets";
-import { useLibraryStats } from "@/lib/api/libraries";
 import { useReviewPasses } from "@/lib/api/reviewPasses";
 import { describeGroup, describeRating } from "@/lib/filterWords";
 import {
@@ -294,8 +293,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
             (measure) => view.measures[measure].min !== null || view.measures[measure].max !== null
         ).length +
         (view.orientation ? 1 : 0) +
-        (view.animated ? 1 : 0) +
-        (view.playback ? 1 : 0);
+        (view.animated ? 1 : 0);
 
     const { data, isLoading } = useLibraryFacets(settled ?? view);
     const { data: tagNames } = useTagNames(view);
@@ -329,10 +327,6 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     const reach = keywordReach(view, keywordPicked);
 
     const [advancedOpen, setAdvancedOpen] = useState(false);
-    const { data: stats } = useLibraryStats();
-    // Offered only while an administrator has the playback check on (§8) -- and still shown
-    // while it is set, so a view that arrived with it can always be cleared from here.
-    const offerPlayback = stats?.playbackCheck === true || view.playback !== null;
     const names = useFilterNames(view);
     const { data: passList } = useReviewPasses();
     // This room's passes, and any the view names that the list no longer has.
@@ -791,25 +785,6 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                             {group.rows.map((row) => renderRow(row))}
                         </Stack>
                     ))}
-
-                    {offerPlayback && (
-                        <Switch
-                            pt={8}
-                            label="Won't play in a browser"
-                            description="Videos the app expects a browser to refuse"
-                            color="brass"
-                            checked={view.playback !== null}
-                            onChange={(event) =>
-                                onChange({
-                                    ...view,
-                                    playback: event.currentTarget.checked ? "blocked" : null,
-                                    // Only videos can match, so it narrows the kind as the
-                                    // video-only rows above do.
-                                    kind: event.currentTarget.checked ? "video" : view.kind,
-                                })
-                            }
-                        />
-                    )}
                 </Stack>
             </Section>
 

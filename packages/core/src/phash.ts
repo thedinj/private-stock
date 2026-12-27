@@ -55,7 +55,7 @@ export const PHASH_BAND_BITS = PHASH_BITS / PHASH_BANDS;
  * The largest distance the band index is guaranteed to find.
  *
  * Any threshold above this silently loses recall rather than failing, so it is exported as a
- * hard ceiling and the settings schema clamps to it.
+ * hard ceiling that `DUPE_SETTINGS` is tested against.
  */
 export const PHASH_MAX_INDEXED_DISTANCE = PHASH_BANDS - 1;
 

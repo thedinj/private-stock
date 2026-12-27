@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, Stack, Tabs, Text } from "@mantine/core";
+import { Alert, Button, Stack, Tabs } from "@mantine/core";
 import { useMutation } from "@tanstack/react-query";
 
 import { reviewMedia, reviewMediaKind } from "@private-stock/core";
@@ -8,14 +8,12 @@ import { reviewMedia, reviewMediaKind } from "@private-stock/core";
 import { roomRuns } from "@/lib/activeDomain";
 import { api, getCurrentUser } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
-import { DupeRulesForm } from "@/components/admin/DupeRulesForm";
-import { RulesDrawer } from "@/components/admin/RulesDrawer";
 import { DupeSheet } from "@/components/dupes/DupeSheet";
 import { IdenticalPanel } from "@/components/dupes/IdenticalPanel";
 import { SortedApart } from "@/components/dupes/SortedApart";
 import { ReviewKindFilter } from "@/components/review/ReviewKindFilter";
 import { PagePlate } from "@/components/shell/PagePlate";
-import { defineView, enumField, flagField, pageField, useUrlView } from "@/lib/urlView";
+import { defineView, enumField, pageField, useUrlView } from "@/lib/urlView";
 
 /**
  * Duplicates (§10c, §10e): three tabs, because there are three different visits.
@@ -46,7 +44,6 @@ const dupesView = defineView("/review/duplicates", {
     tab: enumField("tab", ["identical", "near", "reviewed"], "identical"),
     page: pageField(),
     sheet: pageField("sheet"),
-    rules: flagField("rules"),
     // Videos unless asked: photos are the exception in this collection (§10c).
     media: enumField("media", reviewMedia, "video"),
 });
@@ -80,30 +77,15 @@ const DuplicatesPage: React.FC = () => {
                 title="Duplicates"
                 lede="Ratings, tags, notes and playlist places move to the copy you keep."
                 actions={
-                    <>
-                        {/* "Re-check", not "scan": scanning is what finds files on disk, on the
-                            Libraries page. This compares the files already catalogued. */}
-                        <Button
-                            variant="default"
-                            loading={rescan.isPending}
-                            onClick={() => rescan.mutate()}
-                        >
-                            Re-check for duplicates
-                        </Button>
-                        <RulesDrawer
-                            title="Duplicate rules"
-                            opened={view.rules}
-                            onOpen={() => apply({ rules: true })}
-                            onClose={() => apply({ rules: false })}
-                        >
-                            <Stack gap="md">
-                                <Text size="sm" c="dimmed">
-                                    How alike two files must be to be offered here.
-                                </Text>
-                                <DupeRulesForm />
-                            </Stack>
-                        </RulesDrawer>
-                    </>
+                    /* "Re-check", not "scan": scanning is what finds files on disk, on the
+                            Libraries page. This compares the files already catalogued. */
+                    <Button
+                        variant="default"
+                        loading={rescan.isPending}
+                        onClick={() => rescan.mutate()}
+                    >
+                        Re-check for duplicates
+                    </Button>
                 }
             />
 

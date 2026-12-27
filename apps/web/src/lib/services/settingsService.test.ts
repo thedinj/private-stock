@@ -59,8 +59,6 @@ describe("reading", () => {
         // Off until asked for: it is the one feature that spends CPU and disk on its own.
         expect(transcodeEnabled(settings.stagePolicy)).toBe(false);
         expect(settings.transcode.retentionDays).toBe(7);
-        expect(settings.transcode.crf).toBe(21);
-        expect(settings.dupes.imageDistance).toBeGreaterThan(0);
         expect(settings.trash.retentionDays).toBe(7);
         // Nothing decided is the default state, and it is what lets a stage added later
         // arrive at whatever its own `mode` says (§7b).
@@ -75,9 +73,9 @@ describe("reading", () => {
      * edit that caused it.
      */
     it("ignores a stored value that does not validate", () => {
-        store.set(SETTING_KEYS.transcode, { crf: "not a number", hwaccel: "telepathy" });
+        store.set(SETTING_KEYS.transcode, { retentionDays: 30, hwaccel: "telepathy" });
 
-        expect(loadAdminSettings().transcode.crf).toBe(21);
+        expect(loadAdminSettings().transcode).toEqual({ retentionDays: 7, hwaccel: "none" });
     });
 });
 
@@ -94,16 +92,16 @@ describe("writing", () => {
      * of them touched, and the form would still have said the right thing when they left it.
      */
     it("leaves every group the caller did not send alone", () => {
-        saveAdminSettings({ dupes: { ...loadAdminSettings().dupes, imageDistance: 2 } }, ["admin"]);
+        saveAdminSettings({ scan: { intervalMinutes: 90, watch: true } }, ["admin"]);
         saveAdminSettings({ trash: { retentionDays: 14 } }, ["admin"]);
 
         const after = loadAdminSettings();
 
-        expect(after.dupes.imageDistance).toBe(2);
+        expect(after.scan.intervalMinutes).toBe(90);
         expect(after.trash.retentionDays).toBe(14);
         // Never written, so still the default rather than something the patch invented.
         expect(store.has(SETTING_KEYS.transcode)).toBe(false);
-        expect(after.transcode.crf).toBe(21);
+        expect(after.transcode.retentionDays).toBe(7);
     });
 
     /**
@@ -188,7 +186,7 @@ describe("switching transcoding off", () => {
         enable();
 
         saveAdminSettings({ stagePolicy: { transcode: true, ocr: false } }, ["admin"]);
-        saveAdminSettings({ transcode: transcodeSettingsSchema.parse({ maxHeight: 720 }) }, [
+        saveAdminSettings({ transcode: transcodeSettingsSchema.parse({ retentionDays: 30 }) }, [
             "admin",
         ]);
 
@@ -211,7 +209,7 @@ describe("web searches", () => {
         expect(webSearchesFor("family")).toEqual([]);
 
         // Another card's save says nothing about this one.
-        saveAdminSettings({ playbackCheck: true }, ["admin"]);
+        saveAdminSettings({ trash: { retentionDays: 3 } }, ["admin"]);
         expect(webSearchesFor("family")).toEqual([]);
     });
 
