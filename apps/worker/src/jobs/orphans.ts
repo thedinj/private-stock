@@ -735,6 +735,40 @@ export const runOrphanSweep = async (): Promise<void> => {
         console.warn("Some chosen tag pictures name files that are gone; leaving the rows alone");
     }
 
+    /** Frames read ahead (§6 "Prints are read ahead"). A row whose file has gone is read again. */
+    const printRows = (
+        db
+            .prepare(
+                `SELECT "mediaId", "kind", "foundAtMs", "relPath",
+                        ("generatedAt" < datetime('now', '-1 hour')) AS "settled"
+                   FROM "PrintFrame" WHERE "relPath" IS NOT NULL`
+            )
+            .all() as {
+            mediaId: string;
+            kind: string;
+            foundAtMs: number;
+            relPath: string;
+            settled: 0 | 1;
+        }[]
+    ).map((row) => ({ ...row, id: row.relPath }));
+    const prints = await sweepDirectory({
+        dir: paths.prints,
+        storedPrefix: "prints",
+        referenced: new Set(printRows.map((row) => normalise(row.relPath))),
+    });
+    const dropPrint = db.prepare(
+        `DELETE FROM "PrintFrame" WHERE "mediaId" = ? AND "kind" = ? AND "foundAtMs" = ?`
+    );
+    const printsReclaimed = (
+        findMissing(config.dataDir, printRows, {
+            onDisk: prints.onDisk,
+            prefixes: new Set(["prints"]),
+        }) ?? []
+    ).reduce(
+        (count, row) => count + dropPrint.run(row.mediaId, row.kind, row.foundAtMs).changes,
+        0
+    );
+
     const result: OrphanSweepResult = {
         art: art.removed,
         captures: captures.removed,
@@ -745,9 +779,10 @@ export const runOrphanSweep = async (): Promise<void> => {
         tileprints: tilePrintFiles.removed,
         segments: segmentFiles.removed,
         tags: tagPictures.removed,
-        frames: frames.removed,
+        frames: frames.removed + prints.removed,
         reclaimed:
             picturesReclaimed +
+            printsReclaimed +
             vectorFiles.reclaimed +
             faceFiles.reclaimed +
             tilePrintFiles.reclaimed +

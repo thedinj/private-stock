@@ -81,9 +81,17 @@ beforeEach(() => {
         DROP TABLE IF EXISTS "MediaStage";
         DROP TABLE IF EXISTS "TagPicture";
         DROP TABLE IF EXISTS "AddedFace";
+        DROP TABLE IF EXISTS "PrintFrame";
         DROP TABLE IF EXISTS "Media";
         CREATE TABLE "Media" ("id" TEXT NOT NULL PRIMARY KEY);
         CREATE TABLE "AddedFace" ("faceId" TEXT NOT NULL PRIMARY KEY);
+        CREATE TABLE "PrintFrame" (
+            "mediaId" TEXT NOT NULL,
+            "kind" TEXT NOT NULL,
+            "foundAtMs" INTEGER NOT NULL,
+            "relPath" TEXT,
+            "generatedAt" DATETIME NOT NULL DEFAULT '2000-01-01 00:00:00'
+        );
         CREATE TABLE "TagPicture" (
             "tagId" TEXT NOT NULL,
             "source" TEXT NOT NULL,
@@ -580,5 +588,24 @@ describe("runOrphanSweep, frames kept for pages (§9)", () => {
 
         expect(existsSync(kept)).toBe(true);
         expect(existsSync(purged)).toBe(false);
+    });
+});
+
+describe("runOrphanSweep, frames read ahead", () => {
+    it("keeps a referenced one, removes the rest, and drops a row whose file has gone", async () => {
+        const kept = givenFile("prints/me/media-1-face-1.webp");
+        const orphan = givenFile("prints/me/media-2-face-1.webp");
+        const insert = db.prepare(
+            `INSERT INTO "PrintFrame" ("mediaId", "kind", "foundAtMs", "relPath") VALUES (?, 'face', 1, ?)`
+        );
+
+        insert.run("media-1", "prints/me/media-1-face-1.webp");
+        insert.run("media-3", "prints/me/media-3-face-1.webp");
+
+        await runOrphanSweep();
+
+        expect(existsSync(kept)).toBe(true);
+        expect(existsSync(orphan)).toBe(false);
+        expect(db.prepare(`SELECT "mediaId" FROM "PrintFrame"`).pluck().all()).toEqual(["media-1"]);
     });
 });

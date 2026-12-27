@@ -8,6 +8,7 @@ import {
     isThrottled,
     processingIsActive,
     holdsUntil,
+    printsProgressSchema,
     fullSpeedNow,
     processingPauseSchema,
     runningAnyway,
@@ -51,7 +52,7 @@ type ProcessingSnapshot = {
     at: number;
     busy: boolean;
     settings: ThrottleSettings;
-    status: Pick<ProcessingStatus, "scan" | "stages" | "queue">;
+    status: Pick<ProcessingStatus, "scan" | "stages" | "prints" | "queue">;
 };
 
 let cache: ProcessingSnapshot | null = null;
@@ -135,7 +136,8 @@ export const getProcessingStatus = async (auth: AuthContext): Promise<Processing
         snapshot = cache;
     } else {
         const asked = generation;
-        const status = await runOffThread(statusReads());
+        const read = await runOffThread(statusReads());
+        const status = { ...read, prints: printsProgress(read.queue) };
 
         snapshot = {
             at: now,
@@ -175,7 +177,7 @@ export const getProcessingStatus = async (auth: AuthContext): Promise<Processing
  * every couple of seconds while anything ran: 0.5-1.7 s at a time on the NAS (2026-12-02,
  * `[stall]`).
  */
-function* statusReads(): ReadPlan<ProcessingSnapshot["status"]> {
+function* statusReads(): ReadPlan<Omit<ProcessingSnapshot["status"], "prints">> {
     const running = yield* read("currentScanRun");
     const queue = yield* read("queueSummary");
     const processable = yield* read("countProcessable");
@@ -194,6 +196,16 @@ function* statusReads(): ReadPlan<ProcessingSnapshot["status"]> {
         queue,
     };
 }
+
+/** How far tags' pages have been read ahead, as the job last said (§13c): one small row. */
+const printsProgress = (queue: ProcessingStatus["queue"]): ProcessingStatus["prints"] => {
+    const stored = printsProgressSchema.safeParse(settingRepo.get(SETTING_KEYS.printsProgress, {}));
+    const jobs = queue.byKind.find((row) => row.kind === "tagPrints");
+
+    return stored.success
+        ? { ...stored.data, queued: (jobs?.pending ?? 0) + (jobs?.claimed ?? 0) }
+        : null;
+};
 
 /**
  * The stored window, or the defaults when the row is absent or unparseable.

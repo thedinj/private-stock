@@ -90,6 +90,8 @@ export const CONCURRENCY: Record<string, number> = {
     // Library-wide, and replace each tag's picture files in place.
     tagPictures: 1,
     tagLookPictures: 1,
+    // Library-wide too, a few minutes at a time.
+    tagPrints: 1,
     // Library-wide reads that replace each person's snapshot whole (§14i). I/O, not a core.
     insights: 1,
     // Library-wide reads, then one tag batch per performer (§5d "Tagging from a name, by itself").
@@ -169,6 +171,7 @@ export const CPU_BOUND: ReadonlySet<string> = new Set([
     // Decodes a frame of the original at full size, as `cover` does (§6 "A tag's picture").
     "tagPictures",
     "tagLookPictures",
+    "tagPrints",
     "transcode",
     "reelRender",
 ]);

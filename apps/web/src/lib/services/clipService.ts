@@ -24,6 +24,7 @@ import {
 import {
     clipRepo,
     clipTagRepo,
+    jobRepo,
     db,
     mediaRepo,
     reelRepo,
@@ -186,6 +187,9 @@ export const getClipDetail = (clipId: string, auth: AuthContext): ClipDetail => 
     };
 };
 
+/** A clip's opening is read ahead for its tags' pages, once nobody is here (§6). */
+const readOpeningAhead = (): void => jobRepo.enqueueKind("tagPrints", 215, 120);
+
 export const createClip = (mediaId: string, input: CreateClipInput, auth: AuthContext): Clip => {
     const media = readableMedia(mediaId, auth);
 
@@ -245,6 +249,8 @@ export const createClip = (mediaId: string, input: CreateClipInput, auth: AuthCo
     for (const kind of coinedIn) {
         vocabularyChanged(kind, allowsPrivate(kind) ? auth.userId : null);
     }
+
+    readOpeningAhead();
 
     const row = clipRepo.findSummary(id)!;
 
@@ -452,6 +458,8 @@ export const updateClip = (clipId: string, input: UpdateClipInput, auth: AuthCon
         startMs: span.startMs,
         endMs: span.endMs,
     });
+
+    if (span.startMs !== existing.startMs) readOpeningAhead();
 
     const row = clipRepo.findSummary(clipId)!;
 

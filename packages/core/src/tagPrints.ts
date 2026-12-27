@@ -7,6 +7,8 @@
  * greet somebody every day.
  */
 
+import { PathSafetyError } from "./errors.js";
+
 /** How many prints a page shows. */
 export const TAG_PRINTS = 3;
 
@@ -72,7 +74,9 @@ export const minglePrints = (
 export const drawLeaning = (
     picked: ReadonlyMap<string, number>,
     others: readonly string[],
-    random: () => number
+    random: () => number,
+    /** Picked ones that were left out of `picked`, which still lean the draw towards the rest. */
+    unlisted = 0
 ): string[] => {
     const left = new Map(picked);
     const rest = others.filter((id) => !picked.has(id));
@@ -86,7 +90,7 @@ export const drawLeaning = (
         return id;
     };
     const leaning = (): string | undefined =>
-        random() < printLean(left.size)
+        random() < printLean(left.size + unlisted)
             ? (fromPicked() ?? rest.shift())
             : (rest.shift() ?? fromPicked());
 
@@ -105,7 +109,8 @@ export const drawLeaning = (
 export const drawPrints = <P extends PrintPick>(
     picks: readonly P[],
     others: readonly string[],
-    random: () => number
+    random: () => number,
+    unlisted = 0
 ): DrawnPrint<P>[] => {
     const picked = new Map<string, P[]>();
 
@@ -118,7 +123,7 @@ export const drawPrints = <P extends PrintPick>(
         [...picked].map(([id, theirs]) => [id, Math.max(...theirs.map(weightOf))])
     );
 
-    return drawLeaning(best, others, random).map((mediaId) => {
+    return drawLeaning(best, others, random, unlisted).map((mediaId) => {
         const theirs = picked.get(mediaId);
 
         return { mediaId, pick: theirs ? weighted(theirs, weightOf, random) : null };
@@ -139,3 +144,112 @@ export const arrangePrints = <T>(prints: readonly T[], flip: boolean): T[] => {
 /** Two frames of one video nearer than this look like the same print twice. */
 export const printGap = (durationMs: number | null): number =>
     Math.max(5_000, (durationMs ?? 0) * 0.05);
+
+/**
+ * Frames read ahead of time (§6 "Prints are read ahead"): for each performer a few confirmed
+ * faces, and every clip's opening, so a tag's page shows them without waiting for the disk.
+ */
+
+/** How many faces of a performer's are kept ready. */
+export const PRINT_POOL = 6;
+
+/** How many of those are, by choice, from items somebody loves; the rest from anything else. */
+const POOL_LOVED = 3;
+
+/** How wide a frame is read for a print, and for the dialogue that frames a tag's picture. */
+export const STILL_WIDTH = 1280;
+
+/** The least of the frame's height a face fills to be printed for its own sake. */
+export const PRINT_MIN_FACE = 0.15;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A performer's pool changes one face on one day of this many. */
+const SWAP_DAYS = 7;
+
+export type PrintFrameKind = "face" | "clip";
+
+/** Where a frame's file lives under `dataDir`. Built only from an id this app minted. */
+export const printFrameRelPath = (
+    mediaId: string,
+    kind: PrintFrameKind,
+    foundAtMs: number
+): string => {
+    if (!/^[A-Za-z0-9-]{8,64}$/.test(mediaId) || !Number.isInteger(foundAtMs) || foundAtMs < 0) {
+        throw new PathSafetyError(`Not a moment of an item: "${mediaId}" at ${foundAtMs}`);
+    }
+
+    return `prints/${mediaId.slice(0, 2)}/${mediaId}-${kind}-${foundAtMs}.webp`;
+};
+
+export interface PoolFace {
+    mediaId: string;
+    atMs: number;
+    durationMs: number | null;
+    /** On an item somebody loves. */
+    loved: boolean;
+    /** When its frame was read, in epoch ms; null while it has not been. */
+    readyAt: number | null;
+}
+
+/**
+ * What a performer's pool needs: the faces to read next, and the ones to let go once one has been.
+ *
+ * A pool short of `PRINT_POOL` is filled. A full one swaps its oldest face for a new one, on one
+ * day in seven that differs from performer to performer, so a night's work stays small. Different
+ * items come before a second moment of one, and moments of one item are kept well apart.
+ */
+export const planPrintPool = <F extends PoolFace>(
+    tagId: string,
+    faces: readonly F[],
+    now: number,
+    random: () => number
+): { add: F[]; drop: F[] } => {
+    const ready = faces.filter((face) => face.readyAt !== null);
+    const oldest = [...ready].sort((a, b) => a.readyAt! - b.readyAt!);
+    const slot = [...tagId].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % SWAP_DAYS;
+    const swapping =
+        ready.length >= PRINT_POOL &&
+        Math.floor(now / DAY_MS) % SWAP_DAYS === slot &&
+        now - oldest[oldest.length - 1]!.readyAt! > DAY_MS;
+
+    if (ready.length >= PRINT_POOL && !swapping) return { add: [], drop: [] };
+
+    const drop = swapping ? oldest.slice(0, ready.length - PRINT_POOL + 1) : [];
+    const kept: F[] = ready.filter((face) => !drop.includes(face));
+    const left = faces
+        .filter((face) => face.readyAt === null)
+        .map((face) => ({ face, order: random() }))
+        .sort((a, b) => a.order - b.order)
+        .map(({ face }) => face);
+    const add: F[] = [];
+
+    while (kept.length < PRINT_POOL) {
+        const ofItem = (id: string): F[] => kept.filter((face) => face.mediaId === id);
+        const wantLoved = kept.filter((face) => face.loved).length < POOL_LOVED;
+        let next: F | undefined;
+        let cost = Infinity;
+
+        for (const face of left) {
+            const beside = ofItem(face.mediaId);
+            const gap = printGap(face.durationMs);
+
+            // Also passes over the ones already taken, which are no distance from themselves.
+            if (beside.some((other) => Math.abs(other.atMs - face.atMs) < gap)) continue;
+
+            const each = beside.length * 2 + (face.loved === wantLoved ? 0 : 1);
+
+            if (each < cost) {
+                next = face;
+                cost = each;
+            }
+        }
+
+        if (!next) break;
+
+        kept.push(next);
+        add.push(next);
+    }
+
+    return { add, drop: add.length > 0 ? drop : [] };
+};

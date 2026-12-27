@@ -74,6 +74,7 @@ vi.mock("@private-stock/db", async () => {
     const { readPlanMock } = await import("./readPlanMock");
     const mocked = {
         db: { transaction: (fn: () => unknown) => () => fn() },
+        jobRepo: { enqueueKind: () => undefined },
         reelRepo: {
             findById: (id: string) => {
                 const reel = reels.find((entry) => entry.id === id);

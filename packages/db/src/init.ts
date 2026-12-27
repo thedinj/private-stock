@@ -961,6 +961,23 @@ export function initializeDatabase(db: Database): void {
         CREATE INDEX IF NOT EXISTS "idx_TagPicture_media"
             ON "TagPicture" ("mediaId") WHERE "mediaId" IS NOT NULL;
 
+        -- Frames read ahead for tags' pages (§6 "Prints are read ahead"), by the "tagPrints" job.
+        -- "foundAtMs" is the moment asked for -- a confirmed face's sprite tile, or a clip's start --
+        -- and "atMs" the frame really shown. Whose face it is stays "Face"'s to say, so a decision
+        -- taken back needs nothing done here. "size" and "mtime" are the original's as it was
+        -- read. "relPath" NULL is a moment that could not be read, so it is not tried every run.
+        CREATE TABLE IF NOT EXISTS "PrintFrame" (
+            "mediaId" TEXT NOT NULL REFERENCES "Media" ("id") ON DELETE CASCADE,
+            "kind" TEXT NOT NULL CHECK("kind" IN ('face', 'clip')),
+            "foundAtMs" INTEGER NOT NULL,
+            "atMs" INTEGER NOT NULL,
+            "relPath" TEXT CHECK("relPath" IS NULL OR length("relPath") <= 300),
+            "size" INTEGER NOT NULL,
+            "mtime" INTEGER NOT NULL,
+            "generatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("mediaId", "kind", "foundAtMs")
+        ) WITHOUT ROWID;
+
         -- userId NULL means library-wide; set means that user's private tag.
         -- "source" is what makes re-parsing safe: it replaces only its own assignments.
         -- One bulk tagging operation, so it can be described and withdrawn (§5d).

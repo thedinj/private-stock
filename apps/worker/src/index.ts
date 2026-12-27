@@ -59,6 +59,7 @@ import { runFaceAnchors } from "./jobs/faceAnchors.js";
 import { runInsights } from "./jobs/insights.js";
 import { runTagLookPictures } from "./jobs/tagLookPictures.js";
 import { runTagPictures } from "./jobs/tagPictures.js";
+import { enqueueTagPrints, runTagPrints, tagPrintsOwed } from "./jobs/tagPrints.js";
 import { runFaces } from "./jobs/faces.js";
 import { runFaceSearch } from "./jobs/faceSearch.js";
 import { withAffinity, modelKindsWaited } from "./embed/affinity.js";
@@ -273,6 +274,7 @@ const handlers: Record<string, JobHandler> = {
     faceAnchors: runFaceAnchors,
     tagPictures: runTagPictures,
     tagLookPictures: runTagLookPictures,
+    tagPrints: runTagPrints,
     insights: runInsights,
     filehash: runFileHash,
     trash: runTrash,
@@ -564,6 +566,10 @@ const runJob = async (job: JobRow, throttled: boolean): Promise<void> => {
             recordStageOutcome(job, outcome.state, undefined, false, outcome.recipe);
         }
         complete(db, job.id);
+
+        // It stopped with more to read (§6 "Prints are read ahead"). Queued again rather than run on,
+        // so more urgent work, a pause or somebody arriving comes first.
+        if (job.kind === "tagPrints" && tagPrintsOwed()) enqueueTagPrints();
     } catch (error) {
         // A cancelled handler throws on its way out, and that is not a failure: recording it
         // as one would dead-letter the job after three cancellations and leave a `failed`

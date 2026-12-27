@@ -968,6 +968,18 @@ CREATE TABLE "Pour" (
             FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE
         );
 
+CREATE TABLE "PrintFrame" (
+            "mediaId" TEXT NOT NULL REFERENCES "Media" ("id") ON DELETE CASCADE,
+            "kind" TEXT NOT NULL CHECK("kind" IN ('face', 'clip')),
+            "foundAtMs" INTEGER NOT NULL,
+            "atMs" INTEGER NOT NULL,
+            "relPath" TEXT CHECK("relPath" IS NULL OR length("relPath") <= 300),
+            "size" INTEGER NOT NULL,
+            "mtime" INTEGER NOT NULL,
+            "generatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY ("mediaId", "kind", "foundAtMs")
+        ) WITHOUT ROWID;
+
 CREATE TABLE "Reel" (
             "id" TEXT NOT NULL PRIMARY KEY,
             "ownerId" TEXT NOT NULL,

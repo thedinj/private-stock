@@ -4269,6 +4269,30 @@ judged fine and is unchanged.
 - **Their own request** (`GET /api/tags/:id/prints`), so the page does not wait for them; their room
   is held, so nothing moves when they come.
 
+**Prints are read ahead** (decided 2026-12-27). The `tagPrints` job keeps frames in `dataDir/prints`,
+one `PrintFrame` row each, so a page shows its three without an ffmpeg seek.
+
+- **A pool, not the day's three.** Reading each performer's three for the day would be about two hours of
+  the NAS every night, and wrong as soon as somebody pressed the die or took a still. Instead each
+  performer has six confirmed faces ready (`planPrintPool`), from different videos while there are
+  enough, half of them loved by somebody; and every clip's opening is read. Roughly four hours of
+  the NAS, once (estimated, not yet measured).
+- **The draw prefers what is ready.** With more than three ready, a video whose face would have to be
+  read gives way to one whose is, and still counts towards how far the draw leans to the viewer's
+  picks. With fewer, the rest are read as the page is looked at, as before.
+- **What it costs is variety**: six of a performer's faces at a time. One is swapped each week, on a day
+  that differs from performer to performer; stills, clips, photographs and covers are drawn as before.
+- **A row says a frame is on disk and nothing else.** Whose face it is and who may see the item are asked
+  every time, so "not them" takes effect at once. A replaced original is noticed by size and mtime.
+  A moment that cannot be read is remembered for a month; one whose library is away is left for later.
+- **Runs of 150 frames**, each queued as the last ends while there is more: the NAS has one CPU-bound
+  slot, and one long run would keep new files' covers waiting. Between runs everything more urgent goes
+  first, and a pause, quiet hours, somebody here and an hour at full speed apply as to any background
+  job (§7c). A fixed five-minute gap was dropped: full speed could not shorten it. It follows the performers' pictures (so a
+  confirmed face, and once a day) and a clip made or moved, and waits while anybody is here (§7c).
+- **Outside `frames`**, which drops its least recently used: a pool is mostly frames nobody has seen yet.
+- Sources' and keywords' own prints are not read ahead; their moments are chosen by look.
+
 **A keyword on people is headed by three of them** (decided 2026-12-26; its page had an empty band,
 because nothing is tagged with it but them). Its picture says who they are; the band shows them in
 moments of their own, a different person to each panel.
@@ -6221,8 +6245,8 @@ least able to explain why.
     tastes are (`trimDir`). A kept one takes no frame slot. Each is named by its item, its file's
     size and mtime and, for a moment, its sheet's version, so nothing stale is served; whether the
     viewer may see the item is asked first, every time. The orphan sweep removes a purged item's.
-    _Not done: reading every performer's frames ahead of time_, about two hours of the NAS, unless
-    first visits still feel slow.
+    A tag's page reads its own ahead of time since 2026-12-27 (§6 "Prints are read ahead"), and
+    `/still` hands those over before it looks here.
 
     **The automatic pictures use it too** (§6 "A tag's picture"). A performer's is chosen by a
     face and a source's or a keyword's by a look representative, and both are found on tiles.
@@ -10215,6 +10239,18 @@ ran, nothing to produce — and `skipped` are settled but are not successes, and
 is the reason the table exists (§7b). `failed` gets its own colour because it is the only
 segment that asks for a decision.
 
+**One section per thing counted** (2026-12-27). Bars compare only on a shared scale, so those that count
+the same thing stand together under its name: Items, which is every stage, and Performers. Work
+counted in something else gets a section of its own. Sections of one card, because the queue, the pause
+and the clock at its top speak for all of them; one that reaches four or five bars may earn a card. A
+bar is for work that takes hours: a library-wide pass of a few minutes is only in the "Queued" line.
+
+**Performers has one bar, "Page pictures"**: the frames read ahead for their pages (§6). Working it out is
+a query a performer, so the `tagPrints` job
+stores its own count as it goes (`prints.progress`) and the view reads one row. Its queued job counts
+against "complete", as a stage's does. Performers whose library is not connected are a segment of
+their own: nothing can be read for them until it is back.
+
 ### Three ways the arithmetic can lie while still rendering perfectly
 
 All of it lives in `packages/core/src/pipeline.ts`, away from SQL and away from React, because
@@ -10297,6 +10333,7 @@ without deciding which it is fails to compile.
 | `backups`    | irreplaceable | the undo behind a migration that succeeded and was wrong        |
 | `embed`      | derived       | vectors and the representatives log, rebuilt by the stage (§5e) |
 | `tileprints` | derived       | a colour grid per sprite tile, rebuilt by the stage (§10h)      |
+| `prints`     | derived       | frames read ahead for tags' pages, read again by the job (§6)   |
 | `database`   | irreplaceable | the thing the rest is derived _from_                            |
 
 Two directions of drift follow, and both were real.

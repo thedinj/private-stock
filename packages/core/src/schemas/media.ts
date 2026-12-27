@@ -1218,6 +1218,19 @@ const stageProgressSchema = z.object({
     queued: z.number(),
 });
 
+/** What the `tagPrints` job says of itself, as it stores it (§13c). */
+export const printsProgressSchema = z.object({
+    /** Performers with a confirmed face good enough to print. */
+    performers: z.number().int().min(0),
+    /** Of those, the ones with nothing left to read. */
+    ready: z.number().int().min(0),
+    /** Of those, the ones waiting on a library that is not connected. */
+    away: z.number().int().min(0),
+    /** Clips whose opening is still to be read. They go first. */
+    clips: z.number().int().min(0),
+});
+export type PrintsProgress = z.infer<typeof printsProgressSchema>;
+
 export const processingStatusSchema = z.object({
     scan: z
         .object({
@@ -1239,6 +1252,11 @@ export const processingStatusSchema = z.object({
         })
         .nullable(),
     stages: z.array(stageProgressSchema),
+    /**
+     * Frames read ahead for tags' pages (§6 "Prints are read ahead"), or null before the job has
+     * first counted them. Not a stage: it is owed per performer rather than per item.
+     */
+    prints: printsProgressSchema.extend({ queued: z.number() }).nullable(),
     queue: z.object({
         pending: z.number(),
         claimed: z.number(),

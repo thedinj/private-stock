@@ -24,6 +24,7 @@ import * as tagKeywordRepo from "./repos/tagKeywordRepo.js";
 import * as keywordReachRepo from "./repos/keywordReachRepo.js";
 import * as tagLinkRepo from "./repos/tagLinkRepo.js";
 import * as tagPictureRepo from "./repos/tagPictureRepo.js";
+import * as printFrameRepo from "./repos/printFrameRepo.js";
 import * as tagPrintRepo from "./repos/tagPrintRepo.js";
 import * as tagRepo from "./repos/tagRepo.js";
 import * as userTagRepo from "./repos/userTagRepo.js";
@@ -91,6 +92,8 @@ export const reads = {
     printFacedItems: tagPrintRepo.facedItems,
     printFaces: tagPrintRepo.facesOn,
     printCarriers: tagPrintRepo.carriers,
+    printReadyItems: printFrameRepo.readyItems,
+    printReady: printFrameRepo.readyFor,
     performerCounts: tagPrintRepo.performerCounts,
     findTagPicture: tagPictureRepo.find,
     capturesByIds: artifactRepo.capturesByIds,

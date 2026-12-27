@@ -18,6 +18,9 @@ let liveJobs = 0;
 let scanning = false;
 let pending = 0;
 let offThread = 0;
+let settings: Record<string, unknown> = {};
+
+const printsJob = () => (pending > 0 ? [{ kind: "tagPrints", pending, claimed: 0 }] : []);
 
 vi.mock("@private-stock/db", () => {
     const scanRepo = {
@@ -29,7 +32,7 @@ vi.mock("@private-stock/db", () => {
         queueSummary: () => {
             reads += 1;
 
-            return { pending, claimed: 0, failed: 0, workerAlive: false, byKind: [] };
+            return { pending, claimed: 0, failed: 0, workerAlive: false, byKind: printsJob() };
         },
     };
     const mediaRepo = {
@@ -64,7 +67,7 @@ vi.mock("@private-stock/db", () => {
         },
         scanRepo,
         jobRepo,
-        settingRepo: { get: <T>(_key: string, fallback: T) => fallback },
+        settingRepo: { get: <T>(key: string, fallback: T) => (settings[key] as T) ?? fallback },
         mediaRootRepo: { findById: () => undefined },
     };
 });
@@ -88,6 +91,7 @@ beforeEach(() => {
     scanning = false;
     pending = 0;
     offThread = 0;
+    settings = {};
     clearProcessingCache();
 });
 
@@ -100,6 +104,19 @@ describe("getProcessingStatus", () => {
         await getProcessingStatus(admin);
 
         expect(offThread).toBe(1);
+    });
+
+    it("says how far tags' pages have been read ahead, once the job has counted", async () => {
+        expect((await getProcessingStatus(admin)).prints).toBeNull();
+
+        settings["prints.progress"] = { performers: 984, ready: 812, away: 2, clips: 0 };
+        pending = 1;
+        clearProcessingCache();
+
+        expect((await getProcessingStatus(admin)).prints).toEqual({
+            ...{ performers: 984, ready: 812, away: 2, clips: 0 },
+            queued: 1,
+        });
     });
 
     it("does not keep an answer read before a change it raced", async () => {

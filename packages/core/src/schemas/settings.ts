@@ -65,6 +65,8 @@ export const SETTING_KEYS = {
     mysteryNumbers: "performers.mysteryNumbers",
     /** The address a joining link points at (§12c). Saved from Household › Invitations. */
     guestAddress: "invitations.guestAddress",
+    /** How far tags' pages have been read ahead (§13c). Written by the `tagPrints` job. */
+    printsProgress: "prints.progress",
 } as const;
 
 /**

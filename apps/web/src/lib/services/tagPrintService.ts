@@ -1,6 +1,7 @@
 import {
     AUTO_PICTURE_MIN_SCORE,
     NotFoundError,
+    PRINT_MIN_FACE,
     TAG_PANELS_OVER_ITEMS,
     TAG_PRINTS,
     arrangePrints,
@@ -14,6 +15,7 @@ import {
     shuffleKey,
     tagPictureAspect,
     type MediaListItem,
+    type PrintFrameKind,
     type TagPrint,
     type TagPrintsResponse,
 } from "@private-stock/core";
@@ -40,8 +42,9 @@ import { visibleTo } from "./tagService";
  * moment of their own, named. `gather` and `pickedPrint` are the same for a tag's own page and for
  * one of a keyword's people.
  *
- * Nothing is read from an original here. A print that needs a frame says so (`TagPrint.frame`), and
- * the page asks for it once it has drawn.
+ * Nothing is read from an original here. Frames the worker read ahead are drawn from first (§6
+ * "Prints are read ahead"); a print that needs one it did not says so (`TagPrint.frame`), and the
+ * page asks for it once it has drawn.
  */
 
 type Pick = tagPrintRepo.PrintPickRow;
@@ -64,9 +67,6 @@ const VOUCH_MS = 5_000;
 
 /** Near enough that the face is where the still shows it, so the print is centered on it. */
 const FOCUS_MS = 1_500;
-
-/** The least of the frame's height a face fills to be printed for its own sake. */
-const MIN_FACE = 0.15;
 
 /** A face is drawn from this many of an item's best, so its print is not always the same one. */
 const FACE_CHOICE = 3;
@@ -109,22 +109,45 @@ const ofItem = (item: MediaListItem, why: TagPrint["why"]): TagPrint => ({
     focus: null,
 });
 
-const ofFace = (item: MediaListItem, face: Face, why: TagPrint["why"]): TagPrint => ({
-    ...ofItem(item, why),
-    key: `${item.id}:${face.atMs ?? "photo"}`,
-    // A photograph's cover is the photograph; a video's face is a moment to be read.
-    frame: item.kind === "video" && face.atMs !== null ? "tile" : "ready",
-    atMs: item.kind === "video" ? face.atMs : null,
-    focus: focusOf(face),
+/** A print of a frame read ahead: at its real moment, where `/still` has it to hand. */
+const atReady = (print: TagPrint, mediaId: string, atMs: number): TagPrint => ({
+    ...print,
+    frame: "ready",
+    url: `/api/media/${encodeURIComponent(mediaId)}/still?at=${atMs}`,
+    atMs,
 });
+
+const ofFace = (
+    item: MediaListItem,
+    face: Face,
+    why: TagPrint["why"],
+    from: Material
+): TagPrint => {
+    const print: TagPrint = {
+        ...ofItem(item, why),
+        key: `${item.id}:${face.atMs ?? "photo"}`,
+        // A photograph's cover is the photograph; a video's face is a moment to be read.
+        frame: item.kind === "video" && face.atMs !== null ? "tile" : "ready",
+        atMs: item.kind === "video" ? face.atMs : null,
+        focus: focusOf(face),
+    };
+    const ready = print.frame === "tile" ? from.readyAt("face", item.id, face.atMs) : undefined;
+
+    return ready === undefined ? print : atReady(print, item.id, ready);
+};
 
 /** What one tag has to be printed from, and which of it is surely of them. */
 interface Material {
     picks: Pick[];
+    /** Items the viewer loves left out of `picks` for want of a frame; they still count. */
+    unlisted: number;
     others: string[];
     /** Items with a confirmed face of theirs large and clear enough to print. */
     withFace: string[];
+    /** The real moment of the frame read ahead for a face or a clip's start, if one was. */
+    readyAt: (kind: PrintFrameKind, mediaId: string, atMs: number | null) => number | undefined;
     facesOf: (mediaId: string) => Face[];
+    /** Theirs large and clear enough to print: the ones that need no reading first. */
     goodFaces: (mediaId: string) => Face[];
     /** Nobody else is tagged on it, so whoever it shows is most likely them. */
     alone: (mediaId: string) => boolean;
@@ -146,15 +169,17 @@ function* gather(
     const faced = isPerformer
         ? yield* read("printFacedItems", tag.id, viewer, shuffle, OTHER_POOL)
         : [];
+    const prepared = isPerformer
+        ? yield* read("printReadyItems", tag.id, viewer, shuffle, OTHER_POOL)
+        : [];
     const auto = isPerformer ? undefined : yield* read("findTagPicture", tag.id, "auto");
     const faces = new Map<string, Face[]>();
     let performers = new Map<string, number>();
+    const considered = [
+        ...new Set([...picks.map((pick) => pick.mediaId), ...others, ...faced, ...prepared]),
+    ];
 
     if (isPerformer) {
-        const considered = [
-            ...new Set([...picks.map((pick) => pick.mediaId), ...others, ...faced]),
-        ];
-
         for (const face of yield* read("printFaces", tag.id, considered)) {
             faces.set(face.mediaId, [...(faces.get(face.mediaId) ?? []), face]);
         }
@@ -162,17 +187,40 @@ function* gather(
         performers = yield* read("performerCounts", considered);
     }
 
+    const readyKey = (kind: PrintFrameKind, mediaId: string, atMs: number): string =>
+        `${kind}:${mediaId}:${atMs}`;
+    const ready = new Map(
+        (yield* read("printReady", considered)).map((row) => [
+            readyKey(row.kind, row.mediaId, row.foundAtMs),
+            row.atMs,
+        ])
+    );
+    const readyAt: Material["readyAt"] = (kind, mediaId, atMs) =>
+        atMs === null ? undefined : ready.get(readyKey(kind, mediaId, atMs));
+    /** A photograph's face needs no reading; a video's does unless it was read ahead. */
+    const waits = (face: Face): boolean =>
+        face.atMs !== null && readyAt("face", face.mediaId, face.atMs) === undefined;
     const facesOf = (mediaId: string): Face[] => faces.get(mediaId) ?? [];
     const goodFaces = (mediaId: string): Face[] =>
-        facesOf(mediaId).filter(
-            (face) => face.score >= AUTO_PICTURE_MIN_SCORE && face.h >= MIN_FACE
-        );
+        facesOf(mediaId)
+            .filter((face) => face.score >= AUTO_PICTURE_MIN_SCORE && face.h >= PRINT_MIN_FACE)
+            // A stable sort, so each half stays largest and surest first.
+            .sort((a, b) => Number(waits(a)) - Number(waits(b)));
     const alone = (mediaId: string): boolean => (performers.get(mediaId) ?? 0) <= 1;
+    /** Whether an item would be printed at a face whose frame has yet to be read. */
+    const slow = (mediaId: string): boolean => {
+        const [best] = goodFaces(mediaId);
 
-    return {
+        return best !== undefined && waits(best);
+    };
+    const withFace = faced.filter((id) => goodFaces(id).length > 0);
+    const shown = prepared.filter((id) => goodFaces(id).length > 0 && !slow(id));
+    const material: Material = {
         picks,
+        unlisted: 0,
         others,
-        withFace: faced.filter((id) => goodFaces(id).length > 0),
+        withFace,
+        readyAt,
         facesOf,
         goodFaces,
         alone,
@@ -189,6 +237,29 @@ function* gather(
             auto?.mediaId && auto.tileAtMs !== null
                 ? { mediaId: auto.mediaId, atMs: auto.tileAtMs }
                 : null,
+    };
+
+    // Too few read ahead to fill a band from: what is missing is read as the page is looked at.
+    // More than three, since one may be the item beside the name.
+    if (shown.length <= TAG_PRINTS) return material;
+
+    // Enough: videos whose frame would have to be read give way to those whose is ready.
+    const left = [...shown];
+    // Each faced photograph keeps its place in the draw, so the two come as often as they did.
+    const faster = withFace.flatMap((id) =>
+        slow(id) || shown.includes(id) ? left.splice(0, 1) : id
+    );
+    const quickPicks = picks.filter((pick) => pick.source !== "loved" || !slow(pick.mediaId));
+    const listed = new Set(quickPicks.map((pick) => pick.mediaId));
+
+    return {
+        ...material,
+        picks: quickPicks,
+        unlisted: new Set(
+            picks.map((pick) => pick.mediaId).filter((mediaId) => !listed.has(mediaId))
+        ).size,
+        others: others.filter((id) => !slow(id)),
+        withFace: [...faster, ...left],
     };
 }
 
@@ -209,13 +280,16 @@ function* pickedPrint(
     const focus = focusOf(faceNear(from.facesOf(item.id), pick.atMs, FOCUS_MS));
 
     if (pick.source === "clip") {
-        return {
+        const print: TagPrint = {
             ...ofItem(item, "clip"),
             key: pick.id,
             frame: "exact",
             atMs: pick.atMs,
             focus,
         };
+        const ready = from.readyAt("clip", item.id, pick.atMs);
+
+        return ready === undefined ? print : atReady(print, item.id, ready);
     }
 
     const [row] = yield* read("capturesByIds", [pick.id]);
@@ -243,10 +317,12 @@ const plainPrint = (
     from: Material,
     random: () => number
 ): TagPrint => {
-    const best = from.goodFaces(item.id).slice(0, FACE_CHOICE);
+    const good = from.goodFaces(item.id);
+    const ready = good.filter((face) => from.readyAt("face", item.id, face.atMs) !== undefined);
+    const best = (ready.length > 0 ? ready : good).slice(0, FACE_CHOICE);
     const face = best[Math.floor(random() * best.length)];
 
-    return face ? ofFace(item, face, why) : ofItem(item, why);
+    return face ? ofFace(item, face, why, from) : ofItem(item, why);
 };
 
 /** Other moments of a video: its own picks, this performer's faces, then the cover's alternates. */
@@ -263,7 +339,7 @@ function* momentsOf(item: MediaListItem, from: Material, auth: AuthContext): Rea
         if (print) moments.push(print);
     }
 
-    moments.push(...from.goodFaces(item.id).map((face) => ofFace(item, face, "other")));
+    moments.push(...from.goodFaces(item.id).map((face) => ofFace(item, face, "other", from)));
 
     for (const poster of yield* read("artifactsForMedia", item.id, ["poster"])) {
         moments.push({
@@ -510,7 +586,8 @@ function* fillWithItems(
         minglePrints(from.withFace, general, printLean(from.withFace.length), random).filter(
             (id) => id !== spare
         ),
-        random
+        random,
+        from.unlisted
     );
     const known = [...from.picks.map((pick) => pick.mediaId), ...from.others, ...from.withFace];
     // Everything that may be printed, hydrated at once: the three, and the spare if they fall short.
@@ -555,7 +632,7 @@ function* fillWithItems(
     if (last && !band.full) {
         const [face] = from.goodFaces(last.id);
 
-        band.add(face ? ofFace(last, face, "other") : ofItem(last, "other"), from);
+        band.add(face ? ofFace(last, face, "other", from) : ofItem(last, "other"), from);
 
         for (const print of yield* momentsOf(last, from, auth)) {
             band.add(print, from, last.durationMs);

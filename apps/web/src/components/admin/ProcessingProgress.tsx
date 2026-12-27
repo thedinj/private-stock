@@ -18,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PROCESSING_POLL_MS, PROGRESS_STAGE_NAMES, processingIsActive } from "@private-stock/core";
 import type { ProcessingStatus, StageProgressView } from "@private-stock/core";
 
+import { SectionLabel } from "@/components/media/SectionLabel";
 import { Odometer } from "@/components/Odometer";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { api } from "@/lib/api/client";
@@ -56,6 +57,8 @@ const activeInterval = (status: ProcessingStatus | undefined): number | false =>
           : processingIsActive(status)
             ? PROCESSING_POLL_MS
             : false;
+
+const PRINTS_LABEL = "Page pictures";
 
 const percent = (part: number, whole: number): number => (whole > 0 ? (part / whole) * 100 : 0);
 
@@ -232,6 +235,61 @@ const StageBar: React.FC<{ row: StageProgressView }> = ({ row }) => {
 };
 
 /**
+ * Performers' pages, read ahead (§6 "Prints are read ahead"). Not a `StageBar`, having no stage's
+ * outcomes; drawn like one, and always there, so it does not arrive late and move the rest.
+ */
+const PrintsBar: React.FC<{ prints: ProcessingStatus["prints"] }> = ({ prints }) => {
+    const settled = prints ? prints.ready + prints.away : 0;
+    const total = prints?.performers ?? 0;
+    const complete =
+        prints !== null && prints.queued === 0 && prints.clips === 0 && settled === total;
+
+    return (
+        <div>
+            <Group justify="space-between" gap="xs" wrap="nowrap" mb={4}>
+                <Group gap={6} wrap="nowrap">
+                    {complete && <CheckIcon size={11} color="var(--mantine-color-brass-5)" />}
+                    <Tooltip
+                        multiline
+                        w={280}
+                        label="Pictures for the top of performers' pages, read from their videos ahead of time so the pages open at once. Clips' openings are read first."
+                        openDelay={400}
+                    >
+                        <Text size="sm" fw={500}>
+                            {PRINTS_LABEL}
+                        </Text>
+                    </Tooltip>
+                </Group>
+
+                <Text size="xs" c="dimmed">
+                    {prints === null ? (
+                        "not started"
+                    ) : complete ? (
+                        `complete · ${total.toLocaleString()}`
+                    ) : (
+                        <>
+                            {prints.clips > 0 && `${prints.clips.toLocaleString()} clips first · `}
+                            <Odometer value={settled} /> / {total.toLocaleString()}
+                        </>
+                    )}
+                </Text>
+            </Group>
+
+            <Progress.Root size="lg" style={complete ? { opacity: 0.45 } : undefined}>
+                <Tooltip label={`${(prints?.ready ?? 0).toLocaleString()} ready`}>
+                    <Progress.Section value={percent(prints?.ready ?? 0, total)} color="brass" />
+                </Tooltip>
+                <Tooltip
+                    label={`${(prints?.away ?? 0).toLocaleString()} waiting for a library that is not connected`}
+                >
+                    <Progress.Section value={percent(prints?.away ?? 0, total)} color="oak.6" />
+                </Tooltip>
+            </Progress.Root>
+        </div>
+    );
+};
+
+/**
  * What time the server thinks it is.
  *
  * Shown whether or not quiet hours are switched on, which is the fix for a real omission:
@@ -298,6 +356,32 @@ const ScanLine: React.FC<{ scan: NonNullable<ProcessingStatus["scan"]> }> = ({ s
 );
 
 /**
+ * Bars that count the same thing, under its name (§13c "One section per thing counted"): two bars
+ * of one length mean the same only when they are out of the same total.
+ */
+const CountedIn: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+    <Stack component="section" gap="sm" aria-label={label} mt="xs">
+        <SectionLabel>{label}</SectionLabel>
+        {children}
+    </Stack>
+);
+
+/** One bar's place before its numbers are known. */
+const BarSkeleton: React.FC<{ label: string; stage?: boolean }> = ({ label, stage }) => (
+    <div>
+        <Group justify="space-between" gap="xs" wrap="nowrap" mb={4}>
+            <Text size="sm" fw={500} tt={stage ? "capitalize" : undefined}>
+                {label}
+            </Text>
+            <Skeleton height={12} width={72} />
+        </Group>
+
+        {/* Matches `Progress` at size="lg", so nothing moves when the real bar replaces it. */}
+        <Skeleton height={12} radius="sm" />
+    </div>
+);
+
+/**
  * The card before its first poll answers.
  *
  * Rendering nothing was the previous behaviour, and on a page whose other cards arrive
@@ -325,20 +409,14 @@ const ProcessingSkeleton: React.FC = () => (
                 further up. */}
             <Skeleton height={12} width={180} />
 
-            {PROGRESS_STAGE_NAMES.map((stage) => (
-                <div key={stage}>
-                    <Group justify="space-between" gap="xs" wrap="nowrap" mb={4}>
-                        <Text size="sm" fw={500} tt="capitalize">
-                            {stage}
-                        </Text>
-                        <Skeleton height={12} width={72} />
-                    </Group>
-
-                    {/* Matches `Progress` at size="lg", so nothing moves when the real bar
-                        replaces it. */}
-                    <Skeleton height={12} radius="sm" />
-                </div>
-            ))}
+            <CountedIn label="Items">
+                {PROGRESS_STAGE_NAMES.map((stage) => (
+                    <BarSkeleton key={stage} label={stage} stage />
+                ))}
+            </CountedIn>
+            <CountedIn label="Performers">
+                <BarSkeleton label={PRINTS_LABEL} />
+            </CountedIn>
         </Stack>
     </Card>
 );
@@ -431,9 +509,14 @@ export const ProcessingProgress: React.FC = () => {
 
                 {data.scan && <ScanLine scan={data.scan} />}
 
-                {data.stages.map((row) => (
-                    <StageBar key={row.stage} row={row} />
-                ))}
+                <CountedIn label="Items">
+                    {data.stages.map((row) => (
+                        <StageBar key={row.stage} row={row} />
+                    ))}
+                </CountedIn>
+                <CountedIn label="Performers">
+                    <PrintsBar prints={data.prints} />
+                </CountedIn>
             </Stack>
 
             {/* States what was observed, not what will happen next.

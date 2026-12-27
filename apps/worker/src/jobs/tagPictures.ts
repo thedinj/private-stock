@@ -17,6 +17,7 @@ import {
     withdrawAutoPicture,
 } from "../media/tagPicture.js";
 import { enqueue } from "../queue.js";
+import { enqueueTagPrints } from "./tagPrints.js";
 
 /**
  * The `tagPictures` job: a performer's picture from their faces, until somebody chooses one (§6
@@ -163,4 +164,7 @@ export const runTagPictures = async (): Promise<void> => {
                 `${dropped} withdrawn`
         );
     }
+
+    // The same decisions change which faces a page can print (§6 "Prints are read ahead").
+    enqueueTagPrints();
 };

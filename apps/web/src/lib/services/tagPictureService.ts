@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 
 import {
     NotFoundError,
+    STILL_WIDTH,
     TAG_PICTURE_WIDTH,
     ValidationError,
     assertSafeRelativePath,
@@ -30,6 +31,7 @@ import {
 import {
     mediaRepo,
     mediaRootRepo,
+    printFrameRepo,
     read,
     runNow,
     tagPictureRepo,
@@ -56,9 +58,6 @@ import { inFrameSlot } from "./frameSlot";
  */
 
 const execFileAsync = promisify(execFile);
-
-/** The still the crop dialogue shows: wide enough to frame on a large screen, no wider. */
-const STILL_WIDTH = 1280;
 
 /**
  * The tag, if this viewer can see it: the library's, or their own, and in the request's room
@@ -399,12 +398,38 @@ export const resolveTagPicture = async (
     };
 };
 
+/** The frame the `tagPrints` job read of this moment (§6 "Prints are read ahead"), if it did. */
+const readAhead = async (
+    mediaId: string,
+    atMs: number,
+    row: { sizeBytes: number | null; fileMtime: number }
+): Promise<Buffer | null> => {
+    const relPath = printFrameRepo.fileAt(mediaId, atMs, {
+        size: row.sizeBytes ?? 0,
+        mtime: row.fileMtime,
+    });
+
+    if (!relPath) return null;
+
+    const config = loadConfig();
+    const absolute = path.resolve(config.dataDir, assertSafeRelativePath(relPath));
+
+    if (!absolute.startsWith(dataPaths(config).prints + path.sep)) {
+        throw new ValidationError("Refusing to read a frame outside the prints directory");
+    }
+
+    const bytes = await readFile(absolute).catch(() => null);
+
+    return bytes && bytes.length > 0 ? bytes : null;
+};
+
 /**
  * One moment of an item as a picture, for the dialogue that frames a tag's picture.
  *
  * Read from the original, as the picture will be, so what is framed is what is kept -- the
  * player may be showing a web-safe rendition, and a frame strip's stills are of other moments.
- * Kept for the next to ask (`frameCache`): a tag's page shows the same few for a day (§6).
+ * Kept for the next to ask (`frameCache`): a tag's page shows the same few for a day (§6). One the
+ * worker read ahead for those pages is simply handed over; if its file has gone, it is read here.
  */
 export const readStill = async (
     mediaId: string,
@@ -413,6 +438,10 @@ export const readStill = async (
 ): Promise<Buffer> => {
     const { row, original } = readableOriginal(mediaId, auth);
     const moment = momentOf(row.kind, atMs);
+    const ready = moment === undefined ? null : await readAhead(mediaId, moment, row);
+
+    if (ready) return ready;
+
     const out = path.join(tmpdir(), `private-stock-still-${randomUUID()}.webp`);
 
     const read = async (): Promise<Buffer> => {

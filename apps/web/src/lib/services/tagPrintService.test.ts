@@ -30,6 +30,8 @@ const world = {
         h: number;
         score: number;
     }[],
+    /** Frames read ahead: the real moment by kind, item and the moment asked for. */
+    ready: [] as { mediaId: string; kind: "face" | "clip"; foundAtMs: number; atMs: number }[],
     performers: new Map<string, number>(),
     /** The item behind the picture beside the name. */
     beside: null as string | null,
@@ -62,6 +64,10 @@ const answers: Record<string, (...args: never[]) => unknown> = {
             favorite: null,
             picked: 0,
         })),
+    printReadyItems: () => [
+        ...new Set(world.ready.filter((row) => row.kind === "face").map((row) => row.mediaId)),
+    ],
+    printReady: () => world.ready,
     printFaces: () => world.faces,
     performerCounts: () => world.performers,
     findTagPicture: () => world.auto ?? undefined,
@@ -162,6 +168,7 @@ beforeEach(() => {
         picks: [],
         others: ["o1", "o2", "o3", "o4"],
         faces: [],
+        ready: [],
         performers: new Map(),
         beside: null,
         auto: null,
@@ -333,5 +340,61 @@ describe("a keyword's people", () => {
         const { prints } = await getTagPrints("t", 1, ANNA);
 
         expect(prints.every((print) => print.person?.kind === "source")).toBe(true);
+    });
+});
+
+describe("frames read ahead", () => {
+    const items = Array.from({ length: 12 }, (_, i) => `v${i}`);
+    const readied = (mediaId: string) => ({
+        mediaId,
+        kind: "face" as const,
+        foundAtMs: 9_000,
+        atMs: 10_250,
+    });
+    const loved = (mediaId: string): PickRow => ({
+        source: "loved",
+        id: mediaId,
+        mediaId,
+        atMs: null,
+        tagged: null,
+    });
+
+    beforeEach(() => {
+        world.others = items;
+        world.faces = items.map((id) => face(id, 9_000));
+    });
+
+    it("are all a page shows once there are enough, at their real moment", async () => {
+        world.ready = items.slice(0, 6).map(readied);
+        world.picks = [loved("v1"), loved("v9")];
+
+        const prints = await manyDays();
+
+        expect(prints).toHaveLength(180);
+        expect(prints.every((print) => print.frame === "ready" && print.atMs === 10_250)).toBe(
+            true
+        );
+        expect(prints[0]!.url).toBe(`/api/media/${prints[0]!.mediaId}/still?at=10250`);
+        expect(items.slice(0, 6)).toEqual(
+            expect.arrayContaining([...new Set(prints.map((print) => print.mediaId))])
+        );
+    });
+
+    it("do not narrow the draw while there are too few", async () => {
+        world.ready = items.slice(0, 2).map(readied);
+
+        const prints = await manyDays();
+
+        expect(prints.some((print) => print.frame === "tile")).toBe(true);
+        expect(prints.some((print) => print.frame === "ready")).toBe(true);
+    });
+
+    it("show a clip's opening without a wait", async () => {
+        world.picks = [{ source: "clip", id: "c1", mediaId: "v0", atMs: 3_000, tagged: 1 }];
+        world.ready = [{ mediaId: "v0", kind: "clip", foundAtMs: 3_000, atMs: 3_000 }];
+
+        const clip = (await manyDays()).find((print) => print.key === "c1");
+
+        expect(clip).toMatchObject({ frame: "ready", url: "/api/media/v0/still?at=3000" });
     });
 });

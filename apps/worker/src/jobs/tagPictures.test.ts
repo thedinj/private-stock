@@ -121,6 +121,7 @@ vi.mock("../media/frames.js", () => ({
 }));
 
 vi.mock("../queue.js", () => ({ enqueue: vi.fn() }));
+vi.mock("./tagPrints.js", () => ({ enqueueTagPrints: vi.fn() }));
 vi.mock("../eventLoop.js", () => ({ breathe: async (since: number) => since }));
 
 const { runTagPictures } = await import("./tagPictures.js");

@@ -149,6 +149,7 @@ export const dataPaths = (config: Config) => ({
     tags: path.join(config.dataDir, "tags"),
     tastes: path.join(config.dataDir, "tastes"),
     frames: path.join(config.dataDir, "frames"),
+    prints: path.join(config.dataDir, "prints"),
 });
 
 export type DataDirName = keyof ReturnType<typeof dataPaths>;
@@ -234,6 +235,8 @@ export const DATA_DIR_KIND: Record<DataDirName, "derived" | "irreplaceable"> = {
      * "Frames are kept"). A bounded cache, trimmed as `tastes` is.
      */
     frames: "derived",
+    /** Frames read ahead for tags' pages (§6 "Prints are read ahead"); the job reads them again. */
+    prints: "derived",
 };
 
 /**

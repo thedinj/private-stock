@@ -77,6 +77,7 @@ describe("derivedDataDirs", () => {
                 paths.segments,
                 paths.tastes,
                 paths.frames,
+                paths.prints,
             ])
         );
     });
@@ -123,6 +124,7 @@ describe("resetDataDirs", () => {
                 paths.segments,
                 paths.tastes,
                 paths.frames,
+                paths.prints,
                 paths.captures,
                 paths.addedFaces,
             ])
