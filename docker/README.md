@@ -576,6 +576,50 @@ browser that reached the app on `:9443` hands a receiver URLs on `:9443`; one th
 on the LAN hands out LAN ones. Neither the server nor the TV has to be told which world it is
 in.
 
+## Sharing it over Tailscale
+
+For letting somebody outside the house use the app without opening a port or giving them the NAS.
+`docker-compose.tailscale.yml` adds a container that joins the tailnet as a machine of its own and
+proxies to the app. That machine is what gets shared; the NAS's own Tailscale has no part in it.
+
+**Sharing is all or nothing inside the app.** Per-library access is not built, so every account
+can open every library.
+
+In the [admin console](https://login.tailscale.com/admin), in this order:
+
+1. **DNS**: turn on MagicDNS and HTTPS Certificates. The machine's full name is then published in
+   the public certificate logs; set `PS_TS_HOSTNAME` in `.env` first if it should say less.
+2. **Access controls**: merge this into the policy, replacing the rule that allows everything.
+   Keep any other rules of your own.
+
+    ```json
+    "tagOwners": { "tag:private-stock": ["autogroup:admin"] },
+    "grants": [
+        { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+        { "src": ["autogroup:shared"], "dst": ["tag:private-stock"], "ip": ["tcp:443"] }
+    ]
+    ```
+
+3. **Settings > Keys**: generate an auth key, not reusable, not ephemeral, tagged
+   `tag:private-stock`. Put it in `.env` on the NAS as `TS_AUTHKEY=...`.
+
+Then on the NAS, which leaves the app and Caddy running as they are:
+
+```bash
+docker compose -f docker-compose.qnap.yml -f docker-compose.lan.yml \
+    -f docker-compose.tailscale.yml up -d --no-deps tailscale
+docker logs private-stock-tailscale
+```
+
+Once it has joined, delete `TS_AUTHKEY` from `.env` and add the overlay to `PS_COMPOSE_FILE` in
+`rollout.env`, so later updates keep it. Not before: a container that cannot join restarts for ever.
+
+To let somebody in: Machines > private-stock > Share, and an invitation code from Admin > People
+for an account with no scopes. To shut them out, revoke the share and disable the account.
+
+Casting does not work for them, because the cast port is on this LAN. Leave Funnel off: it would
+put the app on the public internet.
+
 ## Casting, and why it needs split-horizon DNS
 
 This section is about the **public** path. On the LAN path the TV is sent to the cast port by IP

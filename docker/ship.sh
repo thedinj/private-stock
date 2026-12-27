@@ -161,7 +161,7 @@ EXTRAS=(rollout.sh)
 if [ "$PS_SEND_COMPOSE" = 1 ]; then
     echo "  compose      sent, because of $SEND_COMPOSE_WHY"
     for extra in docker-compose.qnap.yml docker-compose.proxy.yml docker-compose.lan.yml \
-        docker-compose.fail2ban.yml Caddyfile fail2ban; do
+        docker-compose.fail2ban.yml docker-compose.tailscale.yml Caddyfile fail2ban tailscale; do
         if [ -e "$REPO/docker/$extra" ]; then
             EXTRAS+=("$extra")
             echo "  including    $extra (overwrites the NAS's copy)"

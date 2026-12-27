@@ -64,6 +64,18 @@ describe("isPrivateRequest", () => {
         ).toBe(true);
     });
 
+    it("does not take a tailnet address for the LAN", () => {
+        trustedProxyHops = 1;
+
+        const from = (address: string): boolean =>
+            isPrivateRequest(remoteRequest({ "x-forwarded-for": address }));
+
+        expect(from("100.101.102.103")).toBe(false);
+        expect(from("fd7a:115c:a1e0::1234")).toBe(false);
+        // Any other private IPv6 network still is.
+        expect(from("fd12:3456:789a::1")).toBe(true);
+    });
+
     /**
      * The regression this file exists for now.
      *

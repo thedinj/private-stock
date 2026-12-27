@@ -105,6 +105,10 @@ export const isPrivateAddress = (address: string): boolean => {
     if (/^192\.168\./.test(value)) return true;
     if (/^172\.(1[6-9]|2\d|3[01])\./.test(value)) return true;
     if (/^169\.254\./.test(value)) return true;
+    // Tailscale's own range sits inside the private IPv6 block, and a tailnet caller may be
+    // somebody the app was shared with, in another house. Its IPv4 range (100.64/10) already
+    // falls through to the end.
+    if (/^fd7a:115c:a1e0:/i.test(value)) return false;
     if (/^f[cd][0-9a-f]{2}:/i.test(value)) return true;
 
     // No rule for a bare hostname. This is only ever handed an `X-Forwarded-For` entry, where a

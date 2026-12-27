@@ -1,0 +1,58 @@
+# The app as its own machine on the tailnet, so it can be shared without sharing the NAS (§12).
+#
+#   docker compose -f docker-compose.qnap.yml -f docker-compose.lan.yml \
+#                  -f docker-compose.tailscale.yml up -d
+#
+# An addition to a front door rather than a third choice of one: the LAN keeps using Caddy, and
+# this container answers the tailnet with a proxy of its own. Setup is in docker/README.md,
+# "Sharing it over Tailscale".
+
+services:
+    private-stock:
+        environment:
+            # One proxy on this path too. Serve overwrites `X-Forwarded-For` with the caller's
+            # tailnet address, so 1 is right whether a request came through it or through Caddy.
+            # Said here as well as in the Caddy overlays so this file works without either.
+            PRIVATE_STOCK_TRUSTED_PROXY_HOPS: "1"
+
+    tailscale:
+        image: tailscale/tailscale:stable
+        container_name: private-stock-tailscale
+        restart: unless-stopped
+        depends_on:
+            - private-stock
+
+        environment:
+            TS_HOSTNAME: "${PS_TS_HOSTNAME:-private-stock}"
+
+            # Read once, to join. Afterwards the identity is in the volume and the key can be
+            # taken out of .env, which is why it is not `:?` -- that would fail every later
+            # rollout, the app's included.
+            TS_AUTHKEY: "${TS_AUTHKEY:-}"
+            TS_AUTH_ONCE: "true"
+            TS_STATE_DIR: "/var/lib/tailscale"
+
+            # No /dev/net/tun and no NET_ADMIN, and no routes offered: other machines reach what
+            # serve.json names on this node and cannot route through it.
+            TS_USERSPACE: "true"
+            TS_SERVE_CONFIG: "/config/serve.json"
+
+        volumes:
+            # The directory, not the file: a mounted file does not notice being replaced.
+            - ./tailscale:/config:ro
+            - tailscale-state:/var/lib/tailscale
+
+        # Tailscale's own health endpoint is left off: in userspace mode a port open in this
+        # container is a port open to the tailnet.
+        healthcheck:
+            test: ["CMD", "tailscale", "--socket=/tmp/tailscaled.sock", "status", "--peers=false"]
+            interval: 60s
+            timeout: 10s
+            retries: 3
+            start_period: 60s
+
+        mem_limit: 256m
+
+volumes:
+    # The node's identity. Losing it means joining again as a new machine and re-sharing it.
+    tailscale-state:

@@ -1,21 +1,9 @@
 # Sharing the app with someone outside the house over Tailscale
 
-> **Status: parked 2026-12-10. Researched, not built.** Nothing is in the repo yet: no compose
-> overlay, no `serve.json`, no tailnet policy.
->
-> Before resuming, check:
->
-> - **Per-library access.** It isn't built, so any account can reach every library, including the
->   Cellar's (CLAUDE.md, "Checking work on the dev server"). Of everything here, this is the one
->   that decides whether sharing is acceptable at all. Settle it first.
-> - Whether the deployment still matches what is described below: the app published on loopback
->   `127.0.0.1:8842` in `docker/docker-compose.qnap.yml`, with Caddy in front from
->   `docker-compose.lan.yml` or `docker-compose.proxy.yml`.
-> - Tailscale's current policy syntax (`grants`, `autogroup:shared`) and the `tailscale/tailscale`
->   image's environment variables (`TS_SERVE_CONFIG`, `TS_USERSPACE`). Both have changed before.
->
-> Where to start: write `docker/docker-compose.tailscale.yml` as an overlay (below), then the
-> tailnet policy, then share the node.
+> **Status: built 2026-12-26** as `docker/docker-compose.tailscale.yml`; setup is in
+> `docker/README.md`, "Sharing it over Tailscale", and those two win where this differs. The open
+> question here, per-library access, was settled by accepting that everyone invited sees every
+> library. What follows is the research and the options turned down.
 
 ## The question
 

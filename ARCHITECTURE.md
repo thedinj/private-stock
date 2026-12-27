@@ -8280,6 +8280,20 @@ pointed at the app only after setup has been completed.** `completeSetup` then r
 `needsSetup()` before anything else it checks, so the first-boot grant is not reachable from
 the internet at all.
 
+### Sharing over Tailscale is a machine of its own
+
+`docker-compose.tailscale.yml` puts a Tailscale container beside the app and shares _that_ to
+people outside the house. The NAS can be on the tailnet too, but sharing it would share QTS, SMB
+and SSH; and inviting somebody into the tailnet would show them every device on it. The container
+runs in userspace mode and serves one thing, HTTPS on 443 proxied to the app.
+
+It bypasses Caddy, so fail2ban does not see it; the callers are people a share was sent to, and
+the app's own limiter identifies them by the tailnet address Serve writes into `X-Forwarded-For`.
+Tailnet addresses are **not** private in the sense `isPrivateAddress` means, although Tailscale's
+IPv6 range is inside `fc00::/7`: "on the tailnet" includes other people's houses.
+
+Accepted 2026-12-26: per-library access does not exist, so whoever is invited sees every library.
+
 ### Casting decides the certificate
 
 A Cast receiver fetches the URL itself and will not accept a certificate that is not publicly
