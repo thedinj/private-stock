@@ -26,6 +26,7 @@ import { useState } from "react";
 import {
     formatInvitationCode,
     generateReadablePassword,
+    guestAddressSchema,
     passwordSchema,
     type Invitation,
     type ManagedUser,
@@ -33,6 +34,7 @@ import {
 
 import { AccountMark } from "@/components/shell/AccountMark";
 import { ApiError } from "@/lib/api/client";
+import { useAdminSettings, useSaveAdminSettings, useSettingsDraft } from "@/lib/api/adminSettings";
 
 import {
     useCreateInvitation,
@@ -56,6 +58,7 @@ import {
 } from "@/components/media/Glyph";
 import touch from "@/components/touchTargets.module.scss";
 
+import { SaveRow } from "./SaveRow";
 import { StackedTable } from "./StackedTable";
 
 /**
@@ -86,8 +89,50 @@ const remaining = (invitation: Invitation): string => {
     return `${invitation.useCount} of ${invitation.maxUses} used`;
 };
 
+/**
+ * The address joining links point at. Without it a link carries whatever address the administrator
+ * happens to have open, which at home is one that nobody outside the house can reach.
+ */
+const GuestAddress: React.FC = () => {
+    const { data } = useAdminSettings();
+    const save = useSaveAdminSettings();
+    const { draft, set, dirty, reset } = useSettingsDraft(data?.settings.guestAddress);
+    const parsed = guestAddressSchema.safeParse(draft ?? "");
+
+    return (
+        <Stack gap="xs">
+            <TextInput
+                label="Address guests use"
+                description="Joining links point here. Empty uses the address you have open."
+                placeholder="https://private-stock.example.ts.net"
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={draft ?? ""}
+                disabled={!data}
+                error={
+                    save.isError
+                        ? save.error.message
+                        : parsed.success
+                          ? undefined
+                          : parsed.error.issues[0]?.message
+                }
+                onChange={(event) => set(event.currentTarget.value)}
+            />
+            {dirty && (
+                <SaveRow
+                    onSave={() => save.mutate({ guestAddress: draft ?? "" }, { onSuccess: reset })}
+                    saving={save.isPending}
+                    dirty={parsed.success}
+                />
+            )}
+        </Stack>
+    );
+};
+
 const NewInvitation: React.FC<{ opened: boolean; onClose: () => void }> = ({ opened, onClose }) => {
     const { hasScope } = useAuth();
+    const settings = useAdminSettings();
     const [label, setLabel] = useState("");
     const [maxUses, setMaxUses] = useState<number | "">(1);
     const [expiresInDays, setExpiresInDays] = useState<string | null>("7");
@@ -104,6 +149,9 @@ const NewInvitation: React.FC<{ opened: boolean; onClose: () => void }> = ({ ope
         setGrantsDelete(false);
         onClose();
     };
+
+    // Read only once there is an invitation to show: there is no `window` on the server.
+    const joinOrigin = minted ? settings.data?.settings.guestAddress || window.location.origin : "";
 
     return (
         <Modal
@@ -135,13 +183,23 @@ const NewInvitation: React.FC<{ opened: boolean; onClose: () => void }> = ({ ope
                         </CopyButton>
                     </Group>
 
-                    <CopyButton value={`${window.location.origin}/register?code=${minted.code}`}>
-                        {({ copied, copy }) => (
-                            <Button size="xs" variant="default" onClick={copy}>
-                                {copied ? "Link copied" : "Copy a joining link instead"}
-                            </Button>
-                        )}
-                    </CopyButton>
+                    <Stack gap={4}>
+                        <CopyButton value={`${joinOrigin}/register?code=${minted.code}`}>
+                            {({ copied, copy }) => (
+                                <Button
+                                    size="xs"
+                                    variant="default"
+                                    onClick={copy}
+                                    disabled={settings.isPending}
+                                >
+                                    {copied ? "Link copied" : "Copy a joining link instead"}
+                                </Button>
+                            )}
+                        </CopyButton>
+                        <Text size="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                            The link opens {joinOrigin}
+                        </Text>
+                    </Stack>
 
                     <Button onClick={close}>Done</Button>
                 </Stack>
@@ -817,6 +875,8 @@ export const AccessCards: React.FC = () => {
                             </Table.Tbody>
                         </StackedTable>
                     )}
+
+                    <GuestAddress />
                 </Stack>
             </Card>
 

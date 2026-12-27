@@ -8738,6 +8738,10 @@ expiry, and can be withdrawn. What it cannot carry is **more than its maker hold
 administrator without `delete` cannot mint a code granting `delete`, or minting would be a way
 to promote yourself.
 
+**A joining link points at the address guests use**, a setting on the Invitations card, not at the
+page it was copied from. The administrator is usually on the LAN name, which nobody outside the
+house can open. Empty falls back to that page's address, and the dialog says which one it used.
+
 **Uses are counted, never stored.** The number of accounts naming an invitation _is_ its use
 count, so the two cannot drift apart. It also means removing an account gives its use back,
 which is right: a stored counter would leave a five-use invitation permanently spent by

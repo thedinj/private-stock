@@ -614,8 +614,11 @@ docker logs private-stock-tailscale
 Once it has joined, delete `TS_AUTHKEY` from `.env` and add the overlay to `PS_COMPOSE_FILE` in
 `rollout.env`, so later updates keep it. Not before: a container that cannot join restarts for ever.
 
-To let somebody in: Machines > private-stock > Share, and an invitation code from Admin > People
-for an account with no scopes. To shut them out, revoke the share and disable the account.
+Set Household > Invitations > "Address guests use" to `https://private-stock.<tailnet>.ts.net`, so
+joining links work outside the house.
+
+To let somebody in: Machines > private-stock > Share, and a joining link from Household > Invite
+someone, for an account with no scopes. To shut them out, revoke the share and disable the account.
 
 Casting does not work for them, because the cast port is on this LAN. Leave Funnel off: it would
 put the app on the public internet.

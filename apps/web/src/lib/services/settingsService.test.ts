@@ -239,3 +239,28 @@ describe("web searches", () => {
         expect(store.has(SETTING_KEYS.webSearches)).toBe(false);
     });
 });
+
+describe("the address guests use (§12c)", () => {
+    it("starts empty, keeps only the origin, and can be emptied again", () => {
+        expect(loadAdminSettings().guestAddress).toBe("");
+
+        const save = (guestAddress: string) =>
+            saveAdminSettings({ guestAddress }, ["admin"]).guestAddress;
+
+        expect(save(" library.example.ts.net ")).toBe("https://library.example.ts.net");
+        expect(save("https://library.example.ts.net/register?code=X")).toBe(
+            "https://library.example.ts.net"
+        );
+        expect(save("mediaserver:9443")).toBe("https://mediaserver:9443");
+        expect(save("")).toBe("");
+    });
+
+    it("refuses what is not a web address, and anyone but an administrator", () => {
+        expect(() => saveAdminSettings({ guestAddress: "ftp://example.com" }, ["admin"])).toThrow();
+        expect(() => saveAdminSettings({ guestAddress: "not a name" }, ["admin"])).toThrow();
+        expect(() => saveAdminSettings({ guestAddress: "example.com" }, ["delete"])).toThrow(
+            AuthorizationError
+        );
+        expect(store.has(SETTING_KEYS.guestAddress)).toBe(false);
+    });
+});

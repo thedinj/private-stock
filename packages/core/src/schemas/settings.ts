@@ -63,7 +63,37 @@ export const SETTING_KEYS = {
      * than read off the tags, so a number is never given twice.
      */
     mysteryNumbers: "performers.mysteryNumbers",
+    /** The address a joining link points at (§12c). Saved from Household › Invitations. */
+    guestAddress: "invitations.guestAddress",
 } as const;
+
+/**
+ * Where people outside the house reach the app (§12c), as an origin: `https://name` with no path.
+ * Empty means nobody has said, and a joining link uses the address it was copied from.
+ *
+ * Forgiving about what is pasted -- a bare name, or a whole link copied out of a browser -- and
+ * strict about what is kept.
+ */
+export const guestAddressSchema = z
+    .string()
+    .trim()
+    .max(300)
+    .transform((value, ctx) => {
+        if (!value) return "";
+
+        const typed = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`;
+
+        try {
+            const url = new URL(typed);
+
+            if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
+        } catch {
+            // Reported below, with the wrong scheme.
+        }
+
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "That is not a web address" });
+        return z.NEVER;
+    });
 
 /** The rooms that are on, in `domainKinds` order (§21 "Turning a room off"). Anyone may read it. */
 export const roomsSchema = z.object({ enabled: z.array(domainKindSchema) });
@@ -236,6 +266,7 @@ export const adminSettingsSchema = z.object({
     playbackCheck: z.boolean(),
     /** The sites a tag can be searched for on (§6). No `.default()`, for the reason above. */
     webSearches: webSearchListSchema,
+    guestAddress: guestAddressSchema,
 });
 export type AdminSettings = z.infer<typeof adminSettingsSchema>;
 

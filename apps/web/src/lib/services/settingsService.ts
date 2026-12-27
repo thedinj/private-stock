@@ -14,6 +14,7 @@ import {
     TRANSCODE_POLICY_KEY,
     transcodeEnabled,
     dupeSettingsSchema,
+    guestAddressSchema,
     homeLayoutSchema,
     processingPauseSchema,
     type ProcessingPause,
@@ -111,6 +112,7 @@ export const loadAdminSettings = (): AdminSettings => ({
     pause: loadProcessingPause(),
     playbackCheck: playbackCheckEnabled(),
     webSearches: loadWebSearches(),
+    guestAddress: read(SETTING_KEYS.guestAddress, guestAddressSchema, ""),
 });
 
 /**
@@ -256,6 +258,11 @@ export const saveAdminSettings = (patch: AdminSettingsPatch, scopes: string[]): 
 
     if (validated.webSearches) {
         settingRepo.set(SETTING_KEYS.webSearches, validated.webSearches);
+    }
+
+    // Compared with undefined because emptying it is a decision too.
+    if (validated.guestAddress !== undefined) {
+        settingRepo.set(SETTING_KEYS.guestAddress, validated.guestAddress);
     }
 
     // The policy, the quiet hours and the pause are all on the processing view.
