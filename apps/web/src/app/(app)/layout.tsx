@@ -193,7 +193,9 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                         paddingInlineStart:
                             "calc(var(--app-shell-navbar-offset, 0rem) + var(--app-shell-padding) + var(--ps-safe-left))",
                         paddingInlineEnd:
-                            "calc(var(--app-shell-aside-offset, 0rem) + var(--app-shell-padding) + var(--ps-safe-right))",
+                            // `--ps-tray` is the panel beside the picture (`Tray`), which the page moves
+                            // over for.
+                            "calc(var(--app-shell-aside-offset, 0rem) + var(--app-shell-padding) + var(--ps-safe-right) + var(--ps-tray, 0px))",
                         paddingBottom: `calc(${barFits && !bottomBarHeld ? 56 : 0}px + var(--app-shell-padding) + var(--ps-safe-bottom))`,
                     }}
                 >

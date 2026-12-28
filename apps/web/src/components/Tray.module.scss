@@ -1,0 +1,25 @@
+// The panel beside the picture (`Tray`). In the page it stands under the header, which stays whole
+// above it: the panel runs the screen's height and starts its content below, so that nothing shows
+// through when the header slides away.
+.side .inner {
+    z-index: 99;
+}
+
+.side .content {
+    padding-top: calc(56px + var(--ps-safe-top));
+    border-inline-start: 1px solid var(--ps-hairline);
+}
+
+// Over the whole screen there is no header, and the picture is at the modal layer itself: the
+// panel is after it in the document, so the same layer is above it and below anything opened next.
+:global(body:has([data-fullscreen])) .side .inner {
+    z-index: var(--mantine-z-index-modal);
+}
+
+:global(body:has([data-fullscreen])) .side .content {
+    padding-top: 0;
+}
+
+.body {
+    padding-top: 0;
+}

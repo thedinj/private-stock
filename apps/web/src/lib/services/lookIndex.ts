@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
@@ -25,9 +25,8 @@ import { EMBED_DIMS, decodeRepresentatives, quantizedSimilarity } from "@private
  * look or anybody on the site (`keepLookIndex`), because it is page cache the database could be
  * using (§20), and reading it back costs a second or so of disk.
  *
- * **Read back a chunk at a turn** (`readyLookIndex`), by the requests that can wait for it: read
- * whole and decoded in one go it was ~0.8 s of every request on the NAS waiting, the first look
- * after a quiet half hour (2026-12-01). The synchronous `currentLookIndex` then finds it current.
+ * **Read back a chunk at a turn** (`readyLookIndex`): read whole and decoded in one go it was
+ * ~0.8 s of every request on the NAS waiting, the first look after a quiet half hour (2026-12-01).
  */
 
 /** How long the index is kept with nobody asking for a look. */
@@ -108,51 +107,6 @@ const apply = (loaded: LoadedIndex, bytes: Uint8Array): void => {
     }
 };
 
-/** Read whatever has been appended to the log since the last read. */
-const catchUp = (logPath: string): LoadedIndex => {
-    let fd: number;
-
-    try {
-        fd = openSync(logPath, "r");
-    } catch {
-        // Nothing has been embedded: the stage is off, or has not run yet.
-        index = emptyIndex(0);
-
-        return index;
-    }
-
-    try {
-        const { size, ino } = fstatSync(fd);
-
-        if (index === null || index.ino !== ino || size < index.offset) {
-            index = emptyIndex(ino);
-        }
-
-        const chunk = new Uint8Array(Math.min(CHUNK_BYTES, size - index.offset));
-
-        while (index.offset < size) {
-            const read = readSync(
-                fd,
-                chunk,
-                0,
-                Math.min(chunk.length, size - index.offset),
-                index.offset
-            );
-            const before = index.offset;
-
-            apply(index, chunk.subarray(0, read));
-
-            // Nothing whole in a full chunk would be a record larger than a chunk, which the
-            // format cannot produce; stop rather than spin, and read the rest next time.
-            if (index.offset === before) break;
-        }
-
-        return index;
-    } finally {
-        closeSync(fd);
-    }
-};
-
 const armIdleTimer = (): void => {
     if (idleTimer) {
         clearTimeout(idleTimer);
@@ -187,22 +141,13 @@ const upToDate = (logPath: string): LoadedIndex | null => {
     return null;
 };
 
-/**
- * The index as the log stands now. Cheap when nothing has changed: one `stat`.
- */
-export const currentLookIndex = (logPath: string): LoadedIndex => {
-    armIdleTimer();
-
-    return upToDate(logPath) ?? catchUp(logPath);
-};
-
 let readying: Promise<LoadedIndex> | null = null;
 
 /**
- * `catchUp` a chunk at a turn, so a long read lets the process serve in between.
+ * Read whatever has been appended to the log since the last read, a chunk at a turn, so a long
+ * read lets the process serve in between.
  *
- * A chunk read while somebody else moved the index on -- `currentLookIndex` catching up in the
- * meantime, or the log replaced -- is dropped and the read goes on from where the index is now:
+ * A chunk read while the index was let go or replaced is dropped and the read goes on from where the index is now:
  * applied late, an older record would overwrite a newer one.
  */
 const catchUpInSteps = async (logPath: string): Promise<LoadedIndex> => {
@@ -240,7 +185,8 @@ const catchUpInSteps = async (logPath: string): Promise<LoadedIndex> => {
 
             apply(loading, chunk.subarray(0, bytesRead));
 
-            // As `catchUp`: a chunk with nothing whole in it is read again next time.
+            // Nothing whole in a full chunk would be a record larger than a chunk, which the
+            // format cannot produce; stop rather than spin, and read the rest next time.
             if (loading.offset === before) break;
 
             await nextTurn();
@@ -253,8 +199,8 @@ const catchUpInSteps = async (logPath: string): Promise<LoadedIndex> => {
 };
 
 /**
- * The index as the log stands now, read back a chunk at a turn if it has to be: for the requests
- * that can wait for it, before they rank. One read at a time, shared by whoever asks meanwhile.
+ * The index as the log stands now, read back a chunk at a turn if it has to be; cheap when nothing
+ * has changed, one `stat`. One read at a time, shared by whoever asks meanwhile.
  */
 export const readyLookIndex = async (logPath: string): Promise<LoadedIndex> => {
     armIdleTimer();
@@ -329,21 +275,13 @@ const finishScoring = ({ entries, scores, atMs }: Scoring): LookRanking => {
     return { entries, order, scores, atMs };
 };
 
-export const rankLook = (entries: LookEntry[], query: Float32Array): LookRanking => {
-    const scoring = startScoring(entries, query);
-
-    scoreRange(scoring, 0, entries.length);
-
-    return finishScoring(scoring);
-};
-
 /**
  * How many items are scored between turns. The whole library is ~0.2-0.9 s on the NAS's CPU in
  * one go, and every request waits that long (2026-12-01); a thousand at a time is tens of ms.
  */
 const ITEMS_PER_TURN = 1000;
 
-/** `rankLook` a thousand items at a turn, for the requests that can wait for their ranking. */
+/** Every item scored against `query`, a thousand at a turn. */
 export const rankLookInSteps = async (
     entries: LookEntry[],
     query: Float32Array

@@ -25,9 +25,11 @@ export const StageFrame: React.FC<{
     flash?: StageFlashMessage | null;
     /** The item's picture is standing in for it, lit at the edge as the pressed tile was. */
     opening?: boolean;
+    /** Something else said over the picture for a moment. */
+    over?: React.ReactNode;
     ref?: React.Ref<HTMLDivElement>;
     children: React.ReactNode;
-}> = ({ flash = null, opening = false, ref, children }) => {
+}> = ({ flash = null, opening = false, over, ref, children }) => {
     const stageRef = useRef<HTMLDivElement>(null);
     const attach = useMergedRef(stageRef, ref);
 
@@ -42,6 +44,7 @@ export const StageFrame: React.FC<{
             </Box>
 
             <StageFlash message={flash} />
+            {over}
         </Box>
     );
 };

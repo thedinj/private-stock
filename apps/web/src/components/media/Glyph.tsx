@@ -321,7 +321,7 @@ export const ViewGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
-/** "More like this" (§5e): a frame, and another behind it that resembles it. */
+/** Find (§5e "Find and leap"): a frame, and another behind it that resembles it. */
 export const LookAlikeGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
         <rect x="3.5" y="8" width="12" height="9.5" rx="1.5" />
@@ -330,8 +330,8 @@ export const LookAlikeGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
-/** "Closest frame" (§5e): a frame, and a leap to the one most like it. */
-export const ClosestFrameGlyph: React.FC<GlyphProps> = ({ size }) => (
+/** Leap (§5e "Find and leap"): a frame, and a leap to the one most like it. */
+export const LeapGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
         <rect x="3" y="11" width="9" height="7.5" rx="1.5" />
         <rect x="14.5" y="5.5" width="6.5" height="5.5" rx="1.2" />
@@ -340,14 +340,11 @@ export const ClosestFrameGlyph: React.FC<GlyphProps> = ({ size }) => (
     </Glyph>
 );
 
-/** The neighbourhood (§5e): a frame in the middle, and others in a ring around it. */
-export const NeighbourhoodGlyph: React.FC<GlyphProps> = ({ size }) => (
+/** Back a leap (§5e "Find and leap"): an arrow turning back to where it came from. */
+export const LeapBackGlyph: React.FC<GlyphProps> = ({ size }) => (
     <Glyph size={size}>
-        <rect x="9" y="9.5" width="6" height="5" rx="1" />
-        <circle cx="12" cy="12" r="8.5" strokeDasharray="2.2 2.6" />
-        <circle cx="12" cy="3.5" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="19.4" cy="16.2" r="1.3" fill="currentColor" stroke="none" />
-        <circle cx="4.6" cy="16.2" r="1.3" fill="currentColor" stroke="none" />
+        <path d="M9 7l-5 5 5 5" />
+        <path d="M4 12h10a6 6 0 0 1 6 6" />
     </Glyph>
 );
 

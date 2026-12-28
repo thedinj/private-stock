@@ -44,6 +44,9 @@ export type ViewerAction =
     | "next"
     | "previous"
     | "bookmark"
+    | "find"
+    | "leap"
+    | "leapBack"
     | "markIn"
     | "markOut"
     | "saveClip"
@@ -241,6 +244,30 @@ export const VIEWER_KEYS: readonly ViewerKey[] = [
         does: "Bookmark your place here, in a saved view or a playlist",
         action: "bookmark",
         tip: ["b"],
+    },
+    {
+        group: "items",
+        presses: ["c"],
+        shown: "c",
+        does: "Leap to the closest frame in another item. Again within a few seconds: a different match for the same frame",
+        action: "leap",
+        tip: ["c"],
+    },
+    {
+        group: "items",
+        presses: ["C"],
+        shown: "Shift c",
+        does: "Back a leap",
+        action: "leapBack",
+        tip: ["Shift+C"],
+    },
+    {
+        group: "items",
+        presses: ["i"],
+        shown: "i",
+        does: "Find: everything that matches this frame, beside the picture",
+        action: "find",
+        tip: ["i"],
     },
 
     {

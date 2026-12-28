@@ -112,7 +112,7 @@ export const neighbours = ({
 };
 
 /**
- * The neighbours of an item jumped to from `fromId` (§5e "The jump and the neighbourhood"),
+ * The neighbours of an item jumped to from `fromId` (§5e "Find and leap"),
  * given `fromId`'s own.
  *
  * It is not in the set, and stands just after the item the jumps started from: Next is what

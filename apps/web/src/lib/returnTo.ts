@@ -93,7 +93,7 @@ export const rememberCarried = (href: string, itemId: string): void => {
 };
 
 /**
- * An item jumped to from one in the set (§5e "The jump and the neighbourhood"): it is not in the
+ * An item jumped to from one in the set (§5e "Find and leap"): it is not in the
  * set, and stands just after the item the jump left, so Previous goes back there and Next carries
  * on with the set as though the jump had not happened.
  *

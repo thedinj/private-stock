@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionIcon, Box, Drawer, Group, Text } from "@mantine/core";
+import { ActionIcon, Box, Group, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 
 import { CastSheet } from "@/components/CastSheet";
@@ -10,6 +10,7 @@ import { ReleasingVideo } from "@/components/media/ReleasingVideo";
 import type { StageCaptionContent } from "@/components/stage/StageCaption";
 import { StageControls, type StageControl } from "@/components/stage/StageControls";
 import { SpriteScrubber } from "@/components/SpriteScrubber";
+import { Tray } from "@/components/Tray";
 import { api } from "@/lib/api/client";
 import type { CastControl } from "@/lib/cast/useCastItem";
 import { playbackFailure, type PlaybackFailure } from "@/lib/playbackFailure";
@@ -1736,6 +1737,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
      * row is the point. Not for a reel, whose time is not one file's.
      */
     const [sheetOpen, setSheetOpen] = useState(false);
+    const closeSheet = useCallback(() => setSheetOpen(false), []);
     const spanFrames = spanFramesProp && timeline !== null && span != null;
     const sheetAvailable = Boolean(spriteVttUrl) && !bare && (!timeline || spanFrames) && !remote;
     /** The span's frames, for the sheet: stable, so the grid does not re-filter every tick. */
@@ -1759,9 +1761,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     speed: spanSpeed,
                 })
         );
-    const sheetPortrait =
-        useMediaQuery("(orientation: portrait) and (max-width: 48em)", false) ?? false;
-
     useEffect(() => {
         if (!sheetAvailable) setSheetOpen(false);
     }, [sheetAvailable]);
@@ -2233,32 +2232,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 />
             )}
 
-            {/* Below the picture on a phone held upright, beside it otherwise, so the frame a
-                tap jumps to is in view. Above the full-screen player, which is at the modal
-                layer itself. */}
+            {/* In the tray, so the frame a tap jumps to is in view. */}
             {sheetAvailable && spriteVttUrl && (
-                <Drawer
-                    opened={sheetOpen}
-                    onClose={() => setSheetOpen(false)}
-                    position={sheetPortrait ? "bottom" : "right"}
-                    size={sheetPortrait ? "60%" : 520}
-                    title="Contact sheet"
-                    zIndex={400}
-                    overlayProps={{ backgroundOpacity: 0.15 }}
-                    lockScroll={false}
-                    classNames={{ body: classes.sheetBody }}
-                >
-                    <FrameGrid
-                        vttUrl={spriteVttUrl}
-                        positionMs={positionMs}
-                        clips={clipMarks ?? []}
-                        captures={captureMarks ?? []}
-                        onPick={spanFrames ? pickSpanFrame : seekTo}
-                        range={sheetRange}
-                        revealOnMount
-                        minTilePx={sheetPortrait ? undefined : 112}
-                    />
-                </Drawer>
+                <Tray opened={sheetOpen} onClose={closeSheet} title="Contact sheet">
+                    {(portrait) => (
+                        <FrameGrid
+                            vttUrl={spriteVttUrl}
+                            positionMs={positionMs}
+                            clips={clipMarks ?? []}
+                            captures={captureMarks ?? []}
+                            onPick={spanFrames ? pickSpanFrame : seekTo}
+                            range={sheetRange}
+                            revealOnMount
+                            minTilePx={portrait ? undefined : 112}
+                        />
+                    )}
+                </Tray>
             )}
         </Box>
     );

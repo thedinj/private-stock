@@ -18,23 +18,25 @@ import {
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 
-import { reviewStartMs, type ClosestFrame } from "@private-stock/core";
+import { reviewStartMs, type FindMatch } from "@private-stock/core";
 
 import { CastItemRow } from "@/components/CastItemRow";
 import { LoadFailed } from "@/components/LoadFailed";
 import { MediaDetailsDrawer } from "@/components/media/MediaDetailsDrawer";
 import { ItemPerformers } from "@/components/faces/ItemPerformers";
-import { WhoIsThis } from "@/components/faces/WhoIsThis";
+import { useWhoIsThis } from "@/components/faces/WhoIsThis";
+import { FindControls } from "@/components/find/FindControls";
+import { FindTray } from "@/components/find/FindTray";
+import { LeapCard } from "@/components/find/LeapCard";
 import { MediaNote } from "@/components/media/MediaNote";
 import { PlaybackMenu } from "@/components/media/PlaybackMenu";
 import { FrameStrip } from "@/components/media/FrameStrip";
 import {
     CheckGlyph,
-    ClosestFrameGlyph,
+    LeapBackGlyph,
+    LeapGlyph,
     LookAlikeGlyph,
     MoreGlyph,
-    NeighbourhoodGlyph,
-    SomebodyGlyph,
     TrashGlyph,
 } from "@/components/media/Glyph";
 import { DwellChoice } from "@/components/media/DwellChoice";
@@ -42,7 +44,6 @@ import { ItemMenu } from "@/components/media/ItemMenu";
 import { HeaderPlace } from "@/components/shell/HeaderPlace";
 import { StageFrame } from "@/components/stage/StageFrame";
 import { StageTitle } from "@/components/stage/StageTitle";
-import { useClosestFrame } from "@/lib/useClosestFrame";
 import { SectionLabel } from "@/components/media/SectionLabel";
 import { isGrand } from "@/components/media/StageFlash";
 import { ClipBar } from "@/components/media/ClipBar";
@@ -50,7 +51,6 @@ import { ClipStrip } from "@/components/media/ClipStrip";
 import { StageAsk } from "@/components/stage/StageAsk";
 import { captionNames } from "@/components/stage/StageCaption";
 import { AddToPlaylist } from "@/components/playlist/AddToPlaylist";
-import { Neighbourhood, type NeighbourhoodCentre } from "@/components/media/Neighbourhood";
 import { useCreateClip } from "@/lib/api/reels";
 import { useCaptureFrame } from "@/lib/api/frames";
 import { stageWorkInterval } from "@/lib/api/processing";
@@ -68,8 +68,11 @@ import { useAuth } from "@/lib/api/AuthProvider";
 import { api } from "@/lib/api/client";
 import { BACKGROUND } from "@/lib/api/background";
 import { mediaDetailQuery } from "@/lib/api/media";
-import { DEFAULT_VIEW, viewToParams } from "@/lib/libraryQuery";
-import { itemHref } from "@/lib/lookMoment";
+import type { Moment } from "@/lib/api/matches";
+import { useFindPerson } from "@/lib/findPerson";
+import { usePinnedFrame } from "@/lib/findVisit";
+import { frameHref, itemHref } from "@/lib/lookMoment";
+import { useLeaps, type LeapFrom, type ShowMoment } from "@/lib/useLeaps";
 import {
     readLastReviewPass,
     rememberReviewPass,
@@ -257,23 +260,19 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
      * page opens, which means it also hears keys aimed at anything opened over it.
      */
     const [lightboxOpen, setLightboxOpen] = useState(false);
-    /** "Who is this?" open (§5f): it takes the keys as the enlarged frame view does. */
-    const [whoIsThisOpen, setWhoIsThisOpen] = useState(false);
-    /** A view over the page that owns the keys while it is open. */
-    /**
-     * The neighbourhood (§5e): where it was opened from while it is open, and whether the film
-     * was playing then, so closing it carries on. It takes the keys as the frame view does.
-     */
-    const [neighbourhoodFrom, setNeighbourhoodFrom] = useState<NeighbourhoodCentre | null>(null);
-    const resumeAfterNeighbourhood = useRef(false);
+    /** "Who is this?" (§5f), a tab of the Find tray: open, it takes the keys as that view does. */
+    const who = useWhoIsThis({ mediaId: id, positionRef, elementRef });
+    /** The frame the Find tray's matches are for (§5e "Find and leap"); null while it is closed. */
+    const [pinned, setPinned] = usePinnedFrame();
+    const [findPerson, setFindPerson] = useFindPerson();
     /**
      * The tag box over the picture (§14 "Hotkeys", `QuickTag`): which one is open, and whether the
      * film was playing when it opened, so closing it carries on. It takes the keys while it is up.
      */
     const [quickField, setQuickField] = useState<QuickTagField | null>(null);
     const resumeAfterQuickTag = useRef(false);
-    const overlayOpen =
-        lightboxOpen || whoIsThisOpen || neighbourhoodFrom !== null || quickField !== null;
+    /** A view over the page that owns the keys while it is open. */
+    const overlayOpen = lightboxOpen || who.opened || quickField !== null;
 
     /** This item is on a TV, for the key handler, which is above what knows. */
     const castingRef = useRef(false);
@@ -834,6 +833,87 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         }
     }, [id, returnTo, router]);
 
+    /** What this room and this person have to find with (§5e "Find and leap", §5f). */
+    const offers = {
+        matches: roomRuns("embed"),
+        who:
+            hasScope("admin") && roomRuns("faces") && (data?.kind === "image" || mode === "player"),
+    };
+
+    /** The moment on screen: where the playhead is, or a photograph as a whole. */
+    const momentNow = (): Moment => ({
+        id,
+        atMs: data?.kind === "video" ? Math.round(positionRef.current) : null,
+    });
+
+    /**
+     * A moment put on screen by a leap (§5e "Find and leap"), keeping the set you came from. The
+     * item is not in it, so it stands just after the item the run began from -- Previous goes back
+     * there, Next carries on with the set. Replaced, as stepping is, so the back link still means
+     * the grid.
+     */
+    const showMoment: ShowMoment = (target, home) => {
+        if (returnTo && home) {
+            // As it stood before: a place in the set of its own needs nothing said.
+            const before = home.carried?.itemId === target.id ? home.carried : null;
+
+            if (before?.afterId) rememberDetour(returnTo, target.id, before.afterId);
+            else if (before) rememberCarried(returnTo, target.id);
+        } else if (returnTo) {
+            const from = carried?.itemId === id && carried.afterId !== null ? carried.afterId : id;
+
+            rememberDetour(returnTo, target.id, from);
+        }
+
+        router.replace(withReview(frameHref(target), reviewCarryRef.current));
+    };
+    const leaps = useLeaps({
+        mediaId: id,
+        choice: findPerson,
+        carried,
+        momentNow,
+        onShow: showMoment,
+        onNothing: (text) => showFlash({ state: "failed", subject: "refused", text }),
+    });
+    const { from: leapFrom } = leaps;
+
+    /** The tray's frame: what was pinned, or the one a search in the address is about. */
+    const pin = pinned ?? (who.opened ? { id, atMs: who.atMs } : null);
+    const askWho = () => {
+        // About the item on screen, always: a frame pinned in another gives way to this one.
+        const about = pin?.id === id ? pin : momentNow();
+
+        setPinned(about);
+        who.ask(about.atMs);
+    };
+    const toMatches = () => {
+        setPinned(pin);
+        who.close();
+    };
+    const closeFind = () => {
+        setPinned(null);
+        who.close();
+    };
+    const toggleFind = () => {
+        if (pin !== null) closeFind();
+        else if (offers.matches) setPinned(momentNow());
+        else askWho();
+    };
+    const takeMatch = (match: FindMatch, card: LeapFrom) => {
+        // Already here, so it is only a moment of this one to go to.
+        if (match.id !== id) leaps.take(match, card);
+        else if (match.atMs !== null) seekAndShow(match.atMs);
+    };
+    /** Somebody named: the matches turn to more of them (§5e "Find and leap"). */
+    const showMoreOf = (performer: { tagId: string; name: string }) => {
+        showFlash({ state: "saved", subject: "note", text: `Tagged as ${performer.name}` });
+        if (!offers.matches) return;
+
+        setFindPerson({ person: "same", performer: performer.tagId });
+        toMatches();
+    };
+    const finds = data !== undefined && (offers.matches || offers.who);
+
     /**
      * The page's keys (§14 "Hotkeys"): the ones about the item and its set, where the stage has the
      * ones about playing it. `n` and `p` walk the set because the arrows seek.
@@ -849,6 +929,17 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             next: () => go(sequence.nextId),
             previous: () => go(sequence.previousId),
             anyTag: () => openQuickTag("any"),
+            find: () => {
+                if (!finds) return false;
+
+                toggleFind();
+            },
+            leap: () => {
+                if (!finds || !offers.matches) return false;
+
+                leaps.leap();
+            },
+            leapBack: () => leaps.back(),
             /**
              * One layer a press (§14 "Hotkeys"): a marked clip is dropped first -- the clip bar's
              * Clear, from the keyboard -- and only with nothing left does Escape leave the page.
@@ -933,32 +1024,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     );
     /** The Frames section, folded while casting until it is asked for. */
     const [framesOpen, setFramesOpen] = useState(false);
-
-    /** Opens "Who is this?" (§5f), whose own dialog is under the Find menu's reach. */
-    const whoIsThisRef = useRef<(() => void) | null>(null);
-
-    /**
-     * "Closest frame" (§5e "The jump and the neighbourhood"): on to the best match, keeping the
-     * set you came from. The item jumped to is not in it, so it stands just after the item the
-     * jumps started from -- Previous goes back there, Next carries on with the set. Replaced, as
-     * stepping is, so the back link still means the grid.
-     */
-    const jumpTo = (target: NonNullable<ClosestFrame["match"]>) => {
-        const from = carried?.itemId === id && carried.afterId !== null ? carried.afterId : id;
-
-        if (returnTo) {
-            rememberDetour(returnTo, target.id, from);
-            setCarried({ itemId: target.id, afterId: from });
-        }
-
-        router.replace(withReview(itemHref(target.id, target.atMs), reviewCarryRef.current));
-    };
-    const closest = useClosestFrame({
-        mediaId: id,
-        positionRef,
-        onJump: jumpTo,
-        onNothing: (text) => showFlash({ state: "failed", subject: "refused", text }),
-    });
 
     /**
      * The way back, where you are in the set, and how the page plays (§14b "The viewer's layout"):
@@ -1116,7 +1181,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         <StageAsk
             itemId={data.id}
             flash={flashControl}
-            hotkeys={!overlayOpen && !trashOpen && !helpOpen && !whoIsThisOpen}
+            hotkeys={!overlayOpen && !trashOpen && !helpOpen}
         />
     );
 
@@ -1148,6 +1213,30 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             >
                 Tag…
             </Menu.Item>
+            {/* In full screen the row under the stage is gone, and a phone has no keys. */}
+            {finds && (
+                <Menu.Item
+                    leftSection={<LookAlikeGlyph size={16} />}
+                    rightSection={<Kbd size="xs">{actionKeys("find")[0]}</Kbd>}
+                    onClick={toggleFind}
+                >
+                    Find
+                </Menu.Item>
+            )}
+            {offers.matches && (
+                <Menu.Item
+                    leftSection={<LeapGlyph size={16} />}
+                    rightSection={<Kbd size="xs">{actionKeys("leap")[0]}</Kbd>}
+                    onClick={leaps.leap}
+                >
+                    Leap
+                </Menu.Item>
+            )}
+            {leaps.count > 0 && (
+                <Menu.Item leftSection={<LeapBackGlyph size={16} />} onClick={leaps.back}>
+                    Back a leap
+                </Menu.Item>
+            )}
             {trashable === "allowed" && (
                 <Menu.Item
                     color="oxblood"
@@ -1159,52 +1248,6 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             )}
         </>
     );
-
-    /** "More like this" (§5e), from this moment of a film or from the photograph itself. */
-    const moreLikeThis = () =>
-        router.push(
-            `/?${viewToParams({
-                ...DEFAULT_VIEW,
-                mode: "grid",
-                like:
-                    data.kind === "video"
-                        ? `${data.id}@${Math.round(positionRef.current)}`
-                        : data.id,
-            }).toString()}`
-        );
-
-    /** The neighbourhood (§5e), around the moment on screen, over the film paused. */
-    const openNeighbourhood = () => {
-        const element = elementRef.current;
-
-        resumeAfterNeighbourhood.current = element !== null && !element.paused;
-        element?.pause();
-        setNeighbourhoodFrom({
-            id: data.id,
-            atMs: data.kind === "video" ? Math.round(positionRef.current) : null,
-            picture: data.coverUrl,
-        });
-    };
-    const closeNeighbourhood = () => {
-        setNeighbourhoodFrom(null);
-        if (resumeAfterNeighbourhood.current) void elementRef.current?.play().catch(() => {});
-    };
-    /** Watching the one in the middle: here at that moment, or there as a jump is. */
-    const watchFromNeighbourhood = (target: { id: string; atMs: number | null }) => {
-        resumeAfterNeighbourhood.current = false;
-        setNeighbourhoodFrom(null);
-
-        if (target.id === data.id) {
-            if (target.atMs !== null) seekAndShow(target.atMs);
-            void elementRef.current?.play().catch(() => {});
-        } else {
-            jumpTo(target);
-        }
-    };
-
-    /** Whether the Find menu offers "Who is this?" (§5f). */
-    const asksWho =
-        hasScope("admin") && roomRuns("faces") && (data.kind === "image" || mode === "player");
 
     return (
         <Stack gap="lg">
@@ -1222,7 +1265,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                 />
             )}
 
-            <StageFrame ref={stageRef} flash={flash}>
+            <StageFrame ref={stageRef} flash={flash} over={<LeapCard from={leapFrom} />}>
                 {mode === "player" ? (
                     <VideoPlayer
                         warmSource="viewer"
@@ -1349,8 +1392,8 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         alt={data.title}
                         preloadMediaId={sequence.nextId}
                         preloadSrc={warmableStill}
-                        // Held while "Who is this?" asks about it, as the film is paused.
-                        dwellMs={whoIsThisOpen || quickField !== null ? null : hold}
+                        // Held while the Find tray is open on it.
+                        dwellMs={pin !== null || quickField !== null ? null : hold}
                         onDwellEnded={onDwellEnded}
                         dwellSeconds={dwellSeconds}
                         onDwellSeconds={setDwellSeconds}
@@ -1412,40 +1455,14 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                         thing, not later in a list of lists. */}
                     <AddToPlaylist mediaId={data.id} iconOnly={narrow} />
 
-                    {/* From the moment on screen to somewhere else (§5e, §5f). Not in a room that
-                        does not embed (§21), where it would always come back empty; the faces are
-                        an administrator's, and a film's only while it plays, being a moment. */}
-                    <ItemMenu
-                        label="Find"
-                        glyph={<LookAlikeGlyph size={narrow ? 20 : 16} />}
+                    {/* From the moment on screen to somewhere else (§5e "Find and leap", §5f).
+                        Not in a room that does not embed (§21), where it would always come back
+                        empty; the faces are an administrator's. */}
+                    <FindControls
                         narrow={narrow}
-                        busy={closest.finding}
-                        entries={[
-                            roomRuns("embed") && {
-                                label: "More like this",
-                                title: "The library, by how much it looks like this moment",
-                                glyph: <LookAlikeGlyph size={18} />,
-                                onClick: moreLikeThis,
-                            },
-                            roomRuns("embed") && {
-                                label: "Closest frame",
-                                title: "Jump to the frame most like this one, in another video",
-                                glyph: <ClosestFrameGlyph size={18} />,
-                                onClick: () => closest.find(data.kind),
-                            },
-                            roomRuns("embed") && {
-                                label: "Neighbourhood",
-                                title: "What is near this moment",
-                                glyph: <NeighbourhoodGlyph size={18} />,
-                                onClick: openNeighbourhood,
-                            },
-                            asksWho && {
-                                label: "Who is this?",
-                                title: "Find this face across the library",
-                                glyph: <SomebodyGlyph size={18} />,
-                                onClick: () => whoIsThisRef.current?.(),
-                            },
-                        ]}
+                        find={finds ? { open: pin !== null, toggle: toggleFind } : null}
+                        leap={offers.matches ? { busy: leaps.leaping, onLeap: leaps.leap } : null}
+                        back={{ count: leaps.count, onBack: leaps.back }}
                     />
 
                     {narrow ? (
@@ -1494,30 +1511,20 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
                 </Group>
             </StageTitle>
 
-            {neighbourhoodFrom !== null && (
-                <Neighbourhood
-                    opened
-                    start={neighbourhoodFrom}
-                    kind={data.kind}
-                    narrow={narrow}
-                    onClose={closeNeighbourhood}
-                    onWatch={watchFromNeighbourhood}
-                />
-            )}
-
-            {/* It takes the keys while open, as the frame view does (§5f). */}
-            {asksWho && (
-                <WhoIsThis
-                    mediaId={data.id}
-                    source={
-                        data.kind === "image"
-                            ? { kind: "image", src: stillSource(data) }
-                            : { kind: "video", positionRef, elementRef }
-                    }
-                    openRef={whoIsThisRef}
-                    onOpenChange={setWhoIsThisOpen}
-                />
-            )}
+            <FindTray
+                pin={pin}
+                onScreenId={id}
+                choice={findPerson}
+                onChoose={setFindPerson}
+                onPin={() => setPinned(momentNow())}
+                onTake={takeMatch}
+                onClose={closeFind}
+                offers={offers}
+                who={who}
+                onAskWho={askWho}
+                onMatches={toMatches}
+                onNamed={showMoreOf}
+            />
 
             {/* Every frame this item has (§13) -- the generated ones as well as captures.
 

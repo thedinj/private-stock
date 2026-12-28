@@ -1934,82 +1934,55 @@ the OCR matches and the face matches (§5f); the OCR section already lists that 
   set, which the addresses above already give. **Half reversed 2026-11-29:** a `like` set is a
   star — every item is measured against the one starting frame, so the fortieth still resembles
   where it began — and a walk is a path, each step measured from the last. A path is not
-  something any address gives, so the jump and the neighbourhood (below) are built for it. What
-  stays ruled out is a separate playing mode: both open the ordinary viewer.
+  something any address gives, so leaping (below) is built for it. What stays ruled out is a
+  separate playing mode: it all happens in the ordinary viewer.
 
-### The jump and the neighbourhood (designed and built 2026-11-29)
+### Find and leap (designed and built 2026-12-28)
 
-Two ways to walk from the moment on screen, chosen from a round of clickable mockups.
+One choice of what a match must keep, used two ways, chosen over two rounds of clickable mockups:
 
-**Closest frame** — its own button on the viewer's bar, beside "More like this". One press opens
-the single best match of `like` at the current moment, at its moment, with no grid in between.
+- **Find** (`i`), the deliberate way: a tray (§14b "The trays") of what matches one pinned frame.
+- **Leap** (`c`), the drifting way: straight to the closest match for whatever is on screen.
 
-- It leaves out the item's own duplicate group (§10), or it would open the re-encode every time.
-- It leaves out everywhere it has already jumped to while the viewer is open, with their copies,
-  or a second press would ping-pong: B's nearest frame is usually back in A. Pressed again and
-  again it is a walk.
-- Same kind only — a video's moment jumps to a video — and only what this room can see.
-- **As built:** `GET /api/media/:id/closest?at=&skip=` (`lookService.closestFrame`). It shares
-  "More like this"'s ranking cache, and reads in full only the best 20 the first pass found, not
-  100: it wants one item, and each read is a seek on cold disks. The button spins while it asks,
-  and says so in a note when nothing is left or the item has not been embedded.
-- **The set behind the viewer is unchanged.** The item jumped to is not in it, so it is
-  _carried_ (§14h's mechanism, given an `afterId`): it stands just after the item the jumps
-  started from, so Previous goes back there and Next carries on with the set as though no jump
-  had happened. Every jump in a run stands after that same first item. Replaced in the history,
-  as stepping is, so the back link still returns to the grid (§14b); the trail is not in the
-  history.
+They replaced a menu of four: More like this is the tray, Closest frame is Leap, Who is this? (§5f)
+is the tray's second tab, and the neighbourhood went (below). A menu that mixed what to match on
+with what came back had an entry for every pair, and pose, which is coming, would have added more.
+The design, and what pose will add, are in `docs/design/same-pose-and-find.md`.
 
-**The neighbourhood** — rings around the moment on screen.
+- **Look orders them, Person says who may be offered at all**: anyone, a performer of the item (or
+  any of them, where it has several), or someone else. Person reads performer tags, never faces, so
+  it is everybody's and not only administrators'. Someone else leaves out untagged items, which
+  could be the same person. An item nobody is tagged on is matched with anyone, and says so. Kept
+  for the device and the room (`ps:findPerson`), since Leap goes by it with the tray shut.
+- **There is no check for Look** until there is a second thing to check: alone it could only be on.
+- **The frame stays pinned** as matches are tried: pressing one plays it, and the grid stays.
+  "Use the frame on screen" pins the new one. "Open all in the Library" is the `like` address above
+  with the same condition on it.
+- **A leap starts exactly on the matching frame**, with none of the run-up a tile's moment gets, so
+  the likeness is the first thing seen. The frame it came from shows in the corner for two seconds.
+- **Pressed again within five seconds of landing it tries another match for the same frame**; after
+  that it measures from the new one. The first match is little better than an even chance (12 and 11 of 20 in the
+  blind round), so a wrong one has to be cheap.
+- **No item twice in a run, nor a copy of one** (§10), or the second press would go straight back:
+  B's nearest frame is usually in A. Same kind only, and only what this room can see.
+- **`Shift+C`, or Back with its count, returns** a leap at a time, to the moment leaped from.
+- **The set behind the viewer is unchanged.** The item is _carried_ (§14h's mechanism, given an
+  `afterId`): it stands just after the item the run started from, so Previous goes back there and
+  Next carries on with the set. Replaced in the history, as stepping is, so the back link still
+  returns to the grid. Stepping on ends the run.
+- **As built:** `GET /api/media/:id/matches?at=&person=&performer=&skip=&limit=` (`findService`),
+  keyed `media.matches`; a leap is the same question with a limit of one. It shares "More like
+  this"'s ranking, and only the best twenty are read in full, each read being a seek on cold disks.
+  The page is built again for every item (§14b), so the pinned frame and the run are kept outside it, in
+  memory, until you leave the viewer (`findVisit`).
 
-- **Rings, not a force layout.** This frame in the middle, its nearest six to eight on the first
-  ring, each one's own best two or three fanned behind it on the second. Distance from the centre
-  is how alike. A force layout wobbles as it settles, overlaps, and is hard to tap at 44 px.
-- **Where:** a full-screen layer over the paused player on a desktop, the rings the largest
-  square the window fits (a centred modal sized to its content was comically small); on a phone
-  a sheet from below, the video keeping the top of the screen.
-- **"All" by default, and three single kinds beside it** (reversed 2026-11-29 from "one kind at
-  a time"). The feature is "if you liked that, you might like this", not a measurement, so its
-  default mixes look and tags into one score; **Look**, **Tags** and **Performer** (the room's
-  word for it) are the switch's other three. Performer reads tags, not faces: faces were
-  considered for it and cut, being administrators only, and the performer tag is what the faces
-  review already produces. A centre with no performer greys that one out and says so.
-- **The score** (`packages/core/src/neighbourhood.ts`, the weights its named consts, to tune):
-  `look + 0.8 × shared keywords (at most 2) + 0.4 × shared performer + 0.3 × shared source`,
-  where `look` counts only the best tenth of the library by rank against the centre's moment,
-  from 0 there to 1 at the best match. Rank rather than the raw score because the scores are
-  bunched: random pairs span 0.79-0.99. At most four of the seven on the first ring may be there
-  more for their tags than their look, so "All" never turns into one performer's list; each shows
-  why it is there ("Looks alike", or the facet's name).
-- **Where the weights came from** (measured 2026-11-29 on the production database; the owner
-  agreed ratings could calibrate four constants, since no item's own rating moves it). Among pairs
-  of cellar videos where one is rated 4 or 5, the share where the other is too: 21% at random;
-  30% sharing a performer, whatever the performer's rarity; 48% sharing a keyword, 69% counting
-  the one keyword that is effectively "liked"; ~28% sharing a source, the three disagreeing
-  (7% / 65% / 0%); and 21-23% for look at every closeness, the nearest 0.5% included. A tag
-  weight is about the logarithm of its lift. Look follows the setting, not the taste, so its
-  weight is a choice about what the feature is for: the best look match counts a little more than
-  one shared keyword. Folders, date added, length and orientation said nothing: the library is one
-  flat folder, 98% of it was added on one day, and the last two lifted 1.1-1.3x.
-- **As built:** `GET /api/media/:id/neighbourhood?at=&mode=` (`neighbourhoodService`), keyed
-  `media.neighbourhood`. Candidates are the centre's best 60 by look plus every item sharing a tag
-  it can see (`tagRepo.sharingTags`), scored together. The first ring is read in full for where
-  each matches the centre: seven small reads. The "Neighbourhood" button sits beside Closest
-  frame.
-- **Touching a neighbour re-centres** on it, with a trail of past centres along the edge; that is
-  the walk. **Touching the centre watches it**: the rings close and the viewer plays from its
-  matching moment. Nothing else is done from the rings — no preview, rating or tagging there.
-- **Next and Previous keep the set you came from.** The neighbourhood is a detour from a set,
-  not a new one.
-- **Ratings are shown, not used:** the viewer's own rating under each frame. Position, order and
-  membership ignore them, as "Predicting ratings" above requires.
-- **Both leave out duplicate groups**, the centre's and each other's, so a ring is not one video's
-  copies.
-- **Level two is scored from the in-memory index only.** Each first-ring item is ranked against its
-  nearest representative moment, held in memory, and scored as level one is. Asked the same way for each of eight neighbours, level two would
-  be ~800 more reads on the disks that are already the bottleneck (§20); scored against the
-  representatives alone it reads nothing, and its moments are the nearest representative's —
-  close enough for a frame that is glanced at, and exact once it is re-centred.
+**The neighbourhood, removed.** From 2026-11-29 rings of thumbnails stood around the moment on
+screen, scored on look, keywords, performer and source together. It was rarely opened, and mostly on
+"All" for want of caring. Its measurements stay useful (production database, 2026-11-29). Among pairs
+of cellar videos where one is rated 4 or 5, the share where the other is too: 21% at random; 30%
+sharing a performer; 48% sharing a keyword; ~28% sharing a source; and 21-23% for look, however
+close. Look follows the setting, not the taste. Folders, date added, length and orientation said
+nothing. Shared keywords are not something Find offers to match on: what people tag is too uneven.
 
 ### Deferred
 
@@ -3321,8 +3294,10 @@ pairs marked `applied`.
 
 ### Who is this?
 
-**"I know I've seen this person before — where?"** (2026-10-24). In the viewer, beside "More like
-this", an administrator presses **"Who is this?"** on a film. It works like "More like this" — the
+**"I know I've seen this person before — where?"** (2026-10-24). In the viewer, an administrator
+opens **"Who is this?"** on a film: the second tab of the Find tray (§5e "Find and leap") since
+2026-12-28, and a dialogue before. It is about the pinned frame, or the one on screen if that was
+pinned in another item, and naming somebody turns the tray to matches of them. It works like "More like this" — the
 moment on screen, over the whole library — but asks about the people in the frame rather than the
 frame's look: the video stops, the frame shows with its faces boxed and numbered, you choose one (a
 lone face is chosen for you), and the **100 items whose stored faces are most like it** follow, best
@@ -11316,10 +11291,11 @@ The picture first (2026-12-22, chosen from a clickable round), then three tiers 
 2. **The stage** — the player or the still, as tall as leaves the title row on screen when the
    page opens on a laptop (`--ps-stage-height`, `PlayerStage.module.scss`), and never under 40dvh,
    which keeps a picture on a phone in landscape.
-3. **The item** — its name, then the rating, favourite, **+ Playlist**, **Find**, **Details** and
-   **⋯**, every one at one height. Find holds the ways from this moment to somewhere else (More
-   like this, Closest frame, Neighbourhood, Who is this?) and is absent when the room offers none;
-   ⋯ holds Review and the bin. There had been up to eight buttons. In review mode the pass being
+3. **The item** — its name, then the rating, favourite, **+ Playlist**, **Find**, **Leap**,
+   **Details** and **⋯**, every one at one height. Find and Leap go from this moment to somewhere
+   else (§5e "Find and leap") and are absent when the room offers neither; after a leap the way back
+   stands beside them with its count. In full screen, where the row is not painted, they are in the
+   player's own ⋯. ⋯ holds Review and the bin. There had been up to eight buttons. In review mode the pass being
    reviewed for stays on the row. They were 22, 28 and 36px, which read as three different systems. On a phone
    they go icon-only: labelled, they overflowed a 360px screen.
 4. **Its content** — Frames, the clip being marked, Clips, then each tag facet and the note,
@@ -11348,16 +11324,22 @@ under `pointer: coarse`, whatever the width. `⋯` also
 carries the rating and the bin, everywhere, because fullscreen otherwise leaves them to the keys.
 
 **The contact sheet: every frame of the film, to jump to one** (2026-11-22, `g`). The grid built
-for casting (§11, `FrameGrid`), in a panel opened from the bar: from the foot of the screen on a
-phone held upright, over 60% of it, so the picture stays above; from the right otherwise, 520px
-wide, so it stays beside. A tap seeks and **the panel stays open** -- seeking here is instant, so
-trying several frames in a row is the point -- until ✕, Esc or a tap outside. It opens centred
+for casting (§11, `FrameGrid`), in a tray (below) opened from the bar. A tap seeks and **the tray
+stays open** -- seeking here is instant, so trying several frames in a row is the point. It opens centred
 on the frame playing. On a phone its button ends the scrubber's row, since the row of targets
 below is full; elsewhere it sits with capture and speed. Not for a reel, whose time is not one
 file's. A panel and not the sheet on the page: watching, the picture owns the page, and a grid
 always under it would push the title and rating down for something wanted now and then. Not
 called Scenes: the frames are evenly spaced, not cut where the scenes change, and the name
 promised something they are not.
+
+**The trays** (`Tray`, 2026-12-28): the contact sheet and Find, panels to work from with the picture
+still in view. From the foot of the screen on a phone held upright, over 60% of it, so the picture
+stays above; from the right otherwise, 520px wide or 45% of a narrow window. **The page moves over**
+for one at the side, a picture filling the screen included (`--ps-tray`): the contact sheet used to
+lie over the page, which would have hidden part of the frame being matched. Nothing dims and the page
+goes on working, keys and all, so a press on it no longer closes the tray: ✕, Esc or its key does.
+One at a time; opening either closes the other. Find's stays open from item to item.
 
 **What you write about an item is on the page, not in the drawer.** Tags and the note sat in
 the Details drawer below the facts, which meant describing a film with a panel covering it, and
@@ -15736,12 +15718,10 @@ Three evenings of logs after the above, the pauses left were these:
   only read cold, as it was. This is the one place a plan's answer is not used, and it is
   deliberate: it moves the waiting, not the logic.
 - **A look ranks a thousand items at a turn** (`rankLookInSteps`), and the index is read back a
-  chunk at a turn (`readyLookIndex`) by the requests that can wait: a look list and the
-  neighbourhood. Scored in one go the library was 0.2-0.9 s of CPU on the NAS, and reloading
+  chunk at a turn (`readyLookIndex`). Scored in one go the library was 0.2-0.9 s of CPU on the NAS, and reloading
   the index after a quiet half hour ~0.8 s more, with every request waiting. A loaded index now
   stays while anybody is on the site (`keepLookIndex` from `markActive`), not only while somebody
-  looks. The synchronous `currentLookIndex` and `rankLook` remain for the callers that rank
-  inside a synchronous read (a kept look order, Closest frame), and find the index current.
+  looks.
 - **A look's tiles are read ahead of their cut** (`spriteTileService`). Sixty tiles in one line
   of read-then-cut arrived over up to 9 s; measured, a sheet is ~100 ms to read cold and ~60 ms
   to cut, and two cuts at once were five times slower than two in turn on the NAS's two cores.
@@ -16052,7 +16032,7 @@ Everything playback and finding need — identity hash, probe, cover, index, met
 filmstrip, segments — runs everywhere.
 
 **What a skipped stage would have fed is not offered in that room** (`roomRuns`): the Look section
-of Filters, "Look" in the header search and "More like this" without `embed`; "Who is this?", the
+of Filters, "Look" in the header search, and Find's matches and Leap without `embed`; "Who is this?", the
 Faces review queue and a tag's Faces tab without `faces`; the OCR review queue without `ocr`. Each
 could only ever be empty there.
 

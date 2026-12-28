@@ -131,12 +131,10 @@ export const reads = {
     playlistSample: playlistRepo.sampleItemIds,
     collectionPins: collectionPinRepo.pinsFor,
     collectionBookmarks: collectionBookmarkRepo.bookmarksFor,
-    // The neighbourhood (`neighbourhoodService`): for each of its eight rankings, which of the
-    // best matches this viewer may see and which items share tags, then the copies of what is
-    // shown and the tiles. 0.6-2.9 s of the web's thread each time it opened on the NAS, eight
-    // statements of up to 0.9 s cold among them (2026-11-29, `[stall]`).
+    // Find and leap (`lookService.findMatches`): who is tagged, which of the best matches this
+    // viewer may see, a slice at a time, then the copies of what is shown and the tiles. One such
+    // question was up to 0.9 s of the web's thread cold on the NAS (2026-11-29, `[stall]`).
     matchingIds: mediaRepo.matchingIds,
-    sharingTags: tagRepo.sharingTags,
     tagsForMedia: tagRepo.listForMedia,
     dupeGroupsContaining: dupeRepo.groupsContaining,
     dupeMembersOf: dupeRepo.membersOf,

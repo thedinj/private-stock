@@ -199,4 +199,11 @@
     @media (min-width: 75em) {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+
+    // A tray beside the page leaves it a tablet's width.
+    :global(:root[data-tray]) & {
+        @media (min-width: 75em) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
 }

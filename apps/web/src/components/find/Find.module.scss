@@ -1,0 +1,119 @@
+/** What the matches are for, held at the top while they scroll under it. */
+.pinned {
+    display: flex;
+    align-items: center;
+    gap: var(--mantine-spacing-sm);
+}
+
+.pinnedPicture {
+    flex: 0 0 auto;
+    display: block;
+    height: 72px;
+    max-width: 45%;
+    min-width: 40px;
+    object-fit: contain;
+    border-radius: var(--mantine-radius-sm);
+    background: var(--ps-well);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(9rem, 30%), 1fr));
+    gap: var(--mantine-spacing-xs);
+
+    // Another person's matches are on their way, over the last ones.
+    &[data-stale] {
+        opacity: 0.5;
+    }
+}
+
+.match {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    img,
+    .blank {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        object-fit: cover;
+        border-radius: var(--mantine-radius-sm);
+        background: var(--ps-well);
+    }
+
+    &:hover img,
+    &:focus-visible img {
+        outline: 1px solid var(--ps-hairline-strong);
+    }
+
+    &[aria-current] img,
+    &[aria-current] .blank {
+        outline: 2px solid var(--mantine-color-brass-5);
+    }
+}
+
+/**
+ * Where a leap came from: a small picture in the corner as the next one lands, and gone. Over the
+ * picture, like the word that something was done (`StageFlash`), so it takes no pointer.
+ */
+.from {
+    position: absolute;
+    inset-block-start: var(--mantine-spacing-md);
+    inset-inline-start: var(--mantine-spacing-md);
+    z-index: 2;
+    width: clamp(110px, 18vw, 200px);
+    border-radius: var(--mantine-radius-sm);
+    overflow: hidden;
+    background: rgb(0 0 0 / 0.78);
+    color: var(--mantine-color-gray-2);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.5);
+    pointer-events: none;
+    animation: arrive 160ms ease-out both;
+
+    img {
+        display: block;
+        width: 100%;
+        max-height: 160px;
+        object-fit: contain;
+    }
+}
+
+.fromWords {
+    display: block;
+    padding: 6px 8px;
+    font-size: var(--mantine-font-size-xs);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+// In full screen the player is fixed at the modal layer, over the stage's own flow.
+*:has([data-fullscreen]) > .from {
+    position: fixed;
+    inset-block-start: calc(var(--mantine-spacing-xl) + var(--ps-safe-top));
+    z-index: calc(var(--mantine-z-index-modal) + 1);
+}
+
+@keyframes arrive {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .from {
+        animation: none;
+    }
+}
+
+// As tall as a finger needs, where there is one.
+@media (pointer: coarse) {
+    .chips :global(.mantine-Chip-label) {
+        height: 44px;
+    }
+}

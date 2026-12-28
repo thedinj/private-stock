@@ -166,15 +166,16 @@ export const queryKeys = {
         /** A few items by id, as tiles — the viewer's up-next strip. `ids` comma-joined. */
         lookup: (ids: string) => ["media", "lookup", ids],
         /**
-         * The rings around one moment (§5e "The jump and the neighbourhood"), in one mode. Under
-         * `media.all()`, so a rating or a tag edit reaches the pips and the tag matches.
+         * What matches one moment (§5e "Find and leap"), by who may be offered. Under
+         * `media.all()`, so tagging somebody reaches it.
          */
-        neighbourhood: (id: string, atMs: number | null, mode: string) => [
+        matches: (id: string, atMs: number | null, person: string, performer: string | null) => [
             "media",
-            "neighbourhood",
+            "matches",
             id,
             atMs,
-            mode,
+            person,
+            performer,
         ],
         count: (filter: FilterParams) => ["media", "count", filter],
         /**

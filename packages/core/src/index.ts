@@ -65,7 +65,7 @@ export * from "./schemas/home.js";
 export * from "./schemas/pour.js";
 export * from "./schemas/jobs.js";
 export * from "./schemas/media.js";
-export * from "./neighbourhood.js";
+export * from "./find.js";
 export * from "./schemas/ocr.js";
 export * from "./schemas/ocrMatch.js";
 export * from "./schemas/nameProposals.js";

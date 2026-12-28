@@ -23,7 +23,11 @@
     background: rgb(0 0 0 / 0.72);
     color: var(--mantine-color-gray-2);
     font-size: var(--mantine-font-size-sm);
-    white-space: nowrap;
+    // As wide as its words until the picture runs out, then onto another line.
+    width: max-content;
+    max-width: min(32rem, calc(100% - 2 * var(--mantine-spacing-md)));
+    text-align: center;
+    text-wrap: balance;
     pointer-events: none;
     opacity: 0;
     transform: translate(-50%, -4px);
@@ -53,6 +57,7 @@
 *:has([data-fullscreen]) > .flash,
 *:has([data-casting]) > .flash {
     position: fixed;
+    inset-inline-start: calc((100vw - var(--ps-tray, 0px)) / 2);
     inset-block-start: calc(var(--mantine-spacing-xl) + var(--ps-safe-top));
     z-index: calc(var(--mantine-z-index-modal) + 1);
 }

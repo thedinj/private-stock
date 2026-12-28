@@ -15,9 +15,8 @@ export interface ItemMenuEntry {
 }
 
 /**
- * Several of the item's actions behind one button (§14b "The viewer's layout"): Find, and the
- * rest. Nothing at all when none of them is on offer -- a room that does not embed has nothing to
- * find with, and a menu that opens empty is a control that cannot work.
+ * Several of the item's actions behind one button (§14b "The viewer's layout"). Nothing at all when
+ * none of them is on offer: a menu that opens empty is a control that cannot work.
  */
 export const ItemMenu: React.FC<{
     label: string;
@@ -26,8 +25,7 @@ export const ItemMenu: React.FC<{
     narrow: boolean;
     /** The glyph alone at every width. */
     iconOnly?: boolean;
-    busy?: boolean;
-}> = ({ label, glyph, entries, narrow, iconOnly = false, busy = false }) => {
+}> = ({ label, glyph, entries, narrow, iconOnly = false }) => {
     const offered = entries.filter((entry) => entry !== false);
 
     if (offered.length === 0) return null;
@@ -42,7 +40,6 @@ export const ItemMenu: React.FC<{
                         size={narrow ? TOUCH_TARGET : "input-sm"}
                         aria-label={label}
                         title={label}
-                        loading={busy}
                     >
                         {glyph}
                     </ActionIcon>
@@ -51,7 +48,6 @@ export const ItemMenu: React.FC<{
                         variant="default"
                         leftSection={glyph}
                         rightSection={<span aria-hidden>▾</span>}
-                        loading={busy}
                     >
                         {label}
                     </Button>

@@ -379,8 +379,8 @@ const parseSet = (returnTo: string): ViewerSet | null => {
 
 /**
  * `carried` is an item on screen that is not in the set. Put in front of a new set (§14h,
- * "Turning the screen"), Next is the set's top. Jumped to from one of its items (§5e "The jump
- * and the neighbourhood"), it stands just after that item: Previous goes back to it and Next is
+ * "Turning the screen"), Next is the set's top. Jumped to from one of its items (§5e "Find and
+ * leap"), it stands just after that item: Previous goes back to it and Next is
  * what followed it.
  *
  * `deep` is a TV queue being fed from this set (§11): the next page is held from the start

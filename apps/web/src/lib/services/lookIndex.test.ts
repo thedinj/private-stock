@@ -4,9 +4,15 @@ import * as path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { EMBED_DIMS, encodeRepresentatives, quantize, type VectorFile } from "@private-stock/core";
+import {
+    EMBED_DIMS,
+    encodeRepresentatives,
+    quantize,
+    quantizedSimilarity,
+    type VectorFile,
+} from "@private-stock/core";
 
-import { currentLookIndex, rankLook, rankLookInSteps, readyLookIndex } from "./lookIndex";
+import { rankLookInSteps, readyLookIndex } from "./lookIndex";
 
 /**
  * The web process's index of representatives (§5e "Search runs in two passes"), kept current from the worker's
@@ -51,10 +57,10 @@ describe("the look index", () => {
     const b = record("b", 1);
     const a2 = record("a", 3);
 
-    it("reads a record caught half written once it is whole, and not before", () => {
+    it("reads a record caught half written once it is whole, and not before", async () => {
         writeFileSync(log, join(a, b.subarray(0, 100)));
 
-        const first = currentLookIndex(log);
+        const first = await readyLookIndex(log);
 
         expect(first.entries.map((entry) => entry.mediaId)).toEqual(["a"]);
 
@@ -62,30 +68,30 @@ describe("the look index", () => {
 
         writeFileSync(log, join(a, b));
 
-        const second = currentLookIndex(log);
+        const second = await readyLookIndex(log);
 
         expect(second.entries.map((entry) => entry.mediaId)).toEqual(["a", "b"]);
         expect(second.version).toBeGreaterThan(version);
     });
 
-    it("lets an item's last record win, in its old place", () => {
+    it("lets an item's last record win, in its old place", async () => {
         writeFileSync(log, join(a, b, a2));
 
-        const index = currentLookIndex(log);
+        const index = await readyLookIndex(log);
 
         expect(index.entries.map((entry) => entry.mediaId)).toEqual(["a", "b"]);
         expect(index.entries[0].scales).toHaveLength(3);
         expect(Array.from(index.entries[0].atMs)).toEqual([0, 1000, 2000]);
     });
 
-    it("starts again from a log that was replaced by a shorter one", () => {
+    it("starts again from a log that was replaced by a shorter one", async () => {
         writeFileSync(log, b);
 
-        expect(currentLookIndex(log).entries.map((entry) => entry.mediaId)).toEqual(["b"]);
+        expect((await readyLookIndex(log)).entries.map((entry) => entry.mediaId)).toEqual(["b"]);
     });
 
-    it("is empty, not broken, before anything has been embedded", () => {
-        expect(currentLookIndex(path.join(dir, "missing.log")).entries).toEqual([]);
+    it("is empty, not broken, before anything has been embedded", async () => {
+        expect((await readyLookIndex(path.join(dir, "missing.log"))).entries).toEqual([]);
     });
 });
 
@@ -116,7 +122,7 @@ describe("reading and ranking in turns", () => {
         return encodeRepresentatives(mediaId, file);
     };
 
-    it("reads the same index a chunk at a turn as in one go", async () => {
+    it("reads a log once, and answers from memory until it grows", async () => {
         const stepped = path.join(dir, "stepped.log");
 
         writeFileSync(
@@ -127,11 +133,10 @@ describe("reading and ranking in turns", () => {
         const index = await readyLookIndex(stepped);
 
         expect(index.entries).toHaveLength(30);
-        // Current now, so the synchronous reader finds it as it is.
-        expect(currentLookIndex(stepped)).toBe(index);
+        expect(await readyLookIndex(stepped)).toBe(index);
     });
 
-    it("ranks the same a thousand at a turn as in one go", async () => {
+    it("scores every item by its best moment, over more than one turn", async () => {
         const ranked = path.join(dir, "ranked.log");
 
         writeFileSync(
@@ -139,12 +144,17 @@ describe("reading and ranking in turns", () => {
             join(...Array.from({ length: 2500 }, (_, i) => varied(`r${i}`, i, 1 + (i % 3))))
         );
 
-        const { entries } = currentLookIndex(ranked);
+        const { entries } = await readyLookIndex(ranked);
         const query = new Float32Array(EMBED_DIMS).fill(1 / Math.sqrt(EMBED_DIMS));
-        const once = rankLook(entries, query);
-        const inTurns = await rankLookInSteps(entries, query);
+        const { order, scores, atMs } = await rankLookInSteps(entries, query);
+        const best = entries.map(({ values, scales }) =>
+            [...scales].map((scale, i) => quantizedSimilarity(query, values, scale, i * EMBED_DIMS))
+        );
 
-        expect(Array.from(inTurns.order)).toEqual(Array.from(once.order));
-        expect(Array.from(inTurns.atMs)).toEqual(Array.from(once.atMs));
+        expect([...scores]).toEqual(best.map((all) => Math.fround(Math.max(...all))));
+        expect([...atMs]).toEqual(best.map((all) => all.indexOf(Math.max(...all)) * 1000));
+        expect([...order].map((position) => scores[position])).toEqual(
+            [...scores].sort((a, b) => b - a)
+        );
     });
 });

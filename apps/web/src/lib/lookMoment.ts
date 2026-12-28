@@ -13,3 +13,10 @@ export const itemHref = (mediaId: string, matchedAtMs: number | null): string =>
     matchedAtMs === null
         ? `/media/${mediaId}`
         : `/media/${mediaId}?at=${Math.max(0, matchedAtMs - MOMENT_LEAD_MS)}`;
+
+/**
+ * The item page's address, opening exactly at a frame: a leap (§5e "Find and leap"), where the
+ * match is the point and a second's run-up would show something else first.
+ */
+export const frameHref = ({ id, atMs }: { id: string; atMs: number | null }): string =>
+    atMs === null ? `/media/${id}` : `/media/${id}?at=${Math.max(0, Math.round(atMs))}`;

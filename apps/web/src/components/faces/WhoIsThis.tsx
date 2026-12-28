@@ -493,7 +493,8 @@ const Matches: React.FC<{
     sourceCrop: FaceCrop | null;
     atMs: number | null;
     standing: FaceStanding | null;
-}> = ({ searchId, index, sourceCrop, atMs, standing }) => {
+    onNamed?: (performer: { tagId: string; name: string }) => void;
+}> = ({ searchId, index, sourceCrop, atMs, standing, onNamed }) => {
     const { data, isPending, isError, error } = useFaceSearchMatches(searchId, index);
     const name = useNameFromSearch(searchId, index);
     const [viewing, setViewing] = useState<FaceReviewFace | null>(null);
@@ -555,6 +556,8 @@ const Matches: React.FC<{
                     } catch {
                         // Without it, coming back asks for the name again; nothing else is lost.
                     }
+
+                    onNamed?.(fixed);
                 },
             }
         );
@@ -894,7 +897,18 @@ export const Asked: React.FC<{
     onRetry: () => void;
     atMs: number | null;
     readOnly?: boolean;
-}> = ({ searchId, picture, chosen, onChoose, failedToStart, onRetry, atMs, readOnly = false }) => {
+    onNamed?: (performer: { tagId: string; name: string }) => void;
+}> = ({
+    searchId,
+    picture,
+    chosen,
+    onChoose,
+    failedToStart,
+    onRetry,
+    atMs,
+    readOnly = false,
+    onNamed,
+}) => {
     const { data: search } = useFaceSearch(searchId);
     const what = atMs === null ? "photo" : "frame";
 
@@ -977,6 +991,7 @@ export const Asked: React.FC<{
                             }
                             atMs={atMs}
                             standing={faces[selected]!.standing}
+                            onNamed={onNamed}
                         />
                     )}
                 </>
@@ -985,26 +1000,45 @@ export const Asked: React.FC<{
     );
 };
 
+/** What of an item a face is seen at, read from its original. */
+const stillUrl = (mediaId: string, atMs: number | null): string =>
+    `/api/media/${encodeURIComponent(mediaId)}/still${atMs === null ? "" : `?at=${atMs}`}`;
+
+/** How far the playhead may be from a frame and still be showing it. */
+const SAME_FRAME_MS = 20;
+
+/** The viewer's search, open or not: what `useWhoIsThis` holds and `WhoIsThisPanel` draws. */
+export interface WhoIsThisSearch {
+    opened: boolean;
+    /** Ask about a moment of the item on screen; null is a photograph. */
+    ask: (atMs: number | null) => void;
+    close: () => void;
+    searchId: string | null;
+    picture: Picture | null;
+    atMs: number | null;
+    chosen: number | null;
+    choose: (index: number) => void;
+    failedToStart: string | null;
+    retry: () => void;
+}
+
 /**
- * The viewer's "Who is this?" button and what it opens. For administrators, as every face surface
- * is: on a video, about the frame it is stopped on; on a photograph, about the whole picture.
+ * The viewer's "Who is this?", a tab of the Find tray (§5e "Find and leap"). For administrators,
+ * as every face surface is: on a video, about the frame pinned, with the film stopped; on a
+ * photograph, about the whole picture.
+ *
+ * While it is open the page and the player must not act on keys meant for this view, Delete among
+ * them, which is the page's to see to.
  */
-export const WhoIsThis: React.FC<{
+export const useWhoIsThis = ({
+    mediaId,
+    positionRef,
+    elementRef,
+}: {
     mediaId: string;
-    /** What is being asked about: the playing video, or the photograph on the stage. */
-    source:
-        | {
-              kind: "video";
-              positionRef: { current: number };
-              elementRef: { current: HTMLVideoElement | null };
-          }
-        | { kind: "image"; src: string | null };
-    /** Where the page's Find menu reaches the way in: a menu's own item is gone once pressed. */
-    openRef: React.RefObject<(() => void) | null>;
-    /** Open or closed: while open, this view has the keys rather than the player and the page. */
-    onOpenChange: (open: boolean) => void;
-}> = ({ mediaId, source, openRef, onOpenChange }) => {
-    const narrow = useMediaQuery("(max-width: 48em)");
+    positionRef: { current: number };
+    elementRef: { current: HTMLVideoElement | null };
+}): WhoIsThisSearch => {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -1017,33 +1051,36 @@ export const WhoIsThis: React.FC<{
     } | null>(null);
     /** Whether this page put the search into the history, and so may take it back out by Back. */
     const pushed = useRef(false);
-    /** Which press a photograph's picture is being drawn for: closing before it is drawn asks nothing. */
+    /** Closed while the search was still on its way into the address: taken out on arriving. */
+    const dropping = useRef(false);
+    /** Which press is current: an answer, or a picture, for one since closed is dropped. */
     const asking = useRef(0);
+    /**
+     * The last search and what it was about: going to the matches and back to the same frame
+     * finds the search as it was, with the name given and the rest still to tick.
+     */
+    const last = useRef<{ mediaId: string; atMs: number | null; searchId: string } | null>(null);
 
     const searchId = searchParams.get("who");
     const chosenParam = Number(searchParams.get("whoFace"));
     const chosen =
         searchParams.has("whoFace") && Number.isInteger(chosenParam) ? chosenParam : null;
-    const opened = starting !== null || searchId !== null;
-    const atMs =
-        source.kind === "image"
-            ? null
-            : (starting?.atMs ?? parseAtParam(searchParams.get("at")) ?? 0);
+
+    // Waited for until the address has it, or the matches would show for a moment in between.
+    useEffect(() => {
+        if (searchId === null) return;
+
+        setStarting(null);
+        if (dropping.current) {
+            dropping.current = false;
+            pushed.current = false;
+            router.back();
+        }
+    }, [searchId, router]);
+
+    const atMs = starting ? starting.atMs : parseAtParam(searchParams.get("at"));
     // Read once a search, not every render: it is a few hundred kilobytes of text.
     const kept = useMemo(() => (searchId ? keptPicture(searchId) : null), [searchId]);
-    const picture = starting ? starting.picture : kept;
-
-    /**
-     * Whether it is open is the address's to say as much as this component's — Back from an item
-     * reopens it — so the page is told from here whenever it changes, and that it is closed on
-     * leaving: while open the page and the player must not act on keys meant for this view, Delete
-     * among them.
-     */
-    useEffect(() => {
-        onOpenChange(opened);
-    }, [opened, onOpenChange]);
-
-    useEffect(() => () => onOpenChange(false), [onOpenChange]);
 
     /** This page's address with `change` applied: the search lives in it. */
     const addressWith = (change: Record<string, string | null>): string => {
@@ -1059,53 +1096,67 @@ export const WhoIsThis: React.FC<{
         return query ? `${pathname}?${query}` : pathname;
     };
 
-    const ask = (moment: number | null, drawn: Picture | null) =>
+    /** The search into the address, at the moment asked about, so coming back finds both. */
+    const show = (id: string, moment: number | null) => {
+        router.push(
+            addressWith({
+                who: id,
+                whoFace: null,
+                at: moment === null ? null : String(moment),
+            }),
+            { scroll: false }
+        );
+        pushed.current = true;
+    };
+
+    const send = (moment: number | null, drawn: Promise<Picture | null>, mine: number) =>
         start.mutate(
             // A photograph has no moment; the service reads it whole whatever is sent.
             { mediaId, atMs: moment ?? 0 },
             {
-                onSuccess: (search) => {
-                    keepPicture(search.id, drawn);
-                    setStarting(null);
-                    // At the moment asked about, so coming back finds the video there too.
-                    router.push(
-                        addressWith({
-                            who: search.id,
-                            whoFace: null,
-                            ...(moment === null ? {} : { at: String(moment) }),
-                        }),
-                        { scroll: false }
-                    );
-                    pushed.current = true;
+                onSuccess: async (search) => {
+                    keepPicture(search.id, await drawn);
+                    if (mine !== asking.current) return;
+
+                    last.current = { mediaId, atMs: moment, searchId: search.id };
+                    show(search.id, moment);
                 },
             }
         );
 
-    const open = () => {
+    const ask = (moment: number | null) => {
         const mine = ++asking.current;
 
-        if (source.kind === "image") {
-            setStarting({ atMs: null, picture: null });
-            void pictureOfPhoto(source.src).then((drawn) => {
-                if (mine !== asking.current) return;
+        dropping.current = false;
 
-                setStarting((current) => current && { ...current, picture: drawn });
-                ask(null, drawn);
-            });
-
-            return;
-        }
-
-        const video = source.elementRef.current;
+        const video = elementRef.current;
 
         // Stopped on the frame being asked about, rather than playing on under the question.
         video?.pause();
 
-        const moment = Math.round(source.positionRef.current);
-        const drawn = pictureOfVideo(video);
+        if (last.current?.mediaId === mediaId && last.current.atMs === moment) {
+            show(last.current.searchId, moment);
 
-        setStarting({ atMs: moment, picture: drawn });
-        ask(moment, drawn);
+            return;
+        }
+
+        // Drawn from the player where it is showing that very frame, which is at once; otherwise
+        // read from the original, as the search does.
+        const onScreen =
+            moment !== null && Math.abs(positionRef.current - moment) <= SAME_FRAME_MS
+                ? pictureOfVideo(video)
+                : null;
+        const drawn = onScreen
+            ? Promise.resolve(onScreen)
+            : pictureOfPhoto(stillUrl(mediaId, moment));
+
+        setStarting({ atMs: moment, picture: onScreen });
+        void drawn.then((picture) => {
+            if (mine === asking.current) {
+                setStarting((current) => current && { ...current, picture });
+            }
+        });
+        send(moment, drawn, mine);
     };
 
     const close = () => {
@@ -1113,7 +1164,11 @@ export const WhoIsThis: React.FC<{
         setStarting(null);
         start.reset();
 
-        if (searchId === null) return;
+        if (searchId === null) {
+            dropping.current = pushed.current;
+
+            return;
+        }
 
         if (pushed.current) {
             pushed.current = false;
@@ -1123,62 +1178,40 @@ export const WhoIsThis: React.FC<{
         }
     };
 
-    useEffect(() => {
-        openRef.current = open;
-
-        return () => {
-            openRef.current = null;
-        };
-    });
-
-    return (
-        <>
-            <Modal
-                opened={opened}
-                onClose={close}
-                size="80rem"
-                fullScreen={narrow}
-                title={
-                    <Text fw={600}>
-                        Who is this?
-                        {atMs !== null && (
-                            <>
-                                {" "}
-                                <Text component="span" c="dimmed" fw={400}>
-                                    at {formatTimecode(atMs)}
-                                </Text>
-                            </>
-                        )}
-                    </Text>
-                }
-            >
-                {opened && (
-                    <Asked
-                        // A new search starts its choosing afresh.
-                        key={searchId ?? "starting"}
-                        searchId={searchId}
-                        picture={picture}
-                        chosen={chosen}
-                        onChoose={(index) =>
-                            router.replace(addressWith({ whoFace: String(index) }), {
-                                scroll: false,
-                            })
-                        }
-                        failedToStart={start.isError ? start.error.message : null}
-                        onRetry={() => ask(atMs, picture)}
-                        atMs={atMs}
-                    />
-                )}
-            </Modal>
-        </>
-    );
+    return {
+        opened: starting !== null || searchId !== null,
+        ask,
+        close,
+        searchId,
+        picture: starting ? starting.picture : kept,
+        atMs,
+        chosen,
+        choose: (index) =>
+            router.replace(addressWith({ whoFace: String(index) }), { scroll: false }),
+        failedToStart: start.isError ? start.error.message : null,
+        retry: () => ask(atMs),
+    };
 };
 
-/** A face's moment, read from the original: what a review's "Who is this?" points at. */
-const stillOf = (face: FaceReviewFace): string =>
-    `/api/media/${encodeURIComponent(face.mediaId)}/still${
-        face.kind === "video" ? `?at=${Math.round(face.atMs ?? 0)}` : ""
-    }`;
+/** The search as it is drawn: the frame, its faces, and the matches for the one chosen. */
+export const WhoIsThisPanel: React.FC<{
+    search: WhoIsThisSearch;
+    /** Who the face was named as, once that is saved. */
+    onNamed: (performer: { tagId: string; name: string }) => void;
+}> = ({ search, onNamed }) => (
+    <Asked
+        // A new search starts its choosing afresh.
+        key={search.searchId ?? "starting"}
+        searchId={search.searchId}
+        picture={search.picture}
+        chosen={search.chosen}
+        onChoose={search.choose}
+        failedToStart={search.failedToStart}
+        onRetry={search.retry}
+        atMs={search.atMs}
+        onNamed={onNamed}
+    />
+);
 
 /**
  * Who is this?, asked of a face a review shows (§5f "Who is this?"): the moment that face was seen,
@@ -1233,7 +1266,9 @@ export const useWhoIsThisAt = (): {
         setAsked({ face, picture: null, searchId: null });
         // The search and the picture shown while it runs go at once: neither waits on the other.
         send(face, mine);
-        void pictureOfPhoto(stillOf(face)).then((picture) => {
+        void pictureOfPhoto(
+            stillUrl(face.mediaId, face.kind === "video" ? Math.round(face.atMs ?? 0) : null)
+        ).then((picture) => {
             if (mine === asking.current) {
                 setAsked((current) => current && { ...current, picture });
             }

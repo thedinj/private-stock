@@ -17,26 +17,17 @@ import {
     normaliseVector,
     parseLookFrame,
     quantizedSimilarity,
-    mediaQuerySchema,
     vectorFileRelPath,
-    type ClosestFrame,
     type MediaKind,
     type MediaQuery,
     type VectorFile,
 } from "@private-stock/core";
 import { encodeLookText, loadConfig } from "@private-stock/core/server";
-import { mediaRepo, read, runNow, type MediaListRow, type ReadPlan } from "@private-stock/db";
+import { mediaRepo } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
 import { createTtlCache } from "../ttlCache";
-import {
-    currentLookIndex,
-    rankLook,
-    rankLookInSteps,
-    readyLookIndex,
-    type LookEntry,
-    type LookRanking,
-} from "./lookIndex";
+import { rankLookInSteps, readyLookIndex, type LookEntry, type LookRanking } from "./lookIndex";
 
 /**
  * Ordering the library by a look (§5e "Search runs in two passes").
@@ -64,7 +55,7 @@ export const LOOK_LIMIT_PER_KIND = 120;
 export const RESCORE_COUNT = 100;
 
 /** Ids checked against the rest of the query per statement while filling the list. */
-const SLICE = 500;
+export const SLICE = 500;
 
 /** How long the vector for a set of words is kept. Words mean the same thing tomorrow. */
 const VECTOR_TTL_MS = 60 * 60_000;
@@ -218,18 +209,11 @@ export const prepareLook = async (query: MediaQuery, auth: AuthContext): Promise
     }
 };
 
-/** Rescore one candidate against every moment it kept: its best, and where that was. */
-const rescore = (
-    dataDir: string,
-    mediaId: string,
+/** The kept moment most like a vector, and where it is: -1 for a photograph. */
+export const bestMoment = (
+    file: VectorFile,
     vector: Float32Array
-): { score: number; atMs: number } | null => {
-    const file = readVectors(dataDir, mediaId);
-
-    if (file === null || file.dims !== EMBED_DIMS || file.vectors.length === 0) {
-        return null;
-    }
-
+): { score: number; atMs: number } => {
     let best = { score: -Infinity, atMs: -1 };
 
     for (const entry of file.vectors) {
@@ -243,8 +227,23 @@ const rescore = (
     return best;
 };
 
+/** Rescore one candidate against every moment it kept: its best, and where that was. */
+const rescore = (
+    dataDir: string,
+    mediaId: string,
+    vector: Float32Array
+): { score: number; atMs: number } | null => {
+    const file = readVectors(dataDir, mediaId);
+
+    if (file === null || file.dims !== EMBED_DIMS || file.vectors.length === 0) {
+        return null;
+    }
+
+    return bestMoment(file, vector);
+};
+
 /** `readVectors` off the thread's back, and quiet: no file, or one it cannot read, is null. */
-const readVectorsQuietly = async (mediaId: string): Promise<VectorFile | null> => {
+export const readVectorsQuietly = async (mediaId: string): Promise<VectorFile | null> => {
     try {
         const file = decodeVectorFile(
             await readFile(
@@ -295,24 +294,7 @@ export const momentsLike = async (
     return moments;
 };
 
-/**
- * How many of the first pass's best are read in full for a jump. A jump wants one item, not a
- * list, so it reads a fifth of what a list does: on cold disks each is a seek (§20).
- */
-export const CLOSEST_RESCORE_COUNT = 20;
-
-/** These items and every member of every duplicate group they are in (§10). */
-export function* withCopiesReads(mediaIds: string[]): ReadPlan<Set<string>> {
-    const groups = (yield* read("dupeGroupsContaining", mediaIds)).map((group) => group.id);
-    const members = yield* read("dupeMembersOf", groups);
-
-    return new Set([...mediaIds, ...members.map((member) => member.mediaId)]);
-}
-
-export const withCopies = (mediaIds: string[]): Set<string> => runNow(withCopiesReads(mediaIds));
-
-export interface MomentRanking {
-    source: MediaListRow;
+interface MomentRanking {
     /** The moment asked about, in ms; null for a photograph. */
     atMs: number | null;
     vector: Float32Array;
@@ -320,42 +302,12 @@ export interface MomentRanking {
 }
 
 /**
- * Every item ranked by how much it looks like a moment of `mediaId`, which this viewer must be
- * able to see and which must have been embedded. Shared with "More like this" through the
- * ranking cache, so a jump or a neighbourhood after one costs no second ranking.
+ * Every item ranked by how much it looks like a moment of `source`, a row already read and so
+ * checked visible, a thousand items at a turn (§20). Shared with "More like this" through the
+ * ranking cache, so a leap after the tray opens costs no second ranking.
  */
-export const rankMoment = (
-    mediaId: string,
-    atMs: number | null,
-    auth: AuthContext
-): MomentRanking => {
-    const [source] = mediaRepo.listByIds([mediaId], auth.userId, auth.accessibleRootIds);
-
-    if (source === undefined) {
-        throw new NotFoundError("Media not found");
-    }
-
-    return rankSourceMoment(source, atMs);
-};
-
-/** `rankMoment` for a row already read, and so checked visible: the ranking, in memory. */
-const rankSourceMoment = (source: MediaListRow, atMs: number | null): MomentRanking => {
-    const { dataDir } = loadConfig();
-    const moment = sourceMoment(dataDir, source, atMs);
-    const index = currentLookIndex(logPath(dataDir));
-    const ranking = rankings.get(`${moment.key}|${index.version}`, () =>
-        rankLook(index.entries, moment.vector)
-    );
-
-    return { source, atMs: moment.atMs, vector: moment.vector, ranking };
-};
-
-/**
- * `rankSourceMoment` ranked a thousand items at a turn, for the neighbourhood, which has read
- * the row on a reader thread (§20) and can wait for its ranking.
- */
-export const rankSourceMomentInSteps = async (
-    source: MediaListRow,
+export const rankSourceMoment = async (
+    source: { id: string; kind: MediaKind },
     atMs: number | null
 ): Promise<MomentRanking> => {
     const { dataDir } = loadConfig();
@@ -367,13 +319,13 @@ export const rankSourceMomentInSteps = async (
         moment.vector
     );
 
-    return { source, atMs: moment.atMs, vector: moment.vector, ranking };
+    return { atMs: moment.atMs, vector: moment.vector, ranking };
 };
 
 /** The vector a moment of `source` is ranked by, and the ranking cache's key for it. */
 const sourceMoment = (
     dataDir: string,
-    source: MediaListRow,
+    source: { id: string; kind: MediaKind },
     atMs: number | null
 ): { atMs: number | null; vector: Float32Array; key: string } => {
     const file = readVectors(dataDir, source.id);
@@ -390,136 +342,6 @@ const sourceMoment = (
         atMs: at,
         vector: momentVector(file, at),
         key: lookKey({ like: at === null ? source.id : `${source.id}@${at}` }),
-    };
-};
-
-/**
- * Every item ranked against one of `mediaId`'s representative moments -- the one nearest `atMs`
- * -- read from the index in memory rather than the item's file: the second ring of a
- * neighbourhood, which must not cost a disk read per node (§5e). Null for an item not in it.
- * Ranked a thousand items at a turn, so the process serves in between (§20).
- */
-export const rankRepresentativeInSteps = async (
-    mediaId: string,
-    atMs: number | null
-): Promise<LookRanking | null> => {
-    const index = await readyLookIndex(logPath(loadConfig().dataDir));
-    const representative = representativeOf(index.entries, index.positions, mediaId, atMs);
-
-    return representative === null
-        ? null
-        : rankedInSteps(
-              `${representative.key}|${index.version}`,
-              index.entries,
-              representative.vector
-          );
-};
-
-/** `mediaId`'s representative nearest `atMs` as a vector, and its ranking's cache key. */
-const representativeOf = (
-    entries: LookEntry[],
-    positions: Map<string, number>,
-    mediaId: string,
-    atMs: number | null
-): { vector: Float32Array; key: string } | null => {
-    const position = positions.get(mediaId);
-
-    if (position === undefined) return null;
-
-    const entry = entries[position];
-    let chosen = 0;
-
-    if (atMs !== null) {
-        for (let i = 1; i < entry.atMs.length; i += 1) {
-            if (Math.abs(entry.atMs[i] - atMs) < Math.abs(entry.atMs[chosen] - atMs)) chosen = i;
-        }
-    }
-
-    const values = entry.values.subarray(chosen * EMBED_DIMS, (chosen + 1) * EMBED_DIMS);
-
-    return {
-        vector: normaliseVector(dequantize({ values, scale: entry.scales[chosen] })),
-        key: `rep|${mediaId}@${entry.atMs[chosen]}`,
-    };
-};
-
-/**
- * The best `count` items of a ranking, in its order, that are of `kind`, that this viewer can
- * see, and that are not `excluded`.
- */
-export function* bestByLookReads(
-    ranking: LookRanking,
-    kind: MediaKind,
-    excluded: Set<string>,
-    count: number,
-    auth: AuthContext
-): ReadPlan<string[]> {
-    const query = mediaQuerySchema.parse({ kind });
-    const found: string[] = [];
-
-    for (let start = 0; start < ranking.order.length && found.length < count; start += SLICE) {
-        const ids = [...ranking.order.subarray(start, start + SLICE)]
-            .map((position) => ranking.entries[position].mediaId)
-            .filter((id) => !excluded.has(id));
-        const rows = yield* read("matchingIds", query, auth.userId, auth.accessibleRootIds, ids);
-        const allowed = new Set(rows.map((row) => row.id));
-
-        // In the ranking's order, which `matchingIds` does not promise to keep.
-        for (const id of ids) {
-            if (allowed.has(id) && found.length < count) found.push(id);
-        }
-    }
-
-    return found;
-}
-
-export const bestByLook = (
-    ranking: LookRanking,
-    kind: MediaKind,
-    excluded: Set<string>,
-    count: number,
-    auth: AuthContext
-): string[] => runNow(bestByLookReads(ranking, kind, excluded, count, auth));
-
-/** Where in an item its best match for a vector is, read from its file: null without one. */
-export const matchedMoment = (mediaId: string, vector: Float32Array): number | null => {
-    const scored = rescore(loadConfig().dataDir, mediaId, vector);
-
-    return scored === null || scored.atMs < 0 ? null : scored.atMs;
-};
-
-/**
- * "Closest frame" (§5e "The jump and the neighbourhood"): the single best match for a moment of
- * an item, in another item of the same kind that the viewer can see.
- *
- * Leaves out the item's own copies, or it would open the re-encode every time, and everywhere in
- * `skipIds` with their copies, or a second press would go straight back: B's nearest frame is
- * usually in A. Ranked as a "more like this" is, and the ranking is shared with one, but only the
- * best `CLOSEST_RESCORE_COUNT` are read in full.
- */
-export const closestFrame = (
-    mediaId: string,
-    atMs: number | null,
-    skipIds: string[],
-    auth: AuthContext
-): ClosestFrame => {
-    const { source, vector, ranking } = rankMoment(mediaId, atMs, auth);
-    const { dataDir } = loadConfig();
-    const excluded = withCopies([mediaId, ...skipIds]);
-    const candidates = bestByLook(ranking, source.kind, excluded, CLOSEST_RESCORE_COUNT, auth);
-
-    let best: { id: string; score: number; atMs: number } | null = null;
-
-    for (const id of candidates) {
-        const scored = rescore(dataDir, id, vector);
-
-        if (scored !== null && (best === null || scored.score > best.score)) {
-            best = { id, ...scored };
-        }
-    }
-
-    return {
-        match: best === null ? null : { id: best.id, atMs: best.atMs >= 0 ? best.atMs : null },
     };
 };
 

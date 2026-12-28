@@ -38,7 +38,8 @@
  */
 .player[data-fullscreen] {
     position: fixed;
-    inset: 0;
+    // Beside a tray, when one is open.
+    inset: 0 var(--ps-tray, 0px) 0 0;
     z-index: var(--mantine-z-index-modal);
     display: flex;
     flex-direction: column;
@@ -198,7 +199,7 @@
 .player[data-casting] .controls[data-hidden] {
     position: fixed;
     z-index: 150;
-    inset-inline: var(--app-shell-navbar-offset, 0px) 0;
+    inset-inline: var(--app-shell-navbar-offset, 0px) var(--ps-tray, 0px);
     inset-block-end: 0;
     padding-block: var(--mantine-spacing-xs) max(var(--mantine-spacing-xs), var(--ps-safe-bottom));
     padding-inline: max(var(--mantine-spacing-sm), var(--ps-safe-left))
@@ -228,7 +229,7 @@
 
 /** The player is the screen in full screen: the dock spans it. */
 .player[data-casting][data-fullscreen] .controls {
-    inset-inline: 0;
+    inset-inline: 0 var(--ps-tray, 0px);
 }
 
 /** Its rows no wider than a remote needs on a wide screen. */
@@ -240,11 +241,6 @@
 /** With frames after the cover, they take the room in full screen instead. */
 .player[data-casting][data-fullscreen]:has([data-cast-sheet]) .castCover {
     flex: none;
-}
-
-/** The contact sheet beside the picture: its frames scroll in the panel, under its title. */
-.sheetBody {
-    padding-top: 0;
 }
 
 /** Which TV, and the way out of it, across the top of the cover. */
