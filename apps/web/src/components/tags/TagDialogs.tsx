@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ActionIcon,
     Alert,
@@ -108,6 +108,8 @@ const reason = (error: unknown): string | null =>
     error instanceof ApiError ? error.message : error ? "Something went wrong" : null;
 
 interface TagEditFormProps extends TagChangeProps {
+    /** Told whether anything here is unsaved, so whatever holds the form can ask before closing. */
+    onDirty: (dirty: boolean) => void;
     /** Start in the name, ready to type over. */
     focusName?: boolean;
 }
@@ -122,6 +124,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     scope,
     onClose,
     onDone,
+    onDirty,
     focusName = true,
 }) => {
     const [name, setName] = useState(tag.name);
@@ -132,6 +135,9 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     const [links, setLinks] = useState<string[]>(() =>
         tagLinksShown(tag.links ?? []).map(({ url }) => url)
     );
+    /** Typed in a box of several and not entered yet: as easily lost as the rest. */
+    const [typingAlias, setTypingAlias] = useState("");
+    const [typingLink, setTypingLink] = useState("");
     const badLink = links.find((link) => !tagLinkSchema.safeParse(link).success);
     /**
      * On to begin with, as in a merge: a rename that forgets the old name loses it for good, and
@@ -141,6 +147,17 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
     /** Whether the name is only a label: a library performer's question (§6 "Mystery performers"). */
     const [unnamed, setUnnamed] = useState(tag.unnamed === true);
     const labelled = scope === "public" && kind === "performer" && unnamed;
+    const now = JSON.stringify([name.trim(), kind, aliases, links, unnamed]);
+    /** As the form opened, not the tag as it is now: a refetch behind the form is not an edit. */
+    const [atFirst] = useState(now);
+    const dirty = now !== atFirst || typingAlias.trim() !== "" || typingLink.trim() !== "";
+
+    useEffect(() => {
+        onDirty(dirty);
+
+        return () => onDirty(false);
+    }, [dirty, onDirty]);
+
     const needsName = tag.unnamed === true && !labelled && isMysteryLabel(name);
     const count = tag.mediaCount ?? 0;
     const renamed = name.trim() !== tag.name;
@@ -234,6 +251,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                     placeholder="Add a name and press Enter"
                     value={aliases}
                     onChange={setAliases}
+                    onSearchChange={setTypingAlias}
                     maxTags={50}
                     clearable
                 />
@@ -245,6 +263,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                 placeholder="Paste an address and press Enter"
                 value={links}
                 onChange={(typed) => setLinks(tidyLinks(typed))}
+                onSearchChange={setTypingLink}
                 // An address may hold a comma, and never a space.
                 splitChars={[" "]}
                 maxTags={TAG_LINKS_MAX}

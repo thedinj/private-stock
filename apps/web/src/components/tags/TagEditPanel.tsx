@@ -7,6 +7,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { canMakePrivate, type MediaListItem, type Tag, type TagScope } from "@private-stock/core";
 
 import { NukeDialog } from "@/components/clearOut/NukeDialog";
+import { UnsavedChangesDialog, useUnsavedChanges } from "@/components/UnsavedChanges";
 import { useAuth } from "@/lib/api/AuthProvider";
 import { useClearTagPicture, useKeepTagPicture } from "@/lib/api/tags";
 import { tagPictureOrigin } from "@/lib/tagPictureOrigin";
@@ -26,6 +27,8 @@ import classes from "./TagEditPanel.module.scss";
  *
  * What it opens on top -- the picture dialogue, a merge -- takes Escape first and leaves the panel
  * as it was. So does a phone's Back, over the picture dialogue.
+ *
+ * With something unsaved in the form, every way out but Cancel asks first (`UnsavedChanges`).
  */
 
 interface TagEditPanelProps {
@@ -142,13 +145,21 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
         </Button>
     );
     const closeChild = () => setChild(null);
-    const close = () => {
+    const unsaved = useUnsavedChanges(() => {
         closeChild();
         onClose();
+    });
+    const askFirst = () => {
+        closeChild();
+        unsaved.tryClose();
     };
     const shared = { tag, scope, onClose: closeChild, onDone };
 
-    useCloseOnBack(opened && phone, close);
+    useCloseOnBack(opened && phone, unsaved.leave);
+    // Unsaved changes are a step of their own, so Back asks about them with the panel still open,
+    // and Back again returns to them.
+    useStepOnBack(opened && phone && unsaved.dirty && !unsaved.asking, askFirst);
+    useStepOnBack(opened && phone && unsaved.asking, unsaved.keepEditing);
     // The picture dialogue only. A delete or a merge leaves the page as it closes, and taking a step's
     // history entry off in the same moment would undo that navigation.
     useStepOnBack(opened && phone && child === "picture", closeChild);
@@ -157,9 +168,9 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
         <>
             <Drawer
                 opened={opened}
-                onClose={close}
+                onClose={askFirst}
                 // Escape belongs to what is open on top.
-                closeOnEscape={child === null}
+                closeOnEscape={child === null && !unsaved.asking}
                 position={phone ? "bottom" : "right"}
                 size={phone ? "88%" : 420}
                 styles={{ body: { paddingTop: "var(--mantine-spacing-md)" } }}
@@ -179,7 +190,8 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                             <TagEditForm
                                 tag={tag}
                                 scope={scope}
-                                onClose={close}
+                                onClose={unsaved.leave}
+                                onDirty={unsaved.setDirty}
                                 onDone={onDone}
                                 // On a phone it would raise the keyboard over the picture.
                                 focusName={!phone}
@@ -226,6 +238,8 @@ export const TagEditPanel: React.FC<TagEditPanelProps> = ({
                     )}
                 </Stack>
             </Drawer>
+
+            <UnsavedChangesDialog unsaved={unsaved} name={tag.name} />
 
             {/* The one place a picture is chosen (§6 "A tag's picture"): their faces, their
                 photos or their videos, largest first, or the stand-in, kept. */}

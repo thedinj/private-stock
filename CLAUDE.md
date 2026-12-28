@@ -252,6 +252,12 @@ parenthesize arrow parameters. Don't hand-maintain it — run `pnpm format`.
 - **Responsive from phase 1**, not retrofitted. Phone layouts are designed alongside
   desktop, touch targets stay ≥44px, and gallery mode caps concurrent video previews by
   device class — mobile browsers limit simultaneous decoders.
+- **Never silently lose what somebody entered.** Work not yet saved must survive a stray press
+  outside, Escape, the ×, a phone's Back, a failed save or a background refetch -- or the person
+  must be asked first. Text typed but not yet entered in a box counts. Ask only when there is
+  something to lose; a button that says Cancel or Discard needs no question. Use
+  `useUnsavedChanges` and `UnsavedChangesDialog` (`apps/web/src/components/UnsavedChanges.tsx`)
+  for any form that saves on a button.
 
 ### Anti-patterns to avoid
 

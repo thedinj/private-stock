@@ -16,6 +16,7 @@ import {
     PeopleGlyph,
     TrashGlyph,
 } from "@/components/media/Glyph";
+import { UnsavedChangesDialog, useUnsavedChanges } from "@/components/UnsavedChanges";
 import { useAuth } from "@/lib/api/AuthProvider";
 import touch from "@/components/touchTargets.module.scss";
 
@@ -62,6 +63,7 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
         "name" | "rename" | "merge" | "delete" | "publish" | "keywords" | null
     >(null);
     const close = () => setDialog(null);
+    const unsaved = useUnsavedChanges(close);
     const shared = { tag, scope, onClose: close, onDone };
 
     return (
@@ -190,9 +192,17 @@ export const TagRowActions: React.FC<TagRowActionsProps> = ({
                 </Group>
             )}
 
-            <Modal opened={dialog === "rename"} onClose={close} title="Edit tag" centered>
-                <TagEditForm {...shared} />
+            <Modal
+                opened={dialog === "rename"}
+                onClose={unsaved.tryClose}
+                // Escape belongs to what is open on top.
+                closeOnEscape={!unsaved.asking}
+                title="Edit tag"
+                centered
+            >
+                <TagEditForm {...shared} onClose={unsaved.leave} onDirty={unsaved.setDirty} />
             </Modal>
+            <UnsavedChangesDialog unsaved={unsaved} name={tag.name} />
             {tag.unnamed && (
                 <NameThemDialog
                     tag={tag}

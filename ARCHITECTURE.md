@@ -4094,6 +4094,10 @@ them.
   phone. Anybody may choose a picture, so anybody has the button; somebody who may not change the
   vocabulary gets the picture alone. The row menus on the browse pages open the same
   form and dialogues (`TagDialogs`).
+- **Unsaved edits are asked about** (2026-12-28). A press outside the panel used to drop them without
+  a word. Now that, Escape, the × and a phone's Back ask "Discard changes" or "Keep editing", but only
+  when something changed: an untouched form still closes at a press. Cancel discards without asking.
+  The same form on the browse pages does the same (`UnsavedChanges`).
 - **No "See all".** The counts already link to the same set, as does each shelf's own heading.
 - **The bar stays at the top on a wide screen** as the shelves scroll. On a phone it is four equal
   buttons, a glyph over a word, and scrolls away: a phone's screen is too short to give it up.
