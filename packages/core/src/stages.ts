@@ -414,10 +414,12 @@ export const STAGES: StageDefinition[] = [
      *
      * Every tile, where faces read every second one: a pose is gone sooner than a face, and tiles
      * are already six seconds apart in the median video.
+     *
+     * Version 2 keeps each body's look beside it, from the vectors `embed` left.
      */
     {
         name: "pose",
-        version: 1,
+        version: 2,
         mode: "optIn",
         appliesTo: "all",
         priority: 170,

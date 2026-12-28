@@ -7,7 +7,7 @@ import type { FindMatch, FindMatches } from "@private-stock/core";
 
 import { ApiError } from "@/lib/api/client";
 import { fetchMatches, type Moment } from "@/lib/api/matches";
-import type { FindPersonChoice } from "@/lib/findPerson";
+import { POSE_LEFT_OUT, asksForSomething, type FindChoice } from "@/lib/findChoice";
 import { findVisit } from "@/lib/findVisit";
 import type { Carried } from "@/lib/returnTo";
 
@@ -21,19 +21,27 @@ const SKIP_MAX = 200;
 
 /** What a leap went by, in words: the ones on the card and nothing it left out. */
 export const wentBy = (
-    { person, performers }: Pick<FindMatches, "person" | "performers">,
-    asked: FindPersonChoice
-): { by: string; leftOut: boolean } => {
+    { person, performers, used, poseLeftOut }: FindMatches,
+    asked: FindChoice
+): Pick<LeapFrom, "by" | "note"> => {
     const name = performers.find((tag) => tag.tagId === asked.performer)?.name;
 
+    const like = [used.look && "Look", used.pose && "Pose"].filter(Boolean).join(" + ");
+    const who =
+        person === "same"
+            ? (name ?? (performers.length === 1 ? performers[0].name : "Same person"))
+            : person === "other" && (like ? "someone else" : "Someone else");
+    const notes = [
+        // Not while the library is still being read, or every leap for days would say it.
+        poseLeftOut !== null &&
+            poseLeftOut !== "early" &&
+            `${POSE_LEFT_OUT[poseLeftOut]}, so it went by look.`,
+        person !== asked.person && "Nobody is tagged there, so it could be anyone.",
+    ].filter(Boolean);
+
     return {
-        by:
-            person === "any"
-                ? "Look"
-                : person === "same"
-                  ? `Look, ${name ?? (performers.length === 1 ? performers[0].name : "same person")}`
-                  : "Look, someone else",
-        leftOut: person !== asked.person,
+        by: [like, who].filter(Boolean).join(", "),
+        note: notes.length > 0 ? notes.join(" ") : null,
     };
 };
 
@@ -41,7 +49,8 @@ export const wentBy = (
 export interface LeapFrom {
     pictureUrl: string | null;
     by: string;
-    leftOut: boolean;
+    /** What was asked for and could not be gone by. */
+    note: string | null;
 }
 
 /** On to the next item of a run: what the page puts on screen, and how. */
@@ -75,7 +84,7 @@ export const useLeaps = ({
     onNothing,
 }: {
     mediaId: string;
-    choice: FindPersonChoice;
+    choice: FindChoice;
     /** How the item on screen stands in the set it was reached through. */
     carried: Carried | null;
     /** The moment on screen, read at the press. */
@@ -111,7 +120,7 @@ export const useLeaps = ({
                 if (findVisit.run?.from === from) findVisit.run.from = null;
                 setFrom(null);
             },
-            from.leftOut ? FROM_READING_MS : FROM_MS
+            from.note ? FROM_READING_MS : FROM_MS
         );
 
         return () => window.clearTimeout(timer);
@@ -119,6 +128,9 @@ export const useLeaps = ({
 
     /** Already on the way to another item, which this page is still up for. */
     const leaving = (): boolean => findVisit.run !== null && findVisit.run.showing !== mediaId;
+
+    /** The moment on screen, still about whoever's pose a leap here followed. */
+    const momentHere = (): Moment => ({ ...momentNow(), who: mine?.who });
 
     /** On to `target`, from `origin`; `retry` keeps the run at the leap it is another try at. */
     const land = (
@@ -133,6 +145,7 @@ export const useLeaps = ({
             trail: retry ? (run?.trail ?? []) : [...(run?.trail ?? []), origin],
             visited: new Set([...(run?.visited ?? []), origin.id, mediaId, target.id]),
             showing: target.id,
+            who: target.who ?? null,
             from: card,
             again: again ? { origin, until: 0 } : null,
             home: run && run.trail.length > 0 ? run.home : carried,
@@ -180,15 +193,21 @@ export const useLeaps = ({
     const leap = () => {
         if (isPending || leaving()) return;
 
+        if (!asksForSomething(choice)) {
+            onNothing("Nothing is chosen to match by. Open Find and choose Look or Pose.");
+
+            return;
+        }
+
         const again = findVisit.run?.again ?? null;
         const retry = again !== null && Date.now() < again.until;
 
-        mutate({ origin: retry ? again.origin : momentNow(), retry });
+        mutate({ origin: retry ? again.origin : momentHere(), retry });
     };
 
     /** A match chosen in the tray, which is a leap like any other: Back returns from it. */
     const take = (match: FindMatch, card: LeapFrom) => {
-        if (!leaving()) land(match, momentNow(), card, { retry: false, again: false });
+        if (!leaving()) land(match, momentHere(), card, { retry: false, again: false });
     };
 
     const back = () => {
@@ -201,6 +220,7 @@ export const useLeaps = ({
             ...run,
             trail: run.trail.slice(0, -1),
             showing: step.id,
+            who: step.who ?? null,
             from: null,
             again: null,
         };

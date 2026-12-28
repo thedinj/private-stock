@@ -4,6 +4,7 @@ import { activityFile, loadConfig } from "@private-stock/core/server";
 import { warmHotTables } from "@private-stock/db";
 
 import { keepLookIndex } from "./services/lookIndex";
+import { keepPoseIndex } from "./services/poseIndex";
 
 /**
  * Says somebody is using the site (§7c "Out of the way while you are here").
@@ -14,7 +15,7 @@ import { keepLookIndex } from "./services/lookIndex";
  * this -- and never awaited by a caller: a slow disk delays the touch, not the request.
  *
  * Also what reads the tiles' tables back in when somebody arrives, and keeps a loaded look index
- * while they are here (`warmHotTables`, `keepLookIndex`, §20).
+ * while they are here (`warmHotTables`, `keepLookIndex`, `keepPoseIndex`, §20).
  */
 const TOUCH_EVERY_MS = 30_000;
 
@@ -30,6 +31,7 @@ export const markActive = (): void => {
     holder.privateStockActivityAt = now;
     warmHotTables();
     keepLookIndex();
+    keepPoseIndex();
 
     const file = activityFile(loadConfig());
     const at = new Date(now);

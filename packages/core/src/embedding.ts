@@ -516,3 +516,26 @@ export const decodeRepresentatives = (
 
     return { records, length: at };
 };
+
+/**
+ * The moment of an item a "more like this" asks about, as a vector.
+ *
+ * The kept moment nearest the time given, all of its squares together: a vertical frame is two
+ * squares, and the person pointed at the frame, not at its top half. Nearest rather than exact
+ * because thinning keeps only moments that differ (§5e), and the one on screen was very likely
+ * represented by an earlier one it resembled. No time, or a photograph, is the item as a whole.
+ */
+export const vectorNear = (file: VectorFile, atMs: number | null): Float32Array => {
+    const at = (entry: VectorFile["vectors"][number]): number => entry.atMs ?? 0;
+    const nearest =
+        atMs === null
+            ? null
+            : file.vectors.reduce(
+                  (best, entry) =>
+                      Math.abs(at(entry) - atMs) < Math.abs(best - atMs) ? at(entry) : best,
+                  at(file.vectors[0])
+              );
+    const chosen = file.vectors.filter((entry) => nearest === null || at(entry) === nearest);
+
+    return meanDirection(chosen.map((entry) => normaliseVector(dequantize(entry.vector))));
+};

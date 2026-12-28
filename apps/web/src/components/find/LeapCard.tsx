@@ -17,7 +17,7 @@ export const LeapCard: React.FC<{ from: LeapFrom | null }> = ({ from }) =>
             )}
             <span className={classes.fromWords}>
                 {from.by}
-                {from.leftOut && ". Nobody is tagged there, so it could be anyone."}
+                {from.note && `. ${from.note}`}
             </span>
         </div>
     );

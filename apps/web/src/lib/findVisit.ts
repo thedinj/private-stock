@@ -14,6 +14,8 @@ export interface LeapRun {
     visited: Set<string>;
     /** The item it last put on screen: any other arriving ends it. */
     showing: string;
+    /** Whose pose matched there, for the next leap to go on from the same person. */
+    who: string | null;
     /** The frame come from, until it has been shown. */
     from: LeapFrom | null;
     /** What another press soon after landing tries again for. */

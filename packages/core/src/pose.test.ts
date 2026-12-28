@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
     POSE_JOINTS,
+    POSE_LOOK_DIMS,
     POSE_SIDE,
     decodeBodies,
     decodePoseLog,
@@ -9,6 +10,7 @@ import {
     encodePoseFile,
     encodePoseRecord,
     isFlat,
+    poseJointsOf,
     writePoseInput,
     type PoseFile,
 } from "./pose.js";
@@ -80,25 +82,40 @@ describe("poses on disk", () => {
         ],
     };
 
+    const looks = Int8Array.from({ length: 2 * POSE_LOOK_DIMS }, (_, i) => i - 64);
+
     it("comes back within a step of where it was", () => {
-        const { records, length } = decodePoseLog(encodePoseRecord("a", encodePoseFile(file)));
+        const { records, length } = decodePoseLog(
+            encodePoseRecord("a", encodePoseFile(file), looks)
+        );
 
         expect(length).toBeGreaterThan(0);
         expect(records[0].mediaId).toBe("a");
-        expect(records[0].file.aspect).toBeCloseTo(16 / 9);
-        expect(records[0].file.bodies.map((body) => body.atMs)).toEqual([6000, null]);
+        expect(records[0].aspect).toBeCloseTo(16 / 9);
+        expect([...records[0].atMs]).toEqual([6000, -1]);
 
-        const [x, y, confidence] = records[0].file.bodies[0].joints;
+        expect(records[0].looks).toEqual(looks);
+
+        const [x, y, confidence] = poseJointsOf(records[0], 0);
 
         expect(Math.abs(x - 0.25)).toBeLessThan(0.003);
         expect(Math.abs(y - 1.02)).toBeLessThan(0.003);
         expect(Math.abs(confidence - 0.8)).toBeLessThan(0.003);
         // Well out of the picture: nothing is claimed of it.
-        expect(records[0].file.bodies[1].joints[2]).toBe(0);
+        expect(poseJointsOf(records[0], 1)[2]).toBe(0);
+    });
+
+    it("reads a record from before looks were kept, without one", () => {
+        const { records } = decodePoseLog(
+            encodePoseRecord("a", encodePoseFile(file), new Int8Array())
+        );
+
+        expect(records[0].atMs).toHaveLength(2);
+        expect(records[0].looks.every((value) => value === 0)).toBe(true);
     });
 
     it("leaves a record cut short for the next read", () => {
-        const whole = encodePoseRecord("a", encodePoseFile(file));
+        const whole = encodePoseRecord("a", encodePoseFile(file), looks);
         const log = new Uint8Array(whole.length * 2 - 20);
 
         log.set(whole);

@@ -166,16 +166,23 @@ export const queryKeys = {
         /** A few items by id, as tiles — the viewer's up-next strip. `ids` comma-joined. */
         lookup: (ids: string) => ["media", "lookup", ids],
         /**
-         * What matches one moment (§5e "Find and leap"), by who may be offered. Under
+         * What matches one moment (§5e "Find and leap"), by what it must be like and who may be offered. Under
          * `media.all()`, so tagging somebody reaches it.
          */
-        matches: (id: string, atMs: number | null, person: string, performer: string | null) => [
+        matches: (
+            { id, atMs, who }: { id: string; atMs: number | null; who?: string | null },
+            choice: { look: boolean; pose: boolean; person: string; performer: string | null }
+        ) => [
             "media",
             "matches",
             id,
             atMs,
-            person,
-            performer,
+            // Whose pose means nothing to a look, so choosing changes nothing until it does.
+            choice.pose ? (who ?? null) : null,
+            choice.look,
+            choice.pose,
+            choice.person,
+            choice.performer,
         ],
         count: (filter: FilterParams) => ["media", "count", filter],
         /**

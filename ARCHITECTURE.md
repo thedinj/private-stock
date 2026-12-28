@@ -1761,7 +1761,7 @@ ways to _make_ a set, and one change to the tasting, and no new viewing mode.
 | pictures: covers, sprites, pHash, OCR   | built                    | browsing, duplicates, burned-in text (§5d, §9, §10) |
 | **frame vectors** — what a moment means | this section             | every way of asking for a look                      |
 | **faces** — who is in a moment          | §5f                      | performer suggestions a person confirms             |
-| **poses** — how bodies are held         | read; not yet searched   | matching a moment by pose ("Same pose", below)      |
+| **poses** — how bodies are held         | "Same pose", below       | matching a moment by pose ("Same pose", below)      |
 | pixel statistics — light and colour     | deferred (below)         | describing and discovering looks precisely          |
 | what people do: ratings, views          | stored; **not inferred** | ratings stay the person's own (below)               |
 
@@ -1950,15 +1950,18 @@ is the tray's second tab, and the neighbourhood went (below). A menu that mixed 
 with what came back had an entry for every pair, and pose, which is coming, would have added more.
 The design, and what pose will add, are in `docs/design/same-pose-and-find.md`.
 
-- **Look orders them, Person says who may be offered at all**: anyone, a performer of the item (or
+- **Look and Pose order them, Person says who may be offered at all**: anyone, a performer of the item (or
   any of them, where it has several), or someone else. Person reads performer tags, never faces, so
   it is everybody's and not only administrators'. Someone else leaves out untagged items, which
   could be the same person. An item nobody is tagged on is matched with anyone, and says so. Kept
   for the device and the room (`ps:findPerson`), since Leap goes by it with the tray shut.
-- **There is no check for Look** until there is a second thing to check: alone it could only be on.
+- **Look and Pose are checks, both on to begin with**: together they did best ("Same pose", below).
+  With neither, a chosen person's items come in order of look; with nobody chosen either, Leap says
+  there is nothing to match by.
 - **The frame stays pinned** as matches are tried: pressing one plays it, and the grid stays.
   "Use the frame on screen" pins the new one. "Open all in the Library" is the `like` address above
-  with the same condition on it.
+  with the same condition on it; the library cannot order by pose, so with Pose on it is offered as
+  "Matches by look in the Library".
 - **A leap starts exactly on the matching frame**, with none of the run-up a tile's moment gets, so
   the likeness is the first thing seen. The frame it came from shows in the corner for two seconds.
 - **Pressed again within five seconds of landing it tries another match for the same frame**; after
@@ -1971,7 +1974,7 @@ The design, and what pose will add, are in `docs/design/same-pose-and-find.md`.
   `afterId`): it stands just after the item the run started from, so Previous goes back there and
   Next carries on with the set. Replaced in the history, as stepping is, so the back link still
   returns to the grid. Stepping on ends the run.
-- **As built:** `GET /api/media/:id/matches?at=&person=&performer=&skip=&limit=` (`findService`),
+- **As built:** `GET /api/media/:id/matches?at=&look=&pose=&who=&person=&performer=&skip=&limit=` (`findService`),
   keyed `media.matches`; a leap is the same question with a limit of one. It shares "More like
   this"'s ranking, and only the best twenty are read in full, each read being a seek on cold disks.
   The page is built again for every item (§14b), so the pinned frame and the run are kept outside it, in
@@ -1987,9 +1990,34 @@ nothing. Shared keywords are not something Find offers to match on: what people 
 
 ### Same pose
 
-**The reading is built (2026-12-28); nothing searches it yet.** Pose joins Find and Leap as a second
-way to match, after a blind trial it passed with 70 of 100 right against look's 50. The trial, and
-what the check will do, are in `docs/design/same-pose-and-find.md`.
+Pose is the second way Find and Leap match (built 2026-12-28), after two blind trials the owner
+judged, on 700 videos. Asked "is this the same pose?", pose had 70 of 100 right against look's 50. Asked
+"would you be glad to get this?", look and pose together had 41 of 60, pose alone 37 and look
+alone 27; the rule set beforehand put both checks on to begin with. The design and the trials are in
+`docs/design/same-pose-and-find.md`.
+
+- **What alike means** (`packages/core/src/poseMatch.ts`): which way each of fourteen limbs points,
+  wherever the body is, and how near each joint is to the same one. Each ranks every body and the
+  ranks are fused, for the body and for its mirror image. Replaying the second trial through the
+  real service gives 56 of its 60 pose matches.
+- **Together**, a moment is as good as the worse of its two placings among the library's items, so a
+  perfect look cannot carry a wrong pose, and both are of one moment.
+- **Each body carries a brief look of its moment**: the 512 numbers of its vector put onto the 64
+  directions the library varies most along (`server/poseLook.ts`), written by the `pose` stage from
+  `embed`'s file. The eight representatives an item are not enough: choosing by them lost half of
+  the best, since a pose's moment is seldom one of them. With the brief looks, reading twenty items
+  in full gives 55 of the 60 a full search would. **Look alone still goes by the representatives**, and
+  finds only 18 of its true best 60 for a leap and 29 for a tray: worth doing better.
+- **Found on the way:** the second trial compared a candidate by the first of its frame's two squares.
+  The service takes the whole frame, as for the frame asked about. The owner's marks fit that at
+  least as well (a good match above a bad one 62% of the time, against 58%), but it is not what was judged.
+- **Whose pose**: the most prominent person's, or the one pressed on the pinned frame, or after a leap
+  whoever matched. Named by where they are in the frame, which holds from one moment to the next.
+- **Left out, and said so**, when the item is not read yet or nobody shows clearly in the frame; the
+  order is then by look. Also until 700 items are read, as many as the trials searched: with a
+  handful, every match would come from the same few.
+- **In memory** 119 bytes a body, ~70 MB for the library, loaded at the first question and let go as the
+  looks are (`logIndex.ts`). 410,000 bodies take ~0.3 s on the desktop, in turns; the NAS is not measured.
 
 - **The `pose` stage** (`apps/worker/src/jobs/pose.ts`, priority 170): opt-in, window-only, one at a
   time, and only in rooms that embed. It reads what `embed` reads, sprite tiles and covers, never
@@ -2006,8 +2034,7 @@ what the check will do, are in `docs/design/same-pose-and-find.md`.
 - **It shares the model child** (§5f), as a third family with the faces' memory lines: 320-460 MB
   measured in the container.
 - **Stored** as one small file an item (`pose/<xx>/<id>.pose`, 55 bytes a body) and appended to
-  `pose/poses.log`, which the search will load whole, as `embed/reps.log` is: about 580,000 bodies,
-  32 MB.
+  `pose/poses.log` with its brief look, which the search loads whole, as it does `embed/reps.log`.
 
 ### Deferred
 

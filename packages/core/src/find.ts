@@ -17,11 +17,27 @@ import { FILTER_RULE_LIMIT } from "./schemas/filterLogic.js";
 export const findPersonSchema = z.enum(["any", "same", "other"]);
 export type FindPerson = z.infer<typeof findPersonSchema>;
 
+/**
+ * One person in a frame, by where the middle of them is: "x,y", as fractions of it. A place and
+ * not a number, so that it still means them a moment later in the same shot.
+ */
+const whoSchema = z.string().regex(/^[01](\.\d{1,3})?,[01](\.\d{1,3})?$/);
+
+const checkSchema = z
+    .enum(["0", "1"])
+    .default("0")
+    .transform((value) => value === "1");
+
 /** The most matches one question answers: what the tray shows. */
 export const FIND_LIMIT = 60;
 
 export const findQuerySchema = z.object({
     at: z.coerce.number().int().min(0).optional(),
+    /** What a match has to be like. Neither leaves who may be offered, ordered by look. */
+    look: checkSchema,
+    pose: checkSchema,
+    /** With `pose`: whose, of several people. The nearest to here, or the most prominent. */
+    who: whoSchema.optional(),
     person: findPersonSchema.default("any"),
     /** With `same`: which of the item's performers. Ignored when the item does not carry them. */
     performer: z
@@ -47,8 +63,20 @@ const pictured = z.object({
     pictureUrl: z.string().nullable(),
 });
 
-export const findMatchSchema = pictured;
+export const findMatchSchema = pictured.extend({
+    /** Whose pose matched, where a pose was asked about: what the next leap follows. */
+    who: whoSchema.nullable(),
+});
 export type FindMatch = z.infer<typeof findMatchSchema>;
+
+const posePersonSchema = z.object({
+    who: whoSchema,
+    /** Around them, as fractions of the picture. */
+    box: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }),
+    /** Whether theirs is the pose asked about. */
+    asked: z.boolean(),
+});
+export type PosePerson = z.infer<typeof posePersonSchema>;
 
 export const findMatchesSchema = z.object({
     /** The frame asked about. */
@@ -57,6 +85,15 @@ export const findMatchesSchema = z.object({
     performers: z.array(z.object({ tagId: z.string(), name: z.string() })),
     /** What was applied: `any` when `person` was asked for and nobody is tagged. */
     person: findPersonSchema,
+    /** What the order went by; neither when it was only `person`. */
+    used: z.object({ look: z.boolean(), pose: z.boolean() }),
+    /**
+     * Why a pose asked for was not used: too little of the library read yet, this item not read
+     * yet, or nobody showing clearly in the frame. Null when it was used, or not asked for.
+     */
+    poseLeftOut: z.enum(["early", "unread", "none"]).nullable(),
+    /** Whose pose there is to ask about in the frame, the most prominent first. */
+    people: z.array(posePersonSchema),
     /** Best first. */
     matches: z.array(findMatchSchema),
 });

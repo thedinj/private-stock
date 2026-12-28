@@ -28,6 +28,7 @@ export * from "./sourceErrors.js";
 export * from "./stages.js";
 export * from "./embedding.js";
 export * from "./pose.js";
+export * from "./poseMatch.js";
 export * from "./edl.js";
 export * from "./fcpxml.js";
 export * from "./networkPath.js";

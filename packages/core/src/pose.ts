@@ -156,10 +156,12 @@ export const decodeBodies = (
 };
 
 /** How far past the picture's edge a joint is still kept, as a fraction of it: the trial's line. */
-const MARGIN = 0.05;
+export const POSE_MARGIN = 0.05;
+/** What one step of a stored joint's place is, as a fraction of the picture. */
+export const POSE_STEP = (1 + 2 * POSE_MARGIN) / 255;
 
 /** Bytes a body: its moment, then x, y and confidence a joint. */
-export const BODY_BYTES = 4 + POSE_JOINTS * 3;
+const BODY_BYTES = 4 + POSE_JOINTS * 3;
 
 const HEADER_BYTES = 12;
 const MAGIC = [0x50, 0x53, 0x50, 0x4f]; // "PSPO"
@@ -198,12 +200,12 @@ export const encodePoseFile = ({ stageVersion, aspect, bodies }: PoseFile): Uint
 
         for (let i = 0; i < joints.length; i += 3) {
             const inside = [joints[i], joints[i + 1]].every(
-                (value) => value >= -MARGIN && value <= 1 + MARGIN
+                (value) => value >= -POSE_MARGIN && value <= 1 + POSE_MARGIN
             );
 
             if (inside) {
-                bytes[at] = Math.round(((joints[i] + MARGIN) / (1 + 2 * MARGIN)) * 255);
-                bytes[at + 1] = Math.round(((joints[i + 1] + MARGIN) / (1 + 2 * MARGIN)) * 255);
+                bytes[at] = Math.round((joints[i] + POSE_MARGIN) / POSE_STEP);
+                bytes[at + 1] = Math.round((joints[i + 1] + POSE_MARGIN) / POSE_STEP);
                 bytes[at + 2] = Math.round(Math.min(1, Math.max(0, joints[i + 2])) * 255);
             }
 
@@ -214,57 +216,86 @@ export const encodePoseFile = ({ stageVersion, aspect, bodies }: PoseFile): Uint
     return bytes;
 };
 
-const decodePoseFile = (bytes: Uint8Array): PoseFile => {
+/** Numbers a body's look is kept in (`server/poseLook.ts`). */
+export const POSE_LOOK_DIMS = 64;
+
+/** An item's bodies as they are searched: the stored bytes, a hundredth the objects. */
+export interface PoseEntry {
+    mediaId: string;
+    aspect: number;
+    /** By body: its moment, or -1 in a photograph. */
+    atMs: Int32Array;
+    /** Three bytes a joint, seventeen joints a body: across and down in `POSE_STEP`s, confidence. */
+    joints: Uint8Array;
+    /** By body, `POSE_LOOK_DIMS` apiece: how its moment looks, briefly. Zeros if that is not known. */
+    looks: Int8Array;
+}
+
+/** One body of an entry, as it was read. */
+export const poseJointsOf = ({ joints }: PoseEntry, body: number): BodyJoints =>
+    Float32Array.from(
+        joints.subarray(body * POSE_JOINTS * 3, (body + 1) * POSE_JOINTS * 3),
+        (value, i) => (i % 3 === 2 ? value / 255 : value * POSE_STEP - POSE_MARGIN)
+    );
+
+export const decodePoseFile = (mediaId: string, bytes: Uint8Array): PoseEntry => {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
     if (MAGIC.some((value, index) => bytes[index] !== value) || bytes[4] !== FORMAT) {
         throw new ValidationError("Not a poses file this version can read");
     }
 
-    const place = (value: number): number => (value / 255) * (1 + 2 * MARGIN) - MARGIN;
+    const count = view.getUint32(HEADER_BYTES, true);
+    const atMs = new Int32Array(count);
+    const joints = new Uint8Array(count * POSE_JOINTS * 3);
+    const looks = new Int8Array(count * POSE_LOOK_DIMS);
+    const rest = bytes.subarray(HEADER_BYTES + 4 + count * BODY_BYTES);
 
-    return {
-        stageVersion: view.getUint16(6, true),
-        aspect: view.getFloat32(8, true),
-        bodies: Array.from({ length: view.getUint32(HEADER_BYTES, true) }, (_, body) => {
-            const at = HEADER_BYTES + 4 + body * BODY_BYTES;
-            const atMs = view.getInt32(at, true);
+    // Written before looks were, by the stage's first version.
+    if (rest.length === looks.length) looks.set(new Int8Array(rest));
 
-            return {
-                atMs: atMs < 0 ? null : atMs,
-                joints: Float32Array.from({ length: POSE_JOINTS * 3 }, (__, i) =>
-                    i % 3 === 2 ? bytes[at + 4 + i] / 255 : place(bytes[at + 4 + i])
-                ),
-            };
-        }),
-    };
+    for (let body = 0; body < count; body += 1) {
+        const at = HEADER_BYTES + 4 + body * BODY_BYTES;
+
+        atMs[body] = view.getInt32(at, true);
+        joints.set(bytes.subarray(at + 4, at + BODY_BYTES), body * POSE_JOINTS * 3);
+    }
+
+    return { mediaId, aspect: view.getFloat32(8, true), atMs, joints, looks };
 };
 
 /**
- * One item's record in `pose/poses.log`: its length, its id, then its file as it is.
+ * One item's record in `pose/poses.log`: its length, its id, its file as it is, then each body's
+ * look (`POSE_LOOK_DIMS`).
  *
  * For the reason `embed/reps.log` exists (§5e): the search needs every item's bodies and must not
  * open eight thousand files for them. The last record of an item wins, and one cut short by a
  * crash is recognized by its length.
  */
-export const encodePoseRecord = (mediaId: string, file: Uint8Array): Uint8Array => {
+export const encodePoseRecord = (
+    mediaId: string,
+    file: Uint8Array,
+    looks: Int8Array
+): Uint8Array => {
     const id = new TextEncoder().encode(mediaId);
-    const bytes = new Uint8Array(5 + id.length + file.length);
+    const bytes = new Uint8Array(5 + id.length + file.length + looks.length);
 
-    new DataView(bytes.buffer).setUint32(0, 1 + id.length + file.length, true);
+    new DataView(bytes.buffer).setUint32(0, bytes.length - 4, true);
     bytes[4] = id.length;
     bytes.set(id, 5);
     bytes.set(file, 5 + id.length);
+    bytes.set(
+        new Uint8Array(looks.buffer, looks.byteOffset, looks.length),
+        5 + id.length + file.length
+    );
 
     return bytes;
 };
 
 /** Every complete record, in order, and how many bytes they took: where the next read starts. */
-export const decodePoseLog = (
-    bytes: Uint8Array
-): { records: { mediaId: string; file: PoseFile }[]; length: number } => {
+export const decodePoseLog = (bytes: Uint8Array): { records: PoseEntry[]; length: number } => {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const records: { mediaId: string; file: PoseFile }[] = [];
+    const records: PoseEntry[] = [];
     let at = 0;
 
     while (at + 4 <= bytes.length) {
@@ -274,10 +305,12 @@ export const decodePoseLog = (
 
         const idEnd = at + 5 + bytes[at + 4];
 
-        records.push({
-            mediaId: new TextDecoder().decode(bytes.subarray(at + 5, idEnd)),
-            file: decodePoseFile(bytes.subarray(idEnd, at + 4 + body)),
-        });
+        records.push(
+            decodePoseFile(
+                new TextDecoder().decode(bytes.subarray(at + 5, idEnd)),
+                bytes.subarray(idEnd, at + 4 + body)
+            )
+        );
         at += 4 + body;
     }
 

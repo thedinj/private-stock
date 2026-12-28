@@ -69,7 +69,7 @@ import { api } from "@/lib/api/client";
 import { BACKGROUND } from "@/lib/api/background";
 import { mediaDetailQuery } from "@/lib/api/media";
 import type { Moment } from "@/lib/api/matches";
-import { useFindPerson } from "@/lib/findPerson";
+import { useFindChoice } from "@/lib/findChoice";
 import { usePinnedFrame } from "@/lib/findVisit";
 import { frameHref, itemHref } from "@/lib/lookMoment";
 import { useLeaps, type LeapFrom, type ShowMoment } from "@/lib/useLeaps";
@@ -264,7 +264,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     const who = useWhoIsThis({ mediaId: id, positionRef, elementRef });
     /** The frame the Find tray's matches are for (§5e "Find and leap"); null while it is closed. */
     const [pinned, setPinned] = usePinnedFrame();
-    const [findPerson, setFindPerson] = useFindPerson();
+    const [findChoice, setFindChoice] = useFindChoice();
     /**
      * The tag box over the picture (§14 "Hotkeys", `QuickTag`): which one is open, and whether the
      * film was playing when it opened, so closing it carries on. It takes the keys while it is up.
@@ -869,7 +869,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
     };
     const leaps = useLeaps({
         mediaId: id,
-        choice: findPerson,
+        choice: findChoice,
         carried,
         momentNow,
         onShow: showMoment,
@@ -909,7 +909,7 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
         showFlash({ state: "saved", subject: "note", text: `Tagged as ${performer.name}` });
         if (!offers.matches) return;
 
-        setFindPerson({ person: "same", performer: performer.tagId });
+        setFindChoice({ ...findChoice, person: "same", performer: performer.tagId });
         toMatches();
     };
     const finds = data !== undefined && (offers.matches || offers.who);
@@ -1514,9 +1514,10 @@ const MediaPage: React.FC<{ params: Promise<{ id: string }> }> = ({ params }) =>
             <FindTray
                 pin={pin}
                 onScreenId={id}
-                choice={findPerson}
-                onChoose={setFindPerson}
+                choice={findChoice}
+                onChoose={setFindChoice}
                 onPin={() => setPinned(momentNow())}
+                onWho={(whose) => pin && setPinned({ ...pin, who: whose })}
                 onTake={takeMatch}
                 onClose={closeFind}
                 offers={offers}

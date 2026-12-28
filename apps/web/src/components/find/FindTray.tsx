@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Chip, Group, Loader, Stack, Tabs, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +12,7 @@ import { Tray } from "@/components/Tray";
 import { ApiError } from "@/lib/api/client";
 import { matchesQuery, type Moment } from "@/lib/api/matches";
 import { facetLabel } from "@/lib/facetLabels";
-import type { FindPersonChoice } from "@/lib/findPerson";
+import { POSE_LEFT_OUT, asksForSomething, type FindChoice } from "@/lib/findChoice";
 import { findVisit } from "@/lib/findVisit";
 import { DEFAULT_VIEW, viewToParams } from "@/lib/libraryQuery";
 import { wentBy, type LeapFrom } from "@/lib/useLeaps";
@@ -32,19 +32,82 @@ const OTHER = "other";
 const SAME = "same";
 
 /** The person choice as one value of a row of chips, and back. */
-const chipOf = ({ person, performer }: FindPersonChoice, performers: FindMatches["performers"]) =>
+const chipOf = ({ person, performer }: FindChoice, performers: FindMatches["performers"]) =>
     person === "same" && performer !== null && performers.some((tag) => tag.tagId === performer)
         ? performer
         : person;
-const choiceOf = (chip: string): FindPersonChoice =>
+const choiceOf = (chip: string): Pick<FindChoice, "person" | "performer"> =>
     chip === ANY || chip === OTHER || chip === SAME
         ? { person: chip, performer: null }
         : { person: "same", performer: chip };
 
+/** What a match must be like: either, both, or neither with somebody chosen below. */
+const LikeChips: React.FC<{
+    choice: FindChoice;
+    onChoose: (next: FindChoice) => void;
+}> = ({ choice, onChoose }) => (
+    <Chip.Group
+        multiple
+        value={[...(choice.look ? ["look"] : []), ...(choice.pose ? ["pose"] : [])]}
+        onChange={(on) =>
+            onChoose({ ...choice, look: on.includes("look"), pose: on.includes("pose") })
+        }
+    >
+        <Group gap="xs" role="group" aria-label="Match by" className={classes.chips}>
+            <Chip value="look">Look</Chip>
+            <Chip value="pose">Pose</Chip>
+        </Group>
+    </Chip.Group>
+);
+
+/** The pinned frame, with whose pose it is to choose where there is more than one. */
+const Pinned: React.FC<{ found: FindMatches | undefined; onWho: (who: string) => void }> = ({
+    found,
+    onWho,
+}) => {
+    const picture = found?.asked.pictureUrl;
+    // The outlines are placed on it, so they wait for it to have a size.
+    const [drawn, setDrawn] = useState<string | null>(null);
+    const people = found?.people ?? [];
+
+    if (!picture) return <span className={classes.pinnedPicture} />;
+
+    if (people.length < 2) {
+        return (
+            // eslint-disable-next-line @next/next/no-img-element -- a sprite tile
+            <img className={classes.pinnedPicture} src={picture} alt="" />
+        );
+    }
+
+    return (
+        <div className={classes.people} role="group" aria-label="Whose pose">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a sprite tile */}
+            <img src={picture} alt="" onLoad={() => setDrawn(picture)} />
+            {/* The most prominent first, so somebody small in front of them can be pressed. */}
+            {(drawn === picture ? people : []).map(({ who, box, asked }, i) => (
+                <button
+                    key={who}
+                    type="button"
+                    className={classes.person}
+                    aria-label={`Person ${i + 1} of ${people.length}`}
+                    aria-pressed={asked}
+                    style={{
+                        left: `${box.x * 100}%`,
+                        top: `${box.y * 100}%`,
+                        width: `${box.width * 100}%`,
+                        height: `${box.height * 100}%`,
+                    }}
+                    onClick={() => onWho(who)}
+                />
+            ))}
+        </div>
+    );
+};
+
 const PersonChips: React.FC<{
     performers: FindMatches["performers"];
-    choice: FindPersonChoice;
-    onChoose: (next: FindPersonChoice) => void;
+    choice: FindChoice;
+    onChoose: (next: Pick<FindChoice, "person" | "performer">) => void;
 }> = ({ performers, choice, onChoose }) => {
     const label = facetLabel("performer");
 
@@ -86,8 +149,11 @@ const PersonChips: React.FC<{
     );
 };
 
-/** The matches as an ordinary set of the library's, to save, tag or play through. */
-const libraryHref = (pin: Moment, choice: FindPersonChoice, found: FindMatches): string => {
+/**
+ * The matches as an ordinary set of the library's, to save, tag or play through. By look, which is
+ * the only likeness the library can order by.
+ */
+const libraryHref = (pin: Moment, choice: FindChoice, found: FindMatches): string => {
     const named = found.performers.filter((tag) => tag.tagId === choice.performer);
     const { tags, notTags, groups } = personFilter(
         found.person,
@@ -109,11 +175,13 @@ const libraryHref = (pin: Moment, choice: FindPersonChoice, found: FindMatches):
 const Matches: React.FC<{
     pin: Moment;
     onScreenId: string;
-    choice: FindPersonChoice;
-    onChoose: (next: FindPersonChoice) => void;
+    choice: FindChoice;
+    onChoose: (next: FindChoice) => void;
     onPin: () => void;
+    onWho: (who: string) => void;
     onTake: (match: FindMatch, card: LeapFrom) => void;
-}> = ({ pin, onScreenId, choice, onChoose, onPin, onTake }) => {
+}> = ({ pin, onScreenId, choice, onChoose, onPin, onWho, onTake }) => {
+    const asking = asksForSomething(choice);
     const { data, isError, error, isPending, isPlaceholderData } = useQuery(
         matchesQuery(pin, choice)
     );
@@ -129,14 +197,14 @@ const Matches: React.FC<{
     return (
         <Stack gap="sm" pt="sm" ref={top}>
             <div className={classes.pinned}>
-                {data?.asked.pictureUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- a sprite tile
-                    <img className={classes.pinnedPicture} src={data.asked.pictureUrl} alt="" />
-                ) : (
-                    <span className={classes.pinnedPicture} />
-                )}
+                <Pinned found={data} onWho={onWho} />
                 <Stack gap={2} align="flex-start">
                     <Text size="sm">Matches for this frame</Text>
+                    {(data?.people.length ?? 0) > 1 && (
+                        <Text size="xs" c="dimmed">
+                            Press the person whose pose you mean.
+                        </Text>
+                    )}
                     <Button
                         variant="subtle"
                         color="brass"
@@ -150,6 +218,8 @@ const Matches: React.FC<{
                 </Stack>
             </div>
 
+            <LikeChips choice={choice} onChoose={onChoose} />
+
             {isError ? (
                 <Text size="sm">
                     {error instanceof ApiError
@@ -162,8 +232,22 @@ const Matches: React.FC<{
                 </Group>
             ) : (
                 <>
-                    <PersonChips performers={data.performers} choice={choice} onChoose={onChoose} />
-                    {data.matches.length === 0 && !isPlaceholderData && (
+                    <PersonChips
+                        performers={data.performers}
+                        choice={choice}
+                        onChoose={(next) => onChoose({ ...choice, ...next })}
+                    />
+                    {choice.pose && data.poseLeftOut !== null && !isPlaceholderData && (
+                        <Text size="sm" c="dimmed">
+                            {POSE_LEFT_OUT[data.poseLeftOut]}, so these go by look.
+                        </Text>
+                    )}
+                    {!asking && (
+                        <Text size="sm" c="dimmed">
+                            Choose Look, Pose or a person to match by.
+                        </Text>
+                    )}
+                    {asking && data.matches.length === 0 && !isPlaceholderData && (
                         <Text size="sm" c="dimmed">
                             {data.person === "any"
                                 ? "Nothing else to match it with yet."
@@ -171,7 +255,7 @@ const Matches: React.FC<{
                         </Text>
                     )}
                     <div className={classes.grid} data-stale={isPlaceholderData || undefined}>
-                        {data.matches.map((match) => (
+                        {(asking ? data.matches : []).map((match) => (
                             <button
                                 key={match.id}
                                 type="button"
@@ -203,7 +287,7 @@ const Matches: React.FC<{
                             </button>
                         ))}
                     </div>
-                    {data.matches.length > 0 && !isPlaceholderData && (
+                    {asking && data.matches.length > 0 && !isPlaceholderData && (
                         <Button
                             component={Link}
                             href={libraryHref(pin, choice, data)}
@@ -212,7 +296,9 @@ const Matches: React.FC<{
                             h={TOUCH_TARGET}
                             style={{ alignSelf: "flex-start" }}
                         >
-                            Open all in the Library
+                            {data.used.pose
+                                ? "Matches by look in the Library"
+                                : "Open all in the Library"}
                         </Button>
                     )}
                 </>
@@ -225,10 +311,12 @@ export const FindTray: React.FC<{
     /** The frame the matches are for; null while it is closed. */
     pin: Moment | null;
     onScreenId: string;
-    choice: FindPersonChoice;
-    onChoose: (next: FindPersonChoice) => void;
+    choice: FindChoice;
+    onChoose: (next: FindChoice) => void;
     /** Pin the frame on screen instead. */
     onPin: () => void;
+    /** Go by this person's pose, of several in the pinned frame. */
+    onWho: (who: string) => void;
     onTake: (match: FindMatch, card: LeapFrom) => void;
     onClose: () => void;
     /** Which of the two this room and this person have. */
@@ -244,6 +332,7 @@ export const FindTray: React.FC<{
     choice,
     onChoose,
     onPin,
+    onWho,
     onTake,
     onClose,
     offers,
@@ -279,6 +368,7 @@ export const FindTray: React.FC<{
                                 choice={choice}
                                 onChoose={onChoose}
                                 onPin={onPin}
+                                onWho={onWho}
                                 onTake={onTake}
                             />
                         </Tabs.Panel>

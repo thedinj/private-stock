@@ -420,6 +420,7 @@ export {
     type OpenModelOptions,
 } from "./models.js";
 
+export { briefLook } from "./poseLook.js";
 export { encodeLookText, stopTextEncoder } from "./textEncoder.js";
 
 export { readTileMoments } from "./tileMoments.js";

@@ -11,13 +11,11 @@ import {
     assertSafeRelativePath,
     asksForLook,
     decodeVectorFile,
-    dequantize,
     mediaKinds,
-    meanDirection,
-    normaliseVector,
     parseLookFrame,
     quantizedSimilarity,
     vectorFileRelPath,
+    vectorNear,
     type MediaKind,
     type MediaQuery,
     type VectorFile,
@@ -81,29 +79,6 @@ const readVectors = (dataDir: string, mediaId: string): VectorFile | null => {
 
         throw error;
     }
-};
-
-/**
- * The moment of an item a "more like this" asks about, as a vector.
- *
- * The kept moment nearest the time given, all of its squares together: a vertical frame is two
- * squares, and the person pointed at the frame, not at its top half. Nearest rather than exact
- * because thinning keeps only moments that differ (§5e), and the one on screen was very likely
- * represented by an earlier one it resembled. No time, or a photograph, is the item as a whole.
- */
-const momentVector = (file: VectorFile, atMs: number | null): Float32Array => {
-    const at = (entry: VectorFile["vectors"][number]): number => entry.atMs ?? 0;
-    const nearest =
-        atMs === null
-            ? null
-            : file.vectors.reduce(
-                  (best, entry) =>
-                      Math.abs(at(entry) - atMs) < Math.abs(best - atMs) ? at(entry) : best,
-                  at(file.vectors[0])
-              );
-    const chosen = file.vectors.filter((entry) => nearest === null || at(entry) === nearest);
-
-    return meanDirection(chosen.map((entry) => normaliseVector(dequantize(entry.vector))));
 };
 
 /** Vectors for words, shared by everyone: what the words are is all they depend on. */
@@ -191,7 +166,7 @@ export const prepareLook = async (query: MediaQuery, auth: AuthContext): Promise
             );
         }
 
-        vector = momentVector(file, frame.atMs);
+        vector = vectorNear(file, frame.atMs);
     }
 
     const index = await readyLookIndex(logPath(dataDir));
@@ -225,6 +200,57 @@ export const bestMoment = (
     }
 
     return best;
+};
+
+/**
+ * How like a vector an item is at any time in it: its kept moment nearest that. A photograph has
+ * the one.
+ */
+export const likenessByMoment = (
+    file: VectorFile,
+    vector: Float32Array
+): ((atMs: number) => number) => {
+    // The whole frame, all its squares together, as the one asked about is (`vectorNear`).
+    const wholes = new Map<number, Float32Array>();
+
+    for (const { atMs, vector: entry } of file.vectors) {
+        const whole = wholes.get(atMs ?? 0) ?? new Float32Array(vector.length);
+
+        for (let i = 0; i < whole.length; i += 1) whole[i] += entry.values[i] * entry.scale;
+
+        wholes.set(atMs ?? 0, whole);
+    }
+
+    const moments = [...wholes]
+        .map(([at, whole]): [number, number] => {
+            let dot = 0;
+            let length = 0;
+
+            for (let i = 0; i < whole.length; i += 1) {
+                dot += whole[i] * vector[i];
+                length += whole[i] * whole[i];
+            }
+
+            return [at, dot / Math.sqrt(length || 1)];
+        })
+        .sort(([a], [b]) => a - b);
+
+    return (atMs) => {
+        let low = 0;
+        let high = moments.length - 1;
+
+        while (low < high) {
+            const middle = (low + high) >> 1;
+
+            if (moments[middle][0] < atMs) low = middle + 1;
+            else high = middle;
+        }
+
+        const before = moments[low - 1];
+        const [at, score] = moments[low];
+
+        return before !== undefined && atMs - before[0] <= at - atMs ? before[1] : score;
+    };
 };
 
 /** Rescore one candidate against every moment it kept: its best, and where that was. */
@@ -276,7 +302,7 @@ export const momentsLike = async (
 
     if (source === null) return moments;
 
-    const vector = momentVector(source, like.atMs);
+    const vector = vectorNear(source, like.atMs);
 
     for (const mediaId of mediaIds) {
         let best = -Infinity;
@@ -294,7 +320,7 @@ export const momentsLike = async (
     return moments;
 };
 
-interface MomentRanking {
+export interface MomentRanking {
     /** The moment asked about, in ms; null for a photograph. */
     atMs: number | null;
     vector: Float32Array;
@@ -322,6 +348,12 @@ export const rankSourceMoment = async (
     return { atMs: moment.atMs, vector: moment.vector, ranking };
 };
 
+/** How a moment of `source`, a row already checked visible, looks. */
+export const vectorOfMoment = (
+    source: { id: string; kind: MediaKind },
+    atMs: number | null
+): Float32Array => sourceMoment(loadConfig().dataDir, source, atMs).vector;
+
 /** The vector a moment of `source` is ranked by, and the ranking cache's key for it. */
 const sourceMoment = (
     dataDir: string,
@@ -340,7 +372,7 @@ const sourceMoment = (
 
     return {
         atMs: at,
-        vector: momentVector(file, at),
+        vector: vectorNear(file, at),
         key: lookKey({ like: at === null ? source.id : `${source.id}@${at}` }),
     };
 };

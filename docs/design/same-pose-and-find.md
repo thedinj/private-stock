@@ -1,7 +1,7 @@
 # Same pose, Find and leap
 
-**Tabled 2026-12-26, resumed 2026-12-27: pose passed round two. Find and Leap are built with Look and Person
-(2026-12-28, step 1 below), and so is the stage that reads poses (step 2); matching by pose is not.** A brainstorm for one surprising, indispensable
+**Built 2026-12-28**, all four steps below, after three blind rounds. The `pose` stage is still
+working through the library. A brainstorm for one surprising, indispensable
 feature, and a trial of the idea that came out of it. `ARCHITECTURE.md` stays the source of truth;
 nothing here is a decision until it is recorded there.
 
@@ -11,7 +11,7 @@ nothing here is a decision until it is recorded there.
   owner chose, did (below): pose has earned a place in Find.
 - The trial started from random frames, some too odd for anyone to choose. The owner's answer:
   leave it to the person to ask for similar poses when there is a strong pose to match.
-- **Next:** the `pose` stage works through the library, then step 3 of "Find and leap" below.
+- **Next:** nothing here. The first pass of a look on its own could be better (`ARCHITECTURE.md` §5e).
 
 ## The trial
 
@@ -152,9 +152,19 @@ uploaded picture) does not change.
 1. **(Built 2026-12-28.) Find and Leap with Look and Person**, and Who is this? in the tray. The contact sheet moves
    over. Closest frame, Neighbourhood, their routes and their code are removed. Useful by itself.
 2. **(Built 2026-12-28.) The `pose` stage**, left to work through the library.
-3. **Try Look and Pose together**: a short blind round on the trial's videos, against each alone.
-   Not yet tested, and it decides whether both start checked.
-4. **The Pose check**, once most of the library is read. An unread video says "Pose not read yet".
+3. **(Done 2026-12-28.) Try Look and Pose together**: a short blind round on the trial's videos,
+   against each alone. Twelve frames the owner chose, five from each, asked "would you be glad to
+   get this?" Set beforehand: both start checked unless together is more than 3 behind.
+
+    | order    | glad to get | first one | at least one |
+    | -------- | ----------- | --------- | ------------ |
+    | together | 41 of 60    | 8 of 12   | 12 of 12     |
+    | pose     | 37 of 60    | 10 of 12  | 11 of 12     |
+    | look     | 27 of 60    | 7 of 12   | 12 of 12     |
+
+    So both start checked. Together and pose are too close to tell apart on twelve frames.
+
+4. **(Built 2026-12-28.) The Pose check**, from 700 items read. An unread video says "Pose not read yet".
 
 ARCHITECTURE.md changes with each step: §5e "The jump and the neighbourhood", §5f, §14's keys and
 layout, and §7b for the stage. §5e's ruling against a separate playing mode stands: all of this
@@ -168,7 +178,10 @@ happens in the ordinary viewer.
 
 ### As built differently
 
-- **No Look check yet.** With nothing beside it, it could only be on. It arrives with Pose.
+- **Look is read in full for the best twenty by a brief look kept with each body**, not by the
+  representatives a look on its own goes by, which missed half of the best.
+- **"Matches by look in the Library"** while Pose is on: the library cannot order by pose.
+- **Whose pose is a place in the frame**, so it carries over from one moment to the next.
 - **"Someone else"**, not "Not: name": the item's performers are named on the chips beside it.
 - **The checks are kept per device and room**, as the playback preferences are.
 
