@@ -3,21 +3,19 @@ import * as path from "node:path";
 
 import {
     REPRESENTATIVES_LOG_REL_PATH,
-    assertSafeRelativePath,
     decodeVectorFile,
     encodeRepresentatives,
     findStage,
     vectorFileRelPath,
     type StageOutcome,
 } from "@private-stock/core";
-import { loadConfig } from "@private-stock/core/server";
-import { artifactRepo, mediaRepo } from "@private-stock/db";
+import { mediaRepo } from "@private-stock/db";
 
 import { embedInChild } from "../embed/embedder.js";
-import type { EmbedSource } from "../embed/protocol.js";
 import { placeDataFile, settledTwin } from "../media/twin.js";
 import type { JobRow } from "../queue.js";
 import { threadsPerJob } from "../throttle.js";
+import { absolute, momentSources } from "./momentSources.js";
 
 /**
  * The `embed` job: what each moment of an item looks like, as vectors (§5e).
@@ -34,60 +32,6 @@ import { threadsPerJob } from "../throttle.js";
 
 /** The model this stage's version embeds with. Changing it is a version bump (§7b). */
 export const EMBED_MODEL = "clip-b32-vision-uint8";
-
-/** Sprite sheets are a 10×10 grid, padded when a video has fewer than 100 tiles (§9). */
-const GRID = 10;
-
-const absolute = (relPath: string): string =>
-    path.resolve(loadConfig().dataDir, assertSafeRelativePath(relPath));
-
-/** The moments of a video: every tile of every sheet, at the time each was sampled. */
-const videoSources = (mediaId: string): EmbedSource[] =>
-    artifactRepo
-        .listForMedia(mediaId, ["sprite"])
-        .filter((sheet) => sheet.width && sheet.height && sheet.tileCount && sheet.intervalMs)
-        .sort((a, b) => a.ordinal - b.ordinal)
-        .map((sheet) => {
-            const width = sheet.width!;
-            const height = sheet.height!;
-            const tileWidth = width / GRID;
-            const tileHeight = height / GRID;
-
-            return {
-                absolutePath: absolute(sheet.relPath),
-                width,
-                height,
-                moments: Array.from({ length: sheet.tileCount! }, (_, index) => ({
-                    rect: {
-                        x: (index % GRID) * tileWidth,
-                        y: Math.floor(index / GRID) * tileHeight,
-                        width: tileWidth,
-                        height: tileHeight,
-                    },
-                    atMs: (sheet.ordinal * GRID * GRID + index) * sheet.intervalMs!,
-                })),
-            };
-        });
-
-/** A photograph is one moment: its generated cover, the whole of it. */
-const imageSources = (mediaId: string): EmbedSource[] => {
-    const cover = artifactRepo.findOne(mediaId, "cover", 0);
-
-    if (!cover?.width || !cover.height) {
-        return [];
-    }
-
-    return [
-        {
-            absolutePath: absolute(cover.relPath),
-            width: cover.width,
-            height: cover.height,
-            moments: [
-                { rect: { x: 0, y: 0, width: cover.width, height: cover.height }, atMs: null },
-            ],
-        },
-    ];
-};
 
 /** Add the item's representatives to the log, read back from its vectors file. */
 const appendRepresentatives = async (mediaId: string): Promise<void> => {
@@ -135,7 +79,7 @@ export const runEmbed = async (job: JobRow): Promise<StageOutcome | void> => {
         }
     }
 
-    const sources = media.kind === "video" ? videoSources(job.mediaId) : imageSources(job.mediaId);
+    const sources = momentSources(job.mediaId, media.kind);
 
     if (sources.length === 0) {
         // The prerequisite settled with nothing to read: a video too short for sprites, a cover

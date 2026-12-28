@@ -2,6 +2,7 @@
     "//": "Models built into the image (§5e). Pinned by commit and checksum: `pnpm models:fetch` downloads them into this directory and refuses a file whose sha256 differs. The .onnx files are not committed.",
     "//text": "The 8-bit text encoder won the blind review (2026-10-06: 23 the same, 2-2 otherwise), so it is the only one carried. The tokenizer's vocabulary and merges are pinned beside the models (§5e).",
     "//faces": "Faces (§5f): InsightFace's large set, SCRFD-10G and ArcFace R50, chosen by the bake-off (2026-10-07). Licensed by InsightFace for non-commercial use only, which a personal deployment is; byte-identical to the v0.7 buffalo_l release.",
+    "//pose": "Bodies (§5e \"Same pose\"): RTMO-m, byte-identical to OpenMMLab's own release and the file the trial was judged on (2026-12-28). Apache 2.0.",
     "models": [
         {
             "id": "clip-b32-vision-uint8",
@@ -44,6 +45,13 @@
             "url": "https://huggingface.co/public-data/insightface/resolve/33c1063c49c785b7652d3fd529f86fa4f149392b/models/buffalo_l/w600k_r50.onnx",
             "sha256": "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43",
             "bytes": 174383860
+        },
+        {
+            "id": "pose-rtmo-m",
+            "file": "pose-rtmo-m.onnx",
+            "url": "https://huggingface.co/bukuroo/RTMO-ONNX/resolve/2c4509f06d81806889cfb0eb275952008024da1d/rtmo-m.onnx",
+            "sha256": "750d872151ff4652f02c738efc3a547e112ce9b688fe920bc17f948e8c3afdac",
+            "bytes": 89269977
         }
     ]
 }

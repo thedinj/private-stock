@@ -13,12 +13,15 @@ import type {
     FacesResult,
     ModelFamily,
     ModelRequest,
+    ModelResult,
+    PoseRequest,
+    PoseResult,
 } from "./protocol.js";
 
 /**
  * The worker's side of the model child (§5e, §5f).
  *
- * **One child, one family of models at a time.** `embed` and `faces` each hold a few hundred MB
+ * **One child, one family of models at a time.** `embed`, `faces` and `pose` each hold a few hundred MB
  * of model while they work, and two children at once would be half a gigabyte of a container
  * whose cap includes the database's page cache (§20). So a request for the other family waits for
  * the child to finish what it is doing, retires it, and starts a fresh one — a model load, about a
@@ -78,6 +81,13 @@ export const FACES_RECYCLE_BYTES = 544 * MB;
 export const FACES_CEILING_BYTES = 640 * MB;
 
 /**
+ * The pose family's lines (§5e "Same pose"), measured in the container on real sheets: the model
+ * works at 320-460 MB and does not climb past that from item to item. The faces' own lines, then.
+ */
+const POSE_RECYCLE_BYTES = FACES_RECYCLE_BYTES;
+const POSE_CEILING_BYTES = FACES_CEILING_BYTES;
+
+/**
  * Resident size at which a child working on a request is stopped, failing that request.
  *
  * The container's 1536 MiB holds the web process (~140 MB, peaks ~230), the worker (~170, peaks
@@ -90,6 +100,7 @@ export const CEILING_BYTES = 384 * MB;
 const LIMITS: Record<ModelFamily, { recycle: number; ceiling: number }> = {
     embed: { recycle: RECYCLE_BYTES, ceiling: CEILING_BYTES },
     faces: { recycle: FACES_RECYCLE_BYTES, ceiling: FACES_CEILING_BYTES },
+    pose: { recycle: POSE_RECYCLE_BYTES, ceiling: POSE_CEILING_BYTES },
 };
 
 /** How often a working child's resident size is read, where the platform allows (Linux). */
@@ -177,7 +188,7 @@ export const childEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 };
 
 interface Waiting {
-    resolve: (result: EmbedResult | FacesResult) => void;
+    resolve: (result: ModelResult) => void;
     reject: (error: Error) => void;
 }
 
@@ -361,7 +372,7 @@ const start = (family: ModelFamily): Running => {
  * A child holding the other family is retired first — at once when it is idle, otherwise once
  * what it is doing is done — so the two families never hold their models together.
  */
-const inChild = (request: ModelRequest): Promise<EmbedResult | FacesResult> => {
+const inChild = (request: ModelRequest): Promise<ModelResult> => {
     if (idleTimer) {
         clearTimeout(idleTimer);
         idleTimer = null;
@@ -383,7 +394,7 @@ const inChild = (request: ModelRequest): Promise<EmbedResult | FacesResult> => {
 
     const running = current;
     const id = nextId++;
-    const promise = new Promise<EmbedResult | FacesResult>((resolve, reject) =>
+    const promise = new Promise<ModelResult>((resolve, reject) =>
         running.pending.set(id, { resolve, reject })
     );
 
@@ -402,6 +413,10 @@ export const heldFamily = (): ModelFamily | null => current?.family ?? null;
 /** Find and recognise one item's faces in the child (§5f). */
 export const facesInChild = (request: FacesRequest): Promise<FacesResult> =>
     inChild({ kind: "faces", ...request }) as Promise<FacesResult>;
+
+/** Find the bodies in one item's moments in the child (§5e "Same pose"). */
+export const poseInChild = (request: PoseRequest): Promise<PoseResult> =>
+    inChild({ kind: "pose", ...request }) as Promise<PoseResult>;
 
 // A worker that exits must not leave a model resident behind it.
 process.on("exit", stopModelChild);

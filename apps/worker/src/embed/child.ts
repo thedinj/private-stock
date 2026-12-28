@@ -1,6 +1,7 @@
 /**
  * The model child process (§5e, §5f): reads pictures, runs a model, writes vectors files — CLIP's
- * vision model for `embed`, and the face models for `faces` (`faces.ts`), one family at a time.
+ * vision model for `embed`, the face models for `faces` (`faces.ts`) and the body model for `pose`
+ * (`pose.ts`), one family at a time.
  *
  * Started by `embedder.ts` with `fork`, one at a time, and killed by it when the queue goes
  * quiet — which is the point of its existing, because only the end of a process returns what a
@@ -28,6 +29,7 @@ import { openModel } from "@private-stock/core/server";
 
 import { facesRequest } from "./faces.js";
 import { decodePicture, writeInPlace } from "./pictures.js";
+import { poseRequest } from "./pose.js";
 import type { ChildMessage, EmbedRequest, EmbedResult, ParentMessage } from "./protocol.js";
 
 /**
@@ -149,7 +151,9 @@ process.on("message", (message: ParentMessage) => {
             const result =
                 request.kind === "faces"
                     ? await facesRequest(request)
-                    : await embedRequest(request);
+                    : request.kind === "pose"
+                      ? await poseRequest(request)
+                      : await embedRequest(request);
 
             reply({ id: message.id, ok: true, result, rss: process.memoryUsage.rss() });
         } catch (error) {

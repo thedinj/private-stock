@@ -5,21 +5,25 @@ import type { ModelFamily } from "./protocol.js";
 /**
  * Keeping the model child on one family while it has work (§5e, §5f).
  *
- * `embed` and `faces` share the model child, one family at a time, so their models never hold
+ * `embed`, `faces` and `pose` share the model child, one family at a time, so their models never hold
  * memory together (`embedder.ts`). What that does not stop is the claim alternating between them
  * — the embed of each newly scanned item cutting into a faces pass, item after item — and every
  * alternation is the child retired and the other family's 90–190 MB of model read back from the
  * disks the database is already waiting on (§20). That is thrashing, and this is the cure: while
  * the child holds one family and that family has work queued, the other family's jobs are not
  * offered, until the oldest of them has waited `SWITCH_AFTER_MS`. Then they are, the child
- * switches, and the same rule keeps it on them. At most two switches an hour; nothing waits for
+ * switches, and the same rule keeps it on them. At most a few switches an hour; nothing waits for
  * ever.
  *
  * Work somebody asked for is not held back: requested jobs are claimed apart from this.
  */
 
 /** Which family each kind's models are. Kinds not listed load no model and are never held. */
-export const FAMILY_OF: Readonly<Record<string, ModelFamily>> = { embed: "embed", faces: "faces" };
+export const FAMILY_OF: Readonly<Record<string, ModelFamily>> = {
+    embed: "embed",
+    faces: "faces",
+    pose: "pose",
+};
 
 /** How long the other family's oldest job may wait before the child switches to it. */
 export const SWITCH_AFTER_MS = 30 * 60 * 1000;

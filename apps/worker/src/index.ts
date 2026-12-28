@@ -59,6 +59,7 @@ import { runTagLookPictures } from "./jobs/tagLookPictures.js";
 import { runTagPictures } from "./jobs/tagPictures.js";
 import { enqueueTagPrints, runTagPrints, tagPrintsOwed } from "./jobs/tagPrints.js";
 import { runFaces } from "./jobs/faces.js";
+import { runPose } from "./jobs/pose.js";
 import { runFaceSearch } from "./jobs/faceSearch.js";
 import { withAffinity, modelKindsWaited } from "./embed/affinity.js";
 import { heldFamily, stopModelChild } from "./embed/embedder.js";
@@ -266,6 +267,7 @@ const handlers: Record<string, JobHandler> = {
     dupes: runDupes,
     embed: runEmbed,
     faces: runFaces,
+    pose: runPose,
     faceSearch: runFaceSearch,
     faceAnchors: runFaceAnchors,
     tagPictures: runTagPictures,
@@ -1164,7 +1166,7 @@ const main = async (): Promise<void> => {
         }
 
         const { free: open, requested } = availableKinds(throttled, paused || holding || here);
-        // Kept on the model family the child holds while it has work, so embed and faces do
+        // Kept on the model family the child holds while it has work, so embed, faces and pose do
         // not alternate item by item, reloading models each time (`embed/affinity.ts`).
         const held = heldFamily();
         const free = held === null ? open : withAffinity(open, held, modelKindsWaited(db));

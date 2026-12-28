@@ -80,6 +80,8 @@ export const CONCURRENCY: Record<string, number> = {
     embed: 1,
     // The same child serves faces, one family at a time (§5f): a second slot would only wait.
     faces: 1,
+    // And the bodies in it (§5e "Same pose").
+    pose: 1,
     // The same child again, for the frame somebody had on screen (§5f "Who is this?").
     faceSearch: 1,
     // Library-wide and replaces every reference and match whole (§5f "One face, one score").
@@ -131,6 +133,8 @@ export const THROTTLED: Record<string, number> = {
     embed: 0,
     /** None, for `embed`'s reasons: the face models hold ~230 MB while they work (§5f). */
     faces: 0,
+    /** None, for the same reasons (§5e "Same pose"). */
+    pose: 0,
     transcode: 1,
 };
 
@@ -163,6 +167,7 @@ export const CPU_BOUND: ReadonlySet<string> = new Set([
     "embed",
     // Detection and recognition both saturate the threads they are given (§5f).
     "faces",
+    "pose",
     "faceSearch",
     // Decodes a frame of the original at full size, as `cover` does (§6 "A tag's picture").
     "tagPictures",

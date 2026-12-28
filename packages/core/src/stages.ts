@@ -406,6 +406,27 @@ export const STAGES: StageDefinition[] = [
         describe: "The faces in each item, so performers can be suggested for you to confirm",
     },
     /**
+     * How the bodies in it are held (§5e "Same pose").
+     *
+     * `optIn` and window-only for `embed`'s reasons, and dearer than either model stage: every
+     * sprite tile, about two days of a core on the NAS. Last of the three, since nothing waits for
+     * it. They share one model child, one family at a time.
+     *
+     * Every tile, where faces read every second one: a pose is gone sooner than a face, and tiles
+     * are already six seconds apart in the median video.
+     */
+    {
+        name: "pose",
+        version: 1,
+        mode: "optIn",
+        appliesTo: "all",
+        priority: 170,
+        maxAttempts: 2,
+        needsProbe: true,
+        requires: { video: "sprite", image: "cover" },
+        describe: "How people are posed in each moment, so the same pose can be found elsewhere",
+    },
+    /**
      * Text read a second time, by a GPU reader on the desktop (§5d "A second reading on the
      * desktop").
      *

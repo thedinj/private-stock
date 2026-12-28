@@ -102,6 +102,13 @@ export const segmentIndexRelPath = (mediaId: string): string =>
 /** The append-only log of every item's representatives (§5e). */
 export const REPRESENTATIVES_LOG_REL_PATH = "embed/reps.log";
 
+/** An item's bodies (`pose.ts`), read by the `pose` stage: one small file, as a vectors file is. */
+export const poseFileRelPath = (mediaId: string): string =>
+    `pose/${fanout(mediaId)}/${mediaId}.pose`;
+
+/** The append-only log of every item's bodies, as `embed/reps.log` is of its representatives. */
+export const POSE_LOG_REL_PATH = "pose/poses.log";
+
 /**
  * Artifact kinds that are a single image file.
  *

@@ -8,8 +8,8 @@ import type { Rect } from "@private-stock/core";
  * worker hands one item at a time to a child that loads the model, and kills it when the queue
  * goes quiet.
  *
- * One child serves both families of model — CLIP for `embed`, the face models for `faces` — but
- * never both at once: the worker retires it before asking it about the other family, so it only
+ * One child serves every family of model — CLIP for `embed`, the face models for `faces`, the body
+ * model for `pose` — but never two at once: the worker retires it before asking it about another, so it only
  * ever holds one set of models (`embedder.ts`).
  */
 
@@ -80,10 +80,25 @@ export interface FacesResult {
     faces: KeptFace[];
 }
 
-/** Which family of models a request needs: the child holds one family at a time. */
-export type ModelFamily = "embed" | "faces";
+/** The same moments, to look for bodies in (§5e "Same pose"). */
+export type PoseRequest = EmbedRequest;
 
-export type ModelRequest = ({ kind: "embed" } & EmbedRequest) | ({ kind: "faces" } & FacesRequest);
+export interface PoseResult {
+    /** Moments looked at. */
+    moments: number;
+    /** Bodies found in them. Zero means nothing was written. */
+    bodies: number;
+}
+
+/** Which family of models a request needs: the child holds one family at a time. */
+export type ModelFamily = "embed" | "faces" | "pose";
+
+export type ModelRequest =
+    | ({ kind: "embed" } & EmbedRequest)
+    | ({ kind: "faces" } & FacesRequest)
+    | ({ kind: "pose" } & PoseRequest);
+
+export type ModelResult = EmbedResult | FacesResult | PoseResult;
 
 export type ParentMessage = { id: number; request: ModelRequest };
 
@@ -93,5 +108,5 @@ export type ParentMessage = { id: number; request: ModelRequest };
  * worker read it from `/proc` while a request runs, which is what enforces the ceiling.
  */
 export type ChildMessage =
-    | { id: number; ok: true; result: EmbedResult | FacesResult; rss: number }
+    | { id: number; ok: true; result: ModelResult; rss: number }
     | { id: number; ok: false; error: string; rss: number };

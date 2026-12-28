@@ -1,7 +1,7 @@
 # Same pose, Find and leap
 
 **Tabled 2026-12-26, resumed 2026-12-27: pose passed round two. Find and Leap are built with Look and Person
-(2026-12-28, step 1 below); reading poses is not.** A brainstorm for one surprising, indispensable
+(2026-12-28, step 1 below), and so is the stage that reads poses (step 2); matching by pose is not.** A brainstorm for one surprising, indispensable
 feature, and a trial of the idea that came out of it. `ARCHITECTURE.md` stays the source of truth;
 nothing here is a decision until it is recorded there.
 
@@ -11,7 +11,7 @@ nothing here is a decision until it is recorded there.
   owner chose, did (below): pose has earned a place in Find.
 - The trial started from random frames, some too odd for anyone to choose. The owner's answer:
   leave it to the person to ask for similar poses when there is a strong pose to match.
-- **Next:** step 2 of "Find and leap" below, the `pose` stage.
+- **Next:** the `pose` stage works through the library, then step 3 of "Find and leap" below.
 
 ## The trial
 
@@ -141,7 +141,7 @@ uploaded picture) does not change.
   measured on the desktop, times §5e's 1.9), some 23 seconds a new video. The helper would do the
   first pass in under two hours, but it needs a second runtime and a way to send it sprites, and new
   videos would wait for the night. The pass gives way to people using the app like any other.
-- **Kept in memory to search**: about 580,000 bodies, 45 MB. A search of 500,000 took 0.1 s on the
+- **Kept in memory to search**: about 580,000 bodies, 32 MB. A search of 500,000 took 0.1 s on the
   desktop, on made-up data; the NAS is not measured. It goes off the request thread, or in steps
   (§20).
 - **Look is read in full only for the best twenty**, as Closest frame does, so a leap costs the
@@ -151,7 +151,7 @@ uploaded picture) does not change.
 
 1. **(Built 2026-12-28.) Find and Leap with Look and Person**, and Who is this? in the tray. The contact sheet moves
    over. Closest frame, Neighbourhood, their routes and their code are removed. Useful by itself.
-2. **The `pose` stage**, left to work through the library.
+2. **(Built 2026-12-28.) The `pose` stage**, left to work through the library.
 3. **Try Look and Pose together**: a short blind round on the trial's videos, against each alone.
    Not yet tested, and it decides whether both start checked.
 4. **The Pose check**, once most of the library is read. An unread video says "Pose not read yet".

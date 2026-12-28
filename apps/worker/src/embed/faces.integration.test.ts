@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveFfmpeg } from "@private-stock/core/server";
 
 import { FACE_DETECTOR, FACE_RECOGNISER } from "../jobs/faceVectorFiles.js";
-import { embedInChild, facesInChild, stopModelChild } from "./embedder.js";
+import { POSE_MODEL } from "../jobs/pose.js";
+import { embedInChild, facesInChild, poseInChild, stopModelChild } from "./embedder.js";
 
 /**
  * The faces half of the model child end to end (§5f): real ffmpeg, the real models, a real child
@@ -84,6 +85,33 @@ describe("the faces child", () => {
 
         expect(result.regions).toBe(3);
         expect(result.faces).toEqual([]);
+        expect(existsSync(outPath)).toBe(false);
+    });
+
+    it("looks for bodies in tiles and a photograph, and writes nothing without one", async () => {
+        const wide = path.join(dir, "wide-pose.png");
+        const outPath = path.join(dir, "none.pose");
+
+        render(wide, "400x112");
+
+        const tiles = [0, 200].map((x) => ({
+            rect: { x, y: 0, width: 200, height: 112 },
+            atMs: x,
+        }));
+        const whole = [{ rect: { x: 0, y: 0, width: 400, height: 112 }, atMs: null }];
+
+        for (const moments of [tiles, whole]) {
+            const result = await poseInChild({
+                model: POSE_MODEL,
+                stageVersion: 1,
+                threads: 2,
+                sources: [{ absolutePath: wide, width: 400, height: 112, moments }],
+                outPath,
+            });
+
+            expect(result).toEqual({ moments: moments.length, bodies: 0 });
+        }
+
         expect(existsSync(outPath)).toBe(false);
     });
 

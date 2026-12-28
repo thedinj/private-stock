@@ -22,13 +22,14 @@ describe("domains (§21)", () => {
     });
 
     it("runs every stage in the cellar", () => {
-        for (const stage of ["faces", "embed", "ocr", "phash", "tileprint"]) {
+        for (const stage of ["faces", "embed", "pose", "ocr", "phash", "tileprint"]) {
             expect(domainSkipsStage("cellar", stage)).toBe(false);
         }
     });
 
     it("skips Look and OCR in the parlour, and keeps its faces", () => {
         expect(domainSkipsStage("family", "embed")).toBe(true);
+        expect(domainSkipsStage("family", "pose")).toBe(true);
         expect(domainSkipsStage("family", "ocr")).toBe(true);
         expect(domainSkipsStage("family", "faces")).toBe(false);
     });
@@ -36,6 +37,7 @@ describe("domains (§21)", () => {
     it("skips faces, Look, OCR and the look-alike fingerprints in the game room", () => {
         expect(domainSkipsStage("games", "faces")).toBe(true);
         expect(domainSkipsStage("games", "embed")).toBe(true);
+        expect(domainSkipsStage("games", "pose")).toBe(true);
         expect(domainSkipsStage("games", "ocr")).toBe(true);
         expect(domainSkipsStage("games", "phash")).toBe(true);
         expect(domainSkipsStage("games", "tileprint")).toBe(true);

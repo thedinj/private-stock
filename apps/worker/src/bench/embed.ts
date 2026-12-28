@@ -19,6 +19,7 @@ import { cpus } from "node:os";
 
 import type { InferenceSession, Tensor } from "onnxruntime-node";
 
+import { POSE_JOINTS, POSE_SIDE, emptyPoseInput } from "@private-stock/core";
 import { findModelsDir, openModel, readModelManifest } from "@private-stock/core/server";
 
 const args = process.argv.slice(2);
@@ -118,7 +119,7 @@ const timeRuns = async (
 };
 
 // The tokenizer's tables are in the manifest too; only the .onnx entries are models. The face
-// models (§5f) are timed by their own stage's figures; here they are only smoke-tested.
+// models (§5f) and the body model are timed by their own stages' figures; here they are only smoke-tested.
 const allModels = readModelManifest().filter((model) => model.file.endsWith(".onnx"));
 const manifest = allModels.filter((model) => model.id.startsWith("clip-"));
 
@@ -152,6 +153,25 @@ const faceModelAnswers = async (session: InferenceSession, id: string): Promise<
     return tensors[0].dims.join("×");
 };
 
+/** Whether the body model answers as the pose stage expects (§5e): boxes, and joints for each. */
+const poseModelAnswers = async (session: InferenceSession): Promise<string> => {
+    const outputs = await session.run({
+        [session.inputNames[0]]: new ort.Tensor("float32", emptyPoseInput(), [
+            1,
+            3,
+            POSE_SIDE,
+            POSE_SIDE,
+        ]),
+    });
+    const [boxes, joints] = session.outputNames.map((name) => outputs[name].dims);
+
+    if (boxes.at(-1) !== 5 || joints.at(-2) !== POSE_JOINTS || joints.at(-1) !== 3) {
+        throw new Error(`answered with ${boxes.join("×")} and ${joints.join("×")}`);
+    }
+
+    return `${POSE_JOINTS} joints a body`;
+};
+
 console.log(`models  ${findModelsDir()}`);
 console.log(`cpu     ${cpus()[0]?.model ?? "unknown"} × ${cpus().length}`);
 console.log(`start   ${memoryLine()}\n`);
@@ -159,10 +179,12 @@ console.log(`start   ${memoryLine()}\n`);
 if (smoke) {
     let failed = false;
 
-    for (const model of allModels.filter((entry) => entry.id.startsWith("face-"))) {
+    for (const model of allModels.filter((entry) => !entry.id.startsWith("clip-"))) {
         try {
             const session = await openModel(model.id, { threads: 1 });
-            const answer = await faceModelAnswers(session, model.id);
+            const answer = model.id.startsWith("pose-")
+                ? await poseModelAnswers(session)
+                : await faceModelAnswers(session, model.id);
 
             await session.release();
             console.log(`  ok    ${model.id} answers with ${answer}`);

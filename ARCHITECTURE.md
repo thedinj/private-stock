@@ -1761,6 +1761,7 @@ ways to _make_ a set, and one change to the tasting, and no new viewing mode.
 | pictures: covers, sprites, pHash, OCR   | built                    | browsing, duplicates, burned-in text (§5d, §9, §10) |
 | **frame vectors** — what a moment means | this section             | every way of asking for a look                      |
 | **faces** — who is in a moment          | §5f                      | performer suggestions a person confirms             |
+| **poses** — how bodies are held         | read; not yet searched   | matching a moment by pose ("Same pose", below)      |
 | pixel statistics — light and colour     | deferred (below)         | describing and discovering looks precisely          |
 | what people do: ratings, views          | stored; **not inferred** | ratings stay the person's own (below)               |
 
@@ -1983,6 +1984,30 @@ of cellar videos where one is rated 4 or 5, the share where the other is too: 21
 sharing a performer; 48% sharing a keyword; ~28% sharing a source; and 21-23% for look, however
 close. Look follows the setting, not the taste. Folders, date added, length and orientation said
 nothing. Shared keywords are not something Find offers to match on: what people tag is too uneven.
+
+### Same pose
+
+**The reading is built (2026-12-28); nothing searches it yet.** Pose joins Find and Leap as a second
+way to match, after a blind trial it passed with 70 of 100 right against look's 50. The trial, and
+what the check will do, are in `docs/design/same-pose-and-find.md`.
+
+- **The `pose` stage** (`apps/worker/src/jobs/pose.ts`, priority 170): opt-in, window-only, one at a
+  time, and only in rooms that embed. It reads what `embed` reads, sprite tiles and covers, never
+  the original. RTMO-m finds every body in a picture at once, seventeen joints each; it is the
+  file the trial was judged on, byte for byte. Checked against the trial's own reading of the same
+  627 tiles: 624 of its 689 bodies found again, their joints a median 0.9% of the picture away, and
+  as many faint bodies gained as lost.
+- **Every tile**, where faces read every second one: a pose is gone sooner than a face, and tiles
+  are already six seconds apart in the median video. Four tiles go to a run, on one canvas. A tile
+  that is all one color is not read.
+- **What it costs:** ~0.15 s a tile on one desktop core, so about 54 hours of one core for the
+  library on the NAS, and some 23 seconds a new video. The desktop's GPU would take two hours, but
+  needs a second runtime and a way to send it sprites, and new videos would wait for the night.
+- **It shares the model child** (§5f), as a third family with the faces' memory lines: 320-460 MB
+  measured in the container.
+- **Stored** as one small file an item (`pose/<xx>/<id>.pose`, 55 bytes a body) and appended to
+  `pose/poses.log`, which the search will load whole, as `embed/reps.log` is: about 580,000 bodies,
+  32 MB.
 
 ### Deferred
 
@@ -10196,6 +10221,7 @@ without deciding which it is fails to compile.
 | `trash`      | irreplaceable | removed from a media root; no other copy exists (§10)           |
 | `backups`    | irreplaceable | the undo behind a migration that succeeded and was wrong        |
 | `embed`      | derived       | vectors and the representatives log, rebuilt by the stage (§5e) |
+| `pose`       | derived       | bodies and their log, rebuilt by the stage (§5e)                |
 | `tileprints` | derived       | a colour grid per sprite tile, rebuilt by the stage (§10h)      |
 | `prints`     | derived       | frames read ahead for tags' pages, read again by the job (§6)   |
 | `database`   | irreplaceable | the thing the rest is derived _from_                            |
@@ -16011,11 +16037,11 @@ else.
 
 Reviewed stage by stage (2026-11-08):
 
-| Room      | Skips                                                            | Why                                                                                                                                                                                                                |
-| --------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Cellar    | nothing                                                          |                                                                                                                                                                                                                    |
-| Parlour   | Look (`embed`), OCR                                              | Watching by look is the Cellar's idea; a family video has little burned-in text, and OCR's settings are tuned for watermarks.                                                                                      |
-| Game Room | faces, Look, OCR, look-alike fingerprints (`phash`, `tileprint`) | A detector has nothing to find in a game's frames. OCR would read the HUD — ammo counts, killfeeds — into the search index and the review queue. Players are filed by hand and from filenames. Look-alikes: below. |
+| Room      | Skips                                                                              | Why                                                                                                                                                                                                                |
+| --------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cellar    | nothing                                                                            |                                                                                                                                                                                                                    |
+| Parlour   | Look (`embed`, `pose`), OCR                                                        | Watching by look is the Cellar's idea; a family video has little burned-in text, and OCR's settings are tuned for watermarks.                                                                                      |
+| Game Room | faces, Look (`embed`, `pose`), OCR, look-alike fingerprints (`phash`, `tileprint`) | A detector has nothing to find in a game's frames. OCR would read the HUD — ammo counts, killfeeds — into the search index and the review queue. Players are filed by hand and from filenames. Look-alikes: below. |
 
 **The Game Room does not look for look-alikes** (`phash`, `tileprint`; changed 2026-11-10). They
 were kept at first, on the argument that a highlight saved raw, trimmed and re-encoded is the

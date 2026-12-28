@@ -507,6 +507,21 @@ describe("runOrphanSweep, vectors files", () => {
         expect(existsSync(stray)).toBe(false);
     });
 
+    it("keeps an item's poses file and the poses log, and removes the rest", async () => {
+        db.prepare(
+            `INSERT INTO "MediaStage" ("mediaId", "stage", "state") VALUES ('media-1', 'pose', 'done')`
+        ).run();
+        const kept = givenFile("pose/me/media-1.pose");
+        const log = givenFile("pose/poses.log");
+        const stray = givenFile("pose/me/media-2.pose");
+
+        await runOrphanSweep();
+
+        expect(existsSync(kept)).toBe(true);
+        expect(existsSync(log)).toBe(true);
+        expect(existsSync(stray)).toBe(false);
+    });
+
     it("runs the stage again for an item whose file has gone", async () => {
         embedded("media-1");
         embedded("media-9");

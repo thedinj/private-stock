@@ -3,8 +3,10 @@ import { readdir, rmdir, stat, unlink } from "node:fs/promises";
 import * as path from "node:path";
 
 import {
+    POSE_LOG_REL_PATH,
     REPRESENTATIVES_LOG_REL_PATH,
     assertSafeRelativePath,
+    poseFileRelPath,
     vectorFileRelPath,
     addedFaceRelPath,
     faceFileRelPath,
@@ -283,7 +285,7 @@ interface Walked {
 
 /**
  * A stage's per-item files under one directory (§5e, §5f): vectors files for `embed`, faces files
- * for `faces`.
+ * for `faces`, poses files for `pose`.
  *
  * No table names these files, unlike artifacts: the stage row is the record, and the path
  * follows from the item's id. A purged item's row goes with it, and its file is then swept here;
@@ -347,6 +349,7 @@ export interface OrphanSweepResult {
     trash: number;
     embed: number;
     faces: number;
+    pose: number;
     tileprints: number;
     segments: number;
     tags: number;
@@ -650,6 +653,12 @@ export const runOrphanSweep = async (): Promise<void> => {
         relPathOf: faceFileRelPath,
         keep: [FACE_ANCHORS_REL_PATH],
     });
+    const poseFiles = await sweepStageFiles(config.dataDir, {
+        stage: "pose",
+        dir: paths.pose,
+        relPathOf: poseFileRelPath,
+        keep: [POSE_LOG_REL_PATH],
+    });
     /**
      * Faces somebody added, and only theirs: an undone one's files are what is found here. Nothing
      * makes them again, so a row whose file has gone is left alone, as a capture's is.
@@ -776,6 +785,7 @@ export const runOrphanSweep = async (): Promise<void> => {
         trash: trash.removed,
         embed: vectorFiles.removed,
         faces: faceFiles.removed + addedFaceFiles.removed,
+        pose: poseFiles.removed,
         tileprints: tilePrintFiles.removed,
         segments: segmentFiles.removed,
         tags: tagPictures.removed,
@@ -785,6 +795,7 @@ export const runOrphanSweep = async (): Promise<void> => {
             printsReclaimed +
             vectorFiles.reclaimed +
             faceFiles.reclaimed +
+            poseFiles.reclaimed +
             tilePrintFiles.reclaimed +
             segmentFiles.reclaimed +
             reclaimMissingRows(config.dataDir, artifacts, variants, {
@@ -802,6 +813,7 @@ export const runOrphanSweep = async (): Promise<void> => {
         result.trash +
         result.embed +
         result.faces +
+        result.pose +
         result.tileprints +
         result.segments +
         result.tags +
@@ -812,7 +824,7 @@ export const runOrphanSweep = async (): Promise<void> => {
             `Removed ${total} orphaned file(s): ${result.art} artifact(s), ` +
                 `${result.captures} capture(s), ${result.variants} variant(s), ` +
                 `${result.trash} in the trash, ${result.embed} vectors file(s), ` +
-                `${result.faces} faces file(s), ${result.tileprints} tile prints file(s), ` +
+                `${result.faces} faces file(s), ${result.pose} poses file(s), ${result.tileprints} tile prints file(s), ` +
                 `${result.segments} keyframe index(es), ` +
                 `${result.tags} tag picture file(s), ${result.frames} kept frame(s)`
         );

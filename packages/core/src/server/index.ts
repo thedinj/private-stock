@@ -142,6 +142,7 @@ export const dataPaths = (config: Config) => ({
     sidecars: path.join(config.dataDir, "sidecars"),
     embed: path.join(config.dataDir, "embed"),
     faces: path.join(config.dataDir, "faces"),
+    pose: path.join(config.dataDir, "pose"),
     addedFaces: path.join(config.dataDir, "addedfaces"),
     tileprints: path.join(config.dataDir, "tileprints"),
     segments: path.join(config.dataDir, "segments"),
@@ -204,6 +205,8 @@ export const DATA_DIR_KIND: Record<DataDirName, "derived" | "irreplaceable"> = {
      * to the faces found again, so nothing here is the only copy of a decision.
      */
     faces: "derived",
+    /** How the bodies in it are held (§5e). Days of a core to rebuild, from the sprite sheets. */
+    pose: "derived",
     /**
      * Faces somebody added from a frame, with the frame and its vector (§5f "A face the scan
      * missed"). The scan did not find them, so running it again would not bring them back.
