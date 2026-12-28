@@ -211,7 +211,7 @@ describe("keywords on them and on their items (§6)", () => {
     });
 
     const listed = (options: Partial<Parameters<typeof tagRepo.browseTags>[2]>, viewer = USER) => {
-        const { rows, total } = tagRepo.browseTags("cellar", null, {
+        const { rows, tally } = tagRepo.browseTags("cellar", null, {
             kind: "performer",
             sort: "keywordItems",
             shuffle: { a: 1, b: 0, prime: 101 },
@@ -223,7 +223,7 @@ describe("keywords on them and on their items (§6)", () => {
             ...options,
         });
 
-        expect(rows).toHaveLength(total);
+        expect(rows).toHaveLength(tally?.total ?? -1);
 
         return rows;
     };

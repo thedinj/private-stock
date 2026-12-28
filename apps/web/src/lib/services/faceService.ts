@@ -11,8 +11,11 @@ import {
     artifactRepo,
     faceRepo,
     jobRepo,
+    read,
+    runOffThread,
     tagRepo,
     type faceRepo as FaceRepoTypes,
+    type ReadPlan,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -162,21 +165,29 @@ export const setNoSingleFace = (
     return { noSingleFace: input.noSingleFace };
 };
 
-/** Every face confirmed as them or settled by a tag, a page at a time: what their picture is chosen from. */
-export const confirmedFacesPage = (
+function* everyFaceReads(
+    ...args: Parameters<typeof faceRepo.everyFaceOf>
+): ReadPlan<ReturnType<typeof faceRepo.everyFaceOf>> {
+    return yield* read("everyFaceOf", ...args);
+}
+
+/**
+ * Every face confirmed as them or settled by a tag, a page at a time: what their picture is chosen
+ * from. Read on a reader thread (§20 "Reads off the thread"), since all of them are sorted.
+ */
+export const confirmedFacesPage = async (
     tagId: string,
     query: ConfirmedFacesQuery,
-    auth: AuthContext
-): ConfirmedFacesPage => {
+    auth: AuthContext,
+    signal?: AbortSignal
+): Promise<ConfirmedFacesPage> => {
     requireAdmin(auth);
     libraryPerformer(tagId, auth);
 
     const start = query.page * query.limit;
-    const { faces, total } = faceRepo.everyFaceOf(
-        tagId,
-        auth.accessibleRootIds,
-        query.limit,
-        start
+    const { faces, total } = await runOffThread(
+        everyFaceReads(tagId, auth.accessibleRootIds, query.limit, start),
+        signal
     );
 
     return {

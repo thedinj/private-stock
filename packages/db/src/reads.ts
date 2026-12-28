@@ -13,6 +13,7 @@ import * as libraryRepo from "./repos/libraryRepo.js";
 import * as mediaAttributeRepo from "./repos/mediaAttributeRepo.js";
 import * as mediaRepo from "./repos/mediaRepo.js";
 import * as mediaTextRepo from "./repos/mediaTextRepo.js";
+import * as nameProposalRepo from "./repos/nameProposalRepo.js";
 import * as pageRepo from "./repos/pageRepo.js";
 import * as playlistRepo from "./repos/playlistRepo.js";
 import * as pourRepo from "./repos/pourRepo.js";
@@ -124,6 +125,9 @@ export const reads = {
     // people, 5.3 s of the web's thread on a cold NAS (2026-11-28).
     findFaceSearch: faceSearchRepo.find,
     shownFacesAt: faceRepo.shownFacesAt,
+    // The faces a performer's picture is chosen from (`faceService`): every one of theirs is read
+    // to be sorted, 5.6-6.8 s of the web's thread on a cold NAS (2026-12-28, `[stall]`).
+    everyFaceOf: faceRepo.everyFaceOf,
     appearanceFaces: appearanceRepo.appearanceFaces,
     // The playlists page (`playlistService`): the lists, a sample of each and their faces. The
     // faces' hydration was 622 ms of the web's thread on a cold NAS (2026-11-28, `[stall]`).
@@ -153,6 +157,10 @@ export const reads = {
     reviewMarks: reviewPassRepo.marksFor,
     clipsAtRisk: reelRepo.clipsAtRiskFor,
     firstFaceAt: faceRepo.firstFaceAt,
+    // New names (`nameProposalService`): everything read on screen that could hold a handle, and
+    // who is on those items. ~5,800 pages, 32 s of the web's thread on a cold NAS (2026-12-28).
+    handleFindings: nameProposalRepo.handleFindings,
+    tagsOnFindings: nameProposalRepo.tagsOnFindings,
     // The admin's processing view (`getProcessingStatus`), polled every couple of seconds while
     // work runs: ~120 pages cold, 0.5-1.7 s of the web's thread on the NAS (2026-12-02).
     currentScanRun: scanRepo.currentRun,

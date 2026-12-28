@@ -15844,6 +15844,31 @@ Three evenings of logs after the above, the pauses left were these:
   carries the process's memory and how much of it is in swap -- see "What the container's own counters said" for
   why that number matters.
 
+### The Tags lists, page by page (2026-12-28)
+
+Three days of NAS logs, with the hours of heavy processing left out, put the Tags lists next after a
+tag's own page: 2.4 s at the median of the loads logged as slow, 32 s at worst. A first page of
+performers read ~4,570 pages from cold. It reads ~2,320 now, with the same rows, counts and strips:
+
+- **The counts come with the first page only** (`tally`, null after it). The list's total and the
+  figures beside each filter are a second walk of the facet, and nothing read them from a later
+  page. Whether there is more is one row past the page.
+- **A tag's picture is judged from an index.** The Picture and Sharpness questions read the whole row
+  of each picture's item, ~1,000 pages, to learn its library. The join goes through
+  `idx_Media_listable_id_kind_root` now.
+- **`idx_MediaTag_tagId` holds `createdAt`**, the one column ("last tagged") that sent every
+  assignment to its row: ~640 pages.
+- **A strip samples what the viewer can see.** It sampled twice what it drew, for access and hiding
+  to be applied after, and hydrated it all: 480 items for 240 thumbnails.
+- **The Keywords list scanned every rating for every assignment**, which only a list of both systems
+  did: 150 ms of CPU a statement. The ratings are grouped by item, which gives the planner a key.
+
+**Choosing a performer's picture** (`everyFaceOf`) froze the site for 5.6-6.8 s, being on the web's
+thread. It is a read plan now, and sorts on what the order needs before reading the rows of the page:
+738 pages became 388 for 405 confirmed faces. For the performer with the most, 2,392 became 1,684:
+what is left is their faces and items themselves. Wider indexes on `Face` were tried and saved under
+3% there, so there are none.
+
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
 The app was built for one kind of collection. It now holds three, on one install: **family**

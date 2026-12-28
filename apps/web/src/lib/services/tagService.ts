@@ -1073,9 +1073,10 @@ export const listVocabulary = (query: VocabularyQuery, auth: AuthContext): Vocab
 /**
  * How many candidates to sample per thumbnail wanted.
  *
- * The sample is drawn before access and hiding are applied, so a tag whose items are mostly in
- * a library this viewer cannot open would otherwise show a strip of one. Twice is plenty: the
- * common case is a household where everybody can see everything.
+ * For a sample drawn before access and hiding are applied, which a tag whose items are mostly in
+ * a library this viewer cannot open would otherwise leave nearly empty. Twice is plenty: the
+ * common case is a household where everybody can see everything. A strip needs none
+ * (`sampleMediaIdsByTag` is told who is looking).
  */
 const SAMPLE_OVERSAMPLE = 2;
 
@@ -1097,7 +1098,8 @@ function* stripsReads(
         tagIds,
         owner,
         rowidShuffleParams(seed),
-        length * SAMPLE_OVERSAMPLE
+        length,
+        viewerOf(auth)
     );
 
     return yield* visibleStripsReads(sampled, length, auth);
@@ -1250,7 +1252,7 @@ const companionsFor = (
  */
 function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<TagBrowseResponse> {
     const owner = vocabularyOf(auth, query.kind);
-    const { rows, total, unfiltered, counts } = yield* read("browseTags", roomOf(auth), owner, {
+    const { rows, hasMore, tally } = yield* read("browseTags", roomOf(auth), owner, {
         kind: query.kind,
         search: query.search,
         sort: query.sort,
@@ -1360,11 +1362,9 @@ function* browseTagsReads(query: TagBrowseQuery, auth: AuthContext): ReadPlan<Ta
             keywords: keywords ? (keywords.get(row.id) ?? []) : null,
             reach: reach ? (reach.get(row.id) ?? { performer: 0, source: 0 }) : null,
         })),
-        total,
-        unfiltered,
-        counts,
+        tally,
         page: query.page,
-        hasMore: (query.page + 1) * TAG_BROWSE_PAGE_SIZE < total,
+        hasMore,
     };
 }
 
@@ -1491,7 +1491,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     const links = (yield* read("tagLinks", [tagId])).get(tagId) ?? [];
     const picture = (yield* shownPicturesReads([tagId], auth)).get(tagId) ?? null;
     // Beside the name of a tag with no picture. It keeps to the videos when there are any
-    // (`sampleMediaIdsByTag`); a few, so one the viewer cannot see does not leave it empty.
+    // (`sampleMediaIdsByTag`); a few, so one that has gone since does not leave it empty.
     const standIn = picture
         ? null
         : ((yield* stripsReads([tagId], row.ownerId, seed, STAND_IN_SAMPLE, auth)).get(

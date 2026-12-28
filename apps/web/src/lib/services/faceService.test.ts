@@ -13,6 +13,18 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@private-stock/db", () => ({
+    read: function* (_name: string, ...args: unknown[]): Generator<unknown, unknown, unknown> {
+        return yield args;
+    },
+    // The one read these plans make, answered as `everyFaceOf` would.
+    runOffThread: async <T>(plan: Generator<unknown, T, unknown>) => {
+        const [, , limit, offset] = plan.next().value as [string, string[], number, number];
+
+        return plan.next({
+            faces: state.confirmed.slice(offset, offset + limit),
+            total: state.confirmed.length,
+        }).value as T;
+    },
     tagRepo: {
         findById: (id: string) =>
             id === "jane"
@@ -24,10 +36,6 @@ vi.mock("@private-stock/db", () => ({
             faceId === "added"
                 ? { width: 1600, height: 900, createdAt: "2026-12-25 12:00:00" }
                 : undefined,
-        everyFaceOf: (_tagId: string, _roots: string[], limit: number, offset: number) => ({
-            faces: state.confirmed.slice(offset, offset + limit),
-            total: state.confirmed.length,
-        }),
         setNoSingleFace: (tagId: string, noFace: boolean) => {
             if (noFace) state.noFace.add(tagId);
             else state.noFace.delete(tagId);
@@ -80,18 +88,20 @@ beforeEach(() => {
 });
 
 describe("choosing their picture", () => {
-    it("pages every confirmed face", () => {
+    it("pages every confirmed face", async () => {
         state.confirmed = ["a", "b", "c"].map(shown);
 
-        const first = confirmedFacesPage("jane", { page: 0, limit: 2 }, admin);
+        const first = await confirmedFacesPage("jane", { page: 0, limit: 2 }, admin);
 
         expect(first.faces.map((face) => face.mediaId)).toEqual(["a", "b"]);
         expect(first).toMatchObject({ hasMore: true, total: 3 });
-        expect(confirmedFacesPage("jane", { page: 1, limit: 2 }, admin).hasMore).toBe(false);
-        expect(() =>
+        expect((await confirmedFacesPage("jane", { page: 1, limit: 2 }, admin)).hasMore).toBe(
+            false
+        );
+        await expect(
             confirmedFacesPage("jane", { page: 0, limit: 2 }, { ...admin, scopes: [] })
-        ).toThrow(/administrator/);
-        expect(() => confirmedFacesPage("nobody", { page: 0, limit: 2 }, admin)).toThrow(
+        ).rejects.toThrow(/administrator/);
+        await expect(confirmedFacesPage("nobody", { page: 0, limit: 2 }, admin)).rejects.toThrow(
             /not found/i
         );
     });

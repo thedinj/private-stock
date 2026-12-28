@@ -18,7 +18,7 @@ export async function POST(request: Request) {
         const auth = await requireAuth(request);
         const body = nameProposalAddSchema.parse(await request.json());
 
-        return NextResponse.json(addProposal(body, auth));
+        return NextResponse.json(await addProposal(body, auth));
     } catch (error) {
         return toErrorResponse(error, request);
     }

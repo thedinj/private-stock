@@ -107,8 +107,8 @@ describe("a tag's links", () => {
         const mary = givenTag("Mary");
         setLinks(jane, [A, B]);
 
-        const browse = (links?: "yes" | "no") =>
-            tagRepo.browseTags("cellar", null, {
+        const browse = (links?: "yes" | "no") => {
+            const page = tagRepo.browseTags("cellar", null, {
                 kind: "performer",
                 sort: "name",
                 shuffle: rowidShuffleParams(1),
@@ -120,6 +120,9 @@ describe("a tag's links", () => {
                 limit: 10,
                 offset: 0,
             });
+
+            return { ...page, ...page.tally };
+        };
 
         expect(browse("yes").rows.map((row) => row.id)).toEqual([jane]);
         expect(browse("no").rows.map((row) => row.id)).toEqual([mary]);

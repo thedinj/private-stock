@@ -28,9 +28,12 @@ import {
     mediaTextRepo,
     nameProposalRepo,
     ocrTagMatchRepo,
+    read,
+    runOffThread,
     searchRepo,
     tagBatchRepo,
     tagRepo,
+    type ReadPlan,
 } from "@private-stock/db";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -51,10 +54,16 @@ import { deleteTag } from "./tagService";
  * rename, and the tag itself when adding coined it and nothing else carries it.
  */
 
-/** Every proposal in the request's room, known ones included, most items first. */
-const proposalsFor = (auth: AuthContext): HandleProposal[] => {
+/**
+ * Every proposal in the request's room, known ones included, most items first.
+ *
+ * Its two walks of everything read on screen are ~5,800 pages, 32 s of the web's thread on a cold
+ * NAS (2026-12-28, `[stall]`), so they are read on a reader thread, by the decisions too.
+ */
+function* proposalsReads(auth: AuthContext): ReadPlan<HandleProposal[]> {
     const room = roomOf(auth);
-    const findings = nameProposalRepo.handleFindings(auth.accessibleRootIds);
+    const findings = yield* read("handleFindings", auth.accessibleRootIds);
+    const carried = yield* read("tagsOnFindings", auth.accessibleRootIds, room);
     const matcher = ocrTagMatchRepo.loadMatcher();
     const inRoom = nameProposalRepo.roomTagIds(room);
     const tags = new Map<string, { name: string; kind: string }>();
@@ -71,10 +80,11 @@ const proposalsFor = (auth: AuthContext): HandleProposal[] => {
     const known = (handle: string): HandleKnown =>
         handleKnown(handle, matcher, (tagId) => inRoom.has(tagId), tagOf);
 
-    const carried = nameProposalRepo.tagsOnFindings(auth.accessibleRootIds, room);
-
     return groupHandles(findings, known, (mediaId) => carried.get(mediaId) ?? []);
-};
+}
+
+const proposalsFor = (auth: AuthContext, signal?: AbortSignal): Promise<HandleProposal[]> =>
+    runOffThread(proposalsReads(auth), signal);
 
 const toRow = (
     proposal: HandleProposal | undefined,
@@ -129,10 +139,14 @@ const toRow = (
  * One list, a page at a time. Waiting is the proposals nobody decided that would tag something,
  * most items first; Already tagged the ones whose items all carry where they would go.
  */
-export const listProposals = (query: NameProposalQuery, auth: AuthContext): NameProposalPage => {
+export const listProposals = async (
+    query: NameProposalQuery,
+    auth: AuthContext,
+    signal?: AbortSignal
+): Promise<NameProposalPage> => {
     requireAdmin(auth);
 
-    const proposals = proposalsFor(auth);
+    const proposals = await proposalsFor(auth, signal);
     const decisions = nameProposalRepo.listDecisions(roomOf(auth));
     const decided = new Map(decisions.map((decision) => [decision.nameKey, decision]));
     const byKey = new Map(proposals.map((proposal) => [proposal.key, proposal]));
@@ -166,17 +180,20 @@ const gone = (): NotFoundError =>
     new NotFoundError("That name is no longer proposed. Reload the list.");
 
 /** Later, or Not a name, with a note for Later. Replaces any decision but adding. */
-export const decideProposal = (input: NameProposalDecideInput, auth: AuthContext): void => {
+export const decideProposal = async (
+    input: NameProposalDecideInput,
+    auth: AuthContext
+): Promise<void> => {
     requireAdmin(auth);
 
     const room = roomOf(auth);
+    // Before the decision is looked up, so nothing is waited for between that and the write.
+    const proposal = (await proposalsFor(auth)).find((row) => row.key === input.key);
     const existing = nameProposalRepo.findDecision(room, input.key);
 
     if (existing?.state === "added") {
         throw new ConflictError("That name was added. Undo it from Added first.");
     }
-
-    const proposal = proposalsFor(auth).find((row) => row.key === input.key);
 
     if (!proposal && !existing) {
         throw gone();
@@ -220,11 +237,14 @@ const sameName = (a: string, b: string): boolean => normalizeName(a) === normali
  * misreading is corrected, not aliased"), and the corrections are the batch's, so undoing it puts
  * them back. Refused when the handle is read on more items than the row said.
  */
-export const addProposal = (input: NameProposalAddInput, auth: AuthContext): NameProposalResult => {
+export const addProposal = async (
+    input: NameProposalAddInput,
+    auth: AuthContext
+): Promise<NameProposalResult> => {
     requireAdmin(auth);
 
     const room = roomOf(auth);
-    const proposal = proposalsFor(auth).find((row) => row.key === input.key);
+    const proposal = (await proposalsFor(auth)).find((row) => row.key === input.key);
 
     if (!proposal) {
         throw gone();

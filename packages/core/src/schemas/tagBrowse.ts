@@ -190,15 +190,20 @@ export type TagBrowseRow = z.infer<typeof tagBrowseRowSchema>;
 
 export const tagBrowseResponseSchema = z.object({
     rows: z.array(tagBrowseRowSchema),
-    total: z.number(),
-    /** Everything the list could hold, with nothing searched for or filtered. */
-    unfiltered: z.number(),
-    /**
-     * How many tags each answer in the filter panel would leave, keyed `question:answer`
-     * ("videos:no"). Counted with every filter but that question's own, so an answer beside a
-     * chosen one says what it would add.
-     */
-    counts: z.record(z.string(), z.number()),
+    /** The figures beside the list, with its first page only: a second walk of the whole facet. */
+    tally: z
+        .object({
+            total: z.number(),
+            /** Everything the list could hold, with nothing searched for or filtered. */
+            unfiltered: z.number(),
+            /**
+             * How many tags each answer in the filter panel would leave, keyed `question:answer`
+             * ("videos:no"). Counted with every filter but that question's own, so an answer
+             * beside a chosen one says what it would add.
+             */
+            counts: z.record(z.string(), z.number()),
+        })
+        .nullable(),
     page: z.number(),
     hasMore: z.boolean(),
 });

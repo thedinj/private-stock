@@ -100,8 +100,8 @@ export const TagBrowseList: React.FC<TagBrowseListProps> = ({
     }
 
     const rows = query.data?.pages.flatMap((page) => page.rows) ?? [];
-    const total = query.data?.pages[0]?.total ?? 0;
-    const unfiltered = query.data?.pages[0]?.unfiltered ?? 0;
+    const total = query.data?.pages[0]?.tally?.total ?? 0;
+    const unfiltered = query.data?.pages[0]?.tally?.unfiltered ?? 0;
     const settled = settling(query.isPlaceholderData);
 
     return (

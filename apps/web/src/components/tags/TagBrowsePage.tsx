@@ -145,7 +145,7 @@ export const TagBrowsePage: React.FC<TagBrowsePageProps> = ({
         rowKeywords: tagView === "table" && isDescribedKind(kind),
     };
     // The list's own query, read again for the panel's counts: same key, so no more requests.
-    const counts = useTagBrowse(filters, tagView !== null).data?.pages[0]?.counts;
+    const counts = useTagBrowse(filters, tagView !== null).data?.pages[0]?.tally?.counts;
     const sortBy = (next: TagBrowseSort, direction: SortDirection | null) =>
         apply({ sort: next, direction });
 

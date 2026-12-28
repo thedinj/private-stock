@@ -583,8 +583,8 @@ describe("browsing a facet", () => {
     const tag = (tagId: string, mediaId: string, owner: string | null = null) =>
         tagRepo.assign({ mediaId, tagId, userId: owner, createdById: USER });
 
-    const browse = (owner: tagRepo.TagVocabulary, options: Partial<tagRepo.BrowseOptions> = {}) =>
-        tagRepo.browseTags("cellar", owner, {
+    const browse = (owner: tagRepo.TagVocabulary, options: Partial<tagRepo.BrowseOptions> = {}) => {
+        const page = tagRepo.browseTags("cellar", owner, {
             kind: "performer",
             sort: "count",
             shuffle: rowidShuffleParams(1),
@@ -594,6 +594,9 @@ describe("browsing a facet", () => {
             offset: 0,
             ...options,
         });
+
+        return { ...page, ...page.tally };
+    };
 
     beforeEach(() => {
         sharedDb
@@ -609,6 +612,20 @@ describe("browsing a facet", () => {
                  VALUES (?, 'video', 'Gone', NULL, CURRENT_TIMESTAMP)`
             )
             .run(TRASHED);
+    });
+
+    it("says whether there is more on every page, and tallies only the first", () => {
+        for (const name of ["Ann", "Bea", "Cat"]) {
+            tag(tagRepo.ensureTag("cellar", "performer", name, null), PHOTO);
+        }
+
+        const first = browse(null, { limit: 2 });
+        const second = browse(null, { limit: 2, offset: 2 });
+
+        expect(first.rows).toHaveLength(2);
+        expect(first).toMatchObject({ hasMore: true, tally: { total: 3, unfiltered: 3 } });
+        expect(second.rows).toHaveLength(1);
+        expect(second).toMatchObject({ hasMore: false, tally: null });
     });
 
     /** One Keywords page (§6): the library's and the reader's own, and a filter between them. */
@@ -875,7 +892,7 @@ describe("browsing a facet", () => {
         expect(browse(null, { search: "mo" }).rows.map((row) => row.name)).toEqual(["Mum"]);
     });
 
-    it("pages, with a total of the whole facet", () => {
+    it("pages in the order asked for", () => {
         for (const name of ["A", "B", "C"]) {
             tag(tagRepo.ensureTag("cellar", "performer", name, null), MEDIA_A);
         }
@@ -883,7 +900,6 @@ describe("browsing a facet", () => {
         const page = browse(null, { sort: "name", limit: 2, offset: 2 });
 
         expect(page.rows.map((row) => row.name)).toEqual(["C"]);
-        expect(page.total).toBe(3);
     });
 
     it("shows one person's private tags to them alone", () => {
@@ -1082,6 +1098,7 @@ describe("sampleMediaIdsByTag", () => {
     );
 
     const shuffle = (seed: number) => rowidShuffleParams(seed);
+    const VIEWER = { userId: USER, rootIds: [ROOT] };
 
     beforeEach(() => {
         for (const id of ids) addMedia(id);
@@ -1096,11 +1113,11 @@ describe("sampleMediaIdsByTag", () => {
         }
         tagRepo.assign({ mediaId: ids[0], tagId: mum, userId: null, createdById: USER });
 
-        const first = tagRepo.sampleMediaIdsByTag([dad, mum], null, shuffle(7), 4);
+        const first = tagRepo.sampleMediaIdsByTag([dad, mum], null, shuffle(7), 4, VIEWER);
 
         expect(first.get(dad)).toHaveLength(4);
         expect(first.get(mum)).toEqual([ids[0]]);
-        expect(tagRepo.sampleMediaIdsByTag([dad, mum], null, shuffle(7), 4)).toEqual(first);
+        expect(tagRepo.sampleMediaIdsByTag([dad, mum], null, shuffle(7), 4, VIEWER)).toEqual(first);
     });
 
     it("changes with the seed", () => {
@@ -1112,7 +1129,9 @@ describe("sampleMediaIdsByTag", () => {
 
         const samples = new Set(
             [1, 2, 3, 4, 5].map((seed) =>
-                JSON.stringify(tagRepo.sampleMediaIdsByTag([dad], null, shuffle(seed), 4).get(dad))
+                JSON.stringify(
+                    tagRepo.sampleMediaIdsByTag([dad], null, shuffle(seed), 4, VIEWER).get(dad)
+                )
             )
         );
 
@@ -1126,7 +1145,33 @@ describe("sampleMediaIdsByTag", () => {
         tagRepo.assign({ mediaId: ids[1], tagId: dad, userId: null, createdById: USER });
         sharedDb.prepare(`UPDATE "Media" SET "listable" = NULL WHERE "id" = ?`).run(ids[1]);
 
-        expect(tagRepo.sampleMediaIdsByTag([dad], null, shuffle(1), 6).get(dad)).toEqual([ids[0]]);
+        expect(tagRepo.sampleMediaIdsByTag([dad], null, shuffle(1), 6, VIEWER).get(dad)).toEqual([
+            ids[0],
+        ]);
+    });
+
+    it("fills a sample from what the viewer can see, not what they cannot", () => {
+        const dad = tagRepo.ensureTag("cellar", "performer", "Dad", null);
+
+        for (const id of ids) {
+            tagRepo.assign({ mediaId: id, tagId: dad, userId: null, createdById: USER });
+        }
+        sharedDb
+            .prepare(
+                `INSERT INTO "UserMedia" ("userId", "mediaId", "hidden", "updatedAt")
+                 VALUES (?, ?, 1, CURRENT_TIMESTAMP)`
+            )
+            .run(USER, ids[0]);
+
+        const sample = tagRepo.sampleMediaIdsByTag([dad], null, shuffle(1), 11, VIEWER).get(dad);
+
+        expect([...(sample ?? [])].sort()).toEqual(ids.slice(1));
+        expect(
+            tagRepo.sampleMediaIdsByTag([dad], null, shuffle(1), 11, {
+                userId: USER,
+                rootIds: ["elsewhere"],
+            }).size
+        ).toBe(0);
     });
 
     /** Videos unless you ask (§14e): a strip is the videos, or the photos of a tag with none. */
@@ -1145,7 +1190,7 @@ describe("sampleMediaIdsByTag", () => {
             tagRepo.assign({ mediaId: id, tagId: mum, userId: null, createdById: USER });
         }
 
-        const sample = tagRepo.sampleMediaIdsByTag([dad, mum], null, shuffle(3), 6);
+        const sample = tagRepo.sampleMediaIdsByTag([dad, mum], null, shuffle(3), 6, VIEWER);
 
         expect([...(sample.get(dad) ?? [])].sort()).toEqual([ids[0], ids[1]]);
         expect(sample.get(mum)).toHaveLength(6);
@@ -1447,8 +1492,8 @@ describe("mystery performers", () => {
             tagRepo.assign({ mediaId: MEDIA_A, tagId, userId: null, createdById: USER });
         }
 
-        const browse = (named?: "yes" | "no") =>
-            tagRepo.browseTags("cellar", null, {
+        const browse = (named?: "yes" | "no") => {
+            const page = tagRepo.browseTags("cellar", null, {
                 kind: "performer",
                 sort: "name",
                 shuffle: rowidShuffleParams(1),
@@ -1458,6 +1503,9 @@ describe("mystery performers", () => {
                 limit: 10,
                 offset: 0,
             });
+
+            return { ...page, ...page.tally };
+        };
 
         expect(browse("no").rows.map((row) => row.id)).toEqual([mystery]);
         expect(browse("yes").rows.map((row) => row.id)).toEqual([jane]);

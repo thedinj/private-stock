@@ -18,7 +18,9 @@ export async function GET(request: Request) {
         const auth = await requireAuth(request);
         const params = Object.fromEntries(new URL(request.url).searchParams);
 
-        return NextResponse.json(listProposals(nameProposalQuerySchema.parse(params), auth));
+        return NextResponse.json(
+            await listProposals(nameProposalQuerySchema.parse(params), auth, request.signal)
+        );
     } catch (error) {
         return toErrorResponse(error, request);
     }

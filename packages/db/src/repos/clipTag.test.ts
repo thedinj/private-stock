@@ -296,7 +296,7 @@ describe("the tag lifecycle", () => {
         });
 
         expect(unused.rows.map((row) => row.name)).toEqual(["orphan"]);
-        expect(unused.total).toBe(1);
+        expect(unused.tally?.total).toBe(1);
     });
 });
 

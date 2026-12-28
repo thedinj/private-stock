@@ -187,7 +187,7 @@ describe("browsing", () => {
                 favorite: "yes",
                 limit: 30,
                 offset: 0,
-            }).total
+            }).tally?.total
         ).toBe(1);
     });
 });
@@ -290,7 +290,7 @@ describe("browsing by picture", () => {
         picture?: "video" | "photo" | "auto" | "none",
         sharpness?: ("sharp" | "soft" | "grainy")[]
     ) => {
-        const { rows, total } = tagRepo.browseTags("cellar", null, {
+        const { rows, tally } = tagRepo.browseTags("cellar", null, {
             shuffle: rowidShuffleParams(1),
             kind: "performer",
             sort: "name",
@@ -302,7 +302,7 @@ describe("browsing by picture", () => {
             offset: 0,
         });
 
-        expect(total).toBe(rows.length);
+        expect(tally?.total).toBe(rows.length);
 
         return rows.map((row) => row.name);
     };

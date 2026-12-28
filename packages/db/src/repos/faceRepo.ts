@@ -778,27 +778,33 @@ export const everyFaceOf = (
 ): { faces: ShownFace[]; total: number } => {
     const params: Record<string, unknown> = { tagId, limit, offset };
     const where = visible(rootIds, params);
-    const from = `FROM "Face" f JOIN "Media" m ON m."id" = f."mediaId"
-                  WHERE f."id" IN (
-                            SELECT "id" FROM "Face" WHERE "tagId" = :tagId
-                            UNION ALL
-                            SELECT t."id" FROM "FaceAppearance" a
-                              JOIN "Face" t ON t."appearanceId" = a."id"
-                             WHERE a."matchTagId" = :tagId AND ${SETTLED_BY_TAG})
-                    AND ${where}`;
+    // What the order needs of each face, once, and the rows of the page alone after it. Joined back
+    // to `Face` by id before it was sorted, 1,120 faces were 2,400 pages, twice (2026-12-28).
+    const theirs = `WITH "theirs" AS MATERIALIZED (
+            SELECT rowid AS "face", "mediaId", "h", "score" FROM "Face" WHERE "tagId" = :tagId
+            UNION
+            SELECT t.rowid, t."mediaId", t."h", t."score" FROM "FaceAppearance" a
+              JOIN "Face" t ON t."appearanceId" = a."id"
+             WHERE a."matchTagId" = :tagId AND ${SETTLED_BY_TAG})`;
+    const from = `FROM "theirs" CROSS JOIN "Media" m ON m."id" = "theirs"."mediaId"
+                  WHERE ${where}`;
 
     return {
         faces: db
             .prepare(
-                `SELECT f."id", f."mediaId", m."kind", f."atMs", f."x", f."y", f."w", f."h"
-                   ${from}
-                  ORDER BY m."kind" = 'image' DESC,
-                           f."h" * coalesce(m."height", 0) * f."score" DESC, f."id"
-                  LIMIT :limit OFFSET :offset`
+                `${theirs}, "page" AS MATERIALIZED (
+                     SELECT "face", m."kind",
+                            "h" * coalesce(m."height", 0) * "score" AS "size"
+                       ${from}
+                      ORDER BY m."kind" = 'image' DESC, "size" DESC, "face"
+                      LIMIT :limit OFFSET :offset)
+                 SELECT f."id", f."mediaId", p."kind", f."atMs", f."x", f."y", f."w", f."h"
+                   FROM "page" p CROSS JOIN "Face" f ON f.rowid = p."face"
+                  ORDER BY p."kind" = 'image' DESC, p."size" DESC, p."face"`
             )
             .all(params) as ShownFace[],
         total: (
-            db.prepare(`SELECT count(*) AS "n" ${from}`).get({
+            db.prepare(`${theirs} SELECT count(*) AS "n" ${from}`).get({
                 tagId,
                 ...Object.fromEntries(rootIds.map((id, i) => [`root${i}`, id])),
             }) as {

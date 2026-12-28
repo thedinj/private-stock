@@ -21,7 +21,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
             Object.fromEntries(new URL(request.url).searchParams)
         );
 
-        return NextResponse.json(confirmedFacesPage(id, query, auth));
+        return NextResponse.json(await confirmedFacesPage(id, query, auth, request.signal));
     } catch (error) {
         return toErrorResponse(error, request);
     }

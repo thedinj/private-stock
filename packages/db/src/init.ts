@@ -1056,9 +1056,10 @@ export function initializeDatabase(db: Database): void {
             ON "MediaTag" ("mediaId", "tagId", "userId") WHERE "userId" IS NOT NULL;
         -- Covering for the facet statements, which walk a tag's assignments reading only whose
         -- each is and which item it is on (§20 "Facet values come from the vocabulary"). With
-        -- "tagId" alone every assignment cost a random read of its row.
+        -- "tagId" alone every assignment cost a random read of its row. "createdAt" is the Tags
+        -- lists' "last tagged" (§20 "The Tags lists, page by page").
         CREATE INDEX IF NOT EXISTS "idx_MediaTag_tagId"
-            ON "MediaTag" ("tagId", "userId", "mediaId");
+            ON "MediaTag" ("tagId", "userId", "mediaId", "createdAt");
         -- Undo reads by batch and nothing else does, so the index carries only the rows a
         -- bulk operation wrote.
         CREATE INDEX IF NOT EXISTS "idx_MediaTag_batchId"

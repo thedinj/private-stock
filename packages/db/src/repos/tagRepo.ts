@@ -1470,19 +1470,59 @@ export interface BrowseOptions {
 }
 
 /**
+ * Every kind an item can be -- always true, and stated so the tag counts stay index-only.
+ *
+ * A count split by kind reads `m."kind"`, and a count narrowed to the viewer reads
+ * `m."listRootId"`; without an index holding both, each assignment fetched its item's whole
+ * row: ~1,000 pages for a page of the Tags page on a production-sized library (§20).
+ * `idx_Media_listable_id_kind_root` holds them, and this term is that index's own WHERE: a
+ * partial index is usable only by a query that states it, which is what keeps the library's
+ * queries off it (see its migration). Built from `mediaKinds` -- the list the CHECK constraint
+ * enforces -- so it matches the index's literal list; tagRepo.test.ts asserts the plans.
+ *
+ * Only in `VISIBLE_TO_VIEWER`. A join that only tests `listable` stays on the one-column
+ * index: the term there buys nothing, and in some shapes it tempts the planner to start from
+ * `Media` by kind instead, which reads the library.
+ */
+const ANY_KIND = `m."kind" IN (${mediaKinds.map((kind) => `'${kind}'`).join(", ")})`;
+
+/**
+ * `Media` as every viewer-narrowed tag count joins it: through the one index that answers
+ * `VISIBLE_TO_VIEWER` and the kind split without the row.
+ *
+ * Named rather than left to the planner, which otherwise prefers the unique
+ * `idx_Media_listable_id` and reads each row for its root. The "Appears with" statements also
+ * reach it by `CROSS JOIN`, which SQLite never reorders: left alone, the planner read every
+ * other tag on an item before checking the item could be seen at all. `tagRepo.test.ts`
+ * asserts the plans.
+ */
+export const MEDIA_VISIBLE = `"Media" m INDEXED BY "idx_Media_listable_id_kind_root"`;
+
+/**
+ * A picture's item as this viewer may see it, or no row: `VISIBLE_TO_VIEWER` without the hidden
+ * check, as `tagPictureRepo.effectiveFor` has it. In the join rather than after it, and through the
+ * index that holds the root and the kind: the item's whole row was read once a tag for each of the
+ * panel's counts, ~1,000 pages of the ~2,800 a list cost cold (2026-12-28).
+ */
+const pictureItem = (): string =>
+    `LEFT JOIN ${MEDIA_VISIBLE} ON m."id" = tp."mediaId" AND m."listable" = 1 AND ${ANY_KIND}
+          AND m."listRootId" IN (SELECT value FROM json_each(:rootIds))`;
+
+/** The picture is of an item this viewer can see, or of one since purged. */
+const PICTURE_SHOWN = `(tp."mediaId" IS NULL OR m."id" IS NOT NULL)`;
+
+/**
  * The picture on tag `t` is one somebody chose, as this viewer sees it: a chosen picture whose item
  * they cannot see gives way to the automatic one (`tagPictureRepo.effectiveFor`), so it does not
  * count as chosen here either. The item says what it was taken from; once purged, the moment does,
  * which only a video has.
  */
 const chosenPicture = (from?: "video" | "image"): string =>
-    `EXISTS (SELECT 1 FROM "TagPicture" tp LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
-              WHERE tp."tagId" = t."id" AND tp."source" = 'user'
-                AND (tp."mediaId" IS NULL OR (pm."listable" = 1
-                     AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds))))
+    `EXISTS (SELECT 1 FROM "TagPicture" tp ${pictureItem()}
+              WHERE tp."tagId" = t."id" AND tp."source" = 'user' AND ${PICTURE_SHOWN}
                 ${
                     from
-                        ? `AND coalesce(pm."kind", iif(tp."atMs" IS NULL, 'image', 'video')) = '${from}'`
+                        ? `AND coalesce(m."kind", iif(tp."atMs" IS NULL, 'image', 'video')) = '${from}'`
                         : ""
                 })`;
 
@@ -1491,10 +1531,8 @@ const chosenPicture = (from?: "video" | "image"): string =>
  * an item they can see, or from one since purged (`tagPictureRepo.effectiveFor`).
  */
 const visiblePicture = (tag: string): string =>
-    `EXISTS (SELECT 1 FROM "TagPicture" tp LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
-              WHERE tp."tagId" = ${tag}."id"
-                AND (tp."mediaId" IS NULL OR (pm."listable" = 1
-                     AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds)))))`;
+    `EXISTS (SELECT 1 FROM "TagPicture" tp ${pictureItem()}
+              WHERE tp."tagId" = ${tag}."id" AND ${PICTURE_SHOWN})`;
 
 /**
  * Keyword `t` is pictured by who it is on (§6 "A keyword's picture from who it is on"): nobody
@@ -1518,10 +1556,8 @@ const SHOWS_PANELS = `(t."kind" = 'tag' AND NOT ${chosenPicture()} AND EXISTS (
  * a keyword pictured by who it is on, whose panels are other tags' pictures.
  */
 const PICTURE_PX = `(SELECT tp."sourcePx" FROM "TagPicture" tp
-                       LEFT JOIN "Media" pm ON pm."id" = tp."mediaId"
-                      WHERE tp."tagId" = t."id"
-                        AND (tp."mediaId" IS NULL OR (pm."listable" = 1
-                             AND pm."listRootId" IN (SELECT value FROM json_each(:rootIds))))
+                       ${pictureItem()}
+                      WHERE tp."tagId" = t."id" AND ${PICTURE_SHOWN}
                         AND NOT ${SHOWS_PANELS}
                       ORDER BY tp."source" = 'auto' LIMIT 1)`;
 
@@ -1622,23 +1658,6 @@ const browseConditions = (options: BrowseOptions): Map<BrowseQuestion, string> =
     return asked;
 };
 
-/**
- * Every kind an item can be -- always true, and stated so the tag counts stay index-only.
- *
- * A count split by kind reads `m."kind"`, and a count narrowed to the viewer reads
- * `m."listRootId"`; without an index holding both, each assignment fetched its item's whole
- * row: ~1,000 pages for a page of the Tags page on a production-sized library (§20).
- * `idx_Media_listable_id_kind_root` holds them, and this term is that index's own WHERE: a
- * partial index is usable only by a query that states it, which is what keeps the library's
- * queries off it (see its migration). Built from `mediaKinds` -- the list the CHECK constraint
- * enforces -- so it matches the index's literal list; tagRepo.test.ts asserts the plans.
- *
- * Only in `VISIBLE_TO_VIEWER`. A join that only tests `listable` stays on the one-column
- * index: the term there buys nothing, and in some shapes it tempts the planner to start from
- * `Media` by kind instead, which reads the library.
- */
-const ANY_KIND = `m."kind" IN (${mediaKinds.map((kind) => `'${kind}'`).join(", ")})`;
-
 /** Who is asking, for the counts and samples that must match what their grid would show. */
 export interface TagViewer {
     userId: string;
@@ -1663,18 +1682,6 @@ export const VISIBLE_TO_VIEWER = `m."listable" = 1 AND ${ANY_KIND}
     AND NOT EXISTS (SELECT 1 FROM "UserMedia" um INDEXED BY "idx_UserMedia_hidden"
                      WHERE um."userId" = :viewer AND um."mediaId" = m."id"
                        AND um."hidden" IS NOT NULL)`;
-
-/**
- * `Media` as every viewer-narrowed tag count joins it: through the one index that answers
- * `VISIBLE_TO_VIEWER` and the kind split without the row.
- *
- * Named rather than left to the planner, which otherwise prefers the unique
- * `idx_Media_listable_id` and reads each row for its root. The "Appears with" statements also
- * reach it by `CROSS JOIN`, which SQLite never reorders: left alone, the planner read every
- * other tag on an item before checking the item could be seen at all. `tagRepo.test.ts`
- * asserts the plans.
- */
-export const MEDIA_VISIBLE = `"Media" m INDEXED BY "idx_Media_listable_id_kind_root"`;
 
 /**
  * The viewer's own clips and the tags each is counted under: "tagId", "clipId", "taggedAt" (§14e
@@ -1808,6 +1815,13 @@ const NOTHING_CARRIES = (tag: string): string =>
      AND NOT EXISTS (SELECT 1 FROM "TagKeyword" atk WHERE atk."keywordId" = ${tag}."id")
      AND NOT EXISTS (SELECT 1 FROM "TagKeyword" atk WHERE atk."tagId" = ${tag}."id")`;
 
+/** How many tags a browse leaves, how many there are unfiltered, and what each answer would leave. */
+export interface BrowseTally {
+    total: number;
+    unfiltered: number;
+    counts: Record<string, number>;
+}
+
 /**
  * The statement every browse read is built from: the facet's counts, joined to its tags, and the
  * filters asked as conditions. The page and the panel's counts share it, so a row and the number
@@ -1899,11 +1913,15 @@ const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: Brow
      *
      * The viewer's ratings are read once, whole, off `idx_UserMedia_rating` and joined in memory.
      * Looked up an item at a time they would cost a page of `UserMedia` per assignment.
+     *
+     * Grouped, though an item has one rating a viewer, so SQLite knows it is looking one up: for a
+     * list of both systems it otherwise scanned every rating for every assignment (2026-12-28).
      */
     const counted = `WITH "ratings" AS MATERIALIZED (
                 SELECT "mediaId", "rating"
                   FROM "UserMedia" INDEXED BY "idx_UserMedia_rating"
                  WHERE "userId" = :viewer AND "rating" IS NOT NULL
+                 GROUP BY "mediaId"
             ), "itemCounts" AS MATERIALIZED (
                 SELECT mt."tagId" AS "id",
                        sum(m."kind" = 'video') AS "v", sum(m."kind" = 'image') AS "i",
@@ -1962,7 +1980,7 @@ const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: Brow
                     AS "${question}:${answer}"`
         )
     );
-    const tally = (): { total: number; unfiltered: number; counts: Record<string, number> } => {
+    const tally = (): BrowseTally => {
         const { total, unfiltered, ...counts } = db
             .prepare(
                 `${counted}
@@ -1984,19 +2002,21 @@ const browseStatement = (domain: DomainKind, owner: TagVocabulary, options: Brow
  * A tag nothing carries has nothing to show, so it is listed only when `unused` asks for those
  * and nothing else. The count is split by kind, because "Dad's videos" and "Dad's photos" are
  * two different things somebody opens this page for.
+ *
+ * The tally comes with the first page only: it is a second walk of the facet, and nothing reads it
+ * from a later one. Whether there is more is one row past the page.
  */
 export const browseTags = (
     domain: DomainKind,
     owner: TagVocabulary,
     options: BrowseOptions
-): {
-    rows: BrowseTagRow[];
-    total: number;
-    unfiltered: number;
-    counts: Record<string, number>;
-} => {
+): { rows: BrowseTagRow[]; hasMore: boolean; tally: BrowseTally | null } => {
     if (options.rootIds.length === 0) {
-        return { rows: [], total: 0, unfiltered: 0, counts: {} };
+        return {
+            rows: [],
+            hasMore: false,
+            tally: options.offset === 0 ? { total: 0, unfiltered: 0, counts: {} } : null,
+        };
     }
 
     const { counted, from, matching, params, pickedColumns, tally } = browseStatement(
@@ -2033,10 +2053,14 @@ export const browseTags = (
               ORDER BY ${BROWSE_ORDER[options.sort](direction)}, t."name" COLLATE NOCASE, t."id"
               LIMIT :limit OFFSET :offset`
         )
-        .all({ ...params, ...options.shuffle, limit: options.limit, offset: options.offset })
+        .all({ ...params, ...options.shuffle, limit: options.limit + 1, offset: options.offset })
         .map((row) => parseAliases(row as WithAliasesJson<BrowseTagRow>));
 
-    return { rows, ...tally() };
+    return {
+        rows: rows.slice(0, options.limit),
+        hasMore: rows.length > options.limit,
+        tally: options.offset === 0 ? tally() : null,
+    };
 };
 
 /**
@@ -2048,9 +2072,9 @@ export const browseTags = (
  * gives the same strip every time it is asked -- which is what lets a strip stay put for a day
  * and be cached rather than reshuffling under somebody who pressed Back.
  *
- * The cost is the page's assignments, not the library. Only listable items, so a thumbnail
- * never leads to something the grid would not show; access and hiding are the caller's, via
- * `mediaRepo.listByIds`, which is why callers ask for a few more than they will draw.
+ * The cost is the page's assignments, not the library. Only items the viewer's grid would
+ * show, so what is asked for is what is drawn. It used to leave access and hiding to the caller,
+ * who asked for twice as many and hydrated them all: 480 rows a page of tags for 240 thumbnails.
  */
 /**
  * A tag's strip is its videos, and its photos only when it has no videos (§14e "Videos unless
@@ -2065,7 +2089,8 @@ export const sampleMediaIdsByTag = (
     tagIds: string[],
     owner: TagVocabulary,
     shuffle: { a: number; b: number; prime: number },
-    perTag: number
+    perTag: number,
+    viewer: TagViewer
 ): Map<string, string[]> => {
     const byTag = new Map<string, string[]>();
 
@@ -2083,7 +2108,7 @@ export const sampleMediaIdsByTag = (
                         ) AS "rank",
                         max(m."kind" = 'video') OVER (PARTITION BY mt."tagId") AS "hasVideo"
                    FROM "MediaTag" mt
-                   JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1
+                   JOIN ${MEDIA_VISIBLE} ON m."id" = mt."mediaId" AND ${VISIBLE_TO_VIEWER}
                   WHERE mt."tagId" IN (SELECT value FROM json_each(:tagIds))
                     AND ${inVocabulary('mt."userId"', owner)}
              )
@@ -2097,6 +2122,7 @@ export const sampleMediaIdsByTag = (
             b: shuffle.b,
             prime: shuffle.prime,
             perTag,
+            ...viewerParams(viewer),
         }) as { tagId: string; mediaId: string }[];
 
     for (const row of rows) {
