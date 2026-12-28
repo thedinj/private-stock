@@ -68,6 +68,7 @@ export const useUserMedia = (mediaId: string) => {
             // ratings"); marked stale like the rest, so a run of ratings costs one refetch.
             void queryClient.invalidateQueries({ queryKey: queryKeys.tags.profileAll() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.tags.peekAll() });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.tags.roomRatings() });
             // The browse pages sort and filter by the viewer's average rating.
             void queryClient.invalidateQueries({ queryKey: queryKeys.tags.browseAll() });
         },

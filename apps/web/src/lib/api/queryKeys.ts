@@ -236,6 +236,8 @@ export const queryKeys = {
          * Under `tags`, so a merge, a delete or a move to another facet reaches it.
          */
         honored: () => ["tags", "honored"],
+        /** The viewer's ratings of the whole room, drawn behind every tag's (§6 "A tag's ratings"). */
+        roomRatings: () => ["tags", "roomRatings"],
         /** Every reachable list, for the edits to one item that move them. */
         keywordsReachableAll: () => ["tags", "keywordsReachable"],
         /** Those any of a kind has on them or on their items, for the Tags lists' filter (§6). */

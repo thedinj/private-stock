@@ -24,6 +24,7 @@ vi.mock("../db", async () => {
 });
 
 const mediaRepo = await import("./mediaRepo.js");
+const tagRepo = await import("./tagRepo.js");
 const userMediaRepo = await import("./userMediaRepo.js");
 const { db: sharedDb } = await import("../db.js");
 
@@ -486,5 +487,94 @@ describe("the plans behind a kept order and a count", () => {
         expect(whole).not.toContain("CORRELATED");
         // One fact or none: the walk stays on an index rather than reading every row.
         expect(whole).not.toMatch(/SCAN m\b/);
+    });
+
+    describe("a tag's page of the grid", () => {
+        const PERSON = "Ann Example";
+
+        /** A tag on items 1000 onwards, `count` of them; every other one an item's own fact. */
+        const tagOn = (count: number): string => {
+            const tagId = tagRepo.ensureTag("cellar", "performer", PERSON, null);
+
+            for (let n = 1000; n < 1000 + count; n++) {
+                tagRepo.assign({ mediaId: addItem(n), tagId, userId: null, createdById: USER });
+            }
+
+            return tagId;
+        };
+        const queryOf = (tagId: string, extra: Record<string, unknown> = {}) =>
+            mediaQuerySchema.parse({ sort: "resolution", tags: [tagId], limit: 200, ...extra });
+        const walk = (query: ReturnType<typeof queryOf>) =>
+            mediaRepo.listMediaIdsPage(query, USER, [ROOT]);
+
+        it("starts from the tag's items when it is on few, whatever the sort", () => {
+            const tagId = tagOn(6);
+
+            for (const sort of ["resolution", "addedAt", "duration", "rating"]) {
+                const plan = planOf(() => walk(queryOf(tagId, { sort })), `SELECT m."id"`);
+
+                expect(plan).toContain("idx_MediaTag_tagId");
+                expect(plan).toMatch(/SEARCH m USING .*\(id=\?\)/);
+                expect(plan).not.toContain("idx_Media_list_");
+            }
+        });
+
+        it("walks the sort's index for a tag on many", () => {
+            const plan = planOf(() => walk(queryOf(tagOn(130))), `SELECT m."id"`);
+
+            expect(plan).toContain("idx_Media_list_resolution");
+        });
+
+        it("answers the same from either side, page by page", () => {
+            const few = tagOn(12);
+            const many = tagRepo.ensureTag("cellar", "performer", "Everybody", null);
+            const all = (sharedDb as Database.Database)
+                .prepare(`SELECT "id" FROM "Media"`)
+                .pluck()
+                .all() as string[];
+
+            for (const mediaId of all) {
+                tagRepo.assign({ mediaId, tagId: many, userId: null, createdById: USER });
+            }
+
+            const carried = new Set(Array.from({ length: 12 }, (_, i) => id(1000 + i)));
+
+            for (const sort of ["resolution", "addedAt", "title"]) {
+                const everything = walk(mediaQuerySchema.parse({ sort, limit: 200 })).ids.filter(
+                    (each) => carried.has(each)
+                );
+
+                expect(everything).toHaveLength(12);
+                // Two tags: the small one drives and both still have to be carried.
+                expect(walk(queryOf(few, { sort })).ids).toEqual(everything);
+                expect(walk(queryOf(few, { sort, tags: [many, few] })).ids).toEqual(everything);
+                expect(
+                    [0, 1, 2].flatMap((page) => walk(queryOf(few, { sort, limit: 5, page })).ids)
+                ).toEqual(everything);
+            }
+        });
+
+        it("does not start from somebody else's private assignments", () => {
+            const other = "88888888-0000-4000-8000-000000000000";
+
+            (sharedDb as Database.Database)
+                .prepare(
+                    `INSERT INTO "User" ("id", "email", "displayName", "password", "updatedAt")
+                          VALUES (?, 'o@example.test', 'Other', 'x', CURRENT_TIMESTAMP)`
+                )
+                .run(other);
+            const theirs = tagRepo.ensureTag("cellar", "tag", "Theirs", other);
+            tagRepo.assign({
+                mediaId: addItem(1100),
+                tagId: theirs,
+                userId: other,
+                createdById: other,
+            });
+
+            expect(walk(queryOf(theirs)).ids).toEqual([]);
+            expect(mediaRepo.listMediaIdsPage(queryOf(theirs), other, [ROOT]).ids).toEqual([
+                id(1100),
+            ]);
+        });
     });
 });

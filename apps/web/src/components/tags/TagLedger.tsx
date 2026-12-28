@@ -42,7 +42,7 @@ export const TagLedger: React.FC<{ profile: TagProfile }> = ({ profile }) => {
     const grid = (extra: Record<string, string>) =>
         `/?${new URLSearchParams({ view: "grid", tags: tag.id, ...extra }).toString()}`;
     const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
-    const { mine, room } = ratings;
+    const { mine } = ratings;
 
     return (
         <Box className={classes.ledger}>
@@ -88,7 +88,6 @@ export const TagLedger: React.FC<{ profile: TagProfile }> = ({ profile }) => {
                         counts={mine.counts}
                         rated={mine.rated}
                         average={mine.average}
-                        room={room}
                         videoCount={videoCount}
                         href={(n) =>
                             grid({

@@ -61,6 +61,7 @@ import {
     type TagNamesResponse,
     type TagPeek,
     type TagSearchAllResponse,
+    type RoomRatings,
     type TagRatings,
     type TagProfile,
     type TagScope,
@@ -1635,16 +1636,22 @@ const histogram = (
     return { counts, rated, average: rated > 0 ? total / rated : null };
 };
 
-/** The viewer's ratings of a tag's videos and of the room's (§6 "A tag's ratings"). */
+/** The viewer's ratings of a tag's videos (§6 "A tag's ratings"). */
 function* ratingsReads(tagId: string, auth: AuthContext): ReadPlan<TagRatings> {
     const mine = yield* read("tagRatingCounts", tagId, viewerOf(auth));
-    const room = yield* read("roomRatingCounts", viewerOf(auth));
 
     return {
         mine: { ...histogram(mine), unwatched: mine.unwatched, lastViewedAt: mine.lastViewedAt },
-        room: histogram(room),
     };
 }
+
+function* roomRatingsReads(auth: AuthContext): ReadPlan<RoomRatings> {
+    return histogram(yield* read("roomRatingCounts", viewerOf(auth)));
+}
+
+/** The room's ratings, for the ghost behind any tag's: a reader's work, being cold when it is. */
+export const getRoomRatingsOffThread = (auth: AuthContext): Promise<RoomRatings> =>
+    runOffThread(roomRatingsReads(auth));
 
 /**
  * The card that opens over a tag's name (§6 "A tag's peek card"): the tag, its counts, the

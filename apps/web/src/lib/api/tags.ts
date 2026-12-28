@@ -25,6 +25,7 @@ import {
     type TagPeek,
     type ShownTagPicture,
     type TagPicture,
+    type RoomRatings,
     type TagPrintsResponse,
     type TagProfile,
     type TagSelectionChange,
@@ -355,6 +356,18 @@ export const useTagPrints = (tagId: string, seed: number) =>
         queryKey: queryKeys.tags.prints(tagId, seed),
         queryFn: () =>
             api<TagPrintsResponse>(`/api/tags/${encodeURIComponent(tagId)}/prints?seed=${seed}`),
+        staleTime: 10 * 60_000,
+    });
+
+/**
+ * The viewer's ratings of the whole room, behind any tag's (§6 "A tag's ratings"). One answer for
+ * every tag, asked for when a histogram is first drawn; a rating marks it stale.
+ */
+export const useRoomRatings = (enabled = true) =>
+    useQuery({
+        queryKey: queryKeys.tags.roomRatings(),
+        queryFn: () => api<RoomRatings>("/api/tags/ratings"),
+        enabled,
         staleTime: 10 * 60_000,
     });
 

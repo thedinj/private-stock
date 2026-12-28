@@ -23,11 +23,14 @@ export const allTagsSql = (
     placeholders: string[],
     countParam: string,
     mediaIdExpr = `m."id"`
-): string =>
-    `${mediaIdExpr} IN (SELECT "mediaId" FROM "MediaTag"
+): string => `${mediaIdExpr} IN (${allTagsIdsSql(placeholders, countParam)})`;
+
+/** The ids of the items carrying all of some tags, one row each: `allTagsSql`'s own list. */
+export const allTagsIdsSql = (placeholders: string[], countParam: string): string =>
+    `SELECT "mediaId" FROM "MediaTag"
                  WHERE "tagId" IN (${placeholders.join(", ")}) AND ${VISIBLE_ASSIGNMENT}
                  GROUP BY "mediaId"
-                HAVING count(DISTINCT "tagId") = :${countParam})`;
+                HAVING count(DISTINCT "tagId") = :${countParam}`;
 
 /**
  * The performers and sources carrying keywords (§6 "Keywords on performers and sources"), as a

@@ -16,7 +16,7 @@ import { useMediaQuery } from "@mantine/hooks";
 
 import type { TagPeek as TagPeekData } from "@private-stock/core";
 
-import { useTagPeek } from "@/lib/api/tags";
+import { useRoomRatings, useTagPeek } from "@/lib/api/tags";
 import { facetLabel } from "@/lib/facetLabels";
 import { since } from "@/lib/since";
 import { useCloseOnBack } from "@/lib/useCloseOnBack";
@@ -308,7 +308,8 @@ const PeekBody: React.FC<{
     const searchable = (hasEngines && !tag.unnamed) || (tag.links?.length ?? 0) > 0;
     const performer = tag.kind === "performer";
     const page = `/tags/${encodeURIComponent(tag.id)}`;
-    const { mine, room } = ratings;
+    const { mine } = ratings;
+    const { data: room } = useRoomRatings(mine.rated > 0);
     const label = [facetLabel(tag.kind), counts(peek)].filter(Boolean).join(" · ");
 
     return (
@@ -369,7 +370,7 @@ const PeekBody: React.FC<{
                             <Text size="xs">
                                 {number(mine.rated)} rated of {number(peek.videoCount)} · avg{" "}
                                 {stars(mine.average)}
-                                {room.average !== null && (
+                                {typeof room?.average === "number" && (
                                     <Text span size="xs" c="dimmed">
                                         {" "}
                                         · your usual {stars(room.average)}
@@ -378,7 +379,7 @@ const PeekBody: React.FC<{
                             </Text>
                             <RatingHistogram
                                 counts={mine.counts}
-                                room={room.counts}
+                                room={room?.counts}
                                 height={28}
                                 quiet
                             />

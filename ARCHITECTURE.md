@@ -4236,6 +4236,9 @@ ratings across the whole room, scaled to the tag's number of ratings.
 - **Read live, not from the Insights snapshot.** The tag's figures are one indexed walk of its
   assignments. The room's figures walk only the viewer's rated rows (`idx_UserMedia_rating`).
   A rating marks both stale (`docs/CACHE_KEYS.md`).
+- **The room's figures are their own request** (`/api/tags/ratings`, 2026-12-28), made when a
+  histogram is first drawn. They are the same for every tag, yet every page and card read them
+  again and waited, over a second when cold; the page draws them only once the line is opened.
 
 ### A tag's peek card
 
@@ -15609,6 +15612,28 @@ reading up to fifty matches' pictures.
 Turned down: honors and favorites as the tie-break, for the same reason as the counts; and keeping
 the vocabulary in the web process's memory, which would have hidden the counting rather than
 stopped it, and would have to hear of every write the worker makes.
+
+### A small tag starts from its own items (2026-12-28)
+
+A tag's page took 3.5 s at the median of the loads logged as slow. Two thirds was its shelves, and
+40% was one of them: "Sharp & smooth", 3.0 s at the median, and empty two times in three. Each shelf
+is a library query, and the planner answered each by walking its sort's index across the whole
+library, testing every item against the tag. The median performer is on five items. Every sort
+walks a different index, and nothing else keeps the resolution one in memory.
+
+So a page of a tag starts from the tag (`tagsSource`), as a mentions filter already did, when any
+one of its tags is on few enough items (`drivesFromTags`, the same limit). Pages read from an empty
+cache, on a copy of the production database (13.9k items):
+
+| "Sharp & smooth", tag on | the sort's index | the tag's items |
+| ------------------------ | ---------------- | --------------- |
+| 11 items                 | 298              | 27              |
+| 60-120 items             | 315              | 90              |
+| 773 items                | 220              | 266             |
+
+The last row is why there is a limit. Every shelf then reads the same few pages, so those after the
+first cost almost nothing. The page's prints are also asked for beside it rather than once it has
+drawn, and the room's ratings on their own (§6 "A tag's ratings").
 
 ### Tagging without stalling (2026-11-28)
 

@@ -30,7 +30,13 @@ import * as searchRepo from "./searchRepo.js";
 import * as tagRepo from "./tagRepo.js";
 import { SAVED_AT_MS, nameOriginRuleSql } from "./itemFacts.js";
 import { keywordsAmong } from "./tagKeywordRepo.js";
-import { allTagsSql, anyTagSql, describedItemsSql, keywordedItemsSql } from "./tagSql.js";
+import {
+    allTagsIdsSql,
+    allTagsSql,
+    anyTagSql,
+    describedItemsSql,
+    keywordedItemsSql,
+} from "./tagSql.js";
 import { NEVER_OPENED, STARTED, WATCHED } from "./userMediaRepo.js";
 
 /**
@@ -494,9 +500,10 @@ interface QueryBuild {
     where: string[];
     params: Record<string, unknown>;
     /**
-     * Where the rows come from: `"Media" m`, or the items a mentions filter matched joined to
-     * `Media` (`MENTIONS_SOURCE`). Only a caller that asked to be driven can get the second, and
-     * for it the mentions condition is this rather than a term of `where`.
+     * Where the rows come from: `"Media" m`, or the items a mentions filter matched or a small
+     * tag is on, joined to `Media` (`MENTIONS_SOURCE`, `tagsSource`). Only a caller that asked to
+     * be driven can get the others, and for it that condition is this rather than a term of
+     * `where`.
      */
     source: string;
     /**
@@ -1130,7 +1137,8 @@ const buildFilters = (
     rootIds: string[],
     overlayUserId?: string,
     /**
-     * Whether a short mentions match may become the query's starting point (`MENTIONS_SOURCE`).
+     * Whether a short mentions match, or a small tag's items, may become the query's starting
+     * point (`MENTIONS_SOURCE`, `tagsSource`).
      * Only for a statement that walks its own matching set -- a count, a page, a list of ids.
      * Never inside a correlated `EXISTS` (the facet counts), where the item is already pinned
      * and a join from the matches would replay them once per assignment.
@@ -1369,12 +1377,13 @@ const buildFilters = (
     const foundTags = (query.tags ?? []).filter((id) => keywords.has(id));
 
     if (ownTags.length > 0) {
-        where.push(
-            allTagsSql(
-                ownTags.map((_, i) => `:tag${i}`),
-                "tagCount"
-            )
-        );
+        const placeholders = ownTags.map((_, i) => `:tag${i}`);
+
+        if (options.drive && source === `"Media" m` && drivesFromTags(ownTags, userId)) {
+            source = tagsSource(placeholders, "tagCount");
+        } else {
+            where.push(allTagsSql(placeholders, "tagCount"));
+        }
 
         ownTags.forEach((tagId, i) => {
             params[`tag${i}`] = tagId;
@@ -1555,8 +1564,43 @@ const MENTIONS_SOURCE = `(${mentionRepo.MENTIONED_IDS_SQL}) hit
 const MATCHES_PER_WALKED_PAGE = 60;
 const MIN_DRIVING_MATCHES = 100;
 
-const drivesFromMatches = (matches: number): boolean =>
-    matches <= Math.max(MIN_DRIVING_MATCHES, newestRowid() / MATCHES_PER_WALKED_PAGE);
+const mostDrivingMatches = (): number =>
+    Math.max(MIN_DRIVING_MATCHES, Math.floor(newestRowid() / MATCHES_PER_WALKED_PAGE));
+
+const drivesFromMatches = (matches: number): boolean => matches <= mostDrivingMatches();
+
+/**
+ * The items carrying every one of some tags, joined to `Media` -- `MENTIONS_SOURCE` for tags, and
+ * for its reason (§20 "A small tag starts from its own items").
+ *
+ * As a filter, a tag on a dozen items was still a walk of the whole sort's index, and each sort
+ * walks another: a tag's page asked for five, and the resolution one, which nothing else keeps in
+ * memory, took 3 s at the median on the NAS. From the tag, every sort reads the same few items.
+ */
+const tagsSource = (placeholders: string[], countParam: string): string =>
+    `(${allTagsIdsSql(placeholders, countParam)}) hit
+    CROSS JOIN "Media" m ON m."id" = hit."mediaId"`;
+
+/**
+ * Whether a tag filter starts from its items: when any one of the tags is on few enough, since
+ * the items carrying them all are no more than those. Each count stops one past the limit, so a
+ * tag on half the library costs no more to ask about than a small one.
+ */
+const drivesFromTags = (tagIds: string[], userId: string): boolean => {
+    const most = mostDrivingMatches();
+    const carried = db
+        .prepare(
+            `SELECT count(*) FROM (
+                 SELECT 1 FROM "MediaTag"
+                  WHERE "tagId" = :tagId AND ("userId" IS NULL OR "userId" = :userId)
+                  LIMIT :cap)`
+        )
+        .pluck();
+
+    return tagIds.some(
+        (tagId) => (carried.get({ tagId, userId, cap: most + 1 }) as number) <= most
+    );
+};
 
 /**
  * A half-open range over one column (§14e).

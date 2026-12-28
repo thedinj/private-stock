@@ -2,6 +2,8 @@
 
 import { Popover, Stack, Text, UnstyledButton } from "@mantine/core";
 
+import { useRoomRatings } from "@/lib/api/tags";
+
 import { RatingHistogram } from "./RatingHistogram";
 import classes from "./TagRatingLine.module.scss";
 
@@ -14,18 +16,35 @@ interface TagRatingLineProps {
     counts: number[];
     rated: number;
     average: number | null;
-    /** The room's, for the ghost and "your usual". */
-    room: { counts: number[]; average: number | null };
     videoCount: number;
     /** Where a column leads, by its stars. */
     href: (stars: number) => string;
 }
 
+/** Mounted only once opened, which is when the room's ratings are wanted. */
+const Histogram: React.FC<Omit<TagRatingLineProps, "average">> = ({
+    counts,
+    rated,
+    videoCount,
+    href,
+}) => {
+    const { data: room } = useRoomRatings();
+
+    return (
+        <Stack gap="xs">
+            <RatingHistogram counts={counts} room={room?.counts} href={href} />
+            <Text size="xs" c="dimmed">
+                {rated.toLocaleString()} of {videoCount.toLocaleString()} rated
+                {typeof room?.average === "number" && ` · your usual ${room.average.toFixed(1)}★`}
+            </Text>
+        </Stack>
+    );
+};
+
 export const TagRatingLine: React.FC<TagRatingLineProps> = ({
     counts,
     rated,
     average,
-    room,
     videoCount,
     href,
 }) => {
@@ -45,13 +64,7 @@ export const TagRatingLine: React.FC<TagRatingLineProps> = ({
                 </UnstyledButton>
             </Popover.Target>
             <Popover.Dropdown>
-                <Stack gap="xs">
-                    <RatingHistogram counts={counts} room={room.counts} href={href} />
-                    <Text size="xs" c="dimmed">
-                        {rated.toLocaleString()} of {videoCount.toLocaleString()} rated
-                        {room.average !== null && ` · your usual ${room.average.toFixed(1)}★`}
-                    </Text>
-                </Stack>
+                <Histogram counts={counts} rated={rated} videoCount={videoCount} href={href} />
             </Popover.Dropdown>
         </Popover>
     );

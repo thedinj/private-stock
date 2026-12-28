@@ -331,8 +331,7 @@ const ratingCountsSchema = z.object({
 });
 
 /**
- * The viewer's ratings of a tag's videos, beside their ratings of the whole room (§6 "A tag's
- * ratings"). Descriptive, like Insights (§14i): what the person already said, never a guess.
+ * The viewer's ratings of a tag's videos (§6 "A tag's ratings"). Descriptive, like Insights (§14i): what the person already said, never a guess.
  * Videos only, the grid's population, so a column opens the set it counts.
  */
 export const tagRatingsSchema = z.object({
@@ -342,10 +341,15 @@ export const tagRatingsSchema = z.object({
         /** The latest view of any of them, or null for never. */
         lastViewedAt: z.string().nullable(),
     }),
-    /** Every video in the room they can see: the ghost the tag's columns are drawn against. */
-    room: ratingCountsSchema,
 });
 export type TagRatings = z.infer<typeof tagRatingsSchema>;
+
+/**
+ * The viewer's ratings of every video in the room they can see: the ghost a tag's columns are
+ * drawn against, and "your usual". The same for every tag, so asked for once and on its own.
+ */
+export const roomRatingsSchema = ratingCountsSchema;
+export type RoomRatings = z.infer<typeof roomRatingsSchema>;
 
 /** Thumbnails on a tag's peek card. */
 export const TAG_PEEK_STRIP = 4;

@@ -15,7 +15,7 @@ import { SamePersonLine } from "@/components/samePerson/SamePersonLine";
 import { GlobeGlyph, ListGlyph, PencilGlyph, PlusGlyph } from "@/components/media/Glyph";
 import { roomRuns } from "@/lib/activeDomain";
 import { useAuth } from "@/lib/api/AuthProvider";
-import { useTagProfile } from "@/lib/api/tags";
+import { useTagPrints, useTagProfile } from "@/lib/api/tags";
 import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
 import { parseView, untaggedMentionsHref } from "@/lib/libraryQuery";
 import { usePlayFromTop } from "@/lib/playFromTop";
@@ -72,6 +72,10 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
     const { hasScope } = useAuth();
     const { seed } = useTagSeed();
     const { data, error, isLoading, refetch } = useTagProfile(tagId, seed);
+    // Asked for beside the page rather than after it: `TagPrints`, which draws them, is not on
+    // screen until the page has answered.
+    const { seed: printsSeed } = useTagSeed("prints");
+    useTagPrints(tagId, printsSeed);
     const [editing, setEditing] = useState(false);
     const [choosingPicture, setChoosingPicture] = useState(false);
     const [searching, setSearching] = useState(false);
