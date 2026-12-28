@@ -27,7 +27,7 @@ import classes from "./TagShelves.module.scss";
 /**
  * A tag's shelves (§6 "A tag's shelves"): Recently added, the day's three, then its photos.
  *
- * The server chose them and kept any item to one shelf; this draws them. Each heading opens the
+ * The server chose them and what is on each; this draws them. Each heading opens the
  * grid of the same question (`tagShelfQuery`). Shelves differ in shape as well as question:
  * "Worth another look" is led by one large picture, and the short questions sit two abreast
  * when the day draws two of them.

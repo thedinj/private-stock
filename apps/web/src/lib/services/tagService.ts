@@ -33,9 +33,11 @@ import {
     TAG_SHELF_MIX,
     TAG_STRIP_LENGTH,
     tagKinds,
+    tagShelfClaims,
     tagShelfDraw,
     tagShelfLength,
     tagShelfQuery,
+    WHOLE_TRUTH_SHELVES,
     tagProfileKind,
     TAG_PEEK_STRIP,
     type ApplyTagsInput,
@@ -1468,8 +1470,9 @@ const visibleTag = (tagId: string, auth: AuthContext): tagRepo.TagRow => {
  *
  * **Recently added, then the day's three, then the photos.** The three are drawn from a pool by
  * the seed (`tagShelfDraw`), and a drawn shelf with nothing on it gives way to the next, so the
- * page asks four or five questions rather than eleven. **No item is on two shelves**: each
- * shelf skips what an earlier one took, asking for a few more to make up for them.
+ * page asks four or five questions rather than eleven. **A sample repeats nothing**: each shelf
+ * skips what an earlier one took, asking for a few more to make up for them. Top rated and Your
+ * hearts promise the whole answer, so they show it whatever else does (`WHOLE_TRUTH_SHELVES`).
  *
  * **"Found with" is not here** (`getTagCompanions`), nor the "With …" shelf's items, which come
  * from it: the profile only names that shelf's place.
@@ -1505,7 +1508,7 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
     const describes = row.kind === "tag" ? yield* describesReads(tagId, auth) : [];
     const taken = new Set<string>();
 
-    /** A shelf of what no earlier shelf took, or null for one with nothing left on it. */
+    /** A shelf's items, or null for one with nothing on it that an earlier shelf has not shown. */
     function* shelf(id: TagShelfId): ReadPlan<TagShelf | null> {
         const query = tagShelfQuery(id, kind);
 
@@ -1513,34 +1516,56 @@ function* tagProfileReads(tagId: string, seed: number, auth: AuthContext): ReadP
 
         const length = tagShelfLength(id);
         // Sorted, never shuffled, so no kept order and no `join` after this plan's first read.
-        const { items } = yield* listMediaReads(
-            {
-                page: 0,
-                direction: "desc",
-                ...query,
-                kind,
-                tags: [tagId],
-                limit: length + Math.min(taken.size, length),
-            } as MediaQuery,
-            auth
-        );
-        const fresh = items.filter((item) => !taken.has(item.id)).slice(0, length);
+        const ask = (limit: number) =>
+            listMediaReads(
+                {
+                    page: 0,
+                    direction: "desc",
+                    ...query,
+                    kind,
+                    tags: [tagId],
+                    limit,
+                } as MediaQuery,
+                auth
+            );
+        const isFresh = (item: MediaListItem) => !taken.has(item.id);
+        let shown: MediaListItem[];
 
-        for (const item of fresh) taken.add(item.id);
+        if (WHOLE_TRUTH_SHELVES.has(id)) {
+            shown = (yield* ask(length)).items;
+            if (!shown.some(isFresh)) return null;
+        } else {
+            const all = length + taken.size;
+            const first = Math.min(all, length * 2);
+            let { items } = yield* ask(first);
 
-        return fresh.length > 0 ? { id, items: fresh } : null;
+            // Rarely, more was taken than the first ask allowed for: ask past all of it.
+            if (first < all && items.length === first && items.filter(isFresh).length < length) {
+                items = (yield* ask(all)).items;
+            }
+
+            shown = items.filter(isFresh).slice(0, length);
+        }
+
+        for (const item of shown) taken.add(item.id);
+
+        return shown.length > 0 ? { id, items: shown } : null;
     }
 
     const recent = yield* shelf("recent");
     const drawn: TagShelf[] = [];
 
-    for (const id of tagShelfDraw(tagId, seed, kind)) {
-        if (drawn.length === TAG_SHELF_MIX) break;
+    const pool = tagShelfDraw(tagId, seed, kind);
 
-        // Filled by the page from "Found with", which it asks for on its own.
-        const next = id === "with" ? { id, items: [] } : yield* shelf(id);
+    // As many as are still wanted at a time, so they can claim their items in their own order;
+    // round again for any that came back with nothing.
+    while (drawn.length < TAG_SHELF_MIX && pool.length > 0) {
+        for (const id of tagShelfClaims(pool.splice(0, TAG_SHELF_MIX - drawn.length))) {
+            // Filled by the page from "Found with", which it asks for on its own.
+            const next = id === "with" ? { id, items: [] } : yield* shelf(id);
 
-        if (next) drawn.push(next);
+            if (next) drawn.push(next);
+        }
     }
 
     // The photographs of a tag with videos, which the shelves above keep to (§14e): shuffled

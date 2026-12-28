@@ -399,7 +399,7 @@ export type TagShelfId = z.infer<typeof tagShelfIdSchema>;
 
 export const tagShelfSchema = z.object({
     id: tagShelfIdSchema,
-    /** Never an item a shelf above it already shows. Empty only for "with". */
+    /** No item another shelf shows, but for `WHOLE_TRUTH_SHELVES`. Empty only for "with". */
     items: z.array(mediaListItemSchema),
 });
 export type TagShelf = z.infer<typeof tagShelfSchema>;

@@ -22,6 +22,13 @@ export const TAG_SHELF_MIX = 3;
 export const HALF_SHELVES: ReadonlySet<TagShelfId> = new Set(["quick", "hearts", "toRate"]);
 
 /**
+ * Shelves whose title promises the whole answer: the best rated, the hearts. They repeat what
+ * another shelf shows, because leaving it out would make them wrong -- "Top rated" opening on a
+ * 3★ while the 5★s sit in Recently added. Every other shelf is a sample, true with items missing.
+ */
+export const WHOLE_TRUTH_SHELVES: ReadonlySet<TagShelfId> = new Set(["topRated", "hearts"]);
+
+/**
  * How many items a shelf takes: about what its two rows show on a wide screen, so an item no row
  * would draw is not kept from the shelves below it. Portraits are narrow, so their shelf holds
  * twice as many. Any fewer and a row would stop short of the page's edge.
@@ -111,3 +118,16 @@ export const arrangeTagShelves = (drawn: readonly TagShelfId[]): TagShelfId[] =>
     ...drawn.filter((id) => !HALF_SHELVES.has(id)),
     ...drawn.filter((id) => HALF_SHELVES.has(id)),
 ];
+
+/**
+ * The order shelves claim their items in: the ones that repeat first, so the samples work around
+ * them, then page order, so a shelf never loses an item to one drawn below it.
+ */
+export const tagShelfClaims = (drawn: readonly TagShelfId[]): TagShelfId[] => {
+    const arranged = arrangeTagShelves(drawn);
+
+    return [
+        ...arranged.filter((id) => WHOLE_TRUTH_SHELVES.has(id)),
+        ...arranged.filter((id) => !WHOLE_TRUTH_SHELVES.has(id)),
+    ];
+};

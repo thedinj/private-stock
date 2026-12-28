@@ -7,8 +7,12 @@ import {
     NotFoundError,
     SELECTION_TAG_LIMIT,
     TAG_SHELF_MIX,
+    tagShelfDraw,
+    tagShelfLength,
     ValidationError,
+    WHOLE_TRUTH_SHELVES,
     type MediaQuery,
+    type TagShelfId,
 } from "@private-stock/core";
 
 import type { AuthContext } from "../auth/withAuth";
@@ -1418,19 +1422,61 @@ describe("browsing and a tag's page", () => {
         }
     });
 
-    it("shows Recently added and three more, none of them with an item another shelf has", () => {
+    it("shows Recently added and three more, no sample with an item another shelf has", () => {
         put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
         let next = 0;
         // Every question answers with one item every shelf shares, and one of its own.
         shelfAnswers = () => ["shared", `own${next++}`];
 
         const { shelves } = getTagProfile(tags[0].id, 1, BEN);
-        const ids = shelves.flatMap((shelf) => shelf.items.map((item) => item.id));
+        const ids = shelves
+            .filter((shelf) => !WHOLE_TRUTH_SHELVES.has(shelf.id))
+            .flatMap((shelf) => shelf.items.map((item) => item.id));
 
         expect(shelves[0].id).toBe("recent");
         expect(shelves[0].items.map((item) => item.id)).toEqual(["shared", "own0"]);
         expect(shelves).toHaveLength(1 + TAG_SHELF_MIX);
         expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    /** The first seed whose day's three include this shelf, for this tag. */
+    const seedDrawing = (tagId: string, id: TagShelfId): number => {
+        for (let seed = 1; seed < 500; seed++) {
+            if (tagShelfDraw(tagId, seed, "video").slice(0, TAG_SHELF_MIX).includes(id)) {
+                return seed;
+            }
+        }
+        throw new Error(`no seed draws ${id}`);
+    };
+
+    it.each([
+        ["topRated", (query: Partial<MediaQuery>) => query.minRating === 1],
+        ["hearts", (query: Partial<MediaQuery>) => query.favorite === "yes"],
+    ] as const)("shows all of %s, whatever Recently added has taken", (id, asks) => {
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
+        shelfAnswers = (query) => (asks(query) ? ["best", "second"] : ["best", "newest"]);
+
+        const seed = seedDrawing(tags[0].id, id);
+        const { shelves } = getTagProfile(tags[0].id, seed, BEN);
+
+        expect(shelves[0].items.map((item) => item.id)).toEqual(["best", "newest"]);
+        expect(shelves.find((shelf) => shelf.id === id)?.items.map((item) => item.id)).toEqual([
+            "best",
+            "second",
+        ]);
+    });
+
+    it("asks again when the shelves above took more than a sample first allowed for", () => {
+        put("m1", { kind: "tag", names: ["Beach"], scope: "public" }, ANNA);
+        // Every question has the same long answer, so each shelf has to reach past the others.
+        shelfAnswers = (query) => Array.from({ length: query.limit ?? 0 }, (_, i) => `m${i}`);
+
+        for (let seed = 1; seed <= 20; seed++) {
+            for (const shelf of getTagProfile(tags[0].id, seed, BEN).shelves) {
+                if (shelf.id === "with") continue;
+                expect(shelf.items).toHaveLength(tagShelfLength(shelf.id));
+            }
+        }
     });
 
     it("passes over a drawn shelf with nothing left on it", () => {

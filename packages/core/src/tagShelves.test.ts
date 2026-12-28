@@ -4,6 +4,7 @@ import {
     arrangeTagShelves,
     HALF_SHELVES,
     TAG_SHELF_MIX,
+    tagShelfClaims,
     tagShelfDraw,
     tagShelfQuery,
 } from "./tagShelves.js";
@@ -35,6 +36,21 @@ describe("tagShelfDraw", () => {
         expect(drawn).not.toContain("sharpOrSmooth");
         expect(drawn).not.toContain("toRate");
         expect(tagShelfQuery("quick", "image")).toBeNull();
+    });
+});
+
+describe("tagShelfClaims", () => {
+    it("lets the shelves that repeat claim first, then the rest as the page shows them", () => {
+        expect(tagShelfClaims(["quick", "hearts", "upright"])).toEqual([
+            "hearts",
+            "upright",
+            "quick",
+        ]);
+        expect(tagShelfClaims(["hearts", "unwatched", "topRated"])).toEqual([
+            "topRated",
+            "hearts",
+            "unwatched",
+        ]);
     });
 });
 

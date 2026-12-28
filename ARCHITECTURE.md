@@ -4034,8 +4034,15 @@ shelf asks; the server asks them and the page builds each heading's link from th
   nothing on it gives way to the next. Showing every shelf every visit was rejected for cost: four
   or five library queries a visit, about what the old three and photos cost, on a NAS whose disk
   is the bottleneck.
-- **No item on two shelves.** Each shelf skips what an earlier one took, asking for that many more
-  to make up. A shelf takes about what its two rows show on a wide screen (`tagShelfLength`, 12;
+- **A sample repeats nothing; a promise is kept whole** (2026-12-28, replacing "no item on two
+  shelves"). Top rated and Your hearts (`WHOLE_TRUTH_SHELVES`) show their real answer, repeats
+  included: skipping what Recently added had taken left Top rated opening on a 3★ with the 5★s
+  above it, and Your hearts showing one of four. Either gives way to the next in the draw when
+  everything on it is already shown. The rest are samples, true with items missing, so each skips
+  what an earlier one took, asking for more to make up. The two that repeat claim first, then the
+  others in page order (`tagShelfClaims`), so a shelf does not lose an item to one below it.
+  Rejected: filling Top rated before Recently added, which moves the gap there; and "More top
+  rated", which is honest but still lacks the best. A shelf takes about what its two rows show on a wide screen (`tagShelfLength`, 12;
   24 for portraits), so an item no row draws is not kept from the shelves below. A small tag
   therefore shows few shelves: Recently added takes most of it.
 - **Shapes**: Worth another look leads with one large tile; Quick ones, Your hearts and Still to
