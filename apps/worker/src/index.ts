@@ -73,6 +73,7 @@ import { runMetadata } from "./jobs/metadata.js";
 import { runTiming } from "./jobs/timing.js";
 import { resolveSource } from "./media/sourcePath.js";
 import { COLLECT_INTERVAL_MS, collectGarbage } from "./memory.js";
+import { BACKUP_CHECK_MS, backUpWhenDue } from "./nightlyBackup.js";
 import {
     abandon,
     settledMediaIds,
@@ -1078,6 +1079,11 @@ const main = async (): Promise<void> => {
         ),
 
         scheduleDeferred(firstRunAfter("housekeeping"), null, scheduleOcrMatch),
+
+        // The night's copy of the database (§13): asked often, made once.
+        scheduleDeferred(firstRunAfter("housekeeping"), BACKUP_CHECK_MS, () =>
+            backUpWhenDue(somebodyHere)
+        ),
 
         // Sources' and keywords' pictures from their looks: at startup, then daily. Performers'
         // too, daily: a stand-in for one tagged by a path that does not ask for a pass itself.

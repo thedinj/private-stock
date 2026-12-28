@@ -62,6 +62,12 @@ check "migrate an empty data directory" node packages/db/dist/cli/migrate.js
 # Every later boot. Re-running must be a no-op, not a replay.
 check "migrate again, finding nothing to do" node packages/db/dist/cli/migrate.js
 
+# The entrypoint only warns when this fails, so a copy that never happens looks like one that did.
+mkdir -p "$WORK/data/backups"
+check "back up before migrating" node packages/db/dist/cli/backup.js pre-migration
+check "back up for the night" node packages/db/dist/cli/backup.js nightly
+check "find both copies" sh -c "ls '$WORK'/data/backups/pre-migration-*.db '$WORK'/data/backups/nightly-*.db"
+
 # Set the database up for the next check.
 #
 # `cd` in a subshell, not `process.chdir` inside the script. Under pnpm there is no

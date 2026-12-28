@@ -1,0 +1,11 @@
+{
+    "// nas": "Who to connect to the NAS as, with a key that needs no password",
+    "nas": "admin@nas.lan",
+    "key": "~/.ssh/nas_ps",
+    "// dataDir": "The app's data directory as the NAS sees it, not as the container does",
+    "dataDir": "/share/CACHEDEV1_DATA/private-stock-data",
+    "// to": "Where the copies go on this PC",
+    "to": "P:\\private-stock-backup",
+    "// files": "What the database cannot bring back (DATA_DIR_KIND, packages/core)",
+    "files": ["captures", "addedfaces", "trash", "uploads", "secret.key"]
+}

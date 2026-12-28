@@ -98,23 +98,10 @@ as_app() {
 # Snapshot before migrating. Migrations run in a transaction and roll back on failure, but a
 # migration that succeeds and is wrong is the case this protects against.
 if [ -f "$DB_PATH" ]; then
-    SNAPSHOT="$DATA_DIR/backups/pre-migration-$(date -u +%Y%m%dT%H%M%SZ).db"
-    echo "Snapshotting database to $SNAPSHOT"
+    echo "Backing up the database before migrating"
     # A subshell, because as_app execs: without one this would replace the entrypoint and
-    # the container would exit as soon as the snapshot finished.
-    #
-    # `cd` into packages/db first, and it matters. `node -e` resolves `require` against the
-    # current directory, and under pnpm there is no /app/node_modules/better-sqlite3 -- the
-    # package is in the .pnpm store, reachable only through the symlink in the node_modules
-    # of a package that declares it. Run from /app this threw ERR_MODULE_NOT_FOUND, the
-    # `|| echo` below swallowed it as "warning: snapshot failed, continuing", and the
-    # pre-migration backup silently never happened on any boot.
-    ( cd packages/db && as_app node -e "
-        const Database = require('better-sqlite3');
-        const db = new Database(process.argv[1], { readonly: true });
-        db.exec(\`VACUUM INTO '\${process.argv[2].replace(/'/g, \"''\")}'\`);
-        db.close();
-    " "$DB_PATH" "$SNAPSHOT" ) || echo "warning: snapshot failed, continuing"
+    # the container would exit as soon as the copy finished. It also clears out old copies.
+    ( as_app node packages/db/dist/cli/backup.js pre-migration ) || echo "warning: snapshot failed, continuing"
 fi
 
 # Migrate as the app user too, so the files it creates -- the database itself on a first

@@ -20,6 +20,13 @@ $log = Join-Path $logs ("{0:yyyy-MM-dd}.log" -f (Get-Date))
 # Keep a month of logs.
 Get-ChildItem $logs -Filter *.log | Where-Object LastWriteTime -lt (Get-Date).AddDays(-30) | Remove-Item
 
+# The backup first: it takes a minute, and the reading may end by putting the PC to sleep. A failure is
+# written down and does not stop the reading.
+if ($Minutes -eq 0) {
+    try { & (Join-Path $here "backup.ps1") *>&1 | Tee-Object -FilePath $log -Append }
+    catch { "$_" | Tee-Object -FilePath $log -Append }
+}
+
 Push-Location $repo
 try {
     # The helper imports @private-stock/core's built output; build it if a pull changed it.

@@ -6,3 +6,5 @@ ocr/.venv/
 proxy-ca.crt
 # Each night's log.
 logs/
+# The backup's own settings, made from backup.config.example.json.
+backup.config.json

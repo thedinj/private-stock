@@ -9927,7 +9927,18 @@ so the dialog ticks off each one saved, and "Empty the cart" is its own button.
 
 ## 13. Backup and durability
 
-- WAL mode; nightly `VACUUM INTO /data/backups/YYYY-MM-DD.db`, keeping N.
+- WAL mode, and three copies of the database (`packages/db/src/backup.ts`), built 2026-12-28. Until
+  then only the second existed: nothing pruned it, and 337 copies had come to 59 GB.
+    - **Nightly**, `/data/backups/nightly-<UTC time>.db`: the worker makes one with `VACUUM INTO`
+      after one in the morning, once nobody is here, or as soon as it can after a missed night, and
+      reads it back with `quick_check`. In a process of its own, since the copy is synchronous.
+    - **Before every boot's migrations**, `pre-migration-<UTC time>.db`, by the same command.
+    - **On another machine**: the desktop's nightly task (`apps/helper/backup.ps1`) pulls the newest
+      nightly copy, checks its SHA-256, and copies the `irreplaceable` files with it. The NAS joins
+      its four disks into one volume with nothing spare, so a copy there does not survive a disk.
+    - **What is kept**: the newest 14 nightly and 10 pre-migration copies (30 on the desktop), and the
+      newest of every month. Pruned only after a copy succeeds, and only names the app gave.
+    - **Not covered**: the media itself, which is far larger than anywhere there is to put it.
 - **Sidecar export** — tags, ratings, clips, playlists, and collections written periodically
   as JSON into `/data/sidecars`. If the database is ever lost, rescan + import restores
   everything human-authored.

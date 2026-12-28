@@ -881,6 +881,22 @@ current schema. There is no "did you remember to migrate" state for anyone to ge
 it land with `docker logs -f private-stock`; the healthcheck calls `/api/health` and
 `docker ps` reports the result.
 
+### Backups, and putting one back
+
+`/data/backups` holds a copy of the database from each night and one from before each boot's
+migrations; old ones clear themselves out (ARCHITECTURE.md §13). A desktop can keep a second set: copy
+`apps/helper/backup.config.example.json` to `backup.config.json`, fill it in, and `run.ps1`'s nightly
+task does the rest. Its log is in `apps/helper/logs`.
+
+To restore one, with the container stopped:
+
+1. Move `private-stock.db`, `private-stock.db-wal` and `private-stock.db-shm` out of the data
+   directory. **All three**: an old `-wal` beside a restored database damages it.
+2. Copy the backup in as `private-stock.db`, owned as the old file was.
+3. After losing the disk, copy the desktop's `files` back too: `secret.key` keeps everybody signed in,
+   and `captures` and the rest have no other source.
+4. Start the container. It migrates the copy, and rebuilds covers and the like in the background.
+
 ### A schema change is an ordinary update
 
 `HAS_RELEASED` is `true` (`packages/db/src/released.ts`), so every schema change ships as its
