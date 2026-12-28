@@ -10798,10 +10798,12 @@ now keeps to the edges, with a dark patch in the greeting's corner so the line r
 **One line of greeting on the wall** (owner, 2026-12-20): a remark in the corner, low on the foot
 scrim, a beat after the pictures, and quiet enough not to compete with them. It knows what is going
 on and plays dumb: never a film, a person or a tag, so a glance over a shoulder learns nothing. A
-voice a room -- the Parlour warm and daft, the Game Room ribbing the player, the Cellar coy, bolder
-but always deniable. All it knows is the clock and the day: no name, no memory of the last visit
-(both offered, both turned down). Lines for the moment are likelier than lines for any time.
-Drawn once a mount, in the browser; the lines are `greetings.ts`, edited by hand.
+voice a room -- the Parlour warm and daft, the Game Room ribbing the player, the Cellar a
+disapproving butler (owner, 2026-12-28: every line dry or faintly disappointed) and always
+deniable. All it knows is the clock, the calendar and the sort of screen (a phone, a big monitor;
+2026-12-28): no name, no memory of the last visit (both offered, both turned down). Lines for the
+moment are likelier than lines for any time, and an occasion or an exact minute much likelier, since
+it is soon gone. Drawn once a mount, in the browser; the lines are `greetings.ts`, edited by hand.
 
 **The detail page pours first.** It is the film, its name, a rating and one way in; the facts,
 the provenance and the delete live in a drawer. (The tags and the note lived there too, and

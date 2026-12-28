@@ -9,7 +9,7 @@ import type { DomainKind, HeroTile } from "@private-stock/core";
 import { pictureAspect } from "@/lib/arrangement";
 import { rememberReturn } from "@/lib/returnTo";
 
-import { pickGreeting } from "./greetings";
+import { currentDevice, pickGreeting } from "./greetings";
 import classes from "./LibraryRoom.module.scss";
 
 /**
@@ -85,7 +85,7 @@ export const HeroWall: React.FC<{ tiles: HeroTile[]; domain: DomainKind }> = ({
     domain,
 }) => {
     // Once a mount, which the room keys by its domain: it does not change while being read.
-    const [greeting] = useState(() => pickGreeting(domain, new Date()));
+    const [greeting] = useState(() => pickGreeting(domain, new Date(), currentDevice()));
     const [onScreen, setOnScreen] = useState(true);
     const box = useRef<HTMLDivElement>(null);
     const columns = useMemo(() => buildColumns(tiles), [tiles]);
