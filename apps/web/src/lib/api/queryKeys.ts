@@ -225,15 +225,7 @@ export const queryKeys = {
          * Under `byKind`'s key, so everything that refreshes a facet's suggestions -- a removal
          * that may retire a tag, a vocabulary change -- reaches what was typed into its box too.
          */
-        search: (kind: string, typed: string, on?: DescribedKind) => [
-            "tags",
-            "facet",
-            kind,
-            "search",
-            typed,
-            // Which kind of tag is being described: its own keywords come first (§6).
-            on ?? null,
-        ],
+        search: (kind: string, typed: string) => ["tags", "facet", kind, "search", typed],
         /**
          * Keywords on performers and sources (§6): those on any of a kind, for the filters. Under
          * `tags`, so every vocabulary change reaches them.

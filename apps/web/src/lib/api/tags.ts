@@ -14,7 +14,6 @@ import {
 
 import {
     normalizeName,
-    type DescribedKind,
     type HonoredTagsResponse,
     type SetTagPictureInput,
     type TagBrowseQuery,
@@ -128,18 +127,21 @@ export const useTagSuggestions = (kind: string, enabled: boolean) =>
  */
 export const TAG_SEARCH_DEBOUNCE_MS = 300;
 
-const searchTags = (kind: string, typed: string, signal: AbortSignal, on?: DescribedKind) =>
+/** Names a tag box is sent, each with its picture read: past this, another letter is quicker. */
+export const TAG_SEARCH_LIMIT = 20;
+
+const searchTags = (kind: string, typed: string, signal: AbortSignal) =>
     api<TagSearchResponse>(
-        `/api/tags?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(typed)}&limit=50${on ? `&on=${on}` : ""}`,
+        `/api/tags?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(typed)}&limit=${TAG_SEARCH_LIMIT}`,
         { signal }
     );
 
-export const useTagSearch = (kind: string, typed: string, enabled: boolean, on?: DescribedKind) =>
+export const useTagSearch = (kind: string, typed: string, enabled: boolean) =>
     useQuery({
-        queryKey: queryKeys.tags.search(kind, typed, on),
+        queryKey: queryKeys.tags.search(kind, typed),
         // Cancelled when the next keystroke replaces it, so the server can give up its turn for a
         // reader rather than search for a prefix nobody is looking at (`runOffThread`).
-        queryFn: ({ signal }) => searchTags(kind, typed, signal, on),
+        queryFn: ({ signal }) => searchTags(kind, typed, signal),
         enabled: enabled && typed !== "",
         placeholderData: keepPreviousData,
         // A name coined in another tab or by somebody else has nothing to invalidate here.

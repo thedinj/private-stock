@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { orderTagMatches, typedAlias } from "./tagNameOrder.js";
 
-/** The vocabulary as the server sends it: most used first. */
-const byCount = ["beachfront", "Offshore", "selfie", "fall-guys", "Fiona", "crown"];
+/** The vocabulary as the server sends it: alphabetical. */
+const vocabulary = ["beachfront", "crown", "fall-guys", "Fiona", "Offshore", "selfie"];
 const none = new Map<string, string[]>();
 
 describe("ordering a tag box's matches", () => {
     it("puts names starting with what was typed before those merely containing it", () => {
-        expect(orderTagMatches(byCount, none, "f")).toEqual([
+        expect(orderTagMatches(vocabulary, none, "f")).toEqual([
             "fall-guys",
             "Fiona",
             "beachfront",
@@ -17,13 +17,13 @@ describe("ordering a tag box's matches", () => {
         ]);
     });
 
-    it("keeps the most used first among names that match the same way", () => {
-        const names = ["fiona", "fall-guys", "frost"];
+    it("keeps the order it was given among names that match the same way", () => {
+        const names = ["fall-guys", "fiona", "frost"];
 
-        expect(orderTagMatches(names, none, "f")).toEqual(["fiona", "fall-guys", "frost"]);
+        expect(orderTagMatches(names, none, "f")).toEqual(names);
     });
 
-    it("puts the whole name first, however rarely it is used", () => {
+    it("puts the whole name first, ahead of longer ones", () => {
         expect(orderTagMatches(["beachfront", "beach"], none, "beach")).toEqual([
             "beach",
             "beachfront",
@@ -63,8 +63,8 @@ describe("ordering a tag box's matches", () => {
     });
 
     it("ignores case and surrounding space, and matches nothing on nothing", () => {
-        expect(orderTagMatches(byCount, none, "  FI ")).toEqual(["Fiona", "selfie"]);
-        expect(orderTagMatches(byCount, none, "   ")).toEqual([]);
+        expect(orderTagMatches(vocabulary, none, "  FI ")).toEqual(["Fiona", "selfie"]);
+        expect(orderTagMatches(vocabulary, none, "   ")).toEqual([]);
     });
 });
 

@@ -7,7 +7,8 @@ import { squashName } from "./searchVariants.js";
  * Which names match is the server's search (`tagNamePatterns`, with its typo fallback); this only
  * orders them, and it used to run in the browser over the 500 most-used names, by a rule of its
  * own. Both now fold the way `normalizeName` does (§5b "One rule for names"), so "zoe" finds Zoë
- * and "Mary-Kate" is "mary kate". How a name matches comes first, and the count only breaks ties:
+ * and "Mary-Kate" is "mary kate". How a name matches decides, and names that match alike keep the
+ * order they came in, which is alphabetical:
  *
  * 1. **The whole name**, so typing a name in full always puts it at the top.
  * 2. **The start of the name.**
@@ -77,7 +78,7 @@ export const typedAlias = (
 /**
  * Names matching `typed`, best match first.
  *
- * `names` arrives most used first, and that order survives as the tie-break. An empty `typed`
+ * `names` arrives alphabetically, and that order survives as the tie-break. An empty `typed`
  * matches nothing.
  */
 export const orderTagMatches = (

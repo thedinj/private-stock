@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { createTagSchema, describedKindSchema } from "@private-stock/core";
+import { createTagSchema } from "@private-stock/core";
 
 import { requireAuth } from "@/lib/auth/withAuth";
 import { toErrorResponse } from "@/lib/errors/handleRouteError";
@@ -22,8 +22,6 @@ const listQuerySchema = z.object({
      * matches, rather than the most-used names sent for the browser to filter.
      */
     q: z.string().trim().min(1).max(200).optional(),
-    /** What the keyword will describe, in a performer's or source's own box (§6). */
-    on: describedKindSchema.optional(),
 });
 
 /**
@@ -41,7 +39,7 @@ export async function GET(request: Request) {
         if (query.q) {
             return NextResponse.json(
                 await searchTagsOffThread(
-                    [query.kind, query.q, auth, Math.min(query.limit, 50), query.on],
+                    [query.kind, query.q, auth, Math.min(query.limit, 50)],
                     request.signal
                 )
             );

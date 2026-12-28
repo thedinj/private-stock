@@ -1370,6 +1370,17 @@ describe("searchByKind", () => {
         );
     });
 
+    it("answers alphabetically, with no counts, however much each is used", () => {
+        tagRepo.ensureTag("cellar", "performer", "Jane Alder", null);
+        const used = tagRepo.ensureTag("cellar", "performer", "Jane Zest", null);
+        tagRepo.assign({ mediaId: MEDIA_A, tagId: used, userId: null, source: "user" });
+
+        const { rows } = tagRepo.searchByKind("cellar", "performer", null, "jane", 50);
+
+        expect(rows.map((row) => row.name)).toEqual(["Jane Alder", "Jane Zest"]);
+        expect(rows[0]).not.toHaveProperty("mediaCount");
+    });
+
     it("searches only the system it is asked about", () => {
         tagRepo.ensureTag("cellar", "performer", "Jane Doe", null);
 

@@ -21,7 +21,6 @@ import classes from "./TagKeywordEditor.module.scss";
  */
 
 interface TagKeywordEditorProps {
-    kind: DescribedKind;
     tagIds: string[];
     keywords: CarriedKeyword[];
     /** The box to add with; without it, only the chips. */
@@ -31,7 +30,6 @@ interface TagKeywordEditorProps {
 }
 
 export const TagKeywordEditor: React.FC<TagKeywordEditorProps> = ({
-    kind,
     tagIds,
     keywords,
     adding,
@@ -81,7 +79,6 @@ export const TagKeywordEditor: React.FC<TagKeywordEditorProps> = ({
                 <div className={classes.box}>
                     <TagNameInput
                         kind="tag"
-                        on={kind}
                         value={[]}
                         present={keywords
                             .filter((keyword) => keyword.count === tagIds.length)
@@ -127,7 +124,7 @@ export const TagKeywordDialog: React.FC<{
             size="lg"
             centered
         >
-            <TagKeywordEditor kind={kind} tagIds={tagIds} keywords={data?.keywords ?? []} adding />
+            <TagKeywordEditor tagIds={tagIds} keywords={data?.keywords ?? []} adding />
         </Modal>
     );
 };

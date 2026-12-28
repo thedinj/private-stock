@@ -220,17 +220,7 @@ export const AnyTagInput: React.FC<AnyTagInputProps> = ({ present, onChoose, onE
                                                     kind={group.kind}
                                                     isPrivate={tag.private}
                                                 />
-                                                {isOn(tag) ? (
-                                                    <AlreadyAdded />
-                                                ) : (
-                                                    <Text
-                                                        size="xs"
-                                                        c="dimmed"
-                                                        style={{ flex: "none" }}
-                                                    >
-                                                        {(tag.mediaCount ?? 0).toLocaleString()}
-                                                    </Text>
-                                                )}
+                                                {isOn(tag) && <AlreadyAdded />}
                                             </Group>
                                         </Combobox.Option>
                                     ))}

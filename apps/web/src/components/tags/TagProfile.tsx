@@ -349,7 +349,6 @@ export const TagProfile: React.FC<{ tagId: string }> = ({ tagId }) => {
                 <Stack gap="xs" mt="md" align="flex-start">
                     <Box w="100%">
                         <TagKeywordEditor
-                            kind={tag.kind}
                             tagIds={[tag.id]}
                             keywords={data.keywords}
                             adding={addingKeywords}

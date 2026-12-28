@@ -89,6 +89,7 @@ export type { ChangeRow, ChangeEntity, ChangeOp, RecordChangeInput } from "./cha
 export type { VariantRow, UpsertVariantInput } from "./variantRepo.js";
 export type {
     TagRow,
+    TagNamesRow,
     TagWithCountRow,
     MediaTagRow,
     AssignInput,

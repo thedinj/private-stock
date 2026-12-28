@@ -11849,16 +11849,14 @@ different words for one thing.
 `GET /api/tags?kind=&scope=&q=` — what is typed, debounced, searched across the facet's whole
 vocabulary by the server's rule and ordered by how well each name matches (`orderTagMatches`,
 §5b "One rule for names"); it used to fetch the 500 most-used names and filter them in the
-browser, so a rare name was never offered and the box invited its duplicate. **The count is
-shown beside each name** — without it a stray `Beach ` on one item looks exactly like the
-library's `beach` on four hundred, and the stray is what somebody is about to apply to four
-hundred more. It still surfaces `beachfront` while you type `beach`, and Enter still commits
+browser, so a rare name was never offered and the box invited its duplicate. **No counts, beside the names
+or in their order** (2026-12-28, §20 "A typed name is matched on its text"). It still surfaces `beachfront` while you type `beach`, and Enter still commits
 what was typed. A fragment from inside a word ("ach" for "beach") no longer finds it; a word's
 start, a glued spelling of four letters or more, and a near spelling still do. A vocabulary
 nobody can add to stops describing the library within a week, so coining a name that is a
 _prefix of an existing one_ has to keep working.
 
-**A suggestion already on the item is listed and marked** "✓ Already added" in place of its count
+**A suggestion already on the item is listed and marked** "✓ Already added"
 (2026-12-11), in this box and in the any-tag box (§14 "Hotkeys"). They used to be left out, so
 typing a performer the item had showed nothing, or only other people -- which reads as "the library
 does not know that name". Choosing one changes nothing, and over the picture it says "Already
@@ -15585,13 +15583,32 @@ status every 2 s on every page while work ran -- it glances every 30 s, and the 
 own faster poll still applies on that page.
 
 **Kept, because the count is the ordering or the membership:** the filter panel's chips (their
-`uses` picks the top twenty), the tag search's suggestions, the Tags browse and manage pages, a
+`uses` picks the top twenty), the Tags browse and manage pages, a
 tag's "Appears with", and the face suggestions. Hiding their numbers saves nothing; making them
 cheap is precomputing them, which is a different change.
 
 Insights (§14i) is the one page of figures, and it follows both rules: each figure opens the set
 it counts, and none is computed while anybody waits -- the worker precomputes a snapshot while
 the site is quiet, and the page reads one row.
+
+### A typed name is matched on its text (2026-12-28)
+
+Typing in a tag box or the header search took 1.5 s at the median of the searches logged as slow,
+and 6.4 s at worst. Finding the names was 0.3 ms of it. Two thirds was `searchTagsByKind`, which
+also counted the listable items of every match: "m" matched 119 performers on 1,216 items, each a
+probe of `MediaTag` and `Media`, 1.5 ms from memory and a seek apiece from the disk. A quarter was
+reading up to fifty matches' pictures.
+
+- **A typed search counts nothing.** The number was information, and as the tie-break it answered a
+  question nobody asked: how much a tag is used says nothing about whether it is the one typed. The
+  order is how well the text matches (`orderTagMatches`), then alphabetical.
+- **Nor does it ask what a keyword is used on.** A performer's own keyword box used to put the
+  keywords already on performers first, and an item's box those on items; both went for the same reason.
+- **Twenty names, not fifty**, since each has its picture read (`TAG_SEARCH_LIMIT`).
+
+Turned down: honors and favorites as the tie-break, for the same reason as the counts; and keeping
+the vocabulary in the web process's memory, which would have hidden the counting rather than
+stopped it, and would have to hear of every write the worker makes.
 
 ### Tagging without stalling (2026-11-28)
 

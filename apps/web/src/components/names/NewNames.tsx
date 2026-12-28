@@ -144,9 +144,6 @@ const ExistingPicker: React.FC<{ onPick: (target: Target) => void }> = ({ onPick
                         {tag.name}{" "}
                         <Text span c="dimmed" size="xs">
                             {tag.kind}
-                            {tag.mediaCount !== undefined
-                                ? ` · ${plural(tag.mediaCount, "item", "items")}`
-                                : ""}
                         </Text>
                     </Text>
                 </UnstyledButton>

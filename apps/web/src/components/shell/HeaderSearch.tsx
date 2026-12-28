@@ -15,14 +15,14 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 
-import { describedKinds, type Tag } from "@private-stock/core";
+import type { Tag } from "@private-stock/core";
 
 import { CloseGlyph, SearchGlyph } from "@/components/media/Glyph";
 import { SharedMark } from "@/components/tags/SharedMark";
 import { TagPictureArt } from "@/components/tags/TagPictureArt";
 import touch from "@/components/touchTargets.module.scss";
 import { TAG_SEARCH_DEBOUNCE_MS, useTagSearchAll } from "@/lib/api/tags";
-import { facetLabel, facetLabelPlural } from "@/lib/facetLabels";
+import { facetLabelPlural } from "@/lib/facetLabels";
 import { libraryViewAt, searchHref, searchScope, widerSearchHref } from "@/lib/headerSearch";
 import { matchesName } from "@/lib/matchesName";
 import { isTypingTarget } from "@/lib/typingTarget";
@@ -57,22 +57,6 @@ const NAME_KINDS = [
 
 /** Places are few and named, so past this the name wants another letter. */
 const PLACE_LIMIT = 6;
-
-/** "340 · 12 performers": the items a tag is on, and for a keyword those it describes (§6). */
-const reachOf = (tag: Tag): string => {
-    const described = describedKinds.flatMap((kind) => {
-        const count = tag.describes?.[kind] ?? 0;
-        const noun = (count === 1 ? facetLabel(kind) : facetLabelPlural(kind)).toLowerCase();
-
-        return count === 0 ? [] : [`${count.toLocaleString()} ${noun}`];
-    });
-    const items = tag.mediaCount ?? 0;
-
-    return [
-        ...(items > 0 || described.length === 0 ? [items.toLocaleString()] : []),
-        ...described,
-    ].join(" · ");
-};
 
 /** The pages offered before anything is typed: a phone's viewer has no other menu. */
 const START_KEYS = [
@@ -375,9 +359,6 @@ export const HeaderSearch: React.FC<HeaderSearchProps> = ({ compact }) => {
                                             )}
                                         </Stack>
                                         <SharedMark kind={tag.kind} isPrivate={tag.private} />
-                                        <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                                            {reachOf(tag)}
-                                        </Text>
                                     </Group>
                                 </Combobox.Option>
                             ))}

@@ -13,10 +13,10 @@ import {
 
 import { useDebouncedValue } from "@mantine/hooks";
 
-import { normalizeName, type DescribedKind, type ShownTagPicture } from "@private-stock/core";
+import { normalizeName, type ShownTagPicture } from "@private-stock/core";
 
 import { useAuth } from "@/lib/api/AuthProvider";
-import { TAG_SEARCH_DEBOUNCE_MS, useTagSearch } from "@/lib/api/tags";
+import { TAG_SEARCH_DEBOUNCE_MS, TAG_SEARCH_LIMIT, useTagSearch } from "@/lib/api/tags";
 import { readLastTag, saveLastTag } from "@/lib/lastTag";
 import { oneOfEachName } from "@/lib/typedNames";
 
@@ -35,9 +35,9 @@ import classes from "./TagNameInput.module.scss";
  * with "beach", "Beach " and "beaches" all meaning the same thing. Suggesting is the cheapest
  * defence against that, and it belongs in one place so it cannot be true of some boxes only.
  *
- * **Counts are shown beside each name**, because a suggestion list without them cannot tell
- * the library's `beach` on four hundred items from somebody's stray `Beach ` on one, and the
- * stray is exactly what somebody is about to apply to four hundred more.
+ * **No counts beside the names, and none in their order** (2026-12-28). Counting read every item
+ * of every match, which was most of a slow search on the NAS, and how much a tag is used says
+ * nothing about whether it is the one typed.
  *
  * **What matches is the server's, over the whole vocabulary** (§5b "One rule for names"). The
  * box used to filter the 500 most-used names in the browser by a rule of its own, so a rare name
@@ -76,11 +76,6 @@ import classes from "./TagNameInput.module.scss";
 interface TagNameInputProps extends Omit<TagsInputProps, "data" | "renderOption"> {
     /** The facet being named. Suggestions are that facet's, and nothing else's. */
     kind: string;
-    /**
-     * What the keyword will describe, in a performer's or a source's box (§6): those already on
-     * performers come first, and each count is of performers rather than of items.
-     */
-    on?: DescribedKind;
     /**
      * Names already on whatever is being tagged: their rows say so (`AlreadyAdded`).
      *
@@ -131,7 +126,6 @@ const liftAboveKeyboard = (box: HTMLElement | null): void => {
 
 export const TagNameInput: React.FC<TagNameInputProps> = ({
     kind,
-    on,
     present,
     onPick,
     onFocus,
@@ -158,28 +152,22 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
      */
     const [focused, setFocused] = useState(false);
     const [debounced] = useDebouncedValue(typed, TAG_SEARCH_DEBOUNCE_MS);
-    const { data } = useTagSearch(kind, debounced, focused, on);
+    const { data } = useTagSearch(kind, debounced, focused);
 
-    const { names, counts, aliases, pictures, owned, near, alike } = useMemo(() => {
+    const { names, aliases, pictures, owned, near, alike } = useMemo(() => {
         const tags = [...(data?.alike ?? []), ...oneOfEachName(data?.tags ?? [])];
 
         return {
             names: tags.map((tag) => tag.name),
-            // `renderOption` for a TagsInput is handed `{ value }` and nothing else, so the
-            // count cannot ride along on the option and has to be looked up by name.
-            counts: new Map(
-                tags.map((tag) => [
-                    tag.name,
-                    on ? (tag.describes?.[on] ?? 0) : (tag.mediaCount ?? 0),
-                ])
-            ),
+            // `renderOption` for a TagsInput is handed `{ value }` and nothing else, so what a
+            // row shows cannot ride along on the option and has to be looked up by name.
             aliases: new Map(tags.map((tag) => [tag.name, tag.aliases ?? []])),
             pictures: new Map(tags.map((tag) => [tag.name, tag.picture ?? null])),
             owned: new Map(tags.map((tag) => [tag.name, tag.private])),
             near: data?.near ?? false,
             alike: new Set((data?.alike ?? []).map((tag) => tag.name)),
         };
-    }, [data, on]);
+    }, [data]);
 
     /**
      * Every row holds a picture's place, or none does: a performer's list always, any other
@@ -323,9 +311,8 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                     change([...current, recalled], recalled);
                 }
             }}
-            // A facet on a real library runs to hundreds and the dropdown would render every
-            // match. Fifty is more than anybody reads before narrowing what they typed.
-            limit={50}
+            // What the server sends, and room for the new name on offer.
+            limit={TAG_SEARCH_LIMIT + 1}
             // Vertical only. The inner box's width is the module's: see `.suggestions`.
             scrollAreaProps={{ scrollbars: "y", className: classes.suggestions }}
             onFocus={(event) => {
@@ -376,13 +363,7 @@ export const TagNameInput: React.FC<TagNameInputProps> = ({
                             )}
                         </Stack>
                         <SharedMark kind={kind} isPrivate={owned.get(option.value)} />
-                        {isOn ? (
-                            <AlreadyAdded />
-                        ) : (
-                            <Text size="xs" c="dimmed" style={{ flex: "none" }}>
-                                {(counts.get(option.value) ?? 0).toLocaleString()}
-                            </Text>
-                        )}
+                        {isOn && <AlreadyAdded />}
                     </Group>
                 );
             }}

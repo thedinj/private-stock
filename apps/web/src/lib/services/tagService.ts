@@ -41,7 +41,6 @@ import {
     type ApplyTagsInput,
     type CarriedKeyword,
     type CreateTagInput,
-    type DescribedKind,
     type DescribedTags,
     type Facet,
     type MediaListItem,
@@ -199,7 +198,7 @@ const assertVisible = (mediaId: string, auth: AuthContext): void => {
     }
 };
 
-const toTag = (row: tagRepo.TagWithCountRow | tagRepo.TagRow): Tag => ({
+const toTag = (row: tagRepo.TagWithCountRow | tagRepo.TagNamesRow | tagRepo.TagRow): Tag => ({
     id: row.id,
     kind: row.kind,
     name: row.name,
@@ -208,9 +207,8 @@ const toTag = (row: tagRepo.TagWithCountRow | tagRepo.TagRow): Tag => ({
     description: row.description,
     private: row.ownerId !== null,
     unnamed: row.unnamed === 1,
-    ...("mediaCount" in row
-        ? { mediaCount: row.mediaCount, createdBy: row.createdBy, aliases: row.aliases }
-        : {}),
+    ...("aliases" in row ? { aliases: row.aliases } : {}),
+    ...("mediaCount" in row ? { mediaCount: row.mediaCount, createdBy: row.createdBy } : {}),
 });
 
 /**
@@ -292,15 +290,15 @@ const SEARCH_CANDIDATES = 2_000;
 /**
  * The names in a facet matching what somebody typed, best match first (§5b "One rule for
  * names"): the whole vocabulary searched by the server's rule, then ordered by how well each name
- * or alias matches, the count breaking ties. The viewer's own and the library's tag of one name
- * are both here; a box that takes a name shows one (`lib/typedNames`).
+ * or alias matches, and then alphabetically. Nothing but the text decides: how much a tag is used
+ * says nothing about whether it is the one typed. The viewer's own and the library's tag of one
+ * name are both here; a box that takes a name shows one (`lib/typedNames`).
  */
 function* searchTagsReads(
     kind: string,
     typed: string,
     auth: AuthContext,
-    limit: number,
-    on?: DescribedKind
+    limit: number
 ): ReadPlan<TagSearchResponse> {
     const { rows, near, alike } = yield* read(
         "searchTagsByKind",
@@ -314,36 +312,13 @@ function* searchTagsReads(
     /** One person by another spelling, said before a second tag is coined (§5f "Names alike"). */
     const lookalikes = yield* withPicturesReads(alike.slice(0, limit).map(toTag), auth);
 
-    /**
-     * The names offered, a keyword with how many performers and sources carry it: its count is of
-     * items alone. A name typed in full stays first; then the keywords already used where this
-     * box puts them -- on performers in a performer's box (`on`), on items in an item's -- so
-     * "beach" does not lead a list about a person, nor "research more" one about a video.
-     */
-    function* offered(matches: Tag[]): ReadPlan<Tag[]> {
-        if (kind !== "tag") return yield* withPicturesReads(matches.slice(0, limit), auth);
-
-        const counts = yield* read(
-            "describedCounts",
-            matches.map((tag) => tag.id)
-        );
-        const wanted = normalizeName(typed);
-        const used = (tag: Tag): boolean =>
-            normalizeName(tag.name) === wanted ||
-            (on === undefined
-                ? (tag.mediaCount ?? 0) > 0 || !counts.has(tag.id)
-                : (counts.get(tag.id)?.[on] ?? 0) > 0);
-        const ordered = [...matches.filter(used), ...matches.filter((tag) => !used(tag))];
-
-        return yield* withPicturesReads(
-            ordered.slice(0, limit).map((tag) => ({ ...tag, describes: counts.get(tag.id) })),
-            auth
-        );
-    }
-
     if (near) {
         // Close spellings: nothing matched as typed, so there is no better match to order by.
-        return { tags: yield* offered(tags), near, alike: lookalikes };
+        return {
+            tags: yield* withPicturesReads(tags.slice(0, limit), auth),
+            near,
+            alike: lookalikes,
+        };
     }
 
     // Two tags may share a name, one in each system: ordered as one, then both offered.
@@ -358,7 +333,10 @@ function* searchTagsReads(
     const ordered = orderTagMatches([...byName.keys()], aliases, typed);
 
     return {
-        tags: yield* offered(ordered.flatMap((name) => byName.get(name) ?? [])),
+        tags: yield* withPicturesReads(
+            ordered.flatMap((name) => byName.get(name) ?? []).slice(0, limit),
+            auth
+        ),
         near,
         alike: lookalikes,
     };

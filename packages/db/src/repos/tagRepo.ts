@@ -72,12 +72,16 @@ export interface TagRow {
     unnamed: 1 | null;
 }
 
-export interface TagWithCountRow extends TagRow {
+/** A tag as a typed search finds it: what it is called, and nothing that has to be counted. */
+export interface TagNamesRow extends TagRow {
+    /** Its other names, alphabetically (§5b "Aliases"). */
+    aliases: string[];
+}
+
+export interface TagWithCountRow extends TagNamesRow {
     mediaCount: number;
     /** Display name of whoever coined it, or null once that account is gone. */
     createdBy: string | null;
-    /** Its other names, alphabetically (§5b "Aliases"). */
-    aliases: string[];
 }
 
 /**
@@ -1040,7 +1044,10 @@ export const listByKind = (
  * full precisely because it is rare — was never offered, and the box invited a duplicate of it.
  * `near` says the typo fallback answered: nothing matched as typed, and these are close spellings.
  * Ordering by how well each name matches is the caller's (`orderTagMatches`), over these rows in
- * count order.
+ * alphabetical order.
+ *
+ * No counts: counting read every item of every match, a disk seek apiece on the NAS, for a figure
+ * that says nothing about how well a name matches (§20 "Counts nobody acts on").
  */
 export const searchByKind = (
     domain: DomainKind,
@@ -1048,32 +1055,27 @@ export const searchByKind = (
     owner: TagVocabulary,
     search: string,
     limit: number
-): { rows: TagWithCountRow[]; near: boolean; alike: TagWithCountRow[] } => {
+): { rows: TagNamesRow[]; near: boolean; alike: TagNamesRow[] } => {
     const condition = tagSearchCondition(search, { domain, owner, kind });
 
     if (!condition) {
         return { rows: [], near: false, alike: [] };
     }
 
-    const matching = (sql: string, params: Record<string, unknown>): TagWithCountRow[] =>
+    const matching = (sql: string, params: Record<string, unknown>): TagNamesRow[] =>
         db
             .prepare(
                 `SELECT t."id", t."kind", t."name", t."nameNorm", t."colorKey", t."description",
-                    t."ownerId", t."createdById", t."unnamed", u."displayName" AS "createdBy",
-                    count(m."id") AS "mediaCount", ${ALIASES_COLUMN}
+                    t."ownerId", t."createdById", t."domain", t."unnamed", ${ALIASES_COLUMN}
                FROM "Tag" t
-               LEFT JOIN "MediaTag" mt ON mt."tagId" = t."id"
-               LEFT JOIN "Media" m ON m."id" = mt."mediaId" AND m."listable" = 1
-               LEFT JOIN "User" u ON u."id" = t."createdById"
               WHERE t."domain" = :domain AND t."kind" = :kind
                 AND ${inVocabulary('t."ownerId"', owner)}
                 AND ${sql}
-              GROUP BY t."id"
-              ORDER BY "mediaCount" DESC, t."name" COLLATE NOCASE, t."ownerId"
+              ORDER BY t."nameNorm", t."ownerId"
               LIMIT :limit`
             )
             .all({ domain, kind, owner: vocabularyOwner(owner), limit, ...params })
-            .map((row) => parseAliases(row as WithAliasesJson<TagWithCountRow>));
+            .map((row) => parseAliases(row as WithAliasesJson<TagNamesRow>));
 
     const near = "typoIds" in condition.params;
     const rows = matching(condition.sql, condition.params);
