@@ -961,6 +961,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const scrubbingRef = useRef(false);
     scrubbingRef.current = scrubbing;
 
+    /** The ref at once, not at the next render: the press that starts a drag also seeks. */
+    const onScrubbingChange = useCallback((on: boolean) => {
+        scrubbingRef.current = on;
+        setScrubbing(on);
+
+        if (!on) seekerRef.current?.settle();
+    }, []);
+
     /**
      * Whether the bar has been left alone long enough to go (§14).
      *
@@ -1151,7 +1159,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         if (!seekerRef.current) return;
 
         setPositionMs(ms);
-        seekerRef.current.seek(ms);
+        seekerRef.current.seek(ms, scrubbingRef.current);
     }, []);
 
     /**
@@ -1899,7 +1907,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             clips={timeline ? [] : clipMarks}
             selection={timeline ? null : selection}
             onSeek={timeline ? timeline.onSeek : remote ? remote.seekTo : seekTo}
-            onScrubbingChange={timeline || remote ? undefined : setScrubbing}
+            onScrubbingChange={timeline || remote ? undefined : onScrubbingChange}
             toSourceMs={spanFrames ? barToFilm : undefined}
         />
     );

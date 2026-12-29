@@ -126,6 +126,9 @@ describe("createSeeker", () => {
         seeker.seek(2_000);
         vi.advanceTimersByTime(LOST_SEEK_MS);
         seeker.seek(3_000);
+        // Longer each time, so a file that is only slow to open gets to.
+        vi.advanceTimersByTime(LOST_SEEK_MS);
+        expect(video.load).toHaveBeenCalledOnce();
         vi.advanceTimersByTime(LOST_SEEK_MS);
         expect(video.load).toHaveBeenCalledTimes(2);
 
@@ -146,6 +149,22 @@ describe("createSeeker", () => {
         seeker.jump(3_000);
         expect(video.load).toHaveBeenCalledOnce();
         expect(seeker.pendingMs()).toBe(3_000);
+    });
+
+    it("never reopens under a drag, only once it is let go", () => {
+        const { video } = fakeVideo();
+        const seeker = createSeeker(video, vi.fn());
+
+        for (let i = 0; i < 100; i++) {
+            seeker.seek(i * 100, true);
+            vi.advanceTimersByTime(LOST_SEEK_MS / 10);
+        }
+
+        expect(video.load).not.toHaveBeenCalled();
+
+        seeker.settle();
+        vi.advanceTimersByTime(0);
+        expect(video.load).toHaveBeenCalledOnce();
     });
 
     it("does nothing after it is disposed", () => {

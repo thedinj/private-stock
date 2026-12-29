@@ -6073,9 +6073,11 @@ least able to explain why.
     every later target was queued behind it and the scrubber was dead until the page was
     reloaded. Setting `currentTime` again does not free it -- tried in Chrome against a server
     that stops answering one range, it goes on waiting -- but `load()` does. So being asked to
-    move again once a seek has taken four seconds reopens the file at the new place, playing on
-    if it was playing (`lib/seeker.ts`). Only when asked: a seek that is slow because the disk is
-    busy is left to finish.
+    move again once a seek has taken eight seconds reopens the file at the new place, playing on
+    if it was playing (`lib/seeker.ts`). Only when asked on purpose: a drag counts once it is let
+    go, and each reopening is given twice as long as the last. The first version took a mouse's
+    every move as asking and gave up after four seconds each time, so a drag against a slow disk
+    could start the file over for ever.
 
     **The interval is derived from a target tile count (100), not fixed.** A fixed ten seconds
     gives a 30-second clip three thumbnails and a three-hour film a thousand; targeting a count

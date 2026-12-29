@@ -9,8 +9,13 @@
  * That leans on every seek finishing, and on a phone one sometimes does not: the connection it
  * was waiting on went away and nothing ever says so. The element then sits in `seeking` for good,
  * and **a new `currentTime` does not free it** -- Chrome goes on waiting for the lost request.
- * `load()` does: it drops the request and opens the file again. That happens only when somebody
- * asks to move again after a long wait, so a seek the NAS is merely slow to answer is left alone.
+ * `load()` does: it drops the request and opens the file again.
+ *
+ * **Reopening is dear, and wrong for a seek that is only slow**: it throws away what was buffered
+ * and has to read the file's index again. So it waits for somebody to ask again on purpose, after
+ * a long wait. A drag does not count until it is let go -- a mouse asks sixty times a second
+ * whether or not anything is wrong -- and each reopening is given twice as long as the last, or a
+ * slow disk would be asked to start over for ever.
  */
 
 /** The part of a media element this needs. An interface so a test can supply a fake. */
@@ -26,11 +31,13 @@ export interface SeekSource {
 }
 
 /** How long a seek may take before being asked for another means it is lost. */
-export const LOST_SEEK_MS = 4_000;
+export const LOST_SEEK_MS = 8_000;
 
 export interface Seeker {
-    /** Go to `ms`, after the seek in flight if there is one. */
-    seek: (ms: number) => void;
+    /** Go to `ms`, after the seek in flight if there is one. `dragging`: more are coming. */
+    seek: (ms: number, dragging?: boolean) => void;
+    /** The drag was let go: what it last asked for was meant. */
+    settle: () => void;
     /** Go to `ms` now, in place of the seek in flight: arriving at a span. */
     jump: (ms: number) => void;
     /** The place asked for and not yet applied, or null. */
@@ -45,6 +52,8 @@ export const createSeeker = (video: SeekSource, onRefused: () => void): Seeker =
     let since: number | null = null;
     let reopening = false;
     let resume = false;
+    /** Doubled by each reopening, until a seek lands. */
+    let patienceMs = LOST_SEEK_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const disarm = () => {
@@ -75,6 +84,7 @@ export const createSeeker = (video: SeekSource, onRefused: () => void): Seeker =
 
         reopening = true;
         since = Date.now();
+        patienceMs *= 2;
 
         const rate = video.playbackRate;
 
@@ -92,6 +102,7 @@ export const createSeeker = (video: SeekSource, onRefused: () => void): Seeker =
         if (reopening) return;
 
         since = null;
+        patienceMs = LOST_SEEK_MS;
         disarm();
 
         if (pending !== null) apply(pending);
@@ -107,12 +118,18 @@ export const createSeeker = (video: SeekSource, onRefused: () => void): Seeker =
         if (resume) void video.play().catch(onRefused);
     };
 
+    const arm = () => {
+        if (pending === null || !busy()) return;
+
+        timer ??= setTimeout(reopen, Math.max(0, patienceMs - waitedMs()));
+    };
+
     video.addEventListener("seeking", onSeeking);
     video.addEventListener("seeked", onSeeked);
     video.addEventListener("loadedmetadata", onLoaded);
 
     return {
-        seek: (ms) => {
+        seek: (ms, dragging = false) => {
             if (!busy()) {
                 apply(ms);
 
@@ -120,12 +137,15 @@ export const createSeeker = (video: SeekSource, onRefused: () => void): Seeker =
             }
 
             pending = ms;
-            timer ??= setTimeout(reopen, Math.max(0, LOST_SEEK_MS - waitedMs()));
+
+            if (dragging) disarm();
+            else arm();
         },
+        settle: arm,
         jump: (ms) => {
             if (reopening) {
                 pending = ms;
-            } else if (video.seeking && waitedMs() >= LOST_SEEK_MS) {
+            } else if (video.seeking && waitedMs() >= patienceMs) {
                 pending = ms;
                 reopen();
             } else {
