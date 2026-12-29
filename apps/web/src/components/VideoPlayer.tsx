@@ -26,6 +26,7 @@ import { transportKeys, type StageTransport } from "@/lib/stage/transport";
 import { useDoubleTap, useSwipe } from "@/lib/stage/useStageGestures";
 import { useStageKeys } from "@/lib/stage/useStageKeys";
 import { assignSlots, initialSlots } from "@/lib/videoSlots";
+import { createSeeker, type Seeker } from "@/lib/seeker";
 import { useOutPoint } from "@/lib/useOutPoint";
 import { useDismissableIdleControls } from "@/lib/useIdleControls";
 import { usePlayerFullscreen } from "@/lib/usePlayerFullscreen";
@@ -494,6 +495,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }, []);
 
     /**
+     * What moves the playing element's playhead (`lib/seeker.ts`, §9). One per element, so a
+     * target meant for the element being left is not one for the next. Bound before every effect
+     * that seeks.
+     */
+    const seekerRef = useRef<Seeker | null>(null);
+
+    useEffect(() => {
+        if (!videoEl) return;
+
+        // Reopened and refused: `load()` paused it without a `pause` event to say so.
+        const seeker = createSeeker(videoEl, () => setPlaying(!videoEl.paused));
+
+        seekerRef.current = seeker;
+
+        return () => {
+            seeker.dispose();
+            seekerRef.current = null;
+        };
+    }, [videoEl]);
+
+    /**
      * Whether the item on screen can play yet.
      *
      * The gate on warming the next one: two streams off the same disk is how a preload for
@@ -679,7 +701,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         }
 
         const start = () => {
-            video.currentTime = spanStartMs / 1000;
+            seekerRef.current?.jump(spanStartMs);
             video.playbackRate = effectiveRate(spanSpeed, 1);
 
             /**
@@ -940,14 +962,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     scrubbingRef.current = scrubbing;
 
     /**
-     * The latest place asked for while the element was still seeking, or null (`seekTo`).
-     *
-     * Read by `onTime` too: until it is applied, the element's own position is a stale target
-     * and drawing it would snap the handle back for the length of one seek.
-     */
-    const pendingSeekRef = useRef<number | null>(null);
-
-    /**
      * Whether the bar has been left alone long enough to go (§14).
      *
      * Fullscreen only — in the page the bar sits under the picture and covers nothing. What
@@ -1017,7 +1031,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 positionRef.current = video.currentTime * 1000;
             }
 
-            if (!scrubbingRef.current && pendingSeekRef.current === null) {
+            // Until a target still waiting is applied, the element's own position is a stale one
+            // and drawing it would snap the handle back for the length of one seek.
+            if (!scrubbingRef.current && (seekerRef.current?.pendingMs() ?? null) === null) {
                 setPositionMs(video.currentTime * 1000);
             }
 
@@ -1131,27 +1147,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         video.muted = mutedProp;
     }, [mutedProp, videoEl, mediaId]);
 
-    /**
-     * Seek, with at most one seek in flight.
-     *
-     * A seek that lands outside what is buffered is a new range request, and a mouse dragging
-     * the scrubber asks for one per `pointermove`. Each later target replaces the last while the
-     * element is busy, and only the newest is applied when it finishes -- so a drag costs one
-     * request per seek the NAS can actually answer, rather than one per pixel (§9).
-     */
     const seekTo = useCallback((ms: number) => {
-        const video = videoRef.current;
-        if (!video) return;
+        if (!seekerRef.current) return;
 
         setPositionMs(ms);
-
-        if (video.seeking) {
-            pendingSeekRef.current = ms;
-
-            return;
-        }
-
-        video.currentTime = ms / 1000;
+        seekerRef.current.seek(ms);
     }, []);
 
     /**
@@ -1195,28 +1195,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         // run this again.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [casting, mediaId, seekTo]);
-
-    useEffect(() => {
-        const video = videoEl;
-        if (!video) return;
-
-        const onSeeked = () => {
-            const pending = pendingSeekRef.current;
-
-            if (pending === null) return;
-
-            pendingSeekRef.current = null;
-            video.currentTime = pending / 1000;
-        };
-
-        video.addEventListener("seeked", onSeeked);
-
-        return () => {
-            video.removeEventListener("seeked", onSeeked);
-            // A target meant for the element being left is not one for the next.
-            pendingSeekRef.current = null;
-        };
-    }, [videoEl]);
 
     if (seekRef) {
         seekRef.current = seekTo;
@@ -1825,7 +1803,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             if (!video) return;
 
             // From where the last press sent it, when that seek is still on its way.
-            const at = pendingSeekRef.current ?? video.currentTime * 1000;
+            const at = seekerRef.current?.pendingMs() ?? video.currentTime * 1000;
 
             seekTo(Math.min(Math.max(0, at + ms), (video.duration || 0) * 1000));
         }

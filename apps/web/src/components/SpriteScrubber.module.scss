@@ -17,6 +17,8 @@
     align-items: center;
     cursor: pointer;
     touch-action: none;
+    // The handle answers the finger; the browser would light the whole hit area as well.
+    -webkit-tap-highlight-color: transparent;
 
     &::before {
         content: "";

@@ -6068,6 +6068,15 @@ least able to explain why.
     found (§14d), but the player keeps one seek in flight and applies only the newest target
     when it lands: a drag costs a request per seek the NAS can answer, not one per pixel.
 
+    **A seek that never lands** (2026-12-29). One seek in flight assumes it finishes. On a phone
+    a request can be lost without an error, and the element then stays in `seeking` for good:
+    every later target was queued behind it and the scrubber was dead until the page was
+    reloaded. Setting `currentTime` again does not free it -- tried in Chrome against a server
+    that stops answering one range, it goes on waiting -- but `load()` does. So being asked to
+    move again once a seek has taken four seconds reopens the file at the new place, playing on
+    if it was playing (`lib/seeker.ts`). Only when asked: a seek that is slow because the disk is
+    busy is left to finish.
+
     **The interval is derived from a target tile count (100), not fixed.** A fixed ten seconds
     gives a 30-second clip three thumbnails and a three-hour film a thousand; targeting a count
     makes scrubbing feel the same at either length and bounds the disk cost per video, which is
