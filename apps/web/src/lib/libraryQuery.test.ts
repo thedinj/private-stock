@@ -78,7 +78,7 @@ describe("parseView", () => {
     it("reads every filter", () => {
         const parsed = parseView(
             new URLSearchParams(
-                "search=rain&searchIn=items&keywordsOn=carriers&kind=video&sort=title&tags=a,b&favorite=1&unrated=1" +
+                "search=rain&searchIn=items&keywordsOn=carriers&kind=video&sort=title&tags=a,b&favorite=1&unrated=1&hasClips=yes&hasStills=no" +
                     "&watched=no&reviewedFor=p1&notReviewedFor=p2&playback=blocked&minRating=3&view=gallery&notTags=c&mentions=e&handle=lunacorvid&lookText=neon" +
                     "&addedFrom=2026-10-03&capturedFrom=2025-10-01&capturedTo=2025-10-15" +
                     "&clearOut=thin-clips" +
@@ -114,6 +114,8 @@ describe("parseView", () => {
             ],
             favorite: "yes",
             unrated: "yes",
+            hasClips: "yes",
+            hasStills: "no",
             watched: "no",
             notSeenFor: null,
             pour: null,
@@ -167,6 +169,7 @@ describe("parseView", () => {
             ["favorite=maybe", { favorite: null }],
             ["unrated=1", { unrated: "yes" }],
             ["favorite=no&unrated=no", { favorite: "no", unrated: "no" }],
+            ["hasClips=yes&hasStills=no", { hasClips: "yes", hasStills: "no" }],
             ["tags=", { tags: [] }],
             ["tags=,,a,,", { tags: ["a"] }],
             // A day the server would refuse is no filter, and ends written backwards are one
@@ -386,6 +389,8 @@ describe("isFiltered", () => {
         ["tags", view({ tags: ["a"] })],
         ["favorite", view({ favorite: "yes" })],
         ["unrated", view({ unrated: "yes" })],
+        ["having clips", view({ hasClips: "no" })],
+        ["having stills", view({ hasStills: "yes" })],
         ["minRating", view({ minRating: 3 })],
         ["a date added", withDateRange(view(), "added", { from: "2026-10-03", to: null })],
         ["a date captured", withDateRange(view(), "captured", { from: null, to: "2025-10-15" })],
@@ -404,6 +409,17 @@ describe("effectiveSort", () => {
 
     it("keeps relevance when there is a search", () => {
         expect(effectiveSort(view({ sort: "relevance", search: "rain" }))).toBe("relevance");
+    });
+});
+
+describe("clips and stills on an item", () => {
+    it("survives being saved as a view and opened again", () => {
+        const asked = view({ hasClips: "no", hasStills: "yes" });
+        const saved = viewToSavedQuery(asked);
+
+        expect(matchesSavedQuery(asked, saved)).toBe(true);
+        expect(matchesSavedQuery({ ...asked, hasClips: null }, saved)).toBe(false);
+        expect(matchesSavedQuery({ ...asked, hasStills: "no" }, saved)).toBe(false);
     });
 });
 

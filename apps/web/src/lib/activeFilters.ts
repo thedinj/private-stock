@@ -151,6 +151,22 @@ export const activeFilters = (
         });
     }
 
+    if (view.hasClips) {
+        filters.push({
+            id: "hasClips",
+            label: view.hasClips === "yes" ? "Has clips" : "No clips",
+            clear: (current) => ({ ...current, hasClips: null, page: 0 }),
+        });
+    }
+
+    if (view.hasStills) {
+        filters.push({
+            id: "hasStills",
+            label: view.hasStills === "yes" ? "Has stills" : "No stills",
+            clear: (current) => ({ ...current, hasStills: null, page: 0 }),
+        });
+    }
+
     if (view.watched) {
         filters.push({
             id: "watched",

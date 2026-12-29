@@ -2115,3 +2115,81 @@ describe("a handle read on screen", () => {
         expect(titles("nobody")).toEqual([]);
     });
 });
+
+describe("clips and stills on an item", () => {
+    const FRIEND = "cccccccc-0000-4000-8000-000000000009";
+
+    const clip = (key: string, mediaId: string, userId: string): void => {
+        sharedDb
+            .prepare(
+                `INSERT INTO "Clip" ("id", "mediaId", "userId", "startMs", "endMs", "updatedAt")
+                 VALUES (?, ?, ?, 0, 1000, CURRENT_TIMESTAMP)`
+            )
+            .run(key, mediaId, userId);
+    };
+    const artifact = (mediaId: string, userId: string | null, kind = "capture"): void => {
+        sharedDb
+            .prepare(
+                `INSERT INTO "Artifact" ("id", "mediaId", "kind", "relPath", "createdByUserId")
+                 VALUES (?, ?, ?, 'x.jpg', ?)`
+            )
+            .run(`${kind}-${mediaId}`, mediaId, kind, userId);
+    };
+    const titles = (query: Partial<MediaQuery>): string[] =>
+        mediaRepo
+            .listMedia({ ...baseQuery, ...query }, USER, [ROOT])
+            .rows.map((row) => row.title)
+            .sort();
+
+    beforeEach(() => {
+        sharedDb
+            .prepare(
+                `INSERT INTO "User" ("id", "email", "displayName", "password", "scopes", "updatedAt")
+                 VALUES (?, 'friend@b.c', 'Friend', 'x', '', CURRENT_TIMESTAMP)`
+            )
+            .run(FRIEND);
+
+        ["Both", "Clipped", "Friends", "Plain", "Photo"].forEach((title, index) =>
+            addItem(index + 1, { title, durationMs: 60_000, size: 1 })
+        );
+        sharedDb.prepare(`UPDATE "Media" SET "kind" = 'image' WHERE "id" = ?`).run(id(5));
+
+        // Two clips on one video must not list it twice.
+        clip("c1", id(1), USER);
+        clip("c2", id(1), USER);
+        clip("c3", id(2), USER);
+        clip("c4", id(3), FRIEND);
+        artifact(id(1), USER);
+        artifact(id(3), FRIEND);
+        // The generated cover is not a still anybody took.
+        artifact(id(4), null, "cover");
+    });
+
+    it("lists the videos with your own, and those without", () => {
+        expect(titles({ hasClips: "yes" })).toEqual(["Both", "Clipped"]);
+        expect(titles({ hasStills: "yes" })).toEqual(["Both"]);
+        expect(titles({ hasClips: "no" })).toEqual(["Friends", "Plain"]);
+        expect(titles({ hasStills: "no" })).toEqual(["Clipped", "Friends", "Plain"]);
+    });
+
+    it("combines them, and leaves photos out of either answer", () => {
+        expect(titles({ hasClips: "yes", hasStills: "no" })).toEqual(["Clipped"]);
+        expect(titles({ hasClips: "no", hasStills: "no", kind: "video" })).toEqual([
+            "Friends",
+            "Plain",
+        ]);
+        expect(titles({ hasClips: "no", kind: "image" })).toEqual([]);
+    });
+
+    it("counts what it lists", () => {
+        for (const query of [
+            { hasClips: "yes" },
+            { hasClips: "no" },
+            { hasStills: "no" },
+        ] as const) {
+            expect(mediaRepo.countMedia({ ...baseQuery, ...query }, USER, [ROOT])).toBe(
+                titles(query).length
+            );
+        }
+    });
+});

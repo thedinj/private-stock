@@ -212,9 +212,15 @@ export const useClipDetail = (clipId: string | null) =>
  * After a clip is made or discarded: the tag lists and pages count it under its own tags and its
  * video's. Marked stale rather than refetched, as after a chip (`itemTags.ts`) -- nothing that
  * draws those counts is on screen, and an open tag box should not reload under the typing.
+ *
+ * And the library's own lists, as after a rating: "Has clips" and "No clips" (§14e) make a video's
+ * first clip, or its last one going, a change of membership -- on a home shelf's saved view too.
  */
-const staleTagCounts = (queryClient: QueryClient): void =>
+const afterClipCountChange = (queryClient: QueryClient): void => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.tags.all(), refetchType: "none" });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.media.all() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.home() });
+};
 
 /**
  * Everything that writes a clip.
@@ -259,7 +265,7 @@ export const useCreateClip = (onCreated?: (clip: Clip) => void) => {
         (args) => args.mediaId,
         (clip) => {
             // Also for the names a clip saved with tags may have coined.
-            staleTagCounts(queryClient);
+            afterClipCountChange(queryClient);
             onCreated?.(clip);
         }
     );
@@ -280,7 +286,7 @@ export const useDeleteClip = (onDeleted?: (reelsChanged: number) => void) => {
             api<{ reelsChanged: number }>(`/api/clips/${id}`, { method: "DELETE" }),
         (args) => args.mediaId,
         (result) => {
-            staleTagCounts(queryClient);
+            afterClipCountChange(queryClient);
             onDeleted?.(result.reelsChanged);
         }
     );
@@ -307,7 +313,7 @@ export const useDeleteClips = (onDone?: (result: { deleted: number }) => void) =
             void queryClient.invalidateQueries({ queryKey: queryKeys.clips.all() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.media.libraryAll() });
             void queryClient.invalidateQueries({ queryKey: queryKeys.reels.all() });
-            staleTagCounts(queryClient);
+            afterClipCountChange(queryClient);
             onDone?.(result);
         },
     });

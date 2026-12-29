@@ -584,6 +584,13 @@ const needsUserJoin = (query: MediaQuery): boolean =>
     query.notSeenFor !== undefined ||
     groupsReadUserMedia(query.groups);
 
+/** The videos the viewer has marked a clip on. */
+const CLIPPED_IDS = `(SELECT "mediaId" FROM "Clip" WHERE "userId" = :userId)`;
+
+/** The videos they have captured a still from; the literal is what `idx_Artifact_capture_owner` needs. */
+const CAPTURED_IDS = `(SELECT "mediaId" FROM "Artifact"
+                        WHERE "kind" = 'capture' AND "createdByUserId" = :userId)`;
+
 const OVERLAY_JOIN = `
     LEFT JOIN "UserMedia" oum ON oum."mediaId" = m."id" AND oum."userId" = :overlayUserId
 `;
@@ -1250,6 +1257,22 @@ const buildFilters = (
         params[`notReviewedFor${i}`] = passId;
         where.push(`NOT ${reviewMark(`notReviewedFor${i}`)}`);
     });
+
+    /**
+     * Your clips on it, or your stills from it (§14e). Gathered from the viewer's own rows, a few
+     * hundred through an index, rather than probed for on every item: "no" is most of the library.
+     */
+    for (const [asked, ids] of [
+        [query.hasClips, CLIPPED_IDS],
+        [query.hasStills, CAPTURED_IDS],
+    ] as const) {
+        if (asked === undefined) continue;
+
+        where.push(`m."id" ${asked === "yes" ? "IN" : "NOT IN"} ${ids}`);
+
+        // Only a video can have either, so a photo does not answer "no".
+        if (query.kind !== "video") where.push(`m."kind" = 'video'`);
+    }
 
     if (rootIds.length === 0) {
         // No accessible roots must return nothing, not everything.

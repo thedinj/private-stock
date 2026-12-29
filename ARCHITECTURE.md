@@ -13204,6 +13204,16 @@ works for everything else is one level of groups behind a door.
       "Unrated" always has.
     - **A captured still answers neither way.** It cannot be rated or hearted, so it is out of
       "not favourites" and "rated" alike, as it was already out of every rating filter.
+- **Has clips and Has stills (2026-12-29).** Two more `TriChip`s beside them, `hasClips` and
+  `hasStills`, `yes | no` like the marks: **Has clips**, then **No clips**, then off.
+    - **Your own, always**, as the Clips and Stills tabs are, so "Has clips" is the videos behind
+      that tab. In a shared view they are the viewer's, as Watched is, never the owner's.
+    - **Only a video can answer.** Photos are left out of "no" as well as "yes", and so are the
+      clips and stills in All. The chips are on Videos and All alone.
+    - **Asked as a list, not a probe**: `IN` or `NOT IN` the viewer's own clip or still rows, which
+      are hundreds and gathered once from an index, whichever way it is asked.
+    - No rule for either in the Advanced editor: the two chips say both, neither and one without
+      the other, and "clips or stills" was not wanted.
 - **Which chips a facet shows (2026-12-20).** Twenty, in this order: the filter's own
   selections (each is a control that undoes part of it), then the viewer's **recent picks** —
   the last eight tags of the facet they set a chip on, either way round — then their

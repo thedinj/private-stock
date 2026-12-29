@@ -279,6 +279,8 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
     const markFilterCount =
         (view.favorite !== null ? 1 : 0) +
         (view.unrated !== null ? 1 : 0) +
+        (view.hasClips !== null ? 1 : 0) +
+        (view.hasStills !== null ? 1 : 0) +
         (view.watched ? 1 : 0) +
         (view.notSeenFor !== null ? 1 : 0) +
         view.reviewedFor.length +
@@ -629,6 +631,27 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                                 });
                             }}
                         />
+                        {/* Your own clips and stills, which only a video can have. */}
+                        {(view.kind === "video" || view.kind === "all") && (
+                            <>
+                                <TriChip
+                                    name="Has clips"
+                                    opposite={{ name: "No clips", display: "No clips" }}
+                                    state={markChipState(view.hasClips)}
+                                    onCycle={() =>
+                                        onChange({ ...view, hasClips: nextMark(view.hasClips) })
+                                    }
+                                />
+                                <TriChip
+                                    name="Has stills"
+                                    opposite={{ name: "No stills", display: "No stills" }}
+                                    state={markChipState(view.hasStills)}
+                                    onCycle={() =>
+                                        onChange({ ...view, hasStills: nextMark(view.hasStills) })
+                                    }
+                                />
+                            </>
+                        )}
                     </Group>
 
                     <Stack gap={0}>

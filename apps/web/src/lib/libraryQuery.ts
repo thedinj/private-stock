@@ -139,6 +139,10 @@ export interface LibraryView {
     favorite: MarkFilter | null;
     /** Unrated, rated ("no"), or null for either -- spelled as `favorite` is. */
     unrated: MarkFilter | null;
+    /** Your clips on it: some, none ("no"), or null for either. Yours alone, as `watched` is. */
+    hasClips: MarkFilter | null;
+    /** Your stills from it, the same way. */
+    hasStills: MarkFilter | null;
     /**
      * Watched, unwatched, or don't care (§14b).
      *
@@ -382,6 +386,8 @@ export const DEFAULT_VIEW: LibraryView = {
     groups: [],
     favorite: null,
     unrated: null,
+    hasClips: null,
+    hasStills: null,
     watched: null,
     notSeenFor: null,
     pour: null,
@@ -473,6 +479,8 @@ export const parseView = (params: URLSearchParams): LibraryView => {
         groups: parseGroups(params.get("groups")),
         favorite: markFilterSchema.parse(params.get("favorite")) ?? null,
         unrated: markFilterSchema.parse(params.get("unrated")) ?? null,
+        hasClips: markFilterSchema.parse(params.get("hasClips")) ?? null,
+        hasStills: markFilterSchema.parse(params.get("hasStills")) ?? null,
         watched: watchedFilterSchema.safeParse(params.get("watched")).data ?? null,
         notSeenFor: NOT_SEEN_FOR.safeParse(params.get("notSeenFor")).data ?? null,
         pour: POUR_ID.safeParse(params.get("pour")).data ?? null,
@@ -571,6 +579,8 @@ export const viewToParams = (view: LibraryView): URLSearchParams => {
     if (view.groups.length > 0) params.set("groups", JSON.stringify(view.groups));
     if (view.favorite) params.set("favorite", view.favorite);
     if (view.unrated) params.set("unrated", view.unrated);
+    if (view.hasClips) params.set("hasClips", view.hasClips);
+    if (view.hasStills) params.set("hasStills", view.hasStills);
     if (view.watched) params.set("watched", view.watched);
     if (view.notSeenFor !== null) params.set("notSeenFor", String(view.notSeenFor));
     if (view.pour !== null) params.set("pour", view.pour);
@@ -754,6 +764,8 @@ export const isFiltered = (view: LibraryView): boolean =>
     view.groups.length > 0 ||
     view.favorite !== null ||
     view.unrated !== null ||
+    view.hasClips !== null ||
+    view.hasStills !== null ||
     view.watched !== null ||
     view.notSeenFor !== null ||
     view.pour !== null ||
@@ -907,6 +919,8 @@ export const clearFilters = (view: LibraryView): LibraryView => ({
     groups: [],
     favorite: null,
     unrated: null,
+    hasClips: null,
+    hasStills: null,
     watched: null,
     notSeenFor: null,
     pour: null,
@@ -1095,6 +1109,8 @@ export const savedQueryToParams = (query: SavedQuery): URLSearchParams => {
     }
     if (query.favorite) params.set("favorite", query.favorite);
     if (query.unrated) params.set("unrated", query.unrated);
+    if (query.hasClips) params.set("hasClips", query.hasClips);
+    if (query.hasStills) params.set("hasStills", query.hasStills);
     if (query.watched) params.set("watched", query.watched);
     if (query.notSeenFor !== undefined) params.set("notSeenFor", String(query.notSeenFor));
     if (query.pour !== undefined) params.set("pour", query.pour);
@@ -1181,6 +1197,8 @@ const paramsToViewFields = (params: URLSearchParams): Partial<LibraryView> => {
         groups: parsed.groups,
         favorite: parsed.favorite ?? undefined,
         unrated: parsed.unrated ?? undefined,
+        hasClips: parsed.hasClips ?? undefined,
+        hasStills: parsed.hasStills ?? undefined,
         watched: parsed.watched ?? undefined,
         notSeenFor: parsed.notSeenFor,
         pour: parsed.pour,

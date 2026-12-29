@@ -266,6 +266,11 @@ describe("the library's query, read by clips and stills", () => {
 
         expect(listed({ watched: "yes" })).toEqual([]);
         expect(listed({ mentions: "x" })).toEqual([]);
+        // Its video has one; the clip and the still themselves cannot, so neither way lists them.
+        expect(listed({ hasClips: "yes" })).toEqual([]);
+        expect(listed({ hasClips: "no" })).toEqual([]);
+        expect(listed({ hasStills: "yes" })).toEqual([]);
+        expect(listed({ hasStills: "no" })).toEqual([]);
     });
 
     it("reads a group's rules the same way", () => {

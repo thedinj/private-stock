@@ -267,6 +267,14 @@ export const mediaQuerySchema = z.object({
     /** Nothing rated yet, or -- "no" -- rated (`markFilterSchema`). */
     unrated: markFilterSchema,
     /**
+     * Whether the viewer has marked a clip on it, or captured a still from it (§14e).
+     *
+     * Their own only, as the Clips and Stills tabs are, and never a shared filter owner's. Only a
+     * video can answer: "no" is the videos without one, not every photo as well.
+     */
+    hasClips: markFilterSchema,
+    hasStills: markFilterSchema,
+    /**
      * Watched, unwatched, or don't care (§14b).
      *
      * An enum rather than a coerced boolean, as `favorite` and `unrated` now are too:
