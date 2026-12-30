@@ -461,6 +461,20 @@ describe("change marks", () => {
         expect(probeDone()).toBeGreaterThan(first);
     });
 
+    it("lists one item's outcomes from an index alone", () => {
+        const plan = db
+            .prepare(
+                `EXPLAIN QUERY PLAN SELECT "mediaId", "stage", "version", "state", "attempts",
+                        "detail", "requestedByUserId", "at", "recipe"
+                   FROM "MediaStage" WHERE "mediaId" = 'm1' ORDER BY "stage"`
+            )
+            .all() as { detail: string }[];
+
+        expect(plan.map((row) => row.detail)).toEqual([
+            expect.stringContaining("COVERING INDEX idx_MediaStage_item"),
+        ]);
+    });
+
     it("is one descent of the stage index", () => {
         const plan = (
             db

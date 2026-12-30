@@ -172,10 +172,19 @@ const toHeld = (raw: RawPage): HeldPage =>
 interface PageQuery {
     queryKey: readonly unknown[];
     queryFn: () => Promise<RawPage>;
-    staleTime?: number;
+    staleTime?: number | ((query: { state: { data?: RawPage } }) => number);
     initialData?: () => RawPage | undefined;
     initialDataUpdatedAt?: () => number | undefined;
 }
+
+/**
+ * How long a set that fits on one page is walked without asking again. Every step asked: a filter
+ * of 60 favorites cost the NAS 4 s a step, 82 times in an evening (2026-12-29).
+ */
+const WHOLE_SET_FRESH_MS = 5 * 60 * 1000;
+
+/** Whether a first page is all there is. */
+const isWholeSet = (data: RawPage | undefined): boolean => data?.hasMore === false;
 
 const pageQuery = (set: ViewerSet | null, page: number, queryClient: QueryClient): PageQuery => {
     if (set?.kind === "playlist") {
@@ -223,8 +232,12 @@ const pageQuery = (set: ViewerSet | null, page: number, queryClient: QueryClient
          * items ago would put the next page's offset past items that have since slid onto this
          * one, and the walk would skip them. Read fresh at each step, the page the viewer holds
          * is at most the one step old that `pickHeldPage` needs it to be.
+         *
+         * Unless the whole set is this page: there is no next page to misplace, and an item that
+         * has left it is only one already walked past. A rating, a heart or a still invalidates
+         * this whatever its age.
          */
-        staleTime: 0,
+        staleTime: ({ state }) => (page === 0 && isWholeSet(state.data) ? WHOLE_SET_FRESH_MS : 0),
         /**
          * The grid's or the showcase's page of the same set, if it is cached — arriving from
          * either is then instant, as it was when the viewer read the grid's tiles directly.
@@ -244,7 +257,12 @@ const pageQuery = (set: ViewerSet | null, page: number, queryClient: QueryClient
                 }
             );
         },
-        initialDataUpdatedAt: () => queryClient.getQueryState(gridKey)?.dataUpdatedAt,
+        // A grid page a mark has invalidated is old however lately it was read.
+        initialDataUpdatedAt: () => {
+            const grid = queryClient.getQueryState(gridKey);
+
+            return grid?.isInvalidated ? 0 : grid?.dataUpdatedAt;
+        },
     };
 };
 

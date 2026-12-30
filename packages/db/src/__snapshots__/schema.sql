@@ -1348,7 +1348,8 @@ CREATE TABLE "Variant" (
         );
 
 CREATE INDEX "idx_Artifact_capture_owner"
-            ON "Artifact" ("createdByUserId", "generatedAt" DESC) WHERE "kind" = 'capture';
+            ON "Artifact" ("createdByUserId", "generatedAt" DESC, "mediaId")
+            WHERE "kind" = 'capture';
 
 CREATE INDEX "idx_Artifact_stale"
             ON "Artifact" ("kind", "generatorVersion") WHERE "source" = 'auto';
@@ -1462,6 +1463,10 @@ CREATE INDEX "idx_MediaSearchDoc_rowid_mediaId"
 
 CREATE INDEX "idx_MediaStage_failed"
             ON "MediaStage" ("stage", "attempts") WHERE "state" = 'failed';
+
+CREATE INDEX "idx_MediaStage_item"
+            ON "MediaStage" ("mediaId", "stage", "version", "state", "attempts", "detail",
+                             "requestedByUserId", "at", "recipe");
 
 CREATE INDEX "idx_MediaStage_stage_mediaId"
             ON "MediaStage" ("stage", "mediaId", "version", "state", "attempts");

@@ -427,6 +427,20 @@ describe("the plans behind a kept order and a count", () => {
         ).not.toContain("idx_Media_listable_id_kind_root");
     });
 
+    it("starts from your favorites, whatever order they are shown in", () => {
+        for (const sort of ["addedAt", "random"]) {
+            const query = mediaQuerySchema.parse({ sort, seed: "3", favorite: "yes" });
+            const plan = planOf(
+                () => mediaRepo.listMediaIdsPage(query, USER, [ROOT]),
+                `SELECT m."id"`
+            );
+
+            expect(plan).toContain("idx_UserMedia_favorite");
+            expect(plan).toContain("idx_Media_listable_id_kind_root");
+            expect(plan).not.toContain("idx_UserMedia_rating");
+        }
+    });
+
     it("walks an orientation as a range of its index, for both kinds and for one", () => {
         for (const kind of [undefined, "video"]) {
             const query = mediaQuerySchema.parse({

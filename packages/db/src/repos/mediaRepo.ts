@@ -518,6 +518,8 @@ interface QueryBuild {
      * among `where`, and a caller deciding which joins the WHERE needs asks without it.
      */
     driven: FilterGroup | null;
+    /** Whether it starts from the favorites, so their mark is not asked of each item again. */
+    fromFavorites: boolean;
 }
 
 /**
@@ -1480,9 +1482,24 @@ const buildFilters = (
         where.push(`m."kind" IN ('image', 'video')`);
     });
 
+    /**
+     * Your favorites are few and have an index, so they are where the query starts. Left to
+     * itself the planner takes `idx_UserMedia_rating` and reads every overlay row the rater has:
+     * 4,400 of them to find 95 (§20 "Opening items, and walking your favorites").
+     */
+    const fromFavorites =
+        options.drive === true && query.favorite === "yes" && source === `"Media" m`;
+
     // Both ways (§14e). The overlay is LEFT JOINed, so no row at all is "not favourite" and
     // "unrated" -- the same absence the NULL columns mean.
-    if (query.favorite === "yes") {
+    if (fromFavorites) {
+        source = groupSourceSql([{ t: "favorite" }], "fav", params, {
+            favUser,
+            rater: favUser,
+            keywordsOn: undefined,
+        });
+        where.push(`m."kind" IN ('image', 'video')`);
+    } else if (query.favorite === "yes") {
         where.push(`${ratingAlias}."favorite" = 1`);
     } else if (query.favorite === "no") {
         where.push(`${ratingAlias}."favorite" IS NULL`);
@@ -1511,7 +1528,7 @@ const buildFilters = (
         source = `"Media" m NOT INDEXED`;
     }
 
-    return { where, params, ratingAlias, source, driven };
+    return { where, params, ratingAlias, source, driven, fromFavorites };
 };
 
 /**
@@ -1965,7 +1982,7 @@ const pagingStatement = (
     /** Whose ratings the sort reads: the viewer's `um`, or a shared filter's owner's `oum`. */
     ratingAlias: string;
 } => {
-    const { where, params, ratingAlias, source, driven } = buildFilters(
+    const { where, params, ratingAlias, source, driven, fromFavorites } = buildFilters(
         query,
         userId,
         rootIds,
@@ -1996,11 +2013,15 @@ const pagingStatement = (
      * length against the page size is wrong the moment a page can be legitimately short, and
      * a count is three orders of magnitude dearer than the page itself.
      *
-     * Whether the join is needed is asked of the query less any group it is driven from: that
-     * group's ratings are read by its source (`groupSourceSql`), not through the join.
+     * Whether the join is needed is asked of the query less whatever it is driven from: a
+     * group's ratings, or the favorites, are read by the source (`groupSourceSql`), not through
+     * the join.
      */
-    const rest =
-        driven === null ? query : { ...query, groups: query.groups?.filter((g) => g !== driven) };
+    const rest: MediaQuery = {
+        ...query,
+        groups: driven === null ? query.groups : query.groups?.filter((g) => g !== driven),
+        favorite: fromFavorites ? undefined : query.favorite,
+    };
     const hidden = needsUserJoin(rest) ? null : hiddenMediaIds(userId);
     const pagingWhere = [...where];
     const pagingParams: Record<string, unknown> = { ...params };

@@ -617,7 +617,8 @@ export function initializeDatabase(db: Database): void {
         -- The Captures page: one person's stills, newest first. Partial on kind, not source, so
         -- the cover-n renderings of those stills stay out of it (§9).
         CREATE INDEX IF NOT EXISTS "idx_Artifact_capture_owner"
-            ON "Artifact" ("createdByUserId", "generatedAt" DESC) WHERE "kind" = 'capture';
+            ON "Artifact" ("createdByUserId", "generatedAt" DESC, "mediaId")
+            WHERE "kind" = 'capture';
 
         CREATE TABLE IF NOT EXISTS "Variant" (
             "id" TEXT NOT NULL PRIMARY KEY,
@@ -2449,6 +2450,12 @@ export function initializeDatabase(db: Database): void {
         -- the counting itself became too expensive; that view reads "MediaStageTally" now.
         CREATE INDEX IF NOT EXISTS "idx_MediaStage_stage_state_version"
             ON "MediaStage" ("stage", "state", "version");
+        -- One item's outcomes in one place (§20 "Opening items"). They are written stage by stage
+        -- over months, so their rows are scattered: 28 pages to open an item, 5 from here. An index
+        -- rather than WITHOUT ROWID, because the sweep's marks are rowids (newestOutcome).
+        CREATE INDEX IF NOT EXISTS "idx_MediaStage_item"
+            ON "MediaStage" ("mediaId", "stage", "version", "state", "attempts", "detail",
+                             "requestedByUserId", "at", "recipe");
 
         -- The progress view's totals, kept rather than counted (§13c, §20): per (stage, state,
         -- version), how many stage rows belong to an item the library shows. Counting them read

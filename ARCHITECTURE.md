@@ -15917,6 +15917,28 @@ thread. It is a read plan now, and sorts on what the order needs before reading 
 what is left is their faces and items themselves. Wider indexes on `Face` were tried and saved under
 3% there, so there are none.
 
+### Opening items, and walking your favorites (2026-12-29)
+
+A day of NAS logs after the above. Pages are counted from an empty cache, on a copy of the database:
+
+- **An item's stage outcomes come from `idx_MediaStage_item`**, which holds every column of them:
+  28 pages became 5, on the request made most (`/api/media/:id`, 700 over the log's threshold).
+  The rows are written a stage at a time over months, so they are scattered. Rejected:
+  `WITHOUT ROWID`, which reads the same and saves the index's 15 MB, because the sweep's marks are
+  this table's rowids (`newestOutcome`).
+- **A favorites filter starts from the favorites.** The planner took `idx_UserMedia_rating` and read
+  all 4,400 of a viewer's overlay rows to find 95. `buildFilters` makes them the source instead, as
+  it does an "any of" group's.
+- **Whose videos have stills is in `idx_Artifact_capture_owner`**, by `mediaId`. "Favorite videos with
+  no stills" read 540 pages before these two and 227 after.
+- **The viewer keeps a set that fits on one page for five minutes.** It asked again on every step, so
+  that a next page's offset is never wrong; with no next page there is nothing to get wrong. That
+  filter was asked 82 times in an evening at 4 s each, and held one of the two readers each time.
+
+Rejected: artwork lookups on a reader thread (675 of them, 24 s of the thread, inside freezes). There
+are two readers and a plan can hold one for ten seconds, so tiles would wait for each other's page.
+A covering index for them saved 5 pages an item and none on a page of covers.
+
 ## 21. Domains: the Parlour, the Cellar and the Game Room
 
 The app was built for one kind of collection. It now holds three, on one install: **family**
