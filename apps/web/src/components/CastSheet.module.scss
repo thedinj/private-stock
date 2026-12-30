@@ -3,6 +3,9 @@
 .sheet {
     padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm) var(--mantine-spacing-sm);
     background: var(--ps-stage);
+    // The page scrolls under the app's header, which slides away and back.
+    --ps-frames-top: var(--app-shell-header-offset, 0rem);
+    --ps-frames-surface: var(--ps-stage);
 }
 
 .scroll {
@@ -50,6 +53,7 @@
  * cover leaves, clear of the dock at the foot.
  */
 :global([data-cast-fullscreen]) .sheet {
+    --ps-frames-top: 0px;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;

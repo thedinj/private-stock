@@ -9,8 +9,16 @@
     flex-direction: column;
 }
 
+/** A set height, so the size slider held under it knows where that is. */
+.bar {
+    flex: none;
+    height: 3.75rem;
+    padding-block: 0;
+}
+
 /** The frames scroll in the panel, under its title -- as the viewer's sheet does. */
 .body {
+    --ps-frames-top: 3.75rem;
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;

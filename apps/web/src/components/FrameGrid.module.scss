@@ -6,8 +6,28 @@
     gap: var(--mantine-spacing-xs);
 }
 
+/**
+ * The size slider, held above the frames as they scroll under it. Where the thing they scroll in
+ * has a header of its own, and what it is painted on, are for that to say.
+ */
+.size {
+    position: sticky;
+    top: var(--ps-frames-top, 0px);
+    z-index: 1;
+    min-height: 2rem;
+    // Clear of the slider's thumb, which overhangs its track at either end.
+    padding-inline: 0.75rem;
+    background-color: var(--ps-frames-surface, var(--ps-surface));
+
+    @media (pointer: coarse) {
+        min-height: 2.75rem;
+    }
+}
+
 .grid {
     display: grid;
+    // Changing the size keeps its place itself; the browser's own correction would double it.
+    overflow-anchor: none;
 }
 
 .tile {

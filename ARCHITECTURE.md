@@ -11428,6 +11428,16 @@ always under it would push the title and rating down for something wanted now an
 called Scenes: the frames are evenly spaced, not cut where the scenes change, and the name
 promised something they are not.
 
+**Its frames are as big as the viewer makes them** (2026-12-29): a slider held above them as they
+scroll, in the look of the library's tile size (§14b). Each notch is one column more or fewer, from
+six across the tray to two, and four to two on a phone; no larger, because sprite tiles are 200px
+wide and enlarging them further shows. One choice for every sheet -- the viewer's, a library tile's
+and the one while casting -- kept per device (`ps:frameWidth`) and apart from the tiles' size, since
+large covers and small frames are wanted together. What is kept is the width the notch came to, not
+its number, so a choice made in the tray holds across a page; until one is made each sheet has the
+size it always had. The frame playing, or else the first in view, stays put while the rest reflow.
+_Rejected:_ a tray that widens with its frames, which would shrink the picture at every notch.
+
 **The trays** (`Tray`, 2026-12-28): the contact sheet and Find, panels to work from with the picture
 still in view. From the foot of the screen on a phone held upright, over 60% of it, so the picture
 stays above; from the right otherwise, 520px wide or 45% of a narrow window. **The page moves over**

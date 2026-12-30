@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { DEFAULT_ARRANGEMENT, snapArrangement, type Arrangement } from "./arrangement";
+import { snapFrameWidth, USUAL_FRAME_WIDTH } from "./frameSize";
 import { DEFAULT_ALTERNATE_SPEED, snapAlternateSpeed, type Speed } from "./playbackRate";
 import {
     DEFAULT_SKIP_BACK,
@@ -218,6 +219,13 @@ export const useTileStep = (): [TileStep, (value: TileStep) => void] =>
 /** How those tiles are shaped (§14b, "Arrangements"). On the device, as their size is. */
 export const useArrangement = (): [Arrangement, (value: Arrangement) => void] =>
     useChoicePref("ps:arrangement", DEFAULT_ARRANGEMENT, snapArrangement);
+
+/**
+ * How wide a contact sheet's frames are drawn, in pixels (§14, "The contact sheet"): one choice for
+ * every sheet, apart from the tiles', since large covers and small frames are wanted together.
+ */
+export const useFrameWidth = (): [number, (value: number) => void] =>
+    useChoicePref("ps:frameWidth", USUAL_FRAME_WIDTH, snapFrameWidth);
 
 const AT_END = ["stop", "next", "repeat"] as const;
 export type AtEnd = (typeof AT_END)[number];

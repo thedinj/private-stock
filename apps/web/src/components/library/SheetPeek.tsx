@@ -159,7 +159,12 @@ export const SheetPeek: React.FC<SheetPeekProps> = ({ videos, openId, onOpenId }
             size={portrait ? "70%" : 520}
             overlayProps={{ backgroundOpacity: 0.15 }}
             lockScroll={false}
-            classNames={{ content: classes.content, body: classes.body, title: classes.titleSlot }}
+            classNames={{
+                content: classes.content,
+                header: classes.bar,
+                body: classes.body,
+                title: classes.titleSlot,
+            }}
             title={
                 video && (
                     <Group gap="xs" wrap="nowrap" className={classes.header}>

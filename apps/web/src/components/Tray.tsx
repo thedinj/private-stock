@@ -84,7 +84,12 @@ export const Tray: React.FC<{
             lockScroll={false}
             trapFocus={false}
             className={portrait ? undefined : classes.side}
-            classNames={{ inner: classes.inner, content: classes.content, body: classes.body }}
+            classNames={{
+                inner: classes.inner,
+                header: classes.header,
+                content: classes.content,
+                body: classes.body,
+            }}
         >
             {children(portrait)}
         </Drawer>

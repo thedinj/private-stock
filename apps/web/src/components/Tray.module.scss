@@ -20,6 +20,12 @@
     padding-top: 0;
 }
 
+/** A set height, so what is held under it (a contact sheet's slider) knows where that is. */
+.header {
+    height: 3.75rem;
+}
+
 .body {
+    --ps-frames-top: 3.75rem;
     padding-top: 0;
 }
