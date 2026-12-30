@@ -13,11 +13,23 @@ $settings = Join-Path $PSScriptRoot "backup.config.json"
 if (-not (Test-Path $settings)) { "Backup: no backup.config.json, so nothing was copied."; return }
 $config = Get-Content $settings -Raw | ConvertFrom-Json
 
-# Windows' own OpenSSH or Git's: whichever comes first. BatchMode, so it fails rather than asks.
+# Windows' own OpenSSH or Git's. Looked for by path too: Git's is on the PATH of a Git Bash window but
+# not of the scheduled task, which copied nothing on its first night (2026-12-29) for want of it.
+function Find-Program([string]$Name) {
+    $places = @("$env:SystemRoot\System32\OpenSSH\$Name", "$env:ProgramFiles\Git\usr\bin\$Name")
+    $found = @((Get-Command $Name -ErrorAction SilentlyContinue).Source) + $places |
+        Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if (-not $found) { throw "Backup: no $Name on the PATH, in Windows' OpenSSH or in Git." }
+    $found
+}
+$ssh = Find-Program "ssh.exe"
+$scp = Find-Program "scp.exe"
+
+# BatchMode, so it fails rather than asks.
 $options = @("-i", ($config.key -replace "^~", $HOME), "-o", "BatchMode=yes", "-o", "ConnectTimeout=20")
 
 function Invoke-Nas([string]$Command) {
-    $answer = & ssh @options $config.nas $Command
+    $answer = & $ssh @options $config.nas $Command
     if ($LASTEXITCODE -ne 0) { throw "Backup: the NAS refused '$Command' (exit $LASTEXITCODE)." }
     $answer
 }
@@ -42,7 +54,7 @@ if (Test-Path $target) {
     "Backup: already have $name."
 } else {
     $partial = "$target.partial"
-    & scp -q @options "$($config.nas):$($config.dataDir)/backups/$name" $partial
+    & $scp -q @options "$($config.nas):$($config.dataDir)/backups/$name" $partial
     if ($LASTEXITCODE -ne 0) { throw "Backup: copying $name failed (exit $LASTEXITCODE)." }
 
     $theirs = ((Invoke-Nas "sha256sum $($config.dataDir)/backups/$name") -split "\s+")[0]
@@ -57,7 +69,7 @@ if (Test-Path $target) {
 
 # The files: added to and never deleted from, so one lost on the NAS is still here.
 foreach ($item in $config.files) {
-    & scp -q -r -p @options "$($config.nas):$($config.dataDir)/$item" $files
+    & $scp -q -r -p @options "$($config.nas):$($config.dataDir)/$item" $files
     if ($LASTEXITCODE -ne 0) { throw "Backup: copying $item failed (exit $LASTEXITCODE)." }
 }
 "Backup: copied $($config.files -join ', ')."
