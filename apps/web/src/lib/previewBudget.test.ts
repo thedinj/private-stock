@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     PREVIEW_PRIORITY_GALLERY,
     PREVIEW_PRIORITY_HOVER,
     PREVIEW_PRIORITY_VOICE,
     activePreviewCount,
+    previewLimit,
     releasePreviewSlot,
     requestPreviewSlot,
     resetPreviewBudget,
@@ -24,6 +25,35 @@ beforeEach(() => {
 });
 
 const tile = (name: string) => ({ name });
+
+describe("previewLimit", () => {
+    const device = (coarse: boolean, innerWidth: number, cores: number, deviceMemory?: number) => {
+        vi.stubGlobal("window", { innerWidth, matchMedia: () => ({ matches: coarse }) });
+        vi.stubGlobal("navigator", { hardwareConcurrency: cores, deviceMemory });
+        resetPreviewBudget();
+
+        return previewLimit();
+    };
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("lets a capable desktop play every tile an ultrawide shows", () => {
+        expect(device(false, 3440, 16, 8)).toBe(64);
+    });
+
+    it("does not take a browser that keeps its memory to itself for a weak one", () => {
+        expect(device(false, 3440, 16)).toBe(64);
+    });
+
+    it("stays low on phones, tablets and modest machines", () => {
+        expect(device(true, 400, 8, 8)).toBe(2);
+        expect(device(true, 1200, 8, 8)).toBe(4);
+        expect(device(false, 1920, 4, 8)).toBe(4);
+        expect(device(false, 1920, 6, 8)).toBe(8);
+    });
+});
 
 describe("requestPreviewSlot", () => {
     it("grants up to the limit and never beyond it", () => {

@@ -28,8 +28,12 @@ export const usePreviewSlot = (want: boolean, priority: number): boolean => {
 
         // Releasing on unmount is what stops a scrolled-away tile holding a decoder. The
         // virtualizer unmounts rows aggressively, so this runs constantly and must be cheap.
+        //
+        // The answer goes with the slot. A change of priority (a hover ending) releases and asks
+        // again, and may be made to wait: a tile that kept its old yes would play on without one.
         return () => {
             releasePreviewSlot(token);
+            setGranted(false);
         };
     }, [want, priority, token]);
 

@@ -39,9 +39,12 @@ let cachedLimit: number | null = null;
 /**
  * Concurrent previews this device can sustain.
  *
- * Deliberately conservative and based on coarse signals. There is no API that reports the
- * decoder limit, and guessing high fails in the worst way: previews that never start, on the
+ * Based on coarse signals, and conservative wherever they are weak. There is no API that reports
+ * the decoder limit, and guessing high fails in the worst way: previews that never start, on the
  * devices least able to tell you why.
+ *
+ * A capable desktop gets enough for every tile an ultrawide screen shows (§9): eight, the old
+ * figure, left four tiles in five standing still on one.
  */
 export const previewLimit = (): number => {
     if (cachedLimit !== null) {
@@ -55,15 +58,18 @@ export const previewLimit = (): number => {
     const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     const narrow = window.innerWidth < 900;
     const cores = navigator.hardwareConcurrency ?? 4;
-    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+    // Only Chromium says, and only over HTTPS. Not saying is not being short of it.
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
 
     if (coarsePointer && narrow) {
         // Phones. Two is already optimistic on older iOS.
         cachedLimit = 2;
     } else if (coarsePointer || narrow || cores <= 4 || memory <= 4) {
         cachedLimit = 4;
-    } else {
+    } else if (cores < 8) {
         cachedLimit = 8;
+    } else {
+        cachedLimit = 64;
     }
 
     return cachedLimit;

@@ -6052,8 +6052,16 @@ each deciding for themselves is exactly the situation that breaks. Tiles request
 obey the answer. A hovered tile outranks an autoplaying one and displaces it; **equal
 priorities never displace each other**, because two tiles of the same rank taking turns
 evicting one another is a permanent flicker rather than a preview. The limit is inferred from
-coarse device signals and deliberately errs low: guessing high fails invisibly, on the devices
-least able to explain why.
+coarse device signals and errs low where they are weak: guessing high fails invisibly, on the
+devices least able to explain why.
+
+**Two on a phone, four on a tablet or a weak machine, eight on a desktop with under eight cores,
+64 on the rest** (2026-12-29). Every desktop had eight, which an ultrawide showed up: at 3440×1440
+Previews has about 40 tiles on screen and at 5120×1440 about 58, so most stood still and it read
+as broken. Desktop Chrome has no such cap: measured there with test patterns, 36 played at once
+without a dropped frame. A preview is ~350 KB and cached for a year, so a first screenful is
+some 14–20 MB off the NAS, once. A browser that does not report its memory (Firefox, or any over
+plain HTTP) is no longer taken for one with 4 GB.
 
 - **Scrubber sprites** — `fps=1/N, scale=200:-1, tile=10x10` WebP sheets plus a WebVTT
   thumbnail track; the scrubber positions a background sprite from the VTT.
@@ -10699,7 +10707,7 @@ Three things that are genuinely different on a phone, not just narrower:
 
 - **Simultaneous video decoders are limited.** Mobile browsers cap how many `<video>`
   elements can decode at once — iOS Safari historically one, Android a handful. Gallery mode
-  must therefore cap concurrent previews by device class (desktop ~8, mobile 1–2) and fall
+  must therefore cap concurrent previews by device class (§9 "The preview budget") and fall
   back to animated-WebP or static covers when the cap is hit. Building this desktop-first and
   discovering it later would mean rewriting gallery mode, which is why it belongs in phase 1.
 - **Hotkeys need touch equivalents.** Double-tap sides to seek by the bar's jump lengths
@@ -13380,7 +13388,7 @@ slivers) and each row is scaled to span the width exactly. A block's short last 
 the one above rather than stretching into a banner, so blocks butt together without a seam.
 
 **Rows are large, because decoders are few.** Every clip is a `<video>` and the preview budget
-(§9) still applies — two on a phone, eight at most on a desktop. Rows of ~360px on a desktop
+(§9) still applies — two on a phone, eight on a modest desktop. Rows of ~360px on a desktop
 keep the wall to about as many tiles as can play; only rows in the middle band of the screen
 ask for a decoder, so a row half out of frame never holds one a row in full view is waiting
 for. A tile without one shows its cover.
